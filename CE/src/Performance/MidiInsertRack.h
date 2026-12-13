@@ -11,6 +11,7 @@
 #include "NoteModules.h"
 #include "MpeTransformer.h"
 #include "MidiFxChain.h"
+#include "MidiModuleTrace.h"
 #include "PatternModel.h"
 
 // MidiInsertRack — a part's MIDI modules, in the order the player put them.
@@ -57,6 +58,7 @@ public:
     /** Message thread: rebuilds the module list to match `slots`. Modules whose slot id and
         type are unchanged keep their live state (and their held notes) — retyping or
         removing a slot releases what it was holding through the pending flush. */
+    bool appendAudition(MidiInsertRack& source,const MidiSlot& slot);
     void setSlots (const juce::Array<MidiSlot>& slots);
 
     /** Sizes the internal buffers; call from prepareToPlay. */
@@ -70,9 +72,12 @@ public:
     void allNotesOff (juce::MidiBuffer& out, int position);
 
     /** The first arpeggiator's live pattern step, for the UI playhead; -1 when none. */
-    int arpPatternStep() const noexcept;
+    ArpEngine::WalkSnapshot arpWalk (const juce::String& slotId) const;
+    MidiModuleTrace::Snapshot trace (const juce::String& slotId, double sampleRate);
+    int lastResponse (const juce::String& slotId, bool expression) const;
+    int arpPatternStep(const juce::String& slotId = {}) const noexcept;
     /** The first arp's notes (ArpEngine::takeNotes); none without an arp. */
-    std::array<std::uint64_t, 2> arpNotes() const noexcept;
+    std::array<std::uint64_t, 2> arpNotes(const juce::String& slotId = {}) const noexcept;
 
     // -- the Chords module's triggers and readout -----------------------------------------
     // `slotId` names a module; empty means the first Chords module in the chain.
@@ -89,6 +94,7 @@ public:
     struct ChordsLive
     {
         bool present = false;
+        int likelyNext = -1;
         int lastChord = -1;         // set index last played from the set
         int step = 0;               // the progression step that plays next
         juce::uint32 pads = 0;      // bit N = pad N sounding
@@ -102,6 +108,8 @@ private:
         juce::String slotId;
         juce::String type;
         bool bypassed = false;
+        MidiModuleTrace trace;
+        bool traceExpression = false;
         std::unique_ptr<MidiFxChain> fx;    // transpose / scale / chord / velocity / fx
         std::unique_ptr<ArpEngine> arp;     // "arp"
         // The later modules. One pointer each rather than a variant: each is a small
@@ -125,8 +133,10 @@ private:
     mutable juce::SpinLock lock;
     std::vector<std::unique_ptr<Module>> modules;   // guarded by `lock`
     juce::MidiBuffer pendingFlush;                  // guarded by `lock`
+    std::array<std::array<unsigned, 128>, 16> sounding {};
     bool hasPendingFlush = false;                   // guarded by `lock`
 
+    int64_t sampleClock = 0;
     juce::MidiBuffer front, back;   // audio thread only: the ping-pong between stages
 };
 

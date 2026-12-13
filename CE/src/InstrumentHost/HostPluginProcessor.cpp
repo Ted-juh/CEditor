@@ -1,3 +1,4 @@
+#include "HardwarePanelWindow.h"
 #include "HostPluginProcessor.h"
 
 namespace ceditor::host
@@ -127,6 +128,7 @@ private:
 
 HostPluginProcessor::HostPluginProcessor()
     : juce::AudioProcessor (BusesProperties()
+          .withInput ("Live input", juce::AudioChannelSet::stereo(), false)
           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
           // Multi-output where justified (§18.9.3): a multi-timbral rack in a DAW wants its
           // parts on their own channels. The aux pairs are declared but disabled by default,
@@ -138,6 +140,13 @@ HostPluginProcessor::HostPluginProcessor()
     addProductParameters();
 
     InstrumentHostService::Options options;
+    configureHardwarePanelWindow (options);
+    options.askCueNetwork = [] (const juce::String& question, std::function<void (bool)> answer)
+    {
+        auto dialog = juce::MessageBoxOptions().withTitle ("HoSTage · Allow OSC output?")
+            .withMessage (question).withButton ("Allow").withButton ("Cancel");
+        juce::AlertWindow::showAsync (dialog, [answer = std::move (answer)] (int choice) { answer (choice == 1); });
+    };
 
     // The same per-user product directory as the standalone: one catalogue, one scan-path
     // list, whichever wrapper scanned. The SESSION file is deliberately not shared —
@@ -195,15 +204,15 @@ HostPluginProcessor::HostPluginProcessor()
             });
     };
 
-    // A show to bring in (from a stick, a download) or a place to write one (HostShow.h).
-    options.pickShowFile = [this, aliveToken = alive] (bool saving, const juce::String& suggestedName,
+    options.pickDocumentFile = [this, aliveToken = alive] (bool saving, const juce::String& title, const juce::String& filter,
+                                const juce::String& suggestedName,
                                 std::function<void (const juce::String&)> done)
     {
         const auto documents = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
         fileChooser = std::make_unique<juce::FileChooser> (
-            saving ? "Save the show as" : "Open a show",
+            title,
             saving && suggestedName.isNotEmpty() ? documents.getChildFile (suggestedName) : documents,
-            "*.hostageshow");
+            filter);
         fileChooser->launchAsync (
             saving ? (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                       | juce::FileBrowserComponent::warnAboutOverwriting)
@@ -368,7 +377,7 @@ double HostPluginProcessor::getTailLengthSeconds() const
 
 void HostPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    service->prepareRuntime (sampleRate, samplesPerBlock);
+    service->prepareRuntime (sampleRate, samplesPerBlock, getTotalNumInputChannels());
 
     // A bounce is prepared like anything else, and isNonRealtime() is the only place a host
     // says which kind of run this is — so the offline decision is made here, once per run,
@@ -390,7 +399,8 @@ void HostPluginProcessor::releaseResources()
 
 bool HostPluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    if (! layouts.getMainInputChannelSet().isDisabled())
+    const auto input = layouts.getMainInputChannelSet();
+    if (! input.isDisabled() && input != juce::AudioChannelSet::mono() && input != juce::AudioChannelSet::stereo())
         return false;
 
     // Every enabled output bus is a stereo pair; disabled aux buses are how a plain stereo

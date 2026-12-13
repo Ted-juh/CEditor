@@ -1,4 +1,6 @@
 <script>
+  import ModulationSources from './ModulationSources.svelte';
+  import ModulationTarget from './ModulationTarget.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import { onMount } from 'svelte';
   /**
@@ -12,11 +14,13 @@
    * else, because two representations of one fader is how mixes drift.
    */
   import {
-    hostState, focusRackPart, setPartMixer, setSendLevel, setReturnLevel,
+    hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setMonitorSend, setMonitorPan, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
-    busDestinationWouldLoop,
+    busDestinationWouldLoop, setGroupSwitch, startFeedbackFinder, stopFeedbackFinder, applyFeedbackNotch, clearFeedbackNotch,
   } from '../stores/instrumentHost.js';
+  import DeskTalkbackButton from './DeskTalkbackButton.svelte';
+  import DeskChannelStrip from './DeskChannelStrip.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import { hostPartLabel } from '../utils/hostTargetContext.js';
   import HostStereoMeter from './HostStereoMeter.svelte';
@@ -33,9 +37,55 @@
   });
 
   let parts = $derived($hostState.rack.parts);
+  const focused = $derived(parts.find(part=>part.partId === $hostState.rack.focusedPartId));
   let returns = $derived($hostState.rack.returns);
   let buses = $derived($hostState.rack.buses);
   let outputPairs = $derived($hostState.product.daw.outputPairs);
+
+  let bank = $state('All');
+  let mixId = $state('');
+  const monitors = $derived(returns.filter(chain => chain.outputPair > 0));
+  const mix = $derived(monitors.find(chain => chain.returnId === mixId));
+  const target = $derived(mix?.returnId ?? '@master');
+  const daw = $derived($hostState.product.daw);
+  $effect(() => {
+    const displayed = target;
+    return () => stopFeedbackFinder(displayed);
+  });
+  const visibleParts = $derived(parts.filter(part => bank === 'All'
+    || (bank === 'Inputs' && part.liveInput) || (bank === 'Parts' && !part.liveInput)));
+  const visibleReturns = $derived(returns.filter(chain => bank === 'All'
+    || (chain.outputPair > 0 ? bank === 'Monitor mixes' : bank === 'Buses and returns')));
+  const showBuses = $derived(bank === 'All' || bank === 'Buses and returns');
+  const showChannel = $derived(focused?.liveInput && visibleParts.includes(focused));
+
+  let dropTarget = $state('');
+  function attachInsert(node, id) {
+    const allowed = () => !$hostState.stageLocked && ['effect','insert'].includes($hostCanvasDrag.kind);
+    function over(event) {
+      if (!allowed()) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = $hostCanvasDrag.kind === 'insert' && !event.ctrlKey ? 'move' : 'copy';
+      dropTarget = id;
+    }
+    function leave(event) { if (!node.contains(event.relatedTarget)) dropTarget = ''; }
+    function drop(event) {
+      if (!allowed()) return;
+      event.preventDefault();
+      if ($hostCanvasDrag.kind === 'insert') transferChainBlock($hostCanvasDrag,id,event.ctrlKey);
+      else addEffect(id,$hostCanvasDrag.id);
+      dropTarget = '';
+      hostCanvasDrag.set({kind:'',id:'',label:''});
+    }
+    node.addEventListener('dragover',over);
+    node.addEventListener('dragleave',leave);
+    node.addEventListener('drop',drop);
+    return {update(value) {id = value;}, destroy() {
+      node.removeEventListener('dragover',over);
+      node.removeEventListener('dragleave',leave);
+      node.removeEventListener('drop',drop);
+    }};
+  }
 
   function db(gain) {
     if (gain <= 0.001) return '-∞';
@@ -50,57 +100,128 @@
   }
 </script>
 
-{#snippet levelControl(id, label, accessibleLabel, value, change)}
+{#snippet groupSwitches(strip,id)}
+  <div class="switches">
+    {#each ['mute','solo'] as field}
+      <button type="button" class="toggle" class:on={strip[field]} aria-pressed={!!strip[field]}
+        aria-label={field+' '+strip.name} onclick={()=>setGroupSwitch(id,field,!strip[field])}>{field==='mute' ? 'M' : 'S'}</button>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet levelControl(id, label, accessibleLabel, value, change, parameterId = "@gain", meterId = id)}
   <div class="level-control">
+    <ModulationTarget targetId={id} {parameterId} label={accessibleLabel} enabled={parts.some(part => part.partId === id)}>
     <div class="fader-slot">
       <input class="fader" aria-orientation="vertical" type="range" min="0" max="2" step="0.01" {value}
       aria-label={accessibleLabel} ondblclick={() => change(1)}
         oninput={(e) => change(Number(e.currentTarget.value))} />
     </div>
-    <HostStereoMeter {id} {label} reading={$hostMeters.channels[id]} />
+    </ModulationTarget>
+    <HostStereoMeter id={meterId} {label} reading={$hostMeters.channels[meterId]} />
   </div>
   <span class="db">Gain {db(value)} dB</span>
-  <span class="peak-reading" data-testid="mixer-peak">Peak {$hostMeters.channels[id]
-    ? `${meterDbText($hostMeters.channels[id].maximumDb)} dBFS` : '—'}</span>
+  <span class="peak-reading" data-testid="mixer-peak">Peak {$hostMeters.channels[meterId]
+    ? `${meterDbText($hostMeters.channels[meterId].maximumDb)} dBFS` : '—'}</span>
+  <button type="button" class="toggle" class:on={$hostState.product.daw.listenStrips.includes(id)}
+    aria-label={'Listen to '+label} aria-pressed={$hostState.product.daw.listenStrips.includes(id)}
+    onclick={()=>listenStrip(id)}>Listen</button>
 {/snippet}
 
 <div class="mixer" data-testid="host-mixer" style={`--mixer-upper-height:${40 + returns.length * 30}px`}>
   <div class="mixer-heading"><h2>Mixer</h2><span>OUTPUT · dBFS</span>
-    <button type="button" class="ghost" data-testid="mixer-clear-peaks" onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
+    <label>Bank <select bind:value={bank}>
+      {#each ['All','Inputs','Parts','Buses and returns','Monitor mixes'] as name}<option>{name}</option>{/each}
+    </select></label>
+    <label>Faders show <select value={mix?.returnId ?? ''} onchange={e => mixId = e.currentTarget.value}>
+      <option value="">Main</option>
+      {#each monitors as chain (chain.returnId)}<option value={chain.returnId}>{chain.name}</option>{/each}
+    </select></label>
+    {#if monitors.length}<DeskTalkbackButton mixId={mix?.returnId ?? ''} owner="mixer" />{/if}
+    <button type="button" class="ghost" aria-expanded={daw.feedbackTarget === target}
+      onclick={() => daw.feedbackTarget === target ? stopFeedbackFinder(target) : startFeedbackFinder(target)}>Feedback finder</button>
+    <button type="button" class="ghost" data-testid="mixer-clear-peaks"  onclick={() => resetHostMeterPeaks()}>Clear peaks</button>
   </div>
+  {#if daw.feedbackTarget === target}
+    <section class="finder" aria-label="Feedback finder">
+      <strong>{mix?.name ?? 'Main'}</strong>
+      <span>{daw.feedbackHz ? `Sustained ring · ${daw.feedbackHz} Hz` : 'Listening for a sustained ring…'}</span>
+      {#if daw.feedbackNotchHz}<span>Active notch · {daw.feedbackNotchHz} Hz</span>{/if}
+      <button class="ghost" disabled={!daw.feedbackHz || daw.feedbackHz === daw.feedbackNotchHz}
+        onclick={() => applyFeedbackNotch(target,daw.feedbackHz)}>{daw.feedbackNotchHz ? 'Replace notch' : 'Apply notch'}</button>
+      {#if daw.feedbackNotchHz}<button class="ghost" onclick={() => clearFeedbackNotch(target)}>Remove notch</button>{/if}
+      <button class="ghost" onclick={() => stopFeedbackFinder(target)}>Close</button>
+    </section>
+  {/if}
+  <ModulationSources />
+  <div class="desk" class:with-channel={showChannel}>
   <div class="strips">
-    {#each parts as part, index (part.partId)}
-      <div class="strip" class:focused={part.partId === $hostState.rack.focusedPartId}
+    {#each visibleParts as part (part.partId)}
+      {@const index = parts.indexOf(part)}
+      {@const pan = mix ? part.sends.find(s=>s.returnId===mix.returnId)?.pan ?? 0 : part.pan}
+      <div class="strip" use:attachInsert={part.partId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === part.partId} class:focused={part.partId === $hostState.rack.focusedPartId}
            class:disabled={!part.enabled} data-testid="mixer-part-strip" data-part-id={part.partId}>
         <button type="button" class="strip-name part-strip-name" title={stripTitle(part)} aria-label={`Select ${stripTitle(part)}`}
                 aria-pressed={part.partId === $hostState.rack.focusedPartId}
                 onclick={() => focusRackPart(part.partId, { followEditor: false })}>
           <HostPartIdentity {part} {index} stacked />
         </button>
+        {#if part.liveInput}
+          <span class="strip-kind">{part.audioReturnChannel >= 0 ? 'IN ' + (part.audioReturnChannel + 1) + (part.audioReturnStereo ? '–' + (part.audioReturnChannel + 2) : '') : 'Input unassigned'}</span>
+          {#if part.channelStrip}
+            <div class="sections" aria-label="Input processing">
+              {#each [['HP','highPass'],['G','gate'],['EQ','equalizer'],['C','compressor']] as section}
+                <span class:engaged={part.channelStrip[section[1]]}>{section[0]}</span>
+              {/each}
+            </div>
+            <span class="strip-kind">GR {($hostMeters.channels['@input:' + part.partId]?.reductionDb ?? 0).toFixed(1)} dB</span>
+          {/if}
+          {#if $hostAudioDevices.roundTripMs >= 0}
+            <span>Round trip + inserts · {($hostAudioDevices.roundTripMs + part.latencyMs).toFixed(1)} ms</span>
+          {:else}
+            <span>Insert latency · {part.latencyMs.toFixed(1)} ms</span>
+          {/if}
+          <HostStereoMeter id={'@input:' + part.partId} label="Input before inserts" clipLabel="CLIP"
+            reading={$hostMeters.channels['@input:' + part.partId]} />
+        {/if}
         <div class="strip-upper">
+        <ModulationTarget targetId={part.partId} parameterId="@pan" label="Pan" enabled={!mix}>
         <span class="pan">
-          <Knob value={part.pan} min={-1} max={1} reset={0} size={34} label={`Pan — ${stripTitle(part)}`}
-                format={panText} testid="mixer-pan" onchange={(v) => setPartMixer(part.partId, { pan: v })} />
-          <small>{panText(part.pan)}</small>
+          <Knob value={pan} min={-1} max={1} reset={0} size={34} label={`Pan — ${stripTitle(part)}${mix ? " to "+mix.name : ""}`}
+                format={panText} testid="mixer-pan" onchange={v => mix ? setMonitorPan(part.partId,mix.returnId,v) : setPartMixer(part.partId,{pan:v})} />
+          <small>{panText(pan)}</small>
         </span>
+        </ModulationTarget>
         {#if returns.length > 0}
           <!-- One send row per RETURN, whether the part sends there yet or not: moving a
                silent row's slider creates the send natively (setSendLevel is create-or-
                update), which is exactly how a desk's aux knobs behave at zero. -->
           <div class="sends">
             {#each returns as chain (chain.returnId)}
+              {@const pre = !!part.sends.find(s => s.returnId === chain.returnId)?.preFader}
+              <ModulationTarget targetId={part.partId} parameterId={'@send:' + chain.returnId} label={chain.name}>
               <span class="send" title={`Send to ${chain.name}`}>
                 <Knob value={part.sends.find((s) => s.returnId === chain.returnId)?.level ?? 0} min={0} max={2} reset={0}
                       size={26} label={`Send to ${chain.name} — ${stripTitle(part)}`} testid="mixer-send"
                       format={(v) => `${db(v)} dB`} onchange={(v) => setSendLevel(part.partId, chain.returnId, v)} />
                 <span>{chain.name.slice(0, 6)}</span>
+                <button type="button" aria-label={'Pre-fader send to '+chain.name} aria-pressed={pre}
+                  onclick={()=>setPreFaderSend(part.partId,chain.returnId,!pre)}>{pre?'Pre':'Post'}</button>
               </span>
+              </ModulationTarget>
             {/each}
           </div>
         {/if}
         </div>
+        {#if mix}
+          {@const destination = mix.returnId}
+          {@render levelControl(part.partId, stripTitle(part), `Send to ${mix.name} — ${stripTitle(part)}`,
+            part.sends.find(s => s.returnId === destination)?.level ?? 0,
+            level => setMonitorSend(part.partId, destination, level), '@send:' + destination, '@send:' + part.partId + '/' + destination)}
+        {:else}
         {@render levelControl(part.partId, stripTitle(part), `Volume — ${stripTitle(part)}`, part.volume,
           (volume) => setPartMixer(part.partId, { volume }))}
+        {/if}
         <div class="switches">
           <button type="button" class="toggle" class:on={part.mute} title="Mute"
                   onclick={() => setPartMixer(part.partId, { mute: !part.mute })}>M</button>
@@ -121,9 +242,10 @@
             {/each}
           </select>
         {/if}
-        {#if outputPairs > 1 && !part.hardware}
+        {#if (outputPairs > 1 || part.outputPair >= outputPairs) && !part.hardware}
           <select class="out" title="Output pair" value={part.outputPair}
                   onchange={(e) => setPartOutputPair(part.partId, Number(e.currentTarget.value))}>
+            {#if part.outputPair >= outputPairs}<option value={part.outputPair} disabled>Not mapped · Out {2*part.outputPair+1}/{2*part.outputPair+2}</option>{/if}
             {#each Array.from({ length: outputPairs }, (_, i) => i) as pair}
               <option value={pair}>{pair === 0 ? 'Main' : `Out ${pair + 1}`}</option>
             {/each}
@@ -132,8 +254,8 @@
       </div>
     {/each}
 
-    {#each buses as bus (bus.busId)}
-      <div class="strip bus" data-testid="bus-strip">
+    {#each (showBuses ? buses : []) as bus (bus.busId)}
+      <div class="strip bus" use:attachInsert={bus.busId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === bus.busId} data-testid="bus-strip">
         <div class="strip-header">
         <input type="text" class="strip-name editable-name" value={bus.name}
                aria-label="Bus name" title="Rename group bus"
@@ -146,6 +268,7 @@
         <div class="strip-upper"></div>
         {@render levelControl(bus.busId, `Bus · ${bus.name}`, `Bus level — ${bus.name}`, bus.level,
           (level) => setBusLevel(bus.busId, level))}
+        {@render groupSwitches(bus,bus.busId)}
         <!-- A bus can feed another bus; a routing that would close a loop is refused natively
              and is not offered here either. Excluding only the bus ITSELF was not enough — an
              indirect loop (A into B, then B into A) was still on the menu, and picking it got
@@ -162,76 +285,107 @@
       </div>
     {/each}
 
-    {#each returns as chain (chain.returnId)}
-      <div class="strip return">
+    {#each visibleReturns as chain (chain.returnId)}
+      <div class="strip return" use:attachInsert={chain.returnId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === chain.returnId}>
         <div class="strip-header">
         <span class="strip-name" title={`Return — ${chain.name}`}>{chain.name}</span>
         <span class="strip-kind">return{chain.effects.length ? ` · ${chain.effects.length} fx` : ''}</span>
         </div>
-        <div class="strip-upper"></div>
+        <div class="strip-upper">
+          {#if outputPairs > 1 || chain.outputPair > 0}
+            <select aria-label={'Output for '+chain.name} value={chain.outputPair || 0}
+              onchange={e=>setReturnOutput(chain.returnId,Number(e.currentTarget.value))}>
+              <option value={0}>Main</option>
+              {#each Array.from({length:outputPairs-1},(_,i)=>i+1) as pair}
+                <option value={pair}>Out {pair*2+1}/{pair*2+2}</option>
+              {/each}
+              {#if chain.outputPair >= outputPairs}<option value={chain.outputPair}>Output unavailable</option>{/if}
+            </select>
+          {/if}
+        </div>
         {@render levelControl(chain.returnId, `Return · ${chain.name}`, `Return level — ${chain.name}`, chain.level,
           (level) => setReturnLevel(chain.returnId, level))}
+        {@render groupSwitches(chain,chain.returnId)}
       </div>
     {/each}
 
-    <div class="strip master">
+    <div class="strip master" use:attachInsert={'master'} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === 'master'}>
       <div class="strip-header">
-      <span class="strip-name">Master</span>
+      <span class="strip-name">{mix?.name ?? 'Master'}</span>
       <span class="strip-kind">{$hostState.rack.masterLatencyMs.toFixed(1)} ms</span>
       </div>
-      <div class="strip-upper"><span class="strip-kind">Output 1–2</span></div>
+      <div class="strip-upper"><span class="strip-kind">Output {(mix?.outputPair ?? 0)*2+1}–{(mix?.outputPair ?? 0)*2+2}</span></div>
+      {#if mix}
+        {@const destination = mix.returnId}
+        {@render levelControl(destination, mix.name, 'Monitor master — ' + mix.name, mix.level,
+          level => setReturnLevel(destination, level))}
+      {:else}
       {@render levelControl('@master', 'Master', 'Master level', $hostState.product.daw.masterLevel,
         (level) => setMasterLevel(level))}
+      {/if}
       <span class="engine" class:hot={$hostState.audio.cpu > 0.8}>
         {Math.round($hostState.audio.cpu * 100)}% CPU{$hostState.audio.xruns > 0 ? ` · ${$hostState.audio.xruns} xruns` : ''}
       </span>
     </div>
 
+    {#if showBuses}
     <div class="strip add-bus">
       <button type="button" class="ghost" title="Group several instruments into one bus with its own effects"
               data-testid="mixer-add-bus" onclick={() => addBus()}>+ Bus</button>
     </div>
 
-    {#if parts.length === 0}
+    {/if}
+    {#if parts.length === 0 && bank === "All"}
       <div class="empty-hint">Nothing to mix yet — add parts in the rack above.</div>
     {/if}
+  </div>
+  {#if showChannel && focused.channelStrip}
+    <DeskChannelStrip part={focused} label={stripTitle(focused)} />
+  {/if}
   </div>
 </div>
 
 <style>
-  :global(.host-workspace.host-workspace) .mixer button.part-strip-name { width: 120px; max-width: 120px; height: 76px; flex: none; padding: 6px; white-space: normal; }
+  .finder { display:flex; align-items:center; flex-wrap:wrap; gap:0.65rem; padding:0.5rem; }
+  .desk { min-width:0; }
+  .desk.with-channel { display:grid; grid-template-columns:minmax(0,1fr) minmax(14rem,18rem); gap:.6rem; }
+  @media(max-width:760px) { .desk.with-channel { grid-template-columns:minmax(0,1fr); } }
+  .strip.drop-target { outline:2px solid var(--skin-primary, #78badb); }
+  :global(.host-workspace.host-workspace) .mixer button.part-strip-name { width: 90px; max-width: 90px; height: 76px; flex: none; padding: 6px; white-space: normal; }
   .mixer { --mixer-meter-height: 180px; min-width: 0; background: var(--host-bg-deep); border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-panel); padding: 10px; }
   .mixer-heading { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .mixer-heading h2 { margin: 0; font-size: 16px; }
   .mixer-heading > span { font-size: 10px; letter-spacing: .06em; color: var(--host-text-soft); }
   .mixer-heading > button { margin-left: auto; }
-  .strips { display: flex; gap: 10px; overflow-x: auto; align-items: stretch; }
+  .sections { display:flex; gap:4px; font-size:10px; color:var(--host-text-soft); }
+  .sections .engaged { color:var(--host-accent, #78badb); font-weight:bold; }
+  .strips { display: flex; gap: 5px; overflow-x: auto; align-items: stretch; }
   .strip { display: flex; flex-direction: column; align-items: center; gap: 8px;
            background: var(--host-surface); border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-panel);
-           padding: 10px 8px; min-width: 136px; flex: none; }
+           padding: 10px 8px; min-width: 98px; flex: none; }
   .strip-header { height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: none; }
   .strip-upper { height: var(--mixer-upper-height); display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; flex: none; }
   .level-control { display: flex; align-items: stretch; justify-content: center; gap: 12px; margin-top: 24px; }
   .peak-reading { font-size: 11px; color: var(--host-text-soft); font-variant-numeric: tabular-nums; }
-  .strip.focused { border-color: #67abe3; box-shadow: inset 0 0 0 1px #3d81c4; }
+  .strip.focused { border-color: var(--skin-primary, #67abe3); box-shadow: inset 0 0 0 1px var(--skin-primary, #3d81c4); }
   .strip.disabled { opacity: 0.68; }
-  .strip.return { background: #142020; }
-  .strip.master { background: #1d1a14; border-color: #3a3223; }
-  .strip.bus { background: #171d2a; border-color: #29344a; }
+  .strip.return { background: var(--host-active-surface, #142020); }
+  .strip.master { background: var(--host-pending-surface, #1d1a14); border-color: var(--host-line, #3a3223); }
+  .strip.bus { background: var(--host-accent-surface, #171d2a); border-color: var(--host-line, #29344a); }
   .strip.add-bus { justify-content: center; min-width: 76px; background: none; border-style: dashed; }
   .ghost { background: none; border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-control); color: var(--host-text-soft);
            cursor: pointer; font-size: 12px; padding: 3px 7px; }
   .mixer :global(.ghost.danger) { color: var(--host-danger); }
   .strip-name { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                font-size: 12px; font-weight: 600; color: #e2e8ed; background: none; border: none;
+                font-size: 12px; font-weight: 600; color: var(--skin-text, #e2e8ed); background: none; border: none;
                 cursor: pointer; padding: 2px 4px; }
   span.strip-name { cursor: default; }
   input.strip-name { width: 92px; box-sizing: border-box; text-align: center; }
-  .strip-kind { font-size: 11px; color: #8d9aa5; }
-  .pan { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #96a2ad; font-variant-numeric: tabular-nums; }
+  .strip-kind { font-size: 11px; color: var(--skin-dim, #8d9aa5); }
+  .pan { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--skin-label, #96a2ad); font-variant-numeric: tabular-nums; }
   .pan small { min-width: 26px; }
   .sends { display: flex; flex-direction: column; gap: 4px; width: 100%; }
-  .send { display: flex; height: 28px; align-items: center; gap: 6px; font-size: 11px; color: #96a2ad; }
+  .send { display: flex; height: 28px; align-items: center; gap: 6px; font-size: 11px; color: var(--skin-label, #96a2ad); }
   /* Rotate a horizontal range so WebKitGTK and WebView2 use the same thumb travel
      and pointer hit area. Increasing the value moves the cap upwards. */
   .fader-slot { position: relative; width: 26px; height: var(--mixer-meter-height); }
@@ -239,14 +393,14 @@
     position: absolute; left: 50%; top: 50%; width: var(--mixer-meter-height); height: 26px;
     margin: 0; direction: ltr; transform: translate(-50%, -50%) rotate(-90deg);
   }
-  .db { font-size: 12px; color: #b1bbc3; font-variant-numeric: tabular-nums; }
+  .db { font-size: 12px; color: var(--skin-label, #b1bbc3); font-variant-numeric: tabular-nums; }
   .switches { display: flex; gap: 4px; }
   .switches .toggle { min-width: 30px; font-size: 11px; padding: 3px 7px; background: var(--host-surface-raised); color: var(--host-text-soft);
                       border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-control); cursor: pointer; }
   .switches .toggle.on { background: var(--host-accent-surface); color: var(--host-text); border-color: var(--host-accent); }
   .out { font-size: 11px; background: var(--host-field); color: var(--host-text); border: 1px solid var(--host-line-soft);
          border-radius: var(--host-radius-control); }
-  .engine { font-size: 11px; color: #96a2ad; }
-  .engine.hot { color: #e0a056; }
-  .empty-hint { color: #66707b; font-size: 12px; align-self: center; padding: 20px; }
+  .engine { font-size: 11px; color: var(--skin-label, #96a2ad); }
+  .engine.hot { color: var(--skin-warn, #e0a056); }
+  .empty-hint { color: var(--skin-dim, #66707b); font-size: 12px; align-self: center; padding: 20px; }
 </style>

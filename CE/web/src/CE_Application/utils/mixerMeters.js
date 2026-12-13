@@ -37,6 +37,8 @@ export function applyMeterFrame(state, payload, now) {
     const was = Object.hasOwn(previous.channels, input.id) ? previous.channels[input.id] : undefined;
     channels.push([input.id, {
       current, receivedAt: now,
+      ...(Number.isFinite(input.reductionDb) ? {reductionDb:input.reductionDb} : {}),
+      ...(Number.isFinite(input.workerLoad) ? {workerLoad:input.workerLoad} : {}),
       levels: current.map((db, i) => Math.max(db, was?.levels[i] ?? -Infinity)),
       holds: current.map((db, i) => Math.max(db, was?.holds[i] ?? -Infinity)),
       holdUntil: current.map((db, i) => db >= (was?.holds[i] ?? -Infinity) ? now + HOLD_MS : was.holdUntil[i]),

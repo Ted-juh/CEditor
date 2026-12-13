@@ -844,7 +844,7 @@ juce::Array<LibraryVersion> pruneLibraryVersions (juce::Array<LibraryVersion> ve
     return kept;
 }
 
-float sonicDistance (const SonicProfile& a, const SonicProfile& b)
+float sonicDistance (const SonicProfile& a, const SonicProfile& b, bool includeDynamics)
 {
     // Nothing to compare is not "identical", and saying so is what keeps a half-probed library
     // from claiming matches it cannot support.
@@ -859,7 +859,7 @@ float sonicDistance (const SonicProfile& a, const SonicProfile& b)
         { a.tail       - b.tail,       0.55f },
         { a.width      - b.width,      0.40f },
         { a.noisiness  - b.noisiness,  0.45f },
-        { a.dynamics   - b.dynamics,   0.25f },
+        { a.dynamics   - b.dynamics,   includeDynamics ? 0.25f : 0.0f },
     };
 
     float sum = 0.0f, weights = 0.0f;
@@ -872,7 +872,7 @@ float sonicDistance (const SonicProfile& a, const SonicProfile& b)
     return juce::jlimit (0.0f, 1.0f, std::sqrt (sum / weights));
 }
 
-juce::Array<SonicAxisDelta> sonicDifferences (const SonicProfile& a, const SonicProfile& b)
+juce::Array<SonicAxisDelta> sonicDifferences (const SonicProfile& a, const SonicProfile& b, bool includeDynamics)
 {
     juce::Array<SonicAxisDelta> out;
     out.add ({ "brightness", b.brightness - a.brightness });
@@ -880,7 +880,7 @@ juce::Array<SonicAxisDelta> sonicDifferences (const SonicProfile& a, const Sonic
     out.add ({ "tail",       b.tail       - a.tail });
     out.add ({ "width",      b.width      - a.width });
     out.add ({ "noisiness",  b.noisiness  - a.noisiness });
-    out.add ({ "dynamics",   b.dynamics   - a.dynamics });
+    if (includeDynamics) out.add ({ "dynamics",   b.dynamics   - a.dynamics });
 
     std::stable_sort (out.begin(), out.end(),
                       [] (const SonicAxisDelta& x, const SonicAxisDelta& y)
@@ -983,7 +983,7 @@ juce::Array<SoundMatch> unplayedLikeHabits (const Library& library, int count,
 
 juce::Array<SoundMatch> nearestSounds (const Library& library, const SonicProfile& to, int count,
                                        const LibraryAvailability& isAvailable,
-                                       const juce::String& excludeRecordId)
+                                       const juce::String& excludeRecordId, bool includeDynamics)
 {
     juce::Array<SoundMatch> matches;
     if (! to.measured || count <= 0)
@@ -1000,7 +1000,7 @@ juce::Array<SoundMatch> nearestSounds (const Library& library, const SonicProfil
         if (! available)
             continue;
 
-        matches.add ({ &record, sonicDistance (to, record.sonic) });
+        matches.add ({ &record, sonicDistance (to, record.sonic, includeDynamics) });
     }
 
     std::stable_sort (matches.begin(), matches.end(),

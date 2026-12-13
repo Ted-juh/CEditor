@@ -36,7 +36,7 @@ test('resizing stretches the rows in use with plain steps and cuts them back', (
 
 test('clicks cycle each row through the values the engine plays', () => {
   assert.deepEqual([1, 2, 3, 4].map(nextRepeats), [2, 3, 4, 1]);
-  assert.deepEqual([0, 1, 2, -2, -1].map(nextOctave), [1, 2, -2, -1, 0]);
+  assert.deepEqual([0, 1, 2, 10, -10, -1].map(nextOctave), [1, 2, 3, -10, -9, 0]);
   assert.deepEqual([100, 75, 50, 25].map(nextChance), [75, 50, 25, 100]);
 });
 
@@ -66,7 +66,7 @@ test('the lane rows normalize and clamp like the native side', () => {
   } }).arp;
   assert.deepEqual(arp.ratchetPattern, [1, 4]);
   assert.deepEqual(arp.tiePattern, [1]);
-  assert.deepEqual(arp.octavePattern, [-2, 2]);
+  assert.deepEqual(arp.octavePattern, [-5, 5]);
   assert.deepEqual(arp.chancePattern, [100]);
   assert.equal(arp.feel, 'straight', 'an unknown feel reads as straight');
 });

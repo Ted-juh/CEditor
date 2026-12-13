@@ -18,6 +18,7 @@
 #include <cwctype>
 #include <cstdlib>
 #include <fstream>
+#include <filesystem>
 #include <mutex>
 #include <sstream>
 
@@ -57,7 +58,7 @@ namespace
     }
 
     // The first minute of every connection, frame by frame, both ways, with times:
-    // %APPDATA%\CEditor\ctrl49-trace.log, rewritten per connection. The display link is a
+    // in the calling product’s own connection log, rewritten per connection. The display link is a
     // one-way paint as far as the app can tell, and a keyboard that shows black instead of
     // what was sent says nothing about why. The device acknowledges every type-02 command
     // (02/3D, byte 3 = the command, byte 4 = 0x40 on success), so the trace shows what it
@@ -65,10 +66,10 @@ namespace
     class Ctrl49Trace
     {
     public:
-        Ctrl49Trace()
+        explicit Ctrl49Trace (const juce::File& log)
         {
-            if (const char* appData = std::getenv ("APPDATA"))
-                file.open (std::string (appData) + "\\CEditor\\ctrl49-trace.log", std::ios::trunc);
+            if (log.getParentDirectory().createDirectory().wasOk())
+                file.open (std::filesystem::path (log.getFullPathName().toWideCharPointer()), std::ios::trunc);
             start = std::chrono::steady_clock::now();
             write ("--", "connection: frames out (->) and replies in (<-), ms since discovery");
         }
@@ -159,7 +160,7 @@ namespace
     };
 } // namespace
 
-std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
+std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::File& connectionLog)
 {
     // Each way this can fail says something different to the person at the keyboard, so each
     // gets its own reason (Ctrl49DiscoveryProblem). They all used to come back as null, which
@@ -203,7 +204,7 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
     // drive, and the private capture refusing is also how a second process learns the
     // keyboard is taken at the driver level (the broker's own arbitration guards instances
     // of THIS product; the capture guards against everything else).
-    auto trace = std::make_shared<Ctrl49Trace>();
+    auto trace = std::make_shared<Ctrl49Trace> (connectionLog);
     auto output = std::make_unique<TracingOutput> (std::move (port), trace);
     auto input = std::make_shared<Ctrl49PrivateInput>();
     input->setObserver ([trace] (const Bytes& message) { trace->frame ("<-", message); });
@@ -228,6 +229,27 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
     {
         try { input->stop(); } catch (const std::exception&) {}
     };
+    if (const auto mackie = Ctrl49WinMmOutput::findPort (L"CTRL49 Mackie"))
+    {
+        try
+        {
+            auto lights = std::make_shared<Ctrl49WinMmOutput> (*mackie);
+            bindDeskButtonLights (*endpoints, [lights](int note, bool on)
+            {
+                try
+                {
+                    lights->sendShortMessage ({0x90, static_cast<std::uint8_t>(note),
+                                               static_cast<std::uint8_t>(on ? 127 : 0)});
+                    return true;
+                }
+                catch (const std::exception&) { return false; }
+            });
+        }
+        catch (const std::exception& error)
+        {
+            juce::Logger::writeToLog (juce::String ("CTRL49 button lights: ") + error.what());
+        }
+    }
     endpoints->description = "CTRL49 USB";
     return endpoints;
 }
@@ -238,7 +260,7 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
 
 namespace ceditor::ctrl49
 {
-std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints() { return nullptr; }
+std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::File&) { return nullptr; }
 } // namespace ceditor::ctrl49
 
 #endif // _WIN32

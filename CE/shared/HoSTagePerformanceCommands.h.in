@@ -1,0 +1,10 @@
+#pragma once
+#include <juce_core/juce_core.h>
+namespace ceditor::host
+{
+inline const juce::var& performanceCommands()
+{
+    static const auto definitions=juce::JSON::parse(R"catalog(@HOSTAGE_PERFORMANCE_COMMANDS@)catalog");
+    return definitions;
+}
+}

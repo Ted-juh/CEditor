@@ -2,10 +2,10 @@
   import Unplug from 'lucide-svelte/icons/unplug';
   import Filter from 'lucide-svelte/icons/filter';
   import VolumeX from 'lucide-svelte/icons/volume-x';
-  import Headphones from 'lucide-svelte/icons/headphones';
+  import CircleSlash from 'lucide-svelte/icons/circle-slash';
   import { floating } from '../utils/floatingUi.js';
   let { issues = [], onInspect = () => {} } = $props();
-  const icons = { plug: Unplug, filter: Filter, level: VolumeX, solo: Headphones };
+  const icons = { plug: Unplug, filter: Filter, level: VolumeX, solo: CircleSlash };
   let visible = $derived(issues.filter(issue => !issue.existing));
   // Below its icon, above it near the bottom, kept in the window and following it on scroll and resize
   // (utils/floatingUi.js) — it used to clamp only sideways, so a low icon's tip went off the bottom.

@@ -25,7 +25,93 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`, { timeout: DEV_SERVER_FIRST_LOAD_MS });
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
 
+  await page.evaluate(async () => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.addLiveInput();
+  });
+  await page.getByTestId('host-utility-devices').click();
+  await page.evaluate(async()=>{
+    const {hostAudioDevices}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostAudioDevices.update(d=>({...d,outputs:['M-Track'],current:'M-Track',listenDevices:[{name:'usb.wireless',label:'Wireless headphones'}]}));
+  });
+  const phones=page.getByRole('combobox',{name:/Headphone Listen output/});
+  await phones.selectOption({label:'Wireless headphones'});
+  await page.getByText('Headphone output connected',{exact:true}).waitFor();
+  assert.equal(await phones.inputValue(),'device:usb.wireless');
+  assert.equal(await page.getByRole('option',{name:'M-Track',exact:true}).evaluate(o=>o.selected),true);
+  await phones.selectOption({label:'Unassigned'});
+  assert.equal(await phones.inputValue(),'-1');
+
+  await page.evaluate(async()=>{
+    const {hostLineCheck}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostLineCheck.set({active:true,index:0,passed:0,confirmMain:true,rows:[
+      {kind:'Output',name:'Main PA',peak:0,mapped:true,status:'Pending',identified:false}]});
+  });
+  await page.getByRole('button',{name:'Play tone on main outputs'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Heard it · OK'}).isEnabled(),false);
+  await page.evaluate(async()=>{
+    const {hostLineCheck}=await import('/src/CE_Application/stores/instrumentHost.js');
+    hostLineCheck.set({active:false,index:0,rows:[]});
+  });
+  const mapInputs = page.getByRole('button',{name:'Map connections…'});
+  assert.equal(await mapInputs.getAttribute('aria-expanded'),'false');
+  await mapInputs.click();
+  await page.evaluate(async () => {
+    const {hostAudioDevices} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostAudioDevices.update(d=>({...d,availableOutputPairs:2}));
+  });
+  const mainOutput = page.getByLabel('Output connection name 1',{exact:true});
+  const mainRow = mainOutput.locator('xpath=../..');
+  await mainOutput.fill('PA speakers');
+  await mainRow.getByRole('button',{name:'Apply',exact:true}).click();
+  await mainRow.getByRole('button',{name:'Identify',exact:true}).click();
+  await mainRow.getByRole('button',{name:'Play tone on main outputs'}).waitFor();
+  await mainRow.getByRole('button',{name:'Cancel',exact:true}).click();
+  const nameField = page.getByLabel('Connection name',{exact:true}).last();
+  await nameField.fill('Vocal mic');
+  await page.getByLabel('Interface input',{exact:true}).last().selectOption({label:'Not mapped'});
+  await nameField.locator('xpath=../..').getByRole('button',{name:'Apply',exact:true}).click();
+  await page.waitForFunction(async () => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    let ok = false;
+    s.hostState.subscribe(st => { ok = st.rack.parts.some(p=>p.inputConnection==='Vocal mic' && p.audioReturnChannel===-1); })();
+    return ok;
+  });
+  await page.getByTestId('host-utility-close').click();
+  await page.evaluate(async () => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    let id;
+    s.hostState.subscribe(st=>{id=st.rack.parts.find(p=>p.inputConnection==='Vocal mic')?.partId;})();
+    s.removeRackPart(id);
+  });
+  await page.getByTestId('host-workspace-practice').click();
+  const practice = page.getByTestId('host-primary-practice');
+  await practice.getByText(/Open a MIDI or MusicXML song/).waitFor();
+  await page.evaluate(async () => {
+    const {hostPractice} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostPractice.set({song:{title:'Piano exercise',end:4,bars:[[0,'1']],
+      tracks:[{id:'rh',name:'Treble',notes:[[0,1,64,80,1,2]]}]},
+      beat:0,bar:0,next:[64],completed:0,options:{tempo:100,split:60,rigLevel:100,
+      hands:'both',maps:[{id:'rh',role:'right'}],first:0,last:0,countIn:0}});
+  });
+  await practice.getByRole('button',{name:'Tracks',exact:true}).click();
+  assert.equal(await practice.getByLabel('Who plays Treble').inputValue(),'right');
+  await practice.getByRole('heading',{name:'Piano exercise'}).waitFor();
+  assert.ok((await practice.locator('canvas').boundingBox()).width > 100);
+  await page.getByTestId('host-workspace-rack').click();
+
   // The dock: a grip you can see, which drags the editor taller.
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', {name:'HoSTage commands'});
+  await palette.getByRole('combobox').fill('tempo 96');
+  await palette.getByRole('option', {name:/Tempo 96 BPM/}).waitFor();
+  await page.keyboard.press('Enter');
+  await page.locator('dialog[aria-label="HoSTage commands"]').waitFor({state:'detached'});
+  await page.keyboard.press('Control+k');
+  assert.match(await palette.getByRole('option').first().textContent(), /Tempo 96 BPM/);
+  await palette.getByRole('combobox').fill('tempo 120');
+  await page.keyboard.press('Enter');
+  await page.locator('dialog[aria-label="HoSTage commands"]').waitFor({state:'detached'});
   const dock = page.getByTestId('host-dock');
   const grip = dock.getByRole('separator', { name: 'Resize the dock' });
   const gripBg = await grip.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -44,6 +130,22 @@ try {
 
   // Select all on click, anywhere in HoSTage.
   await page.getByTestId('dock-tab-sounds').click();
+  const reference = page.getByLabel('Reference recording');
+  const frames = 44100;
+  const wav = Buffer.alloc(44 + frames*2);
+  wav.write('RIFF',0); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(44100,24); wav.writeUInt32LE(88200,28); wav.writeUInt16LE(2,32);
+  wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(frames*2,40);
+  for(let i=0;i<frames;i++) wav.writeInt16LE(Math.round(14000*Math.sin(i*.02)),44+2*i);
+  await reference.setInputFiles({name:'reference.wav',mimeType:'audio/wav',buffer:wav});
+  const waveform = page.getByRole('img',{name:/Recording waveform/});
+  await waveform.waitFor();
+  await page.getByLabel('start (s)',{exact:true}).fill('0.20');
+  await page.getByLabel('start (s)',{exact:true}).press('Tab');
+  await page.getByRole('button',{name:'Find matches',exact:true}).click();
+  await page.getByText('Recording analysis requires the HoSTage audio engine.').waitFor();
+  await reference.locator('..').getByRole('button',{name:'Close',exact:true}).click();
   const search = page.getByPlaceholder(/Search sounds/);
   await search.fill('warm pad');
   await page.getByTestId('dock-tab-zone').click();
@@ -61,6 +163,26 @@ try {
     return value;
   });
 
+  await page.getByTestId('dock-tab-chain').click();
+  const chain = page.getByRole('navigation', {name:'Part signal chain'});
+  await chain.getByRole('button', {name:'Fader & sends'}).click();
+  await page.getByRole('slider', {name:'Level',exact:true}).waitFor();
+  await chain.getByTitle('Add a MIDI module').click();
+  await page.getByRole('button',{name:'+ Add module…',exact:true}).waitFor();
+  await chain.getByTitle('Add an audio insert').click();
+  await page.getByTestId('host-part-fx').waitFor();
+  await page.getByTestId('dock-tab-sounds').click();
+
+  await page.getByTestId('host-utility-appearance').click();
+  const programSwatches = page.getByRole('group',{name:'HoSTage window'});
+  const stageSwatches = page.getByRole('group',{name:'Stage screen'});
+  await programSwatches.getByRole('button',{name:'Walnut 1971'}).click();
+  await stageSwatches.getByRole('button',{name:'Swiss Flat 2011'}).click();
+  assert.equal(await page.getByTestId('instrument-host-workspace').getAttribute('data-skin'),'13');
+  assert.equal(await stageSwatches.getByRole('button',{name:'Swiss Flat 2011'}).getAttribute('aria-pressed'),'true');
+  await programSwatches.getByRole('button',{name:'HoSTage Classic'}).click();
+  await stageSwatches.getByRole('button',{name:'Follow HoSTage'}).click();
+  await page.getByTestId('host-utility-close').click();
   // Transport: drag-or-type tempo, tap tempo, beats per bar and the beat unit as toggles.
   const tempo = page.getByTestId('host-tempo');
   await tempo.press('ArrowUp');
@@ -101,6 +223,47 @@ try {
   await params.getByRole('button', { name: /Filter/ }).click().catch(() => {});
   const cutoff = params.getByRole('slider', { name: 'Cutoff' });
   await cutoff.waitFor();
+  await params.getByRole('button',{name:'Learn macro',exact:true}).click();
+  const learner = page.getByRole('group',{name:'Learning macro'});
+  const initial = Number(await cutoff.getAttribute('aria-valuenow'));
+  const learnBox = await cutoff.boundingBox();
+  await page.mouse.move(learnBox.x+learnBox.width/2,learnBox.y+learnBox.height/2);
+  await page.mouse.down();
+  await page.mouse.move(learnBox.x+learnBox.width*.72,learnBox.y+learnBox.height/2,{steps:5});
+  await page.mouse.up();
+  await learner.getByText(/Cutoff/).waitFor();
+  await learner.getByRole('button',{name:'Cancel'}).click();
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),initial,'cancel restores the learned knob');
+  const wheel = params.getByRole('button', { name: 'Mod wheel', exact: true });
+  async function dragSource(source, target) {
+    await source.scrollIntoViewIfNeeded();
+    await target.scrollIntoViewIfNeeded();
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2, {steps: 3});
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {steps: 12});
+    await page.mouse.move(to.x + to.width / 2 + 2, to.y + to.height / 2);
+    await page.mouse.up();
+  }
+  await dragSource(wheel, cutoff);
+  const depth = params.getByRole('button', { name: 'Depth MW on Cutoff' });
+  await depth.waitFor();
+  assert.match(await depth.innerText(), /25%/);
+  await dragSource(params.getByRole('button', { name: 'Velocity', exact: true }), cutoff);
+  const velocityDepth = params.getByRole('button', { name: 'Depth VEL on Cutoff' });
+  await velocityDepth.waitFor();
+  const ring = await depth.boundingBox();
+  await page.mouse.move(ring.x + 4, ring.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(ring.x + 4, ring.y + 64, {steps: 4});
+  await page.mouse.up();
+  assert.ok((await state()).rack.modulationRoutes.some(r => r.sourceType === 'modWheel' && r.amount < 0));
+  await depth.dblclick();
+  await depth.waitFor({state: 'detached'});
+  await velocityDepth.dblclick();
+  await velocityDepth.waitFor({state: 'detached'});
   // The bar is measured and then pressed where it was measured. The dock has just changed tab and
   // may still be laying out, and a press aimed at where the bar was a moment ago lands on nothing:
   // the value then never moves, which is how this failed in two full runs out of three and never on
@@ -121,10 +284,24 @@ try {
   // the answer comes it reads the old one, which on a loaded machine is still there when read.
   await page.waitForFunction((el) => Number(el.getAttribute('aria-valuenow')) > 0.7, await cutoff.elementHandle(), { timeout: 5000 })
     .catch(() => {});
-  const moved = Number(await cutoff.getAttribute('aria-valuenow'));
-  assert.ok(moved > 0.7, `dragging the bar right raises the value (${moved})`);
+  await page.getByRole('button', {name:'Mark',exact:true}).click();
+  const markedCutoff = Number(await cutoff.getAttribute('aria-valuenow'));
   await cutoff.dblclick();
-  assert.ok(Math.abs(Number(await cutoff.getAttribute('aria-valuenow')) - 0.5) < 0.02, 'a double-click resets to the default');
+  const compare = page.getByRole('button', {name:'Hold to compare', exact:true});
+  await compare.focus();
+  await page.keyboard.down('Backquote');
+  await page.getByText('Changed since Mark', {exact:true}).waitFor();
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),markedCutoff);
+  await page.keyboard.up('Backquote');
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),0.5);
+  const compareBox = await compare.boundingBox();
+  await page.mouse.move(compareBox.x + 5, compareBox.y + 5);
+  await page.mouse.down();
+  await page.getByText('Changed since Mark', {exact:true}).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  assert.equal(Number(await cutoff.getAttribute('aria-valuenow')),0.5, 'leaving the window releases a held comparison');
+  assert.ok(markedCutoff > 0.7, 'dragging the parameter bar raises cutoff before marking');
   await params.getByTestId('param-bar-value').first().click();
   assert.equal(await params.getByLabel('Type a value for Cutoff').count(), 1, 'one click on the number opens typing');
   await page.keyboard.press('Escape');
@@ -211,6 +388,11 @@ try {
   assert.equal(reversed.inverted, true, 'dragging the ends past each other reverses the target');
   assert.ok(reversed.rangeMin < 0.15 && reversed.rangeMax > 0.25, `and keeps both ends (${reversed.rangeMin}-${reversed.rangeMax})`);
   assert.match(await band.innerText(), /reversed/);
+  await band.locator('..').getByRole('button',{name:'Show the range'}).click();
+  const showRange = page.getByRole('group',{name:'Show the range'});
+  await showRange.getByRole('button',{name:'Next'}).click();
+  await showRange.getByRole('button',{name:'Done'}).click();
+  assert.equal((await macro()).targets[0].rangeMin,(await macro()).targets[0].rangeMax,'taking both endpoints at the same position produces a fixed range');
   if (process.env.HOST_SCREENSHOTS) await page.getByTestId('host-macros').screenshot({ path: `${process.env.HOST_SCREENSHOTS}/macros.png` });
   await page.getByTestId('macro-knob').last().press('ArrowUp');
   assert.ok((await macro()).value > 0, 'the macro knob turns');
@@ -239,11 +421,13 @@ try {
     }
     return names;
   };
-  await busFx.locator('select').selectOption('mock-reverb');
-  await busFx.locator('select').selectOption('mock-comp');
+  await busFx.getByRole('combobox', {name:/Add an effect/}).selectOption('mock-reverb');
+  await busFx.getByRole('combobox', {name:/Add an effect/}).selectOption('mock-comp');
   assert.deepEqual(await busNames(['Sweet Reverb', 'Big Comp']), ['Sweet Reverb', 'Big Comp'], 'effects are added to the bus');
   await busFx.getByRole('button', { name: 'Move Big Comp earlier in the chain' }).click();
   assert.deepEqual(await busNames(['Big Comp', 'Sweet Reverb']), ['Big Comp', 'Sweet Reverb'], 'and reordered');
+  await busFx.getByLabel('On failure').first().selectOption('silent');
+  assert.equal((await busEffects())[0].failSilent, true, 'failure policy follows the chosen insert');
   await busFx.getByLabel('Bypass Sweet Reverb').click();
   assert.equal((await busEffects()).find((e) => e.pluginName === 'Sweet Reverb').bypassed, true, 'and bypassed');
   const removeComp = busFx.locator('.fx-row').first().getByTitle('Remove this effect');
@@ -286,6 +470,16 @@ try {
   await page.getByTestId('surface-describe').waitFor();
   assert.equal(await page.getByTestId('host-utility-project').count(), 1, 'back in the editor, everything returns');
 
+  await page.getByRole('button',{name:'Page from touched controls…'}).click();
+  const pageBuilder = page.getByRole('region',{name:'Page from touched controls'});
+  await pageBuilder.getByRole('checkbox').first().waitFor();
+  const checked = pageBuilder.locator('input:checked');
+  assert.ok(await checked.count()>0 && await checked.count()<=8);
+  await pageBuilder.getByLabel('New control page name').fill('Touched on stage');
+  await pageBuilder.getByRole('button',{name:'Make the page',exact:true}).click();
+  await pageBuilder.waitFor({state:'detached'});
+  assert.equal((await state()).rack.pages.at(-1).name,'Touched on stage');
+
   // Shows: the rig saved with everything its songs need, changed, gone back to, and switched.
   await page.getByTestId('host-utility-shows').click();
   await page.getByTestId('host-shows-panel').waitFor();
@@ -293,6 +487,12 @@ try {
   await page.getByTestId('show-new-name').fill('Friday: Paradiso');
   await page.getByTestId('show-save-as').click();
   assert.equal(await page.getByTestId('show-current-name').innerText(), 'Friday: Paradiso');
+  await page.getByText('Gig history',{exact:true}).click();
+  await page.getByLabel('Gig name').fill('Friday night');
+  await page.getByRole('button',{name:'Keep gig snapshot'}).click();
+  await page.getByText('Friday night',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Compare with current rig'}).click();
+  await page.getByText('No changes found.',{exact:true}).waitFor();
   const partCount = async () => (await state()).rack.parts.length;
   const addPartFromStore = () => page.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
@@ -402,6 +602,85 @@ try {
     'and, reached anyway, says where products are made');
   await page.getByTestId('host-utility-close').click();
 
+  await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
+  await page.getByRole('button', { name: '+ Audio input', exact: true }).click();
+  await page.getByRole('button', {name:'Unmute input', exact:true}).click();
+  await page.getByRole('button', {name:'Mute inputs', exact:true}).click();
+  await page.getByRole('button', {name:'Unmute input', exact:true}).waitFor();
+  await page.getByLabel('Input trim (dB)').fill('-6');
+  await page.getByLabel('Input trim (dB)').press('Tab');
+  assert.equal((await state()).rack.parts.at(-1).inputTrimDb, -6);
+  await page.getByRole('button', {name:'Mixer',exact:true}).first().click();
+  const channel = page.getByTestId('desk-channel');
+  await channel.getByLabel('Four-band EQ').check();
+  await channel.getByLabel('Band 2 gain').fill('6');
+  await channel.getByLabel('Band 2 gain').press('Tab');
+  assert.equal((await state()).rack.parts.at(-1).channelStrip.bands[1].gain,6);
+  assert.notEqual(await channel.locator('polyline').getAttribute('points'),'0,48 240,48');
+  await channel.getByLabel('Compressor',{exact:true}).check();
+  assert.equal((await state()).rack.parts.at(-1).channelStrip.compressor,true);
+  const bank = page.getByRole('combobox', {name:'Bank',exact:true});
+  await bank.selectOption('Inputs');
+  assert.equal(await page.getByTestId('mixer-part-strip').count(),1);
+  await bank.selectOption('Parts');
+  assert.equal(await channel.count(),0);
+  await bank.selectOption('Inputs');
+  const monitorId = await page.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    store.addReturn();
+    let ret;
+    store.hostState.subscribe(s => ret = s.rack.returns.at(-1))();
+    store.setReturnOutput(ret.returnId,1);
+    return ret.returnId;
+  });
+  const deskPart = (await state()).rack.parts.at(-1);
+  await page.getByLabel('Faders show').selectOption(monitorId);
+  await page.getByRole('button',{name:'Feedback finder'}).click();
+  const finder=page.getByRole('region',{name:'Feedback finder'});
+  await finder.getByText('Listening for a sustained ring…').waitFor();
+  assert.equal(await finder.getByRole('button',{name:'Apply notch'}).isEnabled(),false);
+  await page.evaluate(async () => {
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    s.hostState.update(state=>({...state,product:{...state.product,daw:{...state.product.daw,feedbackHz:997}}}));
+  });
+  await finder.getByRole('button',{name:'Apply notch'}).click();
+  await finder.getByText('Active notch · 997 Hz').waitFor();
+  await finder.getByRole('button',{name:'Remove notch'}).click();
+  assert.equal((await state()).product.daw.feedbackNotchHz,0);
+  await finder.getByRole('button',{name:'Close'}).click();
+  await page.getByTestId('mixer-part-strip').locator('input.fader').press('ArrowUp');
+  const changedPart = (await state()).rack.parts.at(-1);
+  assert.equal(changedPart.volume,deskPart.volume);
+  const monitorSend = changedPart.sends.find(send => send.returnId === monitorId);
+  assert.ok(monitorSend.preFader && monitorSend.level > 0);
+  await bank.selectOption('Monitor mixes');
+  const monitorName=(await state()).rack.returns.find(r=>r.returnId===monitorId).name;
+  await page.getByRole('button',{name:'solo '+monitorName,exact:true}).click();
+  assert.equal((await state()).rack.returns.find(r=>r.returnId===monitorId).solo,true);
+  await page.getByRole('button',{name:'solo '+monitorName,exact:true}).click();
+  assert.equal(await page.getByTestId('mixer-part-strip').count(),0);
+  await page.getByLabel('Faders show').selectOption('');
+  await page.getByRole('button', {name:'Rack',exact:true}).first().click();
+  await page.evaluate(async () => {
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    window.__JUCE__={backend:{emitEvent:(name,payload)=>{
+      if(payload.cmd==='finishPluginSwap') window.submittedSwap=payload;
+    }}};
+    s.hostState.update(state=>({...state,swapReview:{partId:state.rack.focusedPartId,token:'review01',from:'Old synth',to:'New synth',
+      choices:[{id:'osc',name:'Oscillator'},{id:'filter',name:'Cutoff'}],
+      rows:[{key:'knob',location:'Knob 1',oldId:'a',oldName:'Cutoff',quality:'Same name',checked:true,suggested:'filter'},
+            {key:'pin',location:'Pin',oldId:'b',oldName:'Wave',quality:'Check guess',checked:false,suggested:'osc'}]}}));
+  });
+  const swap=page.getByRole('region',{name:'Review plug-in mappings'});
+  assert.ok(await swap.getByLabel('Keep Knob 1').isChecked());
+  assert.equal(await swap.getByLabel('Keep Pin').isChecked(),false);
+  await swap.getByLabel('Keep Knob 1').uncheck();
+  await swap.getByLabel('New parameter for Pin').focus();
+  await swap.getByLabel('New parameter for Pin').selectOption('filter');
+  await swap.getByRole('button',{name:'Keep these'}).click();
+  assert.deepEqual((await page.evaluate(()=>window.submittedSwap)).matches,[{key:'pin',oldId:'b',id:'filter'}]);
+  await swap.getByRole('button',{name:'Leave all unresolved'}).click();
+  assert.equal((await page.evaluate(()=>window.submittedSwap)).dismiss,true);
   assert.deepEqual(errors, [], 'no uncaught page errors');
   console.log('hostWorkspace: the dock, select-all, transport, Params, Zone, part rows, mixer, macros, returns, bus effects, Try as player, shows, making a player, the data folder and Build product work as drawn');
 } finally {

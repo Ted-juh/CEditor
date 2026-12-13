@@ -43,14 +43,9 @@ public:
         next->audio = std::move (snapshot);
         next->rate = sourceRate > 0.0 ? sourceRate : 1.0;
 
-        {
-            const juce::SpinLock::ScopedLockType lock (clipLock);
-            pending = std::move (next);
-        }
-
-        // Playing from HERE, not from the first block that manages to pick the clip up: a
-        // caller that starts a snapshot and then asks whether anything is sounding must be told
-        // yes, and the browser's indicator must not lag the sound by a block.
+        const juce::SpinLock::ScopedLockType lock(clipLock);
+        pending = std::move(next);
+        pendingFadeSeconds = -1;
         restartPending = true;
         playing = true;
     }
@@ -58,8 +53,14 @@ public:
     /** Fades out and stops. The live instrument taking over is the usual caller. */
     void stop (float fadeSeconds = 0.03f)
     {
-        fadeSamplesRemaining = juce::jmax (1, (int) (fadeSeconds * juce::jmax (1.0, currentRate)));
-        fading = true;
+        const juce::SpinLock::ScopedLockType lock(clipLock);
+        if (pending)
+        {
+            pending.reset();
+            restartPending = false;
+            playing = false;
+        }
+        pendingFadeSeconds = juce::jmax(0.f,fadeSeconds);
     }
 
     /** True while anything is audible — the browser's "is it the snapshot or the real thing"
@@ -82,6 +83,12 @@ public:
         // this block plays what it already had (or nothing) and the next one picks it up.
         {
             const juce::SpinLock::ScopedTryLockType lock (clipLock);
+            if (lock.isLocked() && pendingFadeSeconds >= 0)
+            {
+                fadeSamplesRemaining = juce::jmax(1,(int)(pendingFadeSeconds * currentRate));
+                pendingFadeSeconds = -1;
+                fading = true;
+            }
             if (lock.isLocked() && pending != nullptr)
             {
                 clip = std::move (pending);
@@ -90,6 +97,7 @@ public:
                 gain = 1.0f;
                 fading = false;
                 restartPending = false;
+                playing = true;
             }
         }
 
@@ -122,8 +130,6 @@ public:
             // Linear between the two neighbours: a preview at a fractional rate, not a resampler
             // anybody masters through.
             const auto fraction = (float) (position - (double) index);
-            const auto value = source.getSample (0, index) * (1.0f - fraction)
-                                 + source.getSample (0, index + 1) * fraction;
 
             if (fading)
             {
@@ -137,7 +143,11 @@ public:
             }
 
             for (int channel = 0; channel < channels; ++channel)
+            {
+                const auto ch = juce::jmin(channel,source.getNumChannels()-1);
+                const auto value = source.getSample(ch,index)*(1-fraction) + source.getSample(ch,index+1)*fraction;
                 audio.setSample (channel, i, value * gain);
+            }
 
             position += step;
         }
@@ -168,6 +178,7 @@ private:
 
     juce::SpinLock clipLock;
     std::shared_ptr<Clip> clip, pending;
+    float pendingFadeSeconds = -1;
 
     std::atomic<bool> playing { false };
     std::atomic<bool> restartPending { false };

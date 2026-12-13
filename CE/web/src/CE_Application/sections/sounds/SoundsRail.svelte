@@ -344,8 +344,8 @@
   .rail-row { display: flex; align-items: center; gap: 2px; }
   .rail-row .rail-item { flex: 1; min-width: 0; }
   .drop { border-radius: 4px; }
-  .drop.over { outline: 2px dashed #d9a13c; outline-offset: 1px; background: #d9a13c14; }
-  .rail-head button.add { font-size: 10.5px; padding: 0 4px; color: #7fb4e0; }
+  .drop.over { outline: 2px dashed var(--skin-warn, #d9a13c); outline-offset: 1px; background: color-mix(in srgb, var(--skin-warn, #d9a13c) 8%, transparent); }
+  .rail-head button.add { font-size: 10.5px; padding: 0 4px; color: var(--skin-primary, #7fb4e0); }
   .frow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .frow.actions { margin-top: 2px; }
   .flabel { color: var(--host-text-dim); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
@@ -355,12 +355,12 @@
   .play-note.dim { color: var(--host-text-dim); }
   .measured { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
   .axis { display: flex; flex-direction: column; gap: 2px; min-width: 132px;
-          padding: 4px 6px; border: 1px solid var(--host-line-soft); border-radius: 4px; background: #14181b; }
-  .axis.on { border-color: #4a86bd; background: #7fb4e00f; }
+          padding: 4px 6px; border: 1px solid var(--host-line-soft); border-radius: 4px; background: var(--skin-bg, #14181b); }
+  .axis.on { border-color: var(--skin-primary, #4a86bd); background: color-mix(in srgb, var(--skin-primary, #7fb4e0) 6%, transparent); }
   button.axis-name { display: flex; align-items: baseline; gap: 5px; background: none; border: 0; padding: 0;
                      color: var(--host-text-soft); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
   button.axis-name:hover:not(:disabled) { color: var(--host-text); border-color: transparent; }
-  .axis.on button.axis-name { color: #7fb4e0; }
+  .axis.on button.axis-name { color: var(--skin-primary, #7fb4e0); }
   .axis-value { text-transform: none; letter-spacing: 0; color: var(--host-text-dim); font-size: 10px; }
   .axis.on .axis-value { color: var(--host-text-soft); }
   .name-field { width: 170px; }
@@ -379,7 +379,7 @@
                 border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; color: var(--host-text-soft); font-size: 12px; }
   button.tick:hover:not(:disabled) { background: var(--host-surface-raised); color: var(--host-text); border-color: transparent; }
   .tick .box { width: 11px; height: 11px; flex: none; border-radius: 2px; border: 1px solid var(--host-line-strong, #526170); }
-  .tick.on .box { background: #5b9bd5; border-color: #79b9ee; }
+  .tick.on .box { background: var(--skin-primary, #5b9bd5); border-color: var(--skin-primary, #79b9ee); }
   .tick.no .box { background: #e05656; border-color: #e05656; }
   .tick.no .tname { text-decoration: line-through; color: var(--host-text-dim); }
   .tick .tname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

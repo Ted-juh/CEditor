@@ -121,6 +121,13 @@ public:
                     tracked = 0;
                 }
             }
+            else if (message.isAftertouch())
+            {
+                const int pitch = activeOutNote[message.getChannel()-1][message.getNoteNumber()];
+                if (pitch != 0 && on)
+                    out.addEvent (juce::MidiMessage::aftertouchChange (message.getChannel(),
+                                  pitch - 1, message.getAfterTouchValue()), position);
+            }
             else if (message.getChannel() > 0)
             {
                 // Channel messages that are not notes (CC, pitch wheel, aftertouch, program):

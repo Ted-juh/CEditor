@@ -52,6 +52,48 @@ inline bool isShowFileName (const juce::String& fileName)
         && ! fileName.startsWith ("..");
 }
 
+/** A show can carry rack captures inside its library. Collect the media dependencies of each
+    included rack, using the same validation as session restore before resolving file names. */
+inline bool backingAssets (const juce::var& document, juce::StringArray& assets)
+{
+    const auto collect = [&] (const juce::var& rack)
+    {
+        if(const auto* parts=rack["parts"].getArray()) for(const auto& part:*parts)
+        {
+            if(part["pluginCeId"].toString()!="hostage.builtin.oneshots") continue;
+            const auto encoded=part["stateBlob"].toString();
+            if(encoded.isEmpty()) continue;
+            juce::MemoryOutputStream decoded;
+            if(encoded.length()>65536 || !juce::Base64::convertFromBase64(decoded,encoded))return false;
+            const auto kit=juce::JSON::parse(decoded.toUTF8());
+            const auto* pads=kit.getArray();
+            if(!pads || pads->size()>64)return false;
+            for(const auto& pad:*pads)
+            {
+                auto name=pad["asset"].toString();
+                if(name.isEmpty())continue;
+                if(name.startsWith(".") || name.containsAnyOf("/\\:") || name!=juce::File::createLegalFileName(name))return false;
+                assets.addIfNotAlreadyThere(name);
+            }
+        }
+        if (const auto* songs = rack["setlist"]["items"].getArray())
+            for (const auto& song : *songs)
+            {
+                if (! song.hasProperty ("backing")) continue;
+                juce::Array<perf::BackingStem> stems;
+                if (! perf::readBackingStems (song["backing"], stems)) return false;
+                for (const auto& stem : stems) assets.addIfNotAlreadyThere (stem.asset);
+            }
+        return true;
+    };
+    if (! collect (document["rack"])) return false;
+    if (const auto* records = document["library"]["records"].getArray())
+        for (const auto& record : *records)
+            if (record["type"].toString() == "rack" && ! collect (juce::JSON::parse (record["rackManifest"].toString())))
+                return false;
+    return true;
+}
+
 struct PluginNeed
 {
     juce::String ceId, name, vendor;
@@ -63,7 +105,7 @@ inline void collectPlugins (const Performance& performance, std::map<juce::Strin
 {
     const auto add = [&into] (const juce::String& ceId, const juce::String& name, const juce::String& vendor)
     {
-        if (ceId.isNotEmpty() && into.find (ceId) == into.end())
+        if (ceId.isNotEmpty() && ceId!="hostage.builtin.oneshots" && into.find (ceId) == into.end())
             into[ceId] = { ceId, name, vendor };
     };
     const auto chain = [&add] (const juce::Array<EffectSlot>& effects)
@@ -128,13 +170,15 @@ inline void remapRecordIds (Performance& performance, const std::map<juce::Strin
         swap (item.rackRecordId);
 }
 
-/** A setlist item's notes are "what the player needs to read on stage": somebody's own words,
-    and the only personal prose in a rack (see factoryPerformance in build-host-product.mjs). A
-    show built into a product leaves them out unless the Host Project asks for them. */
+/** Stage notes and section charts travel in a factory product only when the owner includes them. */
 inline void stripStageNotes (Performance& performance)
 {
-    for (auto& item : performance.setlist.items)
-        item.notes = {};
+    for (auto& section : performance.arrangement.items) { section.chart.clear(); section.rehearsalNote.clear(); }
+    for (auto& song : performance.setlist.items)
+    {
+        song.notes.clear();
+        for (auto& section : song.sections.items) { section.chart.clear(); section.rehearsalNote.clear(); }
+    }
 }
 
 } // namespace ceditor::host::show

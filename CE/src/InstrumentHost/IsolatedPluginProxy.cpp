@@ -1,3 +1,4 @@
+#include "HostedParameterGroups.h"
 #include "IsolatedPluginProxy.h"
 #include "EditorSnapshot.h"
 #include "LiveWorkerDiagnostics.h"
@@ -69,21 +70,22 @@ struct IsolatedPluginProxy::Connection
     juce::String pluginName;
 };
 
-class IsolatedPluginProxy::RemoteParameter final : public juce::HostedAudioProcessorParameter
+class IsolatedPluginProxy::RemoteParameter final : public juce::HostedAudioProcessorParameter, public HostedParameterGroup
 {
 public:
     RemoteParameter (IsolatedPluginProxy& ownerToUse, ParameterMetadata metadataToUse)
         : juce::HostedAudioProcessorParameter (1), owner (ownerToUse),
           metadata (std::move (metadataToUse)),
-          value (metadata.value)
+          value (std::make_shared<std::atomic<float>>(metadata.value))
     {
     }
 
-    float getValue() const override { return value.load (std::memory_order_acquire); }
+    std::shared_ptr<std::atomic<float>> mirror()const{return value;}
+    float getValue() const override { return value->load (std::memory_order_acquire); }
     void setValue (float newValue) override
     {
         const auto normal = juce::jlimit (0.0f, 1.0f, newValue);
-        value.store (normal, std::memory_order_release);
+        value->store (normal, std::memory_order_release);
         // Keep the host command separate from the display mirror, which worker feedback
         // updates too. Both delivery paths must see the same value for a given revision.
         auto previous = hostEdit.load();
@@ -99,6 +101,7 @@ public:
         return metadata.name.substring (0, maximumLength);
     }
     juce::String getLabel() const override { return metadata.label; }
+    juce::String groupPath() const override { return metadata.group; }
     juce::String getText (float normalisedValue, int maximumLength) const override
     {
         return owner.parameterText (metadata.index, normalisedValue, maximumLength);
@@ -120,18 +123,18 @@ public:
                  std::bit_cast<float> (static_cast<juce::uint32> (edit)), parameterValue,
                  static_cast<juce::uint32> (edit >> 32) };
     }
-    juce::uint32 flushedRevision = 0; // control thread only
+    juce::uint32 flushedRevision = 0; // serialized by requestLock
     void setFromWorker (float newValue)
     {
         const auto normal = juce::jlimit (0.0f, 1.0f, newValue);
-        if (normal != value.exchange (normal, std::memory_order_acq_rel))
+        if (normal != value->exchange (normal, std::memory_order_acq_rel))
             sendValueChangedMessageToListeners (normal);
     }
 
 private:
     IsolatedPluginProxy& owner;
     const ParameterMetadata metadata;
-    std::atomic<float> value { 0.0f };
+    std::shared_ptr<std::atomic<float>> value;
     std::atomic<juce::uint64> hostEdit { 0 };
 };
 
@@ -594,6 +597,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const juce::va
             parameter.index = (int) item.getProperty ("index", (int) result.parameters.size());
             parameter.id = item.getProperty ("id", juce::String (parameter.index)).toString();
             parameter.name = item.getProperty ("name", parameter.id).toString();
+            parameter.group = item.getProperty ("group", {}).toString();
             parameter.label = item.getProperty ("label", {}).toString();
             parameter.value = juce::jlimit (0.0f, 1.0f,
                 (float) item.getProperty ("value", 0.0));
@@ -630,8 +634,8 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
     blockBridge->setPipelineLatency (static_cast<juce::uint32> (initialBlockSize));
     remoteParameters.reserve (metadata.parameters.size());
     sentParameterRevisions.resize (metadata.parameters.size());
-    pendingParameterEvents.resize (std::min (
-        metadata.parameters.size(), static_cast<size_t> (maxParameterEventsPerBlock)));
+    pendingParameterEvents.resize (maxParameterEventsPerBlock);
+    timedParameters->prepare (metadata.parameters.size());
     for (const auto& parameter : metadata.parameters)
     {
         auto* remote = new RemoteParameter (*this, parameter);
@@ -677,6 +681,18 @@ void IsolatedPluginProxy::terminateWorker() noexcept
         logDiagnostic ("worker_exited",
                        "exit code " + juce::String (connection->process->getExitCode()));
     }
+}
+
+void IsolatedPluginProxy::setFailSilent (bool silent) noexcept
+{
+    blockBridge->setFailSilent (silent);
+}
+
+double IsolatedPluginProxy::workerLoadPercent() const noexcept
+{
+    if (connection == nullptr || connection->mapping == nullptr || ! workerIsRunning()) return -1.0;
+    const auto value = connection->mapping->dataPlane().getHeader()->processorLoad.load (std::memory_order_relaxed);
+    return value == 0 ? -1.0 : (value - 1) * 0.1;
 }
 
 bool IsolatedPluginProxy::workerIsRunning() const noexcept
@@ -1049,6 +1065,7 @@ bool IsolatedPluginProxy::applyParameterValues (const juce::MemoryBlock& payload
 
 bool IsolatedPluginProxy::flushParameterValues (int timeoutMs, juce::String& error)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     juce::Array<juce::var> edits;
     std::vector<ParameterEvent> pending;
     for (auto* parameter : remoteParameters)
@@ -1179,6 +1196,24 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         // is delivered over later blocks without losing or starving its high indexes.
         sentParameterRevisions[index] = command.revision;
     }
+    for (const auto& point : timedParameters->finish())
+    {
+        auto& parameter = *remoteParameters[static_cast<size_t> (point.parameter)];
+        parameter.setValue (point.value);
+        // If even the worker's wire limit is exhausted, the ordinary revision
+        // scan delivers the final value on a later block.
+        if (count == pendingParameterEvents.size())
+            continue;
+        auto event = parameter.hostCommand();
+        event.sampleOffset = static_cast<juce::uint32> (point.offset);
+        pendingParameterEvents[count++] = event;
+        sentParameterRevisions[static_cast<size_t> (point.parameter)] = event.revision;
+    }
+    std::sort(pendingParameterEvents.begin(),pendingParameterEvents.begin()+count,[](const auto& a,const auto& b){
+        if(a.sampleOffset!=b.sampleOffset)return a.sampleOffset<b.sampleOffset;
+        if(a.parameterIndex!=b.parameterIndex)return a.parameterIndex<b.parameterIndex;
+        return a.revision<b.revision;
+    });
     return { pendingParameterEvents.data(), count };
 }
 
@@ -1507,6 +1542,7 @@ void IsolatedPluginProxy::sendEditorClose() noexcept
 
 bool IsolatedPluginProxy::readFreshState (juce::MemoryBlock& state, juce::String& error)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     if (! flushParameterValues (3000, error)
         || ! request (MessageType::getState, {}, MessageType::stateReply, state, 3000, error))
         return false;
@@ -1517,6 +1553,8 @@ bool IsolatedPluginProxy::readFreshState (juce::MemoryBlock& state, juce::String
 
 void IsolatedPluginProxy::getStateInformation (juce::MemoryBlock& state)
 {
+    const juce::ScopedLock stateGuard (requestLock);
+    lastStateFromCache.store (false);
     juce::String error;
     juce::MemoryBlock getStatePayload;
     if (hasLastKnownState)
@@ -1541,6 +1579,7 @@ void IsolatedPluginProxy::getStateInformation (juce::MemoryBlock& state)
     if (error.startsWith ("busy:") && hasLastKnownState)
     {
         state = lastKnownState;
+        lastStateFromCache.store (true);
         logDiagnostic ("state_from_cache", error);
         return;
     }
@@ -1549,6 +1588,7 @@ void IsolatedPluginProxy::getStateInformation (juce::MemoryBlock& state)
 
 void IsolatedPluginProxy::setStateInformation (const void* data, int size)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     juce::MemoryBlock payload;
     if (data != nullptr && size > 0)
         payload.append (data, static_cast<size_t> (size));
@@ -1561,6 +1601,7 @@ void IsolatedPluginProxy::setStateInformation (const void* data, int size)
 
 void IsolatedPluginProxy::refreshStateCache() noexcept
 {
+    const juce::ScopedLock stateGuard (requestLock);
     try
     {
         juce::MemoryBlock state;
@@ -1572,6 +1613,24 @@ void IsolatedPluginProxy::refreshStateCache() noexcept
         }
     }
     catch (...) {}
+}
+
+std::shared_ptr<std::atomic<float>> IsolatedPluginProxy::parameterMirror(int index)const
+{
+    return juce::isPositiveAndBelow(index,(int)remoteParameters.size())?remoteParameters[(size_t)index]->mirror():nullptr;
+}
+
+juce::StringArray IsolatedPluginProxy::drumNames()
+{
+    juce::MemoryBlock reply;juce::String error;
+    juce::StringArray result;
+    if(request(MessageType::getDrumNames,{},MessageType::getDrumNames,reply,800,error))
+    {
+        Message msg;msg.payload=reply;
+        const auto names=decodeJsonPayload(msg,error);
+        if(auto* array=names.getArray())for(const auto& name:*array)result.add(name.toString());
+    }
+    return result;
 }
 
 bool IsolatedPluginProxy::refreshProgramList()

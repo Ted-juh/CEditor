@@ -1,5 +1,11 @@
 #pragma once
 
+#include "InterfaceChannelMap.h"
+#include "InterfaceMidiMap.h"
+#include "MidiInputHolds.h"
+#include "LineCheck.h"
+#include "StandaloneAudioContinuity.h"
+#include "InputSignalProbe.h"
 #include "ControlSurface/Ctrl49PresetBrowser.h"
 #include <bitset>
 
@@ -7,6 +13,7 @@
 #include <atomic>
 #include <deque>
 #include <functional>
+#include <future>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -20,12 +27,19 @@
 #include "PluginScannerCoordinator.h"
 #include "InstrumentRackHost.h"
 #include "HostEditHistory.h"
+#include "Performance/PracticeSession.h"
+#include "AudioLoopbackProbe.h"
 #include "MidiPickup.h"
 #include "MackieControl.h"
 #include "SetlistSoundcheck.h"
 #include "ParameterModel.h"
+#include "HardwarePageProfile.h"
+#include "HardwareDiscovery.h"
+#include "TabletRemote.h"
+#include "BandFollower.h"
 #include "Library.h"
 #include "ProductBuilder.h"
+#include "Osc/OscService.h"
 #include "LibraryStore.h"
 #include "SnapshotStore.h"
 #include "RecentPlay.h"
@@ -325,6 +339,7 @@
 namespace ceditor::host
 {
 
+class FeedbackFinder;
 class InstrumentHostService
 {
 public:
@@ -352,6 +367,7 @@ public:
 
     struct Options
     {
+        std::shared_ptr<ListenDevice> listenDevice;
         juce::File dataDirectory;
         juce::File workerExecutable;
         // Whether the auditioner plays presets in a child process (Stage B2). It uses the same
@@ -429,8 +445,20 @@ public:
         // thread only — a script never runs anywhere near the scheduler.
         std::function<void (const juce::String& event, const juce::var& payload)> scriptEvent;
         std::function<juce::StringPairArray()> listMidiOutputs;
+        std::function<bool(const juce::String&)> midiInputEnabled;
         std::function<MidiSendProcessor::Sink (const juce::String& deviceId,
                                                juce::String& errorOut)> openMidiOutput;
+        struct PanelWindow
+        {
+            std::function<juce::Result (const RackPart&, const juce::MidiDeviceInfo&, const juce::MidiDeviceInfo&,
+                                        std::function<bool (const juce::MidiMessage&)>)> open;
+            std::function<void()> close;
+            std::function<bool()> visible;
+            std::function<void (const juce::MidiMessage&)> receive;
+        } panelWindow;
+        std::function<void(const juce::var&, std::function<void(const juce::String&,float)>,
+                          std::function<juce::var()>)> previewLayout;
+        std::function<void()> closeLayout;
         EditorPaneHooks editorPane;
         EditorWindowHooks editorWindows;
         // The Host Project's authored rack, shipped beside the generated binaries. Loaded
@@ -443,6 +471,9 @@ public:
         // mutation; the outer VST3 sets this false because the DAW owns the session through
         // get/setStateInformation — a host file would fight the project file over the truth.
         bool persistSession = true;
+        std::function<std::unique_ptr<perf::LinkSession> (double)> joinLink;
+        std::function<void (std::function<void (bool)>)> askLinkNetwork;
+        std::function<void (const juce::String&, std::function<void (bool)>)> askCueNetwork;
         bool confirmRackChangesOnClose = false;
         /** Whether a scan also sweeps the standard system VST3 folders (§8.6.5) on top of the
             user's own scan paths. The product wants them; a TEST must not, because a test that
@@ -474,11 +505,10 @@ public:
         /** Which built-in show a program opens the first time it starts, before it has a session:
             a file name in builtInShowsDirectory. Empty: the first one there. */
         juce::String firstShowFileName;
-        /** Opens the native file chooser for a show and calls back with the chosen file, empty for
-            cancel. `saving` asks where to write one. Absent (tests, plain browser): importShow and
-            exportShow refuse aloud, as pickDirectory does. */
-        std::function<void (bool saving, const juce::String& suggestedName,
-                            std::function<void (const juce::String& file)>)> pickShowFile;
+        /** Native open/save chooser. An empty result means the player cancelled. */
+        std::function<void (bool saving, const juce::String& title, const juce::String& filter,
+                            const juce::String& suggestedName,
+                            std::function<void (const juce::String& file)>)> pickDocumentFile;
         /** The programs a player is made of (PlayerCreator.h): this HoSTage's own standalone, its
             helpers and its VST3, found by the shell. Empty: this program cannot make players,
             and createPlayer says so. */
@@ -579,12 +609,22 @@ public:
     struct SurfaceSlot
     {
         juce::String slotId;
+        juce::String shortLabel;
         juce::String displayName;   // label override, else the parameter's live name, else the id
         juce::String valueText;     // the plug-in's own formatted value — never a second numeric guess
         float position = 0.0f;      // 0..1 slot position, the binding's range/inversion inverse-mapped
         bool assigned = false;
         bool resolved = false;
     };
+
+    struct ChainParameterPage
+    {
+        juce::String name, authoredPage;
+        int count = 0;
+        std::array<SurfaceSlot,8> controls;
+    };
+    ChainParameterPage chainParameters (const juce::String& target, int group, bool pinned, bool follow = false);
+    juce::StringArray chainBlocks (const juce::String& owner) const;
 
     /** The display projection for one page — empty for an unknown pageId. */
     juce::Array<SurfaceSlot> surfaceSlots (const juce::String& pageId) const;
@@ -630,7 +670,7 @@ public:
         with soft takeover always on: these faders have no motors, so after a page or layer
         change the fader only takes over once it reaches the value it would otherwise jump. */
     bool moveSurfaceFader (const juce::String& pageId, int faderIndex, float position,
-                           float minimum, float maximum);
+                           float minimum, float maximum, const juce::String& sourceId = {});
 
     /** Bank ◀ ▶: the whole fader bank steps to its previous or next layer. Returns the layer now
         active, -1 for an unknown page. */
@@ -639,7 +679,12 @@ public:
     /** Whether HoSTage reads Mackie Control / HUI ports as controls (the default) rather than
         passing them to the instruments as MIDI. Persisted in mackie-section.json. */
     // Message thread. The connected LIVE page consumes this row; other pages use normal mappings.
-    std::function<bool (int, bool)> onCtrl49BlueButton;
+    std::function<bool(int)> onCtrl49Bank;
+    std::function<bool (int, float, float, float)> onCtrl49Fader;
+    std::function<bool (int, bool)> onCtrl49BlueButton, onCtrl49YellowButton, onCtrl49GreenButton, onCtrl49RedButton;
+    const juce::String& feedbackFinderTarget() const { return feedbackTarget; }
+    int feedbackCandidateHz() const { return feedbackHz; }
+    void holdTalkback (const juce::String& returnId, const juce::String& owner, bool down);
     bool mackieSectionEnabled() const { return mackieSection.load(); }
 
     /** The surface broker reports manual page changes so a captured scene can remember the
@@ -659,6 +704,20 @@ public:
     /** A stage page that was just switched on ("cueOnSurface" and the rest) asks to be shown,
         once: "cue", "live", "layers", "meters", "soundcheck", "discover" or "changes". Whoever
         switches a page on wants to see it. Empty when nothing is waiting. */
+    bool chainFollowsSelection() const { return followingSelection && knobsFollow; }
+    std::pair<juce::String,juce::String> requestedChainModule() const { return {surfaceChainPart,surfaceChainSlot}; }
+
+    void releaseBuildPad (const juce::String& key);
+    juce::String buildPatternId,buildSamplePart;
+    bool buildLaneMuted(const juce::String& pattern,const juce::String& lane)const {return liveKitMutes.count({pattern,lane})!=0;}
+    void buildPressure(int pad,int pressure);
+    std::map<int,std::pair<juce::String,int>> sampleAuditions;
+    void releaseSampleAudition(int pad);
+    juce::StringArray buildToolPage(const juce::String& kind,int encoder=-1,int delta=0,int pad=-1);
+    std::set<std::pair<juce::String,juce::String>> liveKitMutes;
+    bool buildEnergyLinked=false,buildRecordPads=false;
+    bool padPressureSeen=false;int firstKitVelocity=-1;bool variableKitVelocity=false;
+    int toolLane=0,toolStep=0,toolBars=4,toolMic=0,beatboxBars=1,toolSample=0;
     juce::String consumeSurfaceStagePageRequest()
     {
         return std::exchange (requestedSurfaceStagePage, {});
@@ -850,6 +909,9 @@ public:
     // -- the CTRL49's stage pages (Ctrl49StagePages.h) --------------------------------------
     // Each is a page the surface has only once it is asked for, like the browser.
     int controlScreenSkin() const { return surfaceSkin; }
+    const LineCheck& getLineCheck() const { return lineCheck; }
+    void startLineCheck();
+    const practice::Session& getPracticeSession() const { return practiceSession; }
     bool soundcheckOnSurface() const             { return surfaceSoundcheckPage; }
     bool layersOnSurface() const                 { return surfaceLayersPage; }
     bool discoverOnSurface() const               { return surfaceDiscoverPage; }
@@ -867,7 +929,7 @@ public:
     {
         juce::String id, name;
         float left = 0.0f, right = 0.0f;   // linear peak, 1 = 0 dBFS
-        float volume = 1.0f;
+        float volume = 1.0f, reduction = 0.0f;
         bool muted = false, enabled = true;
     };
     struct SurfaceMeters
@@ -1055,12 +1117,13 @@ public:
         loaded to play them). Called from the MIDI thread by the observer below; tests call it
         directly, which is the whole reason it is public. Only channel voice messages are
         noted — clock and active-sensing would light the indicator continuously. */
+    void observeMidiEndpoint (const juce::String& id, const juce::String& name, const juce::MidiMessage& message);
     void noteMidiActivity (const juce::String& deviceName, const juce::MidiMessage& message);
     /** The same, stamped with the caller's clock (milliseconds, any epoch — only differences
         are read). The two-argument form stamps the real clock; tests pass their own so "held
         for twenty seconds" can be asserted in twenty microseconds. */
     void noteMidiActivity (const juce::String& deviceName, const juce::MidiMessage& message,
-                           double nowMs);
+                           double nowMs, const juce::String& endpointId = {});
 
     /** MIDI health, judged from what the inputs have sent (§26.2's "test keys", grown up):
         - a note down for stuckNoteMs with nothing else from its keyboard since is a stuck
@@ -1100,8 +1163,8 @@ private:
     void emitState();
     juce::String historyModel() const;
     juce::String historySnapshot (bool capturePluginState = true);
-    juce::String historyBlockedReason();
-    void restoreEditHistory (bool redo);
+    juce::String historyBlockedReason(bool includePendingLoads = true);
+    void restoreEditHistory (bool redo, int steps);
     void emitError (const juce::String& message);
     /** Not const, and that is the licence block's doing: the licence store is built on first
         need because its public key lives in the Host Project, which is itself loaded lazily.
@@ -1114,13 +1177,27 @@ private:
         vendor-preset apply rides there. `primedState` is a library preset's state, handed
         to the commit (InstrumentRackHost::commitLoad) rather than written into the part
         first, so a load that never commits leaves the part as it was. */
+    struct PartHistoryEdit
+    {
+        juce::String label;
+        bool newPart;
+        bool replacesChain;
+    };
+    juce::String partHistorySnapshot(const juce::String& partId, bool newPart, bool includeInserts=false);
+    juce::String effectHistorySnapshot (const juce::String& effectId, bool newSlot);
+    bool validRackPlacement (const juce::var& plan, const juce::String& targetId = {}) const;
+    void applyRackPlacement (const juce::String& targetId, const juce::var& plan);
+    void recordPartHistory(juce::String snapshot, const juce::String& label);
     void requestInstrument (const juce::String& partId, const juce::String& ceId,
                             std::function<void (juce::AudioProcessor&)> afterCommit = {},
                             std::function<void (bool, const juce::String&)> completion = {},
                             bool failoverAttempt = false,
-                            std::optional<juce::String> primedState = std::nullopt);
+                            std::optional<juce::String> primedState = std::nullopt,
+                            PartHistoryEdit edit = {{},false});
 
-    void runScanNow();
+    juce::Array<juce::File> scanRoots() const;
+    void pollPluginFolders();
+    void runScanNow(const juce::Array<juce::File>& roots, const juce::StringArray& selected);
     void restoreSessionImpl (bool includePerformance);
     void ensureHostProject();
     void ensureLibrary();
@@ -1184,6 +1261,11 @@ private:
     static juce::Array<ParameterReading> readParameters (juce::AudioProcessor& instrument);
 
     // -- CHANGES (surfaceChanges) --------------------------------------------------------------
+    juce::String heldSoundPart;
+    juce::Array<juce::var> heldSoundDifferences;
+    void releaseSoundMark();
+    void handleSoundMark(const juce::String& cmd, const juce::var& payload);
+
     struct ChangesTarget
     {
         juce::String key, name;
@@ -1228,6 +1310,10 @@ private:
         one slice still knows how long the list is. */
     void emitLibrary (const LibraryQuery& query, const juce::String& consumer = {},
                       int offset = 0, int limit = 0);
+    juce::uint64 songRigSerial = 0;
+    std::map<juce::String,juce::uint64> pendingSongRigs;
+    juce::String saveRackCapture(const Performance&,const juce::String& name);
+    void makeSongRigFromSound(const juce::String& itemId,const juce::String& partId,const juce::String& recordId);
     juce::String saveCapturedLibraryRecord (LibraryRecord record);
     void scanVstPresets();
     void scanCataloguePrograms (std::shared_ptr<juce::Array<PluginClassRecord>>, int index);
@@ -1244,15 +1330,17 @@ private:
     LibraryAvailability libraryAvailability() const;
     /** One ranked list, shaped for the page: the record, the percentage a person reads, the
         distance it came from, and the axes that agreed or did not. */
+    void handleRecordingSelection(const juce::var& payload, bool play);
     juce::Array<juce::var> matchesToVar (const juce::Array<SoundMatch>& matches,
-                                         const SonicProfile& to) const;
+                                         const SonicProfile& to, bool includeDynamics = true) const;
     void loadPresetRecord (const LibraryRecord& record, const juce::String& partId,
-                           std::function<void()> afterLoaded = {});
+                           std::function<void()> afterLoaded = {}, bool newPart = false);
     /** A chain capture applied onto one part: the instrument, its MIDI modules and its
         insert chain, all at once. The instrument and every effect load through the same
         transactions a plain load uses — a capture is a shortcut for the player, never a
         second path into the rack. */
-    void loadChainRecord (const LibraryRecord& record, const juce::String& partId);
+    void loadChainRecord (const LibraryRecord& record, const juce::String& partId, bool newPart);
+    void applyChainInserts(const RackPart& source,const juce::String& partId,const juce::String& name);
     /** Layer B of the preset engine: enumerates the live instrument's program list into
         the library as vendor records, scoped to its class. No-op below two programs. */
     /** True when the plug-in had a list and it went into the library - the caller re-emits
@@ -1266,7 +1354,8 @@ private:
     /** Mirrors requestInstrument for an effect slot, through the rack's effect transaction. */
     void requestEffect (const juce::String& effectId, const juce::String& ceId,
                         std::function<void (bool, const juce::String&)> completion = {},
-                        bool failoverAttempt = false);
+                        bool failoverAttempt = false,
+                        juce::String historyLabel = {}, bool newSlot = false,bool partOfChain=false);
     /** The live processor behind any target id — a part's instrument or an effect. */
     juce::AudioProcessor* targetProcessor (const juce::String& targetId) const;
     /** After initial parameter/state traffic settles, asks an idle isolated worker to construct
@@ -1294,7 +1383,7 @@ private:
     float virtualParameterValue (const juce::String& targetId, const juce::String& parameterId) const;
     juce::String virtualParameterText (const juce::String& targetId, const juce::String& parameterId) const;
     juce::String virtualParameterName (const juce::String& targetId, const juce::String& parameterId) const;
-    static float virtualParameterDefault (const juce::String& parameterId);
+    float virtualParameterDefault (const juce::String& targetId, const juce::String& parameterId) const;
     void setVirtualParameter (const juce::String& targetId, const juce::String& parameterId,
                               float normalized);
     /** Writes the destination itself without changing a modulation route's remembered base. */
@@ -1307,7 +1396,7 @@ private:
     bool targetParameterExists (const juce::String& targetId, const juce::String& parameterId);
     /** One mapped, gesture-wrapped write through a binding — page slots, nudges and macro
         targets all funnel here so plug-in and virtual addresses share the transform. */
-    void writeMappedBinding (const ControlBinding& binding, float value01);
+    float writeMappedBinding (const ControlBinding& binding, float value01);
 
     /** A slot binding resolves only when its part still carries the class it was assigned
         against AND that parameter exists in the live registry — anything else is unresolved,
@@ -1425,24 +1514,149 @@ private:
     void showEditorFor (const juce::String& partId);
     void hideEditor (const juce::String& targetId = {});
     void startAudio();
+    void saveAudioPreferences();
+    void refreshListenRoute();
+    void rememberListenDevice(const juce::String&);
+    juce::String listenDeviceName;
+    std::map<std::string,std::string> listenOutputs;
+    bool listenDeviceReady=false;
+    double nextListenPoll=0;
+    void refreshClockOutput();
+    void enableAvailableMidiInputs();
+   #if JUCE_WINDOWS
+    juce::MidiDeviceListConnection midiInputListener;
+   #endif
+    juce::MidiDeviceListConnection clockPortListener;
+    void setLinkEnabled (bool enabled);
+    bool linkConsentPending = false;
+    int linkRequest = 0, displayedLinkPeers = -1;
+    double nextLinkStatus = 0, displayedLinkTempo = 0;
+    bool openClockOutput (const juce::String& id);
+    juce::String clockOutputId, activeClockOutputId;
+    int activeAuxPair (const std::map<juce::String,int>& routes) const;
+    std::map<juce::String,int> listenPairByOutput, talkChannelByInput;
+    juce::String talkOwner;
+    int selectedTalkInput() const;
+    std::unique_ptr<FeedbackFinder> feedbackFinder;
+    juce::String feedbackTarget, feedbackRack;
+    int feedbackHz = 0, feedbackPair = -1;
+    void endFeedbackFinder();
+    bool pollFeedbackFinder();
+    std::map<juce::String, int> clickPairByOutput;
+    mutable PlatformReport cachedPlatformReport;
+    mutable double nextPlatformProbeMs = 0;
+    juce::StringArray disabledMidiIds;
+    std::map<juce::String,juce::String> midiDisabledAt;
     void stopAudio();
     /** Reopens the device when a hardware audio return now needs more input channels than
         the running device has. */
     void restartAudioIfNeeded();
     /** Input channels the model's hardware returns need — 0 when none are configured. */
+    void openRequiredOutputPairs();
+    InterfaceChannelMap inputConnections, outputConnections {"HoSTageOutputs"};
+    void applyOutputConnections();
+    juce::String outputInterfaceKey() const;
+    bool saveOutputConnections (const InterfaceChannelMap&);
+
+    InputSignalProbe lineCheckProbe;
+    double lastLinePortCheck = 0;
+    LineCheck lineCheck;
+    std::atomic<bool> watchLineMidi {false};
+    bool watchingLineAudio=false;
+    std::mutex lineMidiLock;
+    std::vector<MappedMidiPort> pendingLineMidi;
+    juce::StringPairArray lineMidiSources;
+    double lastLineUpdate=0;
+    void endLineCheck();
+    void emitLineCheck();
+    void pollLineCheck();
+    void lineCheckAction (const juce::var&);
+    InputSignalProbe inputSignalProbe;
+    std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeInputLearn;
+    juce::String learningPart, learningName, learningDevice;
+    double learningStarted = 0;
+    void beginInputLearn (const juce::String&, const juce::String&);
+    void endInputLearn();
+    void pollInputLearn();
+    juce::String midiInterfaceKey() const;
+    bool saveMidiConnections (const InterfaceMidiMap&);
+    void refreshHardwarePorts();
+    void pollMidiPortLearn();
+    void stopMidiPortLearn (const juce::String& result = {});
+    std::atomic<bool> midiPortLearnArmed {false};
+    std::mutex midiPortLearnLock;
+    juce::String receivedPortId, receivedPortName, midiLearnPart, midiLearnConnection, midiLearnInterface;
+    double midiLearnDeadline=0;
+    InterfaceMidiMap midiConnections;
+    juce::String inputInterfaceKey() const;
+    void applyInputConnections();
+    bool saveInputConnections (const InterfaceChannelMap&);
     int neededInputChannels() const;
     void emitAudioDevices();
 
     // -- hardware-part MIDI (Stage 5) ---------------------------------------------------
     juce::StringPairArray listMidiOutputsNow() const;
-    MidiSendProcessor::Sink openMidiOutputNow (const juce::String& deviceId, juce::String& errorOut) const;
+    std::map<juce::String, std::weak_ptr<juce::MidiOutput>> openMidiPorts;
+    std::shared_ptr<juce::MidiOutput> sharedMidiPort (const juce::String& id);
+    MidiSendProcessor::Sink openMidiOutputNow (const juce::String& deviceId, juce::String& errorOut);
     /** (Re)opens the part's configured MIDI output into its sender; failures land in
         `hardwareMidiErrors` and the state payload, never in silence. */
+    mutable std::map<juce::String,std::unique_ptr<HardwarePageProfile>> hardwareProfiles;
+    HardwarePageProfile* pageProfile (const juce::String& partId) const;
+    const HardwarePageProfile::Control* profileControl (const juce::String& partId,const juce::String& id) const;
+    void writeHardwareControl (const juce::String& partId,const juce::String& id,float value);
+    void tickHardwareWrites();
+    void beginHardwareRead (const juce::var&);
+    void pollHardwareRead();
+    void clearHardwareRead();
+    struct ProfileRead
+    {
+        juce::String part, source, input, output, dump, status;
+        int channel = 0;
+        double deadline = 0;
+        juce::StringArray fragments;
+        size_t bytes = 0;
+    } profileRead;
+    std::atomic<bool> readingProfile { false };
+    std::mutex profileReadLock;
+    juce::String readEndpoint;
+    std::vector<juce::MidiMessage> readMessages;
+    size_t readBytes = 0;
+    void importPanelDocument (const juce::String& partId, bool profile);
+    void openHardwarePanel (const juce::String& partId);
+    void closeHardwarePanel();
+    void pollHardwarePanel();
+    TabletRemote tablet;
+    BandFollower bandFollower;
+    juce::String bandStatus;
+    std::shared_ptr<std::atomic<bool>> spareMuted=std::make_shared<std::atomic<bool>>(false);
+    void setSpareMuted(bool);
+
+    void applyBandCue(const juce::var&);
+
+    double nextTabletSnapshot = 0;
+    void tickTablet();
+    juce::var pageCopyReview;
+    void reviewPageCopy (const juce::var&);
+    void finishPageCopy (const juce::var&);
+    HardwareDiscovery discovery;
+    std::map<juce::String,std::unique_ptr<juce::MidiInput>> discoveryInputs;
+    double nextDiscoveryPoll = 0;
+    bool loadedDiscoveryPreferences = false;
+    void pollHardwareDiscovery();
+    void handleHardwareOffer (const juce::var&);
+    unsigned shownLayerNote = 0;
+    void publishLayerNote();
+    juce::String openedPanelPart, openedPanelOutput, panelInput;
+    std::mutex panelMidiLock;
+    std::vector<juce::MidiMessage> panelMidi;
+    std::atomic<bool> panelListening { false };
+    unsigned panelEpoch = 0, panelWindowGeneration = 0;
     void openHardwareMidi (const juce::String& partId);
     /** Builds and sends the Performance-global MIDI Tuning Standard table to one opted-in
         hardware device or software instrument. Compatibility is the destination's concern;
         delivery failures are exposed per part instead of silently pretending it was tuned. */
-    bool sendMicrotuningToPart (const juce::String& partId, bool reportError = true);
+    bool sendMicrotuningToPart (const juce::String& partId, bool reportError = true, const perf::Microtuning* reset = nullptr);
     void sendMicrotuningToEnabledParts();
 
     /** Caller holds catalogLock. */
@@ -1486,6 +1700,7 @@ private:
     void startMidiLoop (const juce::String& clipId);
     void finishMidiLoop();
     void cancelMidiLoop();
+    void erasePerformanceClip (Performance&, int index);
     void removeMidiLoop (const juce::String& clipId);
     void startGestureRecording (const juce::String& clipId, bool replace);
     void finishGestureRecording();
@@ -1493,17 +1708,36 @@ private:
     void clearGestureLanes (const juce::String& clipId);
     /** Captures a human-originated normalized value while the gesture recorder is armed.
         Automation playback deliberately never calls this path, so it cannot record itself. */
+    struct MacroMovement { float start = 0, last = 0; };
+    using ParameterAddress = std::pair<juce::String, juce::String>;
+    struct PageTouch { float value = 0; int count = 0; juce::int64 last = 0; };
+    std::map<ParameterAddress, PageTouch> pageTouches;
+    juce::int64 touchSequence = 0;
+    void touchedPageCommand(const juce::String& command,const juce::var& payload);
+    std::map<ParameterAddress, MacroMovement> macroLearnValues;
+    std::set<ParameterAddress> macroLearnMoved;
+    bool macroLearning = false, macroLearnDirty = false;
+    struct BindingRangeCapture
+    {
+        juce::String pageId, slotId, macroId, name;
+        ControlBinding binding;
+        std::optional<float> bottom;
+    } rangeCapture;
+    const ControlBinding* rangeBinding(const BindingRangeCapture&) const;
+    void handleRangeCapture(const juce::String& cmd, const juce::var& payload);
+    void rememberMacroStart(const juce::String& targetId);
+    void finishMacroLearn(bool keep, const juce::String& name);
     void recordGestureValue (const juce::String& targetId, const juce::String& parameterId,
-                             float value);
+                             float value, bool moved = true);
     /** Writes one automation value to its target. No gestures: automation is a continuous
         stream, and wrapping every value would spam the host with begin/end pairs. */
     void applyAutomationValue (const juce::String& targetId, const juce::String& parameterId,
                                float value);
     // -- whole-performance capture and deterministic replay -----------------------------
-    void startPerformanceRecording (const juce::String& name);
+    void startPerformanceRecording (const juce::String& name, bool rehearsal);
     void finishPerformanceRecording();
     void cancelPerformanceRecording();
-    void drainPerformanceRecordingMidi();
+    bool drainPerformanceRecordingMidi();
     void recordPerformanceAction (const juce::var& payload);
     bool startPerformanceReplay (const juce::String& takeId);
     void stopPerformanceReplay (bool announce = true);
@@ -1608,6 +1842,36 @@ private:
     static float deterministicRandomUnit (int seed, std::int64_t step, std::uint32_t salt);
     /** The half of a scene that is not clips — discrete state lands immediately while its
         continuous snapshot is either cut or handed to sceneMorph. */
+    osc::OscService showOsc;
+    juce::var oscOutputs() const;
+    std::map<juce::String, int> oscEdits;
+    int nextOscEdit = 0;
+    void configureOscOutput (const juce::var&);
+    void importBackingFile (const juce::String& songId);
+    juce::File backingFile (const juce::String& asset) const;
+    juce::Result collectBackingFiles (const juce::var& show, juce::Array<juce::File>& files) const;
+    void selectSongBacking (const juce::Array<perf::BackingStem>&);
+   #if JUCE_WINDOWS
+    bool checkingWindowsReadiness = false;
+    juce::Array<PlatformRow> windowsReadiness;
+    std::unique_ptr<juce::ThreadPool> readinessWorker;
+   #endif
+    std::unique_ptr<juce::ThreadPool> backingImports;
+    void sendShowOscCues (const juce::Array<perf::ShowOscCue>&);
+    juce::Array<juce::var> sequenceCapture;
+    bool sequenceCapturing = false;
+    unsigned sequenceErrorCount = 0;
+    void editCommandSequence (const juce::var&);
+    void captureSequenceCommand (const juce::var&);
+    struct QueuedCommand { juce::var step; juce::StringArray path; double due; };
+    struct SequenceRamp { double start, end, from, to; };
+    std::vector<QueuedCommand> queuedCommands;
+    std::map<juce::String, SequenceRamp> sequenceRamps;
+    std::map<int, juce::StringArray> sceneSequencePaths;
+    juce::StringArray sequencePath;
+    void queueCommandSequence (const juce::var&, const juce::String& source);
+    void tickCommandSequences();
+    void sendShowMidiCues (const juce::Array<perf::ShowMidiCue>& cues);
     void applySceneState (const perf::Scene& scene);
     void tickSceneMorph();
     /** Fills a scene from the rig as it stands right now. */
@@ -1695,6 +1959,14 @@ private:
     juce::StringArray editorTargetIds; // instrument/effect editors stacked in the docked pane
     juce::StringArray floatingEditorIds;   // parts whose editors float in their own windows
     bool sessionRestored = false;
+    struct EditorVisit
+    {
+        juce::String classId, blob, presetId, presetName;
+        std::vector<float> values;
+    };
+    std::map<juce::String,EditorVisit> editorVisits;
+    void beginEditorVisit(const juce::String& id);
+    void finishEditorVisit(const juce::String& id);
     HostEditHistory editHistory;
     bool restoringEditHistory = false;
     int historyPendingLoads = 0;
@@ -1727,13 +1999,13 @@ private:
     RecentPlay recentPlay;
     juce::String auditionPhraseMode { "recent" };   // "phrase" (the audition settings) | "recent"
     int auditionBars = 4;
-    juce::String auditioningRecordId;
+    juce::String auditioningRecordId, referencePlayback;
     // Where the hardware browser is. Off until asked for, because a surface that suddenly
     // becomes a browser under somebody's hands is a surface that stopped doing what they had
     // it doing.
     bool surfaceBrowsing = false;
     static constexpr int numControlSkins = 15; // Classic plus live_skin_names.json entries 1–14
-    int surfaceSkin = 0;
+    int surfaceSkin = 6; // Midnight on first launch. Existing rigs restore their saved skin ID.
     bool surfaceSoundcheckPage = false;
     bool surfaceLayersPage = false;
     bool surfaceDiscoverPage = false;
@@ -1743,7 +2015,7 @@ private:
     bool surfaceLivePage = false;
     // The loudest peak per meter id since the METERS page last took them (takeSurfaceMeters),
     // filled by the pump from the readings it drains for the app.
-    std::map<juce::String, std::pair<float, float>> surfaceMeterPeaks;
+    std::map<juce::String, std::array<float,3>> surfaceMeterPeaks;
     std::mutex surfaceMeterLock;
     surface::BrowseCursor browseCursor;
     const double freeRunEpoch = juce::Time::getMillisecondCounterHiRes() * 0.001;
@@ -1792,6 +2064,43 @@ private:
         bool noteOn = true;
     };
     std::deque<PresetAuditionEvent> presetAuditionEvents;
+    struct BeatboxTake
+    {
+        juce::String input,pattern,lane,mode,endpoint;
+        int trainingNote = -1;
+        std::vector<std::array<float,4>> examples;
+        std::map<juce::String,std::vector<std::array<float,4>>> classes;
+        juce::Array<juce::var> hits;
+        double start=0,end=0,leak=0;
+        int bars=1;
+    } beatbox;
+    std::map<juce::String, juce::var> unsavedBeatboxProfiles;
+    juce::var beatboxProfile (const juce::String& endpoint) const;
+    juce::String beatboxEndpoint (const RackPart&) const;
+    void tickBeatbox();
+    struct StepFxBase { float value; bool restore; std::set<int> clips; juce::String ceId; };
+    std::map<std::pair<juce::String,juce::String>,StepFxBase> stepFxBases;
+    void releaseStepFx(int clip);
+    juce::String energySection;
+    std::set<juce::String> manualSectionEnergy;
+    void endSectionEnergy();
+    struct KitGrooveHit { juce::String pattern, lane; double beat, transportBeat; int velocity; };
+    std::deque<KitGrooveHit> kitGrooveHistory;
+    struct KitProbe{juce::String part,lane,pattern;double deadline=0;};
+    KitProbe kitProbe;juce::String kitProbeResult;
+    juce::String glideReport,glideReportPart;
+    juce::String grooveReport, grooveReportPattern;
+    struct HeldBuildPad
+    {
+        juce::String pattern, lane, mode, clip;
+        int pad, velocity, rate, lastStep = -1;
+        double nextBeat, startedMs, startBeat;
+        std::set<int> erased;int repeatSlot=-1;
+    };
+    std::map<juce::String,HeldBuildPad> heldBuildPads;
+    void tickBuildPads();
+    struct DrumRelease { juce::String part; int channel, note; double due; juce::String pattern; int choke; };
+    std::vector<DrumRelease> drumReleases;
     std::set<int> presetAuditionHeldNotes;
     juce::String presetAuditionPartId;
     double presetAuditionStartedMs = 0.0;
@@ -1814,7 +2123,8 @@ private:
     } soundComparison;
     // Per-part MIDI-output failures ("port is gone"), reported in state until the next
     // successful open — the §18.7.7 missing-device diagnostic.
-    std::map<juce::String, juce::String> hardwareMidiErrors;
+    std::map<juce::String, juce::String> hardwareMidiErrors, resolvedHardwareOutputs;
+    std::map<juce::String, std::set<std::tuple<juce::String,int,int>>> deliveredTunings;
     std::map<juce::String, juce::String> microtuningErrors;
 
     // Stage 6: the compiled song's generation, and the scene launches waiting for the engine
@@ -1825,7 +2135,8 @@ private:
     juce::String currentSurfacePageId;
     juce::String requestedSurfacePageId;
     bool requestedSurfacePageForSong = false;
-    juce::String requestedSurfaceStagePage;
+    bool knobsFollow = true, followingSelection = false;
+    juce::String requestedSurfaceStagePage, surfaceChainPart, surfaceChainSlot;
     std::vector<std::vector<std::uint8_t>> virtualSurfaceInput;
     // Each part's loaded preset as last seen, so a change can show that preset's page.
     struct H2pGroups { juce::String fingerprint, bank; std::vector<juce::StringArray> categories; };
@@ -1841,7 +2152,8 @@ private:
     };
     struct SetlistPreloadRig
     {
-        juce::String recordId, name, error;
+        juce::String recordId, name, error, manifestJson;
+        uint64_t generation = 0;
         int total = 0;
         int ready = 0;
         int failed = 0;
@@ -1850,11 +2162,13 @@ private:
     struct SetlistPreloadJob
     {
         juce::String recordId, targetId, ceId, descriptionXml, modulePath, name;
+        uint64_t generation = 0;
         juce::String stateBlobBase64;
         bool effect = false;
     };
     std::map<juce::String, SetlistPreloadRig> setlistPreloads;
     std::deque<SetlistPreloadJob> setlistPreloadQueue;
+    uint64_t preloadGeneration = 0;
     bool setlistPreloadBusy = false;
     bool setlistPreloadPumpActive = false;
     juce::String consumingSetlistPreloadRecordId;
@@ -1862,7 +2176,7 @@ private:
     {
         bool active = false;
         int index = -1;
-        juce::String itemId, sceneId, pageId;
+        juce::String itemId, sceneId, pageId, preparingRecord;
         double tempo = 0.0;
         double startedMs = 0.0;
         double loadStartedMs = 0.0;     // before the rack was applied: what a load time counts from
@@ -1918,6 +2232,7 @@ private:
     bool arrangementPlaying = false;
     int arrangementCurrentIndex = -1;
     int arrangementQueuedIndex = -1;
+    juce::String rehearsalLoopId;
     double arrangementItemStartPpq = 0.0;
     double arrangementStopAtPpq = -1.0;
     juce::String captureClipId, captureLaneId;
@@ -1950,6 +2265,7 @@ private:
     bool performanceRecording = false;
     PerformanceTake performanceRecordingTake;
     juce::int64 performanceRecordingStartSample = 0;
+    std::uint64_t performanceRecordingGeneration = 0;
     juce::int64 performanceRecordingMidiCursor = 0;
     std::vector<perf::MidiCaptureJournal::Event> performanceRecordingMidi;
     static constexpr std::size_t maxPerformanceMidiEvents = 500000;
@@ -2032,12 +2348,14 @@ private:
     juce::File userShowsDirectory() const { return options.dataDirectory.getChildFile ("shows"); }
     juce::File showStateFile() const      { return options.dataDirectory.getChildFile ("show-state.json"); }
     juce::File showFile (const juce::String& fileName, bool builtIn) const;
-    juce::var buildShow (const juce::String& name, bool includeStageNotes);
-    bool writeShow (const juce::File& file, const juce::String& name, bool includeStageNotes);
-    bool saveCurrentShowAs (const juce::String& name, const juce::String& fileName);
+    juce::var buildShow (const juce::String& name, bool includeStageNotes,
+                         juce::String* captureError = nullptr, const Performance* captured = nullptr);
+    juce::Result writeShow (const juce::File& file, const juce::String& name, bool includeStageNotes);
+    bool saveCurrentShowAs (const juce::String& name, const juce::String& fileName, const Performance* captured = nullptr);
     bool openShow (const juce::File& file, const juce::String& fileName, bool builtIn);
     bool openFirstBuiltInShow();
     void importShow (const juce::File& source);
+    void importShowDocument (const juce::String& document, const juce::String& sourceName);
     void refreshShowList();
     void loadShowState();
     void saveShowState() const;
@@ -2046,6 +2364,12 @@ private:
     juce::var showsPayload() const;
     juce::var surfacePagesVar() const;
     void applySurfacePagesVar (const juce::var& stored);
+    juce::File gigDirectory() const;
+    void refreshGigList();
+    void handleGigCommand (const juce::String& cmd, const juce::var& payload);
+    juce::Array<juce::var> gigList;
+    juce::String gigOwner, comparedGig;
+    juce::StringArray gigChanges;
     juce::Array<ShowEntry> showList;
     juce::String currentShowName, currentShowFileName;
     bool currentShowBuiltIn = false;
@@ -2053,6 +2377,11 @@ private:
     bool showChangesSaved = false;      // the setting: changes go into the show's file as they happen
     bool showTracking = false;          // from the end of the session restore: its own saves are not changes
     bool openingShow = false;           // nor are the saves an opening show makes
+    std::optional<InstrumentRackHost::ShowCapture> showCapture;
+    std::future<void> showReader;
+    uint64_t showRevision = 0, captureRevision = 0;
+    unsigned showRetries = 0;
+    juce::String showBaseline, showSaveError;
     juce::int64 showSaveDueMs = 0;
     juce::StringArray showMissing;      // plug-ins the show opened last needs and this computer lacks
 
@@ -2126,16 +2455,62 @@ private:
     struct PartParameters
     {
         ParameterInventory inventory;
+        std::optional<juce::Array<ControlPage>> chainPages;
+        std::map<juce::String, std::pair<float,juce::String>> chainText;
         double presetNameCheckDue = 0;
         std::unique_ptr<PartParameterSync> sync;
         std::map<juce::String, float> lastKnownValues;
     };
     std::map<juce::String, PartParameters> partParameters;
+    struct SwapTarget
+    {
+        juce::String key, location, oldId;
+        ControlBinding* binding = nullptr;
+        ModulationRoute* route = nullptr;
+    };
+    struct SwapReview
+    {
+        juce::String partId, oldClass, newClass, token;
+        juce::var view;
+        double loadHistoryTime = -1;
+    };
+    std::map<juce::String,SwapReview> swapReviews;
+    std::vector<SwapTarget> swapTargets(const juce::String& partId, const juce::String& oldClass);
+    void offerSwap(const juce::String& partId,const juce::String& oldClass,const juce::String& oldName,
+                   const ParameterInventory& oldInventory,double historyTime);
+    void finishSwap(const juce::var& payload);
 
     // Declared after the rack so destruction stops them first; stopAudio() in the destructor
     // detaches the callbacks before the graph they drive goes down.
     juce::AudioDeviceManager deviceManager;
     juce::AudioProcessorPlayer player;
+    StandaloneOutputGate deviceGate {player};
+    SilentRackClock silentClock;
+    std::mutex midiIngress;
+    MidiInputHolds inputHolds;
+    void routePlayingMidi (juce::MidiInput*, const juce::MidiMessage&);
+    void sendInputRelease (const juce::MidiMessage&);
+    bool collectorReady=false;
+    bool waitingForInterface=false;
+    juce::String expectedAudioType;
+    juce::AudioDeviceManager::AudioDeviceSetup expectedAudioSetup;
+    double lastAudioRetry=0;
+    void pollAudioConnection();
+    void rememberCurrentAudio();
+    void resumeExpectedAudio();
+    void admitExpectedAudio();
+    bool matchesExpectedAudio() const;
+    AudioLoopbackProbe loopbackProbe;
+    std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeProbe;
+    juce::String probeTimingKey;
+    double probeRate = 0.0;
+    double probeDeadline = 0.0;
+    double roundTripMs = -1.0;
+    juce::String probeStatus;
+    juce::String audioTimingKey() const;
+    std::map<juce::String, double> measuredRoundTrips;
+    void startLoopbackProbe();
+    void finishLoopbackProbe (bool cancelled);
 
     /** Forwards incoming MIDI to noteMidiActivity beside the player's own callback — an
         observer, not a second consumer: nothing here reaches the graph. */
@@ -2144,7 +2519,10 @@ private:
         explicit MidiActivityObserver (InstrumentHostService& ownerToUse) : owner (ownerToUse) {}
         void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& message) override
         {
-            owner.noteMidiActivity (source != nullptr ? source->getName() : juce::String(), message);
+            const auto name = source != nullptr ? source->getName() : juce::String();
+            const auto id = source != nullptr ? source->getIdentifier() : juce::String();
+            if (source != nullptr) owner.observeMidiEndpoint (id, name, message);
+            owner.noteMidiActivity (name, message, juce::Time::getMillisecondCounterHiRes(), id);
         }
         InstrumentHostService& owner;
     };
@@ -2160,7 +2538,7 @@ private:
         {
             if (source != nullptr && owner.mackieSection.load() && mackie::isMackiePort (source->getName()))
                 return;
-            owner.player.handleIncomingMidiMessage (source, message);
+            owner.routePlayingMidi (source, message);
         }
         InstrumentHostService& owner;
     };
@@ -2168,6 +2546,15 @@ private:
     // Written on the MIDI thread, drained on the controlling thread; the mutex spans a few
     // string copies, far from any audio path.
     std::mutex midiActivityLock;
+    practice::Session practiceSession;
+    juce::File practiceSettingsFile;
+    std::atomic<bool> practiceListening { false };
+    struct PracticeAttack { int pitch; double time; };
+    std::array<PracticeAttack, 512> practiceAttacks {};
+    size_t practiceAttackCount = 0;
+    void tickPractice (double now);
+    void emitPractice (bool score, bool settings);
+    void savePractice();
     std::bitset<128> keyboardAttacksSinceDrain;
 
     // -- MIDI health (see evaluateMidiHealth) --------------------------------------------
@@ -2223,7 +2610,7 @@ private:
     /** Parameters CEditor itself wrote since the last drain. Excluded from "touched", because
         a list of what you just dragged in CEditor answers a question nobody asked — the point
         is what moved in the VENDOR's window. */
-    juce::StringArray parametersWrittenByUs;
+    std::map<ParameterAddress,float> parametersWrittenByUs;
     /** Live source positions are performance state, not document state. */
     std::map<juce::String, float> modulationSourceValues;
     bool applyingModulation = false;
@@ -2246,6 +2633,9 @@ private:
                              const juce::String& parameterId);
 
     juce::String midiActivityDevice, midiActivityText;
+    juce::String lastNoteDevice;
+    int lastNoteKey = -1, lastNoteVelocity = 0, lastNoteChannel = 0;
+    bool noteAttackPending = false;
     // The controller behind the readout, when the message was one. The surface drawing lights
     // the knob you are turning, and it can only find it by matching the controller against
     // what the control slots are bound to — which the frontend already has. So the event
@@ -2261,20 +2651,24 @@ private:
     int recentTouchCount = 0;
     juce::int64 midiActivitySeq = 0, midiActivityEmittedSeq = 0;
 
-    // Controller changes captured by the same observer, coalesced per (channel, cc) so a
-    // knob sweep costs one entry however fast it turns. Guarded by midiActivityLock; drained
-    // on the controlling thread, where MIDI learn and the bound-slot writes actually happen.
+    // Consecutive sweeps on one input retain their range and encoder deltas. Reversals
+    // and switch edges stay in arrival order. The MIDI observer holds midiActivityLock.
     // A note rides the same queue with cc = -1: a pad that sends notes is a controller too,
     // and a key is a pad if you say so. Notes are never coalesced — each press counts.
     struct PendingCc {
         int channel = 0; int cc = 0; int value = 0; int note = -1; bool on = false;
         int minimum = 0, maximum = 0;
-        // One running total per relative format (MidiPickup::RelativeFormat): the queue does
-        // not know which slot a CC feeds, and the same value means different turns in each.
-        std::array<int, 3> relativeDelta {};
-        std::array<int, 3> relativeMinimum {};
-        std::array<int, 3> relativeMaximum { 127, 127, 127 };
+        std::array<int, MidiPickup::relativeFormatCount> delta {};
+        int region() const noexcept
+        {
+            // All supported relative formats have constant direction within each region.
+            return value == 0 || value == 64 ? value : value < 64 ? 1 : 65;
+        }
+        bool rising = false, countsForLearn = true;
+        juce::String source;
     };
+    static constexpr size_t maxPendingControls = 2048;
+    std::map<juce::String, std::bitset<2048>> controllerSwitches;
     std::vector<PendingCc> pendingCcs;
 
     // MIDI-learn armed target — controlling thread only, like every other piece of service
@@ -2309,6 +2703,7 @@ private:
     struct PendingMackie
     {
         mackie::Event event;
+        juce::String sourceId;
         float minimum = 0.0f, maximum = 0.0f;
     };
     std::vector<PendingMackie> pendingMackie;
@@ -2316,7 +2711,13 @@ private:
     /** The page the hardware is looking at: the one the surface broker last reported, else the
         first. Empty when there are no pages. */
     juce::String hardwarePageId() const;
-    std::map<std::pair<juce::String, juce::String>, MidiPickup> faderPickups;
+    struct SurfaceFaderPickup
+    {
+        juce::String sourceId, pageId, slotId;
+        ControlBinding binding;
+        MidiPickup pickup;
+    };
+    std::array<SurfaceFaderPickup, 9> faderPickups; // eight channel strips and master
 
     // Last arp playhead step announced per part, so the drain only speaks on change.
     std::map<juce::String, int> lastArpStepByPart;
@@ -2326,6 +2727,7 @@ private:
     // pays nothing while nobody is learning.
     struct ChordLearn
     {
+        bool setOnly = false;
         bool armed = false;
         juce::String partId;
         juce::String slotId;           // the Chords module learning; empty = the part's first
@@ -2413,9 +2815,7 @@ private:
             return slot.midiPickup && ! slot.midiRelative && ! b.toggle && slot.midiNote < 0
                 && slot.midiCc >= 0 && b.rangeMin != b.rangeMax
                 && cc == slot.midiCc && channel == slot.midiChannel
-                && binding.partId == b.partId && binding.pluginCeId == b.pluginCeId
-                && binding.parameterId == b.parameterId && binding.rangeMin == b.rangeMin
-                && binding.rangeMax == b.rangeMax && binding.inverted == b.inverted;
+                && binding.sameFaderMapping (b);
         }
     };
     std::map<std::pair<juce::String, juce::String>, PickupRuntime> midiPickups;
@@ -2438,12 +2838,17 @@ private:
     juce::String openingRackComparison;
     juce::var openingRackDocument;
     bool sessionWrittenThisRun = false;
+    bool recoveryUsesCachedPlugInState = false;
     bool performanceBaselineKnown = false;
     bool performanceBaselineExisted = false;
     bool performanceSavesBlocked = false;
     juce::String performanceBaselineText;
     juce::File performanceConflictCopy;
 
+    using FolderSnapshot = std::map<juce::String, juce::String>;
+    std::future<FolderSnapshot> folderObservation;
+    std::optional<FolderSnapshot> previousFolders;
+    juce::StringArray noticedModules;
     std::thread scanThread;
     std::thread libraryScanThread;
     bool checkedTyrellPresetLibrary = false;

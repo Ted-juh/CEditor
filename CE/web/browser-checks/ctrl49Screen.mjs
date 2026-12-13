@@ -111,7 +111,7 @@ try {
   });
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the card ran the display page');
   assert.match(await host.getByTestId('ctrl49-screen-status').innerText(), /No CTRL49 connected — shown here only/);
-  assert.match(await host.getByTestId('ctrl49-page').innerText(), /^Performance$/,
+  assert.match(await host.getByTestId('ctrl49-page').innerText(), /^Clips & Scenes$/,
     'a rack with no control pages shows the performance page, as the keyboard would');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-card.png` });
 
@@ -124,33 +124,26 @@ try {
     return lit;
   });
   const pageLabel = () => host.getByTestId('ctrl49-page').innerText();
-  await host.getByRole('button', { name: 'Manage pages' }).click();
-  assert.equal(await host.getByTestId('ctrl49-layers-toggle').getAttribute('aria-pressed'), 'false', 'Layers starts off');
+  const openPage = name => card.getByRole('button',{name,exact:true}).click();
   const performanceLit = await canvasLit();
-  // Switching a page on shows it: the switch is how it is asked for (the owner, 2026-10-08).
-  await host.getByTestId('ctrl49-layers-toggle').click();
-  await host.waitForFunction(() => /^Layers$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
-  // The stand-in is the Free edition, which has no setlists to check, so SOUNDCHECK is offered
-  // and refused in one place: the switch says why it is off. The licence a paid edition would
-  // carry is then put into the store, as the native side reports one it has verified.
-  const soundcheckToggle = host.getByTestId('ctrl49-soundcheck-toggle');
-  assert.equal(await soundcheckToggle.isDisabled(), true, 'without setlists, SOUNDCHECK cannot be turned on');
-  assert.equal(await soundcheckToggle.getAttribute('title'), 'Needs scenes and setlists');
+  await openPage('Layers');
+  const soundcheckToggle = card.getByRole('button',{name:'Soundcheck',exact:true});
+  assert.equal(await soundcheckToggle.isDisabled(),true);
   await host.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
     store.hostState.update((s) => ({ ...s, licence: { ...s.licence,
       features: s.licence.features.map((f) => ({ ...f, allowed: true })) } }));
   });
-  await soundcheckToggle.click();
+  await openPage('Soundcheck');
   await host.waitForFunction(() => /^Soundcheck$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
   assert.equal(await card.locator('.encoder').nth(7).locator('.label').innerText(), 'Check again');
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_check');
   assert.ok(await canvasLit() > 2000, 'and draws something');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-soundcheck.png` });
 
-  await host.getByTestId('ctrl49-page-left').click();
+  await openPage('Layers');
   await host.waitForFunction(() => /Layers/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
-  assert.match(await pageLabel(), /^Layers$/, 'Page Left walks back to LAYERS, between the performance page and SOUNDCHECK');
+  assert.match(await pageLabel(), /^Layers$/, 'the Layers shortcut opens Layers');
   assert.match(await host.getByTestId('ctrl49-hint').innerText(), /Encoder 1 picks the part/);
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_layers');
   await host.waitForFunction((before) => {
@@ -164,17 +157,16 @@ try {
   assert.equal(await encoderOne.locator('.label').innerText(), 'Part', 'encoder 1 is named for what it does here');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-layers.png` });
 
-  await host.getByTestId('ctrl49-page-right').click();
+  await openPage('Soundcheck');
   await host.waitForFunction(() => /Soundcheck/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
-  assert.match(await pageLabel(), /^Soundcheck$/, 'and Page Right on to SOUNDCHECK again');
+  assert.match(await pageLabel(), /^Soundcheck$/, 'the Soundcheck shortcut reopens Soundcheck');
 
-  await host.getByTestId('ctrl49-soundcheck-toggle').click();
-  await host.getByTestId('ctrl49-layers-toggle').click();
-  await host.waitForFunction(() => /^Performance$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await openPage('Clips & Scenes');
+  await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 
   // DISCOVER: the demo library has a taste in it, so the page lists what it would suggest, and
   // its pads are live (each auditions its row) where the other two pages' are not.
-  await host.getByTestId('ctrl49-discover-toggle').click();
+  await openPage('Discover');
   await host.waitForFunction(() => /^Discover$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_discover');
   assert.equal(await encoderOne.locator('.label').innerText(), 'Pick');
@@ -188,29 +180,29 @@ try {
   await card.locator('.encoder').nth(2).getByRole('button', { name: 'Encoder 3 up' }).click();
   await host.waitForFunction(() => document.querySelectorAll('[data-testid=ctrl49-screen-card] .encoder .value')[2].innerText === 'Pad');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-discover.png` });
-  await host.getByTestId('ctrl49-discover-toggle').click();
-  await host.waitForFunction(() => /^Performance$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await openPage('Clips & Scenes');
+  await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 
   // CUE: the setlist read mid-show (the licence above allows setlists). Encoder 1 is the pick.
-  await host.getByTestId('ctrl49-cue-toggle').click();
+  await openPage('Cue');
   await host.waitForFunction(() => /^Cue$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_cue');
   assert.equal(await encoderOne.locator('.label').innerText(), 'Pick a song');
   assert.ok(await canvasLit() > 2000, 'and draws something');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-cue.png` });
-  await host.getByTestId('ctrl49-cue-toggle').click();
-  await host.waitForFunction(() => /^Performance$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await openPage('Clips & Scenes');
+  await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 
   // CHANGES: the preview has no plug-in to read changes through, and the page says so.
-  await host.getByTestId('ctrl49-changes-toggle').click();
+  await openPage('Changes');
   await host.waitForFunction(() => /^Changes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_changes');
   assert.ok(await canvasLit() > 1000, 'and draws why there is nothing to compare');
-  await host.getByTestId('ctrl49-changes-toggle').click();
-  await host.waitForFunction(() => /^Performance$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await openPage('Clips & Scenes');
+  await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 
   // LIVE: the mock rack's focused part, its lane plain until drawn; encoder 2 draws one.
-  await host.getByTestId('ctrl49-live-toggle').click();
+  await openPage('Live / Arp');
   await host.waitForFunction(() => /^Live$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_live');
   assert.ok(await canvasLit() > 1000, 'and draws the lane and the keys');
@@ -218,6 +210,23 @@ try {
   // still walks all sixteen places, and past the end there is no step for encoders 2-5 to turn.
   const liveValue = (n) => host.getByTestId(`ctrl49-encoder-${n}-value`);
   assert.equal(await liveValue(1).innerText(), '1 / 16', 'sixteen plain steps to begin with');
+  for (let i = 0; i < 3; i++) await host.getByTestId('ctrl49-encoder-3-up').click();
+  assert.equal(await liveValue(3).innerText(), '0', 'three detents stay within the octave gap');
+  await host.getByTestId('ctrl49-encoder-3-up').click();
+  await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-encoder-3-value]').innerText === '+1');
+
+  const stepFlags = () => host.locator('.ctrl49-screen .pads .pad').evaluateAll(buttons =>
+    buttons.map(b => b.getAttribute('aria-pressed')));
+  const beforePick = await stepFlags();
+  const gridPoint = await card.locator('canvas').evaluate(c => {
+    const box = c.getBoundingClientRect();
+    return { x: box.left + c.clientLeft + 250 * c.clientWidth / 480,
+             y: box.top + c.clientTop + 60 * c.clientHeight / 272 };
+  });
+  await host.mouse.click(gridPoint.x, gridPoint.y);
+  await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-encoder-1-value]').innerText === '9 / 16');
+  assert.deepEqual(await stepFlags(), beforePick);
+  for (let i = 0; i < 8; i++) await card.getByRole('button', { name: 'Encoder 1 down', exact: true }).click();
   await host.locator('.ctrl49-screen .pads .pad').nth(3).click({ modifiers: ['Shift'] });
   await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-encoder-1-value]').innerText === '1 / 4');
   for (let i = 0; i < 5; i++) await host.getByTestId('ctrl49-encoder-1-up').click();
@@ -228,17 +237,80 @@ try {
   await host.locator('.ctrl49-screen .pads .pad').nth(7).click({ modifiers: ['Shift'] });
   await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-encoder-1-value]').innerText === '6 / 8');
   assert.equal(await liveValue(2).innerText(), '100', 'made longer again, the step under the cursor is one of the lane\'s');
-  await host.getByTestId('ctrl49-live-toggle').click();
-  await host.waitForFunction(() => /^Performance$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await openPage('Clips & Scenes');
+  await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 
   // METERS: the demo plays no audio, so the strips are silent; encoder 1 moves the first fader.
-  await host.getByTestId('ctrl49-meters-toggle').click();
-  await host.waitForFunction(() => /^Meters$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await openPage('Mixer');
+  await host.waitForFunction(() => /^Mixer$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
   assert.equal(await host.getByTestId('ctrl49-screen-failure').count(), 0, 'the page draws set_meters');
   assert.ok(await canvasLit() > 1000, 'and draws the strips');
+  const metersCanvas = card.locator('canvas');
+  await metersCanvas.scrollIntoViewIfNeeded();
+  // x=322 is inside the master strip for both the classic and Neon Glass layouts.
+  const masterPoint = await metersCanvas.evaluate(c => {
+    const box = c.getBoundingClientRect();
+    return { x: box.left + c.clientLeft + 444 * c.clientWidth / 480,
+             y: box.top + c.clientTop + 100 * c.clientHeight / 272 };
+  });
+  const mainLevel = () => host.evaluate(async () => {
+    const {hostState} = await import('/src/CE_Application/stores/instrumentHost.js');
+    let value; hostState.subscribe(s => value = s.product.daw.masterLevel)();
+    return value;
+  });
+  const beforeDrag = await mainLevel();
+  await host.mouse.move(masterPoint.x, masterPoint.y);
+  await host.mouse.down();
+  await host.mouse.move(masterPoint.x, masterPoint.y + 24, { steps: 6 });
+  await host.mouse.up();
+  assert.ok(await mainLevel() < beforeDrag, 'dragging Main with the mouse lowers the master level');
   if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-meters.png` });
-  await host.getByTestId('ctrl49-meters-toggle').click();
-  await host.waitForFunction(() => /^Performance$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
+  await host.evaluate(async () => (await import('/src/CE_Application/stores/instrumentHost.js')).addLiveInput());
+  assert.equal(await card.getByRole('group',{name:'Desk pads'}).count(),0);
+  await card.getByRole('button',{name:'Open strip'}).click();
+  const processing = card.getByRole('group',{name:'Channel controls'});
+  await processing.getByRole('button',{name:'EQ',exact:true}).click();
+  assert.equal(await processing.getByRole('button',{name:'EQ',exact:true}).getAttribute('aria-pressed'),'true');
+  const band = liveValue(3);
+  await card.getByTestId('ctrl49-encoder-3-up').click();
+  assert.match(await band.innerText(),/0.5 dB/);
+  await card.getByTestId('ctrl49-encoder-3-up').click({modifiers:['Shift']});
+  assert.match(await band.innerText(),/0.5 dB.*103 Hz/);
+  assert.ok(await canvasLit()>1000 && await card.getByTestId('ctrl49-screen-failure').count()===0);
+  await processing.getByRole('button',{name:'Back to desk'}).click();
+  await card.getByRole('button',{name:'Open strip'}).waitFor();
+  const monitor = await host.evaluate(async () => {
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    s.addReturn('Stage left');
+    let id; s.hostState.subscribe(state=>id=state.rack.returns.at(-1).returnId)();
+    s.setReturnOutput(id,1);
+    return id;
+  });
+  for(let i=0;i<6;i++) await card.getByRole('button',{name:'Next desk bank'}).click();
+  await card.getByRole('button',{name:'Open strip'}).click();
+  const mixPads=card.getByRole('group',{name:'Monitor mix controls'});
+  await mixPads.waitFor();
+  await card.getByTestId('ctrl49-encoder-1-up').click();
+  await host.evaluate(async()=> (await import('/src/CE_Application/stores/instrumentHost.js')).setTalkbackInput(0));
+  const talk=mixPads.getByRole('button',{name:'Hold to talk'});
+  await talk.focus();
+  await host.keyboard.down('Space');
+  assert.equal(await talk.getAttribute('aria-pressed'),'true');
+  await host.keyboard.up('Space');
+  assert.equal(await talk.getAttribute('aria-pressed'),'false');
+  await talk.dispatchEvent('keydown',{key:'Enter'});
+  assert.equal(await talk.getAttribute('aria-pressed'),'true');
+  await host.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.equal(await talk.getAttribute('aria-pressed'),'false','a lost window releases talkback');
+  const monitorPan = await host.evaluate(async id=>{
+    const s=await import('/src/CE_Application/stores/instrumentHost.js');
+    let input; s.hostState.subscribe(state=>input=state.rack.parts.find(p=>p.liveInput))();
+    return [input.pan,input.sends.find(send=>send.returnId===id)?.pan];
+  },monitor);
+  assert.deepEqual(monitorPan,[0,.02]);
+  await mixPads.getByRole('button',{name:'Back to desk'}).click();
+  await openPage('Clips & Scenes');
+  await host.waitForFunction(() => /^Clips & Scenes$/.test(document.querySelector('[data-testid=ctrl49-page]').innerText));
 
   await host.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
@@ -253,8 +325,80 @@ try {
   await nameInput.press('Enter');
   assert.equal(await tabs.getByRole('button', { name: 'Tyrell Filters' }).getAttribute('aria-pressed'), 'true');
   assert.match(await pageLabel(), /2\s*\/\s*2\s*Tyrell Filters/);
-  await card.getByRole('button', { name: 'Performance', exact: true }).click();
-  await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Performance');
+  await card.getByRole('button', { name: 'Clips & Scenes', exact: true }).click();
+  await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Clips & Scenes');
+
+  const minus = card.getByRole('button', { name: 'Remove selected ADSR page' });
+  assert.equal(await minus.isDisabled(), true);
+  await card.getByRole('button', { name: 'Add ADSR page', exact: true }).click();
+  await tabs.getByRole('button', { name: 'ADSR', exact: true }).click();
+  assert.match(await card.getByTestId('ctrl49-hint').innerText(), /assign Attack to E1/i);
+  assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
+
+  const groupMarker=card.locator('.nav-label[aria-current="true"]');
+  assert.equal(await groupMarker.innerText(),'A · Controls');
+  assert.equal(await groupMarker.evaluate(el=>getComputedStyle(el).borderInlineStartWidth),'4px');
+  await minus.click();
+  const confirmation = card.getByRole('group',{name:'Confirm ADSR removal'});
+  await confirmation.getByRole('button',{name:'Cancel'}).click();
+  await minus.click();
+  await confirmation.getByRole('button',{name:'Remove ADSR?'}).click();
+  await tabs.getByRole('button',{name:'ADSR',exact:true}).waitFor({state:'detached'});
+
+  await card.getByRole('button', { name: 'Master EQ', exact: true }).click();
+  await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Master EQ');
+  assert.equal(await groupMarker.innerText(),'B · Rack');
+  assert.equal(await encoderOne.locator('.label').innerText(), 'Band');
+  assert.match(await host.getByTestId('surface-encoder-1').getAttribute('title'), /Band/);
+  assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
+  await card.getByRole('button', { name: 'Encoder 3 up', exact: true }).click();
+  assert.equal(await host.evaluate(async () => {
+    const {get} = await import('/node_modules/svelte/src/store/index-client.js');
+    const {hostState} = await import('/src/CE_Application/stores/instrumentHost.js');
+    return get(hostState).rack.masterEq.bands[0].gain;
+  }), 0.5, 'EQ preview turns the selected band gain');
+  await card.getByRole('button', { name: 'Encoder 6 up', exact: true }).click();
+  if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-eq.png` });
+  assert.equal(await card.getByRole('button',{name:'Help',exact:true}).count(),0);
+  await host.evaluate(async()=>{
+    const {surfaceInput}=await import('/src/CE_Application/stores/instrumentHost.js');
+    for(const [cc,v] of [[58,127],[65,127],[58,0]]) surfaceInput(cc,v);
+  });
+  await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Help');
+  assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
+  if (process.env.CTRL49_SCREENSHOT) await card.screenshot({ path: `${process.env.CTRL49_SCREENSHOT}ctrl49-host-help.png` });
+
+  await host.getByTestId('host-workspace-rack').click();
+  await host.getByTestId('dock-tab-rack').click();
+  const eqDock = host.getByRole('region', {name:'Master EQ',exact:true});
+  await eqDock.getByRole('spinbutton', {name:'Bell 1 frequency',exact:true}).fill('800');
+  await eqDock.getByRole('spinbutton', {name:'Bell 1 frequency',exact:true}).press('Tab');
+  assert.equal(await eqDock.getByRole('spinbutton', {name:'Bell 1 frequency',exact:true}).inputValue(), '800');
+  if (process.env.CTRL49_SCREENSHOT) await eqDock.screenshot({path:`${process.env.CTRL49_SCREENSHOT}eq-dock.png`});
+
+  await eqDock.getByLabel('EQ mode').selectOption('graphic');
+  await eqDock.getByLabel('Graphic EQ preset').selectOption('1');
+  await eqDock.getByRole('slider',{name:'250 Hz gain',exact:true}).focus();
+  await host.keyboard.press('ArrowUp');
+  await eqDock.getByRole('button',{name:'Save curve'}).click();
+  await eqDock.getByLabel('Graphic EQ preset').selectOption('0');
+  await eqDock.getByLabel('Graphic EQ preset').selectOption('3');
+  const saved = await eqDock.getByRole('slider',{name:'250 Hz gain',exact:true}).inputValue();
+  assert.equal(saved,'1.5','user preset restores edited Warm curve');
+  await eqDock.getByLabel('Bands',{exact:true}).selectOption('32');
+  await eqDock.getByRole('button',{name:'Next EQ bank'}).click();
+  assert.equal(await eqDock.getByRole('slider',{name:'160 Hz gain',exact:true}).count(),1);
+  await eqDock.getByLabel('Bands',{exact:true}).selectOption('4');
+  assert.equal(await eqDock.getByRole('slider').count(),4);
+  await eqDock.getByLabel('Bands',{exact:true}).selectOption('8');
+  assert.equal(await eqDock.getByRole('slider',{name:'250 Hz gain',exact:true}).inputValue(),saved);
+  await eqDock.getByRole('button',{name:'Show on CTRL49'}).click();
+  await host.getByRole('button',{name:'Controller',exact:true}).click();
+  await host.evaluate(async()=>{const s=await import('/src/CE_Application/stores/instrumentHost.js');s.setControlScreenSkin(4);});
+  await card.getByRole('button',{name:'Encoder 3 up',exact:true}).click();
+  assert.equal(await host.getByTestId('ctrl49-encoder-3-value').innerText(),'2.0 dB');
+  assert.equal(await card.getByTestId('ctrl49-screen-failure').count(),0);
+  if (process.env.CTRL49_SCREENSHOT) await card.getByTestId('ctrl49-screen-canvas').screenshot({path:process.env.CTRL49_SCREENSHOT+'graphic.png'});
 
   // The rest of the firmware's Lua surface, through the real runtime: padding and the font table,
   // draw_system_text, clear_errors, asset_get_valid, and the note hook (hook 2 calls note(args)).

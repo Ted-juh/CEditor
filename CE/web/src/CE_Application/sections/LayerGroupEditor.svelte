@@ -3,7 +3,7 @@
   import PropertyToggle from '../properties/PropertyToggle.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import { hostPartTitle } from '../utils/hostTargetContext.js';
-  import { partColor, hostState, focusRackPart, setLayerGroup, removeLayerGroup, setLayerMember,
+  import { partColor, hostMidiActivity, hostState, focusRackPart, setLayerGroup, removeLayerGroup, setLayerMember,
     removeLayerMember, addLayerMember } from '../stores/instrumentHost.js';
   import { clampLayerValue, layerScale, layerDisplayValue, layerValueLabel,
     layerEnvelopePoints, editLayerBoundary } from '../utils/layerRangeGeometry.js';
@@ -24,7 +24,25 @@
   const sourceLabel = (source) => ({ velocity: 'Velocity', key: 'Key position', cc: 'MIDI CC',
     expression: 'Expression', macro: 'Macro' })[source] ?? 'Source';
 
+  let learnMember = $state(''), learnMode = $state('velocity'), learned = $state(null), armedAt = 0;
+  function arm(mode) {
+    learnMember = selected?.partId || '';
+    learnMode = mode;
+    armedAt = $hostMidiActivity.seq;
+    learned = null;
+  }
+  $effect(() => {
+    const input = $hostMidiActivity;
+    if (!learnMember || input.seq <= armedAt || !input.attack) return;
+    learned = learnMode === 'key' ? input.attack.note : input.attack.velocity;
+  });
+  function setPlayed() {
+    if (!selected || selected.partId !== learnMember || learned == null || learned/127 > selected.maximum) return;
+    setLayerMember(group.layerGroupId,selected.partId,{minimum:learned/127,playedSource:learnMode});
+    learnMember = '';
+  }
   function selectMember(member) {
+    learnMember = '';
     selectedPartId = member.partId;
     if (partIndex(member) >= 0 && $hostState.rack.focusedPartId !== member.partId)
       focusRackPart(member.partId, { followEditor: false });
@@ -183,6 +201,18 @@
           value={Math.round(selectedView.crossfade * 1000) / 10} onchange={(e) => numericEdit(e, 'crossfade')} />
           <small>% of source range</small></label>
       </div>
+      {#if learnMember === selectedView.partId}
+        <div class="play-learn" role="group" aria-label="Set layer by playing">
+          <span>{learnMode === 'key' ? 'Play the lowest key for this layer.' : 'Play the softest note for this layer.'}</span>
+          <button type="button" onclick={()=>arm(learnMode==='key'?'velocity':'key')}>{learnMode==='key'?'By velocity instead':'By key instead'}</button>
+          <button type="button" disabled={learned==null || learned/127>selectedView.maximum} onclick={setPlayed}>
+            {learned==null ? 'Waiting for note' : 'Set at '+layerValueLabel(learned/127,learnMode)}</button>
+          {#if learned!=null && learned/127>selectedView.maximum}<span>Above this member’s maximum.</span>{/if}
+          <button type="button" onclick={()=>learnMember=''}>Cancel</button>
+        </div>
+      {:else}
+        <button type="button" onclick={()=>arm(group.source==='key'?'key':'velocity')}>Set by playing</button>
+      {/if}
       <HostConfirmButton identity={JSON.stringify([group.layerGroupId, selectedView.partId])} aria-label="Remove instrument" type="button" class="ghost danger remove-member" title="A group with fewer than two members is removed"
         onclick={() => removeLayerMember(group.layerGroupId, selectedView.partId)}>Remove instrument</HostConfirmButton>
     </div>
@@ -201,6 +231,7 @@
 </article>
 
 <style>
+  .play-learn { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
   .group { background: var(--host-surface); border: 1px solid var(--host-line); border-radius: var(--host-radius-panel); min-width: 0; }
   .group-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 15px; border-bottom: 1px solid var(--host-line-soft); }
   .group-name { min-width: 0; width: 185px; font-weight: 650; }

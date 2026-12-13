@@ -1,6 +1,8 @@
 #include "SnapshotStore.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <filesystem>
+#include <limits>
 
 namespace ceditor::host
 {
@@ -61,7 +63,7 @@ bool SnapshotStore::put (const juce::String& key, const juce::AudioBuffer<float>
                          double sampleRate)
 {
     if (key.isEmpty() || audio.getNumSamples() <= 0 || audio.getNumChannels() <= 0
-        || sampleRate <= 0.0)
+        || ! std::isfinite (sampleRate) || sampleRate <= 0.0)
         return false;
 
     // Down to mono first: this is a preview, and the width is a number in the profile.
@@ -71,14 +73,28 @@ bool SnapshotStore::put (const juce::String& key, const juce::AudioBuffer<float>
         mono.addFrom (0, 0, audio, channel, 0, audio.getNumSamples(),
                       1.0f / (float) audio.getNumChannels());
 
+    // A wide preset with opposite-polarity channels can cancel in a mono
+    // preview. Keep the strongest channel when mixing loses over 20 dB.
+    int strongest = 0;
+    float strongestRms = 0;
+    for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+    {
+        const auto level = audio.getRMSLevel (channel, 0, audio.getNumSamples());
+        if (level > strongestRms) { strongestRms = level; strongest = channel; }
+    }
+    if (mono.getRMSLevel (0, 0, mono.getNumSamples()) < .1f * strongestRms)
+        mono.copyFrom (0, 0, audio, strongest, 0, mono.getNumSamples());
+
     const auto ratio = sampleRate / (double) snapshotSampleRate;
-    const auto outSamples = juce::jmax (1, (int) (mono.getNumSamples() / ratio));
+    const auto frames = mono.getNumSamples() / ratio;
+    if (frames > std::numeric_limits<int>::max()) return false;
+    const auto outSamples = juce::jmax (1, (int) frames);
     juce::AudioBuffer<float> resampled (1, outSamples);
     resampled.clear();
     {
         juce::LagrangeInterpolator interpolator;
         interpolator.process (ratio, mono.getReadPointer (0), resampled.getWritePointer (0),
-                              outSamples);
+                              outSamples, mono.getNumSamples(), 0);
     }
 
     if (! dir.createDirectory())
@@ -88,13 +104,11 @@ bool SnapshotStore::put (const juce::String& key, const juce::AudioBuffer<float>
     // snapshot that is complete — a half-written FLAC would read back as a decode failure on
     // every future browse rather than as a miss.
     const auto destination = fileFor (key);
-    const auto temporary = destination.getSiblingFile (destination.getFileNameWithoutExtension()
-                                                         + ".part");
-    temporary.deleteFile();
+    juce::TemporaryFile temporary (destination, dir.getChildFile (juce::Uuid().toString() + ".part"));
 
     {
         juce::FlacAudioFormat flac;
-        auto stream = std::make_unique<juce::FileOutputStream> (temporary);
+        auto stream = std::make_unique<juce::FileOutputStream> (temporary.getFile());
         if (! stream->openedOk())
             return false;
 
@@ -108,8 +122,10 @@ bool SnapshotStore::put (const juce::String& key, const juce::AudioBuffer<float>
             return false;
     }
 
-    destination.deleteFile();
-    return temporary.moveFileTo (destination);
+    std::error_code error;
+    std::filesystem::rename (std::filesystem::u8path (temporary.getFile().getFullPathName().toRawUTF8()),
+                             std::filesystem::u8path (destination.getFullPathName().toRawUTF8()), error);
+    return ! error;
 }
 
 juce::AudioBuffer<float> SnapshotStore::get (const juce::String& key)
@@ -120,11 +136,13 @@ juce::AudioBuffer<float> SnapshotStore::get (const juce::String& key)
         return out;
 
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
-    if (reader == nullptr || reader->lengthInSamples <= 0)
+    if (reader == nullptr || reader->lengthInSamples <= 0
+        || reader->lengthInSamples > std::numeric_limits<int>::max()
+        || reader->numChannels != 1 || reader->sampleRate != snapshotSampleRate)
         return out;
 
     out.setSize (1, (int) reader->lengthInSamples);
-    reader->read (&out, 0, (int) reader->lengthInSamples, 0, true, false);
+    if (! reader->read (&out, 0, out.getNumSamples(), 0, true, false)) return {};
 
     // Heard, so it survives the next sweep. This is the whole of the eviction policy: the
     // snapshots you actually browse are the ones that stay.

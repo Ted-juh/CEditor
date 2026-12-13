@@ -384,9 +384,16 @@ juce::var OscService::queueSend (const juce::String& host, int toPort, juce::Mem
             return juce::var (o);
         }
     }
+    sendToConfiguredOutput (host, toPort, std::move (packet));
+    return juce::var (o);
+}
+
+bool OscService::sendToConfiguredOutput (const juce::String& host, int toPort, juce::MemoryBlock packet)
+{
+    if (host.isEmpty() || toPort < 1 || toPort > 65535 || packet.isEmpty() || packet.getSize() > largestPacket) return false;
     if (sender == nullptr) sender = std::make_unique<Sender>();
     sender->push (host, toPort, std::move (packet));
-    return juce::var (o);
+    return true;
 }
 
 juce::var OscService::command (const juce::var& q)

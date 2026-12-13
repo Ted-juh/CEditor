@@ -1,3 +1,4 @@
+#include "InstrumentHost/HardwarePanelWindow.h"
 #include "ValueTreeBridge.h"
 #include "Osc/OscQuestion.h"
 #include "AppSettings.h"
@@ -1910,6 +1911,13 @@ void ValueTreeBridge::ensureInstrumentHost()
         return;
 
     ceditor::host::InstrumentHostService::Options options;
+    ceditor::host::configureHardwarePanelWindow (options);
+    options.askCueNetwork = [] (const juce::String& question, std::function<void (bool)> answer)
+    {
+        auto dialog = juce::MessageBoxOptions().withTitle ("HoSTage · Allow OSC output?")
+            .withMessage (question).withButton ("Allow").withButton ("Cancel");
+        juce::AlertWindow::showAsync (dialog, [answer = std::move (answer)] (int choice) { answer (choice == 1); });
+    };
 
     options.dataDirectory = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                                 .getChildFile ("CEditor").getChildFile ("instrument-host");
@@ -2027,15 +2035,15 @@ void ValueTreeBridge::ensureInstrumentHost()
             });
     };
 
-    // A show to bring in (from a stick, a download) or a place to write one (HostShow.h).
-    options.pickShowFile = [this] (bool saving, const juce::String& suggestedName,
+    options.pickDocumentFile = [this] (bool saving, const juce::String& title, const juce::String& filter,
+                                const juce::String& suggestedName,
                                 std::function<void (const juce::String&)> done)
     {
         const auto documents = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
         fileChooser = std::make_unique<juce::FileChooser> (
-            saving ? "Save the show as" : "Open a show",
+            title,
             saving && suggestedName.isNotEmpty() ? documents.getChildFile (suggestedName) : documents,
-            "*.hostageshow");
+            filter);
         fileChooser->launchAsync (
             saving ? (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                       | juce::FileBrowserComponent::warnAboutOverwriting)
@@ -2126,7 +2134,12 @@ void ValueTreeBridge::ensureInstrumentHost()
     {
         namespace surface = ceditor::ctrl49;
         surface::Ctrl49SurfaceBroker::Options surfaceOptions;
-        surfaceOptions.discover = &surface::discoverCtrl49Endpoints;
+        surfaceOptions.discover = []
+        {
+            const auto log = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                                 .getChildFile ("CEditor").getChildFile ("ctrl49-trace.log");
+            return surface::discoverCtrl49Endpoints (log);
+        };
         // Same marshal-and-guard as the service's emit above, same documented raw `this`.
         surfaceOptions.emit = [this] (const juce::String& eventName, const juce::var& payload)
         {
@@ -2144,6 +2157,9 @@ void ValueTreeBridge::ensureInstrumentHost()
         surfaceOptions.pngAssets.push_back ({ 0x0220,
             surface::Bytes (surface::assets::kLiveKnobsPng,
                             surface::assets::kLiveKnobsPng + surface::assets::kLiveKnobsPngSize) });
+        surfaceOptions.pngAssets.push_back ({ 0x0240,
+            surface::Bytes (surface::assets::kLiveNeonPng,
+                            surface::assets::kLiveNeonPng + surface::assets::kLiveNeonPngSize) });
         surfaceOptions.pngAssets.push_back ({ 0x0210,
             surface::Bytes (surface::assets::kHostageLogoPng,
                             surface::assets::kHostageLogoPng + surface::assets::kHostageLogoPngSize) });

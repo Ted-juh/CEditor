@@ -49,6 +49,7 @@ export function rackStatePayload(activeSlot, slots, page) {
   if (page) {
     out.push(0, 0, 4, clamp127(page.number), clamp127(page.count));
     for (let i = 0; i < 8; i++) appendString(out, slots[i]?.assigned ? slots[i]?.valueText : '', MAX_VALUE_CHARACTERS);
+    if (page.envelopeLayout) out.push(1);
   }
   return out;
 }
@@ -312,7 +313,7 @@ export const LIVE_STEPS = 16;
 export const LIVE_ZONES = 6;
 export const LIVE_NOTES = 16;
 export const LIVE_NAME_CHARS = 16;
-export const ARP_MODE_NAMES = ['up', 'down', 'upDown', 'downUp', 'order', 'random', 'chord', 'pattern'];
+export const ARP_MODE_NAMES = ['up', 'down', 'up-down', 'down-up', 'order', 'random', 'chord', 'pattern', 'up+down', 'converge', 'diverge', 'pinky', 'thumb'];
 
 /** liveNextRate: E7 on LIVE, steps per beat through 1 2 3 4 6 8 12 16. */
 export function liveNextRate(stepsPerBeat, detents) {
@@ -326,7 +327,7 @@ export function liveNextRate(stepsPerBeat, detents) {
 }
 
 /** liveNextMode: E8 on LIVE, -1 off, else the arp mode 0-7. */
-export const liveNextMode = (mode, detents) => Math.max(-1, Math.min(7, mode + detents));
+export const liveNextMode = (mode, detents) => Math.max(-1, Math.min(ARP_MODE_NAMES.length - 1, mode + detents));
 
 /**
  * buildLivePayload: the keys as played, the zones over them, and the focused part's arp lane.
@@ -341,12 +342,12 @@ export function livePayload(view) {
   const tempo = clampTo(Math.round((view.tempo ?? 120) * 10), 0, 65535);
   const playing = view.playing ?? -1;
   const focused = view.focused ?? -1;
-  const out = [(view.arpOn ? 1 : 0) | (view.lane ? 2 : 0), clampTo(view.mode ?? 0, 0, 7), clampTo(view.stepsPerBeat ?? 4, 1, 16),
+  const out = [(view.arpOn ? 1 : 0) | (view.lane ? 2 : 0), clampTo(view.mode ?? 0, 0, ARP_MODE_NAMES.length - 1), clampTo(view.stepsPerBeat ?? 4, 1, 16),
     clampTo(view.gate ?? 50, 0, 100), steps.length, clampTo(view.cursor ?? 0, 0, LIVE_STEPS - 1),
     playing >= 0 && playing < steps.length ? playing + 1 : 0, tempo & 0xff, tempo >> 8,
     clampTo(view.firstKey ?? 36, 0, 127 - 48), zones.length, focused >= 0 && focused < zones.length ? focused : 255];
   for (const step of steps)
-    out.push(clampTo(step.velocity ?? 100, 0, 127), clampTo((step.octave ?? 0) + 2, 0, 4), clampTo(step.ratchet ?? 1, 1, 4),
+    out.push(clampTo(step.velocity ?? 100, 0, 127), (clampTo(step.octave ?? 0, -10, 10) + 258) % 256, clampTo(step.ratchet ?? 1, 1, 4),
       clampTo(step.chance ?? 100, 0, 100), step.tie ? 1 : 0);
   for (const zone of zones) {
     out.push(clampTo(zone.keyLow ?? 0, 0, 127), clampTo(zone.keyHigh ?? 127, 0, 127), zone.playable === false ? 0 : 1);
@@ -357,12 +358,14 @@ export function livePayload(view) {
     out.push(list.length, ...list.map((n) => clampTo(n, 0, 127)));
   }
   appendCut(out, view.part, LIVE_NAME_CHARS);
+  const melody = view.melody?.slice(0, LIVE_STEPS);
+  if (melody?.length) out.push(melody.length, view.semitoneRows ? 1 : 0, ...melody.map(row => clampTo(row + 1, 0, 64)));
   return out;
 }
 
 // --- METERS (Ctrl49StagePages.h) ----------------------------------------------------------------
 
-export const METERS_STRIPS = 5;
+export const METERS_STRIPS = 8;
 export const METERS_NAME_CHARS = 12;
 
 /** metersLevelByte: 0 silence (below -57 dB, or a fader at zero), else 1-127 for -57..+6 dB in
@@ -409,6 +412,24 @@ export function metersPayload(view) {
   }
   out.push(metersLevelByte(view.masterLeft ?? 0), metersLevelByte(view.masterRight ?? 0),
     metersLevelByte(view.masterVolume ?? 1));
+  if (view.bank) {
+    appendCut(out, view.bank, 20);
+    out.push(clampTo(view.bankFirst ?? 0,0,255), clampTo(view.bankTotal ?? parts.length,0,255),view.padMode ?? 0);
+    for (const row of parts.slice(first,first+strips)) {
+      appendCut(out,row.id ?? '',64);
+      out.push(row.kind ?? 0,clampTo(Math.round((row.pan ?? 0)*50)+50,0,100),
+        clampTo(Math.round(row.reduction ?? 0),0,255),(row.solo ? 1 : 0) | (row.listen ? 2 : 0));
+    }
+    {
+      appendCut(out,view.mixId ?? '',64);
+      const names=(view.mixNames ?? []).slice(0,6);
+      out.push(view.mixSlot ?? 0,names.length);
+      for(const name of names) appendCut(out,name,18);
+    }
+    const position = gain => clampTo(Math.round((gain ?? 1) * 67), 0, 134);
+    for (const row of parts.slice(first, first + strips)) out.push(position(row.volume));
+    out.push(position(view.masterVolume));
+  }
   return out;
 }
 
@@ -586,7 +607,7 @@ export function readLivePayload(bytes = []) {
   const steps = [];
   for (let i = 0; i < count; i++) {
     const [velocity, octave, ratchet, chance, tie] = [r.byte(), r.byte(), r.byte(), r.byte(), r.byte()];
-    steps.push({ velocity, octave: octave - 2, ratchet, chance, tie: tie === 1 });
+    steps.push({ velocity, octave: (octave > 127 ? octave - 256 : octave) - 2, ratchet, chance, tie: tie === 1 });
   }
   const zones = [];
   for (let i = 0; i < zoneCount; i++) {
@@ -596,12 +617,39 @@ export function readLivePayload(bytes = []) {
   const notes = () => Array.from({ length: r.byte() }, () => r.byte());
   const held = notes();
   const arpNotes = notes();
+  const part = r.text();
+  const melodyLength = r.byte();
+  const melody = melodyLength ? { semitoneRows: r.byte() === 1, melody: Array.from({ length: melodyLength }, () => r.byte() - 1) } : {};
   return { arpOn: (flags & 1) !== 0, lane: (flags & 2) !== 0, mode, stepsPerBeat, gate, steps, cursor,
            playing: playing - 1, tempo: (low + 256 * high) / 10, firstKey, zones, focused: focused === 255 ? -1 : focused,
-           held, arpNotes, part: r.text() };
+           held, arpNotes, part, ...melody };
 }
 
 /** The set_meters payload as a view: the strips (from `first`) with their bytes, and the master. */
+export const channelLabels = ['Trim','Gate','Low shelf','Low mid','High mid','High shelf','Threshold','Ratio'];
+export const channelPads = ['High-pass','Gate','EQ','Compressor','Listen','','','Back to desk'];
+export function channelPayload(part,selected,listen) {
+  const s = part.channelStrip;
+  const values = [part.inputTrimDb,s.gateDb,...s.bands.map(b=>b.gain),s.thresholdDb,s.ratio];
+  const lo=[-24,-90,-18,-18,-18,-18,-60,1], hi=[24,0,18,18,18,18,0,20];
+  const out = [(+s.highPass) + 2*s.gate + 4*s.equalizer + 8*s.compressor + 16*listen,selected];
+  appendCut(out,part.inputConnection || `Input ${part.audioReturnChannel+1}`,36);
+  appendCut(out,(part.effects ?? []).map(f=>f.pluginName+(f.bypassed?' (bypass)':'')).join(' > '),64,true);
+  values.forEach((v,i) => {
+    out.push(clampTo(Math.round((v-lo[i])*100/(hi[i]-lo[i])),0,100));
+    appendCut(out,Number(v).toFixed(1)+(i===7?':1':' dB'),18);
+  });
+  for (const b of s.bands) { const hz=Math.round(b.hz); out.push(hz&255,hz>>8); }
+  return out;
+}
+export function readChannelPayload(bytes) {
+  const r=reader(bytes);
+  const flags=r.byte(), selected=r.byte(), name=r.text(), inserts=r.text();
+  const slots=channelLabels.map(label=>({label,position:r.byte(),text:r.text()}));
+  for(let i=2;i<6;i++) slots[i].hz=r.byte()+256*r.byte();
+  return {flags,selected,name,inserts,slots};
+}
+
 export function readMetersPayload(bytes = []) {
   const r = reader(bytes);
   const [count, first, stripCount, touched] = [r.byte(), r.byte(), r.byte(), r.byte()];
@@ -611,7 +659,18 @@ export function readMetersPayload(bytes = []) {
     strips.push({ index: first + i, left, right, fader, muted: (flags & 1) !== 0, off: (flags & 2) !== 0, name: r.text() });
   }
   const [left, right, fader] = [r.byte(), r.byte(), r.byte()];
-  return { count, first, touched: touched === 255 ? -1 : touched, strips, master: { left, right, fader } };
+  const bank = r.text(), bankFirst = r.byte(), bankTotal = r.byte(), padMode = r.byte();
+  if (bank) for (const row of strips) {
+    row.id = r.text();
+    row.kind = r.byte();
+    row.pan = (r.byte()-50)/50;
+    row.reduction = r.byte();
+    const flags = r.byte();
+    row.solo = !!(flags & 1);
+    row.listen = !!(flags & 2);
+  }
+  const mixId = r.text(), mixSlot = r.byte(), mixNames = Array.from({length:Math.min(6,r.byte())},()=>r.text());
+  return { mixId, mixSlot, mixNames, bank, bankFirst, bankTotal, padMode, count, first, touched: touched === 255 ? -1 : touched, strips, master: { left, right, fader } };
 }
 
 /** The set_changes payload as a view: the changes shown (from `first`) and the save they are against. */

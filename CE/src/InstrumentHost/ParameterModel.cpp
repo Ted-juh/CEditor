@@ -1,27 +1,87 @@
 #include "ParameterModel.h"
+#include "HostedParameterGroups.h"
 #include <set>
 
 namespace ceditor::host
 {
 
-// The group path comes from the parameter tree, which is optional and shallow or deep as the
-// plug-in likes; the walk records the path to every parameter it finds so lookup is O(1) per
-// descriptor afterwards.
-static void collectGroups (const juce::AudioProcessorParameterGroup& group,
-                           const juce::String& prefix,
-                           std::map<const juce::AudioProcessorParameter*, juce::String>& into)
+namespace
 {
-    const auto path = prefix.isEmpty()
-                        ? group.getName()
-                        : (group.getName().isEmpty() ? prefix : prefix + " / " + group.getName());
+juce::String words(const juce::String& name)
+{
+    juce::String result;
+    for (auto ch : name.toLowerCase())
+        result += juce::CharacterFunctions::isLetterOrDigit(ch) ? ch : (juce::juce_wchar)' ';
+    auto tokens = juce::StringArray::fromTokens(result, " ", {});
+    tokens.removeEmptyStrings();
+    return tokens.joinIntoString(" ");
+}
 
-    for (const auto* node : group)
+juce::String aliasName(const juce::String& name)
+{
+    auto tokens = juce::StringArray::fromTokens(name, " ", {});
+    tokens.removeEmptyStrings();
+    for (auto& token : tokens)
     {
-        if (const auto* parameter = node->getParameter())
-            into[parameter] = path;
-        else if (const auto* child = node->getGroup())
-            collectGroups (*child, path, into);
+        if (token == "emphasis" || token == "reso") token = "resonance";
+        else if (token == "portamento") token = "glide";
+        else if (token == "freq" || token == "frequency") token = "cutoff";
     }
+    return tokens.joinIntoString(" ");
+}
+
+// Sørensen–Dice over adjacent letters. A close spelling is offered only for review.
+double similarity(const juce::String& a, const juce::String& b)
+{
+    if (a.length() < 3 || b.length() < 3) return 0;
+    std::map<juce::String,int> pairs;
+    for (int i = 1; i < a.length(); ++i) ++pairs[a.substring(i-1,i+1)];
+    int shared = 0;
+    for (int i = 1; i < b.length(); ++i)
+        if (auto it = pairs.find(b.substring(i-1,i+1)); it != pairs.end() && it->second > 0)
+        {
+            --it->second;
+            ++shared;
+        }
+    return 2.0 * shared / (a.length()+b.length()-2);
+}
+}
+
+SwapMatch suggestSwapParameter(const ParameterDescriptor& source,const ParameterInventory& replacement)
+{
+    const auto name = words(source.name);
+    if (name.isEmpty()) return {};
+    const auto alias = aliasName(name);
+    const auto group = words(source.group);
+    SwapMatch best;
+    double bestScore = 0;
+    bool tied = false;
+    for (const auto& candidate : replacement.descriptors)
+    {
+        const auto other = words(candidate.name);
+        if (other.isEmpty()) continue;
+        SwapMatchKind kind = SwapMatchKind::exact;
+        double score = 3;
+        if (other != name)
+        {
+            if (aliasName(other) == alias) { kind = SwapMatchKind::alias; score = 2; }
+            else
+            {
+                kind = SwapMatchKind::guess;
+                score = similarity(name,other);
+                if (score < 0.55) continue;
+            }
+        }
+        if (group.isNotEmpty() && group == words(candidate.group)) score += 0.05;
+        if (score > bestScore)
+        {
+            best = {kind,candidate.definitionId};
+            bestScore = score;
+            tied = false;
+        }
+        else if (juce::approximatelyEqual(score,bestScore)) tied = true;
+    }
+    return tied ? SwapMatch{} : best;
 }
 
 ParameterInventory describeParameters (juce::AudioProcessor& processor)
@@ -38,11 +98,9 @@ ParameterInventory describeParameters (juce::AudioProcessor& processor)
         d.index = parameter->getParameterIndex();
 
         // The plug-in's own ID is the identity that survives sessions and updates; the index
-        // is only what this build of this plug-in happens to expose it at. JUCE's hosted VST3
-        // parameters implement AudioProcessorParameterWithID, so real instruments take the
-        // first branch.
-        if (const auto* withId = dynamic_cast<const juce::AudioProcessorParameterWithID*> (parameter))
-            d.definitionId = withId->paramID;
+        // is only what this build of this plug-in happens to expose it at. Isolated workers forward the vendor ID through the hosted interface.
+        if (const auto* hosted = dynamic_cast<const juce::HostedAudioProcessorParameter*> (parameter))
+            d.definitionId = hosted->getParameterID();
         if (d.definitionId.isEmpty())
             d.definitionId = "#" + juce::String (d.index);
 
@@ -67,6 +125,8 @@ ParameterInventory describeParameters (juce::AudioProcessor& processor)
         if (const auto it = groups.find (parameter); it != groups.end())
             d.group = it->second;
 
+        if (const auto* remote = dynamic_cast<const HostedParameterGroup*> (parameter))
+            if (const auto path = remote->groupPath(); path.isNotEmpty()) d.group = path;
         inventory.descriptors.add (std::move (d));
     }
 

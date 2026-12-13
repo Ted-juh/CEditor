@@ -119,7 +119,7 @@ public:
 };
 }
 
-PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfileService* externalService)
+PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfileService* externalService, const juce::var& document)
     : panelFile (std::move (panelFileToLoad)),
       // The standalone player's own service: the profiles its panel names, as the plug-in's.
       ownedService (externalService != nullptr ? nullptr
@@ -127,8 +127,9 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
                                                      juce::JSON::parse (panelFile.loadFileAsString()))),
       service (externalService != nullptr ? *externalService : *ownedService)
 {
-    if (panelFile.existsAsFile())
-        panelFile.loadFileAsString().swapWith (panelJson);
+    const auto parsed = document.isObject() ? document :
+        (panelFile.existsAsFile() ? juce::JSON::parse (panelFile) : juce::var());
+    if (parsed.isObject()) panelJson = juce::JSON::toString (parsed, true);
 
     // Async device events from the service (e.g. incoming MIDI) -> WebView, on the message thread.
     // The service may now outlive this host (the processor owns it), so guard with a SafePointer.

@@ -36,8 +36,12 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`, { timeout: DEV_SERVER_FIRST_LOAD_MS });
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
-  await page.getByRole('button', { name: 'MIDI', exact: true }).first().click();
-  const add = page.getByLabel('Add a MIDI module');
+  await page.getByTestId('dock-tab-chain').click();
+  await page.getByTitle('Add a MIDI module').click();
+  const addModule = async (type) => {
+    await page.getByRole('button',{name:'+ Add module…',exact:true}).click();
+    await page.locator(`[data-module-type="${type}"]`).click();
+  };
 
   // Arpeggiator: the lane
   const arpRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Arpeggiator/ });
@@ -71,11 +75,11 @@ try {
   assert.equal(await cellsOf('chance').nth(3).innerText(), '', 'and clears the rows it does not use');
   await arpEd.locator('[data-testid=arp-feel] [data-value=triplet]').click();
   assert.match(await arpRow.innerText(), /1\/16T.*repeats/, 'the collapsed row names the feel and the repeats');
-  await add.selectOption('strum');
-  await add.selectOption('humanize');
+  await addModule('strum');
+  await addModule('humanize');
 
   // Velocity & Expression: drag the curve, learn from played notes, save a profile
-  await add.selectOption('velocity');
+  await addModule('velocity');
   const velRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Velocity/ });
   await velRow.click();
   const resp = page.getByTestId('response-editor');
@@ -151,7 +155,7 @@ try {
 
   // Echo, Chance, Length, Latch
   const rowOf = (name) => page.locator('[data-testid=midi-slot] .slot-name', { hasText: new RegExp(`^${name}`) });
-  await add.selectOption('echo');
+  await addModule('echo');
   await rowOf('Echo').click();
   const echoEd = page.getByTestId('echo-editor');
   await echoEd.getByTestId('echo-repeats').press('ArrowUp');
@@ -165,14 +169,14 @@ try {
   assert.deepEqual(echoLabels.map((t) => t.split(' ')[0]), ['C', 'E', 'G'], 'climbing in the scale is drawn C, E, G');
   assert.match(await rowOf('Echo').innerText(), /2× · 1\/8 dotted · \+2 steps/, 'the collapsed row reads it back');
 
-  await add.selectOption('chance');
+  await addModule('chance');
   await rowOf('Chance').click();
   const chanceEd = page.getByTestId('chance-editor');
   for (let i = 0; i < 20; i++) await chanceEd.getByTestId('chance-amount').press('ArrowDown');
   await chanceEd.getByRole('switch', { name: 'Notes on the beat' }).click();
   assert.match(await chanceEd.getByTestId('chance-picture').textContent(), /4 of 16 play/, 'at no chance only the four beats play');
 
-  await add.selectOption('length');
+  await addModule('length');
   await rowOf('Note length').click();
   const lengthEd = page.getByTestId('length-editor');
   await lengthEd.locator('[data-testid=length-mode] [data-value="at most"]').click();
@@ -186,7 +190,7 @@ try {
     await slot.getByRole('button', { name: 'Confirm: Remove this module' }).click();
   };
   await removeSlot('Chance');
-  await add.selectOption('latch');
+  await addModule('latch');
   await rowOf('Latch').click();
   const latchEd = page.getByTestId('latch-editor');
   await latchEd.getByRole('switch', { name: 'Latch held notes' }).click();
@@ -290,7 +294,7 @@ try {
   assert.match(await light.getAttribute('class'), /busy/, 'the light flickers when the module changes a note');
 
   // Chords: the set, the builder, and the two layers
-  await add.selectOption('chord');
+  await addModule('chord');
   const chordRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Chords/ });
   await chordRow.click();
   const editor = page.getByTestId('chords-editor');

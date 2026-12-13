@@ -88,14 +88,14 @@
   .row { position: relative; }
   /* The name sits on the row without hiding it: text with a shadow, no backing. */
   .name { position: absolute; left: 4px; top: 1px; z-index: 1; pointer-events: none; white-space: nowrap;
-          font: 10px var(--host-font-mono, monospace); color: #9aa5ae; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
-  .name.live { color: #f0b47d; }
+          font: 10px var(--host-font-mono, monospace); color: var(--skin-label, #9aa5ae); text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+  .name.live { color: var(--skin-primary, #f0b47d); }
   .bars { display: flex; gap: 1px; height: 28px; touch-action: none; cursor: crosshair; user-select: none; }
-  .bars.bipolar { background: linear-gradient(#0000 calc(50% - 0.5px), #3a434b calc(50% - 0.5px), #3a434b calc(50% + 0.5px), #0000 calc(50% + 0.5px)); }
-  .col { position: relative; flex: 1; min-width: 0; background: #151a1f; border-radius: 2px; }
-  .col.beat { background: #1a2027; }
-  .col.idle { background: #111519; }
-  .col.selected { box-shadow: inset 0 0 0 1px #79b9ee; }
-  .col.playing { box-shadow: inset 0 0 0 1px #efad70; }
-  .fill { position: absolute; left: 1px; right: 1px; background: #d7863b; border-radius: 1px; opacity: .85; }
+  .bars.bipolar { background: linear-gradient(#0000 calc(50% - 0.5px), var(--skin-gridS, #3a434b) calc(50% - 0.5px), var(--skin-gridS, #3a434b) calc(50% + 0.5px), #0000 calc(50% + 0.5px)); }
+  .col { position: relative; flex: 1; min-width: 0; background: var(--skin-card, #151a1f); border-radius: 2px; }
+  .col.beat { background: var(--skin-raised, #1a2027); }
+  .col.idle { background: var(--skin-bg, #111519); }
+  .col.selected { box-shadow: inset 0 0 0 1px var(--skin-primary, #79b9ee); }
+  .col.playing { box-shadow: inset 0 0 0 1px var(--skin-primary, #efad70); }
+  .fill { position: absolute; left: 1px; right: 1px; background: var(--skin-bar, #d7863b); border-radius: 1px; opacity: .85; }
 </style>

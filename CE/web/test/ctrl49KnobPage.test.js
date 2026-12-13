@@ -27,7 +27,7 @@ async function page() {
     new: () => { const h = next++; texts.set(h, {}); return h; },
     set: (h, p) => { Object.assign(texts.get(h), p); },
   });
-  lua.global.set('draw_text', (h, x, y, w, hh) => { calls.push({ kind: 'text', text: String(texts.get(h).text), size: texts.get(h).font_size, x, y }); });
+  lua.global.set('draw_text', (h, x, y, w, hh) => { calls.push({ kind: 'text', text: String(texts.get(h).text), color: texts.get(h).color >>> 0, size: texts.get(h).font_size, x, y }); });
   lua.global.set('set_hook_enabled', () => {});
   lua.global.set('lua_widget_make_dirty', () => { dirty++; });
   await lua.doString(source);
@@ -195,34 +195,68 @@ test('LAYERS draws the picked part\'s range on top of the keys, and greys the ke
   p.close();
 });
 
-test('METERS draws each part\'s level and fader, holds the peak, lights a clip and keeps the master\'s history', async () => {
+test('DESK fits eight channel strips and Main, holds peaks and clip lamps across redraws', async () => {
   const p = await page();
-  const view = (left, master = 0.5) => metersPayload({
-    parts: [{ name: 'Bass', left, right: left / 2, volume: 1 }, { name: 'Keys', left: 0.1, right: 0.1, volume: 0.5, muted: true }],
-    touched: 0, masterLeft: master, masterRight: master, masterVolume: 1,
-  });
-  p.call('set_meters', view(1.2));        // over 0 dB: a clip
-  let calls = p.draw();
-  let texts = said(calls);
-  assert.ok(texts[0] === 'METERS' && texts.some((t) => t.startsWith('Bass')), 'the title, and the loudest part');
-  assert.ok(texts.includes('MASTER') && texts.includes('MUTED'), 'the master strip, and a muted part says so');
-  assert.ok(texts.includes('0.0'), 'the fader at unity reads 0.0');
-  const clip = (cs) => cs.filter((c) => c.kind === 'rect' && c.c === 0xFFFF4D6A);
-  assert.ok(clip(calls).length >= 2, 'a clip lamp and a red bar');
-  // quieter: the peak holds, the clip lamp stays lit for a while
-  p.call('set_meters', view(0.1));
-  calls = p.draw();
-  texts = said(calls);
-  assert.ok(texts.includes('+1.5'), 'the held peak (+1.6 dB, in half decibels) is still written under the strip');
-  assert.ok(clip(calls).length >= 1, 'and the clip lamp is still lit');
-  // a redraw without news does not age the hold
-  for (let i = 0; i < 20; i++) p.draw();
-  assert.ok(said(p.draw()).includes('+1.5'), 'redraws alone do not move the hold');
-  for (let i = 0; i < 20; i++) p.call('set_meters', view(0.1));
-  texts = said(p.draw());
-  assert.ok(!texts.includes('+1.5') && texts.includes('-20.0'), 'twenty frames later it has fallen to the level');
-  const history = p.draw().filter((c) => c.kind === 'rect' && c.w === 2);
-  assert.ok(history.length >= 20, 'the master history has a column a frame');
+  const view = left => metersPayload({bank:'Parts',parts:Array.from({length:8},(_,i) => ({
+    name:'Part '+(i+1),id:'part-'+i,left:i===0?left:0,volume:1,muted:i===3})),masterVolume:1});
+  p.call('set_meters',view(1.2));
+  const texts = said(p.draw());
+  for (const name of ['DESK','Parts','Part 8','MAIN','0.0']) assert.ok(texts.includes(name),name);
+  const clip = () => p.draw().some(c=>c.kind==='rect' && c.x===36 && c.y===60 && c.w===12);
+  const hold = () => p.draw().find(c=>c.kind==='rect' && c.x===37 && c.h===1 && c.w===10)?.y;
+  const high = hold();
+  assert.ok(high !== undefined && clip());
+  p.call('set_meters',view(0.1));
+  for(let i=0;i<20;i++) p.draw();
+  assert.equal(hold(),high);
+  assert.ok(clip());
+  for(let i=0;i<34;i++) p.call('set_meters',view(0.1));
+  assert.ok(hold()>high && !clip());
+  p.close();
+});
+
+test('DESK status letters and legend use the four physical button colours', async () => {
+  const p = await page();
+  for (const skin of [0, 4]) {
+    p.call('set_skin',[skin]);
+    p.call('set_meters',metersPayload({bank:'Parts',parts:[
+      {name:'Part 1',kind:0,enabled:true,muted:true,listen:true,solo:true},
+      {name:'Part 2',kind:0,enabled:false}]}));
+    const calls=p.draw();
+    const letters=calls.filter(c=>c.kind==='text' && c.y===221);
+    assert.deepEqual(letters.map(c=>c.text),['M','L','S','O','M','L','S','O']);
+    assert.deepEqual(letters.slice(4).map(c=>c.color),Array(4).fill(0xffafb4bc));
+    const chips=calls.filter(c=>c.kind==='rect' && c.y===252 && c.w===7);
+    assert.deepEqual(chips.map(c=>c.c>>>0),letters.slice(0,4).map(c=>c.color));
+    for(const label of ['Button Mode:','Mute','Listen','Solo','On/Off','Shift + dial: Feedback Finder'])
+      assert.ok(said(calls).includes(label),label);
+  }
+  p.close();
+});
+
+test('Neon Glass stereo meters follow the audio independently of the fader caps', async () => {
+  const p = await page();
+  p.call('set_skin', [4]);
+  const render = (left, right, volume) => {
+    p.call('set_meters', metersPayload({ bank: 'Parts', parts: [{ name: 'TyrellN6', left, right, volume }], masterVolume: 1 }));
+    return p.draw().filter(c => c.kind === 'image' && c.id === 0x0241);
+  };
+  const caps = calls => calls.filter(c => c.sw === 34 && c.sh === 40);
+  const levels = calls => calls.filter(c => c.sw === 3).map(c => c.sh);
+  const left = render(0.8, 0.1, 1);
+  const right = render(0.1, 0.8, 1);
+  assert.deepEqual(caps(left), caps(right));
+  assert.deepEqual(caps(left).map(c => c.x), [5, 421], 'Main stays on its dedicated ninth strip');
+  for (const [gain, pixels] of [[0, 0], [0.5, 34], [1, 67], [1.5, 101], [2, 134]]) {
+    const handles = caps(render(0, 0, gain));
+    assert.equal(handles[0].y, 196 - 17 - pixels);
+    assert.equal(handles[1].y, 196 - 17 - 67);
+  }
+  assert.ok(levels(left)[0] > levels(left)[1]);
+  assert.deepEqual(levels(right), levels(left).reverse());
+  const silent = render(0, 0, 0.1);
+  assert.deepEqual(levels(silent), []);
+  assert.ok(caps(silent)[0].y > caps(left)[0].y);
   p.close();
 });
 
@@ -300,6 +334,19 @@ test('all live skins retain real control values and switching back restores Clas
       const calls = p.draw();
       assert.ok(said(calls).includes('Cutoff   2.40 kHz'), names[id]);
       assert.ok(said(calls).includes('PAGE 2 / 5'), names[id]);
+      if (names[id] === 'Neon Glass') {
+        assert.ok(calls.some(c => c.id === 0x0241 && c.sw === 480 && c.sh === 272));
+        const knobs = calls.filter(c => c.id === 0x0241 && c.sw === 80);
+        assert.equal(knobs.length, 8);
+        assert.deepEqual(knobs.map(k => k.y), [40,40,40,40,154,154,154,154]);
+        const frame = Math.round(88 * 23 / 127);
+        assert.equal(knobs[0].sx, frame % 6 * 80);
+        assert.equal(knobs[0].sy, 272 + Math.floor(frame / 6) * 80);
+        p.call('set_values', rackStatePayload(4, SLOTS, { number: 2, count: 5 }));
+        assert.ok(said(p.draw()).includes('Mix   100'));
+        p.call('set_values', rackStatePayload(0, SLOTS, { number: 2, count: 5 }));
+        continue;
+      }
       const knob = calls.find(c => c.id === 0x0221);
       assert.equal(knob.sy, (id - 1) * 44);
       assert.equal(knob.sx, Math.round(88 * 15 / 127) * 44);
@@ -310,6 +357,38 @@ test('all live skins retain real control values and switching back restores Clas
   } finally {
     p.close();
   }
+});
+
+test('every theme separates the LIVE edit cursor, transport playhead and melody rest', async () => {
+  const p = await page();
+  const names = JSON.parse(fs.readFileSync(new URL('../../../tools/ctrl49/live_skin_names.json', import.meta.url)));
+  const steps = Array.from({ length: 12 }, () => ({ velocity: 1, ratchet: 2, chance: 75, tie: true }));
+  for (let id = 1; id < names.length; id++) {
+    p.call('set_skin', [id]);
+    p.call('set_live', livePayload({ steps, arpOn: true, mode: 7, cursor: 8, playing: 2, melody: [12,-1,19], semitoneRows: true }));
+    const calls = p.draw();
+    const texts = said(calls);
+    assert.ok(texts.includes('9 / 12') && texts.includes('REST') && texts.includes('+7') && texts.includes('x2'), names[id]);
+    assert.ok(calls.some(c => c.x === 8 + 29 * 8 && c.y === 30 && c.w === 27 && c.h === 1), 'selected step');
+    assert.ok(calls.some(c => c.x === 10 + 29 * 2 && c.y === 116 && c.h === 3), 'playing step');
+    assert.ok(texts.includes('BLUE B1-B8: STEPS 9-16     DRUM PADS: RACK ASSIGNMENTS'));
+    p.call('set_meters', metersPayload({ parts: [{ name: 'Bass', volume: 1 }], masterVolume: 1 }));
+    assert.equal(p.draw().filter(c => c.sw === 34 && c.sh === 40).length, 2);
+  }
+  p.close();
+});
+
+test('ADSR requires four resolved bindings and survives a page rename; a regular page resets the layout', async () => {
+  const p = await page();
+  const bindings = ['A','D','S','R'].map((name,i) => slot(name, i * 40, name + ' value'));
+  p.call('set_labels', rackLabelPayload('Amp 2', bindings));
+  p.call('set_values', rackStatePayload(0, bindings, { number: 2, count: 2, envelopeLayout: true }));
+  assert.ok(said(p.draw()).includes('RELEASE') && said(p.draw()).includes('R value'));
+  p.call('set_labels', rackLabelPayload('Amp 2', bindings.slice(0,3)));
+  assert.ok(said(p.draw()).some(t => t.includes('Assign Attack')));
+  p.call('set_values', rackStatePayload(0, bindings, { number: 1, count: 2 }));
+  assert.ok(!said(p.draw()).includes('RELEASE'));
+  p.close();
 });
 
 test('rack screen draws separate rows and presets for two instances of the same instrument', async () => {
@@ -326,9 +405,43 @@ test('preset screen identifies the part and distinguishes loaded from highlighte
   const p = await page();
   try {
     const strings = ['PRESETS  02  TyrellN6', '2 / 2', '80s Polypad', 'Loaded', 'Lifeform Lead', '', 'Categories > Keys > Synth'];
+    p.call('set_skin', [4]);
     p.call('set_presets', [1, 2, ...strings.flatMap(s => [s.length, ...Buffer.from(s)])]);
     const texts = said(p.draw());
     for (const value of strings.filter(Boolean)) assert.ok(texts.includes(value));
     assert.ok(texts.some(s => s.includes('BROWSE: MENU')));
   } finally { p.close(); }
+});
+
+test('Practice draws the next notes, loop range and last run on the controller', async () => {
+  const p = await page();
+  try {
+    const labels = ['70%', '6', '12', '1', '85%', 'Bar 7   Test song', 'C4 E4', '92% right'];
+    p.call('set_practice', rackLabelPayload('PRACTICE / WAIT', labels.map(label => ({label,assigned:true,resolved:true}))));
+    const text = p.draw().filter(call=>call.kind==='text').map(call=>call.text);
+    for (const label of ['C4','E4','70%','92% right','COUNT-IN']) assert.ok(text.includes(label),label);
+  } finally { p.close(); }
+});
+
+test('Line check shows the physical connection, clip status and main output confirmation',async()=>{
+  const p=await page();
+  try {
+    const labels=['1/4','Input','Vocal mic','Clip','0 dBFS','CLIPPED','Press IDENT again for MAIN','2 passed'];
+    p.call('set_linecheck',rackLabelPayload('LINE CHECK',labels.map(label=>({label,assigned:true,resolved:true}))));
+    const text=p.draw().filter(c=>c.kind==='text').map(c=>c.text);
+    for (const label of labels) assert.ok(text.includes(label),label);
+  } finally {p.close();}
+});
+
+test('Chain NOTES draws the selected pitch, the sounding key and all eight editing controls',async()=>{
+  const p=await page();
+  try {
+    const labels=['Step|2','Note|124','Scroll|104','Follow|key','Swing|0%','Feel|straight','Length|16','Scale lock|Off'];
+    const header=rackLabelPayload('SEQ NOTES',labels.map(label=>({label,assigned:true,resolved:true})));
+    const rows=Array.from({length:16},()=>[124,100,100,10,1,0]).flat();
+    p.call('set_chain',[...header,1,104,2,...rows,...Array.from({length:24},(_,i)=>+(i===20))]);
+    const drawn=p.draw();
+    for(const word of ['SEQ NOTES','124','Scale lock']) assert.ok(drawn.some(d=>d.text===word),word);
+    assert.ok(drawn.some(d=>d.kind==='rect' && d.x===4 && d.y===49 && d.h===4),'sounding side keyboard key');
+  } finally {p.close();}
 });

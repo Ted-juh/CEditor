@@ -7,9 +7,11 @@
    * Three layouts, remembered per machine: Full for the laptop, Minimal (now, next, the time)
    * for a tablet on the floor, Controls for playing mostly knobs. Daylight contrast for outdoors.
    */
+  import { skinStyle } from '../utils/hostageSkin.js';
+  let { skin = 0 } = $props();
   import { onDestroy, onMount } from 'svelte';
   import {
-    hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic,
+    takeOverBandRig, hostState, hostSurface, hostMidiActivity, hostLastError, hostPanic, muteInputs, clearSolos,
     hostSurfaceLayout, hostAudioDevices, requestSurfaceLayout, requestAudioDevices,
     setlistPrev, setlistNext, setlistGo, transportPlay, transportStop, launchScene, resetSetlistClock,
   } from '../stores/instrumentHost.js';
@@ -34,6 +36,7 @@
   let performance = $derived($hostState.performance);
   let transport = $derived(performance.transport);
   let setlist = $derived(stageSetlistContext(performance));
+  const keyOffset = $derived((performance.setlist.transpose ?? 0) + (setlist.current?.transpose ?? 0));
   let surface = $derived(stageSurfaceModel($hostState.rack, performance, $hostSurface));
   let surfacePageId = $derived(surface.type === 'controls' ? ($hostState.rack.pages[surface.pageIndex]?.pageId ?? '') : '');
   let controller = $derived(stageControllerContext($hostSurfaceLayout, $hostAudioDevices, $hostSurface, $hostState.audio.enabled));
@@ -43,10 +46,12 @@
   // different things, and leaving one out made it look missing.
   let sceneLabel = $derived(currentScene?.name ?? '');
   let hasMacros = $derived($hostState.rack.macros.length > 0);
-  let activeParts = $derived($hostState.rack.parts.filter((part) => part.hasInstrument || part.hardware || part.unresolved));
+  let activeParts = $derived($hostState.rack.parts.filter((part) => part.hasInstrument || part.hardware || part.liveInput || part.unresolved));
   let troubles = $derived(stageTroubles($hostState.reliability));
   let troubledParts = $derived(new Set(troubles.filter((t) => t.kind === 'note')
     .flatMap((t) => t.actions.filter((a) => a.partId).map((a) => a.partId))));
+  const chartSection = $derived(performance.arrangement.playing
+    ? performance.arrangement.items[performance.arrangement.currentIndex] : null);
   let blocks = $derived(arrangementBlocks(performance.arrangement));
 
   // The clocks and the CPU line move once a second; nothing else needs a timer.
@@ -179,7 +184,7 @@
 <svelte:document onfullscreenchange={onFullscreen} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class={`stage ${layout}`} class:daylight class:no-macros={!hasMacros} data-testid="host-stage-view" onclick={releaseClickFocus}>
+<main style={daylight ? '' : skinStyle(skin,true)} class={`stage ${layout}`} class:daylight class:no-macros={!hasMacros} data-testid="host-stage-view" onclick={releaseClickFocus}>
   <section class="stage-status" aria-label="Performance status">
    <div class="status-main">
     <span class="clock" data-testid="stage-clock">{clockText}</span>
@@ -191,6 +196,9 @@
       <em class:late={timers.over}>/ {formatDuration(timers.plannedMs)}</em>{/if}</span>
     <div class="status-item" class:good={$hostState.audio.running} class:warn={$hostState.audio.xruns > 0}>
       <span class="status-dot"></span>
+      {#if $hostState.audio.waitingForInterface}
+        <strong role="status">Waiting for {$hostState.audio.expectedDevice || 'audio interface'} · MIDI and transport continue</strong>
+      {/if}
       <span class="device" title={audioStatus($hostState.audio)}>{audioStatus($hostState.audio)}</span>
       {#if $hostState.audio.running && cpuHistory.length > 1}
         <svg class="spark" viewBox="0 0 80 16" aria-hidden="true"><path d={sparkPath(cpuHistory)} /></svg>
@@ -225,9 +233,18 @@
       <button type="button" class="ctl view" aria-pressed={fullscreen} data-testid="stage-fullscreen"
               title="Fill the screen" onclick={toggleFullscreen}>⤢</button>
     </span>
+    {#if $hostState.bandStandby}
+      <button type="button" class="ctl" onclick={takeOverBandRig}>Muted spare · Take over</button>
+    {/if}
     <span class="stage-lock" class:pending={!$hostState.stageLocked}>
       {$hostState.stageLocked ? 'STAGE LOCKED' : 'LOCKING…'}
     </span>
+    {#if [$hostState.rack.parts,$hostState.rack.buses,$hostState.rack.returns].some(strips => strips.some(strip=>strip.solo))}
+      <button type="button" class="ctl" data-testid="stage-clear-solos" onclick={clearSolos}>Solo active · Clear solos</button>
+    {/if}
+    {#if $hostState.rack.parts.some(part => part.liveInput)}
+      <button type="button" class="ctl stage-panic" onclick={muteInputs}>Mute inputs</button>
+    {/if}
     <button type="button" class="ctl stage-panic" class:hint={panicHint} class:fired={panicFired} data-testid="stage-panic"
             onclick={firePanic} title="All notes off, every part, once. On the keyboard: hold P.">
       {panicFired ? 'ALL OFF' : 'PANIC'}</button>
@@ -279,6 +296,7 @@
           <i class:on={transport.playing && transport.beat === i + 1} class:one={i === 0}></i>
         {/each}
       </span>
+      {#if keyOffset}<span class="clock-src" title="Set and song transpose">Transpose {keyOffset > 0 ? '+' : ''}{keyOffset} st</span>{/if}
       <span class="clock-src" class:warn={transport.clockLost}>
         {transport.externalClock ? (transport.clockLost ? 'NO CLOCK' : 'EXT CLOCK') : 'INTERNAL'}</span>
     </div>
@@ -332,12 +350,14 @@
 
   {#if layout !== 'controls'}
     <section class="notes-card" aria-label="Song notes" data-testid="stage-notes">
-      <div class="notes-head"><span class="eyebrow">Notes</span>
+      <div class="notes-head"><span class="eyebrow">{chartSection?.chart ? chartSection.name || chartSection.sceneName : 'Notes'}</span>
         <span class="size">
           <button type="button" class="ctl mini" aria-label="Smaller notes" onclick={() => (notesSize = Math.max(14, notesSize - 2))}>A−</button>
           <button type="button" class="ctl mini" aria-label="Bigger notes" onclick={() => (notesSize = Math.min(40, notesSize + 2))}>A+</button>
         </span></div>
-      <div class="notes" style={`font-size:${notesSize}px`} data-testid="stage-notes-text">{#if setlist.current?.notes}{#each noteParts(setlist.current.notes) as part, i (i)}{#if part.cue}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}{:else}<span class="empty">No notes for this song. Write them in Build, on the setlist entry.</span>{/if}</div>
+      {#key [setlist.current?.itemId, chartSection?.itemId].join('/')}
+      <div class="notes" style={`font-size:${notesSize}px`} data-testid="stage-notes-text">{#if chartSection?.chart}<pre class="section-chart">{chartSection.chart}</pre>{:else if setlist.current?.notes}{#each noteParts(setlist.current.notes) as part, i (i)}{#if part.cue}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}{:else}<span class="empty">No notes for this song. Write them in Build, on the setlist entry.</span>{/if}</div>
+      {/key}
     </section>
   {/if}
 
@@ -356,6 +376,7 @@
 
 <style>
   .stage {
+    color-scheme: dark; --stage-connected: #58d68d; --stage-beat: #fff; --stage-live-ink: #04140a;
     --stage-bg: #0b0f13; --stage-panel: #121820; --stage-raised: #1a222c; --stage-field: #0e1318;
     --stage-line: #2a3542; --stage-line-soft: #1e2731; --stage-line-strong: #3e4c5b;
     --stage-text: #eef3f7; --stage-soft: #b3bfca; --stage-dim: #7c8997;
@@ -365,9 +386,10 @@
     --stage-font: var(--host-font, 'Archivo', 'Segoe UI', sans-serif); --stage-mono: var(--host-font-mono, 'JetBrains Mono', monospace);
     position: relative; flex: 1; min-height: 0; overflow: auto; box-sizing: border-box; padding: 12px; gap: 10px;
     display: grid; color: var(--stage-text); font-family: var(--stage-font);
-    background: radial-gradient(120% 90% at 30% 0%, #16202b 0%, var(--stage-bg) 60%);
+    background: radial-gradient(120% 90% at 30% 0%, var(--stage-panel) 0%, var(--stage-bg) 60%);
   }
   .stage.daylight {
+    color-scheme: light; --stage-connected: #117a3c; --stage-beat: #0b1015; --stage-live-ink: #fff;
     --stage-bg: #f4f6f8; --stage-panel: #ffffff; --stage-raised: #e8edf2; --stage-field: #f0f3f6;
     --stage-line: #b9c4cf; --stage-line-soft: #d4dce4; --stage-line-strong: #8d9aa7;
     --stage-text: #0b1015; --stage-soft: #2d3945; --stage-dim: #4e5b68;
@@ -419,8 +441,8 @@
   .status-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .status-item > span:not(.status-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--stage-dim); flex: none; }
-  .status-item.good .status-dot { background: var(--stage-live); box-shadow: 0 0 6px var(--stage-live); }
-  .status-item.warn .status-dot { background: var(--stage-warn); }
+  .status-item.good .status-dot { background: var(--stage-connected); box-shadow: 0 0 6px var(--stage-connected); }
+  .status-item.warn .status-dot { background: var(--stage-warn); box-shadow: none; }
   .spark { width: 80px; height: 16px; flex: none; }
   .spark path { fill: none; stroke: var(--stage-live); stroke-width: 1.5; }
   .xruns { color: var(--stage-warn); }
@@ -470,7 +492,7 @@
   .scene-line .tag { font: 700 12px var(--stage-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--stage-dim); vertical-align: middle; }
   .hero-tempo { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
   button.play { width: 58px; height: 58px; border-radius: 50%; border: 2px solid var(--stage-live); background: transparent; color: var(--stage-live); font-size: 22px; cursor: pointer; }
-  button.play.playing { background: var(--stage-live); color: #04140a; }
+  button.play.playing { background: var(--stage-live); color: var(--stage-live-ink); }
   .bpm { font: 700 clamp(44px, 4.5cqw, 96px) var(--stage-mono); line-height: 1; }
   .stage.minimal .bpm { font-size: clamp(56px, 6.5cqw, 140px); }
   .bpm small { font-size: 16px; color: var(--stage-dim); margin-left: 4px; }
@@ -478,7 +500,7 @@
   .beats { display: flex; gap: 8px; }
   .beats i { width: 20px; height: 20px; border-radius: 50%; background: var(--stage-raised); border: 1px solid var(--stage-line); display: block; }
   .beats i.on { background: var(--stage-now); border-color: var(--stage-now); box-shadow: 0 0 12px var(--stage-now); }
-  .beats i.on.one { background: #fff; border-color: #fff; box-shadow: 0 0 14px #fff; }
+  .beats i.on.one { background: var(--stage-beat); border-color: var(--stage-beat); box-shadow: 0 0 14px var(--stage-beat); }
   .stage.daylight .beats i.on.one { background: var(--stage-now); border-color: var(--stage-now); }
   .clock-src { font: 700 11px var(--stage-mono); letter-spacing: .1em; color: var(--stage-dim); }
   .clock-src.warn { color: var(--stage-warn); }
@@ -520,6 +542,7 @@
   .size { display: inline-flex; gap: 4px; }
   button.mini { font: 700 12px var(--stage-font); padding: 3px 8px; border-radius: 5px; background: var(--stage-raised); color: var(--stage-soft); border: 1px solid var(--stage-line); cursor: pointer; }
   .notes { overflow-y: auto; line-height: 1.45; white-space: pre-wrap; color: var(--stage-text); min-height: 0; flex: 1; }
+  .section-chart { font-family: monospace; font-size: inherit; margin: 0; }
   .notes mark { background: none; color: var(--stage-now); font-weight: 750; }
   .notes .empty { font-size: 14px; }
 

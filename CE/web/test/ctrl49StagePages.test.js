@@ -33,10 +33,10 @@ function rig() {
 }
 
 test('both pages are off until asked for, and a payload without them reads as off', () => {
-  assert.deepEqual(emptyHostState().surfacePages, { soundcheck: false, layers: false, discover: false, cue: false, changes: false, meters: false, live: false, skin: 0 });
-  assert.deepEqual(normalizeHostState({}).surfacePages, { soundcheck: false, layers: false, discover: false, cue: false, changes: false, meters: false, live: false, skin: 0 });
+  assert.deepEqual(emptyHostState().surfacePages, { soundcheck: false, layers: false, discover: false, cue: false, changes: false, meters: false, live: false, skin: 0, knobsFollow: true });
+  assert.deepEqual(normalizeHostState({}).surfacePages, { soundcheck: false, layers: false, discover: false, cue: false, changes: false, meters: false, live: false, skin: 0, knobsFollow: true });
   assert.deepEqual(normalizeHostState({ surfacePages: { soundcheck: true, layers: 'yes', discover: true, cue: 1 } }).surfacePages,
-    { soundcheck: true, layers: false, discover: true, cue: false, changes: false, meters: false, live: false, skin: 0 }, 'only a real true turns a page on');
+    { soundcheck: true, layers: false, discover: true, cue: false, changes: false, meters: false, live: false, skin: 0, knobsFollow: true }, 'only a real true turns a page on');
 });
 
 test('the screen payload carries one stage call, and only one of the two known ones', () => {
@@ -53,12 +53,12 @@ test('the screen payload carries one stage call, and only one of the two known o
 test('turning the pages on in the stand-in adds them after the performance page, LAYERS first', () => {
   let state = applyMockCommand(rig(), { cmd: 'soundcheckOnSurface', on: true });
   state = applyMockCommand(state, { cmd: 'layersOnSurface' });
-  assert.deepEqual(state.surfacePages, { soundcheck: true, layers: true, discover: false, cue: false, changes: false, meters: false, live: false, skin: 0 },
+  assert.deepEqual(state.surfacePages, { soundcheck: true, layers: true, discover: false, cue: false, changes: false, meters: false, live: false, skin: 0, knobsFollow: true },
     'on, and flipped with no "on"');
 
   const performance = mockSurfaceScreen(state, cursor(1));
   assert.equal(performance.pageKind, 'performance');
-  assert.equal(performance.pageCount, 4, 'one control page, performance, then the two');
+  assert.equal(performance.pageCount, 5, 'control, performance, two enabled stage pages and EQ');
 
   const layers = mockSurfaceScreen(state, cursor(2));
   assert.equal(layers.pageKind, 'layers');
@@ -75,10 +75,15 @@ test('turning the pages on in the stand-in adds them after the performance page,
   assert.equal(check.unchecked, 0, 'turning the page on checked the set');
   assert.deepEqual(check.songs.map((s) => s.status), ['ready', 'ready', 'problems']);
 
+  state.soundcheck.entries.find(row => row.itemId === 's2').error = 'No audio buffers received';
+  const failed = readSoundcheckPayload(mockSurfaceScreen(state, cursor(3)).payload);
+  assert.equal(failed.songs[1].status, 'problems');
+  assert.match(failed.problemLines[0], /No audio buffers/);
+
   state = applyMockCommand(state, { cmd: 'layersOnSurface', on: false });
   const shifted = mockSurfaceScreen(state, cursor(2));
   assert.equal(shifted.pageKind, 'soundcheck', 'with LAYERS off, SOUNDCHECK moves up to follow the performance page');
-  assert.equal(shifted.pageCount, 3);
+  assert.equal(shifted.pageCount, 4);
 });
 
 test('a zone edit from the stage page is the same command the zone editor sends', () => {

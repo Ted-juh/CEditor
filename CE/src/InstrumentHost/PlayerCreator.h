@@ -4,6 +4,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <filesystem>
 #include <utility>
 
 // PlayerCreator — making a player out of the HoSTage that is running
@@ -49,6 +50,7 @@ struct Request
     bool vst3 = true;
     bool portable = false;                  // the standalone keeps its data beside it (step 6)
     juce::File destination;                 // the folder the player's folder is made in
+    juce::Array<juce::File> backingFiles;
 };
 
 struct Operation
@@ -62,6 +64,7 @@ struct Operation
 struct Plan
 {
     juce::File folder;                      // <destination>/<name>, or a numbered one beside it
+    juce::String baseFolderName;
     juce::Array<Operation> operations;
     juce::StringArray problems;             // why it cannot be made, in words; empty when it can
     juce::StringArray notes;                // what the player will lack, in words
@@ -165,6 +168,7 @@ struct Contents
     juce::Array<std::pair<juce::File, juce::String>> shows; // a show, and the file name it goes in as
     bool standalone = true;
     bool vst3 = true;
+    juce::Array<juce::File> backingFiles;
 };
 
 /** The operations that put the programs into `folder`: Standalone/ and VST3/, each with its
@@ -175,6 +179,9 @@ inline void addPrograms (Plan& result, const Template& from, const juce::File& f
     {
         for (const auto& [show, name] : contents.shows)
             result.operations.add ({ Operation::Kind::copyFile, show, into.getChildFile (name), {} });
+        for (const auto& file : contents.backingFiles)
+            result.operations.add ({ Operation::Kind::copyFile, file,
+                                     into.getChildFile ("Backing files").getChildFile (file.getFileName()), {} });
     };
     const auto addCompanions = [&result, &from] (const juce::File& into)
     {
@@ -187,6 +194,9 @@ inline void addPrograms (Plan& result, const Template& from, const juce::File& f
     {
         const auto standalone = folder.getChildFile ("Standalone");
         result.operations.add ({ Operation::Kind::copyProgram, from.standalone, standalone.getChildFile (contents.programName), {} });
+        const auto linkLicenses = from.standalone.getSiblingFile ("Link-Licenses.txt");
+        if (linkLicenses.existsAsFile())
+            result.operations.add ({ Operation::Kind::copyFile, linkLicenses, standalone.getChildFile (linkLicenses.getFileName()), {} });
         addCompanions (standalone);
         result.operations.add ({ Operation::Kind::writeText, {}, standalone.getChildFile ("hostage.json"), contents.manifest });
         addShows (standalone.getChildFile ("shows"));
@@ -237,6 +247,7 @@ inline Plan plan (const Template& from, const Request& request)
     if (! result.problems.isEmpty())
         return result;
 
+    result.baseFolderName = name;
     result.folder = freshFolder (request.destination, name);
 
     Contents contents;
@@ -244,6 +255,7 @@ inline Plan plan (const Template& from, const Request& request)
     contents.manifest = manifestJson (request);
     contents.standalone = request.standalone;
     contents.vst3 = request.vst3;
+    contents.backingFiles = request.backingFiles;
     for (const auto& show : request.shows)
         contents.shows.add ({ show, show.getFileName() });
     addPrograms (result, from, result.folder, contents);
@@ -262,43 +274,65 @@ inline Plan plan (const Template& from, const Request& request)
 }
 
 /** Carries a plan out. On the first failure everything made so far is removed again. */
-inline juce::Result execute (const Plan& plan)
+inline juce::Result execute (const Plan& plan, juce::File* actualFolder = nullptr)
 {
     if (! plan.problems.isEmpty())
         return juce::Result::fail (plan.problems.joinIntoString (" "));
 
-    const auto fail = [&plan] (const juce::String& what)
+    auto folder = plan.folder;
+    for (int suffix = 2;; ++suffix)
     {
-        plan.folder.deleteRecursively();
+        std::error_code ec;
+       #if JUCE_WINDOWS
+        const std::filesystem::path path (folder.getFullPathName().toWideCharPointer());
+       #else
+        const std::filesystem::path path (folder.getFullPathName().toRawUTF8());
+       #endif
+        if (std::filesystem::create_directory (path, ec))
+            break;
+        if ((ec && ec != std::errc::file_exists) || ! actualFolder)
+            return juce::Result::fail ("Could not reserve export folder " + folder.getFullPathName());
+        folder = plan.folder.getSiblingFile (plan.baseFolderName + " " + juce::String (suffix));
+    }
+    if (actualFolder) *actualFolder = folder;
+
+    const auto fail = [&folder] (const juce::String& what)
+    {
+        folder.deleteRecursively();
         return juce::Result::fail (what);
     };
 
+    // Rebase lexically. A regular file can now occupy the proposed folder name.
+    const auto prefix = juce::File::addTrailingSeparator (plan.folder.getFullPathName());
     for (const auto& op : plan.operations)
     {
-        if (op.kind != Operation::Kind::remove && ! op.to.getParentDirectory().createDirectory().wasOk())
-            return fail ("Could not make the folder " + op.to.getParentDirectory().getFullPathName() + ".");
+        if (! op.to.getFullPathName().startsWith (prefix))
+            return fail ("Export target is outside the planned folder.");
+        const auto target = folder.getChildFile (op.to.getFullPathName().substring (prefix.length()));
+        if (op.kind != Operation::Kind::remove && ! target.getParentDirectory().createDirectory().wasOk())
+            return fail ("Could not make the folder " + target.getParentDirectory().getFullPathName() + ".");
 
         switch (op.kind)
         {
             case Operation::Kind::copyFile:
             case Operation::Kind::copyProgram:
-                if (! op.from.copyFileTo (op.to))
-                    return fail ("Could not copy " + op.from.getFileName() + " to " + op.to.getFullPathName() + ".");
+                if (! op.from.copyFileTo (target))
+                    return fail ("Could not copy " + op.from.getFileName() + " to " + target.getFullPathName() + ".");
                 // A copy is a new file; on Linux and macOS a program has to be told it may run.
                 if (op.kind == Operation::Kind::copyProgram)
-                    op.to.setExecutePermission (true);
+                    target.setExecutePermission (true);
                 break;
             case Operation::Kind::copyFolder:
-                if (! op.from.copyDirectoryTo (op.to))
-                    return fail ("Could not copy " + op.from.getFileName() + " to " + op.to.getFullPathName() + ".");
+                if (! op.from.copyDirectoryTo (target))
+                    return fail ("Could not copy " + op.from.getFileName() + " to " + target.getFullPathName() + ".");
                 break;
             case Operation::Kind::writeText:
-                if (! op.to.replaceWithText (op.text))
-                    return fail ("Could not write " + op.to.getFullPathName() + ".");
+                if (! target.replaceWithText (op.text))
+                    return fail ("Could not write " + target.getFullPathName() + ".");
                 break;
             case Operation::Kind::remove:
-                if (! op.to.deleteRecursively())
-                    return fail ("Could not remove " + op.to.getFullPathName() + ".");
+                if (! target.deleteRecursively())
+                    return fail ("Could not remove " + target.getFullPathName() + ".");
                 break;
         }
     }

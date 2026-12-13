@@ -175,3 +175,5 @@ its tests are the record now, and git history holds the reasoning. Documents her
 `interactive-components-implementation-spec.md`, `custom-component-creator-redesign-plan.md`,
 `scripting-modules-design.md`, `program-completeness-review-2026-08-03.md` and
 `beta-readiness-review-2026-08-10.md`.
+
+The [Ubuntu preview 65 coverage checklist](hostage-preview65-coverage.md) records the implemented portions of the November 19 designs and the remaining work.

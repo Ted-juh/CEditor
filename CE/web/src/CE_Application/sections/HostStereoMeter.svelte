@@ -1,7 +1,7 @@
 <script>
   import { meterPercent, meterDbText } from '../utils/mixerMeters.js';
   import { resetHostMeterPeaks } from '../stores/hostMeters.js';
-  let { id, label, reading } = $props();
+  let { id, label, reading, clipLabel = "OVER" } = $props();
   let levels = $derived(reading?.levels ?? [-Infinity, -Infinity]);
   let holds = $derived(reading?.holds ?? [-Infinity, -Infinity]);
 </script>
@@ -10,7 +10,7 @@
   <button type="button" class="over" class:lit={reading?.over} disabled={!reading}
     aria-pressed={reading?.over ?? false} aria-label={`Clear overload — ${label}`}
     title={reading?.over ? 'Peak reached 0 dBFS. Click to clear.' : 'Clear this channel’s peak and overload memory.'}
-    onclick={() => resetHostMeterPeaks(id)}>OVER</button>
+    onclick={() => resetHostMeterPeaks(id)}>{clipLabel}</button>
   <div class="meter-bars" role="img" aria-label={reading
     ? `${label}: left ${meterDbText(levels[0])}, right ${meterDbText(levels[1])} dBFS`
     : `${label}: no audio meter data`}>

@@ -1,5 +1,6 @@
 <script>
   import { hostState, addLayerGroup } from '../stores/instrumentHost.js';
+  import LayerZoneMap from "./LayerZoneMap.svelte";
   import LayerGroupEditor from './LayerGroupEditor.svelte';
 
   let groups = $derived($hostState.rack.layerGroups ?? []);
@@ -9,7 +10,7 @@
   function availableParts(group = null) {
     const claimed = new Set(groups.filter(g => g.layerGroupId !== group?.layerGroupId)
       .flatMap(g => g.members.map(member => member.partId)));
-    return parts.filter(part => !part.midiSourcePartId && !claimed.has(part.partId)
+    return parts.filter(part => !part.liveInput && !part.midiSourcePartId && !claimed.has(part.partId)
       && !group?.members.some(member => member.partId === part.partId));
   }
 </script>
@@ -22,6 +23,7 @@
       title={availableParts().length < 2 ? 'Two ungrouped keyboard parts are required' : 'Group the first two available parts'}
       onclick={() => addLayerGroup()}>+ New layer</button>
   </header>
+  <LayerZoneMap {parts} {groups}/>
   {#if groups.length === 0}
     <div class="empty"><strong>No layer groups yet</strong>
       <span>Add at least two rack parts, then combine them here. Their plug-ins may be software or hardware.</span></div>

@@ -244,7 +244,8 @@ Bytes buildPing();
 
 inline constexpr int kScreenWidth  = 480;
 inline constexpr int kScreenHeight = 272;
-inline constexpr int kKeepaliveIntervalMs = 900;
+// Leave headroom below the display watchdog, including during a slow first redraw.
+inline constexpr int kKeepaliveIntervalMs = 300;
 
 // Target, widget and canvas ids index a 1024-entry table on the device (`cmp #0x400; bhs`).
 inline constexpr int kMaxObjectTableId = 1023;

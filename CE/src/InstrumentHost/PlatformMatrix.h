@@ -57,4 +57,8 @@ struct PlatformReport
     per-user directory, checked for real writability rather than assumed. */
 PlatformReport checkPlatformSupport (const juce::File& dataDirectory);
 
+#if JUCE_WINDOWS
+juce::Array<PlatformRow> readWindowsReadiness();
+#endif
+
 } // namespace ceditor::host

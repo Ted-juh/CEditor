@@ -1,4 +1,7 @@
 <script>
+  import CommandSequenceEditor from "./performance/CommandSequenceEditor.svelte";
+  import TouchedPage from './TouchedPage.svelte';
+  import { rangeCommand } from '../stores/instrumentHost.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import SlotResponse from './SlotResponse.svelte';
   import Segmented from '../components/controls/Segmented.svelte';
@@ -22,6 +25,7 @@
    * gap: the picture is of the instrument in front of you, not of the subset we drive, and a
    * fader that quietly looked mappable would be the lie worth avoiding.
    */
+  import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { onDestroy } from 'svelte';
   import PropertyToggle from '../properties/PropertyToggle.svelte';
   import Search from 'lucide-svelte/icons/search';
@@ -33,6 +37,8 @@
   import Plus from 'lucide-svelte/icons/plus';
   import Link from 'lucide-svelte/icons/link';
   import HostPartPicker from './HostPartPicker.svelte';
+  import ControllerPageManager from './ControllerPageManager.svelte';
+  let managerGroup = $state(-1);
   import Ctrl49ScreenCard from './Ctrl49ScreenCard.svelte';
   import {
     hostSurface, hostSurfaceLayout, requestSurfaceLayout, hostState, hostMidiActivity,
@@ -43,7 +49,7 @@
     setFaderLayers, setFaderActiveLayer,
     setControlSlotOptions, focusRackPart,
     setUserSurface, clearUserSurface, learnUserSurface, finishUserSurfaceLearn,
-    addControlPage, removeControlPage, renameControlPage, generateControlPages, ctrl49Screen, surfaceStatusText,
+    swapSurfaceAssignments, previewPageCopy, addControlPage, removeControlPage, renameControlPage, generateControlPages, ctrl49Screen, surfaceStatusText,
     showControlPage, setControlPagePreset,
   } from '../stores/instrumentHost.js';
 
@@ -136,6 +142,8 @@
 
   // Pages are built here, beside the drawing they fill, rather than only in the Rack view.
   let renaming = $state(false);
+  let copyOpen=$state(false),copySource=$state(""),copyDestination=$state("");
+  let touchedOpen = $state(false);
   let pickNewestPage = $state(-1);       // the page count when + Page was pressed
   $effect(() => {
     if (pickNewestPage >= 0 && pages.length > pickNewestPage) {
@@ -155,9 +163,19 @@
     if ($ctrl49Screen.pageKind === 'control' && index < pages.length) pageId = pages[index].pageId;
   });
 
-  const slotFor = (control) => surfaceControlSlot(page, control);
+  const stageControls = $derived($ctrl49Screen.received && $ctrl49Screen.pageKind !== 'control' ? stageSlots($ctrl49Screen) : null);
+  const slotFor = (control) => {
+    if (stageControls && control.kind === 'encoder') {
+      const item = stageControls[control.index];
+      return { slotId: 'stage-' + control.index, assigned: !!item && !item.unused, resolved: true,
+        displayName: item?.unused ? control.label : (item?.label ?? control.label) + '  ' + (item?.text ?? ''),
+        midiCc: -1, midiNote: -1, midiChannel: 0 };
+    }
+    return surfaceControlSlot(page, control);
+  };
   let selectedControl = $derived(
     layout.controls.find((control) => control.controlId === selectedControlId) ?? null);
+  const stageEncoder = $derived(!!stageControls && selectedControl?.kind === 'encoder');
   let selectedSlot = $derived(selectedControl ? slotFor(selectedControl) : null);
 
   // A control the runtime can reach: an encoder, a fader, a pad or a button the layout gave an
@@ -213,10 +231,13 @@
   // matching because it already holds what every slot is bound to; the native side just
   // says which controller (or note) moved.
   let litSlotId = $state('');
-  let litAt = 0;
+  let litAt = -1;
+  let lastActivitySeq = -1;
   let litTimer;
   $effect(() => {
     const activity = $hostMidiActivity;
+    if (activity.seq === lastActivitySeq) return;
+    lastActivitySeq = activity.seq;
     if ((activity.cc < 0 && activity.note < 0) || !page) return;
     const hit = page.slots.find((s) => (s.midiChannel === 0 || s.midiChannel === activity.channel)
                                        && ((activity.cc >= 0 && s.midiCc === activity.cc)
@@ -279,11 +300,13 @@
   let hoveredId = $state('');
 
   function attachDraggedParameter(control) {
-    if (player || !addressable(control) || !$hostParamDrag.parameterId) return;
+    if (player || (stageControls && control.kind === 'encoder') || !addressable(control) || !$hostParamDrag.parameterId) return;
     // By control, not by slot: a fader or a pad has no slot until this very drop. And by
     // page if there is one — with none, the drop mints it, so the drawing works from the
     // first minute rather than after a trip to the pages list.
-    assignSurfaceControl(page?.pageId ?? '', control.kind, control.index,
+    if ($hostParamDrag.sourceSlot && $hostParamDrag.pageId===page?.pageId)
+      swapSurfaceAssignments(page.pageId,$hostParamDrag.sourceSlot,control.kind,control.index,layersOf(control).active);
+    else if(!$hostParamDrag.sourceSlot) assignSurfaceControl(page?.pageId ?? '', control.kind, control.index,
                          $hostParamDrag.partId, $hostParamDrag.parameterId);
     selectedControlId = control.controlId;
     clearArmed = false;
@@ -295,6 +318,7 @@
   const usePointerDrag = (globalThis.window?.__JUCE__?.initialisationData?.__juce__platform?.[0]
     ?? globalThis.navigator?.platform ?? '').toLowerCase().includes('linux');
   let pointerDrag = null;
+  let dragPoint = $state(null);
 
   function beginNativeDrag(event, source) {
     hostParamDrag.set(source);
@@ -324,6 +348,7 @@
       pointerDrag.active = true;
       hostParamDrag.set(pointerDrag.source);
     }
+    dragPoint = { x: event.clientX + 16, y: event.clientY + 16 };
     const control = controlUnderPointer(event);
     hoveredId = control && addressable(control) ? control.controlId : '';
   }
@@ -331,6 +356,8 @@
   function cancelPointerDrag() {
     if (pointerDrag?.active) clearDragSource();
     pointerDrag = null;
+    dragPoint = null;
+    hoveredId = '';
   }
 
   function endPointerDrag(event) {
@@ -343,7 +370,7 @@
   }
 
   function dragOver(event, control) {
-    if (player || !addressable(control) || !$hostParamDrag.parameterId) return;
+    if (player || (stageControls && control.kind === 'encoder') || !addressable(control) || !$hostParamDrag.parameterId) return;
     event.preventDefault();
     // Must match the source's effectAllowed or the browser cancels the drop in silence.
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
@@ -376,6 +403,12 @@
       parameterFilter === 'favourites' ? $hostParameters.favourites : [], $hostParameters.touched);
     return parameterFilter === 'favourites' ? shortlist.pinned : shortlist.recent;
   });
+  function parameterLabel(parameter) {
+    const name = parameter.name || parameter.id;
+    const label = parameter.group ? parameter.group + ' / ' + name : name;
+    const duplicates = $hostParameters.parameters.filter(p => p.name === parameter.name && p.group === parameter.group);
+    return duplicates.length > 1 ? label + ' [' + parameter.id + ']' : label;
+  }
   let parameters = $derived(filterParameters(parameterSubset, paramQuery));
   let selectedParameter = $derived(
     parameters.find((parameter) => parameter.id === selectedParameterId) ?? null);
@@ -414,7 +447,7 @@
   }
 
   function clearSelected() {
-    if (!page || !selectedSlot?.assigned) return;
+    if (stageEncoder || !page || !selectedSlot?.assigned) return;
     if (!clearArmed) {
       clearArmed = true;
       clearTimeout(clearTimer);
@@ -427,7 +460,7 @@
   }
 
   function updateSelectedOptions(fields) {
-    if (!page || !selectedSlot) return;
+    if (stageEncoder || !page || !selectedSlot) return;
     setControlSlotOptions(page.pageId, selectedSlot.slotId, fields);
   }
 
@@ -440,6 +473,10 @@
 <svelte:window onpointermove={movePointerDrag} onpointerup={endPointerDrag}
   onpointercancel={(event) => { if (event.pointerId === pointerDrag?.id) cancelPointerDrag(); }}
   onblur={cancelPointerDrag} onkeydown={(event) => { if (event.key === 'Escape') { cancelPointerDrag(); clearTimeout(clearTimer); clearArmed = false; } }} />
+
+{#if dragPoint && $hostParamDrag.parameterId}
+  <div class="parameter-drag-label" style:left={dragPoint.x + 'px'} style:top={dragPoint.y + 'px'}>{$hostParamDrag.name}</div>
+{/if}
 
 <div class="surface" data-testid="host-surface-panel">
   <div class="workspace-title">
@@ -533,8 +570,12 @@
       {:else}
       <button type="button" data-testid="surface-page-add" title="Add an empty page of eight controls"
               onclick={() => { pickNewestPage = pages.length; addControlPage(); }}><Plus size={14} /> Page</button>
-      <button type="button" data-testid="surface-page-auto" disabled={!focusedPart?.hasInstrument}
-              title={focusedPart?.hasInstrument
+      {#if page && $hostState.rack.parts.length>1}
+        <button type="button" aria-expanded={copyOpen} onclick={()=>{copyOpen=!copyOpen;copySource=focusedPart?.partId||'';copyDestination='';}}>Copy to another part…</button>
+      {/if}
+      <button type="button" onclick={()=>touchedOpen=!touchedOpen} aria-expanded={touchedOpen}>Page from touched controls…</button>
+      <button type="button" data-testid="surface-page-auto" disabled={!(focusedPart?.hasInstrument || focusedPart?.panelProfileName)}
+              title={focusedPart?.hasInstrument || focusedPart?.panelProfileName
                        ? 'Build pages from this instrument\'s parameters (replaces its earlier auto pages)'
                        : 'Focus a part with an instrument first'}
               onclick={() => generateControlPages(focusedPart.partId)}>Auto pages</button>
@@ -542,6 +583,23 @@
     </div>
   </div>
 
+  {#if copyOpen && page && !player}
+    <div class="surface-tools">
+      <label>Copy assignments from <select bind:value={copySource} onchange={()=>copyDestination=''}>
+        {#each $hostState.rack.parts as part,i}<option value={part.partId}>{i+1} · {part.pluginName || part.panelProfileName || 'Part'}</option>{/each}
+      </select></label>
+      <label>To part <select bind:value={copyDestination}>
+        <option value="">Choose part</option>
+        {#each $hostState.rack.parts as part,i}{#if part.partId!==copySource && (part.hasInstrument || part.panelProfileName)}
+          <option value={part.partId}>{i+1} · {part.pluginName || part.panelProfileName}</option>
+        {/if}{/each}
+      </select></label>
+      <button type="button" disabled={!copySource || !copyDestination} onclick={()=>{previewPageCopy(page.pageId,copySource,copyDestination);copyOpen=false;}}>Review mappings</button>
+    </div>
+  {/if}
+  {#if touchedOpen && !player}
+    <TouchedPage onclose={()=>touchedOpen=false} oncreating={()=>pickNewestPage=pages.length} />
+  {/if}
   {#if describing && !player}
     <div class="describe" data-testid="surface-describe-form">
       <p class="dim">
@@ -586,7 +644,9 @@
     </div>
   {/if}
 
-  {#if layout.controls.length === 0}
+  {#if managerGroup >= 0 && !player && !$hostState.stageLocked}
+    <ControllerPageManager initialGroup={managerGroup} close={()=>managerGroup=-1}/>
+  {:else if layout.controls.length === 0}
     <div class="empty-hint">
       {#if player}
         No drawing for this controller. Its pages and MIDI learn work without one.
@@ -618,18 +678,18 @@
           </div>
           <div class="param-scroll">
             {#each parameters as parameter (parameter.id)}
-              {@const source = { partId: focusedPart.partId, parameterId: parameter.id, name: parameter.name }}
+              {@const source = { partId: focusedPart.partId, parameterId: parameter.id, name: parameterLabel(parameter) }}
               <button type="button" class="param-chip" draggable={!usePointerDrag}
                    class:dragging={$hostParamDrag.parameterId === parameter.id}
                    class:selected={selectedParameterId === parameter.id}
                    data-testid="surface-param"
-                   title={`${parameter.name || parameter.id} — select or drag onto a control`}
+                   title={`${parameterLabel(parameter)} — select or drag onto a control`}
                    onclick={() => { selectedParameterId = parameter.id; selectedMacroId = ''; }}
                    ondragstart={(e) => beginNativeDrag(e, source)} ondragend={clearDragSource}
                    onpointerdown={(e) => beginPointerDrag(e, source)}>
                 <!-- A plug-in that reports no name for a parameter still has one to drag: its
                      id, which is at least the thing the plug-in itself calls it. -->
-                <GripVertical size={13} /><span>{parameter.name || parameter.id || `#${parameter.index}`}</span>
+                <GripVertical size={13} /><span>{parameterLabel(parameter)}</span>
               </button>
             {/each}
             {#if parameters.length === 0}
@@ -678,7 +738,11 @@
       <div class="surface-plate" style={`--surface-aspect:${visibleAspect};aspect-ratio:${visibleAspect}`}>
         {#each layout.controls as control (control.controlId)}
           {@const slot = slotFor(control)}
-          <button type="button"
+          {@const canSwap=!player && !stageControls && (slot?.assigned || slot?.commandSteps?.length)}
+          {@const dragSlot={sourceSlot:slot?.slotId,pageId:page?.pageId,parameterId:'@swap',name:slot?.displayName||control.label}}
+          <button draggable={!!canSwap && !usePointerDrag}
+                  onpointerdown={e=>{if(canSwap)beginPointerDrag(e,dragSlot);}}
+                  ondragstart={e=>{if(canSwap)beginNativeDrag(e,dragSlot);}} ondragend={clearDragSource} type="button"
                   class={`ctl ${control.kind}`}
                   class:mapped={control.index >= 0}
                   class:assigned={slot?.assigned}
@@ -721,7 +785,7 @@
                   <i class="black" style={`left:${left}%;width:${bed.width * 0.6}%`}></i>
                 {/each}
               {:else if control.kind === 'display'}
-                <i class="glass"><b>{page?.name || control.label}</b><small>{layout.displayName}{faderLayerCount > 1
+                <i class="glass"><b>{stageControls ? ({performance:'Performance',browse:'Browse',live:'LIVE',meters:'Meters',eq:'Master EQ',help:'Help',rack:'Rack',presets:'Browse',layers:'Layers',cue:'Cue',changes:'Changes',discover:'Discover',soundcheck:'Soundcheck'}[$ctrl49Screen.pageKind] ?? control.label) : page?.name || control.label}</b><small>{layout.displayName}{faderLayerCount > 1
                   ? ` · Faders L${faderLayerActive + 1}/${faderLayerCount}` : ''}</small></i>
               {:else}
                 <i class="body"></i>
@@ -786,6 +850,7 @@
               <!-- The faders' layers: one set for the whole bank. Choosing one here is what
                    Bank ◀ ▶ does on the keyboard, and the faders pick their new parameters up
                    where they are rather than jumping them. -->
+              {#key [page?.pageId,selectedControl.index,layers.active].join("/")}<CommandSequenceEditor owner={{ownerKind:"pad",ownerId:page?.pageId,index:selectedControl.index,layer:layers.active}} steps={selectedSlot?.commandSteps}/>{/key}
               <div class="pad-layer-editor" data-testid="surface-fader-layers">
                 {#if !player}
                 <div class="layer-count">Fader layers
@@ -811,6 +876,7 @@
               <!-- A pad's layers. Choosing one here is choosing what the pad plays — the same
                    state a long press on the small button above the pad steps through — so the
                    assignment below is always the one you would hear. -->
+              {#key [page?.pageId,selectedControl.index,layers.active].join("/")}<CommandSequenceEditor owner={{ownerKind:"pad",ownerId:page?.pageId,index:selectedControl.index,layer:layers.active}} steps={selectedSlot?.commandSteps}/>{/key}
               <div class="pad-layer-editor" data-testid="surface-pad-layers">
                 {#if !player}
                 <div class="layer-count">Layers
@@ -850,6 +916,7 @@
               </div>
             {/if}
             <div class="assignment-summary">
+              {#if selectedSlot?.assigned && selectedSlot.shortLabel && selectedSlot.shortLabel!==selectedSlot.displayName}<small>Keyboard label · {selectedSlot.shortLabel}</small>{/if}
               <strong>{selectedSlot?.assigned ? selectedSlot.displayName : 'No parameter assigned'}
                 <HostPickupIndicator direction={selectedSlot?.pickupDirection} /></strong>
               <span>{selectedSlot?.partName || (player ? 'Nothing on this control in this show' : selectedParameter
@@ -867,11 +934,11 @@
 
             <div class="inspector-actions">
               {#if !player}
-              <button type="button" disabled={!selectedMacro && (!selectedParameter || !focusedPart)}
+              <button type="button" disabled={stageEncoder || (!selectedMacro && (!selectedParameter || !focusedPart))}
                       data-testid="surface-assign-selected" onclick={assignSelected}>Assign selected</button>
               {/if}
               <button type="button" class="toggle" class:on={$hostMidiLearn.armed}
-                      data-testid="surface-learn-selected" onclick={learnSelected}>
+                      disabled={stageEncoder} data-testid="surface-learn-selected" onclick={learnSelected}>
                 {$hostMidiLearn.armed ? 'Cancel learning' : 'Learn hardware'}
               </button>
             </div>
@@ -883,10 +950,11 @@
               </span></div>
             {/if}
 
-            {#if selectedSlot?.assigned}
+            {#if selectedSlot?.assigned && !stageEncoder}
               <!-- The mapping, drawn: the control's travel across, the parameter up. Its ends are
                    rangeMin and rangeMax, swapped when the control is inverted. -->
               {#if !player}
+              <button type="button" disabled={!selectedSlot.resolved} onclick={() => rangeCommand('startRangeCapture',{pageId:page.pageId,slotId:selectedSlot.slotId})}>Show the range</button>
               <SlotResponse slot={selectedSlot} onset={(fields) => updateSelectedOptions(fields)} />
               <div class="option-grid">
                 <!-- Stepped: a waveform selector with 4 shapes wants 4 positions, not 128. -->
@@ -957,10 +1025,11 @@
   {/if}
 
   <!-- What the keyboard's own screen shows for these pages, keyboard or not. -->
-  <Ctrl49ScreenCard />
+  <Ctrl49ScreenCard onManage={g=>managerGroup=g}/>
 </div>
 
 <style>
+  .parameter-drag-label { position: fixed; z-index: 100000; pointer-events: none; padding: 7px 12px; border: 1px solid #57cddd; border-radius: 5px; background: #17232e; color: #fff; box-shadow: 0 3px 12px #0008; }
   .surface { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow: auto; container-type: inline-size; }
   button, input, select { font: inherit; }
   button, select, input { border: 1px solid var(--host-line); border-radius: var(--host-radius-control); background: var(--host-surface-raised); color: var(--host-text); min-height: 30px; padding: 5px 8px; box-sizing: border-box; }
@@ -969,8 +1038,8 @@
   button:disabled { opacity: .4; cursor: default; }
   button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--host-accent); outline-offset: 2px; }
   button.ghost { background: transparent; }
-  button.danger { color: #e6aaaa; }
-  button.on { border-color: #d4ad61; color: #f1ce87; background: #352d1e; }
+  button.danger { color: var(--host-danger, #e6aaaa); }
+  button.on { border-color: var(--skin-warn, #d4ad61); color: var(--skin-warn, #f1ce87); background: var(--skin-raised, #352d1e); }
   .workspace-title, .workspace-heading { display: flex; align-items: center; gap: 10px; }
   .workspace-title { justify-content: space-between; flex-wrap: wrap; }
   .workspace-heading > :global(svg) { color: var(--host-accent); flex: none; }
@@ -982,7 +1051,7 @@
   .surface-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 12px; border: 1px solid var(--host-line); border-radius: var(--host-radius-panel); background: var(--host-surface); }
   .dim { color: var(--host-text-dim); font-size: 12px; }
   .page-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-  .page-picker > span:not(.dim), .eyebrow { color: #81acd0; font-size: 9px; font-weight: 700; letter-spacing: 0.12em; }
+  .page-picker > span:not(.dim), .eyebrow { color: var(--skin-primary, #81acd0); font-size: 9px; font-weight: 700; letter-spacing: 0.12em; }
   .page-picker select { min-width: 150px; font-weight: 650; }
   .page-picker .page-rename { width: 170px; font-weight: 650; }
   .plugged-in { color: #8fd0a4; font-size: 11px; }
@@ -993,7 +1062,7 @@
               border: 1px solid var(--host-line); border-radius: var(--host-radius-panel); background: var(--host-surface); }
   .describe p { margin: 0; }
   .describe-row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
-  .describe label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #b5c0c9; }
+  .describe label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--skin-label, #b5c0c9); }
   .describe input[type='number'] { width: 62px; }
 
   .surface-body {
@@ -1053,7 +1122,7 @@
   }
   .param-chip > :global(svg) { flex: none; color: var(--host-text-dim); opacity: .6; }
   .param-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .param-chip:hover { border-color: #5b9bd5; color: #d6dbe0; }
+  .param-chip:hover { border-color: var(--skin-primary, #5b9bd5); color: var(--skin-text, #d6dbe0); }
   .param-chip.dragging { opacity: 0.45; }
   :global(.host-workspace.host-workspace) .surface .param-column button.param-chip.selected { border-color: var(--host-accent); background: var(--host-accent-surface); color: var(--host-text); }
   .surface-plate {
@@ -1330,22 +1399,22 @@
   .inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .inspector-head > div, .inspector-empty { display: flex; flex-direction: column; gap: 5px; }
   .inspector-head strong { font-size: 14px; }
-  .state-pill { flex: none; padding: 3px 6px; border: 1px solid #59636c; border-radius: 4px; color: #9da8b1; font-size: 9px; letter-spacing: 0.08em; }
-  .state-pill.assigned { border-color: #4f8b69; color: #a7d8bb; }
-  .state-pill.problem { border-color: #8b5555; color: #e6aaaa; }
+  .state-pill { flex: none; padding: 3px 6px; border: 1px solid var(--skin-gridS, #59636c); border-radius: 4px; color: var(--skin-label, #9da8b1); font-size: 9px; letter-spacing: 0.08em; }
+  .state-pill.assigned { border-color: var(--skin-on, #4f8b69); color: var(--skin-on, #a7d8bb); }
+  .state-pill.problem { border-color: var(--host-danger-line, #8b5555); color: var(--host-danger, #e6aaaa); }
   .assignment-summary { display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-control); background: var(--host-bg-deep); overflow-wrap: anywhere; }
-  .assignment-summary span, .inspector-empty p { color: #9ba6af; font-size: 11px; line-height: 1.35; }
+  .assignment-summary span, .inspector-empty p { color: var(--skin-label, #9ba6af); font-size: 11px; line-height: 1.35; }
   .inspector-actions { display: grid; grid-template-columns: 1fr; gap: 6px; }
   .inspector-actions button { font-size: 12px; }
   .inspector-actions button:first-child:not(.ghost):not(:disabled) { background: var(--host-accent-surface); border-color: var(--host-accent); }
-  .learning-notice { display: flex; gap: 8px; padding: 10px; border: 1px solid #776039; border-radius: var(--host-radius-control); color: #dfc18e; background: #30281c; font-size: 11px; line-height: 1.5; }
+  .learning-notice { display: flex; gap: 8px; padding: 10px; border: 1px solid var(--skin-warn, #776039); border-radius: var(--host-radius-control); color: var(--skin-warn, #dfc18e); background: var(--skin-raised, #30281c); font-size: 11px; line-height: 1.5; }
   .learning-notice > :global(svg) { flex: none; margin-top: 2px; }
   .learning-notice span { display: flex; flex-direction: column; gap: 3px; }
   .inspector-actions.secondary { display: flex; flex-wrap: wrap; }
   .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .option-grid .option, .control-inspector .option, .pad-layer-editor .layer-count {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: #aab5be; font-size: 11px; }
-  .control-inspector .check-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; color: #aab5be; font-size: 11px; }
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--skin-label, #aab5be); font-size: 11px; }
+  .control-inspector .check-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; color: var(--skin-label, #aab5be); font-size: 11px; }
   .control-inspector button.confirming { border-color: #c57575; background: #51282c; color: #ffd8d8; }
   .inspector-empty { margin: auto 0; text-align: center; align-items: center; padding: 12px; }
   .inspector-empty > :global(svg) { color: var(--host-text-dim); margin-bottom: 8px; }
@@ -1364,7 +1433,7 @@
 
   .pad-layer-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px;
     border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-control); }
-  .pad-layer-editor > label { display: flex; flex-direction: column; gap: 4px; color: #aab5be; font-size: 11px; }
+  .pad-layer-editor > label { display: flex; flex-direction: column; gap: 4px; color: var(--skin-label, #aab5be); font-size: 11px; }
   .layer-tabs { display: flex; gap: 4px; }
   .layer-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; }
   .layer-tabs button i { width: 8px; height: 8px; border-radius: 50%; background: var(--pip); }
@@ -1377,7 +1446,7 @@
   .colour-row > span { display: flex; align-items: center; gap: 6px; }
   .colour-row input[type='color'] { width: 44px; min-height: 30px; padding: 2px; }
   .surface-regions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .state-key { display: inline-flex; align-items: center; gap: 4px; color: #8f9ba5; font-size: 10px; }
+  .state-key { display: inline-flex; align-items: center; gap: 4px; color: var(--skin-dim, #8f9ba5); font-size: 10px; }
   /* The same lights the faces use, so the key reads as the drawing does. */
   .state-key i { width: 8px; height: 8px; border-radius: 50%; background: #4f8cc4; box-shadow: 0 0 4px #4f8cc4; }
   .state-key i.mapped { background: #5fcf8c; box-shadow: 0 0 4px #5fcf8c; }
@@ -1400,6 +1469,6 @@
   @media (prefers-reduced-motion: reduce) {
     .ctl.fader.selected.assigned { outline-color: #5fcf8c; }
   .ctl.fader.selected.assigned.unresolved { outline-color: #e06868; }
-  .ctl.learning { animation: none; outline: 2px solid #dfc18e; }
+  .ctl.learning { animation: none; outline: 2px solid var(--skin-warn, #dfc18e); }
   }
 </style>

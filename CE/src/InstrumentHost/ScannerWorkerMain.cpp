@@ -1,3 +1,4 @@
+#include "HostedPluginFormats.h"
 #include "VendorPresetLoader.h"
 // CEditorPluginScanner — Hostage's out-of-process VST3 scan worker.
 //
@@ -58,9 +59,34 @@ static int runScan (const juce::String& modulePath)
         return 2;
     }
 
-    juce::VST3PluginFormat format;
+   #if JUCE_LINUX
+    if (moduleFile.hasFileExtension ("clap"))
+    {
+        try
+        {
+            for (const auto& candidate : ceditor::host::scanClapModule (moduleFile))
+            {
+                auto xml = candidate.description.createXml();
+                xml->setAttribute ("ceClapId", candidate.id);
+                xml->setAttribute ("ceId", "CLAP-" + candidate.id);
+                out.addChildElement (xml.release());
+            }
+        }
+        catch (const std::exception& e)
+        {
+            out.createNewChildElement ("ERROR")->setAttribute ("message", juce::String::fromUTF8 (e.what()));
+        }
+        std::cout << out.toString() << std::endl;
+        return out.getChildByName ("ERROR") ? 2 : 0;
+    }
+   #endif
     juce::OwnedArray<juce::PluginDescription> descriptions;
-    format.findAllTypesForFile (descriptions, modulePath);
+   #if JUCE_PLUGINHOST_LV2
+    if (moduleFile.hasFileExtension ("lv2"))
+        juce::LV2PluginFormat().findAllTypesForFile (descriptions, modulePath);
+    else
+   #endif
+        juce::VST3PluginFormat().findAllTypesForFile (descriptions, modulePath);
 
     // VST3 plug-ins may ship their own artwork: Contents/Resources/Snapshots holds one PNG per
     // class, named by the class UID, with optional _2.0x variants for hi-DPI. Reading them is
@@ -137,6 +163,8 @@ static int runScan (const juce::String& modulePath)
     {
         if (auto xml = description->createXml())
         {
+            if (description->pluginFormatName == "LV2")
+                xml->setAttribute ("ceBundle", modulePath);
             xml->setAttribute ("ceId", description->createIdentifierString());
 
             auto artwork = snapshotByClassName.contains (description->name)
@@ -193,10 +221,10 @@ static int runAudition (const juce::File& jobFile)
         return fatal ("unreadable plugin description");
 
     juce::AudioPluginFormatManager formats;
-    formats.addDefaultFormats();
+
 
     juce::String error;
-    auto instrument = formats.createPluginInstance (description, job.spec.sampleRate,
+    auto instrument = ceditor::host::createWorkerInstance (formats, description, *parsedDescription, job.spec.sampleRate,
                                                     job.spec.blockSize, error);
     if (instrument == nullptr)
         return fatal (error.isEmpty() ? juce::String ("the plug-in would not load") : error);

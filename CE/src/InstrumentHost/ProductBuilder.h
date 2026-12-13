@@ -61,6 +61,7 @@ struct Request
     Project project;
     juce::File show;                // written by the editor just before: the rig, sounds and all
     juce::File destination;         // the folder the product's folder is made in
+    juce::Array<juce::File> backingFiles;
 };
 
 /** "1.0.0", "2", "10.4.1.7": dotted numbers, which is what an installer's version is. */
@@ -187,13 +188,15 @@ inline player::Plan plan (const player::Template& from, const Request& request)
     const auto& project = request.project;
     const auto name = player::legalName (project.name);
     // A folder per version, so the build of 1.1 does not land on top of the 1.0 still being sent.
-    result.folder = player::freshFolder (request.destination, name + " " + project.version);
+    result.baseFolderName = name + " " + project.version;
+    result.folder = player::freshFolder (request.destination, result.baseFolderName);
 
     player::Contents contents;
     contents.programName = project.standalone ? name + from.standalone.getFileExtension() : juce::String();
     contents.manifest = manifestJson (project);
     contents.standalone = project.standalone;
     contents.vst3 = project.vst3;
+    contents.backingFiles = request.backingFiles;
     contents.shows.add ({ request.show, showFileName (project) });
     player::addPrograms (result, from, result.folder, contents);
 

@@ -82,6 +82,8 @@ juce::String analysisJobToXml (const AnalysisJob& job)
     root.setAttribute ("note", job.spec.note);
     root.setAttribute ("velocity", job.spec.velocity);
     root.setAttribute ("quietVelocity", job.spec.quietVelocity);
+    root.setAttribute ("settleWallMs", job.spec.settleWallMs);
+    root.setAttribute ("settleMinBlocks", job.spec.settleMinBlocks);
     root.setAttribute ("holdSeconds", job.spec.holdSeconds);
     root.setAttribute ("tailSeconds", job.spec.tailSeconds);
     root.setAttribute ("snapshotDir", job.snapshotDirectory.getFullPathName());
@@ -116,6 +118,15 @@ bool analysisJobFromXml (const juce::String& xml, AnalysisJob& job)
     job.spec.quietVelocity = parsed->getIntAttribute ("quietVelocity", 40);
     job.spec.holdSeconds = parsed->getDoubleAttribute ("holdSeconds", 1.2);
     job.spec.tailSeconds = parsed->getDoubleAttribute ("tailSeconds", 0.8);
+
+    job.spec.settleWallMs = parsed->getDoubleAttribute ("settleWallMs", job.spec.settleWallMs);
+    job.spec.settleMinBlocks = parsed->getIntAttribute ("settleMinBlocks", job.spec.settleMinBlocks);
+    const auto& spec = job.spec;
+    const auto frames = (spec.holdSeconds + spec.tailSeconds) * spec.sampleRate;
+    if (! (spec.sampleRate > 0 && spec.blockSize > 0 && spec.holdSeconds > 0 && spec.tailSeconds >= 0
+           && frames >= 1 && frames <= std::numeric_limits<int>::max()
+           && std::isfinite (spec.settleWallMs) && spec.settleWallMs >= 0 && spec.settleMinBlocks >= 0))
+        return false;
 
     if (const auto dir = parsed->getStringAttribute ("snapshotDir"); dir.isNotEmpty())
         job.snapshotDirectory = juce::File (dir);
@@ -198,7 +209,7 @@ juce::String applyPresetStatePlain (juce::AudioProcessor& instrument, const Anal
 
     if (preset.sourceType == "programList")
     {
-        const auto index = preset.sourceLocator.fromLastOccurrenceOf ("/", false, false).getIntValue();
+        const auto index = presetProgramIndex (preset.sourceLocator);
         if (index < 0 || index >= instrument.getNumPrograms())
             return "The plug-in no longer has this program: " + preset.name;
         instrument.setCurrentProgram (index);
@@ -254,9 +265,12 @@ void measurePresets (const AnalysisJob& job,
         const auto quiet = renderProbe (instrument, job.spec, job.spec.quietVelocity);
         result.finding.profile = analyseProbe (loud, quiet, job.spec);
 
-        if (snapshots != nullptr && ! result.finding.profile.silent)
-            snapshots->put (snapshotKeyFor (preset.fingerprint, preset.recordId),
-                            loud.audio, job.spec.sampleRate);
+        if (snapshots != nullptr)
+        {
+            const auto key = snapshotKeyFor (preset.fingerprint, preset.recordId);
+            if (result.finding.profile.silent) snapshots->remove (key);
+            else snapshots->put (key, loud.audio, job.spec.sampleRate);
+        }
 
         onEvent (result);
     }

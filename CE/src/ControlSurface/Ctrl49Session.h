@@ -105,6 +105,7 @@ public:
     std::size_t uploadPng (std::uint16_t id, const Bytes& png);
     void setPadRgb (int pad, int red, int green, int blue);
     void setAllPadsRgb (int red, int green, int blue);
+    void showNavigationGroup (int group);
     void setActivePadBank (int bank);  // lights exactly one of the four bank LEDs
 
     static constexpr std::uint8_t kTarget      = 0x02;

@@ -54,9 +54,25 @@ struct ParameterInventory
         for (const auto& d : descriptors)
             if (d.definitionId == definitionId)
                 return &d;
+        // Older isolated workers exposed their parameters to the rack only as #index.
+        if (definitionId.startsWithChar ('#'))
+        {
+            const int index = definitionId.substring(1).getIntValue();
+            if (index>=0 && definitionId=="#"+juce::String(index))
+                for(const auto& descriptor:descriptors)
+                    if(descriptor.index==index) return &descriptor;
+        }
         return nullptr;
     }
 };
+
+enum class SwapMatchKind { none, guess, alias, exact };
+struct SwapMatch
+{
+    SwapMatchKind kind = SwapMatchKind::none;
+    juce::String definitionId;
+};
+SwapMatch suggestSwapParameter(const ParameterDescriptor& oldParameter, const ParameterInventory& replacement);
 
 /** Walks a live processor's host-visible parameters into descriptors. */
 ParameterInventory describeParameters (juce::AudioProcessor& processor);

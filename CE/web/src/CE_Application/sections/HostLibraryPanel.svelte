@@ -127,7 +127,7 @@
           {/each}
         </div>
       {:else if $hostLibrary.updateFinished}
-        <div class="scan-report">No imported VST3 plug-ins were available to scan. Import a plug-in, then update the library.</div>
+        <div class="scan-report">No imported plug-ins were available to scan. Import a plug-in, then update the library.</div>
       {/if}
 
     <p>{$hostLibrary.counts.presets} presets · {$hostLibrary.counts.chains} chains · {$hostLibrary.counts.racks} racks</p>
@@ -255,5 +255,5 @@
   .refusal-row .rn { color: var(--host-pending); min-width: 18px; text-align: right; font-variant-numeric: tabular-nums; }
   .refusal-row .rt { color: var(--host-text-soft); }
   .refusal-row .rf { color: var(--host-text-dim); font-style: italic; margin-left: auto; }
-  .refusal-row .rf.worth { color: #7f9d6a; }
+  .refusal-row .rf.worth { color: var(--skin-on, #7f9d6a); }
 </style>

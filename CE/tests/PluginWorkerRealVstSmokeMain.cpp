@@ -37,6 +37,7 @@ struct SmokeResult
     bool acceptsMidi = false;
     int inputChannels = 0;
     int outputChannels = 0;
+    float outputPeak = 0;
     int processedBlocks = 0;
     int stateBytes = 0;
     bool stateRestored = false;
@@ -59,6 +60,7 @@ int finish (const SmokeResult& result)
     object->setProperty ("outputChannels", result.outputChannels);
     object->setProperty ("sampleRate", sampleRate);
     object->setProperty ("blockSize", blockSize);
+    object->setProperty ("outputPeak", result.outputPeak);
     object->setProperty ("processedBlocks", result.processedBlocks);
     object->setProperty ("stateBytes", result.stateBytes);
     object->setProperty ("stateRestored", result.stateRestored);
@@ -382,7 +384,8 @@ int main (int argc, char* argv[])
                             last = sample;
                         }
                     juce::Thread::sleep (10);
-                    ++result.processedBlocks;
+                    result.outputPeak = std::max (result.outputPeak, audio.getMagnitude (0, audio.getNumSamples()));
+            ++result.processedBlocks;
                 }
                 Sound sound { name, std::sqrt (squares / juce::jmax (1, samples)), peak,
                               crossings * sampleRate / (2.0 * juce::jmax (1, samples)) };
@@ -518,13 +521,31 @@ int main (int argc, char* argv[])
                 if (message.isController())
                     result.outputCc.addIfNotAlreadyThere (message.getControllerNumber());
             }
+            result.outputPeak = std::max (result.outputPeak, audio.getMagnitude (0, audio.getNumSamples()));
             ++result.processedBlocks;
             juce::Thread::sleep (10); // allow the fixed one-block pipeline to publish its reply
         }
         if (! isolated->workerIsRunning())
             throw std::runtime_error ("worker stopped during representative block processing");
 
+        if (juce::SystemStats::getEnvironmentVariable ("HOSTAGE_SMOKE_REQUIRE_SOUND", {}) == "1"
+                && !(result.outputPeak > 0.00001f))
+            throw std::runtime_error ("No audible output for the test MIDI note");
+
         result.phase = "state";
+        const bool freshRestore = argc == 6 || juce::SystemStats::getEnvironmentVariable ("HOSTAGE_SMOKE_FRESH_STATE", {}) == "1";
+        if (freshRestore && argc != 6 && !processor->getParameters().isEmpty())
+        {
+            auto* parameter = processor->getParameters()[0];
+            const auto upper = parameter->isDiscrete() ? 1.0f : 0.75f;
+            const auto lower = parameter->isDiscrete() ? 0.0f : 0.25f;
+            parameter->setValueNotifyingHost (parameter->getValue() < 0.5f ? upper : lower);
+            for (int i = 0; i < 8; ++i)
+            {
+                audio.clear(); midi.clear(); processor->processBlock (audio, midi);
+                juce::Thread::sleep (10);
+            }
+        }
         result.parameterCount = processor->getParameters().size();
         juce::MemoryBlock state;
         processor->getStateInformation (state);
@@ -549,7 +570,7 @@ int main (int argc, char* argv[])
         {
             std::vector<float> expected;
             for (const auto* parameter : processor->getParameters()) expected.push_back (parameter->getValue());
-            if (argc == 6)
+            if (freshRestore)
             {
                 processor->releaseResources();
                 processor.reset();
@@ -560,7 +581,7 @@ int main (int argc, char* argv[])
                 processor->prepareToPlay (sampleRate, blockSize);
             }
             processor->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
-            if (argc == 6)
+            if (freshRestore)
                 for (int block = 0; block < 12; ++block)
                 {
                     audio.clear(); midi.clear();
@@ -573,7 +594,7 @@ int main (int argc, char* argv[])
                 processor->getStateInformation (restored);
                 juce::File (dumpPath + ".restored").replaceWithData (restored.getData(), restored.getSize());
             }
-            if (argc == 6)
+            if (freshRestore)
             {
                 const auto& parameters = processor->getParameters();
                 if (parameters.size() != static_cast<int> (expected.size()))
@@ -607,7 +628,7 @@ int main (int argc, char* argv[])
     processor.reset();
     result.passed = true;
     result.phase = "complete";
-    result.detail = "real VST3 completed isolated scan, handshake, processing and state checks";
+    result.detail = "plug-in completed isolated scan, handshake, processing and state checks";
     workspace.deleteRecursively();
     return finish (result);
 }

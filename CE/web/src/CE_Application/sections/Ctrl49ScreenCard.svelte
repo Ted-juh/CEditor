@@ -26,18 +26,24 @@
   import Settings from 'lucide-svelte/icons/settings';
   import ChevronLeft from 'lucide-svelte/icons/chevron-left';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
-  import { ctrl49Screen, hostSurface, hostState, surfaceInput, setControlSlotValue, surfaceStatusText,
-           showControlPage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
+  import { ctrl49Screen, hostSurface, hostState, surfaceInput, setPartMixer, setBusLevel, setReturnLevel, setMonitorSend, setMasterLevel, setControlSlotValue, surfaceStatusText,
+           showControlPage, addEnvelopePage, removeControlPage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
            metersOnSurface, liveOnSurface, setControlScreenSkin } from '../stores/instrumentHost.js';
+  import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { createCtrl49Screen } from '../screen/ctrl49Runtime.js';
   import { readLayersPayload, readSoundcheckPayload, readDiscoverPayload, readCuePayload, readChangesPayload,
-           readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
+           channelPads, readChannelPayload, metersNudgeVolume, readMetersPayload, readLivePayload, readRackStateExtension, ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
 
-  const KIND = { presets: 'Presets', rack: 'Rack', control: 'Controls', performance: 'Performance', browse: 'Sound browser',
+  import {groups,controllerPages} from '../screen/controllerPages.js';
+  import DeskTalkbackButton from './DeskTalkbackButton.svelte';
+  import ControllerPageManager from './ControllerPageManager.svelte';
+  let {onManage = null} = $props();
+  const navRows = $derived(controllerPages($hostState));
+  const navGroup = $derived($ctrl49Screen.activeGroup ?? (kind==='chooser' ? $ctrl49Screen.chooserGroup : navRows.find(r=>r.id===(kind==='control'?$ctrl49Screen.pageId:kind))?.group ?? (kind==='help' || kind==='browse' ? 3 : 0)));
+  const KIND = { chain:'Chain', practice:'Practice', chooser:'Page shortcuts', presets: 'Presets', rack: 'Rack', control: 'Controls', performance: 'Clips & Scenes', browse: 'Sound browser',
                  layers: 'Layers', soundcheck: 'Soundcheck', discover: 'Discover', cue: 'Cue', changes: 'Changes',
-                 meters: 'Meters', live: 'Live' };
-  const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  const noteName = (n) => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+                 meters: 'Mixer', live: 'Live', eq: 'Master EQ', help: 'Help' };
+  const stageFooter = { layers: true, changes: true, cue: true, soundcheck: true, discover: true };
   const DRAG_STEP = 4;                   // pixels of drag per encoder detent
 
   let canvas = $state();
@@ -51,14 +57,16 @@
     let cancelled = false;
     let made = null;
     (async () => {
-      const [lua, strip, logo, skins] = await Promise.all([
+      const [lua, strip, logo, skins, neon] = await Promise.all([
         import('../../../../../tools/ctrl49/Hostage_MultiKnob.lua?raw'),
         import('../../../../../tools/ctrl49/knob_strip.png?url'),
         import('../../../../../tools/ctrl49/hostage_logo.png?url'),
         import('../../../../../tools/ctrl49/live_knobs.png?url'),
+        import('../../../../../tools/ctrl49/live_neon.png?url'),
       ]);
       // The object ids the broker uploads them under before binding the page.
-      return createCtrl49Screen(canvas, { lua: lua.default, assets: { 0x0200: strip.default, 0x0210: logo.default, 0x0220: skins.default },
+      return createCtrl49Screen(canvas, { lua: lua.default, assets: { 0x0200: strip.default, 0x0210: logo.default, 0x0220: skins.default,
+          0x0240: neon.default },
                                           redrawOnAsk: true });
     })()
       .then((s) => { if (cancelled) s.dispose(); else { made = s; runtime = s; } })
@@ -103,92 +111,7 @@
   // What the encoders do on a stage page, read back out of the payload the page draws: the
   // focused part's zone on LAYERS, the song on SOUNDCHECK. An encoder the page does not use is
   // left blank, and its steppers off.
-  function stageSlots({ pageKind, payload }) {
-    const unused = { label: '', text: '', unused: true };
-    if (pageKind === 'presets' || pageKind === 'rack') return Array.from({ length: 8 }, () => unused);
-    if (pageKind === 'layers') {
-      const view = readLayersPayload(payload);
-      const part = view.parts.find((p) => p.index === view.focused);
-      if (!part) return Array.from({ length: 8 }, () => unused);
-      const sign = (n) => (n > 0 ? `+${n}` : String(n));
-      return [
-        { label: 'Part', text: part.name || `Part ${part.index + 1}` },
-        { label: 'Lowest key', text: noteName(part.keyLow) },
-        { label: 'Highest key', text: noteName(part.keyHigh) },
-        { label: 'Transpose', text: sign(part.transpose) },
-        { label: 'Lowest velocity', text: String(part.velocityLow) },
-        { label: 'Highest velocity', text: String(part.velocityHigh) },
-        unused, unused,
-      ];
-    }
-    if (pageKind === 'live') {
-      const view = readLivePayload(payload);
-      // The cursor walks all sixteen places; past the end of a shorter lane there is no step to turn.
-      const step = view.steps[view.cursor];
-      const rates = { 1: '1/4', 2: '1/8', 3: '1/8T', 4: '1/16', 6: '1/16T', 8: '1/32', 12: '1/32T', 16: '1/64' };
-      const sign = (n) => (n > 0 ? `+${n}` : String(n));
-      const off = view.zones.length === 0;
-      return [
-        { label: 'Step', text: `${view.cursor + 1} / ${view.steps.length}`, unused: off },
-        { label: 'Velocity', text: !step ? '–' : step.velocity === 0 ? 'Rest' : String(step.velocity), unused: off || !step },
-        { label: 'Octave', text: step ? sign(step.octave) : '–', unused: off || !step },
-        { label: 'Ratchet', text: step ? `x${step.ratchet}` : '–', unused: off || !step },
-        { label: 'Chance', text: step ? `${step.chance}%` : '–', unused: off || !step },
-        { label: 'Gate', text: `${view.gate}%`, unused: off },
-        { label: 'Rate', text: rates[view.stepsPerBeat] ?? `${view.stepsPerBeat} a beat`, unused: off },
-        { label: 'Mode', text: view.arpOn ? (ARP_MODE_NAMES[view.mode] ?? '?') : 'Off', unused: off },
-      ];
-    }
-    if (pageKind === 'meters') {
-      const view = readMetersPayload(payload);
-      // a fader as the page writes it: half decibels from -57, 0 off
-      const db = (b) => (b === 0 ? 'Off' : `${((b - 1) / 2 - 57).toFixed(1)} dB`);
-      const strips = Array.from({ length: 5 }, (_, i) => {
-        const strip = view.strips[i];
-        return strip ? { label: strip.name || `Part ${strip.index + 1}`, text: strip.muted ? 'Muted' : db(strip.fader) } : unused;
-      });
-      return [...strips, { label: 'Master', text: db(view.master.fader) },
-              { label: 'Parts shown', text: view.count ? `${view.first + 1}-${view.first + view.strips.length} of ${view.count}` : 'No parts',
-                unused: view.count <= 5 }, unused];
-    }
-    if (pageKind === 'changes') {
-      const view = readChangesPayload(payload);
-      if (view.state === 'problem') return Array.from({ length: 8 }, () => unused);
-      return [
-        { label: 'Listen', text: view.listen >= 100 ? 'Now' : view.listen === 0 ? 'The save' : `${view.listen}% of the way` },
-        { label: 'Change', text: view.count ? `${view.selected + 1} / ${view.count}` : 'Nothing changed', unused: !view.count },
-        { label: 'Put back', text: view.putBack ? `${view.putBack} put back` : 'Turn to put back', unused: !view.count && !view.putBack },
-        { label: 'Walk back', text: `Save ${view.back + 1} of ${view.saves}`, unused: view.saves < 2 },
-        unused, unused, unused, unused,
-      ];
-    }
-    if (pageKind === 'cue') {
-      const view = readCuePayload(payload);
-      const text = view.pickedSong ? `Go to ${view.pickedSong}`
-        : view.current >= 0 ? `On stage: ${view.current + 1} / ${view.songs}` : view.songs ? 'Nothing on stage' : 'No setlist';
-      return [{ label: 'Pick a song', text, unused: view.songs === 0 }, unused, unused, unused, unused, unused, unused, unused];
-    }
-    if (pageKind === 'discover') {
-      const view = readDiscoverPayload(payload);
-      const sound = view.sounds.find((s) => s.index === view.selected);
-      const none = view.state !== 'suggestions' || !sound;
-      return [
-        { label: 'Pick', text: none ? 'Nothing to pick' : `${view.selected + 1} / ${view.count}` },
-        { label: 'Reach', text: 'Eight further', unused: none },
-        { label: 'Kind', text: view.kind ? view.kind[0] + view.kind.slice(1).toLowerCase() : 'Every kind' },
-        { label: 'Keep', text: none ? '' : sound.kept ? 'Kept' : 'Not kept', unused: none },
-        unused, unused, unused, unused,
-      ];
-    }
-    const view = readSoundcheckPayload(payload);
-    return [
-      { label: 'Song', text: view.count ? `${view.selected + 1} / ${view.count}` : 'No songs' },
-      unused, unused, unused, unused, unused, unused,
-      { label: 'Check again',
-        text: !view.count ? 'Nothing to check' : view.unchecked ? `${view.unchecked} not checked` : 'Checked' },
-    ];
-  }
-
+  // Stage functions also label the large controller drawing.
   // The eight labels and values, read back out of the same payloads the page draws:
   // set_labels [titleLen][title][8 x [len][label]], set_values [active][v0..v7], and on a
   // control page each value as the plug-in writes it after that.
@@ -211,20 +134,90 @@
   // Which knob is under the pointer, in the page's own 480x272 coordinates (knob_pos in the Lua:
   // four columns 118 px apart from x 31, two rows from y 32 and 150, each knob 64 px plus label).
   function slotAt(event) {
-    if (stage) return -1;                // a stage page draws no knobs to grab
     const box = canvas.getBoundingClientRect();
-    const x = ((event.clientX - box.left) * 480) / box.width;
-    const y = ((event.clientY - box.top) * 272) / box.height;
+    const x = ((event.clientX - box.left - canvas.clientLeft) * 480) / canvas.clientWidth;
+    const y = ((event.clientY - box.top - canvas.clientTop) * 272) / canvas.clientHeight;
+    if ($ctrl49Screen.call === 'set_module') {
+      const bytes = $ctrl49Screen.payload;
+      const title = String.fromCharCode(...bytes.slice(1, 1 + bytes[0]));
+      const compact = ['VELOCITY','EXPRESSION','KEY','ECHO','STRUM','HUMANIZE','CHANCE','NOTE LENGTH','LATCH','MPE'].includes(title);
+      const row = compact ? 46 : 69;
+      if (x < 6 || x >= 478 || (x-6)%118 >= 113 || y < 32 || y >= 32+2*row || (y-32)%row >= row-(compact ? 3 : 5)) return -1;
+      return Math.floor((x-6)/118) + 4*Math.floor((y-32)/row);
+    }
+    if ($ctrl49Screen.call === 'set_chain') return y>=182 && y<247 && x>=4 && x<476 ? Math.floor((x-4)/118)+(y>=214?4:0) : -1;
+    if ($ctrl49Screen.call === 'set_feedback') return -1;
+    if ($ctrl49Screen.call === 'set_channel') {
+      if (x<6 || x>=478 || y<31 || y>=173 || (x-6)%118>=112 || (y-31)%74>=68) return -1;
+      return Math.floor((x-6)/118)+4*Math.floor((y-31)/74);
+    }
+    if ($ctrl49Screen.pageKind === 'meters') {
+      const slot = Math.floor((x - 4) / 52);
+      const view = readMetersPayload($ctrl49Screen.payload);
+      if (slot < 0 || slot > 8 || (slot < 8 && !view.strips[slot]?.id)) return -1;
+      return y >= 60 && y <= 199 && (x-4)%52 < 50 ? slot : -1;
+    }
+    if ($ctrl49Screen.pageKind === 'live' && y >= 210 && y < 247 && x >= 4 && x < 476) {
+      const slot = Math.floor((x - 4) / 59);
+      return slots[slot]?.unused ? -1 : slot;
+    }
+    if (stage && stageFooter[kind] && y >= 248 && y < 270 && x >= 4 && x < 476) {
+      const slot = Math.floor((x - 4) / 59);
+      return slots[slot]?.unused ? -1 : slot;
+    }
+    if (activePage?.envelopeLayout) {
+      if (x < 4 || x >= 476 || y < 158 || y >= 247) return -1;
+      return Math.floor((x - 4) / 118) + (y >= 204 ? 4 : 0);
+    }
+    if ($ctrl49Screen.call === 'set_graphic_eq') {
+      return !$ctrl49Screen.payload[4] && x>=34 && x<474 && y>=48 && y<=239 ? Math.floor((x-34)*Math.min(8,$ctrl49Screen.payload[13]||8)/440) : -1;
+    }
+    if ($ctrl49Screen.pageKind === 'eq' && x >= 8 && x < 472 && y >= 30 && y < 246) {
+      const slot = Math.floor((x - 8) / 118) + (y >= 138 ? 4 : 0);
+      return slots[slot]?.unused ? -1 : slot;
+    }
+    if (stage) return -1;
+    if ($ctrl49Screen.pageKind === 'control' && $hostState.surfacePages?.skin === 4) {
+      const col = Math.floor((x - 8) / 118);
+      if (y < 24 || y >= 252 || col < 0 || col > 3 || (x - 8) % 118 >= 110) return -1;
+      return (y >= 138 ? 4 : 0) + col;
+    }
     if (y < 28 || x < 12 || x > 468) return -1;
     const col = Math.max(0, Math.min(3, Math.floor((x - 13) / 118)));
     const row = y < 146 ? 0 : 1;
     return row * 4 + col;
   }
 
-  const turn = (slot, detents) => {
+  const turn = (slot, detents, shift = false) => {
+    const frequency = shift && channel && slot >= 2 && slot <= 5;
+    if (frequency) surfaceInput(58,127);
     for (let i = 0; i < Math.min(127, Math.abs(detents)); i++)
       surfaceInput(11 + slot, detents > 0 ? 0x01 : 0x7f);
+    if (frequency) surfaceInput(58,0);
   };
+
+  function deskFader(slot) {
+    if ($ctrl49Screen.call !== 'set_meters') return null;
+    if (desk?.mixId) {
+      const id=desk.mixId;
+      const mix=$hostState.rack.returns.find(r=>r.returnId===id && r.outputPair>0);
+      if (!mix) return null;
+      if (slot===8) return {level:mix.level,write:level=>setReturnLevel(id,level)};
+      const part=$hostState.rack.parts.find(p=>p.partId===desk.strips[slot]?.id);
+      return part && {level:part.sends.find(s=>s.returnId===id)?.level ?? 0,write:level=>setMonitorSend(part.partId,id,level)};
+    }
+    if (slot === 8) return { level:$hostState.product.daw.masterLevel, write:setMasterLevel };
+    const row = readMetersPayload($ctrl49Screen.payload).strips[slot];
+    if (!row?.id) return null;
+    const rack = $hostState.rack;
+    if (row.kind === 0) {
+      const part = rack.parts.find(p => p.partId === row.id);
+      return part && { level:part.volume, write:volume => setPartMixer(row.id,{volume}) };
+    }
+    const bus = row.kind === 1;
+    const chain = bus ? rack.buses.find(b => b.busId === row.id) : rack.returns.find(r => r.returnId === row.id);
+    return chain && { level:chain.level, write:level => (bus ? setBusLevel : setReturnLevel)(row.id,level) };
+  }
 
   // A wheel notch is one detent, as on the hardware; a trackpad's stream of small deltas adds up
   // to detents rather than firing one per event.
@@ -237,7 +230,9 @@
     const detents = Math.max(-8, Math.min(8, Math.trunc(wheelRest)));
     if (detents === 0) return;
     wheelRest -= detents;
-    turn(slot, -detents);
+    const fader = deskFader(slot);
+    if (fader) fader.write(metersNudgeVolume(fader.level,-detents));
+    else turn(slot, -detents,event.shiftKey);
   }
 
   $effect(() => {
@@ -250,9 +245,29 @@
   // makes it the active one — the same two things the hardware knob does.
   let drag = null;
   function knobDown(event) {
+    if (event.button !== 0) return;
+    const box = canvas.getBoundingClientRect();
+    const x = (event.clientX - box.left - canvas.clientLeft) * 480 / canvas.clientWidth;
+    const y = (event.clientY - box.top - canvas.clientTop) * 272 / canvas.clientHeight;
+    if (live?.zones.length && x >= 8 && x < 472 && y >= 30 && y < 120) {
+      const step = Math.floor((x - 8) / 29);
+      turn(0, step - live.cursor);
+      event.preventDefault();
+      return;
+    }
+    if ((kind === 'rack' || kind === 'presets') && x >= 6 && x < 474 && y >= 36) {
+      const row = Math.floor((y - 36) / 38);
+      const [cursor, count] = $ctrl49Screen.payload;
+      if (row < count && (y - 36) % 38 < 35) {
+        if (row !== cursor) surfaceInput(34, (row - cursor + 128) % 128);
+        else surfaceInput(33, 127);
+        event.preventDefault();
+      }
+      return;
+    }
     const slot = slotAt(event);
-    if (slot < 0 || event.button !== 0) return;
-    drag = { slot, lastY: event.clientY, moved: false };
+    if (slot < 0) return;
+    drag = { slot, fader:deskFader(slot), lastY: event.clientY, moved: false };
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
@@ -262,11 +277,14 @@
     if (detents === 0) return;
     drag.lastY -= detents * DRAG_STEP;
     drag.moved = true;
-    turn(drag.slot, detents);
+    if (drag.fader) {
+      drag.fader.level = metersNudgeVolume(drag.fader.level,detents);
+      drag.fader.write(drag.fader.level);
+    } else turn(drag.slot, detents,event.shiftKey);
   }
   function knobUp(event) {
     if (!drag) return;
-    if (!drag.moved) surfaceInput(19 + drag.slot, 127);
+    if (!drag.moved && event.type === 'pointerup' && !stage) surfaceInput(19 + drag.slot, 127);
     drag = null;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   }
@@ -285,7 +303,7 @@
     if (detents === 0) return;
     valueDrag.lastY -= detents * DRAG_STEP;
     valueDrag.moved = true;
-    turn(valueDrag.slot, detents);
+    turn(valueDrag.slot, detents,event.shiftKey);
   }
   function valueUp(event) {
     if (!valueDrag) return;
@@ -336,9 +354,29 @@
   // and on CUE pad 1 goes to the song E1 picked.
   const live = $derived($ctrl49Screen.pageKind === 'live' ? readLivePayload($ctrl49Screen.payload) : null);
   const firstStep = $derived(live && live.cursor >= 8 ? 8 : 0);
-  const rowLabel = $derived(live ? 'Sequencer steps' : 'Performance pads');
+  const practicePads = ['Play / stop','Restart','Wait','Loop','Left hand','Right hand','Both hands','Back'];
+  const modulePads=$derived.by(()=>{
+    if($ctrl49Screen.call!=='set_module') return null;
+    const bytes=$ctrl49Screen.payload;
+    let i=0;
+    for(let n=0;n<9;++n) i+=1+(bytes[i]??0);
+    const pads=[];
+    while(i<bytes.length && pads.length<8){
+      const length=bytes[i++];
+      const name=String.fromCharCode(...bytes.slice(i,i+length));
+      i+=length;
+      const flags=bytes[i++];
+      pads.push({name,on:!!(flags&1),hint:!!(flags&2)});
+    }
+    return pads;
+  });
+  const channel = $derived($ctrl49Screen.call === 'set_channel' ? readChannelPayload($ctrl49Screen.payload) : null);
+  const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
+  const finder = $derived($ctrl49Screen.call === 'set_feedback');
+  const finderPads = ['Apply notch','Remove notch','','','','','','Back'];
+  const rowLabel = $derived($ctrl49Screen.pageKind === "chain" ? "Pattern steps" : finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
-  const padIdle = (index) => stage && !($ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
+  const padIdle = (index) => modulePads ? !modulePads[index]?.name : finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : stage && !($ctrl49Screen.pageKind === 'chain' || $ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
@@ -348,6 +386,8 @@
   let strip = $state();
   let editingPage = $state('');
   let draft = $state('');
+  let removing = $state('');
+  $effect(() => { if (removing && removing !== activePage?.pageId) removing = ''; });
   let managing = $state(false);
   $effect(() => {
     const id = activePage?.pageId;
@@ -369,11 +409,13 @@
   const optionalKinds = ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'];
   const HINT = {
     presets: 'Scroll with the big dial or Up/Down. Press the dial to open a group or load a preset. Browse opens the menu. Left goes back one level.',
+    eq: 'Cursors or E1 select a band. E2 frequency, E3 gain, E4 width Q, E5 output. Turn E6 right to enable, left to bypass.',
+    help: 'Shift + Setup opens or closes Help. Main opens the rack.',
     rack: 'Use the cursor or big dial to highlight a rack part. Press the dial to select it. Control returns to your last control page.',
     layers: 'Encoder 1 picks the part; 2–6 set its lowest and highest key, transpose and velocity range.',
     soundcheck: 'Encoder 1 walks the set; encoder 8 checks it again.',
-    live: 'Encoder 1 picks a step; 2–5 set its velocity, octave, ratchets and chance; 6–8 the gate, rate and mode. Blue B1–B8 below the faders toggle steps. The drum pads play their rack assignments. Shift-click a step to set the pattern length.',
-    meters: 'Encoders 1–5 are the faders of the parts shown, 6 the master; 7 shows the next parts when there are more than five.',
+    live: 'Octave takes four detents per octave (−10 to +10). Click a step to select it. Drag or scroll its controls below the keys. Encoder 1 picks a step; 2–5 set its velocity, octave, ratchets and chance; 6–8 the gate, rate and mode. Blue B1–B8 below the faders toggle steps. The drum pads play their rack assignments. Shift-click a step to set the pattern length.',
+    meters: 'F1–F8 adjust the eight strips. VOL adjusts Main. Drag or scroll a fader here to change its level. Encoders pan input and instrument strips. Bank Left and Right switch banks. Turn the big dial to select a strip and press it to open. Hold Shift and press the dial for Feedback Finder.',
     cue: 'Encoder 1 picks a song; pad 1 goes to it. Shift + Page steps the set from any page.',
     changes: 'Encoder 1 listens between the save and now, 2 picks a change, 3 puts it back (the other way takes it back), 4 walks back through the saves.',
     discover: 'Encoder 1 picks, 2 reaches further, 3 keeps to one kind, 4 keeps a sound as a favourite. Pad N plays row N.',
@@ -383,7 +425,7 @@
 <section class="ctrl49-screen" data-testid="ctrl49-screen-card" aria-label="CTRL49 screen">
   <div class="head">
     <strong>CTRL49 screen</strong>
-    <label>Control page skin
+    <label>CTRL49 theme
       <select value={$hostState.surfacePages?.skin ?? 0}
               onchange={(e) => setControlScreenSkin(Number(e.currentTarget.value))}>
         {#each skinNames as name, index}<option value={index}>{name}</option>{/each}
@@ -415,9 +457,10 @@
         </span>
         <button type="button" title="Page Right" aria-label="Page Right" data-testid="ctrl49-page-right"
                 onclick={() => surfaceInput(40, 127)}><ChevronRight size={16} /></button>
+        <span class="group-label nav-label" aria-current={navGroup===0 ? "true" : undefined}>A · Controls</span>
         {#if pages.length}
         <div class="page-strip" bind:this={strip} role="group" aria-label="Control pages">
-          {#each pages as p (p.pageId)}
+          {#each navRows.filter(r=>r.group===0).map(r=>pages.find(p=>p.pageId===r.id)) as p (p.pageId)}
             <button data-page={p.pageId} aria-pressed={activePage?.pageId === p.pageId}
                     onclick={() => showControlPage(p.pageId)}>{p.name}</button>
           {/each}
@@ -430,49 +473,36 @@
                     onclick={() => { editingPage = activePage.pageId; draft = activePage.name; }}><Pencil size={14} /></button>
           {/if}
         {/if}
+        {#if !$hostState.player && !$hostState.stageLocked}
+          <div class="adsr-tools" role="group" aria-label="ADSR pages">
+            <button type="button" aria-label="Add ADSR page" title="Add ADSR page (Shift + Control)" onclick={addEnvelopePage}>+</button>
+            <button type="button" aria-label="Remove selected ADSR page" disabled={!activePage?.envelopeLayout}
+                    title={activePage?.envelopeLayout ? 'Remove '+activePage.name : 'Select an ADSR page to remove it'}
+                    onclick={() => removing = activePage.pageId}>−</button>
+            <span>ADSR</span>
+          </div>
+          {#if removing && removing === activePage?.pageId}
+            <div class="adsr-tools" role="group" aria-label="Confirm ADSR removal">
+              <button type="button" onclick={() => { const id = removing; removing = ''; removeControlPage(id); }}>Remove {activePage.name}?</button>
+              <button type="button" onclick={() => removing = ''}>Cancel</button>
+            </div>
+          {/if}
+        {/if}
       </div>
 
       <div class="page-tools" role="group" aria-label="Stage pages">
-        <button aria-pressed={kind === 'performance'} onclick={() => showSurfaceStagePage('performance')}>Performance</button>
-        <span class="group-label">After Performance</span>
-        <button aria-pressed={kind === 'rack'} onclick={() => surfaceInput(35, 127)}>Rack</button>
-        <button aria-pressed={kind === 'presets'} onclick={() => surfaceInput(36, 127)}>Browse</button>
-        {#each optionalKinds as k}
-          <button aria-pressed={kind === k} disabled={(k === 'cue' || k === 'soundcheck') && !setlists && !pagesOn[k]}
-                  onclick={() => pagesOn[k] ? showSurfaceStagePage(k) : enablePage[k](true)}>{KIND[k]}</button>
+        {#each groups.slice(1) as name,index}
+          {@const g = index+1}
+          <div class="nav-cluster"><span class="group-label nav-label" aria-current={navGroup===g ? "true" : undefined}>{name}</span>
+          {#each navRows.filter(r=>r.group===g && g>0) as r}
+            <button aria-pressed={kind===r.id} disabled={r.locked} onclick={()=>r.id==='rack'?surfaceInput(35,127):r.id==='presets'?surfaceInput(36,127):showSurfaceStagePage(r.id)}>{r.name}</button>
+          {/each}</div>
         {/each}
-        <button title="Manage pages" aria-label="Manage pages" aria-expanded={managing}
-                onclick={() => managing = !managing}><Settings size={14} /></button>
+        {#if !$hostState.player && !$hostState.stageLocked}
+        <button title="Manage pages" aria-label="Manage pages" onclick={()=>onManage ? onManage(navGroup) : managing=!managing}><Settings size={14}/> Manage pages</button>
+        {/if}
       </div>
-      {#if managing}
-      <div class="stage-pages" role="group" aria-label="Manage pages">
-        <span class="group-label">Show on keyboard</span>
-        <button type="button" aria-pressed={pagesOn.cue} class:on={pagesOn.cue} data-testid="ctrl49-cue-toggle"
-                disabled={!setlists && !pagesOn.cue}
-                title={setlists ? 'The setlist read mid-show: the song, its section, its clock, what is next' : 'Needs scenes and setlists'}
-                onclick={() => cueOnSurface(!pagesOn.cue)}>Cue</button>
-        <button type="button" aria-pressed={pagesOn.live} class:on={pagesOn.live} data-testid="ctrl49-live-toggle"
-                title="The keys as you play them, every part's zone, and the focused part's arpeggiator to edit"
-                onclick={() => liveOnSurface(!pagesOn.live)}>Live</button>
-        <button type="button" aria-pressed={pagesOn.layers} class:on={pagesOn.layers} data-testid="ctrl49-layers-toggle"
-                title="Every part's zone over the keys, and the notes you hold"
-                onclick={() => layersOnSurface(!pagesOn.layers)}>Layers</button>
-        <button type="button" aria-pressed={pagesOn.meters} class:on={pagesOn.meters} data-testid="ctrl49-meters-toggle"
-                title="Every part's level and fader, and the master's"
-                onclick={() => metersOnSurface(!pagesOn.meters)}>Meters</button>
-        <button type="button" aria-pressed={pagesOn.soundcheck} class:on={pagesOn.soundcheck} data-testid="ctrl49-soundcheck-toggle"
-                disabled={!setlists && !pagesOn.soundcheck}
-                title={setlists ? 'The set, checked before the show: what is ready and what is not' : 'Needs scenes and setlists'}
-                onclick={() => soundcheckOnSurface(!pagesOn.soundcheck)}>Soundcheck</button>
-        <button type="button" aria-pressed={pagesOn.discover} class:on={pagesOn.discover} data-testid="ctrl49-discover-toggle"
-                title="What you own and have never opened, nearest to what you keep loading"
-                onclick={() => discoverOnSurface(!pagesOn.discover)}>Discover</button>
-        <button type="button" aria-pressed={pagesOn.changes} class:on={pagesOn.changes} data-testid="ctrl49-changes-toggle"
-                title="The focused part's sound against its saves: what moved, heard and put back"
-                onclick={() => changesOnSurface(!pagesOn.changes)}>Changes</button>
-      </div>
-
-      {/if}
+      {#if managing}<ControllerPageManager initialGroup={navGroup} close={()=>managing=false}/>{/if}
 
       <div class="encoders" role="group" aria-label="Encoders">
         {#each slots as s, slot}
@@ -481,7 +511,7 @@
             <span class="label" title={s.label || `Encoder ${slot + 1}`}>{s.label || `Encoder ${slot + 1}`}</span>
             <div class="stepper">
               <button type="button" aria-label={`Encoder ${slot + 1} down`} title="Turn down" disabled={s.unused}
-                      onclick={() => turn(slot, -1)}>−</button>
+                      onclick={e => turn(slot, -1,e.shiftKey)}>−</button>
               {#if editingSlot === slot && !stage}
                 <input type="text" inputmode="numeric" class="value" value={s.value} use:focusAndSelect
                        aria-label={`Encoder ${slot + 1} value`} data-testid={`ctrl49-encoder-${slot + 1}-input`}
@@ -503,20 +533,47 @@
                       }}>{s.text}</span>
               {/if}
               <button type="button" aria-label={`Encoder ${slot + 1} up`} title="Turn up" disabled={s.unused}
-                      data-testid={`ctrl49-encoder-${slot + 1}-up`} onclick={() => turn(slot, 1)}>+</button>
+                      data-testid={`ctrl49-encoder-${slot + 1}-up`} onclick={e => turn(slot, 1,e.shiftKey)}>+</button>
             </div>
           </div>
         {/each}
       </div>
 
+      {#if kind==='chain'}
+        <div class="desk-navigation">
+          <button onclick={()=>surfaceInput(29,127)}>Previous module page</button>
+          <button onclick={()=>surfaceInput(31,127)}>Next module page</button>
+          <button onclick={()=>surfaceInput(30,127)}>Previous steps</button>
+          <button onclick={()=>surfaceInput(32,127)}>Next steps</button>
+        </div>
+      {/if}
+      {#if desk}
+        <div class="desk-navigation">
+          <button aria-label="Previous desk bank" onclick={() => surfaceInput(29,127)}>‹</button>
+          <span>{desk.bank}{desk.bankTotal > 8 ? ` · ${desk.bankFirst+1}–${desk.bankFirst+desk.strips.length}` : ''}</span>
+          <button aria-label="Next desk bank" onclick={() => surfaceInput(31,127)}>›</button>
+          {#if desk.mixId}
+            <button aria-label="Previous monitor mix" onclick={()=>surfaceInput(34,127)}>Previous mix</button>
+            <button aria-label="Next monitor mix" onclick={()=>surfaceInput(34,1)}>Next mix</button>
+          {:else}
+            <button onclick={() => surfaceInput(34,127)}>Previous strip</button>
+            <button onclick={() => surfaceInput(34,1)}>Next strip</button>
+            <button onclick={() => surfaceInput(33,127)}>Open strip</button>
+          {/if}
+        </div>
+      {/if}
+      {#if !desk || desk.mixId}
       <span class="group-label">{rowLabel}</span>
       <div class="pads" role="group" aria-label={rowLabel}>
         {#each Array(8) as _, index}
           {@const step = live?.steps[firstStep + index]}
           {@const enabled = step && step.velocity > 0}
+          {#if desk?.mixId && index===6}
+            <DeskTalkbackButton mixId={desk.mixId} owner="screen" />
+          {:else}
           <button type="button" class="pad" disabled={padIdle(index) || (live && !live.zones.length)}
-                  class:step-on={live && enabled}
-                  aria-pressed={live && step ? enabled : undefined}
+                  class:step-on={(live && enabled) || (channel && index < 5 && (channel.flags & (1<<index)) !== 0)}
+                  aria-pressed={channel && index < 5 ? !!(channel.flags & (1<<index)) : live && step ? enabled : undefined}
                   title={padIdle(index) ? 'The pads do nothing on this page'
                          : $ctrl49Screen.pageKind === 'discover' ? `Audition row ${index + 1}`
                          : $ctrl49Screen.pageKind === 'cue' ? 'Go to the song encoder 1 picked'
@@ -525,14 +582,23 @@
                   onclick={(event) => pad(index, event.shiftKey)}>
             {#if live}
               {firstStep + index + 1} · {step ? (enabled ? 'On' : 'Off') : 'Outside pattern'}
+            {:else if modulePads}{modulePads[index]?.name || '—'}{modulePads[index]?.on ? ' · On' : modulePads[index]?.hint ? ' · Next?' : ''}
+            {:else if finder}{finderPads[index] || '—'}
+            {:else if channel}{channelPads[index] || '—'}
+            {:else if desk?.mixId}{index===7 ? 'Back to desk' : desk.mixNames[index] || '—'}
+            {:else if kind === 'lineCheck'}{['OK','Identify','Skip','Again','Back'][index] || '—'}
+            {:else if kind === 'practice'}{practicePads[index]}
             {:else}
               {index + 1}
             {/if}
           </button>
+          {/if}
         {/each}
       </div>
 
-      <p class="hint" data-testid="ctrl49-hint">{HINT[$ctrl49Screen.pageKind]
+      {/if}
+
+      <p class="hint" data-testid="ctrl49-hint">{activePage?.envelopeLayout ? 'In Surface, assign Attack to E1, Decay to E2, Sustain to E3 and Release to E4. Drag a value here to edit it.' : $ctrl49Screen.call==='set_graphic_eq' ? 'Match a fader to its marker to adjust gain. Bank Left/Right selects frequencies. Press the dial for presets and band count.' : desk?.mixId ? 'F1–F8 set sends to the selected mix. Encoders pan those sends. VOL adjusts the mix master.' : channel ? 'Shift and turn E3–E6 to change band frequency. The pads switch processing sections, Listen and return to the desk.' : HINT[$ctrl49Screen.pageKind]
         ?? 'Drag or scroll on a knob on the screen to turn it; click it to select it.'}</p>
     </div>
   </div>
@@ -551,6 +617,18 @@
 </section>
 
 <style>
+  .desk-navigation { display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap; }
+  .desk-navigation [aria-pressed=true] { border-color:var(--host-accent,#68a9d3); }
+  .nav-cluster {display:flex;align-items:center;flex-wrap:wrap;gap:.3rem;padding-right:.5rem}
+  .ctrl49-screen .nav-label {
+    flex: none; padding: 4px 8px; margin: 0; border-inline-start: 4px solid transparent;
+    border-radius: 3px; line-height: 1.3; font-size: 12px; font-weight: 600;
+  }
+  .ctrl49-screen .nav-label[aria-current="true"] {
+    border-inline-start-color: var(--host-accent, #ff9408);
+    background: var(--host-accent-surface, #382b1b);
+    color: var(--host-text, #edf5fa);
+  }
   .ctrl49-screen {
     flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px;
     border: 1px solid var(--host-line, #2d343e); border-radius: var(--host-radius-panel, 8px);
@@ -617,6 +695,8 @@
     --host-text: #fff;
     background: var(--host-surface-raised); color: var(--host-text); border-color: var(--host-line);
   }
+  .adsr-tools { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+  .adsr-tools span { margin-left: 2px; }
   .page-tools, .page-strip { display: flex; align-items: center; gap: 6px; }
   .page-tools { flex-wrap: wrap; }
   .page-tools .group-label { margin: 0; }

@@ -238,6 +238,14 @@ int main()
         check (bytes[11] == 0 && bytes[31] == 1 && bytes[33] == 80 && bytes[35] == 13,
                "a part in a layer group carries its group, its share of the source and its crossfade");
 
+        auto played = goldenLayers();
+        played.lastKey = 60;
+        played.lastVelocity = 96;
+        played.parts.front().lastPercent = 72;
+        const auto playback = c49::buildLayersPayload (played);
+        check (playback[bytes.size()] == 60 && playback[bytes.size()+1] == 96
+                 && playback[bytes.size()+2] == 72 && playback.back() == 0,
+               "the controller receives the played key, velocity and each visible part's contribution");
         c49::LayersView many;
         for (int i = 0; i < 12; ++i)
             many.parts.push_back ({ "Part " + std::to_string (i + 1), 36, 96, 1, 127, 0, true, false, true });
@@ -401,7 +409,7 @@ int main()
                "E7 steps the rate through 1 2 3 4 6 8 12 16, stopping at the ends");
         check (c49::liveNextRate (5, 1) == 6 && c49::liveNextRate (5, -1) == 4,
                "a rate between two goes to the next one in the turn's direction");
-        check (c49::liveNextMode (-1, 1) == 0 && c49::liveNextMode (0, -1) == -1 && c49::liveNextMode (7, 3) == 7,
+        check (c49::liveNextMode (-1, 1) == 0 && c49::liveNextMode (0, -1) == -1 && c49::liveNextMode (12, 3) == 12,
                "E8 steps the mode with off before the first");
     }
 
@@ -425,6 +433,11 @@ int main()
                "the meters payload is the golden the app's test also asserts: 0 dB is 115, +6 the top, "
                "under -57 dB silence, names cut at twelve, muted 1 and off 2");
 
+        view.bank = "Parts";
+        auto desk = c49::buildMetersPayload(view);
+        check (c49::Bytes(desk.end()-4,desk.end()) == c49::Bytes{67,34,0,101} && desk[6] == 115,
+               "desk handles use linear pixels while unity gain still reads zero dB");
+
         check (c49::metersLevelByte (1.0f) == 115 && c49::metersLevelByte (100.0f) == 127
                  && c49::metersLevelByte (0.0f) == 0 && c49::metersLevelByte (-1.0f) == 0,
                "a level byte: 0 dBFS 115, anything louder than +6 the top, nothing and below nothing 0");
@@ -435,8 +448,8 @@ int main()
         for (int i = 0; i < 8; ++i) many.parts.push_back ({ "P" + std::to_string (i + 1), 0.0f, 0.0f, 1.0f, false, true });
         many.first = 6;
         const auto scrolled = c49::buildMetersPayload (many);
-        check (scrolled[0] == 8 && scrolled[1] == 3 && scrolled[2] == 5,
-               "with eight parts the strips start no later than the fourth, so five are always shown");
+        check (scrolled[0] == 8 && scrolled[1] == 0 && scrolled[2] == 8,
+               "all eight parts fit on one desk bank");
         check (scrolled[3] == 255, "no encoder turned: no strip marked");
         check (scrolled.size() < c49::kMaxPayloadBytes, "and the whole page fits one frame");
 

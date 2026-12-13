@@ -1,3 +1,7 @@
+import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
+import { applyRackPlacement } from '../utils/rackPlacement.js';
+import {controllerPages} from '../screen/controllerPages.js';
+import { resizeCurve } from '../screen/graphicEq.js';
 /**
  * instrumentHost.js — UI state for the Hostage workspace.
  *
@@ -14,10 +18,10 @@ import { writable, derived, get } from 'svelte/store';
 import {
   isJuceAvailable,
   sendInstrumentHostCommand,
-  onInstrumentHostState,
+  onInstrumentHostState, onInstrumentHostPageLayout,
   onInstrumentHostScanProgress,
   onInstrumentHostError,
-  onInstrumentHostAudioDevices,
+  onInstrumentHostLineCheck, onInstrumentHostMidiPortLearn, onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
   onInstrumentHostProject,
   onInstrumentHostBuildProgress,
   onInstrumentHostParameters,
@@ -31,7 +35,7 @@ import {
   onInstrumentHostProductBuilt,
   onInstrumentHostSupportBundle,
   onInstrumentHostLicenceReceipt,
-  onInstrumentHostMidiActivity,
+  onInstrumentHostMidiActivity, onInstrumentHostLayerNote,
   onInstrumentHostMidiHealth,
   onInstrumentHostSurface,
   onInstrumentHostSurfaceLayout,
@@ -53,7 +57,7 @@ import {
   onInstrumentHostAnalysisProgress,
   onInstrumentHostAudition,
   onInstrumentHostVersionDiff,
-  onInstrumentHostSimilar,
+  onInstrumentHostSimilar, onRecordingMatches, onTouchedPageCandidates,
   onInstrumentHostUnplayed,
   onInstrumentHostRecordFamily,
   onInstrumentHostSubstitutes,
@@ -63,7 +67,7 @@ import { stageCommandAllowed } from '../utils/stageLock.js';
 import { editorOnlyCommand, editorOnlyRefusal } from '../utils/hostageRole.js';
 import { rackLabelPayload, rackStatePayload, performanceLabelPayload, performanceStatePayload,
          soundcheckPayload, layersPayload, discoverPayload, discoverFirstRow, cuePayload,
-         changesPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
+         changesPayload, channelPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
          ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
 import { receiveHostMeters, resetHostMeters } from './hostMeters.js';
 import {
@@ -83,7 +87,7 @@ const nextMockId = (prefix) => `${prefix}-${nextMockSuffix()}`;
 export const LIBRARY_FACETS = ['categories', 'tags', 'instruments', 'manufacturers', 'sources'];
 export const MEASURED_AXES = ['brightness', 'attack', 'tail', 'width', 'cost'];
 
-export const hostState = writable(emptyHostState());
+export const hostState = writable();
 export const hostScanLog = writable([]);
 export const hostLastError = writable('');
 export const hostSaveNotice = writable('');
@@ -125,6 +129,30 @@ function showShowSaved(payload) {
   saveNoticeTimer = setTimeout(clearSaveNotice, 5000);
   saveNoticeTimer?.unref?.();
 }
+export const hostPractice = writable({song:null, options:{}, playing:false, beat:0, bar:0, next:[], rig:[]});
+export const practiceCommand = (cmd, fields = {}) => send({ ...fields, cmd });
+let practiceRead = 0;
+export function closePracticeSong() {
+  ++practiceRead;
+  practiceCommand('closePracticeSong');
+}
+export async function openPracticeSong(file) {
+  if (!file) return;
+  if (file.size > 32 * 1024 * 1024) { hostLastError.set('Choose a song up to 32 MiB.'); return; }
+  const reader = new FileReader();
+  const request = ++practiceRead;
+  reader.onload = () => {
+    if (request !== practiceRead) return;
+    let legacyShowRig = true;
+    try { legacyShowRig = localStorage.getItem('hostage.practice.showBackingNotes') !== 'false'; } catch {}
+    practiceCommand('openPracticeSong', {name:file.name, bytes:String(reader.result).split(',')[1], legacyShowRig});
+  };
+  reader.onerror = () => { if (request === practiceRead) hostLastError.set('Could not read ' + file.name); };
+  reader.readAsDataURL(file);
+}
+export const hostLineCheck = writable({active:false,rows:[],index:0});
+export const hostMidiPortLearn = writable({});
+export const hostInputLearn = writable({});
 export const hostAudioDevices = writable(emptyAudioDevices());
 export const hostProject = writable(emptyHostProject());
 export const hostBuild = writable(emptyHostBuild());
@@ -136,6 +164,12 @@ const parameterRequestsInFlight = new Set();
 const parameterRequestsPending = new Set();
 export const hostLibrary = writable(emptyHostLibrary());
 export const hostRackCaptures = writable([]);
+export const assignmentSounds = writable({query:'',records:[]});
+export const requestAssignmentSounds = query => send({cmd:'getLibrary',type:'preset',consumer:'assignments',query,limit:80});
+export const finishPluginSwap = (partId,token,matches,dismiss=false) => send({cmd:'finishPluginSwap',partId,token,matches,dismiss});
+export const exportSectionMarkers = (itemId) => send({ cmd: 'exportSectionMarkers', itemId });
+export const makeSongRigFromSound = (itemId,partId,recordId) => send({cmd:'makeSongRigFromSound',itemId,partId,recordId});
+export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());
 
 export function normalizeLibraryLoad(payload = {}) {
@@ -156,6 +190,16 @@ export const hostAudition = writable({ recordId: '', stage: '', detail: '',
 /** The last parameter comparison of two saves. null until something asks for one. */
 export const hostVersionDiff = writable(null);
 /** The closest measured sounds to whatever last asked. */
+export const recordingPreviewError = writable({requestId:'',error:''});
+export const touchedPageCandidates = writable(null);
+export const getTouchedPageCandidates = () => { touchedPageCandidates.set(null); send({cmd:'getTouchedPageCandidates'}); };
+export const createTouchedPage = (name,rows) => send({cmd:'createTouchedPage',name,rows});
+const mockPageTouches = new Map();
+let mockTouchSequence = 0;
+export const recordingMatches = writable({requestId:'', matches:[], error:''});
+export const playRecordingPreview = fields => send({cmd:'playRecordingPreview',...fields});
+export const stopRecordingPreview = requestId => send({cmd:'stopRecordingPreview',requestId});
+export const matchRecording = fields => send({cmd:'matchRecording',...fields});
 export const hostSimilar = writable({ recordId: '', measured: false, matches: [] });
 
 /** What you own and have never played, nearest first to what you actually reach for. `enough`
@@ -308,6 +352,7 @@ export const hostSupportBundle = writable(emptySupportBundle());
 export const hostLicenceReceipt = writable('');
 /** The latest MIDI message seen on any enabled input, with a monotonically increasing `seq`
  *  so the view can flash on every arrival even when two identical notes repeat. */
+export const hostLayerNote = writable(null);
 export const hostMidiActivity = writable({ device: '', text: '', cc: -1, note: -1, channel: 0, value: 0, touch: [], seq: 0 });
 // The CTRL49 hardware surface as the broker reports it: searching (no device), connecting,
 // connected, heldElsewhere (another instance owns it), failed. Fail-safe like every other
@@ -330,7 +375,7 @@ export function emptySurfaceScreen() {
 
 // A stage page is one call with one payload instead of a knob page's set_labels + set_values.
 // Only these two: the name is a function the page runs, so nothing else is let through.
-export const SURFACE_STAGE_CALLS = { presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
+export const SURFACE_STAGE_CALLS = { groove:"set_build_kit",beatbox:"set_build_kit",steps:"set_build_kit",duck:"set_build_kit",samples:"set_build_kit",keys:"set_build_kit",energy:"set_build_kit",line:"set_build_kit",drums:"set_build_kit",kit:"set_build_kit",pattern:"set_build_kit", chain:"set_chain", module:"set_module", feedback:'set_feedback', channel:'set_channel', lineCheck:'set_linecheck', practice:'set_practice', graphicEq: 'set_graphic_eq', eq: 'set_eq', help: 'set_help', presets: 'set_presets', rack: 'set_rack', layers: 'set_layers', soundcheck: 'set_check', discover: 'set_discover', cue: 'set_cue',
                                      changes: 'set_changes', meters: 'set_meters', live: 'set_live' };
 
 export function normalizeSurfaceScreen(payload) {
@@ -344,7 +389,9 @@ export function normalizeSurfaceScreen(payload) {
     payload: bytes(payload?.payload),
     pageIndex: Math.max(0, Math.min(count - 1, Math.trunc(Number(payload?.pageIndex ?? 0) || 0))),
     pageCount: count,
-    pageKind: ['presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
+    chooserGroup: Number(payload?.chooserGroup ?? -1),
+    activeGroup: payload?.activeGroup,
+    pageKind: ['groove','beatbox','steps','duck','samples','keys','energy','line','drums','kit','pattern','chain','lineCheck','practice','chooser','help','eq','presets', 'rack', 'control', 'performance', 'browse', 'layers', 'soundcheck', 'discover', 'cue', 'changes', 'meters', 'live']
       .includes(payload?.pageKind)
       ? payload.pageKind : 'control',
     pageId: String(payload?.pageId ?? ''),
@@ -360,7 +407,10 @@ export const hostSurfaceScreen = writable(emptySurfaceScreen());
     1-8 pads). The broker cannot tell these from the real keyboard, which is the point. */
 /** Shows a control page: the keyboard (or its screen card) moves there, the drawing follows,
     and knobs learned on several pages drive this one. */
-export const showSurfaceStagePage = (kind) => send({ cmd: 'showSurfaceStagePage', kind });
+export const renameShortcutBank = (bankIndex,partId,name) => send({cmd:"setControllerNavigation",bankIndex,partId,name});
+export const setControllerNavigation = rows => send({cmd: 'setControllerNavigation', rows});
+export const setMasterEq = fields => send({ cmd: 'setMasterEq', ...fields });
+export const showSurfaceStagePage = (kind, target = {}) => send({ ...target, cmd: 'showSurfaceStagePage', kind });
 export const showControlPage = (pageId) => send({ cmd: 'showControlPage', pageId });
 
 /** Ties a page to the preset `partId` has loaded now, so loading that preset shows it; with no
@@ -382,8 +432,8 @@ const mockSurfaceCursor = writable({ page: 0, active: 0, turned: {}, song: -1, p
 let mockSurfaceShift = false;
 
 /** The stage pages the mock's surface has, in the broker's order: after the performance page. */
-function mockStagePages(state) {
-  return ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'].filter((kind) => state?.surfacePages?.[kind] === true);
+function mockStagePages(state, directKind) {
+  return ['cue', 'live', 'layers', 'meters', 'soundcheck', 'discover', 'changes'].filter((kind) => state?.surfacePages?.[kind] === true || kind === directKind).concat(directKind === 'help' ? ['eq','help'] : ['eq']);
 }
 
 const clampStage = (value, low, high) => Math.max(low, Math.min(high, Math.trunc(Number(value) || 0)));
@@ -399,9 +449,11 @@ function mockSoundcheckSongs(state) {
   const db = (linear) => (linear > 1e-6 ? 20 * Math.log10(linear) : -120);
   return (state?.performance?.setlist?.items ?? []).map((item, i) => {
     const entry = entries.find((row) => row.itemId === item.itemId);
+    const issues = entry?.issues ?? [];
+    const problems = entry?.error ? [entry.error, ...issues] : issues;
     return {
       name: item.name || `Song ${i + 1}`, checked: (entry?.checkedAt ?? 0) > 0,
-      problems: entry?.issues?.length ?? 0, issues: entry?.issues ?? [], basis: entry?.basis ?? '',
+      problems: problems.length, issues: problems, basis: entry?.basis ?? '',
       measured: entry?.measured === true, rmsDb: db(entry?.rms ?? 0), peakDb: db(entry?.peak ?? 0),
       seconds: entry?.seconds ?? 0, loadSeconds: entry?.loadSeconds ?? -1,
       loadTimedOut: entry?.loadTimedOut === true, preloaded: entry?.loadPreloaded === true,
@@ -484,7 +536,64 @@ function mockLiveLane(arp) {
     tie: at(rows[4], i, 0) !== 0 }));
 }
 
+function mockDeskBanks(state,mixId = '') {
+  const rack = state.rack ?? {};
+  const parts = (rack.parts ?? []).map((p,i) => ({
+    id:p.partId, name:p.liveInput ? p.inputConnection || `Input ${p.audioReturnChannel+1}`
+      : p.presetName || p.pluginName || `Part ${i+1}`,
+    liveInput:p.liveInput, kind:0, volume:p.volume, pan:p.pan, muted:p.mute, solo:p.solo, enabled:p.enabled
+  }));
+  const buses = (rack.buses ?? []).map(b => ({id:b.busId,name:b.name,volume:b.level,kind:1,muted:b.mute,solo:b.solo}));
+  const returns = (rack.returns ?? []).map(r => ({id:r.returnId,name:r.name,volume:r.level,kind:2,muted:r.mute,solo:r.solo,monitor:r.outputPair>0}));
+  const groups = [
+    ['Inputs',parts.filter(p=>p.liveInput)], ['Parts',parts.filter(p=>!p.liveInput)],
+    ['Buses and returns',[...buses,...returns.filter(r=>!r.monitor)]], ['Monitor mixes',returns.filter(r=>r.monitor)]
+  ];
+  if (mixId) {
+    const mixes=returns.filter(r=>r.monitor);
+    const at=mixes.findIndex(r=>r.id===mixId);
+    if (at<0) return [];
+    const ordered=[...groups[0][1],...groups[1][1]];
+    const metadata={bank:mixes[at].name,mixId,mixSlot:at%6,
+      mixNames:mixes.slice(at-at%6,at-at%6+6).map(r=>r.name),masterVolume:mixes[at].volume};
+    const result=[];
+    for(let first=0;first<Math.max(1,ordered.length);first+=8) {
+      result.push({...metadata,bankFirst:first,bankTotal:ordered.length,parts:ordered.slice(first,first+8).map(row=>{
+        const send=rack.parts.find(p=>p.partId===row.id).sends.find(s=>s.returnId===mixId);
+        return {...row,volume:send?.level ?? 0,pan:send?.pan ?? 0};
+      })});
+    }
+    return result;
+  }
+  const banks = [];
+  for (const [bank,rows] of groups) for (let first=0; first<rows.length; first+=8) {
+    banks.push({bank,bankTotal:rows.length,bankFirst:first,parts:rows.slice(first,first+8).map(row=>({
+      ...row,listen:state.product?.daw?.listenStrips?.includes(row.id)
+    }))});
+  }
+  return banks.length ? banks : [{bank:'Parts',bankTotal:0,bankFirst:0,parts:[]}];
+}
+
+function mockDeskBank(state,cursor) {
+  const mixBanks = cursor.deskMix ? mockDeskBanks(state,cursor.deskMix) : [];
+  if (mixBanks.length) return mixBanks[Math.min(cursor.mixBank ?? 0,mixBanks.length-1)];
+  const banks = mockDeskBanks(state);
+  return banks[Math.min(cursor.deskBank ?? 0,banks.length-1)];
+}
+
 function mockStageScreen(kind, state, cursor, library) {
+  if (kind === 'eq' || kind === 'help') {
+    const eq = state.rack.masterEq;
+    if (kind === 'eq' && eq?.mode === 'graphic')
+      return {call:SURFACE_STAGE_CALLS.graphicEq,payload:[cursor.graphicBand??0,+eq.enabled,1,eq.graphicPreset+1,(cursor.graphicMenu??-1)+1,...Array.from({length:8},(_,i)=>Math.round(2*(eq.graphicGain[eq.eqBank*8+i]??0)+24)),eq.bandCount,eq.eqBank,...eq.graphicGain.map(v=>Math.round(2*v+24))]};
+    const band = cursor.eqBand ?? 0;
+    const b = eq?.bands[band] ?? { frequency: 100, gain: 0, q: 0.707 };
+    const labels = kind === 'help' ? ['Cursors select encoders', 'Shift+Control: add ADSR', 'Shift+Setup: return  Main: rack'] : [
+      'Band|' + ['Low shelf', 'Bell 1', 'Bell 2', 'High shelf'][band], 'Frequency|' + Math.round(b.frequency) + ' Hz',
+      'Gain|' + b.gain.toFixed(1) + ' dB', 'Width Q|' + b.q.toFixed(2),
+      'Output|' + (eq?.output ?? 0).toFixed(1) + ' dB', 'EQ|' + (eq?.enabled ? 'On' : 'Bypassed')];
+    return { call: SURFACE_STAGE_CALLS[kind], payload: rackLabelPayload(kind === 'eq' ? 'MASTER EQ' : 'HELP', labels.map(label => ({label, assigned:true, resolved:true}))) };
+  }
   if (kind === 'cue') return mockCueScreen(state, cursor);
   if (kind === 'live') {
     const parts = state?.rack?.parts ?? [];
@@ -493,6 +602,7 @@ function mockStageScreen(kind, state, cursor, library) {
     const steps = mockLiveLane(arp).slice(0, 16);
     const name = (p, i) => p.presetName || p.pluginName || `Part ${i + 1}`;
     return { call: SURFACE_STAGE_CALLS.live, payload: livePayload({
+      melody: arp.mode === 'pattern' ? arp.degreePattern : [], semitoneRows: arp.patternSemitones,
       part: index >= 0 ? name(parts[index], index) : '', arpOn: arp.enabled === true,
       mode: Math.max(0, ARP_MODE_NAMES.indexOf(arp.mode)), stepsPerBeat: arp.stepsPerBeat ?? 4,
       gate: Math.round((arp.gate ?? 0.5) * 100), steps, cursor: cursor.step ?? 0,
@@ -505,12 +615,18 @@ function mockStageScreen(kind, state, cursor, library) {
   }
   if (kind === 'meters') {
     // The faders are the mock rack's; the demo plays no audio, so every level is silence.
-    const parts = state?.rack?.parts ?? [];
+    const daw=state.product?.daw;
+    if (cursor.finder && daw?.feedbackTarget===cursor.finder) {
+      const name=state.rack.returns.find(r=>r.returnId===cursor.finder)?.name ?? 'Main';
+      const label=Array.from(name.slice(0,32),c=>c.charCodeAt(0)<128?c.charCodeAt(0):63);
+      return {call:'set_feedback',payload:[daw.feedbackHz&255,daw.feedbackHz>>8,daw.feedbackNotchHz&255,daw.feedbackNotchHz>>8,label.length,...label]};
+    }
+    const channel = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
+    if (channel) return {call:'set_channel', payload:channelPayload(channel,cursor.channelEncoder ?? 0,
+      state.product?.daw?.listenStrips?.includes(channel.partId))};
     return { call: SURFACE_STAGE_CALLS.meters, payload: metersPayload({
-      parts: parts.map((p, i) => ({ name: p.presetName || p.pluginName || `Part ${i + 1}`, volume: p.volume ?? 1,
-                                    muted: p.mute === true, enabled: p.enabled !== false })),
-      first: cursor.first ?? 0, touched: cursor.touched ?? -1,
       masterVolume: state?.product?.daw?.masterLevel ?? 1,
+      ...mockDeskBank(state,cursor), touched:cursor.touched ?? -1, padMode:0,
     }) };
   }
   if (kind === 'changes') {
@@ -566,18 +682,18 @@ function mockStageScreen(kind, state, cursor, library) {
 
 export function mockSurfaceScreen(state, cursor, library) {
   const pages = Array.isArray(state?.rack?.pages) ? state.rack.pages : [];
-  const stage = mockStagePages(state);
+  const stage = mockStagePages(state, cursor.directKind);
   const pageCount = pages.length + 1 + stage.length;
   const pageIndex = Math.max(0, Math.min(pageCount - 1, cursor.page));
   if (pageIndex < pages.length) {
     const page = pages[pageIndex];
     const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
-      label: slot.displayName,
+      label: slot.shortLabel || slot.displayName,
       position: Math.round((cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0) * 127),
       assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
     }));
     return { labels: rackLabelPayload(page.name, slots),
-             values: rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length }),
+             values: rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length, envelopeLayout: page.envelopeLayout }),
              call: '', payload: [], pageIndex, pageCount, pageKind: 'control', pageId: page.pageId,
              onKeyboard: false, received: true };
   }
@@ -612,7 +728,7 @@ function mockLiveEdit(state, cursor, turns, pad, endAtStep = 0) {
     const step = steps[cursor.step ?? 0];
     if (step) {
       step.velocity = clampStage(step.velocity + 4 * (turns[1] ?? 0), 0, 127);
-      step.octave = clampStage(step.octave + (turns[2] ?? 0), -2, 2);
+      step.octave = clampStage(step.octave + (turns[2] ?? 0), -10, 10);
       step.ratchet = clampStage(step.ratchet + (turns[3] ?? 0), 1, 4);
       step.chance = clampStage(step.chance + 5 * (turns[4] ?? 0), 0, 100);
     }
@@ -631,25 +747,67 @@ function mockLiveEdit(state, cursor, turns, pad, endAtStep = 0) {
 }
 
 function mockStageTurn(kind, state, cursor, encoder, delta) {
+  if (kind === 'eq') {
+    if (state.rack.masterEq.mode === 'graphic') {
+      if(encoder>=state.rack.masterEq.bandCount) return;
+      const band=state.rack.masterEq.eqBank*8+encoder;
+      mockSurfaceCursor.set({...cursor,graphicBand:encoder});
+      send({cmd:'setMasterEq',graphicBand:band,gainDb:Math.max(-12,Math.min(12,state.rack.masterEq.graphicGain[band]+delta*0.5))});
+      return;
+    }
+    const band = cursor.eqBand ?? 0;
+    if (encoder === 0) { mockSurfaceCursor.set({...cursor,eqBand:clampStage(band + delta,0,3)}); return; }
+    const eq = state.rack.masterEq;
+    if (encoder === 4) send({cmd:'setMasterEq', output: Math.max(-24, Math.min(12, eq.output + delta * 0.5))});
+    else if (encoder === 5) send({cmd:'setMasterEq', enabled: delta > 0});
+    else if (encoder >= 1 && encoder <= 3) {
+      const bands = eq.bands.map(b => ({...b}));
+      if (encoder === 1) bands[band].frequency = Math.max(20, Math.min(20000, bands[band].frequency * 2 ** (delta / 24)));
+      if (encoder === 2) bands[band].gain = Math.max(-18, Math.min(18, bands[band].gain + delta * 0.5));
+      if (encoder === 3) bands[band].q = Math.max(0.2, Math.min(10, bands[band].q + delta * 0.05));
+      send({cmd:'setMasterEq',bands});
+    }
+    return;
+  }
   if (kind === 'live') {
     // E1 the step, E2-E5 its velocity, octave, ratchets and chance, E6-E8 gate, rate, mode.
-    if (encoder === 0) { mockSurfaceCursor.set({ ...cursor, active: 0, step: clampStage((cursor.step ?? 0) + delta, 0, 15) }); return; }
+    if (encoder === 0) { mockSurfaceCursor.set({ ...cursor, active: 0, octaveRest: 0, step: clampStage((cursor.step ?? 0) + delta, 0, 15) }); return; }
     const turns = [0, 0, 0, 0, 0, 0, 0, 0];
-    turns[encoder] = delta;
+    if (encoder === 2) {
+      const partId = state?.rack?.parts?.[mockLivePart(state)]?.partId;
+      let rest = cursor.octavePart === partId ? cursor.octaveRest ?? 0 : 0;
+      if (rest * delta < 0) rest = 0;
+      rest += delta;
+      turns[encoder] = Math.trunc(rest / 4);
+      mockSurfaceCursor.set({ ...cursor, octavePart: partId, octaveRest: rest % 4 });
+      if (!turns[encoder]) return;
+    } else turns[encoder] = delta;
     mockLiveEdit(state, cursor, turns, -1);
     return;
   }
   if (kind === 'meters') {
-    // E1-E5 the faders of the parts on the strips, E6 the master, E7 which parts are on the strips.
-    const parts = state?.rack?.parts ?? [];
-    const first = metersFirstPart(parts.length, cursor.first ?? 0);
-    if (encoder === 6) { mockSurfaceCursor.set({ ...cursor, active: 0, first: metersFirstPart(parts.length, first + delta) }); return; }
-    if (encoder > 5) return;
-    mockSurfaceCursor.set({ ...cursor, active: 0, first, touched: encoder });
-    if (encoder === 5) send({ cmd: 'setMasterLevel', level: metersNudgeVolume(state?.product?.daw?.masterLevel ?? 1, delta) });
-    else if (parts[first + encoder])
-      send({ cmd: 'setPartMixer', partId: parts[first + encoder].partId,
-             volume: metersNudgeVolume(parts[first + encoder].volume ?? 1, delta) });
+    const input = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
+    if (input) {
+      const s=input.channelStrip;
+      const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+      let fields;
+      if (encoder===0) fields={trimDb:clamp(input.inputTrimDb+delta*.5,-24,24)};
+      else if (encoder===1) fields={gateDb:clamp(s.gateDb+delta,-90,0)};
+      else if (encoder===6) fields={thresholdDb:clamp(s.thresholdDb+delta,-60,0)};
+      else if (encoder===7) fields={ratio:clamp(s.ratio+delta*.1,1,20)};
+      else fields={bands:s.bands.map((b,i)=>i!==encoder-2?b:mockSurfaceShift
+        ? {...b,hz:clamp(b.hz*2**(delta/24),20,20000)} : {...b,gain:clamp(b.gain+delta*.5,-18,18)})};
+      mockSurfaceCursor.set({...cursor,channelEncoder:encoder});
+      setInputChannelStrip(input.partId,fields);
+      return;
+    }
+    const part = mockDeskBank(state,cursor).parts[encoder];
+    if (part?.kind === 0) {
+      mockSurfaceCursor.set({ ...cursor, touched:encoder });
+      const pan=Math.min(1,Math.max(-1,(part.pan ?? 0) + delta*.02));
+      if (cursor.deskMix) setMonitorPan(part.id,cursor.deskMix,pan);
+      else setPartMixer(part.id,{pan});
+    }
     return;
   }
   if (kind === 'cue') {
@@ -706,15 +864,79 @@ function mockSurfaceInput(data) {
   if ((status & 0xf0) !== 0xb0) return;
   const state = get(hostState);
   const controlPages = state?.rack?.pages?.length ?? 0;
-  const stage = mockStagePages(state);
+  const stage = mockStagePages(state, get(mockSurfaceCursor).directKind);
   const pageCount = controlPages + 1 + stage.length;
   const cursor = get(mockSurfaceCursor);
+  if (stage[cursor.page-controlPages-1] === 'meters') {
+    const active=cursor.finder && state.product.daw.feedbackTarget===cursor.finder;
+    if (mockSurfaceShift && cc===33 && value===127 && !cursor.deskChannel) {
+      if (active) stopFeedbackFinder(cursor.finder);
+      else startFeedbackFinder(cursor.deskMix || '@master');
+      mockSurfaceCursor.set({...cursor,finder:active?'':cursor.deskMix || '@master'});
+      return;
+    }
+    if (active && cc>=1 && cc<=8) {
+      if (value && cc===1) applyFeedbackNotch(cursor.finder,state.product.daw.feedbackHz);
+      if (value && cc===2) clearFeedbackNotch(cursor.finder);
+      if (value && cc===8) stopFeedbackFinder(cursor.finder);
+      return;
+    }
+  }
+  if (stage[cursor.page-controlPages-1] === 'meters' && !mockSurfaceShift) {
+    const mixes = state.rack.returns.filter(r=>r.outputPair>0);
+    const mixAt=mixes.findIndex(r=>r.returnId===cursor.deskMix);
+    if (mixAt>=0 && cc===34) {
+      const delta=value<64?value:value-128;
+      const id=mixes[Math.max(0,Math.min(mixes.length-1,mixAt+delta))].returnId;
+      mockSurfaceCursor.set({...cursor,deskMix:id,mixBank:0});
+      return;
+    }
+    if (value === 127 && (cc === 29 || cc === 31)) {
+      const key=mixAt>=0?'mixBank':'deskBank';
+      const bank = Math.min(mockDeskBanks(state,cursor.deskMix).length-1,Math.max(0,(cursor[key] ?? 0)+(cc===29?-1:1)));
+      mockSurfaceCursor.set({...cursor,[key]:bank,touched:-1,deskChannel:''});
+      return;
+    }
+    if (mixAt < 0 && !cursor.deskChannel && !cursor.finder && (cc===34 || (cc===33 && value===127))) {
+      const rows=mockDeskBank(state,cursor).parts;
+      if (!rows.length) return;
+      const delta=cc===34 ? (value<64 ? value : value-128) : 0;
+      const touched=Math.max(0,Math.min(rows.length-1,Math.max(0,cursor.touched ?? 0)+delta));
+      const row=rows[touched];
+      if (cc===34) mockSurfaceCursor.set({...cursor,touched});
+      else if (row.monitor) mockSurfaceCursor.set({...cursor,deskMix:row.id,mixBank:0,touched:-1});
+      else if (row.kind===0) {
+        focusRackPart(row.id,{followEditor:false});
+        mockSurfaceCursor.set({...cursor,touched,deskChannel:row.liveInput ? row.id : '',channelEncoder:0});
+      }
+      return;
+    }
+    if (value > 0 && cc>=1 && cc<=8) {
+      if (mixAt>=0) {
+        if (cc===8) mockSurfaceCursor.set({...cursor,deskMix:''});
+        else if (cc<=6 && mixes[mixAt-mixAt%6+cc-1]) mockSurfaceCursor.set({...cursor,deskMix:mixes[mixAt-mixAt%6+cc-1].returnId,mixBank:0});
+        return;
+      }
+      const input = state.rack.parts.find(p=>p.partId===cursor.deskChannel && p.liveInput);
+      if (input) {
+        const field=['highPass','gate','equalizer','compressor'][cc-1];
+        if (field) setInputChannelStrip(input.partId,{[field]:!input.channelStrip[field]});
+        if (cc===5) listenStrip(input.partId);
+        if (cc===8) mockSurfaceCursor.set({...cursor,deskChannel:''});
+        return;
+      }
+      return;
+    }
+  }
   if (cc === 1 && value > 0 && stage[cursor.page - controlPages - 1] === 'cue' && (cursor.picked ?? -1) >= 0) {
     // Pad 1 goes to the song E1 picked, as setlistGo does on the keyboard.
     mockSurfaceCursor.set({ ...cursor, picked: -1 });
     send({ cmd: 'setlistGo', index: cursor.picked });
   } else if (cc === 58) {
     mockSurfaceShift = value === 127;
+  } else if (cc === 65 && value === 127 && mockSurfaceShift) {
+    if(cursor.directKind==='help') mockSurfaceCursor.set({...cursor,page:cursor.helpReturnPage,directKind:cursor.helpReturnKind});
+    else mockSurfaceCursor.set({...cursor,page:controlPages+mockStagePages(state,'help').length,directKind:'help',helpReturnPage:cursor.page,helpReturnKind:cursor.directKind});
   } else if (cc >= 1 && cc <= 8 && value > 0 && stage[cursor.page - controlPages - 1] === 'live') {
     // A pad turns a step of the cursor's half on or off; with Shift held it ends the lane there.
     const step = ((cursor.step ?? 0) < 8 ? 0 : 8) + cc;
@@ -725,8 +947,9 @@ function mockSurfaceInput(data) {
     const row = d.sounds[discoverFirstRow(d.sounds.length, d.selected) + cc - 1];
     if (row) send({ cmd: 'auditionRecord', recordId: row.recordId });
   } else if ((cc === 39 || cc === 40) && value === 127) {
+    if(cursor.directKind==='help') return;
     const page = (cursor.page + (cc === 40 ? 1 : pageCount - 1)) % pageCount;
-    mockSurfaceCursor.set({ ...cursor, page, active: 0 });
+    mockSurfaceCursor.set({ ...cursor, page, active: 0, deskChannel:'',deskMix:'' });
   } else if (cc >= 19 && cc <= 26 && value === 127) {
     mockSurfaceCursor.set({ ...cursor, active: cc - 19 });
   } else if (cc >= 11 && cc <= 18) {
@@ -752,7 +975,8 @@ function mockSurfaceInput(data) {
 // comes back onto a page that exists, as the broker's does (Ctrl49Reducer::setPageCount): later
 // Page presses then step from there rather than from a page that is no longer counted.
 hostState.subscribe((state) => {
-  const count = (state?.rack?.pages?.length ?? 0) + 1 + mockStagePages(state).length;
+  if (!state) return;
+  const count = (state?.rack?.pages?.length ?? 0) + 1 + mockStagePages(state,get(mockSurfaceCursor).directKind).length;
   const cursor = get(mockSurfaceCursor);
   if (cursor.page > count - 1) mockSurfaceCursor.set({ ...cursor, page: count - 1, active: 0 });
 });
@@ -2167,6 +2391,8 @@ export function applyControlSlotValues(state, payload) {
   const changes = new Map((Array.isArray(payload?.changes) ? payload.changes : [])
     .filter(change => Number.isFinite(change?.value)).map(change => [String(change.id), change]));
   if (!changes.size) return state;
+  for (const change of payload.changes)
+    if (Number.isInteger(change.index) && !changes.has('#'+change.index)) changes.set('#'+change.index,change);
   let changed = false;
   const pages = state.rack.pages.map(page => {
     let pageChanged = false;
@@ -2184,7 +2410,13 @@ export function applyControlSlotValues(state, payload) {
     });
     return pageChanged ? { ...page, slots } : page;
   });
-  return changed ? { ...state, rack: { ...state.rack, pages } } : state;
+  const parts = state.rack.parts?.map(part => {
+    if (part.partId !== payload.partId || !part.pinnedControls?.some(pin=>changes.has(pin.id))) return part;
+    changed = true;
+    return { ...part, pinnedControls: part.pinnedControls.map(pin => changes.has(pin.id)
+      ? { ...pin, value: changes.get(pin.id).value } : pin) };
+  });
+  return changed ? { ...state, rack: { ...state.rack, parts, pages } } : state;
 }
 
 /** How well `query` matches `text`, or -1 for no match at all.
@@ -2278,24 +2510,47 @@ export function applyBuildProgress(build, payload) {
 }
 
 export function emptyAudioDevices() {
-  return { outputs: [], current: '', midiInputs: [], midiOutputs: [], inputChannels: 0,
+  return { deviceTypes:[], inputs:[], sampleRates:[], bufferSizes:[], availableInputs:0, roundTripMs:-1, outputs: [], current: '', midiInputs: [], midiOutputs: [], inputChannels: 0,
            mackieSection: true, mackiePorts: [] };
 }
 
 export function normalizeAudioDevices(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
   return {
+    deviceTypes: Array.isArray(p.deviceTypes) ? p.deviceTypes.map(String) : [],
+    deviceType: String(p.deviceType ?? ''),
+    inputs: Array.isArray(p.inputs) ? p.inputs.map(String) : [],
+    inputName: String(p.inputName ?? ''),
+    sampleRates: Array.isArray(p.sampleRates) ? p.sampleRates.map(Number) : [],
+    sampleRate: Number(p.sampleRate ?? 0),
+    probeActive: p.probeActive === true,
+    probeStatus: String(p.probeStatus ?? ''),
+    roundTripMs: Number(p.roundTripMs ?? -1),
+    bufferSizes: Array.isArray(p.bufferSizes) ? p.bufferSizes.map(Number) : [],
+    bufferSize: Number(p.bufferSize ?? 0),
     outputs: (Array.isArray(p.outputs) ? p.outputs : []).map(String),
     current: String(p.current ?? ''),
     midiInputs: (Array.isArray(p.midiInputs) ? p.midiInputs : []).map((m) => ({
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
       enabled: m?.enabled === true,
+      ...(m?.disabledAt ? {disabledAt:String(m.disabledAt)} : {}),
     })),
     midiOutputs: (Array.isArray(p.midiOutputs) ? p.midiOutputs : []).map((m) => ({
       id: String(m?.id ?? ''),
       name: String(m?.name ?? ''),
     })),
+    oscOutputs: p.oscOutputs && typeof p.oscOutputs === 'object' ? p.oscOutputs : {},
+    clockOutput: String(p.clockOutput ?? ''),
+    clockOutputReady: p.clockOutputReady === true,
+    talkbackInput: Number(p.talkbackInput ?? -1),
+    listenDevices: Array.isArray(p.listenDevices) ? p.listenDevices : [],
+    listenDevice: String(p.listenDevice ?? ''),
+    listenReady: p.listenReady === true,
+    listenPair: Number(p.listenPair ?? -1),
+    clickPair: Number(p.clickPair ?? -1),
+    availableOutputPairs: Number(p.availableOutputPairs ?? 0),
+    availableInputs: Number(p.availableInputs ?? p.inputChannels ?? 0),
     inputChannels: Number(p.inputChannels ?? 0),
     // Whether HoSTage reads Mackie Control / HUI ports as controls (the default), and which
     // connected inputs are such ports — so the setting can name what it is about.
@@ -2306,6 +2561,8 @@ export function normalizeAudioDevices(payload) {
 
 export function mockAudioDevices() {
   return normalizeAudioDevices({
+    deviceTypes: ['ALSA'], deviceType: 'ALSA',
+    sampleRates: [44100, 48000], sampleRate: 48000, bufferSizes: [64,128,256,512], bufferSize: 256,
     outputs: ['Speakers (Mock Audio Device)', 'Headphones (Mock Audio Device)'],
     current: 'Speakers (Mock Audio Device)',
     midiInputs: [
@@ -2324,48 +2581,7 @@ export function mockAudioDevices() {
 }
 
 export function emptyHostState() {
-  return {
-    instruments: [],
-    effectClasses: [],
-    modules: [],
-    scanPaths: [],
-    scanning: false,
-    stageLocked: false,
-    // Which program this is (docs/design/hostage-creator-editor-player.md): `player` when
-    // acting as one — installed as one (`playerInstalled`) or the editor trying its show.
-    player: false,
-    playerInstalled: false,
-    shows: emptyShows(),
-    players: emptyPlayers(),
-    creator: emptyCreator(),
-    editHistory: { canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', blockedReason: '' },
-    editorOpenPartId: '',
-    editorOpenPartIds: [],
-    floatingEditorPartIds: [],
-    responseProfiles: [],
-    responseProfileForPorts: '',
-    modulePresets: [],
-    audio: { enabled: false, running: false, deviceName: '', sampleRate: 0, bufferSize: 0,
-             inputChannels: 0, cpu: 0, xruns: 0 },
-    rack: { performanceId: '', focusedPartId: '', parts: [], masterEffects: [], returns: [], buses: [],
-            macros: [], midiLfos: [], envelopes: [], msegs: [], randomModulators: [],
-            layerGroups: [],
-            modulationRoutes: [], pages: [], canvasPositions: [], masterLatencyMs: 0,
-            microtuning: normalizeMicrotuning(),
-            presetAudition: { enabled: false, phrase: 'chord', rootNote: 60,
-                              velocity: 100, noteLengthMs: 360, gapMs: 90, playing: false },
-            soundComparison: { active: false, partId: '', index: -1, count: 0,
-                               recordId: '', name: '', originalRecordId: '',
-                               originalName: 'Original sound', recordIds: [] } },
-    performance: emptyPerformance(),
-    soundcheck: normalizeSoundcheck(),
-    // The CTRL49's pages beyond the knobs: on the keyboard only once asked for, like the browser.
-    surfacePages: { skin: 0, soundcheck: false, layers: false, discover: false, cue: false, changes: false,
-                    meters: false, live: false },
-    product: emptyProduct(),
-    reliability: emptyReliability(),
-    licence: emptyLicence(),
-  };
+  return normalizeHostState({});
 }
 
 export function normalizeMicrotuning(value = {}) {
@@ -2617,19 +2833,7 @@ export function normalizeReliability(payload) {
  *  whether this platform is actually supported, who owns the hardware, and the crash evidence
  *  §18.9.8 asks for before anyone builds active isolation. */
 export function emptyProduct() {
-  return {
-    daw: {
-      hostSync: false, followingHost: false, offlineRender: false,
-      latencySamples: 0, tailSeconds: 0, outputPairs: 1, masterLevel: 1,
-      exposedMacros: [],
-    },
-    restore: { degraded: false, missingInstruments: [], missingEffects: [], notes: [] },
-    platform: { name: '', supported: true, rows: [] },
-    hardware: { owner: 'nobody', owned: false },
-    activeHostingIncidents: [],
-    surfaceProfiles: [],
-    data: { folder: '', legacy: 'none', legacyFolder: '', legacyFailed: [] },
-  };
+  return normalizeProduct({});
 }
 
 /** The shows this program knows (HostShow.h): which one is open, whether the rig has moved on
@@ -2644,6 +2848,10 @@ export function normalizeShows(payload) {
     : null;
   return {
     current,
+    gigs: Array.isArray(p.gigs) ? p.gigs : [],
+    comparedGig: String(p.comparedGig ?? ''),
+    gigChanges: Array.isArray(p.gigChanges) ? p.gigChanges.map(String) : [],
+    ...(p.saveError ? { saveError: String(p.saveError) } : {}),
     changed: current !== null && p.changed === true,
     changes: p.changes === 'save' ? 'save' : 'keep',
     list: (Array.isArray(p.list) ? p.list : []).map((row) => ({
@@ -2753,6 +2961,13 @@ export function normalizeProduct(payload) {
       offlineRender: daw.offlineRender === true,
       latencySamples: Number(daw.latencySamples ?? 0),
       tailSeconds: Number(daw.tailSeconds ?? 0),
+      feedbackTarget: String(daw.feedbackTarget ?? ''),
+      feedbackHz: Number(daw.feedbackHz ?? 0),
+      feedbackNotchHz: Number(daw.feedbackNotchHz ?? 0),
+      talkbackMix: String(daw.talkbackMix ?? ''),
+      listenStrips: Array.isArray(daw.listenStrips) ? daw.listenStrips : daw.listenStrip ? [daw.listenStrip] : [],
+      outputRoutes: Array.isArray(daw.outputRoutes) ? daw.outputRoutes : [],
+      outputLevels: Array.from({length:8},(_,i)=>Number(daw.outputLevels?.[i] ?? 1)),
       outputPairs: Number(daw.outputPairs ?? 1),
       masterLevel: Number(daw.masterLevel ?? 1),
       exposedMacros: (Array.isArray(daw.exposedMacros) ? daw.exposedMacros : []).map((m) => ({
@@ -2847,53 +3062,7 @@ export const discoverOnSurface = (on) =>
   send(on === undefined ? { cmd: 'discoverOnSurface' } : { cmd: 'discoverOnSurface', on });
 
 export function emptyPerformance() {
-  return {
-    transport: {
-      playing: false, tempo: 120, numerator: 4, denominator: 4, positionPpq: 0,
-      bar: 1, beat: 1, beatFraction: 0, externalClock: false, clockLost: false,
-      defaultQuantize: 'bar',
-    },
-    grooves: [],
-    gestureShapes: [],
-    patterns: [],
-    clips: [],
-    scenes: [],
-    snapshotMorph: {
-      active: false, sceneId: '', name: '', durationBeats: 0, progress: 0, targetCount: 0,
-    },
-    setlist: { items: [], currentIndex: -1, preloadAhead: 1, loadingIndex: -1, preloads: [],
-               startedAtMs: 0, songStartedAtMs: 0 },
-    currentSceneId: '',
-    queuedSceneId: '',
-    arrangement: {
-      items: [], songId: '', loop: false, playing: false, currentIndex: -1, queuedIndex: -1,
-      ending: false, progress: 0, bar: 0,
-    },
-    capture: {
-      armed: false, clipId: '', laneId: '',
-      historySeconds: 0, historyEvents: 0, historyHasNotes: false,
-      historyCapacitySeconds: 120,
-      lastPatternId: '', lastClipId: '', lastNoteCount: 0, lastStepCount: 0,
-      lastSeconds: 0, lastTrimmed: false,
-    },
-    looper: {
-      recording: false, overdubbing: false, targetClipId: '',
-      elapsedSeconds: 0, maxLengthBeats: 128,
-    },
-    gestures: {
-      recording: false, mode: 'new', targetClipId: '', pointCount: 0, targetCount: 0,
-      elapsedSeconds: 0, truncated: false, maxPoints: 8192, lastClipId: '',
-    },
-    performanceTakes: [],
-    performanceRecorder: {
-      recording: false, name: '', elapsedSeconds: 0, midiEventCount: 0,
-      actionCount: 0, truncated: false,
-    },
-    performanceReplay: {
-      state: 'idle', takeId: '', name: '', progress: 0, degraded: false,
-    },
-    scales: [],
-  };
+  return normalizePerformance({});
 }
 
 const normalizeStep = (s) => ({
@@ -2905,6 +3074,7 @@ const normalizeStep = (s) => ({
   microtiming: Number(s?.microtiming ?? 0),
   probability: Number(s?.probability ?? 100),
   ratchets: Number(s?.ratchets ?? 1),
+  accent:!!s?.accent,slide:!!s?.slide,
   tie: s?.tie === true,
   every: Number(s?.every ?? 1),
   offset: Number(s?.offset ?? 0),
@@ -3305,16 +3475,23 @@ const normalizeArp = (a) => ({
   stepsPerBeat: Number(a?.stepsPerBeat ?? 4),
   gate: Number(a?.gate ?? 0.5),
   swing: Number(a?.swing ?? 0),
+  repeat: Number(a?.repeat ?? 1),
+  transpose: Number(a?.transpose ?? 0),
+  inversion: Number(a?.inversion ?? 0),
+  randomPercent: Number(a?.randomPercent ?? 0),
   octaves: Number(a?.octaves ?? 1),
   latch: a?.latch === true,
   constrainToScale: a?.constrainToScale === true,
   velocityPattern: (Array.isArray(a?.velocityPattern) ? a.velocityPattern : []).map(Number),
   degreePattern: (Array.isArray(a?.degreePattern) ? a.degreePattern : []).map(Number),
   patternSemitones: a?.patternSemitones === true,
+  rootNote: Number(a?.rootNote??60), noteFollow:a?.noteFollow||'key', octaveOrder:a?.octaveOrder||'up',
+  accent:Number(a?.accent??20),resetBars:Number(a?.resetBars??0),
+  notePattern:(a?.notePattern||[]).map(Number),kindPattern:(a?.kindPattern||[]).map(Number),
   // The step lane's other rows (ArpSettings): empty means the plain behaviour on every step.
   ratchetPattern: laneRow(a?.ratchetPattern, 1, 4, 1),
   tiePattern: laneRow(a?.tiePattern, 0, 1, 0),
-  octavePattern: laneRow(a?.octavePattern, -2, 2, 0),
+  octavePattern: laneRow(a?.octavePattern, -10, 10, 0),
   chancePattern: laneRow(a?.chancePattern, 0, 100, 100),
   feel: ['triplet', 'dotted'].includes(a?.feel) ? a.feel : 'straight',
 });
@@ -3325,19 +3502,19 @@ function laneRow(values, low, high, fallback) {
 
 // One MIDI insert. A slot carries both settings blocks and shows the one its type needs —
 // the same shape the native side keeps, so the UI never has to guess which half is live.
-export const midiSlotTypes = ['arp', 'key', 'chord', 'velocity', 'fx',
-                              'echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
+export const midiSlotTypes = ['arp', 'sequencer', 'key', 'chord', 'velocity', 'fx',
+                              'drumMap', 'echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
                               'articulation'];
 
 /** Old names still say what they mean: Transpose and Scale are the Key module now. */
 export const canonicalSlotType = (type) => (type === 'transpose' || type === 'scale' ? 'key' : type);
 
 export const midiSlotLabels = {
-  arp: 'Arpeggiator', key: 'Key', chord: 'Chords',
+  arp: 'Arpeggiator', sequencer: 'Step sequencer', key: 'Key', chord: 'Chords',
   velocity: 'Velocity / Expression', fx: 'Note shaping',
   echo: 'Echo', strum: 'Strum', humanize: 'Humanize', chance: 'Chance',
   length: 'Note length', latch: 'Latch', mpe: 'MPE Transformer',
-  articulation: 'Articulation Manager',
+  drumMap: 'Drum map', articulation: 'Articulation Manager',
 };
 
 export function normalizeMidiSlot(slot) {
@@ -3348,7 +3525,7 @@ export function normalizeMidiSlot(slot) {
     bypassed: slot?.bypassed === true,
     // How much of its effect the module applies (MidiSlot::amount); 1 = as set.
     amount: clampNumber(slot?.amount, 0, 1, 1),
-    arp: normalizeArp(slot?.arp),
+    arp: normalizeArp(type === 'sequencer' ? { notePattern: [60, 62, 64, 67], ...slot?.arp, mode: 'pattern' } : slot?.arp),
     fx: normalizeMidiFx(slot?.fx),
     mod: normalizeNoteModule(slot?.mod),
   };
@@ -3614,6 +3791,7 @@ const normalizeMidiFx = (f) => {
     ? String(f.expressionCurve) : 'linear';
   const expressionSources = ['cc', 'channel pressure', 'poly aftertouch'];
   return {
+    ...(Array.isArray(f?.drumNotes)?{drumNotes:f.drumNotes.slice(0,128)}:{}),
     transpose: Number(f?.transpose ?? 0),
     transposeMode: f?.transposeMode === 'diatonic' ? 'diatonic' : 'chromatic',
     constrainToScale: f?.constrainToScale === true,
@@ -3761,6 +3939,9 @@ export function normalizeResponseProfile(profile) {
 }
 
 const normalizeSection = (i) => ({
+  commandSteps: Array.isArray(i?.commandSteps) ? i.commandSteps : [],
+  useEnergy:!!i?.useEnergy,startEnergy:Number(i?.startEnergy??0),endEnergy:Number(i?.endEnergy??0),riseBars:Number(i?.riseBars??0),
+  chart: String(i?.chart ?? ''), rehearsalNote:String(i?.rehearsalNote ?? ''),
   itemId: String(i?.itemId ?? ''),
   name: String(i?.name ?? ''),
   sceneId: String(i?.sceneId ?? ''),
@@ -3794,6 +3975,8 @@ export function normalizePerformance(payload) {
       bar: Number(t.bar ?? 1),
       beat: Number(t.beat ?? 1),
       beatFraction: Number(t.beatFraction ?? 0),
+      linkAvailable: t.linkAvailable === true,
+      linkPeers: Number(t.linkPeers ?? -1),
       externalClock: t.externalClock === true,
       clockLost: t.clockLost === true,
       defaultQuantize: String(t.defaultQuantize ?? 'bar'),
@@ -3804,6 +3987,7 @@ export function normalizePerformance(payload) {
     // key on one object is a bug waiting to be found by somebody else.
     gestureShapes: (Array.isArray(p.gestureShapes) ? p.gestureShapes : [])
       .map(normalizeGestureShape).filter((shape) => shape.gestureId && shape.points.length >= 2),
+    beatbox:p.beatbox??{},
     patterns: (Array.isArray(p.patterns) ? p.patterns : []).map((pattern) => ({
       patternId: String(pattern?.patternId ?? ''),
       name: String(pattern?.name ?? ''),
@@ -3814,6 +3998,11 @@ export function normalizePerformance(payload) {
       variationLabel: ['A', 'B', 'C', 'D'].includes(String(pattern?.variationLabel))
         ? String(pattern.variationLabel) : '',
       variationSourcePatternId: String(pattern?.variationSourcePatternId ?? ''),
+      energyLines:!!pattern?.energyLines,energyPreviews:pattern?.energyPreviews||[],
+      energyDonor:pattern?.energyDonor??"",
+      kitRate:Number(pattern?.kitRate??4),
+      energy: Number(pattern?.energy ?? 0), kitMode: pattern?.kitMode ?? 'play',
+      kitDrum: Number(pattern?.kitDrum ?? 0), fixedKitVelocity:!!pattern?.fixedKitVelocity,kitFull: !!pattern?.kitFull, kitVelocity: Number(pattern?.kitVelocity ?? 96),
       variationAmount: Math.max(0, Math.min(1, Number(pattern?.variationAmount ?? 0.55))),
       appliedGrooveId: String(pattern?.appliedGrooveId ?? ''),
       appliedGrooveAmount: Math.max(0, Math.min(1, Number(pattern?.appliedGrooveAmount ?? 0))),
@@ -3828,6 +4017,16 @@ export function normalizePerformance(payload) {
         resolved: lane?.resolved === true,
         channel: Number(lane?.channel ?? 1),
         ccNumber: Number(lane?.ccNumber ?? 74),
+        fxSharedPart:String(lane?.fxSharedPart??""),
+        fxRelative:!!lane?.fxRelative,fxReturn:!!lane?.fxReturn,fxRange:Number(lane?.fxRange??.3),
+        lineFollow:lane?.lineFollow??"off",bendRange:Number(lane?.bendRange??2),lineGlide:lane?.lineGlide??"synth",lineRoot:Number(lane?.lineRoot??60),lineAccent:Number(lane?.lineAccent??24),
+        drumLevel:Number(lane?.drumLevel??100),
+        duckAttackMs:Number(lane?.duckAttackMs??1),
+        duckHoldMs:Number(lane?.duckHoldMs??0),
+        lineLatch:!!lane?.lineLatch,lineDiatonic:!!lane?.lineDiatonic,lineSource:lane?.lineSource||"",duckLevels:lane?.duckLevels||{},duckNotes:!!lane?.duckNotes,duckStrength:Number(lane?.duckStrength||0),duckReleaseMs:Number(lane?.duckReleaseMs||0),duckPads:lane?.duckPads!==false,duckExtra:lane?.duckExtra||[],
+        liveMuted:!!lane?.liveMuted,
+        chokeGroup:Number(lane?.chokeGroup??0),
+        duckPartId:String(lane?.duckPartId??''),duckDepthDb:Number(lane?.duckDepthDb??8),duckReleaseSteps:Number(lane?.duckReleaseSteps??1),
         drumNote: Number(lane?.drumNote ?? 36),
         stepCount: Number(lane?.stepCount ?? 16),
         stepsPerBeat: Number(lane?.stepsPerBeat ?? 4),
@@ -3893,6 +4092,9 @@ export function normalizePerformance(payload) {
       launchQuantize: String(s?.launchQuantize ?? 'bar'),
       stopOtherClips: s?.stopOtherClips !== false,
       tempo: Number(s?.tempo ?? 0),
+      commandSteps: Array.isArray(s?.commandSteps) ? s.commandSteps : [],
+      midiCues: Array.isArray(s?.midiCues) ? s.midiCues : [],
+      oscCues: Array.isArray(s?.oscCues) ? s.oscCues : [],
       morphBeats: Math.max(0, Math.min(32, Number(s?.morphBeats ?? 0))),
       numSlots: Number(s?.numSlots ?? (Array.isArray(s?.slots) ? s.slots.length : 0)),
       numMacros: Number(s?.numMacros ?? (Array.isArray(s?.macros) ? s.macros.length : 0)),
@@ -3930,6 +4132,11 @@ export function normalizePerformance(payload) {
         notes: String(i?.notes ?? ''),
         tempo: Number(i?.tempo ?? 0),
         // How long the song should take on stage, in seconds; 0 = not planned.
+        commandSteps: Array.isArray(i?.commandSteps) ? i.commandSteps : [],
+        midiCues: Array.isArray(i?.midiCues) ? i.midiCues : [],
+        backing: Array.isArray(i?.backing) ? i.backing : [],
+        oscCues: Array.isArray(i?.oscCues) ? i.oscCues : [],
+        transpose: clampNumber(i?.transpose,-24,24,0),
         plannedSeconds: Math.max(0, Math.min(3600, Math.round(Number(i?.plannedSeconds ?? 0)) || 0)),
         // The song's own structure: sections, each a scene held for a number of bars.
         sections: (Array.isArray(i?.sections) ? i.sections : []).map(normalizeSection),
@@ -3939,6 +4146,7 @@ export function normalizePerformance(payload) {
       // The stage's clocks, wall-clock ms: when the set began, and when the song on stage did.
       startedAtMs: Math.max(0, Number(setlist.startedAtMs ?? 0) || 0),
       songStartedAtMs: Math.max(0, Number(setlist.songStartedAtMs ?? 0) || 0),
+      transpose: clampNumber(setlist.transpose,-24,24,0),
       preloadAhead: Math.max(0, Math.min(2, Number(setlist.preloadAhead ?? 1))),
       loadingIndex: Number(setlist.loadingIndex ?? -1),
       preloads: (Array.isArray(setlist.preloads) ? setlist.preloads : []).map((preload) => ({
@@ -3953,6 +4161,7 @@ export function normalizePerformance(payload) {
     },
     arrangement: {
       // What plays: the current song's sections (songId), or the show-wide list ('').
+      rehearsalLoopId:String(arrangement.rehearsalLoopId ?? ''),
       items: (Array.isArray(arrangement.items) ? arrangement.items : []).map(normalizeSection),
       songId: String(arrangement.songId ?? ''),
       loop: arrangement.loop === true,
@@ -3998,7 +4207,7 @@ export function normalizePerformance(payload) {
       lastClipId: String(gestures.lastClipId ?? ''),
     },
     performanceTakes: (Array.isArray(p.performanceTakes) ? p.performanceTakes : []).map((take) => ({
-      takeId: String(take?.takeId ?? ''),
+      rehearsal:take?.rehearsal===true, takeId: String(take?.takeId ?? ''),
       name: String(take?.name ?? ''),
       createdAt: String(take?.createdAt ?? ''),
       durationSeconds: Math.max(0, Number(take?.durationSeconds ?? 0)),
@@ -4285,6 +4494,8 @@ const normalizeEffectSlot = (e) => ({
   pluginCeId: String(e?.pluginCeId ?? ''),
   pluginName: String(e?.pluginName ?? ''),
   pluginVendor: String(e?.pluginVendor ?? ''),
+  failSilent: e?.failSilent === true,
+  mix: Math.max(0, Math.min(1, Number(e?.mix ?? 1))),
   bypassed: e?.bypassed === true,
   hasProcessor: e?.hasProcessor === true,
   unresolved: e?.unresolved === true,
@@ -4724,17 +4935,32 @@ export function normalizeHostState(payload) {
       numClasses: Number(m?.numClasses ?? 0),
       numInstruments: Number(m?.numInstruments ?? 0),
     })),
+    pageCopyReview: p.pageCopyReview || null,
+    bandStandby:p.bandStandby===true, bandLeader:String(p.bandLeader || ""), bandStatus:String(p.bandStatus || ""),
+    tabletRemoteUrl: String(p.tabletRemoteUrl || ""),
+    discoveredHardware: Array.isArray(p.discoveredHardware) ? p.discoveredHardware : [],
+    noticedModules: (Array.isArray(p.noticedModules) ? p.noticedModules : []).map(String),
     scanPaths: (Array.isArray(p.scanPaths) ? p.scanPaths : []).map(String),
     scanning: p.scanning === true,
+    sequenceCapture: Array.isArray(p.sequenceCapture) ? p.sequenceCapture : [],
+    sequenceCapturing: p.sequenceCapturing === true,
     stageLocked: p.stageLocked === true,
     player: p.player === true || p.playerInstalled === true,
     shows: normalizeShows(p.shows),
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
+    swapReview: p.swapReview ?? null,
+    rangeCapture: p.rangeCapture ?? null,
+    macroLearning: p.macroLearning === true, macroLearnRows: p.macroLearnRows ?? [],
+    hasSoundMark: p.hasSoundMark === true,
+    heldSoundPart: String(p.heldSoundPart ?? ''),
+    heldSoundDifferences: Array.isArray(p.heldSoundDifferences) ? p.heldSoundDifferences : [],
     editHistory: {
       canUndo: p.editHistory?.canUndo === true,
       canRedo: p.editHistory?.canRedo === true,
+      undoSteps: (p.editHistory?.undoSteps ?? []).map(String),
+      redoSteps: (p.editHistory?.redoSteps ?? []).map(String),
       undoLabel: String(p.editHistory?.undoLabel ?? ''),
       redoLabel: String(p.editHistory?.redoLabel ?? ''),
       blockedReason: String(p.editHistory?.blockedReason ?? ''),
@@ -4758,13 +4984,15 @@ export function normalizeHostState(payload) {
       bufferSize: Number(p.audio?.bufferSize ?? 0),
       inputChannels: Number(p.audio?.inputChannels ?? 0),
       cpu: Number(p.audio?.cpu ?? 0),
+      expectedDevice:String(p.audio?.expectedDevice ?? ''),
+      waitingForInterface:!!p.audio?.waitingForInterface,
       xruns: Number(p.audio?.xruns ?? 0),
     },
     performance: normalizePerformance(p.performance),
     product: normalizeProduct(p.product),
     reliability: normalizeReliability(p.reliability),
     soundcheck: normalizeSoundcheck(p.soundcheck),
-    surfacePages: { skin: Number(p.surfacePages?.skin ?? 0), soundcheck: p.surfacePages?.soundcheck === true, layers: p.surfacePages?.layers === true,
+    surfacePages: { knobsFollow: p.surfacePages?.knobsFollow !== false, skin: Number(p.surfacePages?.skin ?? 0), soundcheck: p.surfacePages?.soundcheck === true, layers: p.surfacePages?.layers === true,
                     discover: p.surfacePages?.discover === true, cue: p.surfacePages?.cue === true,
                     changes: p.surfacePages?.changes === true, meters: p.surfacePages?.meters === true,
                     live: p.surfacePages?.live === true },
@@ -4804,8 +5032,28 @@ export function normalizeHostState(payload) {
         recordIds: (Array.isArray(rack.soundComparison?.recordIds)
           ? rack.soundComparison.recordIds : []).map(String).filter(Boolean).slice(0, 20),
       },
+      shortcutBanks: Array.isArray(rack.shortcutBanks) ? rack.shortcutBanks : [],
+      controllerNavigation: Array.isArray(rack.controllerNavigation) ? rack.controllerNavigation : [],
+      masterEq: {
+        mode: rack.masterEq?.mode === 'graphic' ? 'graphic' : 'parametric',
+        bandCount: rack.masterEq?.bandCount ?? 8,
+        eqBank: rack.masterEq?.eqBank ?? 0,
+        sizeHistory: rack.masterEq?.sizeHistory ?? [],
+        graphicGain: Array.from({length:rack.masterEq?.bandCount ?? 8}, (_,i) => Number(rack.masterEq?.graphicGain?.[i] ?? 0)),
+        graphicPreset: Number(rack.masterEq?.graphicPreset ?? 0),
+        user1: rack.masterEq?.user1 ?? Array(8).fill(0),
+        user2: rack.masterEq?.user2 ?? Array(8).fill(0),
+        enabled: rack.masterEq?.enabled === true,
+        output: Number(rack.masterEq?.output ?? 0),
+        bands: [100, 500, 2500, 10000].map((frequency, i) => ({
+          frequency: Number(rack.masterEq?.bands?.[i]?.frequency ?? frequency),
+          gain: Number(rack.masterEq?.bands?.[i]?.gain ?? 0),
+          q: Number(rack.masterEq?.bands?.[i]?.q ?? (i === 0 || i === 3 ? 0.707 : 1)),
+        })),
+      },
       masterEffects: (Array.isArray(rack.masterEffects) ? rack.masterEffects : []).map(normalizeEffectSlot),
       buses: (Array.isArray(rack.buses) ? rack.buses : []).map((b) => ({
+        mute: b?.mute === true, solo: b?.solo === true,
         busId: String(b?.busId ?? ''),
         name: String(b?.name ?? ''),
         level: Number(b?.level ?? 1),
@@ -4814,9 +5062,11 @@ export function normalizeHostState(payload) {
         effects: (Array.isArray(b?.effects) ? b.effects : []).map(normalizeEffectSlot),
       })),
       returns: (Array.isArray(rack.returns) ? rack.returns : []).map((r) => ({
+        mute: r?.mute === true, solo: r?.solo === true,
         returnId: String(r?.returnId ?? ''),
         name: String(r?.name ?? ''),
         level: Number(r?.level ?? 1),
+        outputPair: Number(r?.outputPair ?? 0),
         effects: (Array.isArray(r?.effects) ? r.effects : []).map(normalizeEffectSlot),
       })),
       macros: (Array.isArray(rack.macros) ? rack.macros : []).map((m) => ({
@@ -5007,11 +5257,16 @@ export function normalizeHostState(payload) {
         pageId: String(page?.pageId ?? ''),
         name: String(page?.name ?? ''),
         generated: page?.generated === true,
+        fromTouches: !!page?.fromTouches, generatedForPartId: String(page?.generatedForPartId || ""),
+        usedBy: Array.isArray(page?.usedBy)?page.usedBy:[],
+        layoutName: String(page?.layoutName ?? ''), layoutControls: page?.layoutControls ?? [],
+        layoutBindings: page?.layoutBindings ?? {}, envelopeLayout: page?.envelopeLayout === true,
         generatedForPartId: String(page?.generatedForPartId ?? ''),
         // A page made for one preset: loading it shows this page (see setControlPagePreset).
         presetRecordId: String(page?.presetRecordId ?? ''),
         presetName: String(page?.presetName ?? ''),
         slots: (Array.isArray(page?.slots) ? page.slots : []).map((slot, position, all) => ({
+          commandSteps: Array.isArray(slot?.commandSteps) ? slot.commandSteps : [],
           slotId: String(slot?.slotId ?? ''),
           // Which control on the surface: kind and index in the layout's own terms. Absent
           // means an encoder at its place among the encoders, which is what every page
@@ -5025,6 +5280,7 @@ export function normalizeHostState(payload) {
           parameterId: String(slot?.parameterId ?? ''),
           label: String(slot?.label ?? ''),
           displayName: String(slot?.displayName ?? ''),
+          shortLabel: String(slot?.shortLabel ?? slot?.displayName ?? '').slice(0,8),
           partName: String(slot?.partName ?? ''),
           rangeMin: Number(slot?.rangeMin ?? 0),
           rangeMax: Number(slot?.rangeMax ?? 1),
@@ -5071,11 +5327,15 @@ export function normalizeHostState(payload) {
       })),
       parts: (Array.isArray(rack.parts) ? rack.parts : []).map((part) => ({
         partId: String(part?.partId ?? ''),
+        sampleKits:part?.sampleKits||[],
+        samplePads: Array.isArray(part?.samplePads)?part.samplePads:[],
         pluginCeId: String(part?.pluginCeId ?? ''),
         pluginName: String(part?.pluginName ?? ''),
         pluginVendor: String(part?.pluginVendor ?? ''),
+        pinnedControls: Array.isArray(part?.pinnedControls) ? part.pinnedControls : [],
         destinationBusId: String(part?.destinationBusId ?? ''),
         presetRecordId: String(part?.presetRecordId ?? ''),
+        measuredPeak: Number(part?.measuredPeak ?? 0),
         presetName: String(part?.presetName ?? ''),
         morph: normalizeMorph(part?.morph),
         hasInstrument: part?.hasInstrument === true,
@@ -5090,18 +5350,29 @@ export function normalizeHostState(payload) {
         sends: (Array.isArray(part?.sends) ? part.sends : []).map((s) => ({
           returnId: String(s?.returnId ?? ''),
           level: Number(s?.level ?? 0),
+          preFader: !!s?.preFader,
+          pan:Number(s?.pan ?? 0),
         })),
         extraOuts: (Array.isArray(part?.extraOuts) ? part.extraOuts : []).map((o) => ({
-          pairIndex: Number(o?.pairIndex ?? 1),
+          pairIndex: Number(o?.pairIndex ?? 1),pan:Number(o?.pan||0),sendLevel:Number(o?.sendLevel||0),sendReturn:o?.sendReturn||"",label:o?.label||"",
           gain: Number(o?.gain ?? 1),
         })),
         outputChannels: Number(part?.outputChannels ?? 0),
         outputPair: Number(part?.outputPair ?? 0),
         latencyMs: Number(part?.latencyMs ?? 0),
+        liveInput: part?.liveInput === true,
+        inputTrimDb: Number(part?.inputTrimDb ?? 0),
+        channelStrip: part?.liveInput ? {
+          highPass:false,highPassHz:80,gate:false,gateDb:-50,equalizer:false,compressor:false,thresholdDb:-18,ratio:4,
+          bands:[100,500,2500,10000].map(hz=>({hz,gain:0})), ...part.channelStrip,
+        } : null,
         hardware: part?.hardware === true,
+        midiConnection: String(part?.midiConnection ?? ''),
+        activeMidiOutputId: String(part?.activeMidiOutputId ?? ''),
         midiOutputId: String(part?.midiOutputId ?? ''),
         midiOutputName: String(part?.midiOutputName ?? ''),
         midiOutChannel: Number(part?.midiOutChannel ?? 1),
+        inputConnection: String(part?.inputConnection ?? ''),
         audioReturnChannel: Number(part?.audioReturnChannel ?? -1),
         audioReturnStereo: part?.audioReturnStereo !== false,
         programBank: Number(part?.programBank ?? -1),
@@ -5111,6 +5382,10 @@ export function normalizeHostState(payload) {
         microtuningError: String(part?.microtuningError ?? ''),
         // Where the part's MIDI comes from: '' is the keyboard, else another part's chain.
         midiSourcePartId: String(part?.midiSourcePartId ?? ''),
+        panelName: String(part?.panelName ?? ""),
+        readableDumps: Array.isArray(part?.readableDumps) ? part.readableDumps : [],
+        profileReadStatus: String(part?.profileReadStatus ?? ""),
+        panelProfileName: String(part?.panelProfileName ?? ""),
         deviceProfileId: String(part?.deviceProfileId ?? ''),
         // Total recall: the name and size of the captured patch, never the patch. The bytes
         // are opaque manufacturer data of unbounded length — nothing here can read them, and
@@ -5188,6 +5463,7 @@ export function mockHostState() {
       { path: 'C:\\Program Files\\Common Files\\VST3\\Rusty.vst3', quarantined: true, failureCount: 2, lastFailureReason: 'scanner exited with code 3', numClasses: 0, unavailableReason: 'quarantined (scanner exited with code 3)' },
       { path: 'C:\\Program Files (x86)\\Common Files\\VST3\\Vintage.vst3', numClasses: 1, architectures: ['x86'], unavailableReason: 'built for x86, this host is x86_64' },
     ],
+    noticedModules: [],
     scanPaths: [],
     rack: {
       performanceId: 'mock-performance',
@@ -5787,8 +6063,9 @@ function mockShowPlaying(perf) {
 // The preview's shows live in memory for as long as the page does: enough to save, switch and go
 // back, which is what the Shows utility is for. A file to import or export needs the host.
 const mockShowRigs = new Map();
+const mockGigs = new Map();
 export const MOCK_SHOW_COMMANDS = new Set([
-  'saveShow', 'openShow', 'revertShow', 'deleteShow', 'setShowChanges', 'refreshShows', 'importShow', 'exportShow',
+  'captureGig', 'compareGig', 'exportGig', 'saveShow', 'openShow', 'revertShow', 'deleteShow', 'setShowChanges', 'refreshShows', 'importShow', 'exportShow',
 ]);
 const mockShowFile = (name) => {
   const legal = String(name).replace(/["#@,;:<>*^|?\\/]/g, '').trim().replace(/^\.+/, '').trim();
@@ -5799,9 +6076,29 @@ const mockRig = (state) => JSON.parse(JSON.stringify({ rack: state.rack, perform
 function applyMockShowCommand(next, payload) {
   const cmd = payload.cmd;
   const shows = next.shows;
+  if (['captureGig','compareGig','exportGig'].includes(cmd)) {
+    if (!shows.current || payload.show!==shows.current.file) return next;
+    const entries=mockGigs.get(payload.show) ?? [];
+    if (cmd==='captureGig' && String(payload.name).trim()) {
+      const row={name:payload.name.trim(),savedAtMs:Date.now(),file:crypto.randomUUID()+'.hostageshow'};
+      entries.unshift({row,rig:mockRig(next)});
+      mockGigs.set(payload.show,entries);
+      shows.gigs=entries.map(e=>e.row);
+      shows.comparedGig='';
+    } else if (cmd==='compareGig') {
+      const saved=entries.find(e=>e.row.file===payload.file);
+      if (saved) {
+        shows.comparedGig=payload.file;
+        shows.gigChanges=Object.entries(mockRig(next)).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(saved.rig[k])).map(([k])=>k+' changed');
+      }
+    }
+    return next;
+  }
   const restore = (file) => {
     const rig = mockShowRigs.get(file);
     if (!rig) return false;
+    shows.gigs=(mockGigs.get(file) ?? []).map(e=>e.row);
+    shows.comparedGig='';
     const copy = JSON.parse(JSON.stringify(rig));
     next.rack = copy.rack;
     next.performance = copy.performance;
@@ -5824,6 +6121,8 @@ function applyMockShowCommand(next, payload) {
     shows.list = [...shows.list.filter((row) => row.file !== file),
       { name: file.replace(/\.hostageshow$/, ''), file, builtIn: false, savedAtMs: Date.now() }]
       .sort((a, b) => a.name.localeCompare(b.name));
+    shows.gigs=(mockGigs.get(file) ?? []).map(e=>e.row);
+    shows.comparedGig='';
     shows.current = { name, file, builtIn: false };
     shows.changed = false;
     return next;
@@ -5864,6 +6163,25 @@ export function noteMockShowChange(before, after, payload) {
 }
 
 export function applyMockCommand(state, payload) {
+  const next=applyMockEdit(state,payload);
+  if(!next.rack?.parts) return next;
+  const banks=(next.rack.shortcutBanks??[]).map(bank=>{
+    const part=next.rack.parts.find(p=>p.partId===bank.partId);
+    return {...bank, partId:part?.partId??'',name:bank.customName || part?.pluginName || bank.name};
+  }).filter(bank=>bank.partId || next.rack.controllerNavigation.some(r=>r.shortcut>=0 && Math.floor(r.shortcut/5)===bank.index && next.rack.pages.some(p=>p.pageId===r.id)));
+  next.rack.shortcutBanks=banks;
+  for(const part of next.rack.parts) {
+    if(part.hardware || !part.pluginCeId || banks.some(b=>b.partId===part.partId)) continue;
+    const used=new Set(controllerPages(next).filter(r=>r.group===0 && r.shortcut>=0).map(r=>Math.floor(r.shortcut/5)));
+    banks.forEach(b=>used.add(b.index));
+    let index=0;
+    while(index<200 && used.has(index)) index++;
+    if(index<200) banks.push({index,partId:part.partId,customName:'',name:part.pluginName});
+  }
+  return next;
+}
+
+function applyMockEdit(state, payload) {
   const cmd = payload?.cmd;
   const next = normalizeHostState(state);
   const part = (id) => next.rack.parts.find((p) => p.partId === id);
@@ -5884,6 +6202,47 @@ export function applyMockCommand(state, payload) {
     return next;
   }
   if (next.player && editorOnlyCommand(payload)) return next;
+  if (cmd === 'captureCommandSequence') {
+    next.sequenceCapturing = payload.enabled;
+    if (payload.enabled) next.sequenceCapture = [];
+    return next;
+  }
+  if (cmd === 'setCommandSequence') {
+    const {ownerKind,ownerId,songId,index,layer} = payload;
+    const songs = next.performance.setlist.items;
+    let dest;
+    if (ownerKind === 'song') dest = songs.find(s=>s.itemId===ownerId);
+    if (ownerKind === 'scene') dest = next.performance.scenes.find(s=>s.sceneId===ownerId);
+    if (ownerKind === 'section') dest = (songId ? songs.find(s=>s.itemId===songId)?.sections : next.performance.arrangement.items)?.find(s=>s.itemId===ownerId);
+    if (ownerKind === 'pad') {
+      const page = next.rack.pages.find(p=>p.pageId===ownerId);
+      dest = page?.slots.find(s=>s.kind==='pad' && s.index===index && s.layer===layer);
+      if (page && !dest) {dest={slotId:surfaceSlotId('pad',index,layer),kind:'pad',index,layer}; page.slots.push(dest);}
+    }
+    if(dest) dest.commandSteps=payload.steps;
+    return next;
+  }
+  if (cmd === 'testCommandSequence') {
+    let result = next;
+    for (const step of payload.steps) {
+      if (step.when && step.when !== 'now') break;
+      const action = performancePayload(step.action,step.target,step.value);
+      if(action) result = applyMockCommand(result,action);
+    }
+    return result;
+  }
+  if (next.sequenceCapturing) {
+    const def=performanceCommands.find(d=>d.cmd===cmd && (!d.valueField || payload[d.valueField]!==undefined)
+      && Object.entries(d.defaults ?? {}).every(([k,v])=>k==='final' || payload[k]===v));
+    if(def) {
+      const step={action:def.id,when:'now'};
+      if(def.target) step.target=payload[def.targetField];
+      if(def.valueField) step.value=payload[def.valueField]/def.scale;
+      const last=next.sequenceCapture.at(-1);
+      if(def.valueField && last?.action===step.action && last.target===step.target) next.sequenceCapture=next.sequenceCapture.slice(0,-1);
+      if(next.sequenceCapture.length<64) next.sequenceCapture=[...next.sequenceCapture,step];
+    }
+  }
   if (MOCK_SHOW_COMMANDS.has(cmd)) return applyMockShowCommand(next, payload);
 
   if (cmd === 'startPerformanceRecording') {
@@ -5967,6 +6326,76 @@ export function applyMockCommand(state, payload) {
     next.rack.canvasPositions = [];
     return next;
   }
+  if (cmd === 'addLiveInput') {
+    const partId = nextMockId('mock-part');
+    next.rack.parts.push(normalizeHostState({rack:{parts:[{partId, liveInput:true, mute:true,
+      audioReturnChannel:0, audioReturnStereo:false, midiChain:[]}]}}).rack.parts[0]);
+    next.rack.focusedPartId = partId;
+    return next;
+  }
+  if (cmd === 'listenStrip') {
+    const ids = next.product.daw.listenStrips ?? [];
+    next.product.daw.listenStrips = !payload.strip ? [] : ids.includes(payload.strip)
+      ? ids.filter(id=>id!==payload.strip) : [...ids,payload.strip];
+    return next;
+  }
+  if (cmd === 'setGroupSwitch') {
+    const group=next.rack.buses.find(b=>b.busId===payload.strip) ?? next.rack.returns.find(r=>r.returnId===payload.strip);
+    if (group && ['mute','solo'].includes(payload.field) && typeof payload.on==='boolean') group[payload.field]=payload.on;
+    return next;
+  }
+  if (cmd === 'clearSolos') {
+    for (const p of [...next.rack.parts,...next.rack.buses,...next.rack.returns]) p.solo = false;
+    return next;
+  }
+  if (cmd === 'muteInputs') {
+    for (const input of next.rack.parts.filter(p => p.liveInput)) input.mute = true;
+    return next;
+  }
+  if (cmd === 'mapNamedMidi') {
+    const target=part(payload.partId);
+    if (target?.hardware) {
+      target.midiConnection=payload.name;
+      for (const p of next.rack.parts.filter(p=>p.midiConnection===payload.name)) {
+        p.activeMidiOutputId=payload.port;
+        p.midiOutputId=payload.port;
+        p.midiOutError=payload.port?'':'Not mapped';
+      }
+    }
+    return next;
+  }
+  if (cmd === 'mapNamedOutput') {
+    const routes = next.product.daw.outputRoutes ??= [];
+    routes[payload.slot] = {name:payload.name,physical:payload.slot===0 && payload.physical<0 ? 0 : payload.physical};
+    return next;
+  }
+  if (cmd === 'mapNamedInput') {
+    const target = part(payload.partId);
+    if (target) {
+      target.inputConnection = String(payload.name || '').trim();
+      for (const strip of next.rack.parts)
+        if (strip.inputConnection === target.inputConnection) strip.audioReturnChannel = payload.channel;
+    }
+    return next;
+  }
+  if (cmd === 'setInputChannelStrip') {
+    const input = part(payload.partId);
+    if (input?.liveInput) {
+      const {trimDb,...settings} = payload.settings;
+      if (trimDb !== undefined) input.inputTrimDb=trimDb;
+      input.channelStrip = {...input.channelStrip,...settings};
+    }
+    return next;
+  }
+  if (cmd === 'configureLiveInput') {
+    const input = part(payload.partId);
+    if (input?.liveInput) {
+      input.audioReturnChannel = payload.channel ?? input.audioReturnChannel;
+      input.audioReturnStereo = payload.stereo ?? input.audioReturnStereo;
+      input.inputTrimDb = payload.trimDb ?? input.inputTrimDb;
+    }
+    return next;
+  }
   if (cmd === 'addPart') {
     const partId = nextMockId('mock-part');
     // A new part starts with the same two modules the native side mints, both idle.
@@ -5974,6 +6403,43 @@ export function applyMockCommand(state, payload) {
       { slotId: `${partId}-fx`, type: 'fx' }, { slotId: `${partId}-arp`, type: 'arp' },
     ] }] } }).rack.parts[0]);
     if (!next.rack.focusedPartId) next.rack.focusedPartId = partId;
+    return next;
+  }
+  if (cmd === 'editSelectedParts') {
+    const ids = [...new Set(payload.partIds || [])];
+    if (ids.some(id => !part(id))) return next;
+    if (payload.field === 'effect')
+      return ids.reduce((state,chainId) => applyMockCommand(state,{cmd:'addEffect',chainId,ceId:payload.value}),next);
+    if (payload.field === 'duplicate') {
+      for (const id of ids) {
+        const index = next.rack.parts.findIndex(p => p.partId === id);
+        const copy = JSON.parse(JSON.stringify(next.rack.parts[index]));
+        copy.partId = nextMockId('part');
+        for (const effect of copy.effects || []) effect.effectId = nextMockId('effect');
+        for (const module of copy.midiChain || []) module.slotId = nextMockId('module');
+        next.rack.parts.splice(index + 1, 0, copy);
+      }
+      return next;
+    }
+    const fields = {channel:'setPartMidiRules', transpose:'setPartMidiRules', output:'setPartOutputPair', remove:'removePart'};
+    if (!Object.hasOwn(fields, payload.field)) return next;
+    return ids.reduce((state, partId) => applyMockCommand(state, {cmd:fields[payload.field], partId,
+      [payload.field === 'output' ? 'pair' : payload.field]:payload.value}), next);
+  }
+  if (cmd === 'transferChainBlock') {
+    const inserts = payload.kind === 'insert';
+    const chains = new Map(next.rack.parts.map(p => [p.partId, inserts ? p.effects : p.midiChain]));
+    if (inserts) {
+      chains.set('master',next.rack.masterEffects);
+      for (const bus of next.rack.buses) chains.set(bus.busId,bus.effects);
+      for (const ret of next.rack.returns) chains.set(ret.returnId,ret.effects);
+    }
+    const from = chains.get(payload.source), to = chains.get(payload.destination);
+    const key = inserts ? 'effectId' : 'slotId';
+    const index = from?.findIndex(block => block[key] === payload.id) ?? -1;
+    if (index < 0 || !to || (!inserts && (to.length >= 8 || to === from)) || (to === from && !payload.copy)) return next;
+    const block = payload.copy ? {...from[index],[key]:nextMockId(key)} : from.splice(index,1)[0];
+    to.push(block);
     return next;
   }
   if (cmd === 'movePart') {
@@ -6084,6 +6550,7 @@ export function applyMockCommand(state, payload) {
       target.pluginCeId = instrument.ceId;
       target.pluginName = instrument.name;
       target.pluginVendor = instrument.vendor;
+      applyRackPlacement(next.rack.parts, target, payload.placement);
       target.hasInstrument = true;
       target.unresolved = false;
     }
@@ -6098,7 +6565,7 @@ export function applyMockCommand(state, payload) {
   if (cmd === 'setPartMixer') {
     const target = part(payload.partId);
     if (target)
-      for (const key of ['enabled', 'mute', 'solo', 'volume', 'pan'])
+      for (const key of ['enabled', 'mute', 'solo', 'volume', 'pan', 'insertBlend', 'duckSourcePartId', 'duckDepthDb'])
         if (payload[key] !== undefined) target[key] = payload[key];
     return next;
   }
@@ -6215,6 +6682,8 @@ export function applyMockCommand(state, payload) {
       next.rack.returns.find((r) => r.returnId === payload.chainId).effects.push(slot);
     // A bus is an effect chain too, as it is in the host (InstrumentRackHost::chainFor).
     else next.rack.buses.find((b) => b.busId === payload.chainId)?.effects.push(slot);
+    if (Number.isInteger(payload.index))
+      return applyMockCommand(next, {cmd:'moveEffect',effectId:slot.effectId,index:payload.index});
     return next;
   }
   if (cmd === 'openEffectEditor') {
@@ -6227,7 +6696,14 @@ export function applyMockCommand(state, payload) {
     }
     return next;
   }
-  if (cmd === 'removeEffect' || cmd === 'setEffectBypassed' || cmd === 'moveEffect') {
+  if (cmd === 'setInsertLane') {
+    for (const part of next.rack.parts) {
+      const effect = part.effects.find(e => e.effectId === payload.effectId);
+      if (effect) effect.laneB = payload.laneB === true;
+    }
+    return next;
+  }
+  if (cmd === 'removeEffect' || cmd === 'setEffectMix' || cmd === 'setEffectFailSilent' || cmd === 'setEffectBypassed' || cmd === 'moveEffect') {
     const chains = [next.rack.masterEffects, ...next.rack.parts.map((p) => p.effects),
                     ...next.rack.returns.map((r) => r.effects), ...next.rack.buses.map((b) => b.effects)];
     for (const chain of chains) {
@@ -6239,6 +6715,8 @@ export function applyMockCommand(state, payload) {
         next.floatingEditorPartIds = next.floatingEditorPartIds
           .filter((id) => id !== payload.effectId);
       }
+      else if (cmd === 'setEffectMix') chain[index].mix = payload.mix;
+      else if (cmd === 'setEffectFailSilent') chain[index].failSilent = payload.silent === true;
       else if (cmd === 'setEffectBypassed') chain[index].bypassed = payload.bypassed === true;
       else chain.splice(Math.max(0, Math.min(chain.length - 1, Number(payload.index ?? 0))), 0,
                         ...chain.splice(index, 1));
@@ -6265,18 +6743,43 @@ export function applyMockCommand(state, payload) {
     if (ret) ret.name = String(payload.name ?? ret.name);
     return next;
   }
+  if (cmd === 'setReturnOutput') {
+    const chain = next.rack.returns.find(r => r.returnId === payload.returnId);
+    if (chain) chain.outputPair = payload.pair;
+    return next;
+  }
+  if (cmd === 'setPreFaderSend') {
+    const target = part(payload.partId);
+    if (!target) return next;
+    const send = target.sends.find(s => s.returnId === payload.returnId);
+    if (send) send.preFader = payload.pre;
+    else target.sends.push({returnId:payload.returnId,level:0,preFader:payload.pre});
+    return next;
+  }
   if (cmd === 'setReturnLevel') {
     const ret = next.rack.returns.find((r) => r.returnId === payload.returnId);
     if (ret) ret.level = Math.min(2, Math.max(0, Number(payload.level ?? 1)));
     return next;
   }
+  if (cmd === 'setMonitorPan') {
+    const target=part(payload.partId);
+    const chain=next.rack.returns.find(r=>r.returnId===payload.returnId);
+    if (!target || !(chain?.outputPair>0) || !Number.isFinite(payload.pan) || Math.abs(payload.pan)>1) return next;
+    const send=target.sends.find(s=>s.returnId===chain.returnId);
+    if (send) Object.assign(send,{pan:payload.pan,preFader:true});
+    else target.sends.push({returnId:chain.returnId,level:0,preFader:true,pan:payload.pan});
+    return next;
+  }
   if (cmd === 'setSendLevel') {
     const target = part(payload.partId);
-    if (!target || !next.rack.returns.some((r) => r.returnId === payload.returnId)) return next;
+    const chain = next.rack.returns.find(r => r.returnId === payload.returnId);
+    if (!target || !chain || (payload.monitorMix && !(chain.outputPair > 0))) return next;
     const level = Math.min(2, Math.max(0, Number(payload.level ?? 0)));
     const send = target.sends.find((s) => s.returnId === payload.returnId);
-    if (send) send.level = level;
-    else target.sends.push({ returnId: payload.returnId, level });
+    if (send) {
+      send.level = level;
+      if (payload.monitorMix) send.preFader = true;
+    } else target.sends.push({ returnId: payload.returnId, level, preFader: !!payload.monitorMix });
     return next;
   }
   if (cmd === 'setExtraOut') {
@@ -6285,7 +6788,7 @@ export function applyMockCommand(state, payload) {
     if (!target || pairIndex < 1) return next;
     const gain = Math.min(2, Math.max(0, Number(payload.gain ?? 1)));
     const extra = target.extraOuts.find((o) => o.pairIndex === pairIndex);
-    if (extra) extra.gain = gain;
+    if (extra) {extra.gain=gain;for(const key of ["label","pan","sendLevel","sendReturn"])if(key in payload)extra[key]=payload[key];}
     else target.extraOuts.push({ pairIndex, gain });
     return next;
   }
@@ -6343,6 +6846,21 @@ export function applyMockCommand(state, payload) {
       || cmd === 'sendHardwarePatch') {
     return next; // the sysex itself only exists natively; the arming lives in the store
   }
+  if (cmd === 'movePartLayerGroup') {
+    const target = part(payload.partId);
+    const groups = next.rack.layerGroups;
+    const destination = groups.find(g=>g.layerGroupId===payload.layerGroupId);
+    if (!target || target.liveInput || target.midiSourcePartId || (payload.layerGroupId && !destination)) return next;
+    const source = groups.find(g=>g.members.some(m=>m.partId===target.partId));
+    if (source===destination || destination?.members.length>=8) return next;
+    if (destination) destination.members.push({partId:target.partId,partName:target.pluginName,
+      minimum:0,maximum:1,crossfade:0,resolved:true});
+    if (source) {
+      source.members=source.members.filter(m=>m.partId!==target.partId);
+      if (source.members.length<2) next.rack.layerGroups=groups.filter(g=>g!==source);
+    }
+    return next;
+  }
   if (cmd === 'addLayerGroup') {
     if (next.rack.layerGroups.length >= 32) return next;
     const claimed = new Set(next.rack.layerGroups.flatMap(
@@ -6351,13 +6869,18 @@ export function applyMockCommand(state, payload) {
     const eligible = (requested.length > 0 ? requested
       : next.rack.parts.map((candidate) => candidate.partId))
       .filter((partId, index, all) => all.indexOf(partId) === index && !claimed.has(partId)
-        && !part(partId)?.midiSourcePartId).slice(0, 8);
+        && part(partId) && !part(partId).liveInput && !part(partId).midiSourcePartId).slice(0, 8);
     if (eligible.length < 2) return next;
+    const method = payload.method;
+    if (method && (eligible.length !== 2 || !['key','velocity','controller','turns'].includes(method))) return next;
+    const blend = method && method !== 'turns';
     next.rack.layerGroups.push(normalizeHostState({ rack: { layerGroups: [{
       layerGroupId: nextMockId('mock-layer'),
       name: payload.name || `Layer ${next.rack.layerGroups.length + 1}`,
-      members: eligible.slice(0, requested.length > 0 ? 8 : 2).map((partId) => ({
-        partId, partName: part(partId)?.pluginName || 'Empty part', minimum: 0, maximum: 1,
+      allocation: method === 'turns' ? 'roundRobin' : 'all',
+      source: method === 'controller' ? 'cc' : method === 'key' ? 'key' : 'velocity', controller: method==='controller' ? 1 : 11,
+      members: eligible.slice(0, requested.length > 0 ? 8 : 2).map((partId,index) => ({
+        partId, partName: part(partId)?.pluginName || 'Empty part', minimum: blend && index === 1 ? .5 : 0, maximum: blend && index === 0 ? .5 : 1, crossfade:blend ? .06 : 0,
       })),
     }] } }).rack.layerGroups[0]);
     return next;
@@ -6407,6 +6930,7 @@ export function applyMockCommand(state, payload) {
         next.rack.layerGroups = next.rack.layerGroups.filter((candidate) => candidate !== group);
       return next;
     }
+    if (['velocity','key'].includes(payload.playedSource)) Object.assign(group,{source:payload.playedSource,macroId:''});
     if (payload.minimum !== undefined)
       member.minimum = Math.max(0, Math.min(1, Number(payload.minimum) || 0));
     if (payload.maximum !== undefined)
@@ -6902,10 +7426,46 @@ export function applyMockCommand(state, payload) {
       writeMockVirtualTarget(next.rack, route.targetId, route.parameterId, route.baseValue);
     return next;
   }
+  if (cmd === 'setControllerNavigation') {
+    if(Array.isArray(payload.rows)) next.rack.controllerNavigation=payload.rows;
+    else next.rack.shortcutBanks=next.rack.shortcutBanks.map(b=>{
+      if(b.index!==payload.bankIndex || b.partId!==payload.partId) return b;
+      const customName=String(payload.name??'').trim().slice(0,48);
+      return {...b,customName,name:customName || part(b.partId)?.pluginName || ''};
+    });
+    return next;
+  }
+  if (cmd === 'setMasterEq') {
+    next.rack.masterEq = { ...next.rack.masterEq, ...Object.fromEntries(
+      ['enabled','output','bands','mode','eqBank','graphicGain','graphicPreset','user1','user2'].filter(key => key in payload).map(key => [key, payload[key]])) };
+    const eq=next.rack.masterEq;
+    if ([4,8,16,32].includes(payload.bandCount) && payload.bandCount!==eq.bandCount) {
+      const count=payload.bandCount;
+      const saved=eq.sizeHistory.find(row=>row.count===count);
+      const history=eq.sizeHistory.filter(row=>row.count!==count && row.count!==eq.bandCount);
+      history.push({count:eq.bandCount,gain:eq.graphicGain,user1:eq.user1,user2:eq.user2,preset:eq.graphicPreset});
+      const convert=curve=>resizeCurve(curve,eq.bandCount,count);
+      Object.assign(eq,{graphicGain:saved?.gain??convert(eq.graphicGain),user1:saved?.user1??convert(eq.user1),
+        user2:saved?.user2??convert(eq.user2),graphicPreset:saved?.preset??eq.graphicPreset,
+        bandCount:count,eqBank:0,sizeHistory:history});
+    }
+    if (Number.isInteger(payload.graphicBand)) {
+      eq.graphicGain=[...eq.graphicGain]; eq.graphicGain[payload.graphicBand]=payload.gainDb; eq.graphicPreset=-1;
+    }
+    if ('loadGraphicPreset' in payload) {
+      const curves=[Array(8).fill(0),[3,2,1,0,0,-1,-2,-2],[-2,-1,0,0,1,2,3,1],eq.user1,eq.user2];
+      eq.graphicPreset=payload.loadGraphicPreset; eq.graphicGain=eq.graphicPreset<3 ? resizeCurve(curves[eq.graphicPreset],8,eq.bandCount) : [...curves[eq.graphicPreset]];
+    }
+    if ('saveGraphicPreset' in payload) {
+      eq.graphicPreset=payload.saveGraphicPreset;eq[eq.graphicPreset===3?'user1':'user2']=[...eq.graphicGain];
+    }
+    return next;
+  }
   if (cmd === 'addControlPage') {
     const pageId = nextMockId('mock-page');
     next.rack.pages.push(normalizeHostState({ rack: { pages: [{
       pageId,
+      envelopeLayout: payload.envelopeLayout === true,
       name: payload.name || `Surface - ${next.rack.pages.length + 1}`,
       slots: Array.from({ length: 8 }, (_, i) => ({ slotId: `s${i + 1}` })),
     }] } }).rack.pages[0]);
@@ -6913,6 +7473,7 @@ export function applyMockCommand(state, payload) {
   }
   if (cmd === 'removeControlPage') {
     next.rack.pages = next.rack.pages.filter((p) => p.pageId !== payload.pageId);
+    next.rack.controllerNavigation=next.rack.controllerNavigation.filter(r=>r.id!==payload.pageId);
     return next;
   }
   if (cmd === 'generateControlPages') {
@@ -6990,6 +7551,7 @@ export function applyMockCommand(state, payload) {
       assigned: true, partId: payload.partId,
       parameterId: String(payload.parameterId ?? ''),
       displayName: mockBindingName(payload.parameterId, working.rack),
+      toggle: payload.gesture === 'stomp', rangeMin: 0, rangeMax: payload.gesture === 'throw' ? 0.5 : 1,
       partName: target.pluginName || '', resolved: true,
       midiCc: 20 + index, midiChannel: 1,
     });
@@ -7124,7 +7686,7 @@ export function applyMockCommand(state, payload) {
       fx.keyMap = fx.keyMap.filter((m) => m.key !== Number(payload.key));
     }
     if (!slot) {
-      const mirror = target.midiChain.find((s) => s.type !== 'arp');
+      const mirror = target.midiChain.find((s) => !['arp', 'sequencer'].includes(s.type));
       if (mirror) mirror.fx = { ...fx };
     }
     return next;
@@ -7182,7 +7744,7 @@ export function applyMockCommand(state, payload) {
   if (cmd === 'setPartMidiSource') {
     const target = part(payload.partId);
     const sourceId = String(payload.sourcePartId ?? '');
-    if (!target || (sourceId && !part(sourceId))) return next;
+    if (!target || (sourceId && !part(sourceId)) || (target.liveInput && part(sourceId)?.liveInput)) return next;
     if (midiSourceWouldLoop(next.rack, payload.partId, sourceId)) {
       hostLastError.set(sourceId === payload.partId
         ? 'A part cannot take its MIDI from itself.'
@@ -7315,7 +7877,12 @@ export function applyMockCommand(state, payload) {
       patternId,
       seed: mockPatternSeed(patternId),
       name: payload.name || `Pattern ${perf.patterns.length + 1}`,
-      lanes: [{ laneId: `${patternId}-lane-1`, type: 'note', name: 'Notes',
+      lanes: payload.kind==='drums' ? [36,38,42,46,39,45,49,51].map((drumNote,i)=>({
+        laneId:`${patternId}-drum-${i}`,type:'drum',channel:10,drumNote,
+        name:['Bass Drum','Snare','Closed Hi-Hat','Open Hi-Hat','Hand Clap','Tom','Crash','Ride'][i],
+        resolved:!!next.rack.focusedPartId,targetPartId:next.rack.focusedPartId,stepCount:16,stepsPerBeat:4,
+        steps:Array.from({length:16},()=>({}))
+      })) : [{ laneId: `${patternId}-lane-1`, type: 'note', name: 'Notes',
                 targetPartId: next.rack.focusedPartId, resolved: true,
                 targetName: part(next.rack.focusedPartId)?.pluginName ?? '',
                 stepCount: 16, stepsPerBeat: 4,
@@ -7408,8 +7975,22 @@ export function applyMockCommand(state, payload) {
     if (target) target.name = String(payload.name ?? target.name);
     return next;
   }
+  if(cmd==='doubleBuildPattern') {
+    const p=pattern(payload.patternId);
+    if(p?.lanes.length && p.lanes.every(l=>l.stepCount<=32)){
+      for(const l of p.lanes){l.steps.push(...l.steps.map(s=>normalizeStep(s)));l.stepCount*=2;}
+      p.lengthPpq=Math.max(...p.lanes.map(l=>l.stepCount/l.stepsPerBeat));
+    }
+    return next;
+  }
+  if(cmd==='setPatternEnergy'){
+    const p=pattern(payload.patternId);if(p)p.energy=Math.max(-100,Math.min(100,Number(payload.energy)));
+    return next;
+  }
   if (cmd === 'setPatternOptions') {
     const target = pattern(payload.patternId);
+    if(target)for(const field of ['kitMode','kitFull','kitDrum','kitVelocity','kitRate','energyDonor'])
+      if(payload[field]!==undefined)target[field]=payload[field];
     if (target && payload.swing !== undefined)
       target.swing = Math.min(0.75, Math.max(0, Number(payload.swing)));
     // Clamped exactly as the native side does (jmax (1, ...) in setPatternOptions): a seed of
@@ -7954,6 +8535,8 @@ export function applyMockCommand(state, payload) {
       if (payload.stopOtherClips !== undefined) scene.stopOtherClips = payload.stopOtherClips === true;
       if (payload.tempo !== undefined) scene.tempo = Number(payload.tempo);
       if (payload.pageId !== undefined) scene.pageId = String(payload.pageId);
+      if (Array.isArray(payload.midiCues)) scene.midiCues = payload.midiCues;
+      if (Array.isArray(payload.oscCues)) scene.oscCues = payload.oscCues;
       if (payload.morphBeats !== undefined)
         scene.morphBeats = Math.max(0, Math.min(32, Number(payload.morphBeats) || 0));
     }
@@ -7998,6 +8581,7 @@ export function applyMockCommand(state, payload) {
     return next;
   }
   if (cmd === 'setSetlistOptions') {
+    if (payload.transpose !== undefined) perf.setlist.transpose = clampNumber(payload.transpose,-24,24,0);
     if (payload.preloadAhead !== undefined)
       perf.setlist.preloadAhead = Math.max(0, Math.min(2, Number(payload.preloadAhead ?? 0)));
     return next;
@@ -8020,7 +8604,11 @@ export function applyMockCommand(state, payload) {
       const item = perf.setlist.items[index];
       for (const key of ['name', 'notes', 'rackRecordId', 'pageId'])
         if (payload[key] !== undefined) item[key] = String(payload[key]);
+      if (payload.transpose !== undefined) item.transpose = clampNumber(payload.transpose,-24,24,0);
       if (payload.tempo !== undefined) item.tempo = Number(payload.tempo);
+      if (Array.isArray(payload.midiCues)) item.midiCues = payload.midiCues;
+      if (Array.isArray(payload.backing)) item.backing = payload.backing;
+      if (Array.isArray(payload.oscCues)) item.oscCues = payload.oscCues;
       if (payload.plannedSeconds !== undefined)
         item.plannedSeconds = Math.max(0, Math.min(3600, Math.round(Number(payload.plannedSeconds)) || 0));
       if (payload.sceneId !== undefined) {
@@ -8086,6 +8674,7 @@ export function applyMockCommand(state, payload) {
         Math.max(0, Number(payload.index ?? index))), 0, item);
     } else {
       const item = target.items[index];
+      if (payload.chart !== undefined) item.chart = String(payload.chart);
       if (payload.name !== undefined) item.name = String(payload.name);
       if (payload.bars !== undefined)
         item.bars = Math.max(1, Math.min(128, Number(payload.bars)));
@@ -8137,11 +8726,13 @@ export function applyMockCommand(state, payload) {
     next.product.daw.masterLevel = Math.min(2, Math.max(0, Number(payload.level ?? 1)));
     return next;
   }
+  if (cmd === 'setOutputLevel') {
+    const levels = next.product.daw.outputLevels ??= Array(8).fill(1);
+    if (payload.pair >= 0 && payload.pair < 8) levels[payload.pair] = Math.min(2,Math.max(0,payload.level));
+    return next;
+  }
   if (cmd === 'setOutputPairs') {
     next.product.daw.outputPairs = Math.min(8, Math.max(1, Number(payload.pairs ?? 1)));
-    // The native rule, mirrored: a part routed past the new end falls back to the main pair.
-    for (const p of next.rack.parts)
-      p.outputPair = Math.min(next.product.daw.outputPairs - 1, p.outputPair);
     return next;
   }
   if (cmd === 'setPartOutputPair') {
@@ -8260,7 +8851,7 @@ export function applyMockCommand(state, payload) {
       .filter((event) => event.targetId !== payload.targetId);
     return next;
   }
-  if (cmd === 'addMidiSlot' || cmd === 'removeMidiSlot' || cmd === 'moveMidiSlot'
+  if (cmd === 'addMidiSlot' || cmd === 'splitLegacyShaping' || cmd === 'removeMidiSlot' || cmd === 'moveMidiSlot'
       || cmd === 'setMidiSlotBypassed' || cmd === 'setMidiSlotOptions') {
     const target = part(payload.partId);
     if (!target) return next;
@@ -8275,7 +8866,16 @@ export function applyMockCommand(state, payload) {
       return next;
     }
     if (index < 0) return next;
-    if (cmd === 'removeMidiSlot') {
+    if (cmd === 'splitLegacyShaping') {
+      const original = chain[index];
+      if (original.type !== 'fx') return next;
+      const types = ['velocity', 'key', 'chord'];
+      if (original.fx.drumNotes?.length) types.unshift('drumMap');
+      if (chain.length - 1 + types.length > 8) return next;
+      chain.splice(index, 1, ...types.map(type => normalizeMidiSlot({
+        ...original, type, slotId: type === 'chord' ? original.slotId : nextMockId('mock-slot'),
+      })));
+    } else if (cmd === 'removeMidiSlot') {
       chain.splice(index, 1);
     } else if (cmd === 'moveMidiSlot') {
       const to = Math.max(0, Math.min(chain.length - 1, Number(payload.index ?? index)));
@@ -8288,7 +8888,7 @@ export function applyMockCommand(state, payload) {
       // a note shaper.
       const laterModules = ['echo', 'strum', 'humanize', 'chance', 'length', 'latch', 'mpe',
                             'articulation'];
-      const block = chain[index].type === 'arp' ? chain[index].arp
+      const block = ['arp', 'sequencer'].includes(chain[index].type) ? chain[index].arp
         : laterModules.includes(chain[index].type) ? chain[index].mod
         : chain[index].fx;
       for (const [key, value] of Object.entries(payload)) {
@@ -8303,7 +8903,7 @@ export function applyMockCommand(state, payload) {
       if (block === chain[index].fx) applyLegacyChordField(block, payload);
       if ('amount' in payload) chain[index].amount = clampNumber(payload.amount, 0, 1, 1);
       // The arp's scale lives in its fx block, as on the native side.
-      if (chain[index].type === 'arp')
+      if (['arp', 'sequencer'].includes(chain[index].type))
         for (const key of ['followSongKey', 'scaleType', 'scaleRoot'])
           if (key in payload) chain[index].fx[key] = key === 'followSongKey' ? payload[key] === true
             : key === 'scaleRoot' ? Number(payload[key]) : String(payload[key]);
@@ -8336,7 +8936,7 @@ export function applyMockCommand(state, payload) {
     // The part-level setters are doors onto the chain's first slot of that family, exactly
     // as the native side treats them — mirroring here keeps one truth on screen.
     const wantsArp = cmd === 'setPartArp';
-    let slot = target.midiChain.find((s) => (s.type === 'arp') === wantsArp);
+    let slot = target.midiChain.find((s) => ['arp', 'sequencer'].includes(s.type) === wantsArp);
     if (!slot) {
       slot = normalizeMidiSlot({ slotId: nextMockId('mock-slot'), type: wantsArp ? 'arp' : 'fx' });
       target.midiChain[wantsArp ? 'push' : 'unshift'](slot);
@@ -8380,6 +8980,11 @@ export function initInstrumentHostBridge() {
     return;
   }
 
+  onInstrumentHostPractice(packet => hostPractice.update(previous => ({...previous, ...packet,
+    run: packet.options ? packet.run : previous.run})));
+  onInstrumentHostLineCheck(payload=>hostLineCheck.set(payload));
+  onInstrumentHostMidiPortLearn(payload=>hostMidiPortLearn.set(payload || {}));
+  onInstrumentHostInputLearn(payload=>hostInputLearn.set(payload || {}));
   onInstrumentHostAudioDevices((payload) => hostAudioDevices.set(normalizeAudioDevices(payload)));
   onInstrumentHostProject((payload) => hostProject.set(normalizeHostProject(payload)));
   onInstrumentHostBuildProgress((payload) => hostBuild.update((b) => applyBuildProgress(b, payload)));
@@ -8396,6 +9001,14 @@ export function initInstrumentHostBridge() {
   onInstrumentHostMeters(receiveHostMeters);
   onInstrumentHostLibrary((payload) => {
     const normalized = normalizeHostLibrary(payload);
+    if (payload?.consumer === 'assignments') {
+      assignmentSounds.set({query:payload.query || '',records:normalized.records});
+      return;
+    }
+    if (payload?.consumer === 'palette') {
+      hostPaletteSounds.set({ query: payload.query || '', records: normalized.records });
+      return;
+    }
     if (payload?.consumer === 'setlist') {
       hostRackCaptures.set(normalized.records.filter((record) => record.type === 'rack'));
       return;
@@ -8403,6 +9016,11 @@ export function initInstrumentHostBridge() {
     hostLibrary.update((previous) => mergeLibraryPage(previous, normalized));
   });
   onInstrumentHostVersionDiff((payload) => hostVersionDiff.set(normalizeVersionDiff(payload)));
+  onTouchedPageCandidates(rows => touchedPageCandidates.set(Array.isArray(rows) ? rows : []));
+  onRecordingMatches(p => {
+    if (String(p.requestId).startsWith('preview-')) recordingPreviewError.set({requestId:p.requestId,error:p.error || ''});
+    else recordingMatches.set({requestId:p.requestId,matches:(p.matches || []).map(normalizeMatch),error:p.error || ''});
+  });
   onInstrumentHostSimilar((payload) => hostSimilar.set(normalizeSimilar(payload)));
   onInstrumentHostUnplayed((payload) => hostUnplayed.set(normalizeUnplayed(payload)));
   onInstrumentHostRecordFamily((payload) => hostRecordFamily.set(normalizeRecordFamily(payload)));
@@ -8429,6 +9047,7 @@ export function initInstrumentHostBridge() {
     ...state,
     reliability: { ...state.reliability, midi: normalizeMidiHealth(payload) },
   })));
+  onInstrumentHostLayerNote(payload => hostLayerNote.set(payload));
   onInstrumentHostMidiActivity((payload) => hostMidiActivity.update((a) => ({
     device: String(payload?.device ?? ''),
     text: String(payload?.text ?? ''),
@@ -8439,6 +9058,7 @@ export function initInstrumentHostBridge() {
     note: Number.isInteger(payload?.note) ? payload.note : -1,
     channel: Number(payload?.channel ?? 0),
     value: Number(payload?.value ?? 0),
+    attack: payload?.attack ?? null,
     // Every touch since the last tick ([kind, a, b]): 0 note-on (note, velocity), 1 controller
     // (number, value), 2 channel pressure (-, value), 3 poly aftertouch (note, value).
     touch: (Array.isArray(payload?.touch) ? payload.touch : [])
@@ -8617,10 +9237,13 @@ export function initInstrumentHostBridge() {
       patchName: String(p?.patchName ?? ''),
     })).filter((p) => p.partId),
   ));
+  onInstrumentHostPageLayout(payload=>layoutDraft.set(payload));
   onInstrumentHostState((payload) => {
     const next = normalizeHostState(payload);
-    if (next.rack.performanceId !== get(hostState).rack.performanceId) resetHostMeters();
+    if (next.rack.performanceId !== get(hostState).rack.performanceId) { resetHostMeters(); hostLayerNote.set(null); }
     hostState.set(next);
+    if (payload.confirmRackReady && next.rack.performanceId)
+      send({ cmd: 'confirmRackReady', performanceId: next.rack.performanceId });
   });
   onInstrumentHostScanProgress((payload) => {
     hostScanLog.update((lines) => [...lines.slice(-49), String(payload?.line ?? '')]);
@@ -8715,12 +9338,132 @@ function mockGenericLayout(own) {
            aspect: 2.3, controls };
 }
 
+export const markPartSound = partId => send({ cmd: 'markPartSound', partId });
+export const holdPartSound = (partId, held) => send({ cmd: 'holdPartSound', partId, held });
+const mockPartMarks = new Map();
+let mockWorkingRegistry;
+
+export const setCommandSequence = (owner, steps) => send({cmd:'setCommandSequence', ...owner, steps});
+export const testCommandSequence = steps => send({cmd:'testCommandSequence', steps});
+export const captureCommandSequence = enabled => send({cmd:'captureCommandSequence', enabled});
+
+export function runPerformanceCommand(id, target, value) {
+  const payload = performancePayload(id, target, value);
+  if (payload) send(payload);
+}
+
 function send(payload) {
   if (['saveUserPreset', 'saveChainToLibrary', 'saveRackToLibrary'].includes(payload?.cmd)) {
     clearSaveNotice();
     hostLastError.set('');
   }
   if (!isJuceAvailable()) {
+    if (mockWorkingRegistry && !payload.cmd.startsWith('get') && !['hostNote','holdPartSound'].includes(payload.cmd))
+      holdPartSound(get(hostState).heldSoundPart, false);
+    if (payload.cmd === 'setParameter' || payload.cmd === 'setMacroValue') {
+      const targetId = payload.partId || payload.macroId, parameterId = payload.id || '@macro';
+      const key = JSON.stringify([targetId,parameterId]), state = get(hostState);
+      const prev = mockPageTouches.get(key);
+      if (!state.player && !state.stageLocked && (!prev || prev.value !== payload.value)) {
+        const part = state.rack.parts.find(p => p.partId === targetId);
+        const macro = state.rack.macros.find(m => m.macroId === targetId);
+        const label = macro?.name || get(hostParameters).parameters.find(p => p.id === parameterId)?.name || parameterId;
+        mockPageTouches.set(key,{targetId,parameterId,classId:part?.pluginCeId || '',label,
+          targetName:part?.pluginName || macro?.name || '',count:(prev?.count || 0)+1,last:++mockTouchSequence,value:payload.value});
+      }
+    }
+    if (payload.cmd === 'getTouchedPageCandidates') {
+      touchedPageCandidates.set(Array.from(mockPageTouches.values()).sort((a,b)=>b.count-a.count || b.last-a.last));
+      return;
+    }
+    if (payload.cmd === 'createTouchedPage') {
+      const state = get(hostState);
+      if (state.player || state.stageLocked || !payload.name?.trim() || !Array.isArray(payload.rows)
+          || !payload.rows.length || payload.rows.length>8) return;
+      const keys = payload.rows.map(row => JSON.stringify([row.targetId,row.parameterId]));
+      if (new Set(keys).size !== keys.length || keys.some(key => !mockPageTouches.has(key))) return;
+      let next = applyMockCommand(state,{cmd:'addControlPage',name:payload.name});
+      const pageId = next.rack.pages.at(-1).pageId;
+      for (const [i,row] of payload.rows.entries())
+        next = applyMockCommand(next,{cmd:'assignControlSlot',pageId,slotId:'s'+(i+1),partId:row.targetId,parameterId:row.parameterId});
+      hostState.set(next);
+      send({cmd:'showControlPage',pageId});
+      return;
+    }
+    if (payload.cmd === 'matchRecording') {
+      recordingMatches.set({requestId:payload.requestId,matches:[],error:'Recording analysis requires the HoSTage audio engine.'});
+      return;
+    }
+    if (['startRangeCapture','nextRangeCapture','finishRangeCapture','cancelRangeCapture'].includes(payload.cmd)) {
+      const state = get(hostState);
+      const capture = payload.cmd === 'startRangeCapture' ? {...payload} : state.rangeCapture;
+      if (!capture) return;
+      const macro = state.rack.macros.find(m => m.macroId === capture.macroId);
+      const page = state.rack.pages.find(p => p.pageId === capture.pageId);
+      const binding = macro ? macro.targets.find(t => t.targetId === capture.targetId && t.parameterId === capture.parameterId)
+        : page?.slots.find(slot => slot.slotId === capture.slotId);
+      if (!binding || payload.cmd === 'cancelRangeCapture') { hostState.update(s => ({...s,rangeCapture:null})); return; }
+      if (payload.cmd === 'startRangeCapture') {
+        hostState.update(s => ({...s,rangeCapture:{...capture,name:binding.displayName,parameterId:binding.parameterId,targetId:binding.targetId ?? binding.partId}}));
+        return;
+      }
+      const p = state.rack.parts.find(p => p.partId === capture.targetId);
+      const value = capture.parameterId === '@gain' ? (p?.volume ?? 1)/2 : capture.parameterId === '@pan' ? ((p?.pan ?? 0)+1)/2 :
+        get(hostParameters).parameters.find(row => row.id === capture.parameterId)?.value ?? .5;
+      if (payload.cmd === 'nextRangeCapture') hostState.update(s => ({...s,rangeCapture:{...capture,bottom:value}}));
+      else {
+        const fields = {rangeMin:Math.min(capture.bottom,value),rangeMax:Math.max(capture.bottom,value),inverted:value<capture.bottom};
+        if (macro) setMacroTargetOptions(macro.macroId,capture.targetId,capture.parameterId,fields);
+        else setControlSlotOptions(page.pageId,capture.slotId,fields);
+        hostState.update(s => ({...s,rangeCapture:null}));
+      }
+      return;
+    }
+    if (payload.cmd === 'startMacroLearn') {
+      hostState.update(s => s.macroLearning ? s : {...s, macroLearning:true, macroLearnRows:[]});
+      return;
+    }
+    if (['finishMacroLearn','cancelMacroLearn'].includes(payload.cmd)) {
+      const {macroLearnRows:rows} = get(hostState);
+      hostState.update(s => ({...s,macroLearning:false,macroLearnRows:[]}));
+      if (payload.cmd === 'cancelMacroLearn') {
+        for (const row of rows) send({cmd:'setParameter',partId:row.targetId,id:row.parameterId,value:row.from});
+      } else if (rows.length) {
+        send({cmd:'addMacro'});
+        const macroId = get(hostState).rack.macros.at(-1).macroId;
+        for (const row of rows) {
+          const target = {macroId,targetId:row.targetId,parameterId:row.parameterId};
+          send({cmd:'addMacroTarget',...target});
+          send({cmd:'setMacroTargetOptions',...target,rangeMin:Math.min(row.from,row.to),
+            rangeMax:Math.max(row.from,row.to),inverted:row.to < row.from});
+        }
+        send({cmd:'setMacroValue',macroId,value:1,final:true});
+      }
+      return;
+    }
+    if (payload.cmd === 'markPartSound' || payload.cmd === 'holdPartSound') {
+      const {partId} = payload;
+      const registry = get(hostParameters);
+      if (payload.cmd === 'markPartSound') {
+        const part = get(hostState).rack.parts.find(p => p.partId === partId);
+        if (!part?.hasInstrument) return;
+        mockPartMarks.set(partId, registry.partId === partId ? registry : mockHostParameters(partId));
+        hostState.update(s => ({...s, hasSoundMark: true}));
+      } else if (payload.held && mockPartMarks.has(partId) && !mockWorkingRegistry) {
+        const marked = mockPartMarks.get(partId);
+        mockWorkingRegistry = registry;
+        const working = new Map(registry.parameters.map(p => [p.id,p]));
+        const differences = marked.parameters.filter(p => !p.id.startsWith('@') && working.has(p.id) && p.value !== working.get(p.id).value)
+          .map(p => ({id:p.id, name:p.name, marked:p.text, working:working.get(p.id).text}));
+        hostParameters.set(marked);
+        hostState.update(s => ({...s, heldSoundPart:partId, heldSoundDifferences:differences}));
+      } else if (!payload.held && mockWorkingRegistry) {
+        hostParameters.set(mockWorkingRegistry);
+        mockWorkingRegistry = null;
+        hostState.update(s => ({...s, heldSoundPart:'', heldSoundDifferences:[]}));
+      }
+      return;
+    }
     if (payload?.cmd === 'chordPad' || payload?.cmd === 'chordStep') {
       const part = (get(hostState)?.rack?.parts ?? []).find((p) => p.partId === payload.partId);
       const slot = part?.midiChain.find((s) => (payload.slotId ? s.slotId === payload.slotId : s.type === 'chord'));
@@ -8732,11 +9475,28 @@ function send(payload) {
       mockSurfaceInput(payload.data);
       return;
     }
+    if (payload?.cmd === 'getPageLayout') {
+      const p=get(hostState).rack.pages.find(p=>p.pageId===payload.pageId);
+      layoutDraft.set({pageId:payload.pageId,document:p?.layoutDocument ?? null}); return;
+    }
+    if (payload?.cmd === 'setPageLayout' || payload?.cmd === 'setLayoutBinding') {
+      hostState.update(s=>({...s,rack:{...s.rack,pages:s.rack.pages.map(p=>{
+        if(p.pageId!==payload.pageId) return p;
+        if(payload.cmd==='setLayoutBinding') return {...p,layoutBindings:{...p.layoutBindings,[payload.control]:payload.binding}};
+        return {...p,layoutDocument:payload.document,layoutName:payload.document.name,layoutControls:payload.document.exportParameters,
+          layoutBindings:payload.keepBindings?p.layoutBindings:{}};
+      })}}));return;
+    }
+    if (payload?.cmd === 'setKnobsFollow') {
+      hostState.update(s => ({ ...s, surfacePages: { ...s.surfacePages, knobsFollow: payload.enabled } }));
+      return;
+    }
     if (payload?.cmd === 'showSurfaceStagePage') {
+      if(payload.kind==='help') return;
       const state = get(hostState);
-      const index = mockStagePages(state).indexOf(payload.kind);
+      const index = mockStagePages(state,payload.kind).indexOf(payload.kind);
       if (index >= 0 || payload.kind === 'performance')
-        mockSurfaceCursor.update((c) => ({ ...c, page: state.rack.pages.length + index + 1, active: 0 }));
+        mockSurfaceCursor.update((c) => ({ ...c, directKind:payload.kind, page: state.rack.pages.length + index + 1, active: 0 }));
       return;
     }
     if (payload?.cmd === 'showControlPage') {
@@ -8792,9 +9552,60 @@ function send(payload) {
       return;
     }
 
+    if (payload?.cmd === 'importBackingFile') {
+      hostLastError.set('Open the installed application to choose a backing file.');
+      return;
+    }
     // Device commands mutate the device store, everything else the host state.
+    if (payload?.cmd === 'configureOscOutput') {
+      hostAudioDevices.update(devices => {
+        const oscOutputs = { ...devices.oscOutputs };
+        if (payload.remove) delete oscOutputs[payload.name];
+        else oscOutputs[payload.name] = { host: payload.host, port: payload.port };
+        return { ...devices, oscOutputs };
+      });
+      return;
+    }
+    if (payload?.cmd === 'setTalkbackInput') {
+      hostAudioDevices.update(d=>({...d,talkbackInput:payload.channel}));
+      return;
+    }
+    if (['startFeedbackFinder','stopFeedbackFinder','applyFeedbackNotch','clearFeedbackNotch'].includes(payload?.cmd)) {
+      hostState.update(s => {
+        const daw = {...s.product.daw};
+        const {cmd,target,hz} = payload;
+        if (cmd === 'startFeedbackFinder') {
+          if (target !== '@master' && !s.rack.returns.some(r=>r.returnId===target && r.outputPair>0)) return s;
+          daw.feedbackTarget=target;
+          daw.feedbackHz=0;
+          daw.feedbackNotchHz=daw.feedbackNotches?.[target] ?? 0;
+        } else if (daw.feedbackTarget !== target) return s;
+        else if (cmd === 'stopFeedbackFinder') Object.assign(daw,{feedbackTarget:'',feedbackHz:0,feedbackNotchHz:0});
+        else {
+          if (cmd === 'applyFeedbackNotch' && (!hz || hz!==daw.feedbackHz)) return s;
+          daw.feedbackNotchHz = cmd === 'applyFeedbackNotch' ? hz : 0;
+          daw.feedbackNotches = {...daw.feedbackNotches,[target]:daw.feedbackNotchHz};
+        }
+        return {...s,product:{...s.product,daw}};
+      });
+      return;
+    }
+    if (payload?.cmd === 'holdTalkback') {
+      hostState.update(s=>{
+        const daw=s.product.daw;
+        if (payload.down && (get(hostAudioDevices).talkbackInput<0 || !s.rack.returns.some(r=>r.returnId===payload.returnId && r.outputPair>0))) return s;
+        if (!payload.down && daw.talkOwner!==payload.owner) return s;
+        return {...s,product:{...s.product,daw:{...daw,talkbackMix:payload.down?payload.returnId:'',talkOwner:payload.down?payload.owner:''}}};
+      });
+      return;
+    }
     if (payload?.cmd === 'setAudioDevice') {
-      hostAudioDevices.update((d) => ({ ...d, current: String(payload.name ?? d.current) }));
+      hostAudioDevices.update((d) => ({ ...d, current: payload.name ?? d.current,
+        clickPair: payload.clickPair ?? d.clickPair, listenPair: payload.listenDevice != null ? -1 : payload.listenPair ?? d.listenPair,
+        listenDevice: payload.listenPair != null ? '' : payload.listenDevice ?? d.listenDevice,
+        listenReady: payload.listenPair != null ? false : payload.listenDevice != null ? !!payload.listenDevice : d.listenReady,
+        inputName: payload.inputName ?? d.inputName, deviceType: payload.deviceType ?? d.deviceType,
+        sampleRate: payload.sampleRate ?? d.sampleRate, bufferSize: payload.bufferSize ?? d.bufferSize }));
       return;
     }
     if (payload?.cmd === 'setMackieSection') {
@@ -8908,6 +9719,19 @@ function send(payload) {
       return;
     }
     if (payload?.cmd === 'setParameter' || payload?.cmd === 'resetParameter') {
+      if (get(hostState).macroLearning) {
+        const registry = get(hostParameters);
+        const p = registry.partId === payload.partId && registry.parameters.find(p => p.id === payload.id);
+        if (p) hostState.update(state => {
+          const rows = [...state.macroLearnRows];
+          const ix = rows.findIndex(r => r.targetId === payload.partId && r.parameterId === p.id);
+          const from = ix < 0 ? p.value : rows[ix].from;
+          const to = payload.cmd === 'resetParameter' ? p.defaultValue : Number(payload.value);
+          if (ix >= 0) rows.splice(ix,1);
+          if (from !== to) rows.push({targetId:payload.partId,parameterId:p.id,name:p.name,from,to});
+          return {...state,macroLearnRows:rows};
+        });
+      }
       hostParameters.update((registry) => {
         if (registry.partId !== payload.partId) return registry;
         return {
@@ -8998,7 +9822,11 @@ function send(payload) {
       if (!payload.consumer) mockLibraryView = requestedView;
       const page = { offset: payload.offset, limit: payload.limit };
       const library = mockHostLibrary(requestedView, '', payload.cmd === 'getLibrary' ? page : {});
-      if (payload.consumer === 'setlist')
+      if (payload.consumer === 'assignments')
+        assignmentSounds.set({query:payload.query || '',records:library.records});
+      else if (payload.consumer === 'palette')
+        hostPaletteSounds.set({ query: payload.query || '', records: library.records });
+      else if (payload.consumer === 'setlist')
         hostRackCaptures.set(library.records.filter((record) => record.type === 'rack'));
       else
         hostLibrary.update((previous) => mergeLibraryPage(previous, library));
@@ -9347,6 +10175,20 @@ function send(payload) {
       hostLibrary.set(mockHostLibrary(mockLibraryView));
       return;
     }
+    if (payload.cmd === 'makeSongRigFromSound') {
+      const current = get(hostState);
+      const song = current.performance.setlist.items.find(s=>s.itemId===payload.itemId);
+      const part = current.rack.parts.find(p=>p.partId===payload.partId);
+      const sound = get(assignmentSounds).records.find(r=>r.recordId===payload.recordId);
+      if (!song || !part || part.hardware || part.liveInput || !sound || current.stageLocked) return;
+      send({cmd:'saveRackToLibrary',name:song.name+' · '+sound.name});
+      const saved = get(hostLibrary).records.at(-1);
+      if (saved?.type==='rack') {
+        hostRackCaptures.update(rows=>[...rows,saved]);
+        send({cmd:'setSetlistItem',itemId:song.itemId,rackRecordId:saved.recordId});
+      }
+      return;
+    }
     if (payload?.cmd === 'saveUserPreset' || payload?.cmd === 'saveRackToLibrary'
         || payload?.cmd === 'saveChainToLibrary') {
       const kind = payload.cmd === 'saveRackToLibrary' ? 'rack'
@@ -9573,6 +10415,7 @@ function send(payload) {
       if ((record.type === 'preset' || record.type === 'chain') && payload.action === 'add') {
         const next = applyMockCommand(get(hostState), { cmd: 'addPart' });
         const added = next.rack.parts.at(-1);
+        applyRackPlacement(next.rack.parts, added, payload.placement);
         if (record.sourceType === 'hardwarePatch') {
           // The new part becomes a hardware part with the patch on it and no port yet — the
           // port picker is one click away, exactly as native leaves it.
@@ -9682,7 +10525,11 @@ function send(payload) {
     }
     const before = get(hostState);
     const stageBefore = mockStagePages(before);
-    hostState.set(noteMockShowChange(before, applyMockCommand(before, payload), payload));
+    const after = noteMockShowChange(before, applyMockCommand(before, payload), payload);
+    if (['loadInstrument','unloadInstrument','removePart'].includes(payload.cmd))
+      mockPartMarks.delete(payload.partId);
+    if (['openShow','newShow','loadPerformance'].includes(payload.cmd)) mockPartMarks.clear();
+    hostState.set({...after, hasSoundMark:mockPartMarks.has(after.rack.focusedPartId)});
     // A stage page switched on is shown at once, as the broker shows it on the keyboard: the
     // switch is how the page is asked for.
     if (String(payload?.cmd ?? '').endsWith('OnSurface')) {
@@ -9692,6 +10539,14 @@ function send(payload) {
       if (shown) {
         const controlPages = state?.rack?.pages?.length ?? 0;
         mockSurfaceCursor.update((c) => ({ ...c, page: controlPages + 1 + stage.indexOf(shown), active: 0 }));
+      }
+      else {
+        const controlPages = state?.rack?.pages?.length ?? 0;
+        mockSurfaceCursor.update(c => {
+          const previous = stageBefore[c.page - controlPages - 1];
+          if (!previous) return c;
+          return { ...c, page: stage.includes(previous) ? controlPages + 1 + stage.indexOf(previous) : controlPages };
+        });
       }
     }
     return;
@@ -9705,18 +10560,50 @@ export const setStageLock = (enabled) => send({ cmd: 'setStageLock', enabled: en
 export const setTryAsPlayer = (on) => send({ cmd: 'setTryAsPlayer', on: on === true });
 export const beginStageUnlock = () => send({ cmd: 'beginStageUnlock' });
 export const cancelStageUnlock = () => send({ cmd: 'cancelStageUnlock' });
+export const pollPluginFolders = () => send({cmd:'pollPluginFolders'});
+export const scanNoticedModules = () => send({cmd:'scanNoticedModules'});
+export const dismissPluginNotice = () => send({cmd:'dismissPluginNotice'});
 export const scanForInstruments = () => send({ cmd: 'scan' });
+export const jumpHostHistory = (redo,steps) => send({cmd:redo?'redoHostEdit':'undoHostEdit',steps});
 export const undoHostEdit = () => send({ cmd: 'undoHostEdit' });
 export const redoHostEdit = () => send({ cmd: 'redoHostEdit' });
 export const addScanPath = (path) => send({ cmd: 'addScanPath', path });
 export const browseScanPath = () => send({ cmd: 'browseScanPath' });
 export const removeScanPath = (path) => send({ cmd: 'removeScanPath', path });
 export const clearQuarantine = (modulePath) => send({ cmd: 'clearQuarantine', modulePath });
+export const measureRoundTrip = () => send({ cmd:'measureRoundTrip' });
+export const cancelRoundTrip = () => send({ cmd:'cancelRoundTrip' });
+export const addLiveInput = () => send({ cmd:'addLiveInput' });
+export const setTalkbackInput = channel => send({cmd:'setTalkbackInput',channel});
+export const holdTalkback = (returnId,owner,down) => send({cmd:'holdTalkback',returnId,owner,down});
+export const listenStrip = strip => send({cmd:'listenStrip',strip});
+export const clearSolos = () => send({cmd: 'clearSolos'});
+export const muteInputs = () => send({ cmd:'muteInputs' });
+export const beginInputLearn = (partId,name) => send({cmd:'beginInputLearn',partId,name});
+export const cancelInputLearn = () => send({cmd:'cancelInputLearn'});
+export const requestLineCheck = () => send({cmd:'getLineCheck'});
+export const startLineCheck = () => send({cmd:'startLineCheck'});
+export const lineCheckAction = (action,index) => send({cmd:'lineCheckAction',action,index});
+export const beginMidiPortLearn = (partId,name) => send({cmd:'beginMidiPortLearn',partId,name});
+export const cancelMidiPortLearn = () => send({cmd:'cancelMidiPortLearn'});
+export const mapNamedMidi = (partId,name,port) => send({cmd:'mapNamedMidi',partId,name,port});
+export const mapNamedOutput = (slot,name,physical) => send({cmd:'mapNamedOutput',slot,name,physical});
+export const identifyOutput = (physical,confirmMain) => send({cmd:'identifyOutput',physical,confirmMain});
+export const mapNamedInput = (partId,name,channel) => send({cmd:'mapNamedInput',partId,name,channel});
+export const setInputChannelStrip = (partId,settings) => send({cmd:'setInputChannelStrip',partId,settings});
+export const configureLiveInput = (partId, fields) => send({ cmd:'configureLiveInput', partId, ...fields });
 export const addRackPart = () => send({ cmd: 'addPart' });
+export const editSelectedParts = (partIds, field, value = 0) => send({ cmd: 'editSelectedParts', partIds, field, value });
 export const removeRackPart = (partId) => send({ cmd: 'removePart', partId });
+export const layoutDraft = writable(null);
+export const requestPageLayout = pageId => {layoutDraft.set(null);send({cmd:'getPageLayout',pageId});};
+export const setPageLayout = (pageId,document,keepBindings=false) => send({cmd:'setPageLayout',pageId,document,keepBindings});
+export const setLayoutBinding = (pageId,control,binding) => send({cmd:'setLayoutBinding',pageId,control,binding});
+export const previewPageLayout = pageId => send({cmd:'previewPageLayout',pageId});
+export const setKnobsFollow = (enabled) => send({cmd: "setKnobsFollow", enabled});
 export const focusRackPart = (partId, fields = {}) => send({ cmd: 'focusPart', partId, ...fields });
 export const moveRackPart = (partId, index) => send({ cmd: 'movePart', partId, index });
-export const loadInstrument = (partId, ceId) => send({ cmd: 'loadInstrument', partId, ceId });
+export const loadInstrument = (partId, ceId, placement) => send({ cmd: 'loadInstrument', partId, ceId, ...(placement ? {placement} : {}) });
 export const unloadInstrument = (partId) => send({ cmd: 'unloadInstrument', partId });
 export const setPartMixer = (partId, fields) => send({ cmd: 'setPartMixer', partId, ...fields });
 export const setPartMidiRules = (partId, fields) => send({ cmd: 'setPartMidiRules', partId, ...fields });
@@ -9738,8 +10625,11 @@ export const closeEditor = (partId = '') => send(partId
   : { cmd: 'closeEditor' });
 export const floatEditor = (partId) => send({ cmd: 'floatEditor', partId });
 export const closeEditorWindow = (partId) => send({ cmd: 'closeEditorWindow', partId });
+export const configureOscOutput = fields => send({cmd:'configureOscOutput', ...fields});
+export const setAbletonLink = enabled => send({ cmd: 'setAbletonLink', enabled });
+export const setMidiClockOutput = (id) => send({ cmd: 'setMidiClockOutput', id });
 export const requestAudioDevices = () => send({ cmd: 'getAudioDevices' });
-export const setAudioDevice = (name) => send({ cmd: 'setAudioDevice', name });
+export const setAudioDevice = (choice) => send({ cmd: 'setAudioDevice', ...(typeof choice === 'string' ? {name:choice} : choice) });
 export const setMidiInputEnabled = (id, enabled) => send({ cmd: 'setMidiInputEnabled', id, enabled });
 /** Read Mackie Control / HUI ports as controls (faders, B-buttons, Bank, transport), or hand
     them back to the instruments as plain MIDI. */
@@ -9761,12 +10651,14 @@ export function requestParameters(partId) {
 }
 export const setParameter = (partId, id, value) => send({ cmd: 'setParameter', partId, id, value });
 export const setParameterText = (partId, id, text) => send({ cmd: 'setParameterText', partId, id, text });
-export const quickLearnParameter = (partId, parameterId) =>
-  send({ cmd: 'quickLearnParameter', partId, parameterId });
+export const quickLearnParameter = (partId, parameterId, gesture = '') =>
+  send({ cmd: 'quickLearnParameter', partId, parameterId, gesture });
 export const resetParameter = (partId, id) => send({ cmd: 'resetParameter', partId, id });
 export const beginParameterGesture = (partId, id) => send({ cmd: 'beginParameterGesture', partId, id });
 export const endParameterGesture = (partId, id) => send({ cmd: 'endParameterGesture', partId, id });
-export const addEffect = (chainId, ceId) => send({ cmd: 'addEffect', chainId, ceId });
+export const transferChainBlock = (drag, destination, copy) =>
+  send({cmd:'transferChainBlock', id:drag.id, kind:drag.kind, source:drag.source, destination, copy});
+export const addEffect = (chainId, ceId, index) => send({ cmd: 'addEffect', chainId, ceId, ...(Number.isInteger(index) ? {index} : {}) });
 export const removeEffect = (effectId) => send({ cmd: 'removeEffect', effectId });
 export const moveEffect = (effectId, index) => send({ cmd: 'moveEffect', effectId, index });
 export const setCanvasPosition = (nodeId, x, y) =>
@@ -9775,11 +10667,16 @@ export const clearCanvasPositions = () => send({ cmd: 'clearCanvasPositions' });
 /** Opens the native picker; `file` is for tests and scripts, never the UI. */
 export const setPluginArtwork = (ceId, file) => send({ cmd: 'setPluginArtwork', ceId, file });
 export const clearPluginArtwork = (ceId) => send({ cmd: 'clearPluginArtwork', ceId });
+export const setEffectFailSilent = (effectId, silent) => send({cmd:'setEffectFailSilent', effectId, silent});
+export const setInsertLane = (effectId, laneB) => send({ cmd: 'setInsertLane', effectId, laneB });
+export const setEffectMix = (effectId, mix) => send({ cmd: 'setEffectMix', effectId, mix });
 export const setEffectBypassed = (effectId, bypassed) => send({ cmd: 'setEffectBypassed', effectId, bypassed });
 export const openEffectEditor = (effectId) => send({ cmd: 'openEffectEditor', effectId });
 export const addReturn = (name) => send(name ? { cmd: 'addReturn', name } : { cmd: 'addReturn' });
 export const removeReturn = (returnId) => send({ cmd: 'removeReturn', returnId });
 export const renameReturn = (returnId, name) => send({ cmd: 'renameReturn', returnId, name });
+export const setReturnOutput = (returnId, pair) => send({cmd:'setReturnOutput', returnId, pair});
+export const setPreFaderSend = (partId, returnId, pre) => send({cmd:'setPreFaderSend', partId, returnId, pre});
 export const setReturnLevel = (returnId, level) => send({ cmd: 'setReturnLevel', returnId, level });
 export const addBus = (name) => send(name ? { cmd: 'addBus', name } : { cmd: 'addBus' });
 export const removeBus = (busId) => send({ cmd: 'removeBus', busId });
@@ -9790,8 +10687,8 @@ export const setBusDestination = (busId, destinationBusId) =>
 /** One part driving another: '' hands the part back to the keyboard. */
 export const setPartMidiSource = (partId, sourcePartId) =>
   send({ cmd: 'setPartMidiSource', partId, sourcePartId: sourcePartId ?? '' });
-export const addLayerGroup = (name = '', partIds = []) => send({
-  cmd: 'addLayerGroup', ...(name ? { name } : {}), ...(partIds.length ? { partIds } : {}),
+export const addLayerGroup = (name = '', partIds = [], method = '') => send({
+  cmd: 'addLayerGroup', ...(method ? {method} : {}), ...(name ? { name } : {}), ...(partIds.length ? { partIds } : {}),
 });
 export const removeLayerGroup = (layerGroupId) =>
   send({ cmd: 'removeLayerGroup', layerGroupId });
@@ -9807,11 +10704,31 @@ export const setPartDestination = (partId, busId) =>
   send({ cmd: 'setPartDestination', partId, busId });
 export const setSendLevel = (partId, returnId, level) =>
   send({ cmd: 'setSendLevel', partId, returnId, level });
-export const setExtraOut = (partId, pairIndex, gain) =>
-  send({ cmd: 'setExtraOut', partId, pairIndex, gain });
+export const startFeedbackFinder = target => send({cmd:'startFeedbackFinder',target});
+export const stopFeedbackFinder = target => send({cmd:'stopFeedbackFinder',target});
+export const applyFeedbackNotch = (target,hz) => send({cmd:'applyFeedbackNotch',target,hz});
+export const clearFeedbackNotch = target => send({cmd:'clearFeedbackNotch',target});
+export const setGroupSwitch = (strip,field,on) => send({cmd:'setGroupSwitch',strip,field,on});
+export const setMonitorPan = (partId,returnId,pan) => send({cmd:'setMonitorPan',partId,returnId,pan});
+export const setMonitorSend = (partId, returnId, level) =>
+  send({ cmd: 'setSendLevel', partId, returnId, level, monitorMix: true });
+export const setExtraOut = (partId, pairIndex, gain,fields={}) =>
+  send({ cmd: 'setExtraOut', partId, pairIndex, gain,...fields });
 export const removeExtraOut = (partId, pairIndex) => send({ cmd: 'removeExtraOut', partId, pairIndex });
 export const setHardwareConfig = (partId, fields) => send({ cmd: 'setHardwareConfig', partId, ...fields });
 export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
+export const importHardwarePanel = partId => send({cmd:"importHardwarePanel",partId});
+export const hardwareOffer = (output,action) => send({cmd:"hardwareOffer",output,action});
+export const movePartLayerGroup = (partId,layerGroupId) => send({cmd:'movePartLayerGroup',partId,layerGroupId});
+export const swapSurfaceAssignments=(pageId,source,kind,index,layer)=>send({cmd:"swapSurfaceAssignments",pageId,source,kind,index,layer});
+export const previewPageCopy=(pageId,source,destination)=>send({cmd:"previewControlPageCopy",pageId,source,destination});
+export const finishPageCopy=(token,choices,cancel)=>send({cmd:"copyControlPage",token,choices,cancel});
+export const takeOverBandRig = () => send({cmd:"takeOverBandRig"});
+export const setBandFollow = (link,standby=false) => send({cmd:"setBandFollow",link,standby});
+export const setTabletRemote = enabled => send({cmd:"setTabletRemote",enabled});
+export const readHardwareControls = (partId,input,dump) => send({cmd:"readHardwareControls",partId,input,dump});
+export const importPanelProfile = partId => send({cmd:"importPanelProfile",partId});
+export const openHardwarePanel = partId => send({cmd:"openHardwarePanel",partId});
 export const sendHardwareProgram = (partId) => send({ cmd: 'sendHardwareProgram', partId });
 
 // -- hardware total recall ----------------------------------------------------------------
@@ -9860,6 +10777,10 @@ export const compareHardwarePatch = (partId, recordId) => {
   send({ cmd: 'compareHardwarePatches', partId, recordId });
 };
 export const clearPatchCompare = () => hostPatchCompare.set(null);
+export const rangeCommand = (cmd, target = {}) => send({cmd,...target});
+export const startMacroLearn = () => send({cmd:'startMacroLearn'});
+export const finishMacroLearn = () => send({cmd:'finishMacroLearn'});
+export const cancelMacroLearn = () => send({cmd:'cancelMacroLearn'});
 export const addMacro = (name) => send(name ? { cmd: 'addMacro', name } : { cmd: 'addMacro' });
 export const removeMacro = (macroId) => send({ cmd: 'removeMacro', macroId });
 export const renameMacro = (macroId, name) => send({ cmd: 'renameMacro', macroId, name });
@@ -9908,6 +10829,7 @@ export const resetRandomModulator = (randomId) =>
   send({ cmd: 'resetRandomModulator', randomId });
 export const removeRandomModulator = (randomId) =>
   send({ cmd: 'removeRandomModulator', randomId });
+export const addEnvelopePage = () => send({ cmd: 'addControlPage', name: 'ADSR', envelopeLayout: true });
 export const addControlPage = (name) => send(name ? { cmd: 'addControlPage', name } : { cmd: 'addControlPage' });
 export const generateControlPages = (partId) => send({ cmd: 'generateControlPages', partId });
 export const removeControlPage = (pageId) => send({ cmd: 'removeControlPage', pageId });
@@ -9992,6 +10914,8 @@ export const saveResponseProfile = (name, portHint, fields) => send({
 });
 export const removeResponseProfile = (name) => send({ cmd: 'removeResponseProfile', name });
 /** Plays (velocity > 0) or releases a pad of a Chords module: bank * 8 + pad. */
+export const selectArticulation = (partId, slotId, entryId) =>
+  send({ cmd: 'selectArticulation', partId, slotId, entryId });
 export const chordPad = (partId, slotId, pad, velocity) =>
   send({ cmd: 'chordPad', partId, pad, velocity, ...(slotId ? { slotId } : {}) });
 /** Moves a Chords progression: { step } jumps there, { delta } steps by that much. */
@@ -10009,6 +10933,7 @@ export const requestLibrary = (query = '', type = '') =>
     one continues it (mergeLibraryPage). */
 export const requestLibraryPage = (query, offset, limit) =>
   send({ cmd: 'getLibrary', ...normalizeLibraryQuery(query), offset, limit });
+export const requestPaletteSounds = (query) => send({ cmd: 'getLibrary', type: 'preset', consumer: 'palette', query });
 export const requestRackCaptures = () => send({ cmd: 'getLibrary', type: 'rack', consumer: 'setlist' });
 
 /** Save the view you are looking at as a rail entry. Omitting the query means "what is on
@@ -10137,9 +11062,9 @@ export const saveChainToLibrary = (partId, name) =>
 export const setLibraryUserMetadata = (recordId, fields) =>
   send({ cmd: 'setLibraryUserMetadata', recordId, ...fields });
 export const removeLibraryRecord = (recordId) => send({ cmd: 'removeLibraryRecord', recordId });
-export const loadLibraryRecord = (recordId, action = 'focused', partId) =>
+export const loadLibraryRecord = (recordId, action = 'focused', partId, placement) =>
   send(partId ? { cmd: 'loadLibraryRecord', recordId, action, partId }
-              : { cmd: 'loadLibraryRecord', recordId, action });
+              : { cmd: 'loadLibraryRecord', recordId, action, ...(placement ? {placement} : {}) });
 // --- Stage 6: the performance system -------------------------------------------------------
 export const transportPlay = () => send({ cmd: 'transportPlay' });
 export const transportStop = () => send({ cmd: 'transportStop' });
@@ -10149,7 +11074,8 @@ export const setTimeSignature = (numerator, denominator) =>
   send({ cmd: 'setTimeSignature', numerator, denominator });
 export const setTransportPosition = (ppq) => send({ cmd: 'setTransportPosition', ppq });
 export const setExternalClock = (enabled) => send({ cmd: 'setExternalClock', enabled });
-export const addPattern = (name) => send(name ? { cmd: 'addPattern', name } : { cmd: 'addPattern' });
+export const addPattern = (name,kind) => send({cmd:'addPattern',name,kind});
+export const doubleBuildPattern = patternId => send({cmd:'doubleBuildPattern',patternId});
 export const removePattern = (patternId) => send({ cmd: 'removePattern', patternId });
 export const renamePattern = (patternId, name) => send({ cmd: 'renamePattern', patternId, name });
 export const setPatternOptions = (patternId, fields) =>
@@ -10205,6 +11131,9 @@ export const startGestureRecording = (clipId = '', mode = 'overdub') =>
 export const finishGestureRecording = () => send({ cmd: 'finishGestureRecording' });
 export const cancelGestureRecording = () => send({ cmd: 'cancelGestureRecording' });
 export const clearGestureLanes = (clipId) => send({ cmd: 'clearGestureLanes', clipId });
+export const startRehearsalRun = name => send({cmd:'startPerformanceRecording',name,rehearsal:true});
+export const setRehearsalNote = (songId,itemId,note) => send({cmd:'setRehearsalNote',songId,itemId,note});
+export const setRehearsalLoop = itemId => send({cmd:'setRehearsalLoop',itemId});
 export const startPerformanceRecording = (name = '') =>
   send(name ? { cmd: 'startPerformanceRecording', name } : { cmd: 'startPerformanceRecording' });
 export const finishPerformanceRecording = () => send({ cmd: 'finishPerformanceRecording' });
@@ -10222,6 +11151,7 @@ export const setSceneClip = (sceneId, clipId, included) =>
 export const launchScene = (sceneId) => send({ cmd: 'launchScene', sceneId });
 export const addSetlistItem = (sceneId, name) => send({ cmd: 'addSetlistItem', sceneId, name });
 export const removeSetlistItem = (itemId) => send({ cmd: 'removeSetlistItem', itemId });
+export const importBackingFile = itemId => send({cmd:'importBackingFile', itemId});
 export const setSetlistItem = (itemId, fields) => send({ cmd: 'setSetlistItem', itemId, ...fields });
 export const moveSetlistItem = (itemId, index) => send({ cmd: 'moveSetlistItem', itemId, index });
 export const setSetlistOptions = (fields) => send({ cmd: 'setSetlistOptions', ...fields });
@@ -10243,7 +11173,10 @@ export const setArrangementOptions = (fields, songId) => send(withSong({ cmd: 's
 export const startArrangement = (index = 0) => send({ cmd: 'startArrangement', index });
 export const stopArrangement = () => send({ cmd: 'stopArrangement' });
 export const setPartArp = (partId, fields) => send({ cmd: 'setPartArp', partId, ...fields });
-export const addMidiSlot = (partId, type) => send({ cmd: 'addMidiSlot', partId, type });
+export const inputPerformanceTool=(partId,action)=>send({cmd:"inputPerformanceTool",partId,action});
+export const previewMidiModule = (partId, type) => send({cmd: "previewMidiModule", partId, type});
+export const addMidiSlot = (partId, type, audition=false) => send({ cmd: 'addMidiSlot', partId, type, audition });
+export const splitLegacyShaping = (partId, slotId) => send({ cmd: 'splitLegacyShaping', partId, slotId });
 export const removeMidiSlot = (partId, slotId) => send({ cmd: 'removeMidiSlot', partId, slotId });
 export const moveMidiSlot = (partId, slotId, index) =>
   send({ cmd: 'moveMidiSlot', partId, slotId, index });
@@ -10255,6 +11188,7 @@ export const setPartMidiFx = (partId, fields) => send({ cmd: 'setPartMidiFx', pa
 
 // --- Stage 7: the mature generated product --------------------------------------------------
 export const setMasterLevel = (level) => send({ cmd: 'setMasterLevel', level });
+export const setOutputLevel = (pair,level) => send({cmd:'setOutputLevel',pair,level});
 export const setOutputPairs = (pairs) => send({ cmd: 'setOutputPairs', pairs });
 export const setPartOutputPair = (partId, pair) => send({ cmd: 'setPartOutputPair', partId, pair });
 export const claimHardwareSurface = () => send({ cmd: 'claimHardwareSurface' });
@@ -10267,8 +11201,13 @@ export const openShow = (file, builtIn = false) => send({ cmd: 'openShow', file,
 export const revertShow = () => send({ cmd: 'revertShow' });
 export const deleteShow = (file) => send({ cmd: 'deleteShow', file });
 export const importShow = () => send({ cmd: 'importShow' });
+export const importShowDocument = (document, sourceName) => send({ cmd:'importShow', document, sourceName });
+export const loadPartFile = (partId, name, bytes) => send({ cmd:'loadPartFile', partId, name, bytes });
 export const exportShow = () => send({ cmd: 'exportShow' });
 export const setShowChanges = (mode) => send({ cmd: 'setShowChanges', mode: mode === 'save' ? 'save' : 'keep' });
+export const captureGig = (show,name) => send({cmd:'captureGig',show,name});
+export const compareGig = (show,file) => send({cmd:'compareGig',show,file});
+export const exportGig = (show,file) => send({cmd:'exportGig',show,file});
 export const refreshShows = () => send({ cmd: 'refreshShows' });
 // A player: this HoSTage copied into a folder with the chosen shows (PlayerCreator.h). The host
 // asks where; shows are { file, builtIn } rows from the list.
@@ -10298,6 +11237,7 @@ export const removeLicence = () => send({ cmd: 'removeLicence' });
 export const activateLicenceHere = () => send({ cmd: 'activateLicenceHere' });
 export const deactivateLicenceHere = () => send({ cmd: 'deactivateLicenceHere' });
 
+export const checkWindowsReadiness = () => send({ cmd: 'checkWindowsReadiness' });
 export const previewSupportBundle = (options = {}) =>
   send({ cmd: 'previewSupportBundle', ...options });
 export const exportSupportBundle = (options = {}) =>
@@ -10320,3 +11260,6 @@ export const buildHostProduct = () => {
 };
 export const installCreatorLicence = (text) => send({ cmd: 'installCreatorLicence', text: String(text ?? '') });
 export const removeCreatorLicence = () => send({ cmd: 'removeCreatorLicence' });
+
+// Populate after the normalizers and their supporting tables have initialized.
+hostState.set(emptyHostState());

@@ -51,7 +51,7 @@ try {
   assert.equal(await page.getByRole('button', { name: /^More controls for/ }).count(), 0);
   assert.equal(await page.getByLabel('Collapse part controls').count(), 0);
   for (const row of await page.getByTestId('sounds-rack-part').all()) {
-    for (const action of ['part-move-up', 'part-move-down', 'part-open-editor', 'part-float-editor', 'part-unload', 'part-remove', 'part-range'])
+    for (const action of ['part-reorder', 'part-open-editor', 'part-float-editor', 'part-unload', 'part-remove', 'part-range'])
       assert.equal(await row.getByTestId(action).isVisible(), true, `${action} is directly available`);
     for (const name of ['Active', 'Mute', 'Solo'])
       assert.equal(await row.getByRole('button', { name, exact: true }).isVisible(), true);

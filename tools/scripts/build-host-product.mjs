@@ -78,22 +78,23 @@ export function factoryPerformance(raw, { includeStageNotes = false } = {}) {
   if (!raw || typeof raw !== 'object') return null;
   if (includeStageNotes) return raw;
 
-  const setlist = raw.setlist;
-  if (!setlist || !Array.isArray(setlist.items)) return raw;
-
-  // The item keeps its name, its scene, its rack and its tempo — the set is what it plays, and
-  // that half is not a confidence. Only the prose goes.
-  return {
-    ...raw,
-    setlist: {
-      ...setlist,
-      items: setlist.items.map((item) => {
-        if (!item || typeof item !== 'object') return item;
-        const { notes, ...rest } = item;
-        return notes === undefined ? item : { ...rest, notes: '' };
-      }),
-    },
-  };
+  const withoutCharts = arrangement => ({
+    ...arrangement,
+    items: arrangement.items.map(section => section?.chart ? { ...section, chart: '' } : section),
+  });
+  const shipped = { ...raw };
+  if (Array.isArray(raw.arrangement?.items))
+    shipped.arrangement = withoutCharts(raw.arrangement);
+  if (Array.isArray(raw.setlist?.items)) {
+    shipped.setlist = { ...raw.setlist, items: raw.setlist.items.map(song => {
+      if (!song || typeof song !== 'object') return song;
+      const copy = { ...song };
+      if (copy.notes !== undefined) copy.notes = '';
+      if (Array.isArray(song.sections?.items)) copy.sections = withoutCharts(song.sections);
+      return copy;
+    }) };
+  }
+  return shipped;
 }
 
 /** hostage.json: which program this is and which product (CE/src/InstrumentHost/HostageManifest.h).
@@ -199,6 +200,8 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
       return lower.endsWith('.exe') && !lower.includes('scanner')
         && lower !== 'ceditorpluginworker.exe';
     }),
+    hardwareCatalog: firstMatch(candidateDirs.standalone, (n) => n === "Hardware instruments"),
+    linkLicenses: firstMatch(candidateDirs.standalone, (n) => n === 'Link-Licenses.txt'),
     vst3Bundle: firstMatch(candidateDirs.vst3, (n) => n.toLowerCase().endsWith('.vst3')),
     scannerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginscanner.exe'),
     liveWorkerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginworker.exe'),
@@ -217,16 +220,44 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
 
     Pure: returns operations, executes nothing. Only the targets the manifest enables appear,
     and each op names the artifact it needs so a missing one refuses with its own name. */
+export function backingFileIds(show, performance) {
+  const ids = new Set();
+  function collect(rack) {
+    for (const song of rack?.setlist?.items ?? []) {
+      for (const stem of song?.backing ?? []) {
+        if (!/^[a-f0-9]{32}\.[a-z0-9]{1,8}$/.test(stem.asset))
+          throw new Error('Invalid backing file identifier in the show');
+        ids.add(stem.asset);
+      }
+    }
+  }
+  collect(show?.rack ?? performance);
+  for (const record of show?.library?.records ?? [])
+    if (record.type === 'rack' && record.rackManifest) collect(JSON.parse(record.rackManifest));
+  return [...ids];
+}
+
 export function stagePlan({ project, artifacts, stageDir, performanceJson = null,
-                            showJson = null, showFileName = null }) {
+                            showJson = null, showFileName = null, backingFiles = [] }) {
   const show = showJson && showFileName ? showFileName : null;
   const ops = [];
   const missing = [];
 
+  const addMedia = root => {
+    for (const file of backingFiles) {
+      const to = path.join(root, 'shows', 'Backing files', file.asset);
+      ops.push(file.from ? {kind:'copyFile', from:file.from, to} : {kind:'writeFile', contents:file.contents, to});
+    }
+  };
   if (project.includeStandalone) {
     if (!artifacts.standaloneExe) missing.push('CEHostStandalone (no .exe under its artefacts directory)');
     else {
       ops.push({ kind: 'copyFile', from: artifacts.standaloneExe, to: path.join(stageDir, 'Standalone', path.basename(artifacts.standaloneExe)) });
+      addMedia(path.join(stageDir, 'Standalone'));
+      if (artifacts.hardwareCatalog)
+        ops.push({kind:"copyDir",from:artifacts.hardwareCatalog,to:path.join(stageDir,"Standalone","Hardware instruments")});
+      if (artifacts.linkLicenses)
+        ops.push({ kind: 'copyFile', from: artifacts.linkLicenses, to: path.join(stageDir, 'Standalone', 'Link-Licenses.txt') });
       if (artifacts.scannerExe)
         ops.push({ kind: 'copyFile', from: artifacts.scannerExe, to: path.join(stageDir, 'Standalone', 'CEditorPluginScanner.exe') });
       if (artifacts.liveWorkerExe)
@@ -246,6 +277,7 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
     else {
       const bundleName = path.basename(artifacts.vst3Bundle);
       ops.push({ kind: 'copyDir', from: artifacts.vst3Bundle, to: path.join(stageDir, 'VST3', bundleName) });
+      addMedia(path.join(stageDir, 'VST3', bundleName, 'Contents', 'Resources'));
       if (artifacts.scannerExe)
         ops.push({
           kind: 'copyFile',
@@ -420,15 +452,30 @@ async function main() {
   // The show the editor wrote ships as the product's first show: the rack with every sound its
   // songs point at. Without one, the bare rack ships as the factory state, as before.
   let showJson = null;
+  const embedded = new Map();
   const showFileName = showFileNameFor(project.productName);
   if (args.show && existsSync(args.show)) {
     try {
-      const parsed = JSON.parse(readFileSync(args.show, 'utf8'));
+      let parsed = JSON.parse(readFileSync(args.show, 'utf8'));
+      if (Array.isArray(parsed) && parsed[0] === 'HoSTage media 1') {
+        const [, document, ...media] = parsed;
+        const required = new Set(backingFileIds(document));
+        for (const [info, ...chunks] of media) {
+          if (!required.delete(info.asset)) throw new Error('Unexpected backing file in show');
+          const bytes = Buffer.concat(chunks.map(chunk => Buffer.from(chunk, 'base64')));
+          if (bytes.length !== info.bytes || createHash('sha256').update(bytes).digest('hex') !== info.sha256)
+            throw new Error('Damaged backing file in show');
+          embedded.set(info.asset, bytes);
+        }
+        if (required.size) throw new Error('Incomplete backing files in show');
+        parsed = document;
+      }
       if (parsed?.format === 'hostage-show') {
         showJson = `${JSON.stringify(factoryShow(parsed, { includeStageNotes: project.includeStageNotes }))}\n`;
         console.log(`  show: ${args.show} -> shows/${showFileName}`);
       }
-    } catch {
+    } catch (error) {
+      if (/backing file/i.test(error.message)) throw error;
       showJson = null;
     }
     if (!showJson) console.log('  show: unreadable — shipping the bare rack instead');
@@ -463,7 +510,14 @@ async function main() {
   }
 
   const stageDir = path.join(args.out, 'stage');
-  const { ops, missing } = stagePlan({ project, artifacts, stageDir, performanceJson, showJson, showFileName });
+  const backingFiles = backingFileIds(showJson && JSON.parse(showJson), performanceJson && JSON.parse(performanceJson)).map(asset => {
+    if (embedded.has(asset)) return {asset, contents:embedded.get(asset)};
+    const dir = path.dirname(showJson ? args.show : performanceFile);
+    const from = [dir, path.dirname(dir)].map(base => path.join(base, 'Backing files', asset)).find(file => existsSync(file));
+    if (!from) throw new Error('Missing backing file: ' + asset);
+    return {asset, from};
+  });
+  const { ops, missing } = stagePlan({ project, artifacts, stageDir, performanceJson, showJson, showFileName, backingFiles });
   const symbolsRoot = path.join(args.out, 'private-symbols');
   const workerExeSha256 = artifacts.liveWorkerExe
     ? await sha256File(artifacts.liveWorkerExe) : null;

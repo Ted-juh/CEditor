@@ -1,4 +1,5 @@
 <script>
+  import CommandSequenceEditor from "./CommandSequenceEditor.svelte";
   /**
    * Songs: the set on the left, the chosen song on the right. A song is built from sections,
    * each a scene held for a number of bars, drawn to scale on a timeline you drag: a block to
@@ -6,7 +7,7 @@
    * things done to the whole set before the show, so they sit together at the bottom.
    */
   import {
-    hostState, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
+    hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
     addArrangementItem, removeArrangementItem, setArrangementItem, moveArrangementItem,
     setArrangementOptions, startArrangement, stopArrangement,
@@ -15,6 +16,11 @@
   import { parseSongLength } from '../../utils/stageScreen.js';
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
+  import { hostPartLabel } from "../../utils/hostTargetContext.js";
+  import AssignmentLibrary from "./AssignmentLibrary.svelte";
+  import ShowMidiCues from './ShowMidiCues.svelte';
+  import SongBackingFiles from './SongBackingFiles.svelte';
+  import ShowOscCues from './ShowOscCues.svelte';
   import ControllerPagePick from './ControllerPagePick.svelte';
   import PropertyToggle from '../../properties/PropertyToggle.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
@@ -51,6 +57,39 @@
     if (!song) return;
     if (songIndex !== current) setlistGo(songIndex);
     if (song.sections.length > 0 && fromTop) startArrangement(0);
+  }
+
+  let assignment = $state(null);
+  let hover = $state('');
+  let rigOffer = $state(null);
+  const focusedInstrument = $derived($hostState.rack.parts.find(p=>p.partId===$hostState.rack.focusedPartId && !p.hardware && !p.liveInput));
+  const acceptsSong = $derived(assignment && (assignment.kind!=='sound' || focusedInstrument));
+  function pick(source) {
+    assignment = source;
+    hover = '';
+  }
+  function over(event,id) {
+    if (!acceptsSong) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    hover = id;
+  }
+  function drop(event,id,scene = false) {
+    if (!assignment || (scene && assignment.kind !== 'page')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (scene) setSceneOptions(id,{pageId:assignment.id,discreteAssignment:true});
+    else if (assignment.kind==='sound' && focusedInstrument) {
+      rigOffer = {itemId:id,song:songs.find(s=>s.itemId===id)?.name,partId:focusedInstrument.partId,
+        part:hostPartLabel(focusedInstrument,$hostState.rack.parts.indexOf(focusedInstrument)),recordId:assignment.id,sound:assignment.name};
+    }
+    else if (assignment.kind!=='sound') setSetlistItem(id,assignment.kind === 'rack' ? {rackRecordId:assignment.id,discreteAssignment:true} : {pageId:assignment.id,discreteAssignment:true});
+    pick(null);
+  }
+  function songScenes(item) {
+    const ids = new Set([item.sceneId,...item.sections.map(s => s.sceneId)]);
+    return performance.scenes.filter(s => ids.has(s.sceneId));
   }
 
   // ---- the set: drag a song by its grip to reorder, or Alt+arrows on a focused row --------
@@ -138,6 +177,14 @@
 </script>
 
 <div class="perf-body setlist-body songs-page" data-testid="perf-setlist">
+  <AssignmentLibrary onpick={pick} />
+  {#if rigOffer}
+    <div class="song-head" role="group" aria-label="Make a rig for this song">
+      <span>Make a rig for {rigOffer.song} with {rigOffer.sound} on {rigOffer.part}?</span>
+      <button type="button" onclick={()=>{makeSongRigFromSound(rigOffer.itemId,rigOffer.partId,rigOffer.recordId);rigOffer=null;}}>Make rig</button>
+      <button type="button" onclick={()=>rigOffer=null}>Cancel</button>
+    </div>
+  {/if}
   <div class="songs-grid">
     <!-- The set ---------------------------------------------------------------------------- -->
     <section class="set" aria-label="The set">
@@ -152,6 +199,9 @@
         {#each songs as item, index (item.itemId)}
           {@const preload = preloadFor(item)}
           <div class="song-row" class:picked={song?.itemId === item.itemId} class:now={current === index}
+               class:accept={!!acceptsSong} class:over={hover === item.itemId}
+               ondragover={e=>over(e,item.itemId)} ondrop={e=>drop(e,item.itemId)}
+               ondragleave={e=>{if (!e.currentTarget.contains(e.relatedTarget) && hover===item.itemId) hover='';}}
                class:dragging={songDrag?.itemId === item.itemId}
                class:drop-above={songDrag && songDrag.to === index && songDrag.from > index}
                class:drop-below={songDrag && songDrag.to === index && songDrag.from < index}
@@ -160,13 +210,24 @@
             <span class="n">{index + 1}</span>
             <span class="song-text">
               <b>{item.name}</b>
-              <small>{songSummary(item, item.sceneName)}</small>
+              <small>{hover===item.itemId ? (assignment?.kind === 'rack' ? 'Set rig to ' : assignment?.kind === 'sound' ? 'Make rig with ' : 'Set page to ') + assignment?.name : songSummary(item, item.sceneName)}</small>
             </span>
             {#if current === index}<span class="chip now" title="The song on stage now">now</span>{/if}
             {#if preload}<span class={`chip ${preload.state}`} title={preload.error}>{preload.state === 'ready' ? 'ready' : preload.state}</span>{/if}
             <span class="grip" title="Drag to move; or Alt+↑/↓" role="presentation"
                   onpointerdown={(e) => beginSongDrag(e, item, index)} onpointermove={moveSongDrag}
                   onpointerup={endSongDrag} onpointercancel={() => (songDrag = null)}>⋮⋮</span>
+            {#if assignment?.kind === 'page'}
+              <div class="scene-targets">
+                {#each songScenes(item) as scene (scene.sceneId)}
+                  {@const key = item.itemId + '/' + scene.sceneId}
+                  <span class="accept" role="group" aria-label={scene.name} class:over={hover===key}
+                    ondragover={e=>over(e,key)} ondrop={e=>drop(e,scene.sceneId,true)}>
+                    {scene.name}{hover===key ? ' · Set page to '+assignment.name : ''}
+                  </span>
+                {/each}
+              </div>
+            {/if}
           </div>
         {/each}
       </div>
@@ -184,6 +245,10 @@
             <ScrubValue value={song.tempo} min={0} max={300} step={1} fineStep={0.1} label={`Tempo for ${song.name}`}
                         testid="setlist-tempo" format={(v) => (v > 0 ? `${Math.round(v * 10) / 10}` : 'keep')}
                         onchange={(tempo) => setSetlistItem(song.itemId, { tempo })} />
+          </div>
+          <div class="field" title="Added to the set transpose when this song plays">Song transpose
+            <ScrubValue value={song.transpose ?? 0} min={-24} max={24} step={1} fineStep={1}
+              label="Song transpose in semitones" onchange={(transpose) => setSetlistItem(song.itemId,{transpose})} />
           </div>
           <div class="field" title="How long the song should take on stage. The stage's timers count toward it.">Length
             <ScrubValue value={song.plannedSeconds} min={0} max={3600} step={15} fineStep={1}
@@ -206,6 +271,13 @@
           {/if}
         </div>
 
+        {#key song.itemId}
+          <SongBackingFiles {song} />
+          {#key song.itemId}<CommandSequenceEditor owner={{ownerKind:"song",ownerId:song.itemId}} steps={song.commandSteps}/>{/key}
+              <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
+          <ShowOscCues cues={song.oscCues} onsave={oscCues => setSetlistItem(song.itemId,{oscCues})} />
+        {/key}
+
         <div class="timeline">
           <div class="timeline-head">
             <span class="label">Sections{song.sections.length ? ` · ${shownTotal} bars` : ''}</span>
@@ -214,6 +286,7 @@
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}
+              <button type="button" onclick={() => exportSectionMarkers(song.itemId)}>Export MIDI markers…</button>
               <PropertyToggle compact label="Loop" value={song.sectionsLoop} disabled={playingThis}
                               onchange={(loop) => setArrangementOptions({ loop }, song.itemId)} />
             {/if}
@@ -288,6 +361,17 @@
               <span class="spacer"></span>
               <button type="button" class="ghost danger" data-testid="song-section-remove"
                       onclick={() => { removeArrangementItem(section.itemId, song.itemId); pickedSectionId = ''; }}>Remove section</button>
+              {#key section.itemId}<CommandSequenceEditor owner={{ownerKind:"section",ownerId:section.itemId,songId:song.itemId}} steps={section.commandSteps}/>{/key}
+              <label class="field notes-field section-chart">Lyrics and chords
+                <textarea rows="3" value={section.chart} spellcheck="false"
+                  onchange={(e) => setArrangementItem(section.itemId, { chart: e.currentTarget.value }, song.itemId)}></textarea>
+              </label>
+              <label><input type="checkbox" checked={section.useEnergy} onchange={e=>setArrangementItem(section.itemId,{useEnergy:e.currentTarget.checked},song.itemId)}/> Pattern energy</label>
+              {#if section.useEnergy}
+                {#each [['startEnergy','From',-100,100],['endEnergy','To',-100,100],['riseBars','Rise (bars)',0,8]] as field}
+                <label>{field[1]} <input type="number" min={field[2]} max={field[3]} value={section[field[0]]} onchange={e=>setArrangementItem(section.itemId,{[field[0]]:Number(e.currentTarget.value)},song.itemId)}/></label>
+                {/each}
+              {/if}
             </div>
           {/if}
         </div>
@@ -323,6 +407,10 @@
         <button type="button" class="ghost" title="Check saved rig references without loading plug-ins or sending MIDI"
                 onclick={() => checkSetlistSoundcheck()}>Check setlist</button>
         <button type="button" class="ghost" onclick={onShowMixer}>Mixer</button>
+        <span class="field inline" title="Transpose all instrument parts. Backing files retain their original key.">Set transpose
+          <ScrubValue value={performance.setlist.transpose ?? 0} min={-24} max={24} step={1} fineStep={1}
+            label="Set transpose in semitones" onchange={(transpose) => setSetlistOptions({transpose})} />
+        </span>
         <span class="field inline" title="Warm upcoming full-rack captures before they are needed">Preload
           <Segmented options={[{ value: 0, label: 'Off' }, { value: 1, label: 'Next song' }, { value: 2, label: 'Next 2' }]}
                      value={performance.setlist.preloadAhead} label="Preload ahead" testid="setlist-preload"
@@ -340,6 +428,11 @@
 </div>
 
 <style>
+  .scene-targets { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px; }
+  .scene-targets:empty { display:none; }
+  .scene-targets span { padding:4px 6px; }
+  .accept { outline:1px dashed var(--host-accent); outline-offset:-1px; }
+  .song-row.over,.scene-targets .over { background:var(--host-accent-surface,#28473d); outline-style:solid; }
   .songs-page { flex-direction: column; gap: 14px; width: 100%; }
   .songs-grid { display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); gap: 14px; width: 100%; align-items: start; }
   .set, .song, .before-show { border: 1px solid var(--host-line); border-radius: var(--host-radius-panel, 8px); background: var(--host-bg-deep, #12171b); padding: 10px; min-width: 0; }
@@ -366,12 +459,12 @@
   .song-text b { font-size: 13px; color: var(--host-text, #d6dbe0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .song-text small { font-size: 10.5px; color: var(--host-text-dim, #6c7783); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip { font: 600 9.5px var(--host-font-mono, monospace); padding: 1px 6px; border-radius: 8px; border: 1px solid var(--host-line); color: var(--host-text-soft, #9aa5b1); }
-  .chip.now { border-color: #b8782a; color: #ffb347; }
-  .chip.ready { border-color: #2f5a3a; color: #8fd19e; }
-  .chip.degraded { border-color: #7a5a2a; color: #d9a441; }
-  .grip { cursor: grab; color: #4a5866; font-size: 12px; touch-action: none; user-select: none; }
+  .chip.now { border-color: var(--skin-warn, #b8782a); color: var(--skin-warn, #ffb347); }
+  .chip.ready { border-color: var(--skin-on, #2f5a3a); color: var(--skin-on, #8fd19e); }
+  .chip.degraded { border-color: var(--skin-warn, #7a5a2a); color: var(--skin-warn, #d9a441); }
+  .grip { cursor: grab; color: var(--skin-gridS, #4a5866); font-size: 12px; touch-action: none; user-select: none; }
   .song { display: flex; flex-direction: column; gap: 12px; }
-  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #aab4bd; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--skin-label, #aab4bd); }
   .field.inline { flex-direction: row; align-items: center; gap: 6px; }
   .name-field input { font-size: 16px; font-weight: 650; width: 220px; }
   .timeline { display: flex; flex-direction: column; gap: 6px; }
@@ -386,8 +479,8 @@
   .block b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .block small { font: 600 10px var(--host-font-mono, monospace); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .block.picked { box-shadow: 0 0 0 2px #fff inset; }
-  .block.playing { box-shadow: 0 0 0 2px #58d68d inset; }
-  .block.missing { background: repeating-linear-gradient(135deg, #3a4450 0 6px, #2c343d 6px 12px); color: #d9a441; }
+  .block.playing { box-shadow: 0 0 0 2px var(--skin-on, #58d68d) inset; }
+  .block.missing { background: repeating-linear-gradient(135deg, var(--skin-gridS, #3a4450) 0 6px, var(--skin-grid, #2c343d) 6px 12px); color: var(--skin-warn, #d9a441); }
   .block.moving { opacity: .55; }
   .block.drop-before { box-shadow: -3px 0 0 #fff; }
   .block.drop-after { box-shadow: 3px 0 0 #fff; }
@@ -397,6 +490,8 @@
   .block .edge::after { content: ''; position: absolute; right: 3px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: #0d111588; }
   .add-section { width: 220px; }
   .section-editor { padding: 8px 10px; border: 1px solid var(--host-line); border-radius: 6px; background: var(--host-surface, #171c21); }
+  .section-chart { flex-basis: 100%; }
+  .section-chart textarea { font-family: monospace; }
   .notes-field textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12px; }
   @media (max-width: 760px) {
     .songs-grid { grid-template-columns: minmax(0, 1fr); }

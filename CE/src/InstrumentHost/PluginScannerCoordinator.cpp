@@ -2,6 +2,8 @@
 #include "PluginSnapshotPath.h"
 #include <atomic>
 #include <chrono>
+#include <filesystem>
+#include <set>
 #include <thread>
 
 namespace ceditor::host
@@ -14,6 +16,7 @@ namespace
     {
         PluginClassRecord c;
         c.ceId         = e.getStringAttribute ("ceId");
+        c.formatName   = e.getStringAttribute ("format", "VST3");
         c.name         = e.getStringAttribute ("name");
         c.vendor       = e.getStringAttribute ("manufacturer");
         c.version      = e.getStringAttribute ("version");
@@ -138,7 +141,7 @@ PluginScannerCoordinator::JobResult PluginScannerCoordinator::runOneJob (const j
 }
 
 PluginScannerCoordinator::ScanOutcome PluginScannerCoordinator::scanModules (const juce::StringArray& modulePaths,
-                                                                             PluginCatalog& catalog)
+                                                                             PluginCatalog& catalog, ScanScope scope)
 {
     const auto log = [this] (const juce::String& line)
     {
@@ -147,7 +150,8 @@ PluginScannerCoordinator::ScanOutcome PluginScannerCoordinator::scanModules (con
     };
 
     ScanOutcome outcome;
-    catalog.markMissingExcept (modulePaths);
+    if (scope == ScanScope::allFolders)
+        catalog.markMissingExcept (modulePaths);
 
     const auto marker = markerFile (options.markerDirectory);
 
@@ -237,18 +241,29 @@ juce::StringArray PluginScannerCoordinator::enumerateVst3Candidates (const juce:
 
     // Recursive by hand rather than a wildcard iterator: a .vst3 can be a bundle DIRECTORY,
     // and the walk must record it and not descend into it.
+    std::set<std::filesystem::path> ancestors;
     std::function<void (const juce::File&)> walk = [&] (const juce::File& dir)
     {
+        std::error_code error;
+        const auto absolute = std::filesystem::canonical(std::filesystem::u8path(dir.getFullPathName().toRawUTF8()), error);
+        if (error || !ancestors.insert(absolute).second)
+            return;
         for (const auto& entry : juce::RangedDirectoryIterator (dir, false, "*",
                                                                 juce::File::findFilesAndDirectories))
         {
             const auto f = entry.getFile();
 
-            if (f.getFileName().endsWithIgnoreCase (".vst3"))
+            if (f.hasFileExtension ("vst3")
+               #if JUCE_LINUX
+                || (f.isDirectory() && f.hasFileExtension ("lv2"))
+                || (f.existsAsFile() && f.hasFileExtension ("clap"))
+               #endif
+               )
                 found.add (f.getFullPathName());
             else if (f.isDirectory())
                 walk (f);
         }
+        ancestors.erase(absolute);
     };
 
     for (const auto& root : roots)
@@ -260,7 +275,7 @@ juce::StringArray PluginScannerCoordinator::enumerateVst3Candidates (const juce:
     return found;
 }
 
-juce::Array<juce::File> PluginScannerCoordinator::defaultWindowsVst3Roots()
+juce::Array<juce::File> PluginScannerCoordinator::defaultVst3Roots()
 {
     juce::Array<juce::File> roots;
 
@@ -270,6 +285,7 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultWindowsVst3Roots()
             roots.add (f);
     };
 
+   #if JUCE_WINDOWS
     addIfPresent (juce::File ("C:\\Program Files\\Common Files\\VST3"));
     addIfPresent (juce::File ("C:\\Program Files (x86)\\Common Files\\VST3"));
 
@@ -279,6 +295,25 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultWindowsVst3Roots()
                                                .getChildFile ("Common")
                                                .getChildFile ("VST3"));
 
+   #elif JUCE_LINUX
+    addIfPresent(juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".vst3"));
+    addIfPresent(juce::File("/usr/local/lib/vst3"));
+    addIfPresent(juce::File("/usr/lib/vst3"));
+    addIfPresent (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".lv2"));
+    addIfPresent (juce::File ("/usr/lib/lv2"));
+    addIfPresent (juce::File ("/usr/local/lib/lv2"));
+    addIfPresent (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".clap"));
+    addIfPresent (juce::File ("/usr/lib/clap"));
+    addIfPresent (juce::File ("/usr/local/lib/clap"));
+    for (const auto* variable : { "LV2_PATH", "CLAP_PATH" })
+        for (const auto& path : juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable (variable, {}), ":", {}))
+            if (juce::File::isAbsolutePath (path))
+                addIfPresent (juce::File (path));
+   #elif JUCE_MAC
+    addIfPresent(juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                     .getChildFile("Library/Audio/Plug-Ins/VST3"));
+    addIfPresent(juce::File("/Library/Audio/Plug-Ins/VST3"));
+   #endif
     return roots;
 }
 

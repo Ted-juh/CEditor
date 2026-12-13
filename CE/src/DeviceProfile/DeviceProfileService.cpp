@@ -63,7 +63,7 @@ std::shared_ptr<DeviceProfileEngine> sharedEngineForFile (const juce::File& file
     return engine;
 }
 } // namespace
-DeviceProfileService::DeviceProfileService()
+DeviceProfileService::DeviceProfileService (std::optional<RackPort> port) : rackPort (std::move (port))
 {
     startUp();
 }
@@ -790,6 +790,7 @@ juce::var DeviceProfileService::getDiagnostics() const
  */
 void DeviceProfileService::loadInternalTestProfiles (bool force)
 {
+    if (rackPort) return;
     // Long enough that a MIDI stream cannot make this touch the disk more than once per second;
     // short enough that regenerating a profile and switching to the app picks it up on arrival.
     static constexpr double rescanIntervalMs = 1000.0;

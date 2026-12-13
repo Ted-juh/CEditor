@@ -1,5 +1,4 @@
 <script>
-  import { onDestroy } from 'svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   /**
    * MidiChainPanel.svelte — a part's MIDI inserts, in the order the player put them.
@@ -29,24 +28,36 @@
   import { shapeLabel } from '../utils/chordBuilder.js';
   import { HUMANIZE_FEELS, humanizeFeelOf, beatsToMs } from '../utils/noteModuleViews.js';
   import {
-    hostState, hostArpStep, hostChordLearn,
+    showSurfaceStagePage, hostState, hostArpStep, hostChordLearn,
     midiSlotTypes, midiSlotLabels,
-    addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
+    previewMidiModule, addMidiSlot, splitLegacyShaping, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
     reorderIndexForDrop,
-    hostNote,
+    hostCanvasDrag, selectArticulation,
     learnKeyChord, cancelKeyChordLearn, clearKeyChord, hostChordsLive, chordPad, chordStep,
     hostMidiActivity, saveResponseProfile, removeResponseProfile, setPartKey,
     hostModuleActivity, saveModulePreset, removeModulePreset,
   } from '../stores/instrumentHost.js';
 
-  let { part } = $props();
+  let { part, openSlotId = $bindable('') } = $props();
 
+  let drumKey=$state(36);
+  let moduleMenu = $state(false);
+  let auditionType = '';
+  function audition(partId,type) {
+    if (auditionType === type) return;
+    auditionType = type;
+    previewMidiModule(partId,type);
+  }
+  $effect(() => {
+    const id = part.partId;
+    const open = moduleMenu;
+    return () => { if (open) audition(id,''); };
+  });
   let chain = $derived(part?.midiChain ?? []);
   // The scale names the build understands come from the native side, like everywhere else.
   let scales = $derived($hostState.performance.scales);
   // The pictures label time in milliseconds at the tempo actually set.
   let tempo = $derived($hostState.performance.transport?.tempo ?? 120);
-  let openSlotId = $state('');
   let openSlot = $derived(chain.find((slot) => slot.slotId === openSlotId) ?? null);
 
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -79,7 +90,7 @@
 
   /** What a slot is doing, in a few words, so a collapsed chain still reads. */
   function summary(slot) {
-    if (slot.type === 'arp')
+    if (['arp', 'sequencer'].includes(slot.type))
       return slot.arp.enabled
         ? [slot.arp.mode === 'pattern' ? 'drawn' : slot.arp.mode,
            `${RATE_CHOICES.find(([n]) => n === slot.arp.stepsPerBeat)?.[1] ?? `${slot.arp.stepsPerBeat}/beat`}`
@@ -191,34 +202,6 @@
       entry.articulationId !== articulationId) });
   }
 
-  const auditionTimers = new Map();
-
-  function auditionArticulation(entry) {
-    const channel = entry.triggerChannel || part.channel || 1;
-    const key = `${channel}:${entry.triggerNote}`;
-    const previous = auditionTimers.get(key);
-    if (previous) {
-      clearTimeout(previous);
-      hostNote(entry.triggerNote, 0, false, channel);
-    }
-    hostNote(entry.triggerNote, 100, true, channel);
-    const timer = setTimeout(() => {
-      if (auditionTimers.get(key) !== timer) return;
-      auditionTimers.delete(key);
-      hostNote(entry.triggerNote, 0, false, channel);
-    }, 80);
-    auditionTimers.set(key, timer);
-  }
-
-  onDestroy(() => {
-    for (const [key, timer] of auditionTimers) {
-      clearTimeout(timer);
-      const [channel, note] = key.split(':').map(Number);
-      hostNote(note, 0, false, channel);
-    }
-    auditionTimers.clear();
-  });
-
   /** Beats as a musician reads them. Everything in these modules is timed in beats rather
       than milliseconds — a strum that is right at 90bpm is wrong at 160 — so the labels have
       to be musical too, or the numbers mean nothing on the way in. */
@@ -239,12 +222,14 @@
   let slotDrag = $state({ id: '', overId: '', after: false });
 
   function slotDragStart(event, slotId) {
+    const slot = chain.find(block => block.slotId === slotId);
+    hostCanvasDrag.set({kind:'module',id:slotId,source:part.partId,label:midiSlotLabels[slot.type]});
     slotDrag = { id: slotId, overId: '', after: false };
     event.dataTransfer?.setData('text/plain', slotId);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
   }
 
-  function slotDragEnd() { slotDrag = { id: '', overId: '', after: false }; }
+  function slotDragEnd() { hostCanvasDrag.set({kind:'',id:'',label:''}); slotDrag = { id: '', overId: '', after: false }; }
 
   const inLowerHalf = (event) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -274,14 +259,19 @@
 <div class="midi-chain" data-testid="host-midi-chain">
   <div class="fx-head">
     <strong>MIDI chain</strong>
-    <select value="" aria-label="Add a MIDI module"
-            onchange={(e) => { if (e.currentTarget.value) addMidiSlot(part.partId, e.currentTarget.value);
-                               e.currentTarget.value = ''; }}>
-      <option value="" disabled>+ Add module…</option>
-      {#each midiSlotTypes as type (type)}
-        <option value={type}>{midiSlotLabels[type]}</option>
-      {/each}
-    </select>
+    <div class="module-picker" role="group" aria-label="Add a MIDI module"
+         onfocusout={e=>{if(!e.currentTarget.contains(e.relatedTarget)) moduleMenu=false;}}
+         >
+      <button type="button" aria-expanded={moduleMenu} onclick={()=>moduleMenu=!moduleMenu}>+ Add module…</button>
+      {#if moduleMenu}
+        <div class="module-list" role="group" aria-label="Audition modules" onpointerleave={()=>audition(part.partId,'')}>
+          {#each midiSlotTypes.filter(type => type !== 'fx') as type (type)}
+            <button type="button" data-module-type={type} onkeydown={e=>{if(e.key==='Escape') moduleMenu=false;}} onfocus={()=>audition(part.partId,type)} onpointerenter={()=>audition(part.partId,type)}
+                    onclick={()=>{addMidiSlot(part.partId,type,true); audition(part.partId,''); moduleMenu=false;}}>{midiSlotLabels[type]}</button>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 
   {#if chain.length === 0}
@@ -309,6 +299,10 @@
           {midiSlotLabels[slot.type]}
           <span class="slot-summary">{summary(slot)}</span>
         </button>
+        {#if slot.type !== 'fx'}
+          <button type="button" class="ghost" title="Edit this module on the CTRL49"
+                  onclick={() => showSurfaceStagePage('chain',{partId:part.partId,slotId:slot.slotId})}>CTRL49</button>
+        {/if}
         <button type="button" class="ghost" title="Earlier in the chain" disabled={index === 0}
                 onclick={() => moveMidiSlot(part.partId, slot.slotId, index - 1)}>▲</button>
         <button type="button" class="ghost" title="Later in the chain" disabled={index === chain.length - 1}
@@ -321,11 +315,27 @@
 
       {#if openSlotId === slot.slotId}
         <div class="slot-body">
+          {#if slot.type === 'fx'}
+            {@const needed = slot.fx.drumNotes?.length ? 3 : 2}
+            <button type="button" disabled={chain.length + needed > 8 || $hostState.stageLocked}
+                    onclick={() => splitLegacyShaping(part.partId, slot.slotId)}>Split Note shaping into modules</button>
+            <span class="hint">{chain.length + needed > 8 ? `This split needs ${needed} free MIDI slots.` :
+              'Velocity, Key and Chords become separately editable. Chord trigger ranges then follow the output of Key.'}</span>
+          {/if}
           {#if slot.type !== 'articulation'}
-            <ModuleBar {slot} presets={$hostState.modulePresets.filter((p) => p.type === slot.type)}
+            <ModuleBar {slot} partId={part.partId} presets={$hostState.modulePresets.filter((p) => p.type === slot.type)}
                        set={(fields) => set(slot, fields)}
                        onsave={(name, settings) => saveModulePreset(slot.type, name, settings)}
                        onremove={(name) => removeModulePreset(slot.type, name)} />
+          {/if}
+          {#if slot.type==='drumMap'}
+            <label>Incoming note <input type="number" min="0" max="127" bind:value={drumKey} /></label>
+            <label>Play note <input type="number" min="0" max="127" value={slot.fx.drumNotes?.[drumKey] ?? drumKey}
+              onchange={e=>{
+                const src=Math.max(0,Math.min(127,Math.round(drumKey || 0)));
+                const notes=Array.from({length:Math.max(src+1,slot.fx.drumNotes?.length ?? 0)},(_,i)=>slot.fx.drumNotes?.[i] ?? i);
+                notes[src]=Number(e.currentTarget.value);set(slot,{drumNotes:notes});
+              }} /></label>
           {/if}
           {#if slot.type === 'key' || slot.type === 'fx'}
             <KeyEditor fx={slot.fx} set={(fields) => set(slot, fields)} {part} {scales} {chain} labels={midiSlotLabels}
@@ -483,7 +493,8 @@
                   <div class="articulation-row">
                     <button type="button" class="articulation-trigger"
                             title={`Send ${keyName(articulation.triggerNote)} now`}
-                            onclick={() => auditionArticulation(articulation)}>
+                            disabled={!slot.mod.articulationEnabled || slot.bypassed || !part.enabled}
+                            onclick={() => selectArticulation(part.partId, slot.slotId, articulation.articulationId)}>
                       <span>{keyName(articulation.triggerNote)}</span>
                       <small>play</small>
                     </button>
@@ -580,8 +591,8 @@
             </div>
           {/if}
 
-          {#if slot.type === 'arp'}
-            <ArpEditor arp={slot.arp} set={(fields) => set(slot, fields)} identity={slot.slotId}
+          {#if ['arp', 'sequencer'].includes(slot.type)}
+            <ArpEditor sequencer={slot.type === 'sequencer'} arp={slot.arp} set={(fields) => set(slot, fields)} identity={slot.slotId}
                        playStep={$hostArpStep[part.partId] ?? -1} />
           {/if}
         </div>
@@ -591,6 +602,9 @@
 </div>
 
 <style>
+  .module-picker { position:relative; }
+  .module-list { position:absolute; right:0; z-index:5; display:grid; min-width:10em; max-height:16em; overflow:auto; background:var(--panel, #1b2127); }
+  .module-list button { text-align:left; }
   .midi-chain { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--host-line-soft);
                 padding-top: 8px; }
   .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -598,16 +612,16 @@
   .slot.open { border-color: var(--host-accent); }
   /* The insertion line, drawn on the side the module will land. An inset shadow rather than a
      real element, so nothing shifts under the pointer while you are aiming at it. */
-  .slot.drop-before { box-shadow: inset 0 2px 0 0 #5b9bd5; }
-  .slot.drop-after  { box-shadow: inset 0 -2px 0 0 #5b9bd5; }
+  .slot.drop-before { box-shadow: inset 0 2px 0 0 var(--skin-primary, #5b9bd5); }
+  .slot.drop-after  { box-shadow: inset 0 -2px 0 0 var(--skin-primary, #5b9bd5); }
   .slot.lifted { opacity: 0.45; }
-  .slot-grip { flex: none; cursor: grab; color: #66707b; font-size: 13px; line-height: 1; user-select: none; }
-  .slot-grip:hover { color: #d6dbe0; }
+  .slot-grip { flex: none; cursor: grab; color: var(--skin-foot, #66707b); font-size: 13px; line-height: 1; user-select: none; }
+  .slot-grip:hover { color: var(--skin-text, #d6dbe0); }
   .slot-head { display: flex; align-items: center; gap: 6px; padding: 5px 6px; }
   .slot-light { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--host-text-faint, #65717c); }
   .slot-light.on { background: var(--host-active, #58a879); box-shadow: 0 0 5px var(--host-active, #58a879); }
-  .slot-light.on.busy { background: #b5ffd2; box-shadow: 0 0 9px #8cf5b5; }
-  .slot-index { color: #66707b; font-size: 10px; width: 12px; }
+  .slot-light.on.busy { background: var(--skin-on, #b5ffd2); box-shadow: 0 0 9px var(--skin-on, #8cf5b5); }
+  .slot-index { color: var(--skin-foot, #66707b); font-size: 10px; width: 12px; }
   /* Green runs, red is bypassed — the same language as the insert rows.
      The selector carries .slot-head for weight, not for reach: this name is also a .ghost
      button, and .ghost sets a colour of its own at equal specificity further down, so a plain
@@ -615,11 +629,11 @@
      eaten by .ghost; a semantic colour on a utility-classed element has to out-specify it. */
   .slot-name { flex: 1; text-align: left; display: flex; align-items: baseline; gap: 8px;
                font-size: 12px; }
-  .slot-head .slot-name { color: #8fc4a8; }
+  .slot-head .slot-name { color: var(--skin-on, #8fc4a8); }
   .slot.bypassed .slot-name { color: #d68a8a; }
-  .slot-summary { color: #7d8894; font-size: 10px; }
+  .slot-summary { color: var(--skin-dim, #7d8894); font-size: 10px; }
   .slot-body { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px 8px; }
-  .mini-field { display: flex; flex-direction: column; gap: 3px; color: #9aa5b1; font-size: 11px; }
+  .mini-field { display: flex; flex-direction: column; gap: 3px; color: var(--skin-label, #9aa5b1); font-size: 11px; }
   .mpe-controls, .mpe-routing { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; }
   .mpe-routing { padding-top: 7px; border-top: 1px solid var(--host-line-soft); }
   .mpe-controls select { min-width: 142px; }
@@ -634,7 +648,7 @@
   .articulation-list { display: flex; flex-direction: column; gap: 5px; width: 100%; }
   .articulation-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
                       padding: 7px; border: 1px solid var(--host-line-soft);
-                      border-radius: var(--host-radius-panel); background: #111820; }
+                      border-radius: var(--host-radius-panel); background: var(--skin-bg, #111820); }
   .articulation-row input[type="number"] { width: 64px; }
   .articulation-row select { min-width: 94px; }
   .articulation-name { flex: 1 1 150px; }
@@ -646,8 +660,8 @@
   .articulation-trigger span { font: 600 11px var(--host-font-mono, monospace); }
   .articulation-trigger small { color: var(--host-text-dim); font-size: 8px; text-transform: uppercase; }
   .slot :global(.articulation-remove) { align-self: center; margin-left: auto; }
-  .hint { color: #66707b; font-size: 10px; max-width: 150px; }
-  .empty-hint { color: #66707b; font-size: 12px; }
+  .hint { color: var(--skin-foot, #66707b); font-size: 10px; max-width: 150px; }
+  .empty-hint { color: var(--skin-foot, #66707b); font-size: 12px; }
   .ghost { background: none; border: 1px solid var(--host-line-soft); border-radius: var(--host-radius-control); color: var(--host-text-soft);
            cursor: pointer; font-size: 11px; padding: 2px 6px; }
   .ghost:disabled { opacity: 0.35; cursor: default; }

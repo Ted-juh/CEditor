@@ -1,4 +1,14 @@
 <script>
+  import {setRehearsalLoop,takeOverBandRig,setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
+  let bandLink=$state("");
+  import {setTalkbackInput} from '../stores/instrumentHost.js';
+  import PluginSwapReview from "./PluginSwapReview.svelte";
+  import { isJuceAvailable } from '../bridge/bridge.js';
+  import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
+  import SoundMark from './SoundMark.svelte';
+  import ModulationSources from './ModulationSources.svelte';
+  import ModulationTarget from './ModulationTarget.svelte';
+  import MasterEq from './MasterEq.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -20,12 +30,12 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import {
     hostState,
-    undoHostEdit, redoHostEdit,
+    undoHostEdit, redoHostEdit, jumpHostHistory,
     hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
-    filterInstruments, filterEffects, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
-    addRackPart, removeRackPart, moveRackPart, focusRackPart, loadInstrument, unloadInstrument,
+    filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
+    addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, setKnobsFollow, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
-    requestAudioDevices, setAudioDevice, setMidiInputEnabled, setMackieSection,
+    requestAudioDevices, setAbletonLink, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
     creatorCanBuild, installCreatorLicence, removeCreatorLicence,
     adoptLegacyData, declineLegacyData,
@@ -37,7 +47,7 @@
     hostParamLearn, learnControlSlotParameter, cancelLearnControlSlotParameter,
     toggleParameterFavourite, parameterShortlist,
     hostArpStep,
-    hostCanvasDrag,
+    hostCanvasDrag, transferChainBlock, loadLibraryRecord, loadPartFile, importShowDocument,
     hostChordLearn, learnKeyChord, cancelKeyChordLearn, clearKeyChord,
     walkPartPreset,
     setPresetAudition,
@@ -45,11 +55,11 @@
 
     saveUserPreset, saveRackToLibrary, saveChainToLibrary,
 
-    addEffect, removeEffect, moveEffect, setEffectBypassed, openEffectEditor,
+    addEffect, removeEffect, moveEffect, setInsertLane, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
     reorderIndexForDrop, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
     addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
-    addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel,
+    addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel, showSurfaceStagePage,
     setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram,
     setPartMidiSource, hostKeyboardMode, showPartRange, showKeyboardPlay, partColor, midiSourceWouldLoop,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
@@ -69,15 +79,35 @@
   import { selectAllOnFocus } from '../utils/selectOnFocus.js';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import ParamBar from '../components/controls/ParamBar.svelte';
+  import {effectMeasurements} from '../stores/hostMeters.js';
+  import LiveInputTools from "./LiveInputTools.svelte";
+  import EffectReading from './EffectReading.svelte';
   import Knob from '../components/controls/Knob.svelte';
+  import HostAppearance from './HostAppearance.svelte';
+  import { skinStyle, palettes } from '../utils/hostageSkin.js';
+  import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
+  import { setControlScreenSkin } from '../stores/instrumentHost.js';
+  const appearance = readStoredJson('hostage.appearance', {}) || {};
+  let programSkin = $state(palettes[appearance.program] ? appearance.program : 0);
+  let stageSkin = $state(palettes[appearance.stage] ? appearance.stage : -1);
+  function chooseSkin(area, id) {
+    if (area === 'controller') { setControlScreenSkin(id); return; }
+    if (area === 'program') programSkin = id;
+    if (area === 'stage') stageSkin = id;
+    writeStoredJson('hostage.appearance', {program:programSkin, stage:stageSkin});
+  }
+  import HostCommandPalette from './HostCommandPalette.svelte';
+  let commandPaletteOpen = $state(false);
   import HostZoneEditor from './HostZoneEditor.svelte';
   import MacroTargetBand from './MacroTargetBand.svelte';
   import PerformancePanel from './PerformancePanel.svelte';
   import HostMixerPanel from './HostMixerPanel.svelte';
   import LayerGroupsPanel from './LayerGroupsPanel.svelte';
+  import BuildPatternHead from './performance/BuildPatternHead.svelte';
   import MidiChainPanel from './MidiChainPanel.svelte';
   import HostRackCanvas from './HostRackCanvas.svelte';
   import PluginTile from './PluginTile.svelte';
+  import HostPartCost from './HostPartCost.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import HostPartPicker from './HostPartPicker.svelte';
   import { hostPartTitle as partTitle, hostPartLabel, hostEffectTargets,
@@ -101,6 +131,16 @@
   import LicencePanel from './LicencePanel.svelte';
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
+  import RehearsePanel from './RehearsePanel.svelte';
+  import { hardwareKeyboardNotes, hostMeters } from '../stores/hostMeters.js';
+  import { evenLevel } from '../utils/rackLevel.js';
+  import { rackNoteStatus } from '../utils/rackNote.js';
+  import HostLineCheck from './HostLineCheck.svelte';
+  import HostMidiMapping from './HostMidiMapping.svelte';
+  import HostOscOutputs from './HostOscOutputs.svelte';
+  import HostOutputMapping from './HostOutputMapping.svelte';
+  import HostInputMapping from './HostInputMapping.svelte';
+  import PracticePanel from './PracticePanel.svelte';
   import { noteName } from '../utils/pianoGeometry.js';
   import {
     restoreHostNavigation,
@@ -125,6 +165,14 @@
   let audition = $derived($hostState.rack.presetAudition);
   let soundBrowser = $state(null);
   let hostMode = $state('build');
+  let routingEditDisabled = $derived($hostState.stageLocked || $hostState.licence.edition !== 'pro');
+  let observePluginFolders = $derived(hostMode === 'build' && !$hostState.stageLocked);
+  $effect(() => {
+    if (!observePluginFolders || !isJuceAvailable()) return;
+    const timer = window.setInterval(pollPluginFolders, 15000);
+    pollPluginFolders();
+    return () => window.clearInterval(timer);
+  });
   let buildHold = $state(false);
   let unlockRequested = $state(false);
   let buildHoldTimer;
@@ -134,11 +182,16 @@
   const restoredNavigation = restoreHostNavigation();
   let buildWorkspace = $state(restoredNavigation.workspace);
   let activeUtility = $state(restoredNavigation.utility);
+  let requiredInputs = $derived(parts.filter(p=>p.liveInput || (p.hardware && (p.inputConnection || p.audioReturnChannel >= 0))));
+  let showInputMap = $state(false);
+  function openInputMap() { activeUtility = 'devices'; showInputMap = true; }
+
 
   const buildWorkspaces = [
     { id: 'rack', label: 'Rack' },
     { id: 'sounds', label: 'Sounds' },
     { id: 'performance', label: 'Performance' },
+    { id: 'practice', label: 'Practice' },
     { id: 'mixer', label: 'Mixer' },
     { id: 'layers', label: 'Layers' },
     { id: 'controller', label: 'Controller' },
@@ -156,6 +209,7 @@
     { id: 'shows', label: 'Shows' },
     { id: 'library', label: 'Library' },
     { id: 'devices', label: 'Audio & MIDI' },
+    { id: 'appearance', label: 'Appearance' },
     { id: 'project', label: 'Project' },
     { id: 'product', label: 'Product' },
     { id: 'health', label: 'Health' },
@@ -176,6 +230,7 @@
     }
   });
 
+  let historyOpen = $state(false);
   function enterStage() {
     if (hostMode === 'stage') return;
     hostLastError.set('');
@@ -273,6 +328,9 @@
   // rack-wide chains apply, and the parameter view appears once something is inspectable.
   let dockOpen = $state(true);
   let dockTab = $state('sounds');
+  let chainSection = $state('midi');
+  let chainSlot = $state('');
+  let chainEffect = $state('');
   let dockExpanded = $state(false);
   let soundCatalogueOpen = $state(false);
   let soundsDockActive = $derived(dockOpen && dockTab === 'sounds');
@@ -366,7 +424,7 @@
   }
 
   async function inspectPartIssue(partId, issue) {
-    focusRackPart(partId, { followEditor: false });
+    focusBuildPart(partId, { followEditor: false });
     if (issue.target === 'health' || issue.target === 'devices') {
       activeUtility = issue.target;
       await tick();
@@ -440,18 +498,20 @@
           || allEffects.some((e) => e.effectId === paramTargetId && e.hasProcessor));
     if (focusedPartId !== lastFocusedPartId || !targetStillExists) {
       lastFocusedPartId = focusedPartId;
-      paramTargetId = focusedTarget;
+      paramTargetId = (focusedPart?.liveInput && focusedPart.effects.find(e => e.hasProcessor)?.effectId) || focusedTarget;
     }
   });
   // The hardware config needs the MIDI-output list; enumeration stays on demand.
   $effect(() => {
-    if (focusedPart?.hardware) requestAudioDevices();
+    if (focusedPart?.hardware || focusedPart?.liveInput) requestAudioDevices();
   });
   // Re-request on target change AND when the returns roster changes — each return adds a
   // send address to every part's registry, and a stale list would hide it until a refocus.
+  let nativeHeldSound = $derived(isJuceAvailable() ? $hostState.heldSoundPart : '');
   let returnsStamp = $derived($hostState.rack.returns.map((r) => r.returnId).join(','));
   $effect(() => {
     returnsStamp;
+    nativeHeldSound;
     // Controller uses the same parameter store for its instrument source. Reclaim the
     // selected insert's registry when returning to Rack, and don't compete while away.
     if (buildWorkspace !== 'rack') return;
@@ -538,8 +598,7 @@
   let dockTabs = $derived([
     { id: 'sounds', label: 'Sounds' },
     ...(focusedPart
-          ? [{ id: 'zone', label: 'Zone' }, { id: 'midi', label: 'MIDI' },
-             { id: 'inserts', label: 'Inserts' }, { id: 'routing', label: 'Routing' }]
+          ? [...(focusedPart.liveInput ? [] : [{ id: 'zone', label: 'Zone' }]), { id: 'chain', label: 'Chain' }, { id: 'routing', label: 'Routing' }]
           : []),
     ...(paramTargetId ? [{ id: 'params', label: 'Params' }] : []),
     { id: 'rack', label: 'Rack' },
@@ -610,18 +669,116 @@
   // all: no arrows, no drag, nothing. The only fix for putting the compressor after the
   // reverb was to delete both and add them back the other way round.
   //
+  let selectedIds = $state([]);
+  let selectionAnchor = '';
+  let selectedParts = $derived(parts.filter(part => selectedIds.includes(part.partId)));
+  const sharedField = key => selectedParts.every(p => p[key] === selectedParts[0]?.[key]) ? selectedParts[0]?.[key] : '';
+  function selectRow(event, partId, toggle = false) {
+    if (event.shiftKey && selectionAnchor && parts.some(part => part.partId === selectionAnchor)) {
+      const indices = [selectionAnchor, partId].map(id => parts.findIndex(part => part.partId === id)).sort((a,b) => a-b);
+      selectedIds = parts.slice(indices[0], indices[1]+1).map(part => part.partId);
+    } else if (toggle || event.ctrlKey || event.metaKey) {
+      selectedIds = selectedIds.includes(partId) ? selectedIds.filter(id => id !== partId) : [...selectedIds, partId];
+      selectionAnchor = partId;
+    } else {
+      selectedIds = [];
+      selectionAnchor = partId;
+      focusBuildPart(partId);
+    }
+  }
+  function changeSelection(field, value) {
+    editSelectedParts(selectedParts.map(part => part.partId), field, value);
+    if (field === 'remove') selectedIds = [];
+  }
+  let lastRackNote = $state(null);
+  function focusBuildPart(partId, fields = {}) {
+    focusRackPart(partId, { ...fields, followKnobs: hostMode === 'build' });
+  }
+  let pinDock = $state(false);
+  let soloActive = $derived(parts.some(part => part.solo));
+  $effect(() => {
+    if (!lastRackNote || $hardwareKeyboardNotes.includes(lastRackNote.note)) return;
+    const timer = setTimeout(() => lastRackNote = null, 4000);
+    return () => clearTimeout(timer);
+  });
+  $effect(() => {
+    const hit = $hostMidiActivity.attack;
+    if (!hit) return;
+    untrack(() => {
+      if (hostMode !== 'build' || buildWorkspace !== 'rack') return;
+      lastRackNote = hit;
+      const first = parts.find(part => rackNoteStatus(part, hit, soloActive) === 'Sounding');
+      if (!pinDock && first && first.partId !== focusedPartId)
+        focusBuildPart(first.partId, { followEditor: false });
+    });
+  });
+  let hoveredPart = $state('');
+  const rowDrops = { instrument: 'Replace instrument', sound: 'Load sound', effect: 'Add insert', effectPreset: 'Add effect preset', rackPart: 'Move part here', insert: 'Move insert · Ctrl copies', module: 'Move MIDI module · Ctrl copies' };
+  const draggingFile = event => event.dataTransfer?.types.includes('Files');
+  async function dropFile(event, partId = '') {
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hoveredPart = '';
+    if ($hostState.stageLocked) return;
+    try {
+      if (/\.hostageshow$/i.test(file.name)) importShowDocument(await file.text(), file.name);
+      else if (partId && /\.(syx|vstpreset)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = () => loadPartFile(partId, file.name, String(reader.result).split(',')[1]);
+        reader.onerror = () => hostLastError.set('Could not read ' + file.name);
+        reader.readAsDataURL(file);
+      } else hostLastError.set('Drop a show on the window, or a preset on its rack part.');
+    } catch (error) { hostLastError.set(error.message); }
+  }
+  let canInsertPart = $derived(!$hostState.stageLocked && ['instrument','sound'].includes($hostCanvasDrag.kind));
+  function insertBetween(event, beforePartId) {
+    if (!canInsertPart) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const drag = $hostCanvasDrag;
+    const plan = beforePartId ? {beforePartId} : undefined;
+    if (drag.kind === 'instrument') loadInstrument('', drag.id, plan);
+    else loadLibraryRecord(drag.id, 'add', '', plan);
+    hostCanvasDrag.set({kind:'',id:'',label:''});
+  }
+  function allowPartDrop(event, partId) {
+    if (draggingFile(event) && !$hostState.stageLocked) {
+      event.preventDefault(); hoveredPart = partId; return;
+    }
+    const drag = $hostCanvasDrag;
+    if (!rowDrops[drag.kind] || drag.id === partId || $hostState.stageLocked) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = drag.kind === 'rackPart' || (['insert','module'].includes(drag.kind) && !event.ctrlKey) ? 'move' : 'copy';
+    hoveredPart = partId;
+  }
+  function dropOnPart(event, partId, index) {
+    if (draggingFile(event)) { void dropFile(event, partId); return; }
+    const { kind, id } = $hostCanvasDrag;
+    if (!rowDrops[kind] || $hostState.stageLocked) return;
+    event.preventDefault();
+    hoveredPart = '';
+    if (kind === 'insert' || kind === 'module') transferChainBlock($hostCanvasDrag, partId, event.ctrlKey);
+    else if (kind === 'rackPart') moveRackPart(id, index);
+    else if (kind === 'instrument') loadInstrument(partId, id);
+    else if (kind === 'effect') addEffect(partId, id);
+    else loadLibraryRecord(id, 'focused', partId);
+    hostCanvasDrag.set({ kind: '', id: '', label: '' });
+  }
   // The grip is what is draggable, not the whole row: a row full of buttons that also drags
   // makes every button press feel like it might do something else. reorderIndexForDrop owns
   // the one piece of arithmetic worth a test — the off-by-one when a row travels downwards.
   let fxDrag = $state({ id: '', overId: '', after: false });
 
-  function fxDragStart(event, effectId) {
+  function fxDragStart(event, effectId, source, label) {
+    hostCanvasDrag.set({kind:'insert',id:effectId,source,label});
     fxDrag = { id: effectId, overId: '', after: false };
     event.dataTransfer?.setData('text/plain', effectId);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
   }
 
-  function fxDragEnd() { fxDrag = { id: '', overId: '', after: false }; }
+  function fxDragEnd() { hostCanvasDrag.set({kind:'',id:'',label:''}); fxDrag = { id: '', overId: '', after: false }; }
 
   /** Which half of the row the pointer is in — the difference between "before this" and
       "after this", which is the whole vocabulary of a reorder. */
@@ -631,6 +788,12 @@
   };
 
   function fxDragOver(event, chain, overId) {
+    if ($hostCanvasDrag.kind === 'effect') {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      fxDrag = {...fxDrag, overId, after:inLowerHalf(event)};
+      return;
+    }
     if (!fxDrag.id || !chain.some((e) => e.effectId === fxDrag.id)) return;   // not this chain
     event.preventDefault();
     // Must match the source's effectAllowed or the browser cancels the drop in silence.
@@ -638,7 +801,14 @@
     fxDrag = { ...fxDrag, overId, after: inLowerHalf(event) };
   }
 
-  function fxDrop(event, chain, overId) {
+  function fxDrop(event, chain, overId, chainId) {
+    if ($hostCanvasDrag.kind === 'effect') {
+      event.preventDefault(); event.stopPropagation();
+      const index = chain.findIndex(effect => effect.effectId === overId) + (inLowerHalf(event) ? 1 : 0);
+      addEffect(chainId,$hostCanvasDrag.id,index);
+      fxDragEnd();
+      return;
+    }
     if (!fxDrag.id || !chain.some((e) => e.effectId === fxDrag.id)) return;
     event.preventDefault();
     const index = reorderIndexForDrop(chain.findIndex((e) => e.effectId === fxDrag.id),
@@ -651,7 +821,13 @@
 </script>
 
 <svelte:window onkeydown={(event) => {
-  if (event.key === 'Escape') { clearTimeout(destructiveTimer); pendingDestructive = ''; }
+  if (!commandPaletteOpen && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    commandPaletteOpen = true;
+    return;
+  }
+  if (commandPaletteOpen) return;
+  if (event.key === 'Escape') { selectedIds = []; clearTimeout(destructiveTimer); pendingDestructive = ''; }
   if (hostMode !== 'build' || !(event.ctrlKey || event.metaKey) || event.altKey
       || !event.target?.closest?.('[data-testid="instrument-host-workspace"]')
       || event.target?.closest?.('input, textarea, [contenteditable="true"], .cm-editor')) return;
@@ -665,7 +841,10 @@
 }} onblur={cancelTransientInput} />
 <svelte:document onvisibilitychange={cancelBuildHoldWhenHidden} />
 
-<div class="host-workspace" data-testid="instrument-host-workspace" use:selectAllOnFocus>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="host-workspace" style={skinStyle(programSkin)} data-skin={programSkin} ondragover={e => { if (draggingFile(e)) e.preventDefault(); }}
+     ondrop={e => { if (draggingFile(e)) void dropFile(e); }} data-testid="instrument-host-workspace" use:selectAllOnFocus>
+  {#if commandPaletteOpen}<HostCommandPalette onclose={() => commandPaletteOpen = false} />{/if}
   <header class="host-header">
     <div class="host-brand">
       <span class="host-logo-frame">
@@ -684,8 +863,10 @@
               onpointerdown={beginBuildHold} onpointerup={cancelBuildHold}
               onpointerleave={cancelBuildHold} onpointercancel={cancelBuildHold}
               onkeydown={beginBuildHold} onkeyup={cancelBuildHold}
-              onclick={() => { if (hostMode !== 'stage') hostMode = 'build'; }}
+              onclick={() => { if (hostMode === 'rehearse') setRehearsalLoop(''); if (hostMode !== 'stage') hostMode = 'build'; }}
               data-testid="host-mode-build">{buildHold ? 'Hold…' : 'Build'}</button>
+      <button type="button" class="mode-button" class:on={hostMode==='rehearse'} disabled={hostMode==='stage'}
+              onclick={()=>hostMode='rehearse'}>Rehearse</button>
       <button type="button" class="mode-button" class:on={hostMode === 'stage'}
               onclick={enterStage} data-testid="host-mode-stage">Stage</button>
     </div>
@@ -699,6 +880,18 @@
           <button type="button" data-testid="host-redo" disabled={!$hostState.editHistory.canRedo}
             title={$hostState.editHistory.blockedReason || ($hostState.editHistory.redoLabel ? `Redo: ${$hostState.editHistory.redoLabel} (Ctrl+Shift+Z)` : 'No Build edits to redo')}
             onclick={redoHostEdit}>Redo</button>
+          <button type="button" aria-expanded={historyOpen} onclick={()=>historyOpen=!historyOpen}>History</button>
+          {#if historyOpen}
+            <section class="edit-history-list" aria-label="Rack edit history">
+              {#each $hostState.editHistory.redoSteps.slice().reverse() as label,i}
+                <button disabled={!$hostState.editHistory.canRedo} onclick={()=>jumpHostHistory(true,$hostState.editHistory.redoSteps.length-i)}>Redo · {label}</button>
+              {/each}
+              {#each $hostState.editHistory.undoSteps as label,i}
+                <button disabled={!$hostState.editHistory.canUndo} onclick={()=>jumpHostHistory(false,i+1)}>Undo · {label}</button>
+              {/each}
+              {#if !$hostState.editHistory.undoSteps.length && !$hostState.editHistory.redoSteps.length}<span>No rack edits yet</span>{/if}
+            </section>
+          {/if}
         </div>
       <!-- The transport is always visible: it is the one clock everything else follows,
            and a player needs to see whether it is running without opening a panel. -->
@@ -752,9 +945,12 @@
           <button type="button" class="panic" title="All notes off, every part" onclick={() => hostPanic()}>
             Panic
           </button>
+          {#if parts.some(part => part.liveInput)}
+            <button type="button" class="panic" onclick={muteInputs}>Mute inputs</button>
+          {/if}
         </div>
       </div>
-    {:else}
+    {:else if hostMode==='stage'}
       <div class="stage-header-actions">
         <span class="stage-header-hint">
           {$hostState.stageLocked ? 'Stage Lock active · hold Build to edit' : 'Engaging Stage Lock…'}
@@ -764,8 +960,34 @@
   </header>
 
   {#if hostMode === 'stage'}
-    <StageView />
+    <StageView skin={stageSkin < 0 ? programSkin : stageSkin} />
+  {:else if hostMode==='rehearse'}
+    <RehearsePanel />
   {:else}
+  {#each $hostState.discoveredHardware ?? [] as synth (synth.output)}
+    <aside class="folder-notice" aria-label="Connected hardware">
+      <strong>{synth.name}</strong><span>{synth.port} · Channel {synth.channel}</span>
+      <button type="button" onclick={()=>hardwareOffer(synth.output,'add')}>Make a part</button>
+      <button type="button" onclick={()=>hardwareOffer(synth.output,'later')}>Not now</button>
+      <button type="button" onclick={()=>hardwareOffer(synth.output,'never')}>Never for this synth</button>
+    </aside>
+  {/each}
+  {#if $hostState.noticedModules?.length && !$hostState.stageLocked}
+    <aside class="folder-notice" aria-label="Plug-in folders changed">
+      <strong>{$hostState.noticedModules.length} new or updated plug-in{$hostState.noticedModules.length === 1 ? '' : 's'}</strong>
+      <span>{$hostState.noticedModules.join(', ')}</span>
+      <button type="button" disabled={$hostState.scanning} onclick={scanNoticedModules}>Scan them</button>
+      <button type="button" onclick={dismissPluginNotice}>Not now</button>
+    </aside>
+  {/if}
+  {#if $hostState.pageCopyReview && !$hostState.stageLocked}
+    {#key $hostState.pageCopyReview.token}<PluginSwapReview review={$hostState.pageCopyReview} copying />{/key}
+  {/if}
+  {#if $hostState.swapReview && !$hostState.stageLocked}
+    {#key $hostState.swapReview.token}
+      <PluginSwapReview review={$hostState.swapReview} />
+    {/key}
+  {/if}
   <nav class="build-navigation" aria-label="Build navigation">
     <div class="workspace-tabs" role="group" aria-label="Primary workspace">
       {#each buildWorkspaces as workspace (workspace.id)}
@@ -775,6 +997,18 @@
                 onclick={() => (buildWorkspace = workspace.id)}>{workspace.label}</button>
       {/each}
     </div>
+    {#if $hostState.rangeCapture}
+      {@const range = $hostState.rangeCapture}
+      <div class="show-range" role="group" aria-label="Show the range">
+        <span>{range.name} · {range.bottom == null ? 'Move to the bottom' : 'Bottom '+Math.round(range.bottom*100)+'% · Move to the top'}</span>
+        {#if range.bottom == null}
+          <button type="button" onclick={() => rangeCommand('nextRangeCapture')}>Next</button>
+        {:else}
+          <button type="button" onclick={() => rangeCommand('finishRangeCapture')}>Done</button>
+        {/if}
+        <button type="button" onclick={() => rangeCommand('cancelRangeCapture')}>Cancel</button>
+      </div>
+    {/if}
     <div class="utility-tabs" role="group" aria-label="Utilities">
       <span class="navigation-label">Utilities</span>
       {#each hostUtilities.filter((u) => !(u.id === 'project' && (player || !creator.available))) as utility (utility.id)}
@@ -811,8 +1045,28 @@
               data-testid="host-utility-close" onclick={() => (activeUtility = '')}>×</button>
     </div>
     <div class="utility-drawer-body">
-  {#if activeUtility === 'devices'}
+  {#if activeUtility === 'appearance'}
+    <HostAppearance controller={$hostState.surfacePages.skin} program={programSkin} stage={stageSkin} onchange={chooseSkin} />
+  {:else if activeUtility === 'devices'}
     <div class="device-panel" aria-label="Audio and MIDI devices">
+      {#if $hostAudioDevices.deviceTypes.length}
+        <label class="device-output">Driver
+          <select aria-label="Audio driver" value={$hostAudioDevices.deviceType} onchange={e => setAudioDevice({deviceType:e.currentTarget.value})}>
+            {#each $hostAudioDevices.deviceTypes as driver}
+              <option value={driver}>{{'Windows Audio':'Shared', 'Windows Audio (Low Latency Mode)':'Low latency',
+                'Windows Audio (Exclusive Mode)':'This program only'}[driver] ?? driver}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      {#if $hostAudioDevices.deviceType}
+        {@const description = {'Windows Audio':'Shared audio allows other programs to use this device.',
+          'Windows Audio (Low Latency Mode)':'Shared audio with a shorter buffer where the driver supports it.',
+          'Windows Audio (Exclusive Mode)':'HoSTage takes exclusive use of this device.',
+          ASIO:'Uses the interface manufacturer’s low-latency driver.', ALSA:'Connects directly through the Linux audio driver.',
+          JACK:'Connects HoSTage to the JACK audio server.'}[$hostAudioDevices.deviceType]}
+        {#if description}<small>{description}</small>{/if}
+      {/if}
       <label class="device-output">Output
         <select value={$hostAudioDevices.current}
                 onchange={(e) => setAudioDevice(e.currentTarget.value)}>
@@ -824,6 +1078,165 @@
           {/each}
         </select>
       </label>
+      {#if $hostAudioDevices.availableOutputPairs > 0}
+        <fieldset><legend>Output levels</legend>
+          <label>Rack output pairs
+            <select value={$hostState.product.daw.outputPairs} onchange={e=>setOutputPairs(Number(e.currentTarget.value))}>
+              {#each Array.from({length:Math.max($hostState.product.daw.outputPairs,$hostAudioDevices.availableOutputPairs)},(_,i)=>i+1) as count}
+                <option value={count} disabled={count > $hostAudioDevices.availableOutputPairs}>{count}</option>
+              {/each}
+            </select>
+          </label>
+          {#each Array.from({length:Math.min($hostAudioDevices.availableOutputPairs,Math.max($hostState.product.daw.outputPairs,1+($hostAudioDevices.listenPair??-1),1+($hostAudioDevices.clickPair??-1)))},(_,i)=>i) as pair}
+            {@const reading = $hostMeters.channels['@output:'+pair]}
+            <label>Out {pair*2+1}/{pair*2+2}
+              <input aria-label={'Output trim '+(pair+1)} type="range" min="0" max="2" step="0.01"
+                value={$hostState.product.daw.outputLevels?.[pair] ?? 1} oninput={e=>setOutputLevel(pair,Number(e.currentTarget.value))}/>
+              <meter aria-label="Peak dBFS" min="-60" max="0" value={Math.max(-60,...(reading?.current || []))}></meter>
+              <span>Limiter {(reading?.reductionDb ?? 0).toFixed(1)} dB GR</span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
+      {#if transport.linkAvailable}
+        <label>Ableton Link
+          <button type="button" disabled={transport.externalClock}
+            aria-pressed={transport.linkPeers >= 0} onclick={() => setAbletonLink(transport.linkPeers < 0)}>
+            {transport.linkPeers < 0 ? 'Join local network' : 'Leave session'}
+          </button>
+          {#if transport.linkPeers >= 0}<span>{transport.linkPeers} {transport.linkPeers === 1 ? 'peer' : 'peers'}</span>{/if}
+        </label>
+      {/if}
+      <label>Tablet remote
+        <button type="button" aria-pressed={!!$hostState.tabletRemoteUrl}
+          onclick={()=>setTabletRemote(!$hostState.tabletRemoteUrl)}>
+          {$hostState.tabletRemoteUrl?'Stop sharing':'Share on local network'}
+        </button>
+      </label>
+      {#if $hostState.tabletRemoteUrl}
+        <label>Open on the tablet <input readonly value={$hostState.tabletRemoteUrl} onfocus={e=>e.currentTarget.select()}/></label>
+      {/if}
+      {#if $hostState.bandStandby}
+        <div role="status">Spare rig · outputs muted
+          <button type="button" onclick={takeOverBandRig}>Take over and enable outputs</button>
+        </div>
+      {/if}
+      {#if !$hostState.tabletRemoteUrl}
+        <label>Band leader
+          {#if $hostState.bandLeader}
+            <span>{$hostState.bandLeader} · {$hostState.bandStatus}</span>
+            <button type="button" onclick={()=>setBandFollow("")}>Leave</button>
+          {:else}
+            <input type="password" bind:value={bandLink} placeholder="Paste the leader’s join link" autocomplete="off"/>
+            <button type="button" disabled={!bandLink.trim()} onclick={()=>{setBandFollow(bandLink);bandLink="";}}>Follow setlist</button>
+            <button type="button" disabled={!bandLink.trim()} onclick={()=>{setBandFollow(bandLink,true);bandLink="";}}>Join as muted spare</button>
+          {/if}
+        </label>
+      {/if}
+      <HostOscOutputs />
+      <label>MIDI clock out
+        <select value={$hostAudioDevices.clockOutput ?? ''} onchange={e => setMidiClockOutput(e.currentTarget.value)}>
+          <option value="">Off</option>
+          {#if $hostAudioDevices.clockOutput && !$hostAudioDevices.midiOutputs.some(p => p.id === $hostAudioDevices.clockOutput)}
+            <option value={$hostAudioDevices.clockOutput}>Disconnected · {$hostAudioDevices.clockOutput}</option>
+          {/if}
+          {#each $hostAudioDevices.midiOutputs as port (port.id)}
+            <option value={port.id}>{port.name}</option>
+          {/each}
+        </select>
+        {#if $hostAudioDevices.clockOutput}
+          {#if !$hostAudioDevices.clockOutputReady}<span>Waiting for MIDI output</span>
+          {:else if transport.externalClock}<span>Paused while following external MIDI clock</span>{/if}
+        {/if}
+      </label>
+      <HostLineCheck openMap={openInputMap}/>
+      <fieldset><legend>Show connections</legend>
+        <span>{requiredInputs.filter(p=>p.audioReturnChannel >= 0).length} of {requiredInputs.length} inputs mapped</span>
+        <button type="button" aria-expanded={showInputMap} onclick={()=>showInputMap=!showInputMap}>Map connections…</button>
+        {#if showInputMap}
+          {#each parts as part,index (part.partId)}
+            {#if part.liveInput || part.hardware}<HostInputMapping {part} {index} />{/if}
+            {#if part.hardware}<HostMidiMapping {part}/>{/if}
+          {/each}
+          {#each Array.from({length:$hostState.product.daw.outputPairs},(_,i)=>i) as slot}
+            <HostOutputMapping {slot} route={$hostState.product.daw.outputRoutes?.[slot]}/>
+          {/each}
+        {/if}
+      </fieldset>
+      <label class="device-output">Count-in output
+        <select value={$hostAudioDevices.clickPair ?? -1} onchange={e => setAudioDevice({clickPair:Number(e.currentTarget.value)})}>
+          <option value={-1}>Visual only</option>
+          {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
+            <option value={pair} disabled={pair===($hostState.product.daw.outputRoutes?.[0]?.physical ?? 0)}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="device-output">Talkback microphone
+        <select value={$hostAudioDevices.talkbackInput ?? -1} onchange={e=>setTalkbackInput(Number(e.currentTarget.value))}>
+          <option value={-1}>Unassigned</option>
+          {#each Array.from({length:$hostAudioDevices.availableInputs},(_,i)=>i) as input}
+            <option value={input}>Input {input+1}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="device-output">Headphone Listen output
+        <select value={$hostAudioDevices.listenDevice ? 'device:'+$hostAudioDevices.listenDevice : ($hostAudioDevices.listenPair ?? -1)}
+          onchange={e => {
+            const choice=e.currentTarget.value;
+            setAudioDevice(choice.startsWith('device:') ? {listenDevice:choice.slice(7)} :
+              choice==='-1' && $hostAudioDevices.listenDevice ? {listenDevice:''} : {listenPair:Number(choice)});
+          }}>
+          <option value={-1}>Unassigned</option>
+          {#each Array.from({length: Math.max(0, ($hostAudioDevices.availableOutputPairs || 0) - 1)}, (_, i) => i + 1) as pair}
+            <option value={pair} disabled={pair===($hostState.product.daw.outputRoutes?.[0]?.physical ?? 0)}>Outputs {2 * pair + 1}/{2 * pair + 2}</option>
+          {/each}
+          {#if $hostAudioDevices.listenDevice && !$hostAudioDevices.listenDevices.some(d=>d.name===$hostAudioDevices.listenDevice)}
+            <option value={'device:'+$hostAudioDevices.listenDevice}>Disconnected · {$hostAudioDevices.listenDevice}</option>
+          {/if}
+          {#each $hostAudioDevices.listenDevices as device}
+            <option value={'device:'+device.name}>{device.label}</option>
+          {/each}
+        </select>
+        {#if $hostAudioDevices.listenDevice}
+          <span>{$hostAudioDevices.listenReady ? 'Headphone output connected' : 'Waiting for headphone output'}</span>
+        {/if}
+      </label>
+      {#if $hostAudioDevices.inputs.length}
+        <label class="device-output">Input
+          <select value={$hostAudioDevices.inputName} onchange={e => setAudioDevice({inputName:e.currentTarget.value})}>
+            {#each $hostAudioDevices.inputs as name}<option value={name}>{name}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if $hostAudioDevices.sampleRates.length}
+        <label class="device-output">Sample rate
+          <select value={$hostAudioDevices.sampleRate} onchange={e => setAudioDevice({sampleRate:Number(e.currentTarget.value)})}>
+            {#each $hostAudioDevices.sampleRates as rate}<option value={rate}>{rate / 1000} kHz</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if $hostAudioDevices.bufferSizes.length}
+        <label class="device-output">Buffer
+          <select value={$hostAudioDevices.bufferSize} onchange={e => setAudioDevice({bufferSize:Number(e.currentTarget.value)})}>
+            {#each $hostAudioDevices.bufferSizes as size}
+              <option value={size}>{size} samples{#if $hostAudioDevices.sampleRate > 0} · {(1000 * size / $hostAudioDevices.sampleRate).toFixed(1)} ms{/if}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+
+      {#if $hostAudioDevices.availableInputs > 0 || $hostAudioDevices.probeActive}
+        <fieldset>
+          <legend>Round-trip latency</legend>
+          <span>Connect line output 1 to line input 1. Measuring plays a quiet click and briefly interrupts the rack.</span>
+          {#if $hostAudioDevices.probeActive}
+            <button type="button" onclick={cancelRoundTrip}>Cancel measurement</button>
+          {:else}
+            <button type="button" onclick={measureRoundTrip}>Measure round trip</button>
+          {/if}
+          <output>{$hostAudioDevices.probeStatus}{#if $hostAudioDevices.roundTripMs >= 0} · {$hostAudioDevices.roundTripMs.toFixed(2)} ms{/if}</output>
+        </fieldset>
+      {/if}
       <div class="device-midi">
         <span class="device-midi-title">MIDI inputs
           <!-- The "is it even plugged in" answer: the latest message from any enabled input,
@@ -847,6 +1260,7 @@
             <PropertyToggle compact value={input.enabled} ariaLabel={input.name}
                             onchange={(enabled) => setMidiInputEnabled(input.id, enabled)} />
             {input.name}
+            {#if !input.enabled && input.disabledAt}<small>Off since {new Date(input.disabledAt).toLocaleString()}</small>{/if}
           </span>
         {/each}
       </div>
@@ -1079,7 +1493,7 @@
         <button type="button" class="ghost" data-testid="sounds-back-to-rack" title="Back to the rack (Esc)"
                 onclick={() => (buildWorkspace = 'rack')}>◂ Rack</button>
         <HostPartPicker {parts} partId={focusedPartId || ''} label="LOADING INTO" ariaLabel="Sounds target part"
-                        onchange={(id) => focusRackPart(id, { followEditor: false })} />
+                        onchange={(id) => focusBuildPart(id, { followEditor: false })} />
         {@render soundSaveActions()}
         <span class="sounds-page-spacer"></span>
         <button type="button" class="manage-library" data-testid="sounds-page-manage-library"
@@ -1091,6 +1505,8 @@
                     auditionOn={audition.enabled}
                     onToggleAudition={() => setPresetAudition({ enabled: !audition.enabled })} />
     </main>
+  {:else if buildWorkspace === 'practice'}
+    <main class="primary-workspace" data-testid="host-primary-practice"><PracticePanel /></main>
   {:else if buildWorkspace === 'performance'}
     <main class="primary-workspace" data-testid="host-primary-performance">
       <PerformancePanel onShowMixer={() => buildWorkspace = 'mixer'} />
@@ -1113,6 +1529,11 @@
     <section class="rack-column" aria-label="Instrument rack">
       <div class="column-head">
         <strong>Rack</strong>
+        <button type="button" class="toggle" class:on={pinDock} aria-pressed={pinDock}
+          title="Keep the dock on this part while playing" onclick={() => pinDock = !pinDock}>Pin dock</button>
+        <button type="button" class="toggle" disabled={$hostState.licence.edition!=='pro'} class:on={$hostState.licence.edition==='pro' && $hostState.surfacePages.knobsFollow}
+          aria-pressed={$hostState.surfacePages.knobsFollow} onclick={() => setKnobsFollow(!$hostState.surfacePages.knobsFollow)}>Knobs follow</button>
+        {#if lastRackNote}<span>{noteName(lastRackNote.note)} · vel {lastRackNote.velocity} · ch {lastRackNote.channel} · {lastRackNote.device}</span>{/if}
         {#if soundsDockActive}
           <button type="button" class="toggle" class:on={soundCatalogueOpen} aria-expanded={soundCatalogueOpen}
                   data-testid="sounds-show-plugins" onclick={() => (soundCatalogueOpen = !soundCatalogueOpen)}>Plug-ins</button>
@@ -1125,6 +1546,7 @@
           {/each}
         </span>
         <button type="button" onclick={() => addRackPart()} data-testid="host-add-part">+ Add part</button>
+        <button type="button" onclick={() => { addLiveInput(); dockTab = 'routing'; dockOpen = true; }}>+ Audio input</button>
       </div>
 
       {#if parts.length === 0}
@@ -1135,8 +1557,50 @@
         <HostRackCanvas onInspectPart={inspectPartIssue} />
       {/if}
 
+      {#if selectedParts.length && rackView === 'list'}
+        <div class="selection-tools" role="group" aria-label="Selected parts">
+          <strong>{selectedParts.length} selected</strong>
+          <label>Channel <select value={sharedField('channel')} onchange={e => changeSelection('channel', Number(e.currentTarget.value))}>
+            <option value="" disabled>—</option><option value={0}>All</option>
+            {#each Array(16) as _, i}<option value={i+1}>{i+1}</option>{/each}
+          </select></label>
+          <label>Transpose <input type="number" min="-60" max="60" placeholder="—" value={sharedField('transpose')}
+            onchange={e => { if(e.currentTarget.value && e.currentTarget.validity.valid) changeSelection('transpose', Number(e.currentTarget.value)); }} /></label>
+          {#if $hostState.product.daw.outputPairs > 1 || sharedField('outputPair') >= $hostState.product.daw.outputPairs}
+            <label>Output <select value={sharedField('outputPair')} onchange={e => changeSelection('output', Number(e.currentTarget.value))}>
+              <option value="" disabled>—</option>
+              {#if sharedField('outputPair') >= $hostState.product.daw.outputPairs}<option value={sharedField('outputPair')} disabled>Not mapped</option>{/if}
+              {#each Array($hostState.product.daw.outputPairs) as _, i}<option value={i}>{i*2+1}/{i*2+2}</option>{/each}
+            </select></label>
+          {/if}
+          <select aria-label="Add effect to selected parts" value="" onchange={e => {
+            if(e.currentTarget.value) changeSelection('effect',e.currentTarget.value);
+            e.currentTarget.value = '';
+          }}>
+            <option value="" disabled>+ Effect</option>
+            {#each $hostState.effectClasses as effect (effect.ceId)}<option value={effect.ceId}>{effect.name}</option>{/each}
+          </select>
+          <button type="button" onclick={() => changeSelection('duplicate', 0)}>Duplicate</button>
+          <button type="button" onclick={() => guardedAction('selection:' + selectedIds.join(','), () => changeSelection('remove', 0))}>
+            {pendingDestructive === 'selection:' + selectedIds.join(',') ? 'Confirm removal' : 'Remove'}</button>
+        </div>
+      {/if}
+      {#snippet insertionGap(beforePartId)}
+        {#if canInsertPart}
+          <button type="button" class="insertion-gap" ondragover={e => e.preventDefault()}
+            ondrop={e => insertBetween(e,beforePartId)}>Add {$hostCanvasDrag.label} here</button>
+        {/if}
+      {/snippet}
       {#each rackView === 'list' ? parts : [] as part, partIndex (part.partId)}
-        <div class="part" class:focused={part.partId === focusedPartId} class:disabled={!part.enabled}
+        {@const levelMatch = evenLevel(part, parts)}
+        {@render insertionGap(part.partId)}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="part" class:drop-ready={!!rowDrops[$hostCanvasDrag.kind] && $hostCanvasDrag.id !== part.partId}
+             class:drop-here={hoveredPart === part.partId}
+             ondragover={(e) => allowPartDrop(e, part.partId)}
+             ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hoveredPart = ''; }}
+             ondrop={(e) => dropOnPart(e, part.partId, partIndex)}
+             class:focused={part.partId === focusedPartId} class:disabled={!part.enabled}
              data-rack-part-id={part.partId}
              data-testid={soundsDockActive ? 'sounds-rack-part' : undefined}>
           <!-- The plug-in's face fills the row's whole height on the left, beside everything
@@ -1146,17 +1610,36 @@
           {#if part.hasInstrument || part.unresolved}
             <button type="button" class="part-art" title={part.pluginName || 'Focus this part'}
                     data-testid="part-art"
-                    onclick={() => focusRackPart(part.partId)}>
+                    onclick={() => focusBuildPart(part.partId)}>
               <PluginTile ceId={part.pluginCeId} name={part.pluginName} vendor={part.pluginVendor} fill />
             </button>
           {/if}
           <div class="part-body">
+          {#if hoveredPart === part.partId && rowDrops[$hostCanvasDrag.kind]}
+            <span class="drop-hint">{rowDrops[$hostCanvasDrag.kind]} · {$hostCanvasDrag.label}</span>
+          {/if}
           <div class="part-head">
-            <button type="button" class="part-main" onclick={() => focusRackPart(part.partId)}>
+            <input type="checkbox" checked={selectedIds.includes(part.partId)} aria-label={'Select ' + partTitle(part)}
+                   onclick={e => selectRow(e, part.partId, true)} />
+            <button type="button" class="part-main" onclick={e => selectRow(e, part.partId)}>
               <span class="part-name"><HostPartIdentity {part} index={partIndex} thumbnail={false} /></span>
-              <span class="part-vendor">{part.pluginVendor || (part.hardware ? part.midiOutputName : 'Ready for an instrument')}</span>
+              <span class="part-vendor">{part.pluginVendor || (part.liveInput ? 'Live audio input' : part.hardware ? part.midiOutputName : 'Ready for an instrument')}</span>
             </button>
             <span class="part-states" aria-label="Part state">
+              {#if lastRackNote && !part.liveInput}
+                {@const reason = rackNoteStatus(part, lastRackNote, soloActive)}
+                <button type="button" class="ghost" onclick={() => {
+                  focusBuildPart(part.partId, { followEditor:false });
+                  if (['Outside key range','Too soft','Too hard','Other channel'].includes(reason)) {
+                    dockTab = 'zone'; dockOpen = true;
+                  } else if (['Muted','Another part is solo','Off'].includes(reason)) buildWorkspace = 'mixer';
+                }}>{reason}</button>
+              {/if}
+              <HostPartCost {part} />
+              {#if levelMatch}
+                <button type="button" class="ghost" title={`Adjust gain by ${levelMatch.db.toFixed(1)} dB using the measured preset peaks`}
+                        onclick={() => setPartMixer(part.partId, {volume:levelMatch.gain})}>Even it</button>
+              {/if}
               {#if part.unresolved}<span class="part-state problem">Missing</span>{/if}
               {#if !part.enabled}<span class="part-state off">Off</span>{/if}
               {#if part.mute}<span class="part-state muted">Muted</span>{/if}
@@ -1178,14 +1661,16 @@
                  the next one. -->
             <div class="part-actions" data-testid="part-actions" role="group"
                  aria-label={`Actions for ${partTitle(part)}`}>
-              <button type="button" class="ghost icon" disabled={partIndex === 0}
-                      data-testid="part-move-up"
-                      aria-label={`Move ${partTitle(part)} up`} title="Move up"
-                      onclick={() => moveRackPart(part.partId, partIndex - 1)}><ChevronUp size={20} strokeWidth={2} /></button>
-              <button type="button" class="ghost icon" disabled={partIndex === parts.length - 1}
-                      data-testid="part-move-down"
-                      aria-label={`Move ${partTitle(part)} down`} title="Move down"
-                      onclick={() => moveRackPart(part.partId, partIndex + 1)}><ChevronDown size={20} strokeWidth={2} /></button>
+              <button type="button" class="ghost icon" data-testid="part-duplicate"
+                      title="Duplicate part with its sound, zone and chain" aria-label={'Duplicate ' + partTitle(part)}
+                      onclick={() => editSelectedParts([part.partId], 'duplicate')}>⧉</button>
+              <button type="button" class="ghost icon" data-testid="part-reorder" draggable="true" aria-label={'Reorder ' + partTitle(part)}
+                      title="Drag to reorder · Alt + Up or Down"
+                      onkeydown={(e) => { if (e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)) {
+                        e.preventDefault(); moveRackPart(part.partId, Math.min(parts.length - 1, Math.max(0, partIndex + (e.key === 'ArrowUp' ? -1 : 1)))); } }}
+                      ondragstart={(e) => { hostCanvasDrag.set({kind:'rackPart', id:part.partId, label:partTitle(part)});
+                        e.dataTransfer.setData('text/plain', partTitle(part)); e.dataTransfer.effectAllowed = 'move'; }}
+                      ondragend={() => { hoveredPart = ''; hostCanvasDrag.set({kind:'', id:'', label:''}); }}>⠿</button>
               <span class="action-sep" aria-hidden="true"></span>
               <button type="button" class="toggle icon" disabled={!part.hasInstrument}
                       class:on={$hostState.editorOpenPartIds.includes(part.partId)}
@@ -1244,6 +1729,7 @@
               </span>
             {/if}
             <div class="part-controls">
+            {#if !part.liveInput}
             <button type="button" class="toggle range-button"
                     class:on={$hostKeyboardMode.mode === 'range' && $hostKeyboardMode.partId === part.partId}
                     style={`--part-color:${partColor(partIndex)}`}
@@ -1253,6 +1739,7 @@
                                       ? showKeyboardPlay() : showPartRange(part.partId))}>
               {noteName(part.keyLow)}–{noteName(part.keyHigh)}
             </button>
+            {/if}
             <button type="button" class="toggle" class:on={part.enabled} title="Part enabled (off panics its notes)"
                     data-testid="part-active"
                     onclick={() => setPartMixer(part.partId, { enabled: !part.enabled })}>Active</button>
@@ -1269,6 +1756,13 @@
                           unit="dB" title="Level: drag up or down (Shift for fine), click to type"
                           onchange={(v) => setPartMixer(part.partId, { volume: volumeFromDb(v) })} />
             </span>
+            {#each part.pinnedControls ?? [] as pin (pin.id)}
+              <span class="mini" title={pin.name}>
+                <span class="mini-label">{pin.name}</span>
+                <Knob value={pin.value} min={0} max={1} reset={pin.defaultValue} step={0.001} size={26}
+                      label={pin.name} onchange={v => setParameter(part.partId,pin.id,v)} />
+              </span>
+            {/each}
             <span class="mini">
               <span class="mini-label">Pan</span>
               <Knob value={part.pan} min={-1} max={1} reset={0} size={26} label="Pan" testid="part-pan"
@@ -1284,6 +1778,7 @@
            a part and it grows to all 128 keys with every range drawn beneath. One keyboard,
            one geometry, instead of a second strip down here that never lined up with it. -->
 
+      {#if rackView === 'list'}{@render insertionGap('')}{/if}
     </section>
 
     <section class="browser-column" aria-label="Instrument browser">
@@ -1422,8 +1917,8 @@
           {#if selectedPage}<span class="pages-count">{selectedPage.slots.filter(s => s.assigned).length} / {selectedPage.slots.length} assigned</span>{/if}
           {#if !player}
           <span class="pages-actions">
-            <button type="button" disabled={!focusedPart?.hasInstrument}
-                    title={focusedPart?.hasInstrument
+            <button type="button" disabled={!(focusedPart?.hasInstrument || focusedPart?.panelProfileName)}
+                    title={focusedPart?.hasInstrument || focusedPart?.panelProfileName
                              ? `Generate pages from ${partTitle(focusedPart)}'s parameters (replaces its earlier auto pages)`
                              : 'Focus a part with an instrument first'}
                     onclick={() => generateControlPages(focusedPart.partId)}
@@ -1570,7 +2065,7 @@
        rack column: the part's zone, its MIDI modules, its inserts, its routing, the
        parameter view, and the rack-wide chains. The column above is a list of parts you
        pick from; this is what you picked. Tabs, not scrolling, is the whole point. -->
-  <div class="host-dock" class:collapsed={!dockOpen} class:sounds-dock={dockTab === 'sounds'} data-testid="host-dock"
+  <div class="host-dock" class:comparing={!!$hostState.heldSoundPart} class:collapsed={!dockOpen} class:sounds-dock={dockTab === 'sounds'} data-testid="host-dock"
        style={dockOpen ? `height:${dockHeight}px` : null} aria-label="Editor dock">
     {#if dockOpen}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1597,6 +2092,9 @@
         <button type="button" class="manage-library" data-testid="sounds-manage-library"
           aria-expanded={activeUtility === 'library'} onclick={() => activeUtility = 'library'}>Manage library</button>
       {/if}
+      {#if focusedPart?.hasInstrument && !$hostState.stageLocked}
+        <SoundMark partId={focusedPart.partId} />
+      {/if}
       <button type="button" class="ghost dock-expand" data-testid="dock-expand"
               aria-label={dockExpanded ? 'Restore dock height' : 'Expand dock'} aria-pressed={dockExpanded}
               onclick={toggleDockExpanded}>{dockExpanded ? '↙' : '↗'}</button>
@@ -1605,6 +2103,26 @@
               onclick={() => (dockOpen = !dockOpen)}>{dockOpen ? '▾' : '▴'}</button>
     </div>
 
+    {#if $hostState.macroLearning}
+      <div class="macro-learning" role="group" aria-label="Learning macro">
+        <strong>Learning macro</strong>
+        {#each $hostState.macroLearnRows as row ([row.targetId,row.parameterId].join('/'))}
+          {@const index = parts.findIndex(p => p.partId === row.targetId)}
+          <span>{index >= 0 ? hostPartLabel(parts[index],index) : allEffects.find(e => e.effectId === row.targetId)?.pluginName || 'Insert'} ·
+            {row.name} {Math.round(row.from*100)}% → {Math.round(row.to*100)}%</span>
+        {:else}<span>Move the controls to their ending values.</span>{/each}
+        <button type="button" disabled={!$hostState.macroLearnRows.length} onclick={finishMacroLearn}>Done</button>
+        <button type="button" onclick={cancelMacroLearn}>Cancel</button>
+      </div>
+    {/if}
+    {#if $hostState.heldSoundPart}
+      <div class="sound-differences" role="status">
+        <strong>Changed since Mark</strong>
+        {#each $hostState.heldSoundDifferences as row (row.id)}
+          <span>{row.name} <s>{row.working}</s> {row.marked}</span>
+        {:else}<span>No parameter changes</span>{/each}
+      </div>
+    {/if}
     {#if dockOpen}
       {#if dockTab !== 'rack'}
         <div class="dock-target-context" data-testid="dock-target-context">
@@ -1615,7 +2133,7 @@
             <HostPartPicker {parts} partId={focusedPartId || ''}
               label={dockTab === 'sounds' ? 'DESTINATION' : 'EDITING'}
               ariaLabel={dockTab === 'sounds' ? 'Sounds target part' : 'Editing part'}
-              onchange={(id) => focusRackPart(id, { followEditor: false })} />
+              onchange={(id) => focusBuildPart(id, { followEditor: false })} />
           {/if}
           {#if dockTab === 'sounds'}
             {@render soundSaveActions()}
@@ -1636,8 +2154,8 @@
             <span class="target-context-path" data-testid="target-context-path">{paramContext.ownerLabel}{paramContext.effect ? ` › ${paramContext.label}` : ''}</span>
             <button type="button" class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
               onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{$hostState.editorOpenPartIds.includes(paramTargetId) ? 'Close editor' : 'Open editor'}</button>
-          {:else if dockTab === 'inserts'}
-            <span class="target-context-path">Insert chain</span>
+          {:else if dockTab === 'chain'}
+            <span class="target-context-path">Signal chain</span>
           {/if}
         </div>
       {/if}
@@ -1646,7 +2164,13 @@
         <!-- Declared before anything renders it: the insert chain is drawn three times
              here (a part, the master, each return) and it is one shape. -->
           {#snippet effectChain(chain, chainId, title, testId)}
-            <div class="fx-chain" data-testid={testId ?? (chainId === 'master' ? 'host-master-fx' : 'host-part-fx')}>
+            {@const ownerPart = $hostState.rack.parts.find(p => p.partId === chainId)}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="fx-chain" class:drop-ready={$hostCanvasDrag.kind === 'effect'}
+                 ondragover={e => { if ($hostCanvasDrag.kind === 'effect') e.preventDefault(); }}
+                 ondrop={e => { if ($hostCanvasDrag.kind === 'effect') {
+                   e.preventDefault(); addEffect(chainId,$hostCanvasDrag.id); fxDragEnd(); } }}
+                 data-testid={testId ?? (chainId === 'master' ? 'host-master-fx' : 'host-part-fx')}>
               <div class="fx-head">
                 <strong>{title}</strong>
                 <select value="" aria-label={`Add an effect to ${title}`}
@@ -1657,6 +2181,30 @@
                   {/each}
                 </select>
               </div>
+              {#if ownerPart && $hostState.rack.parts.length > 1}
+                <label>Duck under
+                  <select disabled={routingEditDisabled} value={ownerPart.duckSourcePartId || ''} aria-label={`Ducking source for ${soundTargetTitle(ownerPart)}`}
+                    onchange={e => setPartMixer(chainId,{duckSourcePartId:e.currentTarget.value})}>
+                    <option value="">Off</option>
+                    {#each $hostState.rack.parts.filter(p => p.partId !== chainId) as keyPart}
+                      <option value={keyPart.partId}>{soundTargetTitle(keyPart)}</option>
+                    {/each}
+                  </select>
+                </label>
+                {#if ownerPart.duckSourcePartId}
+                  <label>Maximum cut · {ownerPart.duckDepthDb ?? 12} dB
+                    <input type="range" disabled={routingEditDisabled} min="0" max="36" value={ownerPart.duckDepthDb ?? 12}
+                      onchange={e => setPartMixer(chainId,{duckDepthDb:Number(e.currentTarget.value)})} />
+                  </label>
+                {/if}
+              {/if}
+              {#if ownerPart && chain.some(fx => fx.laneB)}
+                <label>Parallel blend · {Math.round((ownerPart.insertBlend ?? 0.5) * 100)}% B
+                  <input type="range" disabled={routingEditDisabled} min="0" max="100" value={(ownerPart.insertBlend ?? 0.5) * 100}
+                    aria-label="Parallel insert blend from A to B"
+                    onchange={e => setPartMixer(chainId,{insertBlend:Number(e.currentTarget.value)/100})} />
+                </label>
+              {/if}
               {#each chain as effect, index (effect.effectId)}
                 <!-- Controls first, name after. The buttons are what you came to press and
                      they are in the same place on every row, so the mouse travels a fixed
@@ -1668,13 +2216,13 @@
                      data-testid="fx-row"
                      role="presentation"
                      ondragover={(e) => fxDragOver(e, chain, effect.effectId)}
-                     ondrop={(e) => fxDrop(e, chain, effect.effectId)}>
+                     ondrop={(e) => fxDrop(e, chain, effect.effectId, chainId)}>
                   <!-- The order of an insert chain is the order of the signal, and until now
                        it could only be set by removing everything after the mistake and
                        adding it again. Drag the grip, or use the arrows — the arrows are not
                        a leftover, they are the keyboard's version of the same move. -->
                   <span class="fx-grip" draggable="true" title="Drag to reorder" aria-hidden="true"
-                        ondragstart={(e) => fxDragStart(e, effect.effectId)}
+                        ondragstart={(e) => fxDragStart(e, effect.effectId, chainId, effect.pluginName)}
                         ondragend={fxDragEnd}>⠿</span>
                   <button type="button" class="ghost" disabled={index === 0}
                           aria-label={`Move ${effect.pluginName} earlier in the chain`}
@@ -1684,6 +2232,35 @@
                           aria-label={`Move ${effect.pluginName} later in the chain`}
                           title="Move later in the chain"
                           onclick={() => moveEffect(effect.effectId, index + 1)}>▼</button>
+                  <button type="button" title="Show this insert on the controller"
+                    onclick={() => showSurfaceStagePage('chain',{partId:chainId,slotId:effect.effectId})}>CTRL49</button>
+                  {#if $effectMeasurements[effect.effectId]}
+                    <EffectReading reading={$effectMeasurements[effect.effectId]} />
+                  {/if}
+                  <label>Mix
+                    <input type="range" min="0" max="100" value={Math.round(effect.mix * 100)}
+                      aria-label={`Wet mix for ${effect.pluginName}`}
+                      onchange={e => setEffectMix(effect.effectId, Number(e.currentTarget.value) / 100)} />
+                    {Math.round(effect.mix * 100)}%
+                  </label>
+                  {#if ownerPart}
+                    <button type="button" disabled={routingEditDisabled || $hostState.player} title="Press a momentary footswitch to learn insert bypass"
+                      onclick={() => quickLearnParameter(chainId,'@bypass:'+effect.effectId,'stomp')}>Learn stomp</button>
+                    <button type="button" disabled={routingEditDisabled || $hostState.player} title="Move an expression pedal to learn dry/wet"
+                      onclick={() => quickLearnParameter(chainId,'@wet:'+effect.effectId)}>Learn expression</button>
+                    <label>Lane
+                      <select disabled={routingEditDisabled} value={effect.laneB ? 'B' : 'A'} aria-label={`Insert lane for ${effect.pluginName}`}
+                        onchange={e => setInsertLane(effect.effectId,e.currentTarget.value === 'B')}>
+                        <option>A</option><option>B</option>
+                      </select>
+                    </label>
+                  {/if}
+                  <label>On failure
+                    <select value={effect.failSilent ? 'silent' : 'dry'}
+                      onchange={e => setEffectFailSilent(effect.effectId, e.currentTarget.value === 'silent')}>
+                      <option value="dry">Pass dry</option><option value="silent">Silence</option>
+                    </select>
+                  </label>
                   <PropertyToggle compact label="Byp" value={effect.bypassed} ariaLabel={`Bypass ${effect.pluginName}`}
                                   onchange={(on) => setEffectBypassed(effect.effectId, on)} />
                   <button type="button" class="toggle" disabled={!effect.hasProcessor}
@@ -1726,14 +2303,46 @@
                         auditionOn={audition.enabled}
                         onToggleAudition={() => setPresetAudition({ enabled: !audition.enabled })} />
         {:else if dockTab === 'zone'}
-        {#if focusedPart}
+        {#if focusedPart && !focusedPart.liveInput}
           <HostZoneEditor part={focusedPart} activity={$hostMidiActivity}
                           others={$hostState.rack.parts.filter((p) => p.partId !== focusedPart.partId)
                                     .map((p) => ({ partId: p.partId, name: partTitle(p), keyLow: p.keyLow, keyHigh: p.keyHigh }))}
                           onset={(fields) => setPartMidiRules(focusedPart.partId, fields)} />
         {/if}
-        {:else if dockTab === 'midi'}
+        {:else if dockTab === 'chain'}
         {#if focusedPart}
+          <nav class="signal-chain" aria-label="Part signal chain">
+            {#if focusedPart.liveInput}
+              <div><small>Input</small><button type="button" onclick={() => dockTab = 'routing'}>{partTitle(focusedPart)}</button>
+                <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@input'})}>CTRL49</button></div>
+              <div><small>Insert MIDI</small><button type="button" onclick={() => chainSection = 'midi'}>MIDI from</button></div>
+            {:else}
+            <div><small>MIDI</small><div>
+              {#each focusedPart.midiChain as slot (slot.slotId)}
+                <button type="button" class:on={chainSection === 'midi' && chainSlot === slot.slotId}
+                  aria-pressed={chainSection === 'midi' && chainSlot === slot.slotId}
+                  onclick={() => { chainSection = 'midi'; chainSlot = slot.slotId; }}>
+                  {midiSlotLabels[slot.type]}{slot.bypassed ? ' · bypassed' : ''}</button>
+              {/each}
+              <button type="button" title="Add a MIDI module" onclick={() => { chainSection = 'midi'; chainSlot = ''; }}>＋</button>
+            </div></div>
+            <div><small>Instrument</small><div>
+              <button type="button" class:on={chainSection === 'instrument'} onclick={() => chainSection = 'instrument'}>
+                {focusedPart.pluginName || (focusedPart.hardware ? 'Hardware' : 'Empty')}</button>
+            </div></div>
+            {/if}
+            <div><small>Audio</small><div>
+              {#each focusedPart.effects as effect (effect.effectId)}
+                <button type="button" class:on={chainSection === 'audio' && effect.effectId === chainEffect}
+                  onclick={() => { chainSection = 'audio'; chainEffect = effect.effectId; }}>
+                  {effect.pluginName || 'Insert'} · {Math.round(effect.mix*100)}%{effect.bypassed ? ' · bypassed' : ''}</button>
+              {/each}
+              <button type="button" title="Add an audio insert" onclick={() => { chainSection = 'audio'; chainEffect = ''; }}>＋</button>
+            </div></div>
+            <div><small>Out</small><div><button type="button" class:on={chainSection === 'output'}
+              onclick={() => chainSection = 'output'}>Fader &amp; sends</button></div></div>
+          </nav>
+          {#if chainSection === 'midi'}
           <!-- Where the part's MIDI comes from. The keyboard, or another part's chain output
                — after that part's zone, its arpeggiator, its echo — so an arp on one part can
                play the synth on another, and the source keeps playing its own instrument
@@ -1743,17 +2352,19 @@
             <label>MIDI from
               <select value={focusedPart.midiSourcePartId}
                       onchange={(e) => setPartMidiSource(focusedPart.partId, e.currentTarget.value)}>
-                <option value="">Keyboard</option>
-                {#each parts.filter((p) => p.partId !== focusedPart.partId) as source (source.partId)}
+                <option value="">{focusedPart.liveInput ? 'None' : 'Keyboard'}</option>
+                {#each parts.filter((p) => (!p.liveInput || !focusedPart.liveInput) && p.partId !== focusedPart.partId) as source (source.partId)}
                   <option value={source.partId}
                           disabled={midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId)}>
-                    {partTitle(source)}{midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId) ? ' (would loop)' : ''}
+                    {partTitle(source)}{source.liveInput ? ' · insert MIDI out' : ''}{midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId) ? ' (would loop)' : ''}
                   </option>
                 {/each}
               </select>
             </label>
-            {#if focusedPart.midiSourcePartId}
-              <span class="dim">after that part's chain, then through this part's zone and chain</span>
+            {#if focusedPart.midiSourcePartId && !focusedPart.liveInput}
+              <span class="dim">{parts.find(p=>p.partId===focusedPart.midiSourcePartId)?.liveInput
+                ? 'From the last active input insert with MIDI output'
+                : "After the source part’s chain"} · through this part’s key zone</span>
             {/if}
           </div>
           <!-- The part's Stage 6 event chain: what shapes what arrives, and what replays it.
@@ -1761,15 +2372,61 @@
                rules rather than in a panel of their own. -->
           <!-- The part's MIDI inserts. What used to be a fixed row of note-shaping fields
                plus one arpeggiator is a chain you compose — see MidiChainPanel. -->
-          <MidiChainPanel part={focusedPart} />
-        {/if}
-        {:else if dockTab === 'inserts'}
-        {#if focusedPart}
+          {#if !focusedPart.liveInput && hostMode==='build' && !$hostState.stageLocked}{#key focusedPart.partId}<BuildPatternHead part={focusedPart}/>{/key}{/if}
+          {#if !focusedPart.liveInput}<MidiChainPanel part={focusedPart} bind:openSlotId={chainSlot} />{/if}
+          {:else if chainSection === 'audio'}
           {@render effectChain(focusedPart.effects, focusedPart.partId,
                                `Inserts — ${partTitle(focusedPart)}${latencySuffix(focusedPart.latencyMs)}`)}
+          {:else if chainSection === 'instrument'}
+            <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@instrument'})}>Show on CTRL49</button>
+            <button type="button" disabled={!focusedPart.hasInstrument} onclick={() => toggleEditor(focusedPart)}>Plug-in editor</button>
+            <button type="button" onclick={() => { paramTargetId = focusedPart.partId; dockTab = 'params'; }}>Parameters</button>
+          {:else}
+            <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@out'})}>Show strip on CTRL49</button>
+            <ModulationSources />
+            <ModulationTarget targetId={focusedPart.partId} parameterId="@gain" label="Level">
+            <label>Level <input type="range" min="0" max="2" step="0.01" value={focusedPart.volume}
+              oninput={e => setPartMixer(focusedPart.partId,{volume:Number(e.currentTarget.value)})} /></label>
+            </ModulationTarget>
+            {#each $hostState.rack.returns as ret (ret.returnId)}
+              <ModulationTarget targetId={focusedPart.partId} parameterId={'@send:' + ret.returnId} label={ret.name}>
+              <label>{ret.name} <input type="range" min="0" max="1" step="0.01"
+                value={focusedPart.sends.find(send => send.returnId === ret.returnId)?.level ?? 0}
+                oninput={e => setSendLevel(focusedPart.partId,ret.returnId,Number(e.currentTarget.value))} /></label>
+              </ModulationTarget>
+              <button type="button" disabled={routingEditDisabled || $hostState.player} title="Learn a momentary pad or pedal. Hold for a unity send and release to close the send."
+                onclick={() => quickLearnParameter(focusedPart.partId,'@send:'+ret.returnId,'throw')}>Learn throw</button>
+            {/each}
+          {/if}
         {/if}
         {:else if dockTab === 'routing'}
-        {#if focusedPart?.hardware}
+        {#if focusedPart?.liveInput}
+          {#key focusedPart.partId}<LiveInputTools partId={focusedPart.partId} />{/key}
+          <div class="zone-grid">
+            <button type="button" onclick={openInputMap}>Map inputs…</button>
+            <label>{focusedPart.inputConnection || 'Input channel'}
+              <select value={focusedPart.audioReturnChannel}
+                onchange={e => focusedPart.inputConnection ? mapNamedInput(focusedPart.partId,focusedPart.inputConnection,Number(e.currentTarget.value)) : configureLiveInput(focusedPart.partId, {channel:Number(e.currentTarget.value)})}>
+                {#if focusedPart.inputConnection}<option value={-1}>Not mapped</option>{/if}
+                {#each Array.from({length: Math.max(focusedPart.audioReturnChannel + 1,
+                  ($hostAudioDevices.availableInputs || 1) - (focusedPart.audioReturnStereo ? 1 : 0))}, (_,i) => i) as ch}
+                  <option value={ch}>{focusedPart.audioReturnStereo ? `Inputs ${ch+1}/${ch+2}` : `Input ${ch+1}`}</option>
+                {/each}
+              </select>
+            </label>
+            <label><input type="checkbox" checked={focusedPart.audioReturnStereo}
+              disabled={!focusedPart.audioReturnStereo && focusedPart.audioReturnChannel + 2 > $hostAudioDevices.availableInputs}
+              onchange={e => configureLiveInput(focusedPart.partId, {stereo:e.currentTarget.checked})} /> Stereo pair</label>
+            <span>{#if $hostAudioDevices.roundTripMs >= 0}Input latency {($hostAudioDevices.roundTripMs+(focusedPart.latencyMs||0)).toFixed(1)} ms
+              {:else}Inserts {(focusedPart.latencyMs||0).toFixed(1)} ms · interface round trip unmeasured{/if}</span>
+            <label>Input trim (dB)
+              <input type="number" min="-24" max="24" step="0.5" value={focusedPart.inputTrimDb}
+                onchange={e => configureLiveInput(focusedPart.partId, {trimDb:Number(e.currentTarget.value)})} />
+            </label>
+            <button type="button" class="toggle" class:on={focusedPart.mute}
+              onclick={() => setPartMixer(focusedPart.partId, {mute:!focusedPart.mute})}>{focusedPart.mute ? 'Unmute input' : 'Mute input'}</button>
+          </div>
+        {:else if focusedPart?.hardware}
           <!-- Hardware-instrument parts (Stage 5): the part reaches an external synth over
                MIDI and can return audio through the interface — same zones, fader, inserts
                and sends as any part. A gone port is a diagnostic, never silence. -->
@@ -1779,19 +2436,50 @@
               <HostConfirmButton identity={JSON.stringify([focusedPart.partId])} type="button" class="ghost" title="Back to a software part (identity and zones stay)"
                       onclick={() => clearHardware(focusedPart.partId)}>Make software part</HostConfirmButton>
             </div>
+            <div class="fx-head">
+              {#if !$hostState.player && !$hostState.stageLocked}
+                <button type="button" onclick={()=>importHardwarePanel(focusedPart.partId)}>Import panel…</button>
+                <button type="button" onclick={()=>importPanelProfile(focusedPart.partId)}>Import device profile…</button>
+              {/if}
+              {#if focusedPart.panelName}
+                <button type="button" onclick={()=>openHardwarePanel(focusedPart.partId)}>Open {focusedPart.panelName}</button>
+              {/if}
+              {#if focusedPart.panelProfileName}<span>{focusedPart.panelProfileName}</span>{/if}
+            </div>
+            {#if focusedPart.readableDumps?.length && !$hostState.stageLocked && !$hostState.player}
+              {#key focusedPart.partId}
+                <form class="fx-head" onsubmit={e=>{
+                  e.preventDefault();
+                  const fields=new FormData(e.currentTarget);
+                  readHardwareControls(focusedPart.partId,fields.get('input'),fields.get('dump'));
+                }}>
+                  <label>MIDI return <select name="input" required>
+                    <option value="">Choose input</option>
+                    {#each $hostAudioDevices.midiInputs.filter(p=>p.enabled) as input}
+                      <option value={input.id}>{input.name}</option>
+                    {/each}
+                  </select></label>
+                  <label>Read settings <select name="dump">
+                    {#each focusedPart.readableDumps as dump}<option value={dump}>{dump}</option>{/each}
+                  </select></label>
+                  <button type="submit">Read from synth</button>
+                  <span role="status">{focusedPart.profileReadStatus}</span>
+                </form>
+              {/key}
+            {/if}
             {#if focusedPart.midiOutError}
               <div class="hw-error" role="alert">{focusedPart.midiOutError}</div>
             {/if}
             <div class="zone-grid">
               <label>MIDI output
-                <select value={focusedPart.midiOutputId}
+                <select value={focusedPart.activeMidiOutputId || focusedPart.midiOutputId}
                         onchange={(e) => {
                           const id = e.currentTarget.value;
                           const name = $hostAudioDevices.midiOutputs.find((m) => m.id === id)?.name ?? '';
                           setHardwareConfig(focusedPart.partId, { midiOutputId: id, midiOutputName: name });
                         }}>
                   <option value="">(no port)</option>
-                  {#if focusedPart.midiOutputId
+                  {#if !focusedPart.activeMidiOutputId && focusedPart.midiOutputId
                        && !$hostAudioDevices.midiOutputs.some((m) => m.id === focusedPart.midiOutputId)}
                     <option value={focusedPart.midiOutputId}>{focusedPart.midiOutputName || focusedPart.midiOutputId} (gone)</option>
                   {/if}
@@ -1810,7 +2498,7 @@
               </label>
               <label>Audio return
                 <select value={focusedPart.audioReturnChannel}
-                        onchange={(e) => setHardwareConfig(focusedPart.partId, { audioReturnChannel: Number(e.currentTarget.value) })}>
+                        onchange={e => focusedPart.inputConnection ? mapNamedInput(focusedPart.partId,focusedPart.inputConnection,Number(e.currentTarget.value)) : setHardwareConfig(focusedPart.partId, {audioReturnChannel:Number(e.currentTarget.value)})}>
                   <option value={-1}>None</option>
                   {#each Array.from({ length: Math.max($hostAudioDevices.inputChannels, 8) / 2 }, (_, i) => i * 2) as ch}
                     <option value={ch}>Inputs {ch + 1}/{ch + 2}</option>
@@ -1977,6 +2665,10 @@
                                 onchange={(on) => on ? setExtraOut(focusedPart.partId, pairIndex, 1)
                                                      : removeExtraOut(focusedPart.partId, pairIndex)} />
                 {#if route}
+                  <input aria-label="Drum output name" placeholder="Drum name" value={route.label} onchange={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{label:e.currentTarget.value})}/>
+                  <label>Pan <input type="range" min="-1" max="1" step=".01" value={route.pan} oninput={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{pan:Number(e.currentTarget.value)})}/></label>
+                  <label>Send <select value={route.sendReturn} onchange={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{sendReturn:e.currentTarget.value})}><option value="">Off</option>{#each $hostState.rack.returns as ret}<option value={ret.returnId}>{ret.name}</option>{/each}</select></label>
+                  {#if route.sendReturn}<input aria-label="Output send level" type="range" min="0" max="2" step=".01" value={route.sendLevel} oninput={e=>setExtraOut(focusedPart.partId,pairIndex,route.gain,{sendLevel:Number(e.currentTarget.value)})}/>{/if}
                   <input type="range" min="0" max="2" step="0.01" value={route.gain}
                          aria-label={`Pair ${pairIndex * 2 + 1}/${pairIndex * 2 + 2} gain`}
                          oninput={(e) => setExtraOut(focusedPart.partId, pairIndex, Number(e.currentTarget.value))} />
@@ -2001,6 +2693,9 @@
           <div class="param-view" data-testid="host-parameters">
             <div class="param-head">
               <strong>Parameters</strong>
+              {#if !$hostState.macroLearning}
+                <button type="button" disabled={$hostState.stageLocked} onclick={startMacroLearn}>Learn macro</button>
+              {/if}
               <input type="search" placeholder="Search parameters…" bind:value={paramSearch} />
               <button type="button" class="toggle" class:on={paramAssignedOnly}
                       title="Only parameters already on a knob slot or macro"
@@ -2010,6 +2705,7 @@
                       title="Show native IDs and indices"
                       onclick={() => (paramDiagnostics = !paramDiagnostics)}>ID</button>
             </div>
+            <ModulationSources />
             {#each $hostParameters.warnings as warning (warning)}
               <div class="param-warning">{warning}</div>
             {/each}
@@ -2024,7 +2720,8 @@
                 <!-- Draggable onto the controller drawing in the Surface tab: assigning
                      hardware is spatial work, and "this knob" is a position rather than a row
                      in a list. The row keeps working exactly as it did for everything else. -->
-                <div class="param-row" class:assigned={assignedIds.has(parameter.id)}
+                <ModulationTarget targetId={paramTargetId} parameterId={parameter.id} label={parameter.name} enabled={parameter.automatable}>
+                <div class="param-row" class:learned={$hostState.macroLearnRows.some(row => row.targetId === paramTargetId && row.parameterId === parameter.id)} class:assigned={assignedIds.has(parameter.id)}
                      role="group" aria-label={`${parameter.name} parameter`}
                      draggable="true"
                      ondragstart={(e) => {
@@ -2035,6 +2732,10 @@
                      }}
                      ondragend={() => hostParamDrag.set({ partId: '', parameterId: '', name: '' })}>
                   <span class="param-name" title={`${parameter.name} — drag onto a knob in the Surface tab`}>{parameter.name}</span>
+                  {#if $hostState.heldSoundPart === paramTargetId}
+                    {@const change = $hostState.heldSoundDifferences.find(row => row.id === parameter.id)}
+                    {#if change}<s title="Working value">{change.working}</s>{/if}
+                  {/if}
                   {#if parameterControlKind(parameter) === 'toggle'}
                     <PropertyToggle compact value={parameter.value >= 0.5} ariaLabel={parameter.name}
                                     onchange={(on) => setParameter(paramTargetId, parameter.id, on ? 1 : 0)} />
@@ -2119,6 +2820,7 @@
                           onclick={() => toggleParameterFavourite(paramTargetId, parameter.id)}
                           >{$hostParameters.favourites.includes(parameter.id) ? '★' : '☆'}</button>
                 </div>
+                </ModulationTarget>
                 {#if paramDiagnostics}
                   <div class="param-diag">{parameter.id} · index {parameter.index}{parameter.automatable ? '' : ' · not automatable'}{parameter.meta ? ' · meta' : ''}</div>
                 {/if}
@@ -2162,6 +2864,7 @@
           </div>
         {/if}
         {:else if dockTab === 'rack'}
+        <MasterEq />
         {@render effectChain($hostState.rack.masterEffects, 'master',
                              `Master effects${latencySuffix($hostState.rack.masterLatencyMs)}`)}
         <!-- Shared send/return buses (Stage 5): each return is one more effect chain, fed by
@@ -2243,6 +2946,7 @@
                       {target.displayName} — {target.targetName || 'missing'}
                     </span>
                     <!-- The range as a band: drag its ends, past each other to reverse it. -->
+                    <button type="button" disabled={!target.resolved} onclick={() => rangeCommand('startRangeCapture',{macroId:macro.macroId,targetId:target.targetId,parameterId:target.parameterId})}>Show the range</button>
                     <MacroTargetBand {target} position={macro.value}
                                      onset={(fields) => setMacroTargetOptions(
                                        macro.macroId, target.targetId, target.parameterId, fields)} />
@@ -2271,6 +2975,24 @@
 </div>
 
 <style>
+  .folder-notice { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 10px; }
+  .folder-notice span { overflow-wrap:anywhere; }
+  .part.drop-ready { outline:1px dashed var(--skin-primary, #67849a); outline-offset:-2px; }
+  .part.drop-here { background:var(--skin-raised, #223746); outline:2px solid var(--skin-primary, #78badb); }
+  .signal-chain { display:flex; align-items:stretch; gap:.75rem; overflow-x:auto; padding:.35rem 0 .65rem; }
+  .signal-chain > div { display:grid; gap:.25rem; flex:none; }
+  .signal-chain > div > div { display:flex; gap:.25rem; }
+  .signal-chain small { color:var(--host-muted); }
+  .signal-chain button.on { border-color:var(--host-accent,#68b9ef); }
+  .selection-tools { display:flex; gap:.6rem; padding:.4rem; align-items:center; flex-wrap:wrap; }
+  .selection-tools input { width:4rem; }
+  .insertion-gap { width:100%; min-height:1.4rem; border:1px dashed var(--skin-primary, #67849a); }
+  .drop-hint { color:var(--skin-text, #b2e6ff); }
+
+  .host-edit-actions { position:relative; }
+  .edit-history-list { position:absolute; z-index:20; top:100%; left:0; display:grid; min-width:14rem; max-height:18rem; overflow:auto; background:var(--host-surface,#19222a); padding:.4rem; border:1px solid var(--host-line,#44515c); }
+  .edit-history-list button { text-align:left; }
+
   .host-workspace {
     display: flex;
     flex-direction: column;
@@ -2332,12 +3054,12 @@
     white-space: nowrap;
   }
   .host-status-dot { flex: none; width: 6px; height: 6px; background: var(--host-text-dim); }
-  .host-audio-status.on .host-status-dot { background: var(--host-active); box-shadow: 0 0 7px color-mix(in srgb, var(--host-active) 60%, transparent); }
-  .host-mode { display: inline-flex; align-items: center; padding: 2px; border: 1px solid #35424d; border-radius: 6px; background: #111519; }
-  .mode-button { min-width: 58px; border: none; border-radius: 4px; background: transparent; color: #929da7; padding: 5px 10px; font-size: 12px; cursor: pointer; }
-  .mode-button.on { background: #2b5270; color: #f0f6fa; }
+  .host-audio-status.on .host-status-dot { background: #58a879; box-shadow: 0 0 7px #58a87999; }
+  .host-mode { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--skin-gridS, #35424d); border-radius: 6px; background: var(--skin-bg, #111519); }
+  .mode-button { min-width: 58px; border: none; border-radius: 4px; background: transparent; color: var(--skin-label, #929da7); padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  .mode-button.on { background: var(--skin-raised, #2b5270); color: var(--skin-text, #f0f6fa); }
   .mode-button.holding {
-    color: #f0f6fa;
+    color: var(--skin-text, #f0f6fa);
     animation: build-unlock-hold 1s linear forwards;
   }
   @keyframes build-unlock-hold {
@@ -2361,13 +3083,13 @@
   .host-global-actions { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
   .host-global-actions .panic { flex: none; }
   .stage-header-actions { justify-self: end; display: flex; align-items: center; gap: 12px; }
-  .stage-header-hint { color: #8b99a4; font-size: 12px; }
-  .scan-status { color: #96a2ad; font-size: 11px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stage-header-hint { color: var(--skin-label, #8b99a4); font-size: 12px; }
+  .scan-status { color: var(--skin-label, #96a2ad); font-size: 11px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Below this the command area, aligned to the end, runs left under Build and Stage rather
      than past the window's edge — which a scroll-width check does not see. Measured: it starts
      to overlap at about 1270 px. */
-  @media (max-width: 1270px) {
+  @media (max-width: 1400px) {
     .host-header { grid-template-columns: minmax(260px, 1fr) auto; }
     .host-command-area {
       grid-column: 1 / -1;
@@ -2402,7 +3124,7 @@
   .utility-tabs { margin-left: auto; }
   .navigation-label {
     margin-right: 3px;
-    color: #8795a0;
+    color: var(--skin-label, #8795a0);
     font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -2411,24 +3133,24 @@
     padding: 4px 10px;
     border-color: transparent;
     background: transparent;
-    color: #9aa6b0;
+    color: var(--skin-label, #9aa6b0);
     font-size: 12px;
   }
   button.navigation-tab:hover:not(:disabled), button.utility-tab:hover:not(:disabled) {
-    border-color: #3b4652;
-    color: #d6dbe0;
+    border-color: var(--skin-gridS, #3b4652);
+    color: var(--skin-text, #d6dbe0);
   }
   button.navigation-tab.on {
-    border-color: #456b89;
-    background: #21394b;
-    color: #edf5fa;
+    border-color: var(--skin-primary, #456b89);
+    background: var(--skin-raised, #21394b);
+    color: var(--skin-text, #edf5fa);
   }
   button.utility-tab.on {
-    border-color: #4b5966;
-    background: #242b31;
-    color: #dce4ea;
+    border-color: var(--skin-gridS, #4b5966);
+    background: var(--skin-raised, #242b31);
+    color: var(--skin-text, #dce4ea);
   }
-  button.utility-tab.warn { color: #e4b3b3; }
+  button.utility-tab.warn { color: var(--host-danger, #e4b3b3); }
   /* Seven utilities and the role switch: below this the row's own label is what gives way. */
   @media (max-width: 1200px) {
     .utility-tabs .navigation-label { display: none; }
@@ -2439,7 +3161,7 @@
     content: ''; position: absolute; left: -7px; top: 3px; bottom: 3px; border-left: 1px solid var(--host-line);
   }
   button.role-try { padding: 4px 10px; font-size: 12px; }
-  button.role-try.on { border-color: var(--host-accent); background: var(--host-accent-surface); color: #edf5fa; }
+  button.role-try.on { border-color: var(--host-accent); background: var(--host-accent-surface); color: var(--skin-text, #edf5fa); }
   .role-badge { padding: 3px 8px; border: 1px solid var(--host-accent); border-radius: 4px;
     color: var(--host-accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
 
@@ -2532,28 +3254,28 @@
     gap: 24px;
     margin: 8px 14px 0;
     padding: 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
     flex-wrap: wrap;
   }
-  .device-output { display: flex; flex-direction: column; gap: 5px; color: #aab4bd; font-size: 12px; min-width: 260px; }
+  .device-output { display: flex; flex-direction: column; gap: 5px; color: var(--skin-label, #aab4bd); font-size: 12px; min-width: 260px; }
   .device-midi { display: flex; flex-direction: column; gap: 4px; }
   .midi-activity {
     margin-left: 10px;
-    color: #a9dfad;
+    color: var(--skin-on, #a9dfad);
     font-size: 12px;
     font-weight: normal;
     text-transform: none;
     letter-spacing: normal;
   }
-  .midi-activity.quiet { color: #66707b; }
+  .midi-activity.quiet { color: var(--skin-dim, #66707b); }
   .midi-dot {
     display: inline-block;
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #9fd6a3;
+    background: var(--skin-on, #9fd6a3);
     margin-right: 5px;
     animation: midi-flash 0.6s ease-out forwards;
   }
@@ -2562,18 +3284,18 @@
     to { box-shadow: none; opacity: 0.55; }
   }
 
-  .device-midi-title { color: #aab4bd; font-size: 12px; }
-  .surface-row { color: #aab4bd; font-size: 12px; align-items: center; }
+  .device-midi-title { color: var(--skin-label, #aab4bd); font-size: 12px; }
+  .surface-row { color: var(--skin-label, #aab4bd); font-size: 12px; align-items: center; }
   .surface-row { flex-wrap: wrap; }
-  .surface-detail { flex-basis: 100%; color: #d6a3a3; font-size: 11px; line-height: 1.35; }
-  .surface-dot { width: 7px; height: 7px; border-radius: 50%; background: #5c6672;
+  .surface-detail { flex-basis: 100%; color: var(--host-danger, #d6a3a3); font-size: 11px; line-height: 1.35; }
+  .surface-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--skin-dim, #5c6672);
                  display: inline-block; flex: 0 0 auto; }
   .surface-dot.connected { background: #35c46f; }
-  .surface-dot.connecting { background: #d9a13c; }
-  .surface-dot.heldElsewhere { background: #d9a13c; }
+  .surface-dot.connecting { background: var(--skin-warn, #d9a13c); }
+  .surface-dot.heldElsewhere { background: var(--skin-warn, #d9a13c); }
   .surface-dot.failed { background: #e05656; }
-  .device-midi-empty { color: #7d8894; font-size: 12px; }
-  .device-midi-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 12px; color: #d6dbe0; }
+  .device-midi-empty { color: var(--skin-dim, #7d8894); font-size: 12px; }
+  .device-midi-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 12px; color: var(--skin-text, #d6dbe0); }
 
   .project-panel {
     display: flex;
@@ -2581,29 +3303,29 @@
     gap: 8px;
     margin: 8px 14px 0;
     padding: 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
   }
   .project-fields { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-  .project-field { display: flex; flex-direction: column; gap: 5px; color: #aab4bd; font-size: 12px; }
+  .project-field { display: flex; flex-direction: column; gap: 5px; color: var(--skin-label, #aab4bd); font-size: 12px; }
   .project-field input { width: 180px; }
   .project-target { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }
-  .project-appid { color: #96a2ad; font-size: 12px; }
-  .project-note { margin: 0; color: #96a2ad; font-size: 12px; line-height: 1.45; max-width: 60em; }
+  .project-appid { color: var(--skin-label, #96a2ad); font-size: 12px; }
+  .project-note { margin: 0; color: var(--skin-label, #96a2ad); font-size: 12px; line-height: 1.45; max-width: 60em; }
   .project-build-log {
     margin: 0;
     padding: 8px;
     max-height: 160px;
     overflow: auto;
-    background: #101315;
-    border: 1px solid #2a333d;
+    background: var(--skin-bg, #101315);
+    border: 1px solid var(--skin-grid, #2a333d);
     border-radius: 4px;
-    color: #9fb2a9;
+    color: var(--skin-label, #9fb2a9);
     font-size: 11px;
     white-space: pre-wrap;
   }
-  .project-build-log.failed { color: #e4b3b3; border-color: #7a4a4a; }
+  .project-build-log.failed { color: var(--host-danger, #e4b3b3); border-color: var(--host-danger-line, #7a4a4a); }
   .project-elsewhere { margin: 8px 14px 0; }
   .project-licence { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 60em; }
   .project-licence textarea {
@@ -2620,10 +3342,10 @@
     gap: 8px;
     margin: 8px 14px 0;
     padding: 6px 10px;
-    border: 1px solid #7a4a4a;
+    border: 1px solid var(--host-danger-line, #7a4a4a);
     border-radius: 4px;
-    background: #2a1d1d;
-    color: #e4b3b3;
+    background: var(--host-danger-surface, #2a1d1d);
+    color: var(--host-danger, #e4b3b3);
   }
 
   .host-save-notice { flex: none; margin: 8px 14px 0; padding: 6px 10px;
@@ -2674,30 +3396,32 @@
     place-items: center;
   }
   .dock-grip::after { content: ''; width: 44px; height: 3px; border-radius: 2px; background: var(--host-line-strong, #526170); }
-  .dock-grip:hover { background: #24313d; }
-  .dock-grip:hover::after { background: #5b9bd5; }
+  .dock-grip:hover { background: var(--host-accent-surface, #24313d); }
+  .dock-grip:hover::after { background: var(--skin-primary, #5b9bd5); }
+  .host-dock.comparing { outline: 2px solid var(--skin-warn, #d9a652); outline-offset: -2px; }
+  .sound-differences { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 8px; background: var(--host-pending-surface, #49371e); color: var(--skin-warn, #ffdfa4); max-height: 5rem; overflow-y: auto; }
   .dock-tabs {
     display: flex;
     align-items: center;
     gap: 4px;
     padding: 4px 14px;
-    border-bottom: 1px solid #2c343d;
+    border-bottom: 1px solid var(--skin-grid, #2c343d);
   }
   .dock-tab {
     background: none;
     border: 1px solid transparent;
     border-radius: 4px 4px 0 0;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
     padding: 3px 10px;
     font-size: 12px;
     cursor: pointer;
   }
-  .dock-tab:hover { color: #d6dbe0; }
-  .dock-tab.on { color: #fff; background: #24313d; border-color: #5b9bd5; }
+  .dock-tab:hover { color: var(--skin-text, #d6dbe0); }
+  .dock-tab.on { color: var(--skin-text, #fff); background: var(--host-accent-surface, #24313d); border-color: var(--skin-primary, #5b9bd5); }
   .dock-subject {
     flex: 1;
     text-align: right;
-    color: #96a2ad;
+    color: var(--skin-label, #96a2ad);
     font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2743,9 +3467,9 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 6px;
-    background: #171a1d;
+    background: var(--skin-card, #171a1d);
     padding: 10px;
   }
   /* The native editor can leave Hostage exactly half a desktop window. Name the rack's
@@ -2767,7 +3491,7 @@
     max-width: 260px;
   }
 
-  .empty-hint { color: #96a2ad; padding: 12px 4px; }
+  .empty-hint { color: var(--skin-label, #96a2ad); padding: 12px 4px; }
 
   .part {
     position: relative;
@@ -2775,13 +3499,13 @@
     flex-direction: row;
     align-items: stretch;
     gap: 10px;
-    border: 1px solid #2c343d;
+    border: 1px solid var(--skin-grid, #2c343d);
     border-radius: 5px;
     padding: 8px;
-    background: #1c2126;
+    background: var(--skin-raised, #1c2126);
   }
-  .part.focused { border-color: #67abe3; box-shadow: inset 0 0 0 1px #3d81c4; }
-  .part.disabled { background: #181c20; }
+  .part.focused { border-color: var(--skin-primary, #67abe3); box-shadow: inset 0 0 0 1px var(--skin-primary, #3d81c4); }
+  .part.disabled { background: var(--skin-card, #181c20); }
   .part.disabled .part-main, .part.disabled .part-performance { opacity: 0.68; }
   /* The face on the left, the row's full height; the three lines to its right. */
   .part-art {
@@ -2804,8 +3528,8 @@
   .mini { display: inline-flex; align-items: center; gap: 4px; }
   /* The part's range, as a button: it says where the part plays and opens the keyboard to
      change it, which is the same thing said twice in the right order. */
-  .range-button { font-variant-numeric: tabular-nums; min-width: 64px; border-left: 4px solid var(--part-color, #3b4652); }
-  .mini-label { font-size: 11px; color: #aab4bd; letter-spacing: 0.3px; }
+  .range-button { font-variant-numeric: tabular-nums; min-width: 64px; border-left: 4px solid var(--part-color, var(--skin-gridS, #3b4652)); }
+  .mini-label { font-size: 11px; color: var(--skin-label, #aab4bd); letter-spacing: 0.3px; }
 
   .part-main {
     flex: 1;
@@ -2825,10 +3549,10 @@
   }
   .part-name { max-width: 100%; font-weight: 650; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .part-states { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
-  .part-state { padding: 2px 6px; border: 1px solid #46515b; background: #20262c; color: #b5c0c8; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
-  .part-state.problem, .part-state.muted { border-color: #7a4a4a; background: #2a1d1d; color: #e8b5b5; }
-  .part-state.off { border-color: #626a72; background: #25292d; color: #b4bbc1; }
-  .part-state.soloed { border-color: #806d36; background: #2a2618; color: #ead58f; }
+  .part-state { padding: 2px 6px; border: 1px solid var(--skin-gridS, #46515b); background: var(--skin-raised, #20262c); color: var(--skin-label, #b5c0c8); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+  .part-state.problem, .part-state.muted { border-color: var(--host-danger-line, #7a4a4a); background: var(--host-danger-surface, #2a1d1d); color: var(--host-danger, #e8b5b5); }
+  .part-state.off { border-color: var(--skin-gridS, #626a72); background: var(--skin-raised, #25292d); color: var(--skin-label, #b4bbc1); }
+  .part-state.soloed { border-color: var(--skin-warn, #806d36); background: var(--host-pending-surface, #2a2618); color: var(--skin-warn, #ead58f); }
   /* Flex none and outside anything that wraps: the strip lands at the same x on every
      row whatever the part is called, which is the rule the insert rows already follow
      ("the mouse travels a fixed short distance instead of chasing however long a
@@ -2860,8 +3584,8 @@
   .preset-walk { flex: 0 1 220px; min-width: 150px; display: inline-flex; align-items: center; gap: 3px; }
   .preset-walk .ghost { flex: none; padding: 0 8px; font-size: 16px; line-height: 1; }
   .preset-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                 font-size: 12px; color: #aab4bd; }
-  .part-vendor { color: #96a2ad; font-size: 12px; }
+                 font-size: 12px; color: var(--skin-label, #aab4bd); }
+  .part-vendor { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
   .part-controls { flex: 1; min-width: 290px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
 
@@ -2871,20 +3595,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    border: 1px solid #2c343d;
+    border: 1px solid var(--skin-grid, #2c343d);
     border-radius: 5px;
     padding: 6px 8px;
-    background: #1c2126;
+    background: var(--skin-raised, #1c2126);
   }
   .instrument-id { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .instrument-name { font-weight: 600; }
-  .instrument-vendor { color: #96a2ad; font-size: 12px; }
+  .instrument-vendor { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
   .scan-paths {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 8px;
   }
   .scan-path-add { display: flex; gap: 6px; }
@@ -2894,17 +3618,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
     font-size: 12px;
     overflow-wrap: anywhere;
   }
-  .dim { color: #96a2ad; font-size: 12px; }
+  .dim { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
   .param-view {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 8px;
     min-height: 0;
   }
@@ -2912,72 +3636,75 @@
   .param-head input { flex: 1; min-width: 0; }
   .param-warning {
     padding: 4px 8px;
-    border: 1px solid #7a6a3a;
+    border: 1px solid var(--skin-warn, #7a6a3a);
     border-radius: 4px;
-    background: #2a2618;
-    color: #e0cf9a;
+    background: var(--host-pending-surface, #2a2618);
+    color: var(--skin-warn, #e0cf9a);
     font-size: 12px;
   }
   /* The list fills the dock; the dock is what you size (the grip above it). */
   .param-list { display: flex; flex-direction: column; gap: 4px; }
-  .param-place { flex: none; font: 600 9px var(--host-font-mono, monospace); color: #ff9408; letter-spacing: .04em;
-                 border: 1px solid #5a4020; border-radius: 9px; padding: 1px 6px; white-space: nowrap; }
+  .param-place { flex: none; font: 600 9px var(--host-font-mono, monospace); color: var(--skin-warn, #ff9408); letter-spacing: .04em;
+                 border: 1px solid var(--skin-warn, #5a4020); border-radius: 9px; padding: 1px 6px; white-space: nowrap; }
   .param-group { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
-                 background: #161e27; border: 1px solid #232c36; border-radius: 4px;
-                 color: #aab4bd; font-size: 12px; font-weight: 600; padding: 4px 8px;
+                 background: var(--skin-card, #161e27); border: 1px solid var(--skin-grid, #232c36); border-radius: 4px;
+                 color: var(--skin-label, #aab4bd); font-size: 12px; font-weight: 600; padding: 4px 8px;
                  cursor: pointer; }
+  .show-range { display:flex; align-items:center; gap:6px; padding:4px 8px; border:1px solid var(--host-accent); border-radius:4px; }
+  .macro-learning { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 8px; background:#51232a; color:#ffe7e7; max-height:6rem; overflow:auto; }
+  .param-row.learned { outline:1px solid #e88490; outline-offset:-1px; border-radius:4px; }
   .param-row { display: flex; align-items: center; gap: 8px; }
-  .param-pin { flex: none; padding: 0 3px; color: #6d7883; font-size: 12px; line-height: 16px; }
-  .param-pin.on { color: #e0c060; }
+  .param-pin { flex: none; padding: 0 3px; color: var(--skin-dim, #6d7883); font-size: 12px; line-height: 16px; }
+  .param-pin.on { color: var(--skin-warn, #e0c060); }
   /* The two short lists sit above the groups and read as a landing strip rather than as more
      of the same list — a rule under each, and a heading small enough not to compete with the
      group headings below. */
   .param-shortlist { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px;
-                     margin-bottom: 4px; border-bottom: 1px solid #2c343d; }
-  .param-shortlist-head { color: #96a2ad; font-size: 11px; text-transform: uppercase;
+                     margin-bottom: 4px; border-bottom: 1px solid var(--skin-grid, #2c343d); }
+  .param-shortlist-head { color: var(--skin-label, #96a2ad); font-size: 11px; text-transform: uppercase;
                           letter-spacing: 0.06em; }
   .param-segments { display: inline-flex; gap: 2px; flex: 1; min-width: 0; }
   .param-segments button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
                            white-space: nowrap; font-size: 11px; padding: 3px 5px;
-                           background: #1c2630; color: #aab4bd; border: 1px solid #2c3742;
+                           background: var(--skin-raised, #1c2630); color: var(--skin-label, #aab4bd); border: 1px solid var(--skin-gridS, #2c3742);
                            border-radius: 3px; cursor: pointer; }
-  .param-segments button.on { background: #2c6ca8; color: #fff; border-color: #2c6ca8; }
+  .param-segments button.on { background: var(--skin-primary, #2c6ca8); color: var(--skin-primary-ink, #fff); border-color: var(--skin-primary, #2c6ca8); }
   .param-stepper { display: inline-flex; gap: 2px; }
-  .param-stepper button { font-size: 12px; padding: 0 8px; background: #1c2630; color: #9aa5b1;
-                          border: 1px solid #2c3742; border-radius: 3px; cursor: pointer; }
+  .param-stepper button { font-size: 12px; padding: 0 8px; background: var(--skin-raised, #1c2630); color: var(--skin-label, #9aa5b1);
+                          border: 1px solid var(--skin-gridS, #2c3742); border-radius: 3px; cursor: pointer; }
   .param-stepper button:disabled { opacity: 0.35; cursor: default; }
-  .param-group-arrow { color: #66707b; }
-  .param-group-count { margin-left: auto; color: #66707b; font-weight: 400; }
-  .param-row.assigned .param-name { color: #7fb4e0; }
-  .quick-learn.armed { color: #d9a13c; border-color: #d9a13c;
+  .param-group-arrow { color: var(--skin-dim, #66707b); }
+  .param-group-count { margin-left: auto; color: var(--skin-dim, #66707b); font-weight: 400; }
+  .param-row.assigned .param-name { color: var(--skin-primary, #7fb4e0); }
+  .quick-learn.armed { color: var(--skin-warn, #d9a13c); border-color: var(--skin-warn, #d9a13c);
                        animation: midi-learn-pulse 1s ease-in-out infinite; }
   .param-value { cursor: text; }
-  .param-edit { width: 90px; font-size: 11px; background: #10161c; color: #d6dbe0;
-                border: 1px solid #3d81c4; border-radius: 3px; padding: 1px 4px; }
+  .param-edit { width: 90px; font-size: 11px; background: var(--skin-bg, #10161c); color: var(--skin-text, #d6dbe0);
+                border: 1px solid var(--skin-primary, #3d81c4); border-radius: 3px; padding: 1px 4px; }
   .param-name { flex: 0 0 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .param-value { background: none; border: 0; padding: 0; font: inherit; cursor: text; flex: 0 0 92px; text-align: right; color: #aab4bd; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .param-diag { color: #8795a0; font-size: 11px; margin: -2px 0 0 138px; }
+  .param-value { background: none; border: 0; padding: 0; font: inherit; cursor: text; flex: 0 0 92px; text-align: right; color: var(--skin-label, #aab4bd); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .param-diag { color: var(--skin-label, #8795a0); font-size: 11px; margin: -2px 0 0 138px; }
 
   .transport { display: flex; align-items: center; gap: 4px; }
   .transport-action { min-width: 26px; padding: 2px 5px; }
   .transport-action:disabled { opacity: 0.35; cursor: default; }
   .beat-dots { display: inline-flex; gap: 3px; align-items: center; }
-  .beat-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--host-line, #3b4652); display: block; }
-  .beat-dots i.on { background: #ff9408; box-shadow: 0 0 5px #ff9408; }
+  .beat-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--host-line, var(--skin-gridS, #3b4652)); display: block; }
+  .beat-dots i.on { background: var(--skin-warn, #ff9408); box-shadow: 0 0 5px var(--skin-warn, #ff9408); }
   .transport-action.tap { min-width: 34px; font-size: 11px; }
-  .ts-slash { color: #7d8894; }
+  .ts-slash { color: var(--skin-dim, #7d8894); }
   .transport-position {
     min-width: 44px;
     text-align: center;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
     font-variant-numeric: tabular-nums;
   }
-  button.toggle.warn { color: #e4b3b3; border-color: #7a4a4a; }
+  button.toggle.warn { color: var(--host-danger, #e4b3b3); border-color: var(--host-danger-line, #7a4a4a); }
   .fx-chain, .macros, .sends, .outputs, .returns, .hw-config {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 8px;
   }
   .send-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -2990,10 +3717,10 @@
   .return-level small { font: 11px var(--host-font-mono, monospace); color: var(--host-text-soft); min-width: 52px; }
   .hw-error {
     padding: 4px 8px;
-    border: 1px solid #7a4a4a;
+    border: 1px solid var(--host-danger-line, #7a4a4a);
     border-radius: 4px;
-    background: #2a1d1d;
-    color: #e4b3b3;
+    background: var(--host-danger-surface, #2a1d1d);
+    color: var(--host-danger, #e4b3b3);
     font-size: 11px;
   }
   .hw-send { display: flex; align-items: flex-end; }
@@ -3005,37 +3732,37 @@
     gap: 6px;
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
   }
   .hw-recall-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
-  .hw-patch-name { color: #d8e0e8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hw-patch-size, .hw-patch-none { color: #7d8894; font-size: 11px; }
+  .hw-patch-name { color: var(--skin-text, #d8e0e8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hw-patch-size, .hw-patch-none { color: var(--skin-dim, #7d8894); font-size: 11px; }
   .hw-recall-row, .hw-capturing { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
-  .hw-policy { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; color: #9aa5b1; }
+  .hw-policy { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; color: var(--skin-label, #9aa5b1); }
   /* The armed state has to read as armed from across a room: this is the moment somebody is
      standing at the synth pressing its own Send button, not looking at the screen. */
   .hw-capturing {
     padding: 6px 8px;
-    border: 1px solid #4a6a7a;
+    border: 1px solid var(--skin-gridS, #4a6a7a);
     border-radius: 4px;
-    background: #1b262c;
+    background: var(--skin-raised, #1b262c);
   }
   /* A patch name is two words. Left to flex freely it became a text field the width of the
      whole dock, which reads as a place to write a paragraph. */
   .hw-capturing input[type='text'] { flex: 1; min-width: 90px; max-width: 220px; }
-  .hw-listen { color: #9fd0e4; }
-  .hw-heard { color: #7d8894; font-size: 11px; }
-  .hw-sending { font-size: 11px; color: #9fd0e4; }
+  .hw-listen { color: var(--skin-primary, #9fd0e4); }
+  .hw-heard { color: var(--skin-dim, #7d8894); font-size: 11px; }
+  .hw-sending { font-size: 11px; color: var(--skin-primary, #9fd0e4); }
   .hw-compare-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .hw-compare-row label { display: flex; align-items: center; gap: 6px; }
-  .hw-compare { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid #2c343d; border-radius: 4px; background: #14191e; font-size: 12px; }
+  .hw-compare { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--skin-grid, #2c343d); border-radius: 4px; background: var(--skin-card, #14191e); font-size: 12px; }
   .hw-compare-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .hw-compare-head .ghost { margin-left: auto; }
   /* Offsets read as a table without being one: fixed-width pairs that wrap. */
   .hw-compare-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }
   .hw-diff { display: inline-flex; gap: 8px; }
-  .hw-diff-where { color: #7d8894; min-width: 80px; }
-  .hw-diff-bytes { color: #d8e0e8; }
+  .hw-diff-where { color: var(--skin-dim, #7d8894); min-width: 80px; }
+  .hw-diff-bytes { color: var(--skin-text, #d8e0e8); }
   /* Inset like the error and save notices beside it, which it ran edge to edge between. */
   .patch-prompt {
     flex: none;
@@ -3045,12 +3772,12 @@
     flex-wrap: wrap;
     margin: 8px 14px 0;
     padding: 6px 10px;
-    border: 1px solid #4a6a7a;
+    border: 1px solid var(--skin-gridS, #4a6a7a);
     border-radius: 4px;
-    background: #1b262c;
+    background: var(--skin-raised, #1b262c);
     font-size: 12px;
   }
-  .patch-prompt-text { flex: 1; min-width: 200px; color: #cfe0ea; }
+  .patch-prompt-text { flex: 1; min-width: 200px; color: var(--skin-text, #cfe0ea); }
   .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tile-button {
     flex: none;
@@ -3061,34 +3788,34 @@
     background: none;
     cursor: pointer;
   }
-  .tile-button:hover { outline: 1px solid #5b9bd5; outline-offset: 1px; }
+  .tile-button:hover { outline: 1px solid var(--skin-primary, #5b9bd5); outline-offset: 1px; }
   .tile-revert { flex: none; padding: 0 3px; font-size: 12px; line-height: 16px; }
 
   .fx-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   /* The insertion line is drawn on the row the pointer is over, on the side it will land —
      an inset shadow rather than a real element, so the rows never shift while you aim. */
-  .fx-row.drop-before { box-shadow: inset 0 2px 0 0 #5b9bd5; }
-  .fx-row.drop-after  { box-shadow: inset 0 -2px 0 0 #5b9bd5; }
+  .fx-row.drop-before { box-shadow: inset 0 2px 0 0 var(--skin-primary, #5b9bd5); }
+  .fx-row.drop-after  { box-shadow: inset 0 -2px 0 0 var(--skin-primary, #5b9bd5); }
   .fx-row.lifted { opacity: 0.45; }
   .fx-grip {
     flex: none;
     cursor: grab;
     padding: 0 2px;
-    color: #6d7883;
+    color: var(--skin-dim, #6d7883);
     font-size: 13px;
     line-height: 1;
     user-select: none;
   }
-  .fx-grip:hover { color: #d6dbe0; }
+  .fx-grip:hover { color: var(--skin-text, #d6dbe0); }
   .fx-row .ghost { flex: none; padding: 2px 6px; font-size: 11px; line-height: 18px; }
   /* Running is green, bypassed is red. Struck-through text said "deleted" — the one state
      this row can never be in — and it took reading the Byp button to find out otherwise. */
-  .fx-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; color: #8fc4a8; overflow: hidden; white-space: nowrap; }
+  .fx-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--skin-on, #8fc4a8); overflow: hidden; white-space: nowrap; }
   .fx-name > span { overflow: hidden; text-overflow: ellipsis; }
   .fx-row.bypassed .fx-name { color: #d68a8a; }
-  .fx-row.unresolved .fx-name { color: #d6a3a3; font-style: italic; }
+  .fx-row.unresolved .fx-name { color: var(--host-danger, #d6a3a3); font-style: italic; }
   .macro-row { display: flex; align-items: center; gap: 8px; }
-  .macro-row.on .macro-name { color: #d6dbe0; border-color: #5b9bd5; }
+  .macro-row.on .macro-name { color: var(--skin-text, #d6dbe0); border-color: var(--skin-primary, #5b9bd5); }
   .macro-name { box-sizing: border-box; flex: 0 0 112px; min-width: 0; font-size: 12px; }
   .macro-value { font: 600 12px var(--host-font-mono, monospace); color: var(--host-text-soft); min-width: 38px; }
   /* One target a row: its name, the band it drives, remove. */
@@ -3097,14 +3824,14 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    border: 1px solid #3b4652;
+    border: 1px solid var(--skin-gridS, #3b4652);
     border-radius: 3px;
     padding: 3px 6px;
     font-size: 11px;
-    color: #9aa5b1;
+    color: var(--skin-label, #9aa5b1);
   }
   .macro-target-name { flex: 0 0 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .macro-target.unresolved { color: #d6a3a3; border-color: #7a4a4a; }
+  .macro-target.unresolved { color: var(--host-danger, #d6a3a3); border-color: var(--host-danger-line, #7a4a4a); }
 
   .pages {
     --slot-action-size: 28px;

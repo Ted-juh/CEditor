@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "PatternModel.h"
 
@@ -17,7 +18,13 @@ namespace ceditor::perf
 class MpeTransformerEngine
 {
 public:
-    void setSettings (const NoteModuleSettings& next) noexcept { settings = next; }
+    void setSettings (const NoteModuleSettings& next) noexcept
+    {
+        if (settings.mpeEnabled != next.mpeEnabled || settings.mpeInput != next.mpeInput
+            || settings.mpeInputCc != next.mpeInputCc)
+            channelExpression.fill (std::nullopt);
+        settings = next;
+    }
 
     void process (const juce::MidiBuffer& in, juce::MidiBuffer& out)
     {
@@ -35,7 +42,9 @@ public:
 
             if (message.isNoteOn())
             {
-                if (settings.mpeEnabled)
+                const bool inZone = message.getChannel() >= settings.mpeMemberFirst
+                                 && message.getChannel() <= settings.mpeMemberLast;
+                if (settings.mpeEnabled && (settings.mpeInput != "mpe" || inZone))
                     noteOn (message, out, position);
                 else
                     out.addEvent (message, position);
@@ -48,16 +57,43 @@ public:
                 {
                     auto transformed = message;
                     transformed.setChannel (voice->outputChannel);
-                    out.addEvent (transformed, position);
-                    *voice = {};
+                    releaseVoice (*voice, out, position, transformed);
+                    updateAggregateAfterRelease (out, position);
                 }
-                else
+                else if (!sounding (message.getChannel(), message.getNoteNumber()))
                 {
+                    // The original member may have been stolen by another input finger.
                     out.addEvent (message, position);
                 }
                 continue;
             }
 
+            if (message.isAllNotesOff() || message.isAllSoundOff())
+            {
+                std::array<bool, 16> destinations {};
+                for (auto& voice : voices)
+                    if (voice.active && voice.inputChannel == message.getChannel())
+                    {
+                        destinations[voice.outputChannel - 1] = true;
+                        releaseVoice (voice, out, position);
+                    }
+                destinations[message.getChannel() - 1] = true;
+                for (const auto& voice : voices)
+                    if (voice.active)
+                        destinations[voice.outputChannel - 1] = false;
+                for (int ch = 0; ch < 16; ++ch)
+                    if (destinations[ch])
+                    {
+                        auto release = message;
+                        release.setChannel (ch + 1);
+                        out.addEvent (release, position);
+                    }
+                updateAggregateAfterRelease (out, position);
+                continue;
+            }
+
+            if (message.isControllerOfType (121))
+                channelExpression[(size_t) message.getChannel() - 1].reset();
             if (! settings.mpeEnabled || ! isSourceExpression (message))
             {
                 out.addEvent (message, position);
@@ -80,6 +116,8 @@ public:
 
             if (sourceVoice != nullptr)
                 sourceVoice->expression = value;
+            else
+                channelExpression[(size_t) message.getChannel() - 1] = value;
 
             if (settings.mpeOutput == "mpe" || settings.mpeOutput == "poly aftertouch")
             {
@@ -90,7 +128,7 @@ public:
                 else
                 {
                     for (const auto& voice : voices)
-                        if (voice.active)
+                        if (voice.active && voice.inputChannel == message.getChannel())
                             emitExpression (out, position, value, voice);
                 }
             }
@@ -104,12 +142,11 @@ public:
 
     void allNotesOff (juce::MidiBuffer& out, int position)
     {
+        if (!hasActiveVoices()) return;
         for (auto& voice : voices)
             if (voice.active)
-            {
-                out.addEvent (juce::MidiMessage::noteOff (voice.outputChannel, voice.note), position);
-                voice = {};
-            }
+                releaseVoice (voice, out, position);
+        updateAggregateAfterRelease (out, position);
     }
 
 private:
@@ -125,6 +162,7 @@ private:
 
     static constexpr int maxTrackedVoices = 32;
     std::array<Voice, maxTrackedVoices> voices {};
+    std::array<std::optional<float>, 16> channelExpression {};
     NoteModuleSettings settings;
     std::uint64_t ageCounter = 0;
     int nextMemberChannel = 2;
@@ -157,6 +195,25 @@ private:
         return newest;
     }
 
+    bool sounding (int channel, int note) const noexcept
+    {
+        for (const auto& voice : voices)
+            if (voice.active && voice.outputChannel == channel && voice.note == note) return true;
+        return false;
+    }
+
+    void releaseVoice (Voice& voice, juce::MidiBuffer& out, int position, const juce::MidiMessage& release)
+    {
+        voice = {};
+        if (!sounding (release.getChannel(), release.getNoteNumber()))
+            out.addEvent (release, position);
+    }
+
+    void releaseVoice (Voice& voice, juce::MidiBuffer& out, int position)
+    {
+        releaseVoice (voice, out, position, juce::MidiMessage::noteOff (voice.outputChannel, voice.note));
+    }
+
     int allocateMemberChannel (juce::MidiBuffer& out, int position)
     {
         const auto first = juce::jlimit (1, 16, settings.mpeMemberFirst);
@@ -184,8 +241,7 @@ private:
         if (oldest == nullptr)
             return first;
         const auto channel = oldest->outputChannel;
-        out.addEvent (juce::MidiMessage::noteOff (channel, oldest->note), position);
-        *oldest = {};
+        releaseVoice (*oldest, out, position);
         return channel;
     }
 
@@ -199,8 +255,7 @@ private:
         for (auto& voice : voices)
             if (voice.age < oldest->age)
                 oldest = &voice;
-        out.addEvent (juce::MidiMessage::noteOff (oldest->outputChannel, oldest->note), position);
-        *oldest = {};
+        releaseVoice (*oldest, out, position);
         return *oldest;
     }
 
@@ -217,15 +272,13 @@ private:
         // releasing the old key is healed here rather than leaving the old destination stuck.
         // Ordinary MIDI can also retrigger the same channel/note before its note-off; that is
         // one logical voice too, so end its old transformed destination before replacing it.
+        const bool aggregate = usesAggregate();
+        const float oldAggregate = aggregate ? collapsedValue (0.0f) : 0.0f;
         auto* previous = settings.mpeInput == "mpe"
                        ? findVoiceOnInputChannel (message.getChannel())
                        : findVoice (message.getChannel(), message.getNoteNumber());
         if (previous != nullptr)
-        {
-            out.addEvent (juce::MidiMessage::noteOff (previous->outputChannel,
-                                                      previous->note), position);
-            *previous = {};
-        }
+            releaseVoice (*previous, out, position);
 
         auto outputChannel = message.getChannel();
         if (settings.mpeOutput == "mpe")
@@ -239,6 +292,7 @@ private:
         }
 
         auto& voice = allocateVoice (out, position);
+        const bool alreadySounding = sounding (outputChannel, message.getNoteNumber());
         voice.active = true;
         voice.inputChannel = message.getChannel();
         voice.note = message.getNoteNumber();
@@ -248,7 +302,18 @@ private:
 
         auto transformed = message;
         transformed.setChannel (outputChannel);
-        out.addEvent (transformed, position);
+        const auto& expression = channelExpression[(size_t) voice.inputChannel - 1];
+        if (expression && settings.mpeOutput == "mpe")
+            emitExpression (out, position, *expression, voice);
+        if (aggregate)
+        {
+            const float next = collapsedValue (0.0f);
+            if (value7 (next) != value7 (oldAggregate)) emitGlobalExpression (out, position, next);
+        }
+        if (!alreadySounding)
+            out.addEvent (transformed, position);
+        if (expression && settings.mpeOutput == "poly aftertouch")
+            emitExpression (out, position, *expression, voice);
     }
 
     bool isMpeAxisMessage (const juce::MidiMessage& message, const juce::String& axis) const noexcept
@@ -281,6 +346,19 @@ private:
         if (message.isChannelPressure())
             return (float) message.getChannelPressureValue() / 127.0f;
         return (float) message.getControllerValue() / 127.0f;
+    }
+
+    bool usesAggregate() const noexcept
+    {
+        return settings.mpeEnabled && settings.mpeCollapse != "latest"
+            && (settings.mpeInput == "poly aftertouch" || settings.mpeInput == "mpe")
+            && (settings.mpeOutput == "channel pressure" || settings.mpeOutput == "cc");
+    }
+
+    void updateAggregateAfterRelease (juce::MidiBuffer& out, int position) const
+    {
+        if (usesAggregate())
+            emitGlobalExpression (out, position, collapsedValue (0.0f));
     }
 
     float collapsedValue (float latest) const noexcept

@@ -183,25 +183,25 @@
     position: relative; height: 300px; flex: 0 0 300px;
     border: 1px solid var(--host-line-soft); border-radius: 5px;
     background:
-      linear-gradient(#1c212633 1px, transparent 1px) 0 0 / 100% 20%,
-      linear-gradient(90deg, #1c212633 1px, transparent 1px) 0 0 / 20% 100%,
-      #101315;
+      linear-gradient(color-mix(in srgb, var(--skin-raised, #1c2126) 20%, transparent) 1px, transparent 1px) 0 0 / 100% 20%,
+      linear-gradient(90deg, color-mix(in srgb, var(--skin-raised, #1c2126) 20%, transparent) 1px, transparent 1px) 0 0 / 20% 100%,
+      var(--skin-bg, #101315);
     touch-action: none; cursor: crosshair; overflow: hidden;
   }
   .page .map { height: auto; flex: 1 1 auto; min-height: 220px; }
-  .map:focus-visible { outline: 2px solid #79b9ee; outline-offset: 1px; }
+  .map:focus-visible { outline: 2px solid var(--skin-primary, #79b9ee); outline-offset: 1px; }
   button.dot {
     position: absolute; width: 9px; height: 9px; padding: 0; margin: -4.5px 0 0 -4.5px; min-height: 0;
     border-radius: 50%; border: 1px solid var(--host-bg-deep); background: var(--dot, #7fb4e0); opacity: 0.85;
   }
   .page button.dot { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
   button.dot:hover:not(:disabled) { opacity: 1; border-color: var(--host-text); }
-  button.dot.picked { box-shadow: 0 0 0 2px #79b9ee; opacity: 1; }
-  button.dot.sel { border: 2px solid #fff; box-shadow: 0 0 0 3px #7fb4e055; opacity: 1; z-index: 2; }
+  button.dot.picked { box-shadow: 0 0 0 2px var(--skin-primary, #79b9ee); opacity: 1; }
+  button.dot.sel { border: 2px solid #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--skin-primary, #7fb4e0) 33%, transparent); opacity: 1; z-index: 2; }
   button.dot.unavailable { opacity: 0.4; }
   .dot-name { position: absolute; margin: -22px 0 0 10px; font: 600 12px var(--host-font, sans-serif); color: var(--host-text);
               text-shadow: 0 0 4px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; z-index: 3; }
-  .lasso { position: absolute; border: 1px dashed #7fb4e0; background: #7fb4e014; pointer-events: none; }
+  .lasso { position: absolute; border: 1px dashed var(--skin-primary, #7fb4e0); background: color-mix(in srgb, var(--skin-primary, #7fb4e0) 8%, transparent); pointer-events: none; }
   .axlabel { position: absolute; color: #5b6570; font-size: 9.5px; pointer-events: none; }
   .axlabel.x0 { left: 5px; bottom: 3px; }
   .axlabel.x1 { right: 5px; bottom: 3px; }
@@ -213,7 +213,7 @@
   .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .maphint { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; font-size: 10px; color: var(--host-text-dim); pointer-events: none; }
   .mapcard { position: absolute; margin: 10px 0 0 10px; padding: 6px 8px; width: 172px; background: var(--host-surface);
-             border: 1px solid #4a86bd; border-radius: 4px; display: flex; flex-direction: column; gap: 1px; pointer-events: none;
+             border: 1px solid var(--skin-primary, #4a86bd); border-radius: 4px; display: flex; flex-direction: column; gap: 1px; pointer-events: none;
              box-shadow: 0 8px 22px #000a; z-index: 4; }
   .mapcard-name { font-weight: 600; font-size: 11.5px; color: var(--host-text); }
   .mapcard-sub { color: var(--host-text-dim); font-size: 10px; }

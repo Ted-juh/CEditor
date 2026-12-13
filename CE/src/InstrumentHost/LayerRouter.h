@@ -58,6 +58,18 @@ public:
         std::array<bool, maxParts> routed {};
     };
 
+    struct PlayedNote
+    {
+        unsigned serial = 0;
+        int key = -1, channel = 0, velocity = 0;
+        std::array<int,maxParts> velocityByPart {}, percentByPart {};
+    };
+    PlayedNote lastPlayed() const
+    {
+        const juce::SpinLock::ScopedLockType lock (playedLock);
+        return played;
+    }
+
     LayerRouter()
     {
         for (auto& gain : partGains)
@@ -284,6 +296,12 @@ private:
         if (assigned[key] != 0)
             sendOffMask (assigned[key], channel, note, position);
         assigned[key] = 0;
+        PlayedNote result;
+        result.key = note;
+        result.velocity = message.getVelocity();
+        result.channel = channel;
+        for (size_t i=0; i<config.routed.size(); ++i)
+            if (!config.routed[i]) { result.velocityByPart[i]=result.velocity; result.percentByPart[i]=100; }
 
         for (int groupIndex = 0; groupIndex < config.groupCount; ++groupIndex)
         {
@@ -344,11 +362,16 @@ private:
                         (float) message.getVelocity() * weights[(size_t) memberIndex]));
                     routed = juce::MidiMessage::noteOn (channel, note, (juce::uint8) velocity);
                 }
+                result.velocityByPart[(size_t)part] = routed.getVelocity();
+                result.percentByPart[(size_t)part] = group.allocation != Allocation::all ? 100
+                    : juce::roundToInt (100.0f * weights[(size_t)memberIndex]);
                 outputs[(size_t) part].addEvent (routed, position);
                 ++activeCounts[(size_t) part];
             }
             assigned[key] |= selected;
         }
+        const juce::SpinLock::ScopedTryLockType lock(playedLock);
+        if (lock.isLocked()) { result.serial=played.serial+1; played=result; }
     }
 
     void routeNoteOff (const juce::MidiMessage& message, int position)
@@ -378,6 +401,8 @@ private:
         }
     }
 
+    mutable juce::SpinLock playedLock;
+    PlayedNote played;
     juce::SpinLock configurationLock;
     Configuration pendingConfiguration;
     Configuration activeConfiguration;       // audio-thread owned after the try-lock copy

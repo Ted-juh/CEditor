@@ -1,4 +1,5 @@
 #pragma once
+#include "../Performance/TimedParameterBlock.h"
 
 #include "PluginWorkerBlockBridge.h"
 #include "PluginWorkerBoundary.h"
@@ -21,6 +22,7 @@ namespace ceditor::host
 class IsolatedPluginProxy final : public juce::AudioProcessor, public PluginWorkerBoundary
 {
 public:
+    std::shared_ptr<perf::TimedParameterBlock> timedParameters=std::make_shared<perf::TimedParameterBlock>();
     using Completion = std::function<void (std::unique_ptr<juce::AudioProcessor>,
                                            const juce::String& error)>;
 
@@ -54,10 +56,14 @@ public:
     void changeProgramName (int, const juce::String&) override;
     bool readFreshState (juce::MemoryBlock&, juce::String&) override;
     void getStateInformation (juce::MemoryBlock&) override;
+    bool lastStateReadUsedCache() const noexcept override { return lastStateFromCache.load(); }
     void setStateInformation (const void*, int) override;
 
     /** Used by the vendor-preset loader without exposing worker details to the service. */
     bool applyVstPreset (const juce::File& presetFile);
+    std::shared_ptr<std::atomic<float>> parameterMirror(int)const override;
+    juce::StringArray drumNames() override;
+    std::shared_ptr<perf::TimedParameterBlock> automationBlock()const override{return timedParameters;}
     bool refreshProgramList() override;
 
     /** Starts hidden editor construction after the control pipe has been quiet long enough. */
@@ -65,6 +71,8 @@ public:
 
     /** Called by the rack guard on its controlling thread after the audio thread reports a
         failure. This also releases a worker that is hung inside vendor code when retries are off. */
+    void setFailSilent (bool silent) noexcept override;
+    double workerLoadPercent() const noexcept override;
     bool workerIsRunning() const noexcept override;
     void terminateWorker() noexcept override;
 
@@ -74,7 +82,7 @@ private:
         int index = 0;
         juce::String id;
         juce::String name;
-        juce::String label;
+        juce::String label, group;
         float value = 0.0f;
         float defaultValue = 0.0f;
         int steps = juce::AudioProcessor::getDefaultNumParameterSteps();
@@ -167,7 +175,8 @@ private:
     // Cleared in the destructor, so a delayed check scheduled on the message thread can tell
     // the proxy it was about to read is gone.
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
-    bool hasLastKnownState = false;
+    std::atomic<bool> hasLastKnownState { false };
+    std::atomic<bool> lastStateFromCache { false };
     // What the worker was last told about realtime mode, so the rack guard's per-block
     // setNonRealtime is a no-op here and not a pipe round-trip on the audio thread.
     std::atomic<int> lastSentNonRealtime { -1 };

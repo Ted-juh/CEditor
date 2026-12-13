@@ -1,9 +1,11 @@
 import { mount } from 'svelte';
 import { get } from 'svelte/store';
 import InstrumentHostView from '../src/CE_Application/sections/InstrumentHostView.svelte';
-import { hostState, normalizeHostState, mockHostState, applyMockCommand } from '../src/CE_Application/stores/instrumentHost.js';
+import { hostMidiActivity, hostLayerNote, hostState, normalizeHostState, mockHostState, applyMockCommand } from '../src/CE_Application/stores/instrumentHost.js';
 
 window.layerCommands = [];
+window.reportLayerNote = (note, velocity, routes) => hostLayerNote.set({note, velocity, channel: 1, routes});
+window.playLayerNote = (note,velocity) => hostMidiActivity.update(m=>({...m,seq:m.seq+1,attack:{note,velocity}}));
 const state = mockHostState();
 state.rack.parts = ['Massive X', 'Vanguard', 'Spire', 'Stage Keys'].map((pluginName, i) => ({
   ...state.rack.parts[0], partId: `part-${i}`, pluginName, midiSourcePartId: '',
@@ -20,7 +22,7 @@ window.__JUCE__ = { backend: { addEventListener() { return 1; }, removeEventList
   emitEvent(event, command) {
     if (event !== 'instrumentHost') return;
     window.layerCommands.push(command);
-    if (['setLayerMember','setLayerGroup','addLayerMember','removeLayerMember','addLayerGroup','removeLayerGroup'].includes(command.cmd))
+    if (['setPartMidiRules','focusPart','setLayerMember','setLayerGroup','addLayerMember','removeLayerMember','addLayerGroup','removeLayerGroup'].includes(command.cmd))
       hostState.update(s => applyMockCommand(s, command));
   },
 } };

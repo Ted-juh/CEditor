@@ -4,7 +4,7 @@
  *   velocity  — how hard (0 = a rest). Empty = the velocities you played.
  *   repeats   — 1..4 hits inside the step (ratchets).
  *   tie       — hold into the next step (legato).
- *   octave    — -2..+2 octaves on this step.
+ *   octave    — -10..+10 octaves on this step.
  *   chance    — 0..100 % that the step plays.
  *   melody    — the drawn note per step, in "drawn" mode (degreePattern).
  *
@@ -22,6 +22,7 @@ export const ROWS = {
   octave: { field: 'octavePattern', fallback: 0 },
   chance: { field: 'chancePattern', fallback: 100 },
   melody: { field: 'degreePattern', fallback: -1 },
+  notes: { field: 'notePattern', fallback: -1 }, kind:{field:'kindPattern',fallback:0},
 };
 
 /** Steps per beat, named as the note value they are where there is one. */
@@ -37,6 +38,11 @@ export const ARP_MODES = [
   { value: 'order', label: 'As played', shape: [3, 1, 5] },
   { value: 'random', label: 'Random', shape: [3, 5, 1, 4] },
   { value: 'chord', label: 'Chord', shape: null },
+  { value: 'up+down', label: 'Up+down', shape: [1,3,5,5,3,1] },
+  { value: 'converge', label: 'Converge', shape: [1,5,2,4,3] },
+  { value: 'diverge', label: 'Diverge', shape: [3,4,2,5,1] },
+  { value: 'pinky', label: 'Pinky', shape: [1,5,2,5,3,5] },
+  { value: 'thumb', label: 'Thumb', shape: [1,2,1,3,1,4] },
   { value: 'pattern', label: 'Drawn', shape: [1, 4, 2, 5, 3] },
 ];
 
@@ -67,7 +73,7 @@ export function setLaneCell(arp, rowName, step, value) {
 
 /** What a click on a cell steps to, per row. */
 export const nextRepeats = (n) => (n % 4) + 1;
-export const nextOctave = (o) => (o === 2 ? -2 : o + 1);
+export const nextOctave = (o) => (o >= 10 ? -10 : o + 1);
 export const nextChance = (c) => (c >= 100 ? 75 : c >= 75 ? 50 : c >= 50 ? 25 : 100);
 
 /** Clears every lane row back to plain, keeping the mode, rate and the rest. */

@@ -11,6 +11,8 @@
 // one settle block before asserting a level — the same thing a listener's ear would do.
 
 #include "InstrumentHost/InstrumentRackHost.h"
+#include "InstrumentHost/InterfaceChannelMap.h"
+#include "InstrumentHost/EffectAnalysis.h"
 #include "InstrumentHost/PluginWorkerBoundary.h"
 #include "StubSynthProcessor.h"
 #include <iostream>
@@ -331,7 +333,16 @@ void testStateCaptureRestore()
     const auto b = rig.host.addPart();
     auto* stubA = rig.load (a, 0.25f, "stub.alpha");
     rig.load (b, 0.5f, "stub.beta");
+    stubA->patch = 17;
+    check(!rig.host.holdPartSoundMark(a, true), "selecting a part creates no mark");
+    check(rig.host.markPartSound(a), "mark captures the current plug-in");
     stubA->patch = 42;
+    const auto working = rig.host.captureTargetBlob(a);
+    check(rig.host.holdPartSoundMark(a, true) && stubA->patch == 17, "holding recalls the marked patch");
+    check(rig.host.captureTargetBlob(a) == working && rig.host.captureState().findPart(a)->stateBlobBase64 == *working,
+          "document and history captures retain the working sound during comparison");
+    check(!rig.host.hasPartSoundMark(b), "the other part has its own mark");
+    check(rig.host.holdPartSoundMark(a, false) && stubA->patch == 42, "release recalls the working patch");
 
     PartMidiRules split;
     split.keyHigh = 59;
@@ -369,11 +380,13 @@ void testStateCaptureRestore()
            "rules and mixer values restore");
 
     // A different class must not inherit the blob.
+    check(rig2.host.markPartSound(a), "the restored instrument can acquire its own mark");
     const auto generation = rig2.host.beginLoad (a);
     auto other = std::make_unique<StubSynth>();
     auto* otherRaw = other.get();
     rig2.host.commitLoad (a, generation, std::move (other),
                           { "stub.gamma", "", "Other", "Test" });
+    check(!rig2.host.hasPartSoundMark(a), "replacing an instrument invalidates its sound mark");
     check (otherRaw->patch == 0, "a different class identity gets no restored state");
     check (rig2.host.getPerformance().findPart (a)->stateBlobBase64.isEmpty(),
            "and the stale blob is cleared rather than kept misleading");
@@ -484,6 +497,62 @@ void testUnloadAndRemove()
 // would align paths that were never misaligned and this test would pass while proving nothing.
 // One part driving another: the destination takes the source's chain OUTPUT — after its
 // zone and its modules — and the source keeps playing its own instrument too.
+void testInputMidiOutput()
+{
+    struct Tracker final : ceditor::test::StubEffectProcessor
+    {
+        bool producesMidi() const override { return true; }
+        bool held=false, fail=false;
+        void processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer& midi) override
+        {
+            if (fail) throw std::runtime_error("input tracker failed");
+            const bool high=audio.getMagnitude(0,0,audio.getNumSamples())>0.1f;
+            midi.clear();
+            if (held!=high)
+                midi.addEvent(high ? juce::MidiMessage::noteOn(1,63,(juce::uint8)100) : juce::MidiMessage::noteOff(1,63),0);
+            held=high;
+        }
+    };
+    Rig rig;
+    rig.host.prepare(48000,64,2);
+    const auto input=rig.host.addLiveInput();
+    rig.host.configureLiveInput(input,0,false,0);
+    const auto target=rig.host.addPart();
+    auto* synth=rig.load(target);
+    check(rig.host.setPartMidiSource(target,input),"a guitar input is available as an instrument MIDI source");
+    rig.noteOn(1,60); rig.process();
+    check(synth->activeNotes==0,"an input without a MIDI-producing insert stays silent");
+    const auto effect=rig.host.addEffectSlot(input);
+    rig.host.commitEffectLoad(effect,rig.host.beginEffectLoad(effect),std::make_unique<Tracker>(),{"pitch","stub","Pitch tracker","Test"});
+    const auto render=[&](float level)
+    {
+        rig.buffer.clear();
+        juce::FloatVectorOperations::fill(rig.buffer.getWritePointer(0),level,64);
+        rig.midi.clear();
+        rig.host.getGraph().processBlock(rig.buffer,rig.midi);
+    };
+    render(.3f);
+    check(synth->activeNotes==1 && synth->received.back().getNoteNumber()==63,
+          "the pitch tracker plays its detected note on the selected instrument");
+    rig.host.setEffectBypassed(effect,true); render(.3f);
+    check(synth->activeNotes==0,"bypassing the generating insert releases its sounding notes");
+    rig.host.setEffectBypassed(effect,false); render(0); render(.3f);
+    check(synth->activeNotes==1,"the same input can play again after bypass");
+    rig.host.removeEffectSlot(effect); render(.3f);
+    check(synth->activeNotes==0 && rig.host.getPerformance().findPart(target)->midiSourcePartId==input,
+          "removing the generator releases the sound and retains the chosen input");
+    const auto replacement=rig.host.addEffectSlot(input);
+    auto tracker=std::make_unique<Tracker>();
+    auto* control=tracker.get();
+    rig.host.commitEffectLoad(replacement,rig.host.beginEffectLoad(replacement),std::move(tracker),{"pitch","stub","Pitch tracker","Test"});
+    render(.3f);
+    control->fail=true;
+    render(.3f);
+    auto failures=rig.host.takeProcessorFailures();
+    render(.3f);
+    check(failures.size()==1 && synth->activeNotes==0,"a failed pitch tracker releases the destination instrument");
+}
+
 void testMidiRouting()
 {
     std::cout << "\none part driving another" << std::endl;
@@ -546,6 +615,17 @@ void testMidiRouting()
            "C hears the note through B and A");
     rig.noteOff (1, 60);
     rig.process();
+
+    auto& set=const_cast<Performance&>(rig.host.getPerformance()).setlist;
+    set.transpose=3;
+    rig.host.refreshShowTranspose();
+    stubC->received.clear();
+    rig.noteOn(1,60); rig.process();
+    check (!stubC->received.empty() && stubC->received.front().getNoteNumber()==75,
+           "three chained instruments apply the set transpose only once");
+    rig.noteOff(1,60); rig.process();
+    set.transpose=0;
+    rig.host.refreshShowTranspose();
 
     // Back to the keyboard: an empty source is the default feed again.
     check (rig.host.setPartMidiSource (b, {}), "B back to the keyboard");
@@ -763,6 +843,14 @@ void testProcessorFailureContainment()
         const auto part = rig.host.addPart();
         rig.load (part, 0.25f);
         const auto effectId = rig.host.addEffectSlot (part);
+        rig.host.setEffectFailSilent (effectId, true);
+        rig.noteOn (1, 60);
+        rig.process();
+        check (near (rig.level(), 0.0f), "an unresolved fail-silent insert closes the path");
+        rig.host.setEffectBypassed (effectId, true);
+        rig.process();
+        check (near (rig.level(), 0.25f), "explicit bypass of an unresolved insert restores the dry signal");
+        rig.host.setEffectBypassed (effectId, false);
         const auto generation = rig.host.beginEffectLoad (effectId);
         check (rig.host.commitEffectLoad (effectId, generation,
                                           std::make_unique<ThrowingEffect>(),
@@ -770,6 +858,9 @@ void testProcessorFailureContainment()
                "a throwing effect commits behind the guard");
 
         rig.noteOn (1, 60);
+        rig.process();
+        check (near (rig.level(), 0.0f), "a failed amp simulator configured for silence stays quiet");
+        rig.host.setEffectFailSilent (effectId, false);
         rig.process();
         check (near (rig.level(), 0.25f),
                "an effect exception restores the dry block instead of interrupting the part");
@@ -780,6 +871,105 @@ void testProcessorFailureContainment()
                  && incidents[0].name == "Throwing Effect" && incidents[0].effect,
                "the controlling thread receives one named effect incident");
     }
+}
+
+void testSongTail()
+{
+    Rig rig;
+    auto old=rig.host.addPart();
+    auto* oldSynth=rig.load(old,.16f);
+    rig.noteOn(1,60); rig.settle();
+    Performance next;
+    rig.host.loadModel(std::move(next),true);
+    rig.process();
+    check(near(rig.level(),.16f),"a held note continues across the actual replacement of a setlist rack");
+    auto fresh=rig.host.addPart();
+    auto* newSynth=rig.load(fresh,.24f);
+    rig.noteOn(1,67); rig.settle();
+    check(near(rig.level(),.4f) && oldSynth->activeNotes==1 && newSynth->activeNotes==1,
+          "a new note sounds in the new rack beside the old chord and never retriggers the old instrument");
+    for (int pedal : {66,69})
+    {
+        rig.midi.addEvent (juce::MidiMessage::controllerEvent (1,pedal,0), 0);
+        rig.process();
+        check (std::any_of (oldSynth->received.begin(),oldSynth->received.end(),[&](const auto& m) {
+            return m.isControllerOfType (pedal) && m.getControllerValue()==0;
+        }), "retired song receives release for hold pedal " + juce::String (pedal));
+    }
+    rig.noteOff(1,60); rig.process();
+    check(oldSynth->activeNotes==0,"a physical key release reaches the retired instrument");
+    rig.host.panicAll(); rig.settle();
+    check(near(rig.level(),0),"Panic silences both songs");
+}
+
+void testSmoothEffectBypass()
+{
+    {
+        ceditor::host::EffectAnalysis analysis;
+        analysis.prepare (10240);
+        // Four 100 ms windows in one callback, with no intermediate UI polls.
+        juce::AudioBuffer<float> input (1,4096), output (1,4096);
+        input.clear(); output.clear();
+        std::fill_n (input.getWritePointer (0),1024,.5f);
+        std::fill_n (output.getWritePointer (0),1024,.5f);
+        std::fill_n (output.getWritePointer (0,1024),1024,.25f);
+        analysis.before (input); analysis.after (output);
+        auto reading = analysis.reading();
+        auto levels = reading["outputHistory"];
+        check (levels.size()==40 && std::abs ((float)levels[36]+6.02f)<.1f
+               && std::abs ((float)levels[37]+12.04f)<.1f && (float)levels[38]<-80.f,
+               "late UI poll preserves the actual loud, quiet and silent effect windows");
+        check (std::abs ((float)reading["tail"]-.1f)<.001f && reading["label"].toString()=="Silent",
+               "a tail between UI polls is measured in audio time and ends at silence");
+        analysis.prepare (48000);
+        check (analysis.reading().isVoid(), "restarting audio clears the previous effect reading");
+    }
+    struct Delay final : ceditor::test::StubEffectProcessor
+    {
+        Delay() {setLatencySamples(0);}
+        double getTailLengthSeconds() const override {return .03;}
+        void processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer&) override
+        {
+            for(int n=0;n<audio.getNumSamples();++n)
+            {
+                float wet=echo[(size_t)position];
+                echo[(size_t)position]=audio.getSample(0,n)*.5f;
+                position=(position+1)%(int)echo.size();
+                for(int ch=0;ch<audio.getNumChannels();++ch) audio.setSample(ch,n,wet);
+            }
+        }
+        std::array<float,768> echo {};
+        int position=0;
+    };
+    Rig rig;
+    const auto id=rig.host.addPart();
+    rig.load(id);
+    const auto effect=rig.host.addEffectSlot(id);
+    const auto generation=rig.host.beginEffectLoad(effect);
+    rig.host.commitEffectLoad(effect,generation,std::make_unique<Delay>(),{"echo",{},"Echo","Test"});
+    rig.noteOn(1,60);
+    for(int i=0;i<15;++i) rig.process();
+    const auto wet=rig.level();
+    for(int i=0;i<150;++i) rig.process();
+    const auto tap=rig.host.effectMeasurement(effect);
+    check(tap.isObject() && std::abs((float)tap["gain"]+6.02f)<.1f && tap["inputBands"].size()==8
+          && tap["outputHistory"].size()==40,"the insert tap measures a half-amplitude echo and provides spectrum and level history");
+    rig.host.setEffectMix(effect,0.5f);
+    for (int i=0;i<12;++i) rig.process();
+    check (near (rig.level(), .1875f), "half-wet insert blends the delayed signal with the original");
+    rig.host.setEffectMix(effect,0);
+    for (int i=0;i<12;++i) rig.process();
+    check (near (rig.level(), .25f), "dry insert mix keeps the rack signal and the effect stays loaded");
+    rig.host.setEffectMix(effect,1);
+    for (int i=0;i<12;++i) rig.process();
+    rig.host.setEffectBypassed(effect,true);
+    rig.process();
+    check(wet>.1f && std::abs(rig.buffer.getSample(0,0)-wet)<.005f,
+          "bypassing a live echo starts from the previous output without a level jump");
+    for(int i=0;i<4;++i) rig.process();
+    check(rig.level()>.32f,"the old echo still sounds beside the bypassed dry instrument");
+    for(int i=0;i<35;++i) rig.process();
+    check(near(rig.level(),.25f),"the effect stops receiving new input and its tail decays to the dry level");
 }
 
 void testLayerVoiceAllocationAndCrossfade()
@@ -807,6 +997,11 @@ void testLayerVoiceAllocationAndCrossfade()
         rig.process();
         rig.noteOn (1, 64);
         rig.process();
+        const auto attack = rig.host.lastLayerNote();
+        check (attack.key == 64 && attack.channel == 1 && attack.serial >= 2
+                 && attack.velocityByPart[0] == 0 && attack.percentByPart[1] == 100
+                 && attack.velocityByPart[2] == attack.velocity,
+               "the Layers view receives the actual round-robin winner and ungrouped destination");
         check (stubA->activeNotes == 1 && stubB->activeNotes == 1,
                "round-robin assigns successive notes to successive layer members");
         check (stubOrdinary->activeNotes == 2,
@@ -943,7 +1138,7 @@ void testStereoMeters()
     rig.host.removeBus (bus);
     rig.host.removeReturn (send);
     const auto remaining = rig.host.drainMeters();
-    check (remaining.size() == 1 && remaining[0].id == "@master", "removed channels leave no dangling meter entries");
+    check (remaining.size() == 2 && remaining[0].id == "@master" && remaining[1].id == "@output:0", "removed channels leave no dangling meter entries");
 }
 
 void testSoundcheckMeter()
@@ -996,6 +1191,108 @@ void testSoundcheckMeter()
     check (near ((float) reading.seconds, 64.0f / 48000.0f, 0.000001f), "duration counts frames, not stereo samples");
 }
 
+void testGroupSolo()
+{
+    Rig r;
+    auto& host=r.host;
+    host.setOutputPairs(2);
+    host.prepare(48000,64);
+    r.buffer.setSize(4,64);
+    const auto a=host.addPart(), b=host.addPart();
+    r.load(a,.1f); r.load(b,.2f);
+    const auto group=host.addBus("Band"), keys=host.addBus("Keys");
+    host.setBusDestination(keys,group);
+    host.setPartDestination(a,keys);
+    const auto monitor=host.addReturn("Wedge");
+    host.setReturnOutput(monitor,1);
+    host.setSendLevel(a,monitor,.5f);
+    host.setSendLevel(b,monitor,.5f);
+    r.noteOn(1,60); r.settle();
+    check(near(r.level(),.3f) && near(r.level(2),.15f),"desk fixture includes dry paths and monitor sends");
+    host.setGroupSwitch(keys,true,true); r.settle();
+    check(near(r.level(),.1f) && near(r.level(2),.05f),"soloing a nested bus passes its parent and its source sends");
+    host.setGroupSwitch(monitor,true,true); r.settle();
+    check(near(r.level(),.1f) && near(r.level(2),.15f),"adding a soloed return includes both sends without restoring other dry paths");
+    host.setGroupSwitch(keys,true,false); r.settle();
+    check(near(r.level(),0) && near(r.level(2),.15f),"soloing a monitor alone leaves PA silent");
+    host.setGroupSwitch(monitor,false,true); r.settle();
+    host.setReturnLevel(monitor,.5f); r.settle();
+    check(near(r.level(2),0),"the return stays muted while its fader moves");
+    Performance read;
+    check(Performance::fromVar(host.getPerformance().toVar(),read) && read.findReturn(monitor)->mute
+          && !read.findReturn(monitor)->solo,"group mute survives reload and group solo clears");
+    host.clearSolos(); r.settle();
+    check(near(r.level(),.3f) && near(r.level(2),0),"clear solos restores PA and preserves monitor mute");
+}
+
+void testShowTranspose()
+{
+    using namespace ceditor;
+    perf::Setlist set;
+    set.transpose=-3;
+    perf::SetlistItem song;
+    song.itemId="first";
+    song.transpose=5;
+    set.items.add(song);
+    check (set.playingTranspose()==-3, "set transpose applies before recalling a song");
+    set.currentIndex=0;
+    perf::Setlist restored;
+    check (perf::setlistFromVar(perf::setlistToVar(set),restored) && restored.playingTranspose()==2,
+           "song and show transpose survive save and add at recall");
+    host::PartMidiFilterProcessor filter;
+    filter.prepareToPlay(48000,64);
+    host::PartMidiRules rules;
+    rules.transpose=12;
+    rules.keyLow=60;
+    rules.keyHigh=60;
+    filter.getCore().setRules(rules);
+    filter.setShowTranspose(restored.playingTranspose());
+    juce::AudioBuffer<float> audio(2,64);
+    juce::MidiBuffer midi;
+    const auto play=[&] (juce::MidiMessage message)
+    {
+        midi.clear();
+        midi.addEvent(message,3);
+        filter.processBlock(audio,midi);
+        for (const auto event : midi)
+            if (event.getMessage().isNoteOnOrOff()) return event.getMessage().getNoteNumber();
+        return -1;
+    };
+    check (play(juce::MidiMessage::noteOn(1,60,(juce::uint8)100))==74,"show key adds to the part key after zone selection");
+    filter.setShowTranspose(-3);
+    check (play(juce::MidiMessage::noteOff(1,60))==74,"changing the show key releases the pitch already sounding");
+    check (play(juce::MidiMessage::noteOn(1,60,(juce::uint8)100))==69,"the next attack uses the new key");
+}
+
+void testHeldModulePreview()
+{
+    ceditor::host::PartMidiFilterProcessor filter;
+    filter.prepareToPlay(48000,64);
+    juce::AudioBuffer<float> audio(2,64);
+    juce::MidiBuffer midi;
+    auto render = [&] {
+        filter.processBlock(audio,midi);
+        juce::Array<int> notes;
+        for (const auto event : midi)
+            if (auto m=event.getMessage(); m.isNoteOnOrOff())
+                notes.add(m.isNoteOn()?m.getNoteNumber():-m.getNoteNumber());
+        midi.clear();
+        return notes;
+    };
+    midi.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)90),0);
+    midi.addEvent(juce::MidiMessage::noteOn(1,67,(juce::uint8)110),0);
+    check(render()==juce::Array<int>{60,67},"preview begins with the unmodified chord");
+    auto slot=ceditor::perf::MidiSlot::create("key","preview");
+    slot.fx.transpose=12;
+    filter.previewModule({slot});
+    check(render()==juce::Array<int>{-60,-67,72,79},"preview replays both held keys through the proposed module");
+    filter.previewModule({});
+    check(render()==juce::Array<int>{-72,-79,60,67},"cancelling restores the original held chord");
+    midi.addEvent(juce::MidiMessage::noteOff(1,60),0);
+    midi.addEvent(juce::MidiMessage::noteOff(1,67),0);
+    check(render()==juce::Array<int>{-60,-67} && render().isEmpty(),"releases leave no audition notes sounding");
+}
+
 void testPanicReachesMidiInserts()
 {
     std::cout << "\npanic reaches MIDI inserts" << std::endl;
@@ -1030,10 +1327,485 @@ void testPanicReachesMidiInserts()
     check (noteOffs == 1, "panic releases the note held inside the MIDI insert chain");
 }
 
+
+void testPartShortcutBanks()
+{
+    Rig r;
+    const auto page=r.host.addControlPage("Manual",true);
+    auto* row=new juce::DynamicObject();
+    const juce::var keepRowAlive(row);
+    row->setProperty("id",page);
+    row->setProperty("shortcut",0);
+    row->setProperty("sequential",true);
+    r.host.setControllerNavigation(juce::var(juce::Array<juce::var>{juce::var(row)}));
+    const auto first=r.host.addPart(), second=r.host.addPart();
+    r.load(first); r.load(second);
+    const auto& rack=r.host.getPerformance();
+    check(rack.shortcutBanks.size()==2 && rack.shortcutBanks[0].index==1 && rack.shortcutBanks[1].index==2,
+          "two instances get distinct banks and preserve the manual bank");
+    check(r.host.renameShortcutBank(2,second,"Lead") && !r.host.renameShortcutBank(2,first,"wrong"),
+          "bank renaming addresses the instance");
+    r.load(second);
+    ceditor::host::Performance recalled;
+    check(ceditor::host::Performance::fromVar(rack.toVar(),recalled) && recalled.shortcutBanks.size()==2
+          && recalled.bankName(recalled.shortcutBanks[1])=="Lead" && recalled.bankName(recalled.shortcutBanks[0])=="Stub Synth",
+          "replacing and recalling instruments retains independent bank names");
+    auto legacy=rack.toVar();
+    legacy.getDynamicObject()->removeProperty("shortcutBanks");
+    check(ceditor::host::Performance::fromVar(legacy,recalled) && recalled.shortcutBanks.size()==2
+          && recalled.controlShortcuts()==rack.controlShortcuts(),"older racks gain banks without moving shortcuts");
+    row->setProperty("shortcut",10);
+    r.host.setControllerNavigation(juce::var(juce::Array<juce::var>{juce::var(row)}));
+    r.host.removePart(second);
+    check(rack.shortcutBanks[1].partId.isEmpty() && rack.controlShortcuts().contains(10),"deleting a part retains assigned bank as manual");
+    r.host.removeControlPage(page);
+    check(!rack.controlShortcuts().contains(10) && !rack.findPage(page),"removing ADSR clears the shortcut");
+}
+
+void testMasterEq()
+{
+    using namespace ceditor::host;
+    auto measure = [] (const MasterEqSettings& settings, double rate, double hz)
+    {
+        MasterEqDSP dsp; dsp.set(settings); dsp.prepare(rate);
+        juce::AudioBuffer<float> audio(2, 256);
+        double energy = 0; int count = 0;
+        for (int block = 0; block < 160; ++block)
+        {
+            for (int n = 0; n < 256; ++n)
+            {
+                const auto x = (float) (0.1 * std::sin(2 * juce::MathConstants<double>::pi * hz * (block * 256 + n) / rate));
+                audio.setSample(0,n,x); audio.setSample(1,n,x);
+            }
+            dsp.process(audio);
+            for (int n = 0; n < 256; ++n)
+            {
+                const auto y = audio.getSample(0,n);
+                if (!std::isfinite(y) || y != audio.getSample(1,n)) return -999.0;
+                if (block > 80) { energy += y*y; ++count; }
+            }
+        }
+        return 20 * std::log10(std::sqrt(energy/count) / (0.1/std::sqrt(2.0)));
+    };
+    for (double rate : {44100.0, 48000.0, 96000.0})
+    {
+        MasterEqSettings settings; settings.enabled=true;
+        settings.graphic=true;
+        for (int b=0;b<8;++b)
+        {
+            settings.graphicGain[b]=6;
+            check(std::abs(measure(settings,rate,settings.centres[b])-6)<0.10,
+                  "graphic EQ applies displayed gain at its band's centre");
+            settings.graphicGain[b]=0;
+        }
+        settings.selectSize(4);
+        settings.graphicGain[0]=-9; settings.graphicGain[3]=6;
+        check(measure(settings,rate,35)<-8 && measure(settings,rate,16000)>5,
+              "four-band bass and treble shelves extend to the spectrum edges");
+        settings.selectSize(16); settings.graphicGain[10]=-7;
+        settings.selectSize(32); settings.graphicGain={}; settings.graphicGain[22]=6;
+        check(std::abs(measure(settings,rate,2500)-6)<0.1,"32-band bell reaches marked gain");
+        MasterEqSettings restored;
+        restored.update(settings.toVar());
+        restored.selectSize(16);
+        check(restored.graphicGain[10]==-7,"inactive 16-band edits survive serialization");
+        restored.selectSize(4);
+        check(restored.graphicGain[0]==-9 && restored.graphicGain[3]==6,"both shelf edits survive size changes");
+        settings.graphic=false;
+
+        check(std::abs(measure(settings,rate,500)) < 0.05, "flat EQ preserves stereo level");
+        settings.gain[1]=6;
+        check(std::abs(measure(settings,rate,500)-6) < 0.05, "bell boosts centre frequency by 6 dB");
+        settings.gain[1]=-6;
+        check(std::abs(measure(settings,rate,500)+6) < 0.05, "bell cuts centre frequency by 6 dB");
+        settings.enabled=false; settings.output=12;
+        check(std::abs(measure(settings,rate,500)) < 0.05, "bypass bypasses bands and output trim");
+        settings.enabled=true; settings.gain[1]=0; settings.output=-6;
+        check(std::abs(measure(settings,rate,500)+6) < 0.05, "EQ output trim applies once");
+    }
+    Rig rig;
+    const auto part = rig.host.addPart();
+    rig.load(part, 0.25f);
+    rig.settle();
+    const auto dry = rig.level();
+    MasterEqSettings eq; eq.enabled=true; eq.output=-6;
+    rig.host.setMasterEq(eq.toVar());
+    for (int i=0;i<240;++i) rig.process();
+    check(std::abs(rig.level() - dry * std::pow(10.0f,-6.0f/20.0f)) < 0.0001f,
+          "Master EQ is in the real master signal path");
+    eq.enabled=false; rig.host.setMasterEq(eq.toVar());
+    for (int i=0;i<240;++i) rig.process();
+    check(std::abs(rig.level()-dry)<0.0001f, "bypassing master EQ restores graph output");
+
+    Performance source = Performance::create(), restored;
+    source.masterEq.graphic=true; source.masterEq.graphicGain[5]=-7; source.masterEq.userCurves[1][2]=3;
+    source.masterEq.enabled=true; source.masterEq.gain[2]=-4.5; source.masterEq.frequency[2]=3200;
+    source.masterEq.q[2]=2.1; source.masterEq.output=-3;
+    check(Performance::fromVar(juce::JSON::parse(juce::JSON::toString(source.toVar())),restored)
+          && juce::JSON::toString(source.masterEq.toVar()) == juce::JSON::toString(restored.masterEq.toVar()),
+          "all Master EQ settings survive rack JSON round trip");
+}
+
 int main()
 {
     std::cout << "RackHost tests" << std::endl;
+    {
+        struct Headphones final : ceditor::host::ListenDevice
+        {
+            float peak=0;
+            std::map<std::string,std::string> outputs() override { return {}; }
+            bool select(const std::string&,int) override { return true; }
+            void write(const float* left,const float*,int frames,int) noexcept override
+            {
+                peak=0;
+                for(int i=0;i<frames;++i) peak=std::max(peak,std::abs(left[i]));
+            }
+        };
+        Rig rig;
+        auto phones=std::make_shared<Headphones>();
+        rig.host.attachListenDevice(phones);
+        auto one=rig.host.addPart(), two=rig.host.addPart();
+        rig.load(one,0.125f);rig.load(two,0.375f);
+        rig.host.setListenPair(-1,true);
+        rig.host.setMute(two,true);
+        rig.host.listenTo(two);
+        rig.noteOn(1,60);rig.settle();
+        check(near(rig.level(),0.125f) && near(phones->peak,0.375f),
+              "external headphones receive muted part two while the stereo Main carries only part one");
+        rig.host.listenTo(two,false);rig.settle();
+        check(near(rig.level(),0.125f) && near(phones->peak,0),
+              "releasing Listen silences only the external headphone feed");
+        rig.host.listenTo(two);rig.host.setStandbyOutputs(true);rig.settle();
+        phones->peak=0;rig.settle();
+        check(near(phones->peak,0) && near(rig.level(),0),"spare mode cannot leak headphone audio");
+    }
+    {
+        ceditor::host::InputPerformanceTools tools;
+        tools.prepare(48000);
+        juce::AudioBuffer<float> audio(2,4096);
+        audio.clear();
+        tools.command("tune");
+        for(int n=0;n<4096;++n)
+            audio.setSample(0,n,(float)std::sin(n*juce::MathConstants<double>::twoPi*440/48000));
+        tools.process(audio);
+        check(near((float)tools.state()["frequency"],440,2) && audio.getMagnitude(0,4096)==0,
+              "Live input tuner identifies A4 while silencing its output");
+        const auto tone = [&](int channel, double frequency, float offset)
+        {
+            audio.clear();
+            for (int n=0; n<audio.getNumSamples(); ++n)
+                audio.setSample (channel,n,offset + .1f * (float)std::sin (n*juce::MathConstants<double>::twoPi*frequency/48000));
+            tools.process (audio);
+            return (float)tools.state()["frequency"];
+        };
+        check (near (tone (0,41.2,0),41.2f,.5f), "a low bass E uses its full period rather than the initial correlation slope");
+        check (near (tone (1,110,.7f),110,.8f), "a right-channel A2 is recognised even with a large DC offset");
+        check (tone (0,0,.4f)==0, "constant input does not report a note");
+        tone (0,440,0);
+        tools.command ("endTune");
+        tools.command ("tune");
+        check ((float)tools.state()["frequency"]==0, "reopening the tuner waits for a fresh window");
+        juce::AudioBuffer<float> half (2,2048);
+        half.clear();
+        for(int n=0;n<2048;++n) half.setSample(0,n,(float)std::sin(n*juce::MathConstants<double>::twoPi*440/48000));
+        tools.process (half);
+        tools.command ("endTune");
+        tools.command ("tune");
+        half.clear(); tools.process (half);
+        check ((float)tools.state()["frequency"]==0, "half a pitch window from a previous tuning session is discarded");
+        tools.prepare (44100);
+        audio.clear(); audio.setSample (1,0,1); tools.process (audio);
+        check ((bool)tools.state()["tuning"] && audio.getMagnitude (0,4096)==0,
+               "repreparing the audio device keeps the active tuner muted");
+        tools.prepare (48000);
+        tools.command("endTune");
+        tools.command("record");
+        audio.clear(); audio.setSample(0,0,0.25f); tools.process(audio);
+        tools.command ("record");
+        check (near ((float)(double)tools.state()["seconds"],4096.f/48000.f,.00001f),
+               "a repeated Record command keeps the start of the take");
+        tools.command("overdub"); audio.clear(); audio.setSample(0,0,0.5f); tools.process(audio);
+        tools.command("play"); audio.clear(); tools.process(audio);
+        check(near(audio.getSample(0,0),0.75f),"Live input loop preserves recorded and overdubbed audio");
+        tools.command("stop"); audio.clear(); tools.process(audio);
+        check(audio.getMagnitude(0,4096)==0,"Stopped input loop passes silence");
+        tools.prepare (48000);
+        tools.command ("play"); audio.clear(); tools.process (audio);
+        check (near (audio.getSample (0,0),.75f), "same-rate preparation retains loop content and stopped playback can resume");
+        tools.prepare (44100);
+        check (tools.state()["mode"].toString()=="Empty" && (double)tools.state()["seconds"]==0,
+               "a sample-rate change clears a loop recorded on the old clock");
+        tools.command ("record");
+        juce::AudioBuffer<float> mono (1,4); mono.clear(); mono.setSample (0,0,.3f);
+        tools.process (mono); tools.command ("overdub");
+        mono.clear(); mono.setSample (0,0,.2f); tools.process (mono);
+        tools.command ("play"); audio.clear(); tools.process (audio);
+        check (near (audio.getSample (0,0),.5f) && near (audio.getSample (1,0),.5f),
+               "mono recording and overdub supply both channels when played in stereo");
+        std::atomic<bool> polling {false}, done {false};
+        std::thread display ([&]
+        {
+            do
+            {
+                tools.state();
+                polling.store (true);
+            } while (! done.load());
+        });
+        while (! polling.load()) std::this_thread::yield();
+        juce::AudioBuffer<float> playback (2,4);
+        bool continuous = true;
+        for (int block = 0; block < 10000; ++block)
+        {
+            playback.clear();
+            tools.process (playback);
+            if (! near (playback.getSample (0,0),.5f)) continuous = false;
+        }
+        done.store (true);
+        display.join();
+        check (continuous, "loop playback remains continuous while another thread polls its status");
+        tools.command("clear");
+        check((double)tools.state()["seconds"]==0,"Clearing an input loop resets its length");
+    }
 
+    {
+        InstrumentRackHost host;
+        host.setOutputPairs (2);
+        host.prepare (48000, 256);
+        juce::AudioBuffer<float> audio (4, 256);
+        juce::MidiBuffer midi;
+        const auto renderClick = [&] (int pair)
+        {
+            host.setPracticeClickPair (pair);
+            host.practiceClick (true);
+            audio.clear();
+            host.getGraph().processBlock (audio, midi);
+        };
+        renderClick (1);
+        check (audio.getMagnitude (0, 0, 256) == 0 && audio.getMagnitude (1, 0, 256) == 0
+               && audio.getMagnitude (2, 0, 256) > 0.01 && audio.getMagnitude (3, 0, 256) > 0.01,
+               "Practice count-in reaches only its designated auxiliary pair");
+        for (int pair : { -1, 0, 7 })
+        {
+            renderClick (pair);
+            check (audio.getMagnitude (0, 256) == 0, "An unavailable or main click destination stays silent");
+        }
+    }
+    {
+        InstrumentRackHost host;
+        const auto part = host.addPart();
+        host.setSolo (part, true);
+        auto stored = host.getPerformance().toVar();
+        auto& parts = *stored["parts"].getArray();
+        check (! parts.getLast().hasProperty ("solo"), "Solo is excluded from stored racks");
+        parts.getReference (parts.size()-1).getDynamicObject()->setProperty ("solo", true);
+        Performance restored;
+        check (Performance::fromVar (stored, restored) && ! restored.parts.getLast().solo,
+               "A legacy solo flag cannot silence the restored show");
+        host.clearSolos();
+        check (! host.getPerformance().findPart (part)->solo, "Stage can clear every solo in one action");
+    }
+    {
+        Rig rig;
+        rig.host.setOutputPairs (2);
+        rig.host.prepare (48000,64);
+        rig.buffer.setSize (4,64);
+        auto part = rig.host.addPart();
+        rig.load (part);
+        auto monitor = rig.host.addReturn ("In-ears");
+        rig.host.setReturnOutput (monitor,1);
+        rig.host.setSendLevel (part,monitor,1.0f);
+        rig.host.setPreFaderSend (part,monitor,true);
+        rig.host.setVolume (part,0.0f);
+        rig.noteOn (1,60);
+        rig.settle();
+        check (near (rig.level(),0.0f) && near (rig.level(2),0.25f), "Pre-fader monitor keeps sounding with the PA fader down");
+        rig.host.setMonitorPan (part,monitor,1.0f);
+        rig.settle();
+        check (near (rig.level(2),0.0f) && near (rig.level(3),0.25f), "monitor pan moves only the mix right");
+        rig.host.setSendLevel (part,monitor,0.5f);
+        rig.settle();
+        check (near (rig.level(2),0.0f) && near (rig.level(3),0.125f), "monitor send gain retains its stereo position");
+        rig.host.setMonitorPan (part,monitor,0.0f);
+        rig.host.setSendLevel (part,monitor,1.0f);
+        rig.host.setMute (part,true);
+        rig.settle();
+        check (near (rig.level(2),0.0f), "Mute still closes the pre-fader monitor send");
+        rig.host.setListenPair (1);
+        rig.host.listenTo (part);
+        rig.settle();
+        check (near (rig.level(),0) && near (rig.level(2),0.25f), "Listen hears a muted part only in the headphones");
+        const auto second = rig.host.addPart();
+        rig.load(second);
+        rig.host.setMute(second,true);
+        rig.noteOn(1,64);
+        rig.host.listenTo(second);
+        rig.settle();
+        check(near(rig.level(),0) && near(rig.level(2),0.5f),
+              "Listen sums two muted instruments into headphones and keeps Main silent");
+        rig.host.listenTo(part,false);
+        rig.settle();
+        check(!rig.host.listenedStrips().contains(part) && rig.host.listenedStrips().contains(second)
+              && near(rig.level(2),0.25f),"removing one Listen leaves the second audible");
+        rig.host.listenTo(second,false);
+        rig.host.listenTo(part);
+        rig.host.setMute (part,false);
+        rig.settle();
+        check (near (rig.level(2),0.3125f), "Headphones retain the monitor mix at quarter gain under Listen");
+        rig.host.listenTo ({});
+        rig.settle();
+        check (near (rig.level(2),0.25f), "Leaving Listen restores monitor level");
+        rig.host.setPreFaderSend (part,monitor,false);
+        rig.settle();
+        check (near (rig.level(2),0.0f), "Post-fader monitor follows the PA fader");
+    }
+    {
+        Rig rig;
+        rig.host.setOutputPairs (3);
+        rig.host.prepare (48000,64,2);
+        rig.buffer.setSize (6,64);
+        const auto mix=rig.host.addReturn ("Drummer");
+        const auto other=rig.host.addReturn ("Keys");
+        rig.host.setReturnOutput (mix,1);
+        rig.host.setReturnOutput (other,2);
+        rig.host.setReturnLevel (mix,0.5f);
+        const auto speak = [&]
+        {
+            for (int n=0;n<3;++n)
+            {
+                rig.buffer.clear();
+                juce::FloatVectorOperations::fill (rig.buffer.getWritePointer(1),0.3f,64);
+                rig.host.getGraph().processBlock(rig.buffer,rig.midi);
+            }
+        };
+        check (!rig.host.beginTalkback(3,mix),"talkback rejects a missing microphone channel");
+        speak();
+        check (near(rig.level(2),0),"talkback starts silent");
+        check (rig.host.beginTalkback(1,mix),"holding TALK opens the selected mono microphone");
+        speak();
+        check (near(rig.level(0),0) && near(rig.level(1),0) && near(rig.level(2),.15f)
+               && near(rig.level(3),.15f) && near(rig.level(4),0) && near(rig.level(5),0),
+               "only the selected monitor receives speech, at its own master level");
+        rig.host.setStandbyOutputs(true);
+        rig.host.setOutputPairs(3);
+        speak();
+        check(near(rig.level(2),0) && near(rig.level(3),0),"standby mutes a live monitor even after rewiring outputs");
+        rig.host.setStandbyOutputs(false);
+        speak();
+        check(near(rig.level(2),.15f),"explicit takeover restores the saved monitor gain");
+        rig.host.endTalkback();
+        speak();
+        check (near(rig.level(2),0) && near(rig.level(3),0),"releasing TALK closes the microphone");
+        rig.host.beginTalkback(1,mix);
+        rig.host.setReturnOutput(mix,0);
+        speak();
+        check (rig.host.talkbackMix().isEmpty() && near(rig.level(0),0) && near(rig.level(1),0)
+               && !rig.host.beginTalkback(1,mix),"rerouting a held monitor to Main cancels the microphone");
+    }
+    {
+        Rig rig;
+        rig.host.setOutputPairs (2);
+        rig.host.prepare (48000,64);
+        rig.buffer.setSize (4,64);
+        auto main = rig.host.addPart(), aux = rig.host.addPart();
+        rig.load(main,0.25f);
+        rig.load(aux,0.9f);
+        rig.host.setPartOutputPair (aux,1);
+        rig.host.setOutputLevel (1,2.0f);
+        rig.noteOn(1,60);
+        rig.settle();
+        auto readings = rig.host.drainMeters();
+        const auto* peak = std::find_if (readings.begin(),readings.end(),[] (const auto& r) {return r.id == "@output:1";});
+        check (near(rig.level(),0.25f) && near(rig.level(2),1.0f) && peak != readings.end()
+               && peak->reductionDb > 4.9f && peak->left <= 1.00001f,
+               "Aux limiter meters the protected signal and leaves the main pair independent");
+        rig.host.setOutputPairs (1);
+        rig.settle();
+        check (near(rig.level(),0.25f) && near(rig.level(2),0), "An unavailable auxiliary part stays off the main mix");
+        rig.host.setOutputPairs (2);
+        rig.settle();
+        check (near(rig.level(2),1.0f), "Restoring the output pairs reconnects the saved auxiliary route");
+        Performance saved;
+        check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && near(saved.outputLevels[1],2.0f),
+               "Pair trim survives rack recall");
+    }
+    {
+        using ceditor::host::InterfaceChannelMap;
+        InterfaceChannelMap routes;
+        const auto stage = InterfaceChannelMap::deviceKey ("ALSA","Stage");
+        const auto rehearsal = InterfaceChannelMap::deviceKey ("ALSA","Rehearsal");
+        routes.set (stage,"Vocal mic",3);
+        routes.set (rehearsal,"Vocal mic",0);
+        InterfaceChannelMap saved;
+        saved.read(routes.toXml());
+        check (saved.resolve(stage,"Vocal mic",1,4)==3 && saved.resolve(rehearsal,"Vocal mic",2,2)==0
+               && saved.resolve(stage,"Vocal mic",2,4)==-1 && saved.resolve("unknown","Vocal mic",1,8)==-1,
+               "Named inputs resolve by interface and stay silent when missing or too narrow");
+        Rig rig;
+        rig.host.prepare(48000,64,2);
+        const auto id = rig.host.addLiveInput();
+        rig.host.bindInputConnection(id,"Vocal mic",1);
+        auto stored = rig.host.getPerformance().toVar();
+        check (stored["parts"][0]["inputConnection"].toString()=="Vocal mic"
+               && !stored["parts"][0].hasProperty("audioReturnChannel"),"A portable rack stores the input name alone");
+        Performance loaded;
+        check (Performance::fromVar(stored,loaded) && loaded.findPart(id)->audioReturnChannel==-1,
+               "A named input loads disconnected until mapped on the local interface");
+        rig.host.setMute(id,false);
+        auto block = [&] {
+            rig.buffer.clear();
+            for (int i=0;i<64;++i) rig.buffer.setSample(1,i,0.3f);
+            rig.host.getGraph().processBlock(rig.buffer,rig.midi);
+        };
+        block(); block();
+        check (near(rig.level(),0.3f),"Mapped mono input uses the specified channel");
+        rig.host.bindInputConnection(id,"Vocal mic",-1);
+        block(); block();
+        check (near(rig.level(),0) && near(rig.level(1),0),"Unmapping a named input closes both outputs");
+    }
+    {
+        Rig rig;
+        rig.host.setOutputPairs(2);
+        rig.host.prepare(48000,64);
+        rig.buffer.setSize(4,64);
+        auto part=rig.host.addPart();
+        rig.load(part,0.25f);
+        rig.host.bindOutputConnection(0,"Front of house",1);
+        rig.host.bindOutputConnection(1,"Wedge",-1);
+        rig.noteOn(1,60);
+        rig.settle();
+        check (near(rig.level(),0) && near(rig.level(2),0.25f),"The main mix follows the named output to its physical pair");
+        rig.host.setPracticeClickPair(1);
+        rig.host.setListenPair(1);
+        rig.host.practiceClick(true);
+        rig.settle();
+        check (!rig.host.listenTo(part) && near(rig.buffer.getMagnitude(2,0,64),0.25f),
+               "Listen and count-in cannot leak onto a remapped PA");
+        rig.host.setPartOutputPair(part,1);
+        rig.settle();
+        check (near(rig.buffer.getMagnitude(0,64),0),"An unresolved named monitor stays silent");
+        rig.host.bindOutputConnection(0,"Front of house",-1);
+        rig.host.setPartOutputPair(part,0);
+        rig.settle();
+        check (near(rig.level(),0.25f) && near(rig.level(2),0),"Unmapped main falls back to outputs one and two");
+        rig.host.identifyOutput(1);
+        rig.settle();
+        check (near(rig.level(),0.25f) && rig.buffer.getMagnitude(2,0,64)>0.001f
+               && rig.buffer.getMagnitude(2,0,64)<=0.033f,"Output identification is quiet and confined to the requested pair");
+        Performance saved;
+        check (Performance::fromVar(rig.host.getPerformance().toVar(),saved) && saved.outputNames[1]=="Wedge",
+               "Named output slots survive rack recall");
+    }
+    {
+        Rig rig;
+        const auto id=rig.host.addPart();
+        rig.host.setHardwareConfig(id,{});
+        rig.host.bindMidiConnection(id,"Bass synth","os-port","Synth MIDI 1");
+        const auto stored=rig.host.getPerformance().toVar()["parts"][0];
+        check (stored["midiConnection"].toString()=="Bass synth" && !stored.hasProperty("midiOutputId")
+               && !stored.hasProperty("midiOutputName"),"A portable hardware connection contains no local port identifiers");
+    }
+    testPartShortcutBanks();
+    testMasterEq();
     testLayeringAndMixing();
     testSplitsAndRouting();
     testMuteSoloDisable();
@@ -1041,13 +1813,19 @@ int main()
     testStateCaptureRestore();
     testWillBeRemovedHook();
     testUnloadAndRemove();
+    testInputMidiOutput();
     testMidiRouting();
     testLatencyCompensation();
     testConfigurationMidiDelivery();
     testProcessorFailureContainment();
+    testSongTail();
+    testSmoothEffectBypass();
     testLayerVoiceAllocationAndCrossfade();
     testStereoMeters();
     testSoundcheckMeter();
+    testGroupSolo();
+    testShowTranspose();
+    testHeldModulePreview();
     testPanicReachesMidiInserts();
 
     std::cout << (failures == 0 ? "\nALL PASSED" : "\nFAILURES: " + std::to_string (failures)) << std::endl;

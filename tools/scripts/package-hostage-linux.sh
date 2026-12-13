@@ -12,6 +12,8 @@ root="$stage/package"
 app="$root/usr/lib/hostage"
 mkdir -p "$app/web-libs" "$root/usr/bin" "$root/usr/share/applications" "$root/DEBIAN" "$stage/debian" "$out"
 install -m755 "$build/CEHostStandalone_artefacts/Release/HoSTage" "$build/CEditorPluginScanner" "$build/CEditorPluginWorker" "$app/"
+install -m644 "$build/CEHostStandalone_artefacts/Release/Link-Licenses.txt" "$app/"
+cp -R "$build/CEHostStandalone_artefacts/Release/Hardware instruments" "$app/"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as src, open(sys.argv[2], 'w') as dest:
@@ -52,7 +54,7 @@ Section: sound
 Priority: optional
 Maintainer: HoSTage project <noreply@github.com>
 Depends: ${dependencies#shlibs:Depends=}, libwebkit2gtk-4.1-0, libgtk-3-0t64, libx11-6, libxext6, libxcursor1, libxinerama1, libxrandr2, libxss1, xwayland | xserver-xorg-core
-Description: Standalone HoSTage rack with isolated Linux VST3 playback
+Description: Standalone HoSTage rack with isolated Linux VST3, LV2 and CLAP playback
  Includes the rack interface, native scanner and out-of-process plug-in worker.
 CONTROL
 dpkg-deb --root-owner-group --build "$root" "$out/hostage_${version}_${arch}.deb"

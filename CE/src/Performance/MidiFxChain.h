@@ -36,6 +36,8 @@ public:
 
     void setSettings (const MidiFxSettings& settings) noexcept
     {
+        for(int i=0;i<settings.drumNotes.size() && i<128;++i) drumNotes[i].store(settings.drumNotes[i]);
+        drumNoteCount.store(juce::jmin(128,settings.drumNotes.size()));
         transpose.store (juce::jlimit (-48, 48, settings.transpose));
         transposeDiatonic.store (settings.transposeMode == "diatonic");
         chordType.store (settings.chordFollow && settings.chord != MidiFxSettings::ChordType::keyChords
@@ -167,6 +169,18 @@ public:
     /** What the module last played from the set (-1 for a followed shape or nothing yet),
         which progression step plays next, and which pads are sounding — read by the UI and
         the CTRL49, never by the audio path. */
+    int likelyNextChord() const noexcept
+    {
+        const int current=livePlayedChord.load();
+        if(!juce::isPositiveAndBelow(current,MidiFxSettings::maxSetChords)) return -1;
+        int best=-1, count=1;
+        for(int i=0;i<MidiFxSettings::maxSetChords;++i)
+        {
+            const int hits=chordTransitions[(size_t)current][(size_t)i].load(std::memory_order_relaxed);
+            if(hits>count){best=i;count=hits;}
+        }
+        return best;
+    }
     int lastSetChord() const noexcept         { return livePlayedChord.load(); }
     int progressionStep() const noexcept      { return liveStep.load(); }
     juce::uint32 soundingPads() const noexcept { return livePads.load(); }
@@ -179,7 +193,7 @@ public:
     /** True when nothing in the chain would change a note — the caller can skip the copy. */
     bool isTransparent() const noexcept
     {
-        return transpose.load() == 0
+        return drumNoteCount.load()==0 && transpose.load() == 0
             && ! dropOutOfScale.load()
             && chordType.load() == (int) MidiFxSettings::ChordType::off
             && ! keyMapActive.load()
@@ -259,9 +273,11 @@ public:
                 if (fixed > 0)
                     velocity = fixed;
 
+                lastVelocity.store ((int (message.getVelocity()) << 8) | velocity, std::memory_order_relaxed);
+                const auto mappedNote=sourceNote<drumNoteCount.load() ? (int)drumNotes[sourceNote].load() : sourceNote;
                 const auto transposed = useDiatonicTranspose
-                    ? scaleSteps (sourceNote, semitones, diatonicMask.load())
-                    : juce::jlimit (0, 127, sourceNote + semitones);
+                    ? scaleSteps (mappedNote, semitones, diatonicMask.load())
+                    : juce::jlimit (0, 127, mappedNote + semitones);
                 // Dropping instead of snapping: a note outside the scale is not played at all,
                 // and since nothing is tracked for it, its note-off ends nothing either.
                 if (dropOutOfScale.load() && (scale & (juce::uint16) (1 << (transposed % 12))) == 0)
@@ -289,7 +305,7 @@ public:
                     for (int i = 0; i < count; ++i)
                         notes[i] = juce::jlimit (0, 127, (int) stepNotes[(size_t) step][(size_t) i].load()
                                                             + root - sourceNote);
-                    livePlayedChord.store (stepChord[(size_t) step].load());
+                    rememberChord (stepChord[(size_t) step].load());
                     if (! stepByPedal)
                         progressionAt = (step + 1) % steps;
                     liveStep.store (progressionAt);
@@ -302,7 +318,7 @@ public:
                 }
                 else if (mapped > 0)
                 {
-                    livePlayedChord.store (mappedChord[(size_t) sourceNote].load());
+                    rememberChord (mappedChord[(size_t) sourceNote].load());
                     // Key map: exactly the set chord, moved by whatever transpose and scale
                     // did to the key itself. It wins over following and is never re-voiced.
                     for (int i = 0; i < mapped; ++i)
@@ -375,6 +391,7 @@ public:
                                               expressionInHigh, expressionOutLow,
                                               expressionOutHigh, expressionCurveType,
                                               expressionPoints, false);
+                lastExpression.store ((expressionValue (message) << 8) | value, std::memory_order_relaxed);
                 if (message.isController())
                     out.addEvent (juce::MidiMessage::controllerEvent (
                                       message.getChannel(), message.getControllerNumber(), value), position);
@@ -401,6 +418,49 @@ public:
         for (int pad = 0; pad < MidiFxSettings::maxPads; ++pad)
             releasePad (pad, out, position);
         clearVoiceHistory();
+    }
+
+    static juce::Array<int> buildSetChord (const MidiFxSettings::SetChord& shape)
+    {
+        int notes[maxVoices] {};
+        const int root=juce::jlimit(0,127,shape.root);
+        int size=chordNotes(MidiFxSettings::chordTypeFromName(shape.quality),root,0x0fff,0x0fff,notes);
+        applyVoicing(notes,size,shape.inversion,MidiFxSettings::chordVoicingFromName(shape.voicing));
+        if(shape.bass && root>=12 && size<maxVoices) notes[size++]=root-12;
+        juce::Array<int> result(notes,size);
+        result.sort();
+        return result;
+    }
+
+    int lastResponse (bool expression) const noexcept
+    {
+        return (expression ? lastExpression : lastVelocity).load (std::memory_order_relaxed);
+    }
+
+    static std::array<uint8_t,33> responsePlot (const MidiFxSettings& fx, bool expression)
+    {
+        std::array<uint8_t,33> plot;
+        int points[MidiFxSettings::responseCurvePoints];
+        const auto& curve = expression ? fx.expressionCurveValues : fx.velocityCurveValues;
+        for (int i = 0; i < MidiFxSettings::responseCurvePoints; ++i)
+            points[i] = curve.size() == MidiFxSettings::responseCurvePoints ? curve[i]
+                : juce::roundToInt (127.f * i / (MidiFxSettings::responseCurvePoints - 1));
+        for (size_t i = 0; i < plot.size(); ++i)
+        {
+            const int input = juce::roundToInt (127.0 * i / (plot.size()-1));
+            int output;
+            if (expression)
+                output = fx.expressionEnabled ? shape7Bit (input, fx.expressionInputMin, fx.expressionInputMax,
+                    fx.expressionOutputMin, fx.expressionOutputMax, fx.expressionCurve, points, false) : input;
+            else
+            {
+                const int shaped = shape7Bit (input, fx.velocityInputMin, fx.velocityInputMax,
+                    fx.velocityOutputMin, fx.velocityOutputMax, fx.velocityCurve, points, true);
+                output = fx.velocityFixed > 0 ? fx.velocityFixed : juce::roundToInt (shaped * fx.velocityScale);
+            }
+            plot[i] = static_cast<uint8_t> (juce::jlimit (expression ? 0 : 1, 127, output));
+        }
+        return plot;
     }
 
 private:
@@ -657,8 +717,8 @@ private:
     }
 
     /** The notes one incoming note produces. `out` must hold maxVoices. */
-    int chordNotes (MidiFxSettings::ChordType type, int root, juce::uint16 scale,
-                    juce::uint16 diatonic, int (&out)[maxVoices]) const noexcept
+    static int chordNotes (MidiFxSettings::ChordType type, int root, juce::uint16 scale,
+                    juce::uint16 diatonic, int (&out)[maxVoices]) noexcept
     {
         const auto add = [&scale] (int note) { return constrainNoteToScale (juce::jlimit (0, 127, note), scale); };
 
@@ -808,7 +868,7 @@ private:
         }
         padChannel[(size_t) pad] = lastChannel;
         livePads.store (livePads.load() | (1u << pad));
-        livePlayedChord.store (padChord[(size_t) pad].load());
+        rememberChord (padChord[(size_t) pad].load());
     }
 
     void releasePad (int pad, juce::MidiBuffer& out, int position) noexcept
@@ -868,6 +928,8 @@ private:
     int previousVoicing[16][maxVoices] = {};
     juce::uint8 previousVoicingCount[16] = {};
 
+    std::array<std::atomic<juce::uint8>,128> drumNotes {};
+    std::atomic<int> drumNoteCount {0};
     std::atomic<int> transpose { 0 };
     std::atomic<bool> transposeDiatonic { false };
     std::atomic<int> chordType { 0 };
@@ -878,6 +940,7 @@ private:
     std::atomic<bool> chordBass { false };
     std::atomic<int> topAccent { 0 };
     std::atomic<bool> keyMapActive { false };
+    std::atomic<int> lastVelocity {-1}, lastExpression {-1};
     std::atomic<int> velocityFixed { 0 };
     std::atomic<float> velocityScale { 1.0f };
     std::atomic<int> velocityCurve { (int) MidiFxSettings::ResponseCurve::linear };
@@ -917,6 +980,16 @@ private:
 
     // Written by the audio thread, read by the message thread.
     std::atomic<int> livePlayedChord { -1 };
+    std::array<std::array<std::atomic<uint16_t>, MidiFxSettings::maxSetChords>, MidiFxSettings::maxSetChords> chordTransitions {};
+    void rememberChord(int next) noexcept
+    {
+        const int current=livePlayedChord.exchange(next);
+        if(current==next || !juce::isPositiveAndBelow(current,MidiFxSettings::maxSetChords)
+                         || !juce::isPositiveAndBelow(next,MidiFxSettings::maxSetChords)) return;
+        auto& hits=chordTransitions[(size_t)current][(size_t)next];
+        const auto count=hits.load(std::memory_order_relaxed);
+        if(count<65535) hits.store(static_cast<uint16_t>(count+1),std::memory_order_relaxed);
+    }
     std::atomic<int> liveStep { 0 };
     std::atomic<juce::uint32> livePads { 0 };
 

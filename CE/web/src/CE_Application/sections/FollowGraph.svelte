@@ -135,33 +135,33 @@
   button.graph-toggle {
     display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
     background: transparent; border: 1px solid transparent; border-radius: 4px;
-    padding: 3px 6px; color: #9aa5b1; font-size: 11px; letter-spacing: 0.04em;
+    padding: 3px 6px; color: var(--skin-label, #9aa5b1); font-size: 11px; letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  button.graph-toggle:hover { background: #1c2126; color: #d6dbe0; }
+  button.graph-toggle:hover { background: var(--skin-raised, #1c2126); color: var(--skin-text, #d6dbe0); }
   .warn-count {
-    margin-left: auto; color: #d9a13c; border: 1px solid #d9a13c66; border-radius: 8px;
+    margin-left: auto; color: var(--skin-warn, #d9a13c); border: 1px solid color-mix(in srgb, var(--skin-warn, #d9a13c) 40%, transparent); border-radius: 8px;
     padding: 0 6px; font-size: 10px; letter-spacing: 0;
   }
 
   .graph { display: block; width: 100%; max-width: 230px; overflow: visible; }
-  .graph :global(#follow-arrow path) { fill: #6d7a88; }
+  .graph :global(#follow-arrow path) { fill: var(--skin-gridS, #6d7a88); }
 
-  .edge { fill: none; stroke: #6d7a88; stroke-width: 1.2; }
+  .edge { fill: none; stroke: var(--skin-gridS, #6d7a88); stroke-width: 1.2; }
   /* Next walks document order, so its meaning is the layout itself. Dashed rather than
      coloured: it is the same kind of hand-off, only one nobody named a target for. */
   .edge.next { stroke-dasharray: 3 2; }
-  .fan { fill: none; stroke: #6d7a88; stroke-width: 1.2; }
+  .fan { fill: none; stroke: var(--skin-gridS, #6d7a88); stroke-width: 1.2; }
 
-  .node rect { fill: #161a1e; stroke: #333c46; stroke-width: 1; }
+  .node rect { fill: var(--skin-card, #161a1e); stroke: var(--skin-grid, #333c46); stroke-width: 1; }
   .node.entry rect { stroke-dasharray: 3 2; }
-  .node.dead rect { stroke: #d9a13c88; }
-  .name { fill: #d6dbe0; font-size: 9.5px; }
-  .end { fill: #7d8894; font-size: 8px; }
-  .node.dead .end { fill: #d9a13c; }
-  .by-hand { fill: #566372; font-size: 7.5px; }
-  .stop { stroke: #9aa5b1; stroke-width: 2; }
+  .node.dead rect { stroke: color-mix(in srgb, var(--skin-warn, #d9a13c) 53%, transparent); }
+  .name { fill: var(--skin-text, #d6dbe0); font-size: 9.5px; }
+  .end { fill: var(--skin-dim, #7d8894); font-size: 8px; }
+  .node.dead .end { fill: var(--skin-warn, #d9a13c); }
+  .by-hand { fill: var(--skin-foot, #566372); font-size: 7.5px; }
+  .stop { stroke: var(--skin-label, #9aa5b1); stroke-width: 2; }
 
-  .warnings { list-style: none; margin: 6px 0 0; padding: 0; color: #d9a13c; font-size: 10.5px; }
+  .warnings { list-style: none; margin: 6px 0 0; padding: 0; color: var(--skin-warn, #d9a13c); font-size: 10.5px; }
   .warnings li { padding: 2px 0 2px 10px; text-indent: -10px; }
 </style>

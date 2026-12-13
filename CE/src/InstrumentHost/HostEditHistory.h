@@ -10,7 +10,7 @@ struct HostEditHistory
     struct Entry { juce::String state, label, group; double time = 0; };
     std::vector<Entry> undo, redo;
     juce::String expectedModel;
-    static constexpr size_t maxEntries = 20;
+    static constexpr size_t maxEntries = 100;
     static constexpr size_t maxBytes = 64 * 1024 * 1024;
 
     void clear() { undo.clear(); redo.clear(); expectedModel.clear(); }

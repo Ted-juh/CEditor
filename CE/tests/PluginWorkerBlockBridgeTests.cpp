@@ -57,6 +57,35 @@ juce::AudioBuffer<float> audioBlock (float value, int samples = 16)
     return audio;
 }
 
+void testOverflowKeepsReleases()
+{
+    Fixture fixture;
+    PluginWorkerBlockBridge bridge (fixture.plane, false);
+    auto audio = audioBlock (0.0f);
+    juce::MidiBuffer midi;
+    for (int i = 0; i < 64; ++i)
+        midi.addEvent (juce::MidiMessage::noteOn (2, i, (juce::uint8) 100), 0);
+    midi.addEvent (juce::MidiMessage::noteOff (2, 60), 9);
+    midi.addEvent (juce::MidiMessage::controllerEvent (2, 64, 0), 12);
+    const auto published = bridge.process (audio, midi, [] { return false; }, [] { return true; });
+    const auto block = fixture.plane.slotForSequence (1);
+    juce::MidiBuffer decoded;
+    const auto encoded = block.inputMidiCapacity().first (block.getHeader()->inputMidiBytes);
+    const bool valid = decodeMidi (encoded, decoded, 16);
+    check (published.inputMidiOverflow && valid && decoded.getNumEvents() == 2
+               && (*decoded.begin()).getMessage().isNoteOff()
+               && (*decoded.begin()).samplePosition == 9,
+           "worker MIDI input overflow retains releases and their sample offsets");
+
+    midi.clear();
+    for (int i = 0; i < 64; ++i)
+        midi.addEvent (juce::MidiMessage::noteOff ((i % 2) + 2, i), 9);
+    const auto reset = encodeMidiKeepingReleases (midi, block.outputMidiCapacity());
+    check (reset.overflow && decodeMidi (block.outputMidiCapacity().first (reset.bytes), decoded, 16)
+               && decoded.getNumEvents() == 10 && (*decoded.begin()).getMessage().isAllSoundOff(),
+           "release saturation sends a compact reset for each affected channel");
+}
+
 void testVariableHostBlocksKeepSampleContinuity()
 {
     std::cout << "\nvariable host block sizes" << std::endl;
@@ -149,6 +178,12 @@ void testDryAndSilentFallback()
            "a late effect returns the previous dry block at declared latency");
     check (midi.getNumEvents() == 0,
            "an empty preceding effect block does not invent fallback MIDI");
+
+    effect.setFailSilent (true);
+    auto third = audioBlock (0.5f);
+    effect.process (third, midi, noOutput, signal);
+    check (third.getMagnitude (0, 0, third.getNumSamples()) == 0.0f,
+           "a late worker honours a fail-silent insert before its failure threshold");
 
     Fixture midiEffectFixture;
     PluginWorkerBlockBridge midiEffect (
@@ -247,6 +282,7 @@ void testNegotiatedChannelShape()
 int main()
 {
     testOneBlockPipeline();
+    testOverflowKeepsReleases();
     testVariableHostBlocksKeepSampleContinuity();
     testDryAndSilentFallback();
     testFailureEdges();

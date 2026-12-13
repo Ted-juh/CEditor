@@ -22,7 +22,8 @@ public:
     // externalService: when the plugin processor owns the MIDI engine (so it persists window-closed),
     // it passes its service here. nullptr (the standalone) makes PlayerHost own its own.
     explicit PlayerHost (juce::File panelFile = {},
-                         ceditor::device::DeviceProfileService* externalService = nullptr);
+                         ceditor::device::DeviceProfileService* externalService = nullptr,
+                         const juce::var& document = {});
     ~PlayerHost() override;
 
     void resized() override;

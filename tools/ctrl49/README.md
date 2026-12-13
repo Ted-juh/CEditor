@@ -1657,3 +1657,65 @@ wide), for the next build. The total is eight megabytes, as before: two early an
 - **Color depth** — whether gradients band on the panel (bake dithering if so).
 
 Each is observed on the physical screen; the tooling above is the starting point.
+
+
+## Ubuntu preview 38: Master EQ and controller navigation (2026-11-17)
+
+Master EQ processes the final stereo rack mix after master inserts, before the master
+fader and its meters. It starts bypassed. Its four bands are low shelf, bell, bell,
+high shelf; frequency, gain and Q plus EQ output trim are saved in the rack.
+Additional hardware output pairs bypass this stereo master path, as they do the
+existing master inserts. The Rack dock and the Master EQ screen edit the same state.
+
+On Master EQ, E1 or the cursor buttons select a band; E2 controls frequency, E3
+gain, E4 Q, E5 output trim and E6 enables clockwise / bypasses anticlockwise.
+Surface and ADSR pages now use the four cursor buttons to select an encoder in
+the two-by-four layout without changing a parameter. This does not implement
+encoder touch sensing: no touch-only messages were observed in the hardware capture.
+
+From preview 39, Shift + Setup opens contextual Help; the same shortcut returns
+to the page that opened it. Main always opens the rack, including from Help.
+Captured on Ubuntu: Shift sends CC58 and Setup CC65, each 127 on press and 0
+on release, on CTRL49 MIDI 3. Preview 43 reserves Help for Shift + Setup.
+The large controller drawing uses the active page's function labels and values.
+Stage encoder functions cannot be reassigned as rack parameters; drum-pad and
+fader mappings remain separately assignable. Idle state refreshes no longer replay
+a previous MIDI activity flash.
+
+Automated checks cover EQ boost/cut, bypass and output trim at 44.1/48/96 kHz,
+real master-graph processing, rack JSON recall, idle highlight regression and
+EQ/Help rendering through the embedded Lua runtime. Physical CTRL49 checks for
+this batch remain to be confirmed by the owner on Ubuntu; Windows has not been
+rebuilt or tested for this batch.
+
+### Ubuntu preview 42 controller observations
+
+The user confirmed that the large encoder labels in HoSTage now follow the
+selected CTRL49 page. The previously reported flicker while the Controller
+view is idle was not visible during this session. Revisit it if it recurs.
+
+### Page management follow-up
+
+On Ubuntu preview 42, Manage pages offers **+ ADSR page**. A user who added
+an ADSR page there could not find a way to remove it. Add a **Remove page**
+action for the selected user-created ADSR page in that same view. Use the
+existing page-removal confirmation and identify the page by name.
+
+Make contextual Help reachable only through **Shift + Setup**. Pressing the
+shortcut again should return to the page that opened Help. **Page +** and
+**Page −** should always skip Help, including when wrapping around or loading
+a rack that previously included Help in its page order. Omit Help from the
+page picker and from the destinations offered for group shortcuts.
+
+When adding a VST3 instrument to the rack, create a Group A shortcut bank
+for its rack part. Two instances of the same instrument should each get
+their own bank. Show the bank number and part name on the CTRL49, and let
+the user rename the bank in **Manage pages**. By default the bank name
+follows the part name. A custom bank name belongs to the bank and is saved
+with the rack. Allocate banks without overwriting existing page shortcuts.
+
+Ubuntu preview 46 gives the active group a persistent accent bar and tinted
+background in the desktop Controller view. The desktop reads the same group
+state that drives the CTRL49 group lights. Opening an ADSR page highlights
+A · Controls. Pressing Main on the physical CTRL49 moves the desktop marker
+to B · Rack.

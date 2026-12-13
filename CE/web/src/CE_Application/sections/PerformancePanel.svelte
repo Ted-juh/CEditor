@@ -1,5 +1,9 @@
 <script>
+  import CommandSequenceEditor from "./performance/CommandSequenceEditor.svelte";
+  import ShowMidiCues from './performance/ShowMidiCues.svelte';
+  import ShowOscCues from './performance/ShowOscCues.svelte';
   import { onDestroy, onMount } from 'svelte';
+  import AssignmentLibrary from "./performance/AssignmentLibrary.svelte";
   import SongsPage from './performance/SongsPage.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   /**
@@ -17,7 +21,7 @@
    */
   import {
     hostState, hostParameters, hostRackCaptures, requestParameters, requestRackCaptures,
-    addPattern, removePattern, renamePattern, setPatternOptions, createPatternVariations,
+    addPattern, doubleBuildPattern, removePattern, renamePattern, setPatternOptions, createPatternVariations,
     importGrooveTemplate, removeGrooveTemplate, applyGrooveTemplate, extractGrooveTemplate,
     removeGestureShape, applyGestureShape, extractGestureShape, importGestureShape,
     addLane, removeLane, setLaneOptions, clearLane, euclidFill,
@@ -48,6 +52,11 @@
   import EnvelopeCard from './performance/EnvelopeCard.svelte';
   import MsegCard from './performance/MsegCard.svelte';
   import RandomCard from './performance/RandomCard.svelte';
+  import SamplePads from "./performance/SamplePads.svelte";
+  import {sendInstrumentHostCommand as buildCommand} from '../bridge/bridge.js';
+  const showBuildLine=patternId=>buildCommand({cmd:'showSurfaceStagePage',kind:'line',patternId});
+  import BuildKit from "./performance/BuildKit.svelte";
+  import DrumFileImport from './performance/DrumFileImport.svelte';
   import PatternStepRows from './performance/PatternStepRows.svelte';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import { parseSongLength as parseLength } from '../utils/stageScreen.js';
@@ -61,6 +70,9 @@
   // The Launcher: scenes are rows and clips columns, so what a scene starts is visible at a
   // glance. Picking a column or a row shows that clip's or scene's settings under the grid.
   let pickedClipId = $state('');
+  let assignmentPage = $state(null);
+  let hoverScene = $state('');
+  function pickAssignmentPage(page) { assignmentPage=page; hoverScene=''; }
   let pickedSceneId = $state('');
   let knownSceneCount = 0;
   const pickedClip = $derived(performance.clips.find((c) => c.clipId === pickedClipId) ?? performance.clips[0] ?? null);
@@ -452,6 +464,12 @@
   // notes already live. Note lanes are monophonic — clicking another row MOVES the step's
   // note; clicking the lit cell rests the step; dragging paints. Chord lanes stack: each
   // click toggles that pitch in the step's chord.
+  let rollScale=$state('chromatic');
+  function rollPitches(lane){
+    const intervals=rollScale==='major'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
+    return Array.from({length:ROLL_ROWS},(_,i)=>rollBaseFor(lane)+ROLL_ROWS-1-i)
+        .filter(p=>rollScale==='chromatic'||intervals.includes((p-(lane.lineRoot??60)+132)%12));
+  }
   const ROLL_ROWS = 25;
   const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
   let rollBase = $state({});
@@ -478,9 +496,9 @@
     const rect = event.currentTarget.getBoundingClientRect();
     const index = Math.max(0, Math.min(lane.stepCount - 1,
       Math.floor(((event.clientX - rect.left) / rect.width) * lane.stepCount)));
-    const row = Math.max(0, Math.min(ROLL_ROWS - 1,
-      ROLL_ROWS - 1 - Math.floor(((event.clientY - rect.top) / rect.height) * ROLL_ROWS)));
-    return { index, note: rollBaseFor(lane) + row };
+    const pitches=rollPitches(lane);
+    const row=Math.max(0,Math.min(pitches.length-1,Math.floor((event.clientY-rect.top)*pitches.length/rect.height)));
+    return {index,note:pitches[row]};
   }
 
   function rollDown(lane, event) {
@@ -711,9 +729,7 @@
   const patternRolls = (pattern) => (pattern?.lanes ?? []).some(
     (lane) => (lane.steps ?? []).some((step) => step.probability > 0 && step.probability < 100));
 
-  async function importScalaFile(event) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
+  async function readScalaFile(file) {
     if (!file) return;
     try {
       if (file.size > 1024 * 1024) throw new Error('That Scala file is too large to be a tuning table.');
@@ -723,8 +739,7 @@
       tuningFileMessage = `${preview.name} · ${preview.degreeCount} notes imported`;
     } catch (error) {
       tuningFileMessage = error?.message || 'That Scala file could not be read.';
-    } finally {
-      input.value = '';
+
     }
   }
 
@@ -819,6 +834,10 @@
         <div class="perf-head">
           <strong>Patterns</strong>
           <button type="button" onclick={() => addPattern()} data-testid="perf-add-pattern">+ Pattern</button>
+          <button type="button" onclick={()=>addPattern("Line")}>+ Line</button>
+          <button type="button" onclick={()=>addPattern("Drums","drums")}>+ Drum kit</button>
+          <DrumFileImport {parts} {patterns} songs={performance.setlist.items}/>
+          <SamplePads {parts}/>
         </div>
         {#if patterns.length === 0}
           <div class="empty-hint">No patterns yet — one pattern holds any number of lanes.</div>
@@ -846,6 +865,8 @@
       {#if selectedPattern}
         <div class="pattern-editor">
           <div class="perf-head">
+            <button type="button" title="Copy every lane into a second half" disabled={selectedPattern.lanes.some(lane=>lane.stepCount>32) || !selectedPattern.lanes.length}
+              onclick={()=>doubleBuildPattern(selectedPattern.patternId)}>×2 Double</button>
             <input type="text" class="pattern-title" value={selectedPattern.name}
                    onchange={(e) => renamePattern(selectedPattern.patternId, e.currentTarget.value)} />
             {#if selectedPattern.variationLabel}
@@ -888,12 +909,12 @@
               </span>
             </label>
             <select value="" aria-label="Add a lane"
-                    onchange={(e) => { if (e.currentTarget.value) addLane(selectedPattern.patternId, { type: e.currentTarget.value }); e.currentTarget.value = ''; }}>
+                    onchange={(e) => { if (e.currentTarget.value) addLane(selectedPattern.patternId, { type: e.currentTarget.value==='audioGate'?'parameter':e.currentTarget.value,audioGate:e.currentTarget.value==='audioGate' }); e.currentTarget.value = ''; }}>
               <option value="" disabled>+ Add lane…</option>
               {#each laneTypes as type (type)}
                 <option value={type}>{type}</option>
               {/each}
-            </select>
+            <option value="audioGate">Audio gate</option></select>
           </div>
 
           <div class="groove-toolbar">
@@ -940,6 +961,7 @@
             {#if grooveFileMessage}<span class="groove-message">{grooveFileMessage}</span>{/if}
           </div>
 
+          <BuildKit pattern={selectedPattern} {patterns} {parts} beatbox={performance.beatbox}/>
           {#each editableLanes as lane (lane.laneId)}
             <div class="lane" class:on={selectedLane?.laneId === lane.laneId}
                  class:unresolved={!lane.resolved}>
@@ -964,7 +986,7 @@
                      pitches per column instead of moving one. -->
                 <div class="roll-wrap">
                   <div class="roll-ruler">
-                    {#each Array.from({ length: ROLL_ROWS }, (_, r) => rollBaseFor(lane) + ROLL_ROWS - 1 - r) as rowNote (rowNote)}
+                    {#each rollPitches(lane) as rowNote (rowNote)}
                       <span class="ruler-cell" class:black={BLACK_KEYS.has(rowNote % 12)}>
                         {rowNote % 12 === 0 ? noteName(rowNote) : ''}</span>
                     {/each}
@@ -984,7 +1006,7 @@
                            class:playing={playingColumn(lane) === index}
                            class:locked={stepHasLocks(lane, index)}
                            class:selected={selectedLane?.laneId === lane.laneId && selectedStepIndex === index}>
-                        {#each Array.from({ length: ROLL_ROWS }, (_, r) => rollBaseFor(lane) + ROLL_ROWS - 1 - r) as rowNote (rowNote)}
+                        {#each rollPitches(lane) as rowNote (rowNote)}
                           <div class="roll-cell"
                                class:black={BLACK_KEYS.has(rowNote % 12)}
                                class:on={stepPitches(lane, step).includes(rowNote)}
@@ -994,6 +1016,7 @@
                     {/each}
                   </div>
                   <div class="roll-side" bind:clientWidth={rollSideWidth}>
+                    <select aria-label="Scale from line root" bind:value={rollScale}><option value="chromatic">Chromatic</option><option value="major">Major</option><option value="minor">Minor</option></select>
                     <button type="button" class="ghost" title="One octave up"
                             onclick={() => shiftRoll(lane, 1)}>▲</button>
                     <button type="button" class="ghost" title="One octave down"
@@ -1074,11 +1097,34 @@
                   <select value={selectedLane.targetPartId}
                           onchange={(e) => setLaneOptions(selectedPattern.patternId, selectedLane.laneId,
                                                           { targetPartId: e.currentTarget.value })}>
-                    {#each parts as part (part.partId)}
+                    {#each parts.filter(part => !part.liveInput) as part (part.partId)}
                       <option value={part.partId}>{part.pluginName || 'Empty part'}</option>
                     {/each}
                   </select>
                 </label>
+              {/if}
+              {#if selectedLane.type==='parameter'}
+                <label>Plays in <select value={selectedLane.fxSharedPart} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxSharedPart:e.currentTarget.value})}>
+                  <option value="">This pattern</option>{#each parts.filter(p=>!p.liveInput) as p}<option value={p.partId}>All patterns of {p.name||p.pluginName||p.partId}</option>{/each}</select></label>
+                <label><input type="checkbox" checked={selectedLane.fxRelative} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxRelative:e.currentTarget.checked})}/> Around the knob</label>
+                {#if selectedLane.fxRelative}<label>Range (%) <input type="number" min="0" max="100" value={Math.round(100*selectedLane.fxRange)} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxRange:Number(e.currentTarget.value)/100})}/></label>{/if}
+                <label><input type="checkbox" checked={selectedLane.fxReturn} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{fxReturn:e.currentTarget.checked})}/> Return on stop</label>
+              {/if}
+              {#if selectedLane.type==='note'}
+                <button onclick={()=>showBuildLine(selectedPattern.patternId)}>LINE on CTRL49</button>
+                <label>Follows <select value={selectedLane.lineFollow} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineFollow:e.currentTarget.value})}><option value="off">As written</option><option value="key">Held key</option><option value="chord">Held chord</option></select></label>
+                {#if selectedLane.lineFollow!=='off'}<label>Steering zone <select value={selectedLane.lineSource} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineSource:e.currentTarget.value})}><option value="">This part</option>{#each parts as part}<option value={part.partId}>{part.pluginName||part.partId}</option>{/each}</select></label>
+                <label><input type="checkbox" checked={selectedLane.lineLatch} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineLatch:e.currentTarget.checked})}/> Keep last key on release</label>
+                <label><input type="checkbox" checked={selectedLane.lineDiatonic} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineDiatonic:e.currentTarget.checked})}/> Stay in steering part’s key</label>{/if}
+                <label>Root key <input type="number" min="0" max="127" value={selectedLane.lineRoot} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineRoot:Number(e.currentTarget.value)})}/></label>
+                <label>Accent strength <input type="number" min="0" max="127" value={selectedLane.lineAccent} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineAccent:Number(e.currentTarget.value)})}/></label>
+                <label>Glide <select value={selectedLane.lineGlide} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{lineGlide:e.currentTarget.value})}><option value="synth">Synth legato</option><option value="cc">Portamento CC</option><option value="bend">Pitch bend</option></select></label>
+                {#if selectedLane.lineGlide==='synth'}<button onclick={()=>buildCommand({cmd:'inspectLineGlide',partId:selectedLane.targetPartId})}>Check synth glide</button>
+                {#if performance.beatbox?.glidePart===selectedLane.targetPartId}<span>{performance.beatbox.glideReport}</span><button onclick={()=>buildCommand({cmd:'enableLineGlide',partId:selectedLane.targetPartId})}>Set mono legato</button>{/if}{/if}
+                {#if selectedLane.lineGlide==='bend'}<label>Synth bend range (semitones) <input type="number" min="1" max="48" value={selectedLane.bendRange} onchange={e=>setLaneOptions(selectedPattern.patternId,selectedLane.laneId,{bendRange:Number(e.currentTarget.value)})}/></label>{/if}
+                {#if selectedStepIndex>=0 && selectedLane.steps[selectedStepIndex]}
+                  {#each ['accent','slide'] as field}<label><input type="checkbox" checked={selectedLane.steps[selectedStepIndex][field]} onchange={e=>setStep(selectedPattern.patternId,selectedLane.laneId,selectedStepIndex,{[field]:e.currentTarget.checked})}/>{field}</label>{/each}
+                {/if}
               {/if}
               {#if selectedLane.type === 'drum'}
                 <div class="mini-field">Note
@@ -1520,7 +1566,7 @@
       <div class="performance-recorder-help">
         Instant Replay first restores the instruments, effects, presets, mixer and controller
         layout from the take's starting point. It then repeats raw MIDI at sample offsets and
-        replays Hostage actions on the same timeline.
+        replays HoSTage actions on the same timeline. Live audio inputs are excluded from replay.
       </div>
 
       {#if performance.performanceReplay.state !== 'idle'}
@@ -1819,15 +1865,23 @@
                   onclick={() => sendMicrotuning()}>Send to enabled parts</button>
         </div>
 
-        <div class="tuning-file-row">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="tuning-file-row" ondragover={event => {
+          if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+        }} ondrop={event => {
+          event.preventDefault(); event.stopPropagation();
+          const file = event.dataTransfer.files[0];
+          if (file && /\.scl$/i.test(file.name)) void readScalaFile(file);
+          else tuningFileMessage = 'Drop a Scala .scl file here.';
+        }}>
           <label class="scala-picker">
             <span>Import Scala .scl</span>
-            <input type="file" accept=".scl,text/plain" onchange={importScalaFile} />
+            <input type="file" accept=".scl,text/plain" onchange={event => { const input = event.currentTarget; void readScalaFile(input.files?.[0]); input.value = ''; }} />
           </label>
           {#if tuningFileMessage}<span class="tuning-file-message">{tuningFileMessage}</span>{/if}
           <span class="perf-spacer"></span>
           <button type="button" class="ghost"
-                  onclick={() => { resetMicrotuning(); tuningFileMessage = 'Restored 12-tone equal temperament'; }}>
+                  onclick={() => { tuningFileMessage = ''; resetMicrotuning(); }}>
             Reset 12-TET
           </button>
         </div>
@@ -1927,6 +1981,7 @@
         <button type="button" onclick={() => addScene()} data-testid="perf-add-scene"
                 title="A new scene with the rig as it is now">+ Scene from the rig</button>
       </div>
+      <AssignmentLibrary pagesOnly onpick={pickAssignmentPage} />
       {#if performance.snapshotMorph.active}
         <div class="snapshot-morph-status" data-testid="snapshot-morph-status">
           <span>Morphing to <strong>{performance.snapshotMorph.name}</strong></span>
@@ -1955,7 +2010,11 @@
           {/each}
           <span class="lg-corner lg-used">Used in</span>
           {#each performance.scenes as scene, index (scene.sceneId)}
-            <div class="lg-scene" class:picked={pickedScene?.sceneId === scene.sceneId}
+            <div class="lg-scene" role="group" aria-label={scene.name} class:accept-page={!!assignmentPage} class:drop-page={hoverScene===scene.sceneId}
+                 ondragover={e=>{if(assignmentPage){e.preventDefault();e.dataTransfer.dropEffect='copy';hoverScene=scene.sceneId;}}}
+                 ondragleave={e=>{if (!e.currentTarget.contains(e.relatedTarget)) hoverScene='';}}
+                 ondrop={e=>{if(assignmentPage){e.preventDefault();setSceneOptions(scene.sceneId,{pageId:assignmentPage.id,discreteAssignment:true});pickAssignmentPage(null);}}}
+                 class:picked={pickedScene?.sceneId === scene.sceneId}
                  class:now={performance.currentSceneId === scene.sceneId}
                  class:queued={performance.queuedSceneId === scene.sceneId} data-testid="launch-scene">
               <button type="button" class="lg-play" data-testid="launch-scene-play"
@@ -1964,7 +2023,7 @@
               <span class="lg-swatch" style={`background:${sceneColour(index)}`}></span>
               <button type="button" class="lg-name" title="Show this scene's settings below"
                       onclick={() => (pickedSceneId = scene.sceneId)}>
-                <b>{scene.name}</b>{#if scene.variationLabel}<small>variation {scene.variationLabel}</small>{/if}</button>
+                <b>{scene.name}</b>{#if hoverScene===scene.sceneId && assignmentPage}<small>Set page to {assignmentPage.name}</small>{/if}{#if scene.variationLabel}<small>variation {scene.variationLabel}</small>{/if}</button>
             </div>
             {#each performance.clips as clip (clip.clipId)}
               {@const on = scene.clipIds.includes(clip.clipId)}
@@ -2200,6 +2259,11 @@
                     title="Songs in the setlist (Performance › Songs) that recall this scene">
                 {songCount(scene.sceneId) === 1 ? 'in setlist' : `in setlist ×${songCount(scene.sceneId)}`}</span>
             {/if}
+            {#key scene.sceneId}
+              <CommandSequenceEditor owner={{ownerKind:"scene",ownerId:scene.sceneId}} steps={scene.commandSteps}/>
+              <ShowMidiCues cues={scene.midiCues} onsave={midiCues => setSceneOptions(scene.sceneId,{midiCues})} />
+              <ShowOscCues cues={scene.oscCues} onsave={oscCues => setSceneOptions(scene.sceneId,{oscCues})} />
+            {/key}
             <HostConfirmButton identity={JSON.stringify([scene.sceneId])} title="Remove scene" aria-label="Remove scene" type="button" class="ghost danger" onclick={() => removeScene(scene.sceneId)}>×</HostConfirmButton>
           </div>
         {/each}
@@ -2217,6 +2281,8 @@
 </div>
 
 <style>
+  .lg-scene.accept-page { outline:1px dashed var(--host-accent); outline-offset:-1px; }
+  .lg-scene.drop-page { background:var(--host-accent-surface,#28473d); outline-style:solid; }
   .perf-panel {
     display: flex;
     flex-direction: column;
@@ -2247,7 +2313,7 @@
                color: var(--host-text); box-shadow: inset 2px 0 var(--host-accent-strong); }
   .perf-location { flex: none; border-top: 1px solid var(--host-line-soft); margin-top: auto; padding: 10px 2px 0; font-size: 11px; color: var(--host-text-soft); }
   .perf-spacer { flex: 1; }
-  .recording { color: #e4b3b3; border-color: #7a4a4a; }
+  .recording { color: var(--host-danger, #e4b3b3); border-color: var(--host-danger-line, #7a4a4a); }
   .retrospective {
     display: inline-flex;
     align-items: center;
@@ -2256,7 +2322,7 @@
     max-width: 100%;
     flex: 0 0 auto;
     padding-left: 6px;
-    border-left: 1px solid #2c343d;
+    border-left: 1px solid var(--skin-grid, #2c343d);
   }
   .retrospective select { width: auto; min-width: 62px; }
   .retro-button { white-space: nowrap; }
@@ -2265,12 +2331,12 @@
     height: 7px;
     flex: 0 0 7px;
     border-radius: 50%;
-    background: #4b5560;
-    box-shadow: 0 0 0 1px #12171c;
+    background: var(--skin-gridS, #4b5560);
+    box-shadow: 0 0 0 1px var(--skin-bg, #12171c);
   }
-  .history-dot.ready { background: #50b982; box-shadow: 0 0 5px #50b98280; }
-  .retro-result { color: #8f9ba6; font-size: 11px; white-space: nowrap; }
-  .retro-result.trimmed { color: #d3ae67; }
+  .history-dot.ready { background: var(--skin-on, #50b982); box-shadow: 0 0 5px color-mix(in srgb, var(--skin-on, #50b982) 50%, transparent); }
+  .retro-result { color: var(--skin-label, #8f9ba6); font-size: 11px; white-space: nowrap; }
+  .retro-result.trimmed { color: var(--skin-warn, #d3ae67); }
   @media (max-width: 650px) {
     .perf-toolbar > .perf-spacer { display: none; }
     .retrospective { padding-left: 0; border-left: 0; }
@@ -2287,18 +2353,18 @@
     gap: 8px;
     min-height: 42px;
     padding: 10px;
-    border: 1px solid #303a44;
-    background: #1b2127;
+    border: 1px solid var(--skin-grid, #303a44);
+    background: var(--skin-raised, #1b2127);
   }
-  .looper-hint { margin-top: 3px; color: #89949f; font-size: 11px; }
-  .looper-record { border-color: #95504a; color: #f0b1aa; white-space: nowrap; }
+  .looper-hint { margin-top: 3px; color: var(--skin-dim, #89949f); font-size: 11px; }
+  .looper-record { border-color: #95504a; color: var(--host-danger, #f0b1aa); white-space: nowrap; }
   .looper-record.finish { background: #733a36; border-color: #bd6259; color: #fff1ef; }
   .recording-status { color: #ef8f86; font-size: 12px; animation: record-pulse 1.2s ease-in-out infinite; }
   @keyframes record-pulse { 50% { opacity: 0.55; } }
   .looper-empty {
     padding: 24px;
-    border: 1px dashed #38434e;
-    color: #8f9aa5;
+    border: 1px dashed var(--skin-grid, #38434e);
+    color: var(--skin-label, #8f9aa5);
     text-align: center;
     font-size: 12px;
   }
@@ -2309,76 +2375,76 @@
     gap: 8px;
     min-height: 42px;
     padding: 6px 8px;
-    border: 1px solid #2e3740;
-    background: #191f25;
+    border: 1px solid var(--skin-grid, #2e3740);
+    background: var(--skin-card, #191f25);
   }
-  .looper-layer.active { border-left: 3px solid #53a97b; padding-left: 6px; }
-  .looper-layer.target { border-color: #b75a53; background: #251d1e; }
-  .layer-number { width: 18px; color: #68747f; font: 11px 'JetBrains Mono', monospace; text-align: center; }
+  .looper-layer.active { border-left: 3px solid var(--skin-on, #53a97b); padding-left: 6px; }
+  .looper-layer.target { border-color: #b75a53; background: var(--host-danger-surface, #251d1e); }
+  .layer-number { width: 18px; color: var(--skin-dim, #68747f); font: 11px 'JetBrains Mono', monospace; text-align: center; }
   .layer-name { flex: 0 1 180px; min-width: 90px; }
-  .layer-length { width: 58px; color: #93a0ab; font-size: 11px; white-space: nowrap; }
+  .layer-length { width: 58px; color: var(--skin-label, #93a0ab); font-size: 11px; white-space: nowrap; }
   .layer-phase { flex: 1; min-width: 70px; }
-  .overdub { white-space: nowrap; border-color: #66573c; color: #d6bd82; }
-  .pass-count { width: 72px; color: #74808b; font-size: 10px; white-space: nowrap; }
+  .overdub { white-space: nowrap; border-color: var(--skin-warn, #66573c); color: var(--skin-warn, #d6bd82); }
+  .pass-count { width: 72px; color: var(--skin-dim, #74808b); font-size: 10px; white-space: nowrap; }
 
   .gesture-body { display: flex; flex-direction: column; gap: 10px; }
-  .gesture-toolbar { border-left: 3px solid #c17846; }
-  .gesture-record { border-color: #a86639; color: #efb685; }
-  .gesture-status { color: #f1a66f; }
+  .gesture-toolbar { border-left: 3px solid var(--skin-warn, #c17846); }
+  .gesture-record { border-color: var(--skin-warn, #a86639); color: var(--skin-warn, #efb685); }
+  .gesture-status { color: var(--skin-warn, #f1a66f); }
   .gesture-help {
     padding: 8px 10px;
-    border: 1px solid #303944;
-    background: #171d23;
-    color: #929da7;
+    border: 1px solid var(--skin-grid, #303944);
+    background: var(--skin-card, #171d23);
+    color: var(--skin-label, #929da7);
     font-size: 11px;
     line-height: 1.45;
   }
-  .gesture-help strong { color: #c8d0d7; }
+  .gesture-help strong { color: var(--skin-text, #c8d0d7); }
   .gesture-warning {
     padding: 7px 9px;
-    border: 1px solid #755b32;
-    color: #d8b573;
-    background: #282116;
+    border: 1px solid var(--skin-warn, #755b32);
+    color: var(--skin-warn, #d8b573);
+    background: var(--skin-raised, #282116);
     font-size: 11px;
   }
-  .gesture-layer.target { border-color: #c17846; background: #292018; }
+  .gesture-layer.target { border-color: var(--skin-warn, #c17846); background: var(--skin-raised, #292018); }
   .gesture-kind {
     min-width: 62px;
-    color: #c19571;
+    color: var(--skin-warn, #c19571);
     font: 9px 'JetBrains Mono', monospace;
     text-transform: uppercase;
   }
-  .gesture-lanes { min-width: 58px; color: #88949e; font-size: 10px; white-space: nowrap; }
-  .gesture-replace { border-color: #4d6172; color: #acc4d7; white-space: nowrap; }
+  .gesture-lanes { min-width: 58px; color: var(--skin-dim, #88949e); font-size: 10px; white-space: nowrap; }
+  .gesture-replace { border-color: var(--skin-primary, #4d6172); color: var(--skin-primary, #acc4d7); white-space: nowrap; }
 
   .performance-recorder { display: flex; flex-direction: column; gap: 10px; }
   .performance-recorder-toolbar { border-left: 3px solid #c55b50; }
   .performance-take-name { width: 180px; }
   .performance-recorder-help {
-    padding: 8px 10px; border: 1px solid #303944; background: #171d23;
-    color: #929da7; font-size: 11px; line-height: 1.45;
+    padding: 8px 10px; border: 1px solid var(--skin-grid, #303944); background: var(--skin-card, #171d23);
+    color: var(--skin-label, #929da7); font-size: 11px; line-height: 1.45;
   }
   .performance-take-list { display: flex; flex-direction: column; gap: 6px; }
   .performance-take {
     display: flex; align-items: center; gap: 9px; min-height: 40px;
-    padding: 5px 8px; border: 1px solid #2e3740; background: #191f25; font-size: 11px;
+    padding: 5px 8px; border: 1px solid var(--skin-grid, #2e3740); background: var(--skin-card, #191f25); font-size: 11px;
   }
-  .performance-take.replaying { border-left: 3px solid #d7863b; padding-left: 6px; }
+  .performance-take.replaying { border-left: 3px solid var(--skin-bar, #d7863b); padding-left: 6px; }
   .performance-take > strong { min-width: 130px; color: var(--host-text); }
-  .take-duration { color: #c1cad2; font: 10px 'JetBrains Mono', monospace; }
-  .take-detail { color: #7f8b96; }
-  .take-truncated { color: #deb66d; text-transform: uppercase; font-size: 9px; }
-  .replay-button { border-color: #4e6f58; color: #a9d3b1; white-space: nowrap; }
+  .take-duration { color: var(--skin-text, #c1cad2); font: 10px 'JetBrains Mono', monospace; }
+  .take-detail { color: var(--skin-dim, #7f8b96); }
+  .take-truncated { color: var(--skin-warn, #deb66d); text-transform: uppercase; font-size: 9px; }
+  .replay-button { border-color: var(--skin-on, #4e6f58); color: var(--skin-on, #a9d3b1); white-space: nowrap; }
   .performance-replay-status {
     display: grid; grid-template-columns: auto minmax(100px, auto) minmax(100px, 1fr) auto;
     align-items: center; gap: 9px; min-height: 34px; padding: 6px 8px;
-    border: 1px solid #8b5d35; background: #282018; color: #c2b6aa; font-size: 11px;
+    border: 1px solid var(--skin-warn, #8b5d35); background: var(--skin-raised, #282018); color: var(--skin-label, #c2b6aa); font-size: 11px;
   }
-  .performance-replay-status.degraded { border-color: #89534f; }
-  .performance-replay-status strong { color: #efa96c; }
-  .performance-replay-track { display: block; height: 5px; overflow: hidden; background: #11161b; }
-  .performance-replay-track > span { display: block; height: 100%; background: #d7863b; }
-  .replay-warning { color: #e4a19b; font-size: 10px; }
+  .performance-replay-status.degraded { border-color: var(--host-danger-line, #89534f); }
+  .performance-replay-status strong { color: var(--skin-warn, #efa96c); }
+  .performance-replay-track { display: block; height: 5px; overflow: hidden; background: var(--skin-bg, #11161b); }
+  .performance-replay-track > span { display: block; height: 100%; background: var(--skin-bar, #d7863b); }
+  .replay-warning { color: var(--host-danger, #e4a19b); font-size: 10px; }
 
   .modulation-body { display: flex; flex-direction: column; gap: 10px; }
   .modulation-head {
@@ -2387,19 +2453,19 @@
     gap: 8px;
     min-height: 42px;
     padding: 10px;
-    border: 1px solid #3f382f;
-    border-left: 3px solid #d7863b;
-    background: #1c1d1e;
+    border: 1px solid var(--skin-grid, #3f382f);
+    border-left: 3px solid var(--skin-bar, #d7863b);
+    background: var(--skin-card, #1c1d1e);
   }
-  .route-count { color: #8d969e; font: 10px 'JetBrains Mono', monospace; white-space: nowrap; }
+  .route-count { color: var(--skin-dim, #8d969e); font: 10px 'JetBrains Mono', monospace; white-space: nowrap; }
   .modulation-add {
     display: flex;
     align-items: flex-end;
     gap: 8px;
     flex-wrap: wrap;
     padding: 9px;
-    border: 1px solid #343b42;
-    background: #171c21;
+    border: 1px solid var(--skin-grid, #343b42);
+    background: var(--skin-card, #171c21);
   }
   .modulation-add select { width: auto; }
   .mod-source select { min-width: 160px; }
@@ -2409,8 +2475,8 @@
   .mod-parameter { flex: 1; min-width: 150px; }
   .mod-parameter select { width: 100%; min-width: 150px; max-width: 260px; }
   .mod-depth input { width: 105px !important; }
-  .mod-add-button { border-color: #9b5e31; color: #f0b47d; white-space: nowrap; }
-  .route-arrow { align-self: center; color: #d7863b; font-size: 16px; padding: 0 2px; }
+  .mod-add-button { border-color: var(--skin-primary, #9b5e31); color: var(--skin-primary, #f0b47d); white-space: nowrap; }
+  .route-arrow { align-self: center; color: var(--skin-bar, #d7863b); font-size: 16px; padding: 0 2px; }
   .modulation-routes { display: flex; flex-direction: column; gap: 4px; }
   .modulation-labels, .modulation-route {
     display: grid;
@@ -2420,30 +2486,30 @@
   }
   .modulation-labels {
     padding: 0 7px;
-    color: #68737d;
+    color: var(--skin-dim, #68737d);
     font: 9px 'JetBrains Mono', monospace;
     text-transform: uppercase;
   }
   .modulation-route {
     min-height: 48px;
     padding: 5px 7px;
-    border: 1px solid #373c40;
-    border-left: 3px solid #d7863b;
-    background: #1a1e21;
+    border: 1px solid var(--skin-grid, #373c40);
+    border-left: 3px solid var(--skin-bar, #d7863b);
+    background: var(--skin-card, #1a1e21);
   }
-  .modulation-route.disabled { opacity: 0.56; border-left-color: #59616a; }
+  .modulation-route.disabled { opacity: 0.56; border-left-color: var(--skin-gridS, #59616a); }
   .modulation-route.unresolved { border-color: #744d42; border-left-color: #bd6d56; }
-  .route-power { padding: 2px 5px; color: #737e87; border-color: #3b434a; }
-  .route-power.on { color: #efad70; border-color: #8f5a35; }
+  .route-power { padding: 2px 5px; color: var(--skin-dim, #737e87); border-color: var(--skin-grid, #3b434a); }
+  .route-power.on { color: var(--skin-primary, #efad70); border-color: var(--skin-primary, #8f5a35); }
   .route-source, .route-destination { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .route-title { overflow: hidden; color: #cdd4da; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .route-detail { overflow: hidden; color: #77838d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .route-title { overflow: hidden; color: var(--skin-text, #cdd4da); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .route-detail { overflow: hidden; color: var(--skin-dim, #77838d); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
   .route-missing { color: #da8d78; font-size: 9px; text-transform: uppercase; }
-  .source-meter { display: block; width: 100%; height: 3px; margin-top: 2px; background: #292f34; overflow: hidden; }
-  .source-meter > span { display: block; height: 100%; background: #d7863b; }
+  .source-meter { display: block; width: 100%; height: 3px; margin-top: 2px; background: var(--skin-grid, #292f34); overflow: hidden; }
+  .source-meter > span { display: block; height: 100%; background: var(--skin-bar, #d7863b); }
   .route-depth { display: flex; align-items: center; gap: 8px; }
   .route-depth input { width: 100%; min-width: 80px; }
-  .route-depth output { width: 40px; color: #e0a36b; font: 10px 'JetBrains Mono', monospace; text-align: right; }
+  .route-depth output { width: 40px; color: var(--skin-bar, #e0a36b); font: 10px 'JetBrains Mono', monospace; text-align: right; }
 
   .lfo-body { display: flex; flex-direction: column; gap: 10px; }
   .lfo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 10px; }
@@ -2460,14 +2526,14 @@
   .tuning-body { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .tuning-card {
     padding: 12px;
-    border: 1px solid #303a44;
-    border-left: 3px solid #587b92;
-    background: #191f25;
+    border: 1px solid var(--skin-grid, #303a44);
+    border-left: 3px solid var(--skin-primary, #587b92);
+    background: var(--skin-card, #191f25);
   }
-  .tuning-overview { border-left-color: #c9793f; }
+  .tuning-overview { border-left-color: var(--skin-bar, #c9793f); }
   .tuning-subtitle, .tuning-compatibility {
     margin-top: 3px;
-    color: #8996a1;
+    color: var(--skin-dim, #8996a1);
     font-size: 11px;
     line-height: 1.35;
   }
@@ -2477,24 +2543,24 @@
     gap: 10px;
     margin-top: 12px;
     padding: 8px;
-    border: 1px solid #2c353e;
-    background: #151a1f;
+    border: 1px solid var(--skin-grid, #2c353e);
+    background: var(--skin-bg, #151a1f);
   }
   .scala-picker {
     display: inline-flex;
     align-items: center;
     min-height: 26px;
     padding: 0 9px;
-    border: 1px solid #83522f;
+    border: 1px solid var(--skin-primary, #83522f);
     border-radius: 2px;
-    color: #edb185;
-    background: #282019;
+    color: var(--skin-primary, #edb185);
+    background: var(--skin-raised, #282019);
     font-size: 11px;
     cursor: pointer;
   }
-  .scala-picker:hover { border-color: #c9793f; }
+  .scala-picker:hover { border-color: var(--skin-bar, #c9793f); }
   .scala-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .tuning-file-message { color: #aab4bd; font-size: 11px; }
+  .tuning-file-message { color: var(--skin-label, #aab4bd); font-size: 11px; }
   .tuning-summary {
     display: grid;
     grid-template-columns: minmax(210px, 1.4fr) minmax(130px, 1fr) minmax(180px, 1fr);
@@ -2508,11 +2574,11 @@
     gap: 5px;
     min-width: 0;
     padding: 6px 8px;
-    border: 1px solid #303943;
-    background: #171c21;
+    border: 1px solid var(--skin-grid, #303943);
+    background: var(--skin-card, #171c21);
   }
-  .tuning-stat span { color: #7f8b96; font-size: 10px; text-transform: uppercase; }
-  .tuning-stat strong { overflow: hidden; color: #c7d0d7; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .tuning-stat span { color: var(--skin-dim, #7f8b96); font-size: 10px; text-transform: uppercase; }
+  .tuning-stat strong { overflow: hidden; color: var(--skin-text, #c7d0d7); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .tuning-settings { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
   .tuning-settings .mini-field { min-width: 122px; }
   .tuning-settings .mini-field input { width: 78px; }
@@ -2524,20 +2590,20 @@
     gap: 10px;
     min-height: 42px;
     padding: 6px 8px;
-    border: 1px solid #2e3740;
-    background: #171d22;
+    border: 1px solid var(--skin-grid, #2e3740);
+    background: var(--skin-card, #171d22);
   }
-  .tuning-part.subscribed { border-left: 3px solid #c9793f; padding-left: 6px; }
+  .tuning-part.subscribed { border-left: 3px solid var(--skin-bar, #c9793f); padding-left: 6px; }
   .tuning-part-kind {
     min-width: 32px;
-    color: #75828e;
+    color: var(--skin-dim, #75828e);
     font: 9px 'JetBrains Mono', monospace;
     text-align: center;
   }
   .tuning-part-name { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 100px; }
-  .tuning-part-name strong { color: #cbd3da; font-size: 12px; }
-  .tuning-part-name span { color: #7f8b96; font-size: 10px; }
-  .tuning-part-name span.error { color: #d99086; }
+  .tuning-part-name strong { color: var(--skin-text, #cbd3da); font-size: 12px; }
+  .tuning-part-name span { color: var(--skin-dim, #7f8b96); font-size: 10px; }
+  .tuning-part-name span.error { color: var(--host-danger, #d99086); }
 
   @media (max-width: 760px) {
     .lfo-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2558,22 +2624,22 @@
                         border: 1px solid var(--host-line-soft, #2b333d); background: var(--host-bg-deep, #12171b); }
   .lg-clip { align-items: flex-start; }
   .lg-clip.picked, .lg-scene.picked { border-color: var(--host-accent, #80d8bc); }
-  .lg-clip.active { box-shadow: inset 0 -2px 0 #58d68d; }
-  .lg-scene.now { box-shadow: inset 0 0 0 1px #ffb347; }
-  .lg-scene.queued { box-shadow: inset 0 0 0 1px #79b9ee; }
+  .lg-clip.active { box-shadow: inset 0 -2px 0 var(--skin-on, #58d68d); }
+  .lg-scene.now { box-shadow: inset 0 0 0 1px var(--skin-warn, #ffb347); }
+  .lg-scene.queued { box-shadow: inset 0 0 0 1px var(--skin-primary, #79b9ee); }
   :global(.host-workspace.host-workspace) .perf-panel button.lg-play { flex: none; width: 24px; height: 24px; min-height: 0; padding: 0;
-               border-radius: 50%; border: 1.5px solid #58d68d; color: #58d68d; background: transparent; font-size: 9px; }
+               border-radius: 50%; border: 1.5px solid var(--skin-on, #58d68d); color: var(--skin-on, #58d68d); background: transparent; font-size: 9px; }
   :global(.host-workspace.host-workspace) .perf-panel button.lg-name { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0;
                background: transparent; text-align: left; justify-content: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
   .lg-name b { font-size: 12px; color: var(--host-text, #d6dbe0); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lg-name small { font-size: 10px; color: var(--host-text-dim, #6c7783); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lg-swatch { flex: none; width: 7px; height: 24px; border-radius: 2px; }
   :global(.host-workspace.host-workspace) .perf-panel button.lg-cell { min-height: 36px; padding: 0 8px; border-radius: 5px;
-               border: 1px dashed #2a343e; background: transparent; color: #0d1115; font-size: 11px; font-weight: 600;
+               border: 1px dashed var(--skin-grid, #2a343e); background: transparent; color: #0d1115; font-size: 11px; font-weight: 600;
                justify-content: flex-start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  :global(.host-workspace.host-workspace) .perf-panel button.lg-cell:hover { border-color: #4a5866; }
+  :global(.host-workspace.host-workspace) .perf-panel button.lg-cell:hover { border-color: var(--skin-gridS, #4a5866); }
   :global(.host-workspace.host-workspace) .perf-panel button.lg-cell.on { border: 1px solid transparent; background: var(--cell); }
-  :global(.host-workspace.host-workspace) .perf-panel button.lg-cell.playing { outline: 2px solid #58d68d; outline-offset: -2px; }
+  :global(.host-workspace.host-workspace) .perf-panel button.lg-cell.playing { outline: 2px solid var(--skin-on, #58d68d); outline-offset: -2px; }
   .lg-meta { align-self: center; font: 10.5px var(--host-font-mono, monospace); color: var(--host-text-soft, #9aa5b1); padding: 0 4px; }
   .lg-meta.unused { color: var(--host-text-dim, #6c7783); }
   .lg-used { text-align: left; }
@@ -2581,25 +2647,25 @@
   .clip-scene-body .clip-column, .clip-scene-body .scene-column { width: 100%; flex: none; }
   .clip-scene-body .clip-row, .clip-scene-body .scene-row { flex-wrap: wrap; }
   .perf-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .empty-hint { color: #7d8894; padding: 8px 2px; font-size: 12px; }
+  .empty-hint { color: var(--skin-dim, #7d8894); padding: 8px 2px; font-size: 12px; }
   .empty-hint strong { color: var(--host-text, #d6dbe0); font-weight: 600; }
   .empty-hint.first-step { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
   .pattern-list { flex: 0 0 250px; display: flex; flex-direction: column; gap: 6px; }
   .pattern-row { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; }
-  .pattern-row.on .pattern-name { color: #edf5fa; border-color: #5b9bd5; background: #24384c; }
+  .pattern-row.on .pattern-name { color: var(--skin-text, #edf5fa); border-color: var(--skin-primary, #5b9bd5); background: var(--skin-raised, #24384c); }
   .pattern-name { flex: 1; text-align: left; }
-  .pattern-detail { color: #98a4ae; font-size: 12px; }
-  .in-setlist { font: 600 11px 'JetBrains Mono', monospace; color: #8fd19e; border: 1px solid #2f5a3a; border-radius: 10px; padding: 1px 7px; white-space: nowrap; }
+  .pattern-detail { color: var(--skin-label, #98a4ae); font-size: 12px; }
+  .in-setlist { font: 600 11px 'JetBrains Mono', monospace; color: var(--skin-on, #8fd19e); border: 1px solid var(--skin-on, #2f5a3a); border-radius: 10px; padding: 1px 7px; white-space: nowrap; }
   .variation-badge {
     display: inline-flex; align-items: center; justify-content: center;
     width: 20px; height: 20px; flex: 0 0 20px;
-    border: 1px solid #d7863b; color: #f2aa61; background: #2b2119;
+    border: 1px solid var(--skin-bar, #d7863b); color: var(--skin-warn, #f2aa61); background: var(--skin-raised, #2b2119);
     font: 700 11px 'JetBrains Mono', monospace;
   }
   .variation-badge.editor-badge { width: 24px; height: 24px; flex-basis: 24px; }
   .variation-amount { flex-direction: row; align-items: center; }
-  .variation-create { border-color: #8c592e; }
+  .variation-create { border-color: var(--skin-warn, #8c592e); }
 
   .pattern-editor { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .groove-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
@@ -2618,48 +2684,48 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    border: 1px solid #2c343d;
+    border: 1px solid var(--skin-grid, #2c343d);
     border-radius: 4px;
     padding: 6px;
-    background: #1c2126;
+    background: var(--skin-raised, #1c2126);
   }
-  .lane.on { border-color: #5b9bd5; }
-  .lane.unresolved { border-color: #7a4a4a; }
+  .lane.on { border-color: var(--skin-primary, #5b9bd5); }
+  .lane.unresolved { border-color: var(--host-danger-line, #7a4a4a); }
   .lane-head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   .lane-name { flex: 0 0 auto; }
-  .lane-target { flex: 1; color: #98a4ae; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lane.unresolved .lane-target { color: #d6a3a3; }
+  .lane-target { flex: 1; color: var(--skin-label, #98a4ae); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lane.unresolved .lane-target { color: var(--host-danger, #d6a3a3); }
 
   .roll-wrap { display: flex; gap: 3px; align-items: stretch; }
   .roll-ruler { display: flex; flex-direction: column; width: 26px; flex: 0 0 auto; }
-  .ruler-cell { flex: 1; font-size: 7px; color: #66707b; line-height: 1;
+  .ruler-cell { flex: 1; font-size: 7px; color: var(--skin-foot, #66707b); line-height: 1;
                 display: flex; align-items: center; }
-  .ruler-cell.black { background: #12171d; }
-  .piano-roll { flex: 1; display: flex; gap: 1px; height: 150px; background: #10161c;
-                border: 1px solid #232c36; border-radius: 4px; padding: 2px;
+  .ruler-cell.black { background: var(--skin-bg, #12171d); }
+  .piano-roll { flex: 1; display: flex; gap: 1px; height: 150px; background: var(--skin-bg, #10161c);
+                border: 1px solid var(--skin-grid, #232c36); border-radius: 4px; padding: 2px;
                 cursor: crosshair; touch-action: none; }
   .roll-col { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 4px; }
-  .roll-col.beat { border-left: 1px solid #232c36; }
-  .roll-col.playing { background: #24384c; border-radius: 1px; }
-  .roll-col.locked { box-shadow: inset 0 2px #d7863b; }
-  .roll-col.selected { outline: 2px solid #67abe3; outline-offset: -2px; }
-  .roll-cell { flex: 1; background: #161e27; border-radius: 1px; }
-  .roll-cell.black { background: #131a22; }
-  .roll-cell.on { background: #3d81c4; }
-  .roll-cell.on.tie { background: #7fb4e0; }
-  .roll-col.playing .roll-cell.on { background: #9cd0f7; }
+  .roll-col.beat { border-left: 1px solid var(--skin-grid, #232c36); }
+  .roll-col.playing { background: var(--skin-raised, #24384c); border-radius: 1px; }
+  .roll-col.locked { box-shadow: inset 0 2px var(--skin-bar, #d7863b); }
+  .roll-col.selected { outline: 2px solid var(--skin-primary, #67abe3); outline-offset: -2px; }
+  .roll-cell { flex: 1; background: var(--skin-card, #161e27); border-radius: 1px; }
+  .roll-cell.black { background: var(--skin-bg, #131a22); }
+  .roll-cell.on { background: var(--skin-primary, #3d81c4); }
+  .roll-cell.on.tie { background: var(--skin-bar, #7fb4e0); }
+  .roll-col.playing .roll-cell.on { background: var(--skin-on, #9cd0f7); }
   .roll-side { display: flex; flex-direction: column; gap: 2px; justify-content: center; }
-  .bar-lane { display: flex; gap: 1px; height: 34px; margin-top: 3px; background: #10161c;
-              border: 1px solid #232c36; border-radius: 4px; padding: 2px;
+  .bar-lane { display: flex; gap: 1px; height: 34px; margin-top: 3px; background: var(--skin-bg, #10161c);
+              border: 1px solid var(--skin-grid, #232c36); border-radius: 4px; padding: 2px;
               cursor: crosshair; touch-action: none; }
   .bar-lane.tall { height: 72px; }
-  .bar-col { flex: 1; display: flex; align-items: flex-end; background: #161e27;
+  .bar-col { flex: 1; display: flex; align-items: flex-end; background: var(--skin-card, #161e27);
              border-radius: 1px; min-width: 4px; }
   .bar-col.idle { opacity: 0.35; }
-  .bar-col.playing { background: #24384c; }
-  .bar-col.locked { box-shadow: inset 0 2px #d7863b; }
-  .bar-fill { width: 100%; background: #4aa88c; border-radius: 1px 1px 0 0; }
-  .bar-fill.value { background: #b4854a; }
+  .bar-col.playing { background: var(--skin-raised, #24384c); }
+  .bar-col.locked { box-shadow: inset 0 2px var(--skin-bar, #d7863b); }
+  .bar-fill { width: 100%; background: var(--skin-bar, #4aa88c); border-radius: 1px 1px 0 0; }
+  .bar-fill.value { background: var(--skin-loud, #b4854a); }
   .step-grid {
     display: grid;
     grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
@@ -2668,30 +2734,31 @@
   .step {
     height: 28px;
     padding: 0;
-    background: #14171a;
-    border: 1px solid #2c343d;
+    background: var(--skin-card, #14171a);
+    border: 1px solid var(--skin-grid, #2c343d);
     border-radius: 3px;
-    color: #a0abb4;
+    color: var(--skin-label, #a0abb4);
     font-size: 11px;
     cursor: pointer;
   }
-  .step.beat { border-color: #3b4652; }
-  .step.active { background: #2f6ea8; border-color: #5b9bd5; color: #eef4fa; }
-  .step.tie { background: #24485f; }
-  .step.locked { box-shadow: inset 0 -3px #d7863b; }
-  .step.selected { outline: 2px solid #e4bd53; outline-offset: -2px; }
+  .step.beat { border-color: var(--skin-gridS, #3b4652); }
+  .step.active { background: var(--skin-primary, #2f6ea8); border-color: var(--skin-primary, #5b9bd5); color: var(--skin-primary-ink, #eef4fa); }
+  .step.tie { background: var(--skin-loud, #24485f); }
+  .step.active.tie { color: var(--skin-loud-ink, #eef4fa); }
+  .step.locked { box-shadow: inset 0 -3px var(--skin-bar, #d7863b); }
+  .step.selected { outline: 2px solid var(--skin-warn, #e4bd53); outline-offset: -2px; }
   .step-mark { pointer-events: none; }
 
-  .step-hint { align-self: center; color: #7f8b96; font-size: 11px; }
+  .step-hint { align-self: center; color: var(--skin-dim, #7f8b96); font-size: 11px; }
   .lane-options, .step-options {
     display: flex;
     align-items: flex-end;
     gap: 10px;
     flex-wrap: wrap;
-    border-top: 1px solid #2c343d;
+    border-top: 1px solid var(--skin-grid, #2c343d);
     padding-top: 6px;
   }
-  .mini-field { display: flex; flex-direction: column; gap: 4px; color: #aab4bd; font-size: 12px; }
+  .mini-field { display: flex; flex-direction: column; gap: 4px; color: var(--skin-label, #aab4bd); font-size: 12px; }
   .seed-field .seed-row { display: flex; align-items: center; gap: 4px; }
   .seed-field input { width: 96px; font-variant-numeric: tabular-nums; }
   /* Dimmed, not disabled: the seed is still real and still saved, it simply has nothing to
@@ -2707,13 +2774,13 @@
     gap: 6px;
     margin-top: 2px;
     padding: 8px;
-    border: 1px solid #4b3a2d;
-    border-left: 3px solid #d7863b;
-    background: #191714;
+    border: 1px solid var(--skin-grid, #4b3a2d);
+    border-left: 3px solid var(--skin-bar, #d7863b);
+    background: var(--skin-card, #191714);
   }
   .lock-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-  .lock-head strong { color: #e7b17a; font-size: 12px; }
-  .lock-head span { flex: 1; color: #8e857c; font-size: 10px; }
+  .lock-head strong { color: var(--skin-warn, #e7b17a); font-size: 12px; }
+  .lock-head span { flex: 1; color: var(--skin-dim, #8e857c); font-size: 10px; }
   .lock-list { display: flex; flex-direction: column; gap: 3px; }
   .lock-row {
     display: grid;
@@ -2722,13 +2789,13 @@
     gap: 7px;
     min-height: 28px;
     padding: 2px 4px;
-    border: 1px solid #38332e;
-    background: #1f1c19;
+    border: 1px solid var(--skin-grid, #38332e);
+    background: var(--skin-raised, #1f1c19);
   }
-  .lock-name { overflow: hidden; color: #c8c0b7; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .lock-name { overflow: hidden; color: var(--skin-label, #c8c0b7); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .lock-row input[type='range'] { width: 100%; }
   .lock-row output, .lock-readout {
-    color: #dfad78;
+    color: var(--skin-warn, #dfad78);
     font: 10px 'JetBrains Mono', monospace;
     text-align: right;
   }
@@ -2738,59 +2805,59 @@
   .lock-parameter select { width: 100%; max-width: 280px; }
   .lock-value input[type='range'] { width: 110px; }
   .lock-readout { width: 34px; padding-bottom: 6px; }
-  .lock-button { border-color: #89562e; color: #efb476; white-space: nowrap; }
-  .lock-button:disabled { color: #6e655c; border-color: #39332e; }
+  .lock-button { border-color: var(--skin-warn, #89562e); color: var(--skin-warn, #efb476); white-space: nowrap; }
+  .lock-button:disabled { color: var(--skin-foot, #6e655c); border-color: var(--skin-grid, #39332e); }
 
   .clip-column, .scene-column { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .freeze-cycles { display: inline-flex; align-items: center; gap: 4px; color: #98a4ae; font-size: 11px; }
-  .freeze-button { white-space: nowrap; border-color: #456579; color: #a9ccdf; }
+  .freeze-cycles { display: inline-flex; align-items: center; gap: 4px; color: var(--skin-label, #98a4ae); font-size: 11px; }
+  .freeze-button { white-space: nowrap; border-color: var(--skin-primary, #456579); color: var(--skin-primary, #a9ccdf); }
   /* --- the gesture library --------------------------------------------------------------- */
-  .gesture-library { margin-top: 14px; border-top: 1px solid #262c33; padding-top: 10px; }
+  .gesture-library { margin-top: 14px; border-top: 1px solid var(--skin-grid, #262c33); padding-top: 10px; }
   .gesture-shapes { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
   .gesture-shape {
     display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 12px;
     padding: 2px 4px; border-radius: 4px;
   }
-  .gesture-shape:hover { background: #1c2126; }
-  .shape-thumb { width: 84px; height: 20px; flex: none; background: #12161a; border-radius: 2px; }
-  .shape-thumb path { fill: none; stroke: #7fb4e0; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
-  .shape-name { color: #d6dbe0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gesture-shape:hover { background: var(--skin-raised, #1c2126); }
+  .shape-thumb { width: 84px; height: 20px; flex: none; background: var(--skin-bg, #12161a); border-radius: 2px; }
+  .shape-thumb path { fill: none; stroke: var(--skin-bar, #7fb4e0); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+  .shape-name { color: var(--skin-text, #d6dbe0); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gesture-shape .badge {
     font-size: 8.5px; letter-spacing: 0.06em; padding: 2px 4px; border-radius: 2px;
-    border: 1px solid #3b4652; color: #7d8894;
+    border: 1px solid var(--skin-gridS, #3b4652); color: var(--skin-dim, #7d8894);
   }
   .gesture-shape .ghost { margin-left: auto; }
   .gesture-shape .ghost + .ghost { margin-left: 0; }
 
   .clip-row, .scene-row { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; }
   .clip-launch { padding: 2px 8px; }
-  .clip-row.active .clip-launch { color: #9fd6a3; border-color: #4a7a52; }
-  .clip-row.pending .clip-launch { color: #e0cf9a; border-color: #7a6a3a; }
+  .clip-row.active .clip-launch { color: var(--skin-on, #9fd6a3); border-color: var(--skin-on, #4a7a52); }
+  .clip-row.pending .clip-launch { color: var(--skin-warn, #e0cf9a); border-color: var(--skin-warn, #7a6a3a); }
   .follow-slot { flex: none; display: inline-flex; }
   .follow-slot.loops { width: 116px; }
   .follow-slot.target { width: 124px; }
   .follow-slot.hold { width: 84px; }
   .follow-target { width: 100%; }
   .fill-open { white-space: nowrap; }
-  .fill-hold { white-space: nowrap; border-color: #8c592e; }
-  .fill-hold.on { color: #18120d; border-color: #f0a45a; background: #f0a45a; }
+  .fill-hold { white-space: nowrap; border-color: var(--skin-warn, #8c592e); }
+  .fill-hold.on { color: var(--skin-on-ink, #18120d); border-color: var(--skin-on, #f0a45a); background: var(--skin-on, #f0a45a); }
   .fill-panel { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 0 0 6px 38px; padding: 8px 10px;
-                border: 1px solid #3a3129; border-left: 3px solid #8c592e; background: #1a1714; }
+                border: 1px solid var(--skin-grid, #3a3129); border-left: 3px solid var(--skin-warn, #8c592e); background: var(--skin-card, #1a1714); }
   .fill-pattern { max-width: 180px; }
   .clip-name { flex: 0 0 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .scene-name-input { box-sizing: border-box; min-width: 0; }
-  .clip-phase { flex: 1; height: 4px; background: #14171a; border-radius: 2px; overflow: hidden; min-width: 30px; }
-  .clip-phase-fill { display: block; height: 100%; background: #5b9bd5; }
-  .scene-detail { flex: 1; color: #98a4ae; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .scene-morph { display: inline-flex; align-items: center; gap: 4px; color: #98a4ae; font-size: 10px; }
+  .clip-phase { flex: 1; height: 4px; background: var(--skin-card, #14171a); border-radius: 2px; overflow: hidden; min-width: 30px; }
+  .clip-phase-fill { display: block; height: 100%; background: var(--skin-primary, #5b9bd5); }
+  .scene-detail { flex: 1; color: var(--skin-label, #98a4ae); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scene-morph { display: inline-flex; align-items: center; gap: 4px; color: var(--skin-label, #98a4ae); font-size: 10px; }
   .snapshot-morph-status {
     display: grid; grid-template-columns: auto auto minmax(70px, 1fr); align-items: center; gap: 8px;
-    min-height: 28px; padding: 4px 7px; border: 1px solid #80542f;
-    color: #c8b7a7; background: #271f19; font-size: 10px;
+    min-height: 28px; padding: 4px 7px; border: 1px solid var(--skin-warn, #80542f);
+    color: var(--skin-label, #c8b7a7); background: var(--skin-raised, #271f19); font-size: 10px;
   }
-  .snapshot-morph-status strong { color: #efad70; }
-  .snapshot-morph-track { height: 4px; overflow: hidden; background: #14171a; }
-  .snapshot-morph-track > span { display: block; height: 100%; background: #d7863b; }
+  .snapshot-morph-status strong { color: var(--skin-primary, #efad70); }
+  .snapshot-morph-track { height: 4px; overflow: hidden; background: var(--skin-card, #14171a); }
+  .snapshot-morph-track > span { display: block; height: 100%; background: var(--skin-bar, #d7863b); }
 
 
 </style>

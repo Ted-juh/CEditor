@@ -21,9 +21,13 @@
 #include "Performance/MidiInsertRack.h"
 #include <map>
 #include <set>
+#include <thread>
 #include "Performance/ArpEngine.h"
 #include "Performance/MidiFxChain.h"
 #include "Performance/Microtuning.h"
+#include "Performance/MidiBacking.h"
+#include "InstrumentHost/PartMidiFilterCore.h"
+#include "InstrumentHost/RecentPlay.h"
 #include "Performance/MicrotuningMidi.h"
 #include <iostream>
 #include <vector>
@@ -185,6 +189,21 @@ void testTransport()
     transport.start();
     block = transport.advance (blockSize, sampleRate);
     check (std::abs (block.startPpq) < 1.0e-9, "start goes back to the top");
+    Transport buttons;
+    buttons.start();
+    buttons.stop();
+    check (! buttons.isPlayingOrPending() && ! buttons.advance (256, sampleRate).playing,
+           "Play followed by Stop before one callback stays stopped");
+    buttons.setPosition (9);
+    buttons.continuePlayback();
+    buttons.start();
+    check (buttons.advance (256, sampleRate).startPpq == 0,
+           "Start supersedes a pending Continue and rewinds");
+    buttons.consumeJumped(); // discard the earlier explicit seek
+    buttons.start();
+    buttons.advance (256, sampleRate);
+    check (buttons.consumeJumped(), "restarting while rolling releases the scheduler's held notes");
+
 }
 
 void testRetrospectiveMidiJournal()
@@ -247,6 +266,27 @@ void testRetrospectiveMidiJournal()
         engine.processBlock (blockSize, empty);
     check (engine.recentMidi (0.005).events.empty() && ! engine.hasRecentMidiNotes (0.005),
            "requesting a short tail excludes events that have aged out of that window");
+    MidiCaptureJournal journal;
+    journal.prepare (1000);
+    journal.appendBlock (played, 0);
+    check (journal.retainedEventCount() == 0 && !journal.hasRecentNoteOn (1),
+           "an empty callback cannot add phantom notes to retrospective capture");
+    juce::MidiBuffer hit;
+    hit.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 90), 0);
+    journal.appendBlock (hit, 1000);
+    MidiCaptureJournal simultaneous;
+    simultaneous.prepare (1000);
+    for (int i = 0; i < MidiCaptureJournal::maxEvents; ++i)
+        hit.addEvent (juce::MidiMessage::controllerEvent (1, 7, 64), 0);
+    simultaneous.appendBlock (hit, 1);
+    check (simultaneous.snapshot (1).eventCapacityReached,
+           "losing a message at the first sample of the window marks the capture incomplete");
+    hit.clear();
+    hit.addEvent (juce::MidiMessage::controllerEvent (1, 7, 64), 0);
+    for (int i = 0; i < MidiCaptureJournal::maxEvents; ++i) journal.appendBlock (hit, 1);
+    check (!journal.snapshot (33).eventCapacityReached,
+           "a wrapped ring with only an older event evicted preserves a complete recent window");
+
 }
 
 void testExternalClock()
@@ -304,6 +344,97 @@ void testExternalClock()
     transport.consumeExternalClock (stop, sampleRate);
     check (! transport.hasLostExternalClock(),
            "leaving external mode clears the diagnostic");
+    Transport edges;
+    edges.setExternalClockEnabled (true);
+    edges.consumeExternalClock (clock, sampleRate);
+    edges.consumeExternalClock (stop, sampleRate);
+    const auto stopped = edges.advance (256, sampleRate);
+    check (! stopped.playing && ! stopped.justStarted && stopped.justStopped,
+           "MIDI Start and Stop in one buffer leave a single stopped edge");
+    edges.consumeExternalClock (clock, sampleRate);
+    edges.advance (256, sampleRate);
+    edges.consumeExternalClock (clock, sampleRate);
+    edges.advance (256, sampleRate);
+    check (edges.consumeJumped(), "MIDI Start while rolling marks the rewind for held-note cleanup");
+
+    Transport clockOnly;
+    clockOnly.setExternalClockEnabled (true);
+    for (int bpm : { 20, 200, 300 })
+    {
+        clockOnly.setTempo (120);
+        const int interval = 120000 / bpm; // 48 kHz, 24 pulses per quarter
+        for (int i = 0; i < 40; ++i)
+        {
+            juce::MidiBuffer pair;
+            pair.addEvent (juce::MidiMessage::midiClock(), 100);
+            pair.addEvent (juce::MidiMessage::midiClock(), 100 + interval);
+            clockOnly.consumeExternalClock (pair, sampleRate);
+            clockOnly.advance (2 * interval, sampleRate);
+        }
+        check (std::abs (clockOnly.getTempo() - bpm) < 0.01,
+               "two timestamped pulses per callback converge to " + std::to_string (bpm) + " BPM");
+    }
+
+    Transport slave;
+    slave.setExternalClockEnabled (true);
+    juce::MidiBuffer locate;
+    locate.addEvent (juce::MidiMessage::songPositionPointer (37), 0);
+    locate.addEvent (juce::MidiMessage::midiContinue(), 100);
+    slave.consumeExternalClock (locate, sampleRate);
+    const auto located = slave.advance (24100, sampleRate);
+    check (located.playing && located.startPpq == 9.25 && slave.consumeJumped(),
+           "Song Position and Continue resume at the requested sixteenth note");
+    check (slave.advance (1, sampleRate).justStopped && slave.hasLostExternalClock(),
+           "Continue with no first pulse times out from its sample offset");
+
+    slave.setHostSyncEnabled (true);
+    slave.applyHostPosition (110, 4, 4, 12.5, true);
+    slave.setPosition (2);
+    slave.consumeExternalClock (clock, sampleRate);
+    slave.consumeExternalClock (locate, sampleRate);
+    slave.consumeExternalClock (stop, sampleRate);
+    const auto hosted = slave.advance (48000, sampleRate);
+    check (hosted.playing && hosted.startPpq == 12.5 && ! hosted.justStopped && ! slave.hasLostExternalClock(),
+           "a reporting DAW retains its playhead despite local seek, incoming MIDI and clock timeout");
+
+    // Drive an actual arp from a MIDI master. Smaller buffers contain no pulse on
+    // most callbacks, larger ones contain several. Both must play the same grid.
+    const auto clockedAttacks = [] (int bufferSize)
+    {
+        Transport master;
+        master.setExternalClockEnabled (true);
+        ArpEngine arp;
+        ArpSettings cfg;
+        cfg.enabled = true;
+        cfg.stepsPerBeat = 4;
+        arp.setSettings (cfg);
+        juce::MidiBuffer source;
+        source.addEvent (juce::MidiMessage::midiStart(), 113);
+        source.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 113);
+        for (int i = 113; i < 30000; i += 1000)
+            source.addEvent (juce::MidiMessage::midiClock(), i);
+        std::vector<int> attacks;
+        for (int at = 0; at < 30000; at += bufferSize)
+        {
+            const int length = juce::jmin (bufferSize, 30000 - at);
+            juce::MidiBuffer input, output;
+            input.addEvents (source, at, length, -at);
+            master.consumeExternalClock (input, sampleRate);
+            arp.process (input, output, master.advance (length, sampleRate), length);
+            for (auto e : output) if (e.getMessage().isNoteOn()) attacks.push_back (at + e.samplePosition);
+        }
+        return attacks;
+    };
+    const auto followsPulses = [] (const std::vector<int>& attacks)
+    {
+        if (attacks.size() != 5) return false;
+        for (size_t i = 0; i < attacks.size(); ++i)
+            if (std::abs (attacks[i] - (113 + (int) i * 6000)) > 1) return false;
+        return true;
+    };
+    check (followsPulses (clockedAttacks (250)) && followsPulses (clockedAttacks (4096)),
+           "external MIDI drives the same five timed arp notes with one or multiple callbacks per pulse");
+
 }
 
 // Stage 7 (§18.9.3): the DAW is a third clock SOURCE, not a second clock. The transport
@@ -363,6 +494,59 @@ void testHostSync()
     transport.stop();
     block = transport.advance (blockSize, sampleRate);
     check (! block.playing, "after which local control works again");
+}
+
+void testBuildTiming()
+{
+    auto pattern=Pattern::create("Step timing");
+    auto row=makeNoteLane("control","p1",4,4,1);
+    row.type=LaneType::parameter;row.targetId="p1";row.parameterId="#1";
+    row.steps.getReference(1).value=.75f;pattern.lanes.add(row);
+    row.laneId="gate";row.parameterId="@stepGate";row.steps.getReference(1).active=false;
+    pattern.lanes.add(row);
+    Clip clip;clip.clipId="fixture";clip.patternId=pattern.patternId;clip.launchQuantize=Quantize::immediate;
+    auto song=compileSong({pattern},{clip},contextForOnePart());
+    auto points=std::make_shared<TimedParameterBlock>();
+    points->prepare (2);
+    song->parameterTargets.front().timed=points;song->parameterTargets.front().parameter=1;
+    PerformanceEngine engine;engine.prepare(sampleRate,blockSize,1);engine.setSong(std::move(song),1);
+    engine.getTransport().setTempo(120);engine.getTransport().start();engine.launchClip(0);
+    juce::MidiBuffer input;
+    bool timed=false,gated=false;
+    for(int block=0;block<24;++block)
+    {
+        engine.processBlock (blockSize, input);
+        for (const auto& point : points->finish())
+            if (point.value == .75f)
+                timed = block * blockSize + point.offset == 6000;
+        for(int i=0;i<engine.gateFor(0).count;++i)
+            if(!engine.gateFor(0).edges[(size_t)i].open && block*blockSize+engine.gateFor(0).edges[(size_t)i].offset==6000)gated=true;
+    }
+    check(timed,"worker-bound parameter is scheduled at sample 6000 inside the block");
+    check(gated,"built-in gate closes on the same sample as the parameter step");
+    for (int i = 0; i < TimedParameterBlock::detailedPoints; ++i)
+        points->append (0, i, .1f);
+    points->append (0, 900, .7f);
+    points->append (1, 850, .5f);
+    points->append (0, 800, .3f);
+    points->append (0, 900, .9f);
+    const auto dense = points->finish();
+    check (dense.size() == TimedParameterBlock::detailedPoints + 2
+               && dense[dense.size() - 2].parameter == 1
+               && dense[dense.size() - 2].value == .5f
+               && dense.back().offset == 900 && dense.back().value == .9f,
+           "dense automation retains each parameter's final value at its last sample");
+    points->append (0, 7, .4f);
+    const auto next = points->finish();
+    check (next.size() == 1 && next.front().offset == 7 && points->finish().empty(),
+           "the next block starts without previous saturation events");
+    engine.padDuck(0,12,1,4,10,80,12);
+    bool delayed=false;
+    for(int b=0;b<3;++b){engine.processBlock(blockSize,input);for(int i=0;i<engine.duckFor(0).count;++i){
+        const auto hit=engine.duckFor(0).hits[(size_t)i];
+        if(b*blockSize+hit.offset==576 && hit.depth==12 && hit.hold==10 && hit.releaseMs==80)delayed=true;
+    }}
+    check(delayed,"measured external duck delay carries across blocks and keeps the envelope");
 }
 
 void testCompileAndPlay()
@@ -849,6 +1033,100 @@ void testParameterLanesAndGlide()
     check (unresolvedSong->parameterTargets.empty()
              && unresolvedSong->patterns[0].lanes[0].targetIndex == -1,
            "an unresolved automation lane compiles to silence, not to somebody else's parameter");
+    patterns.getReference (0).lanes.getReference (0).glide = true;
+    auto gliding = compileSong (patterns, clips, contextForOnePart());
+    auto points = std::make_shared<TimedParameterBlock>();
+    points->prepare (1);
+    gliding->parameterTargets[0].parameter = 0;
+    gliding->parameterTargets[0].timed = points;
+    PerformanceEngine ramp;
+    ramp.prepare (sampleRate, blockSize, 1);
+    ramp.setSong (std::move (gliding), 1);
+    ramp.getTransport().setTempo (120);
+    ramp.getTransport().start();
+    ramp.launchClip (0);
+    float value = -1;
+    int offset = -1;
+    for (int i = 0; i < 82; ++i)
+    {
+        ramp.processBlock (blockSize, empty);
+        for (const auto& point : points->finish()) { value = point.value; offset = point.offset; }
+    }
+    check (std::abs (value - 0.5f) < .01f, "glide is halfway back to the first value halfway through the wrap");
+    check (offset == blockSize - 1, "end-of-block glide reaches the plug-in at the end of the rendered window");
+
+}
+
+void testLineSteeringAndSlide()
+{
+    auto pattern = Pattern::create ("Line");
+    auto lane = makeNoteLane ("line", "p1", 4, 4, 1, 60);
+    lane.lineFollow = "key";
+    lane.lineLatch = true;
+    pattern.lanes.add (lane);
+    Clip clip;
+    clip.clipId = "line-clip"; clip.patternId = pattern.patternId; clip.launchQuantize = Quantize::immediate;
+    const auto firstPitch = [&] (juce::MidiBuffer input)
+    {
+        PerformanceEngine engine;
+        engine.prepare (sampleRate, blockSize, 1);
+        engine.setSong (compileSong ({pattern}, {clip}, contextForOnePart()), 1);
+        engine.getTransport().start(); engine.launchClip (0);
+        engine.processBlock (blockSize, input);
+        for (auto m : engine.stagingFor (0))
+            if (m.getMessage().isNoteOn()) return m.getMessage().getNoteNumber();
+        return -1;
+    };
+    const auto on = [] (int ch, int note) { return juce::MidiMessage::noteOn (ch, note, (juce::uint8) 90); };
+    juce::MidiBuffer keys;
+    keys.addEvent (on (1, 65), 0);
+    keys.addEvent (on (1, 70), 80);
+    check (firstPitch (keys) == 65, "a later steering key cannot transpose an earlier note in the same block");
+    keys.clear(); keys.addEvent (on (2, 66), 0);
+    keys.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+    check (firstPitch (keys) == 66, "channel one's release leaves channel two's steering key held");
+    keys.clear(); keys.addEvent (on (1, 65), 0); keys.addEvent (on (1, 70), 0);
+    keys.addEvent (juce::MidiMessage::noteOff (1, 70), 0);
+    check (firstPitch (keys) == 65, "a held steering key takes precedence over the last released key with latch enabled");
+    keys.addEvent (juce::MidiMessage::noteOff (1, 65), 0);
+    check (firstPitch (keys) == 70, "with all keys released latch recalls the last key struck");
+
+    auto& line = pattern.lanes.getReference (0);
+    pattern.swing = .6f;
+    line.steps.getReference (0).slide = true;
+    line.steps.getReference (1).microtiming = .15f;
+    auto played = compileSong ({pattern}, {}, contextForOnePart());
+    const auto& notes = played->patterns[0].lanes[0].events;
+    check (notes[0].ppq + notes[0].durationPpq > notes[1].ppq,
+           "a synth slide still overlaps its target when swing and a late nudge move that note");
+    line.lineGlide = "cc";
+    line.lineFollow = "off";
+    line.steps.getReference (1).note = 62;
+    PerformanceEngine ccEngine;
+    ccEngine.prepare (sampleRate, blockSize, 1);
+    ccEngine.setSong (compileSong ({pattern}, {clip}, contextForOnePart()), 1);
+    ccEngine.getTransport().setTempo (120);
+    ccEngine.getTransport().start(); ccEngine.launchClip (0);
+    bool portamento = false, targetPlayedWithGlide = false;
+    juce::MidiBuffer empty;
+    for (int i = 0; i < 36; ++i)
+    {
+        ccEngine.processBlock (blockSize, empty);
+        for (auto e : ccEngine.stagingFor (0))
+        {
+            const auto msg = e.getMessage();
+            if (msg.isControllerOfType (65)) portamento = msg.getControllerValue() >= 64;
+            if (msg.isNoteOn() && msg.getNoteNumber() == 62) targetPlayedWithGlide = portamento;
+        }
+    }
+    check (targetPlayedWithGlide, "portamento remains enabled when the destination note actually sounds");
+    ccEngine.stopClip (0, Quantize::immediate);
+    ccEngine.processBlock (blockSize, empty);
+    bool reset = false;
+    for (auto e : ccEngine.stagingFor (0))
+        reset |= e.getMessage().isControllerOfType (65) && e.getMessage().getControllerValue() == 0;
+    check (reset, "stopping a portamento line releases the controller it enabled on the instrument");
+
 }
 
 void testFollowActions()
@@ -922,6 +1200,83 @@ void testFollowActions()
            "Random chooses another clip reproducibly from the clip identity");
     check (runFollowAction ("stop") == -1,
            "Stop ends the clip after its loop count without launching another");
+    {
+        const auto run = [&] (bool follow)
+        {
+            auto target = Pattern::create ("Answer");
+            target.lanes.add (makeNoteLane ("answer", "p1", 4, 4, 4, 72));
+            Clip first = a, second = b;
+            first.loop = follow;
+            if (!follow) first.followClipId.clear();
+            first.followAction = follow ? "clip" : "none";
+            first.followAfterLoops = 1;
+            second.patternId = target.patternId;
+            PerformanceEngine sampler;
+            sampler.prepare (sampleRate, 60001, 1);
+            sampler.setSong (compileSong ({pattern, target}, {first, second}, contextForOnePart()), 1);
+            sampler.getTransport().start();
+            sampler.launchClip (0);
+            juce::MidiBuffer keys;
+            sampler.processBlock (60001, keys);
+            std::vector<std::pair<int,int>> notes;
+            for (auto e : sampler.stagingFor (0)) if (auto m = e.getMessage(); m.isNoteOn())
+                notes.emplace_back (e.samplePosition, m.getNoteNumber());
+            return notes;
+        };
+        using Notes = std::vector<std::pair<int,int>>;
+        check (run (false) == Notes {{0, 60}},
+               "a one-shot stops after one loop when a single callback spans several loops");
+        check (run (true) == Notes {{0, 60}, {24000, 72}},
+               "a follow target plays at the musical boundary in the same offline callback");
+    }
+
+    {
+        auto fast = Pattern::create ("Grid");
+        fast.lanes.add (makeNoteLane ("sixteenths", "p1", 4, 4, 1));
+        Clip launch;
+        launch.clipId = "relaunch"; launch.patternId = fast.patternId;
+        launch.launchQuantize = Quantize::immediate;
+        PerformanceEngine sampler;
+        sampler.prepare (sampleRate, 26000, 1);
+        sampler.setSong (compileSong ({fast}, {launch}, contextForOnePart()), 1);
+        sampler.getTransport().start();
+        sampler.launchClip (0);
+        juce::MidiBuffer keys;
+        sampler.processBlock (1000, keys);
+        sampler.launchClip (0, Quantize::beat);
+        sampler.processBlock (25000, keys);
+        std::vector<int> ons, offs;
+        for (auto e : sampler.stagingFor (0))
+        {
+            if (e.getMessage().isNoteOn()) ons.push_back (e.samplePosition);
+            if (e.getMessage().isNoteOff()) offs.push_back (e.samplePosition);
+        }
+        check (ons == std::vector<int> ({5000,11000,17000,23000}),
+               "a quantized relaunch plays the original part up to its requested beat");
+        check (!offs.empty() && offs[0] == 2000,
+               "a short gate ends at its authored sample even when another attack shares the callback");
+    }
+
+    {
+        PerformanceEngine sampler;
+        sampler.prepare (sampleRate, 25000, 1);
+        sampler.setSong (compileSong (patterns, clips, contextForOnePart()), 1);
+        sampler.getTransport().start();
+        juce::MidiBuffer keys;
+        sampler.processBlock (1000, keys);
+        sampler.launchClip (0, Quantize::beat);
+        sampler.armCapture (0, 0);
+        keys.addEvent (juce::MidiMessage::noteOn (1, 55, (juce::uint8) 100), 500);
+        keys.addEvent (juce::MidiMessage::noteOn (1, 75, (juce::uint8) 100), 23500);
+        sampler.processBlock (25000, keys);
+        std::vector<int> captured;
+        PerformanceEngine::OutEvent event;
+        while (sampler.popEvent (event))
+            if (event.type == PerformanceEngine::OutEvent::Type::capturedNote) captured.push_back (event.data1);
+        check (captured == std::vector<int> ({75}),
+               "overdub ignores keys played before the armed clip starts within the same callback");
+    }
+
 }
 
 // A VARIATION OF THE THING YOU ARE PLAYING. makePatternVariation does one pattern; what a
@@ -1280,6 +1635,21 @@ void testSceneVariations()
                "though the clip that launches it is this scene's own");
     }
 
+    {
+        auto savedClips = clips;
+        for (auto& clip : savedClips)
+        {
+            auto saved = clipToVar (clip);
+            saved.getDynamicObject()->removeProperty ("variationSourceClipId");
+            clipFromVar (saved, clip);
+        }
+        auto savedPatterns = patterns;
+        Scene regenerated;
+        makeSceneVariation (source, 'B', .5f, savedPatterns, savedClips, regenerated, isContinuous, &b);
+        check (regenerated.clipIds == b.clipIds && savedClips.size() == clips.size(),
+               "an identifiable legacy scene variation keeps its launch clip on first regeneration");
+    }
+
     // A scene naming a clip that has since been removed varies what it actually launches now.
     {
         Scene stale = source;
@@ -1383,6 +1753,250 @@ void testArpeggiator()
     in.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
     in.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 0);
     in.addEvent (juce::MidiMessage::noteOn (1, 67, (juce::uint8) 100), 0);
+
+    {
+        ArpEngine timed;
+        timed.setSettings (settings);
+        juce::MidiBuffer late, output;
+        late.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 128);
+        auto clock = Transport::BlockTime {};
+        clock.playing = true; clock.ppqPerSample = 1.0 / 24000; clock.endPpq = 256 * clock.ppqPerSample;
+        timed.process (late, output, clock, 256);
+        check (output.isEmpty(), "an arpeggiator key arriving after the grid cannot sound early");
+        ArpEngine gated;
+        auto shortGate = settings; shortGate.gate = .1f; gated.setSettings (shortGate);
+        juce::MidiBuffer hit;
+        hit.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 0);
+        clock.endPpq = 1024 * clock.ppqPerSample;
+        gated.process (hit, output, clock, 1024);
+        bool gateReleased = false;
+        for (auto e : output) gateReleased |= e.getMessage().isNoteOff() && std::abs (e.samplePosition - 600) <= 1;
+        check (gateReleased, "an arpeggiator gate that ends inside the attack block releases there");
+    }
+    {
+        ArpEngine tracked;
+        auto latched = settings; latched.latch = true; tracked.setSettings (latched);
+        juce::MidiBuffer notes, output;
+        const auto hit = [&] (int n) { notes.addEvent (juce::MidiMessage::noteOn (1, n, (juce::uint8) 90), 0); };
+        const auto lift = [&] (int n) { notes.addEvent (juce::MidiMessage::noteOff (1, n), 0); };
+        hit (60); hit (64); lift (60); hit (67); lift (64); lift (67); hit (72);
+        tracked.process (notes, output, {}, 256);
+        auto held = tracked.walkSnapshot();
+        check (held.count == 1 && held.notes[0] == 72, "a released overlapping latched chord gives way to the next chord");
+        notes.clear(); lift (72); tracked.process (notes, output, {}, 256);
+        tracked.setSettings (settings); notes.clear(); tracked.process (notes, output, {}, 256);
+        check (tracked.walkSnapshot().count == 0, "turning arp latch off releases the parked chord");
+        ArpEngine channels; channels.setSettings (settings);
+        notes.clear(); hit (60);
+        notes.addEvent (juce::MidiMessage::noteOn (2, 60, (juce::uint8) 80), 0); lift (60);
+        channels.process (notes, output, {}, 256);
+        check (channels.walkSnapshot().count == 1, "one channel releasing a shared pitch leaves the other held");
+        notes.clear(); notes.addEvent (juce::MidiMessage::noteOn (2, 65, (juce::uint8) 80), 0);
+        notes.addEvent (juce::MidiMessage::allNotesOff (2), 0);
+        channels.process (notes, output, {}, 256);
+        check (channels.walkSnapshot().count == 0, "MIDI All Notes Off clears the originating channel from the arp pool");
+    }
+
+    {
+        ArpEngine switched;
+        juce::MidiBuffer input, output;
+        input.addEvent (juce::MidiMessage::noteOn (5, 70, (juce::uint8) 90), 0);
+        switched.process (input, output, {}, 256);
+        switched.setSettings (settings);
+        input.clear(); input.addEvent (juce::MidiMessage::noteOff (5, 70), 32);
+        switched.process (input, output, {}, 256);
+        bool released = false;
+        for (auto e : output) released |= e.getMessage().isNoteOff() && e.getMessage().getChannel() == 5;
+        check (released, "enabling the arp releases notes passed through while it was disabled");
+    }
+    {
+        ArpEngine walk;
+        auto order = settings;
+        order.mode = ArpSettings::Mode::order; order.octaves = 2; order.octaveOrder = "interleaved";
+        walk.setSettings (order);
+        juce::MidiBuffer keys, notes;
+        keys.addEvent (juce::MidiMessage::noteOn (1, 67, (juce::uint8) 100), 0);
+        keys.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 30), 0);
+        walk.process (keys, notes, {}, 256);
+        const auto predicted = ArpEngine::forecast (order, walk.walkSnapshot());
+        check (predicted[0] == 67 && predicted[1] == 79 && predicted[2] == 60 && predicted[3] == 72,
+               "interleaved octaves visit keys in the selected as-played order");
+
+        ArpEngine chord;
+        auto voices = settings; voices.mode = ArpSettings::Mode::chord; voices.octaves = 4;
+        voices.ratchetPattern = {4};
+        chord.setSettings (voices);
+        keys.clear();
+        for (int n = 0; n < 12; ++n)
+            keys.addEvent (juce::MidiMessage::noteOn (1, 36+n, (juce::uint8) (40+n)), 0);
+        Transport clock; clock.start(); clock.setTempo (120);
+        chord.process (keys, notes, clock.advance (6000, sampleRate), 6000);
+        std::array<int, 4> quantities {};
+        bool strengths = true;
+        for (auto e : notes) if (auto msg = e.getMessage(); msg.isNoteOn())
+        {
+            ++quantities[(size_t) juce::jlimit (0, 3, juce::roundToInt (e.samplePosition / 1500.0))];
+            strengths &= msg.getVelocity() == 40 + (msg.getNoteNumber() - 36) % 12;
+        }
+        check (strengths, "the chord arp preserves each finger's velocity when the lane says as played");
+        check (quantities == std::array<int, 4>{48,48,48,48}, "a four-octave chromatic chord voices every note of every ratchet");
+    }
+
+    {
+        ArpEngine swung;
+        auto settingsWithSwing = settings;
+        settingsWithSwing.swing = .75f; settingsWithSwing.ratchetPattern = {1, 4, 1};
+        swung.setSettings (settingsWithSwing);
+        juce::MidiBuffer keys, notes;
+        keys.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+        keys.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 0);
+        Transport clock; clock.setTempo (120); clock.start();
+        swung.process (keys, notes, clock.advance (13500, sampleRate), 13500);
+        int inTime = 0;
+        for (auto e : notes) if (auto m = e.getMessage(); m.isNoteOn() && m.getNoteNumber() == 64 && e.samplePosition < 12000) ++inTime;
+        check (inTime == 4, "all four ratchets fit between the swung offbeat and the next downbeat");
+    }
+
+    {
+        // Play the same short phrase live and in a large offline buffer. The input
+        // includes a key lift between ratchets and a chord change on a grid boundary.
+        const auto render = [&] (int size)
+        {
+            ArpEngine player;
+            auto cfg = settings; cfg.ratchetPattern = {2, 4, 1}; cfg.swing = .6f;
+            player.setSettings (cfg);
+            juce::MidiBuffer phrase;
+            phrase.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 0);
+            phrase.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 80), 5900);
+            phrase.addEvent (juce::MidiMessage::noteOff (1, 60), 8450);
+            phrase.addEvent (juce::MidiMessage::noteOff (1, 64), 12000);
+            phrase.addEvent (juce::MidiMessage::noteOn (1, 67, (juce::uint8) 70), 12000);
+            using Packet = std::pair<int, int>;
+            std::vector<Packet> result;
+            Transport clock; clock.start(); clock.setTempo (120);
+            for (int sample = 0; sample < 24000; sample += size)
+            {
+                const int count = juce::jmin (size, 24000 - sample);
+                juce::MidiBuffer input, output;
+                input.addEvents (phrase, sample, count, -sample);
+                player.process (input, output, clock.advance (count, sampleRate), count);
+                for (auto e : output) if (auto m = e.getMessage(); m.isNoteOnOrOff())
+                    result.emplace_back (sample + e.samplePosition, (m.isNoteOn() ? 1 : -1) * m.getNoteNumber());
+            }
+            return result;
+        };
+        const auto small = render (256);
+        const auto offline = render (24000);
+        check (small.size() == offline.size() && !small.empty()
+                 && std::equal (small.begin(), small.end(), offline.begin(), [] (auto a, auto b)
+                     { return a.second == b.second && std::abs (a.first - b.first) <= 1; }),
+               "live and offline block sizes render the same swung ratchets, chord changes and gates");
+    }
+
+    {
+        ArpEngine arpAfterSeek;
+        auto cfg = settings;
+        cfg.ratchetPattern = {4};
+        arpAfterSeek.setSettings (cfg);
+        Transport timeline;
+        timeline.start();
+        juce::MidiBuffer keys, output;
+        keys.addEvent (juce::MidiMessage::noteOn (1, 65, (juce::uint8) 90), 0);
+        arpAfterSeek.process (keys, output, timeline.advance (128, sampleRate), 128);
+        timeline.setPosition (8.05);  // between steps, with three hits pending at the old position
+        keys.clear();
+        arpAfterSeek.process (keys, output, timeline.advance (128, sampleRate), 128);
+        check (output.getNumEvents() == 1 && firstMessage (output).isNoteOff(),
+               "seeking releases the old arp gate and discards its queued ratchets");
+    }
+
+    using Mode = ArpSettings::Mode;
+    const std::pair<Mode, std::vector<int>> walks[] {
+        { Mode::upDownDouble, {60,64,67,67,64,60} },
+        { Mode::converge, {60,67,64,60,67,64} },
+        { Mode::diverge, {64,67,60,64,67,60} },
+        { Mode::pinky, {60,67,64,67,60,67} },
+        { Mode::thumb, {60,64,60,67,60,64} }
+    };
+    for (const auto& [mode, expected] : walks)
+    {
+        ArpEngine walk;
+        ArpSettings config = settings;
+        config.mode = mode;
+        walk.setSettings (config);
+        Transport clock;
+        clock.setTempo (120.0);
+        clock.start();
+        std::vector<int> emitted;
+        for (int b = 0; b < 200 && emitted.size() < expected.size(); ++b)
+        {
+            juce::MidiBuffer notes;
+            walk.process (b == 0 ? in : juce::MidiBuffer(), notes, clock.advance (blockSize, sampleRate), blockSize);
+            for (const auto event : notes)
+                if (event.getMessage().isNoteOn()) emitted.push_back (event.getMessage().getNoteNumber());
+        }
+        check (emitted == expected, std::string (ArpSettings::modeName (mode)) + " plays its chord walk");
+        const auto forecast = ArpEngine::forecast (config, walk.walkSnapshot());
+        std::vector<int> continued;
+        for (int b = 0; b < 220 && continued.size() < expected.size(); ++b)
+        {
+            juce::MidiBuffer more;
+            walk.process ({}, more, clock.advance (blockSize, sampleRate), blockSize);
+            for (const auto event : more)
+                if (event.getMessage().isNoteOn()) continued.push_back (event.getMessage().getNoteNumber());
+        }
+        check (continued.size() == expected.size() && std::equal (continued.begin(), continued.end(), forecast.begin()),
+               std::string (ArpSettings::modeName (mode)) + " screen contour follows the next live notes without advancing them");
+
+        check (ArpSettings::modeFromName (ArpSettings::modeName (mode)) == mode,
+               "the walk can be reopened by name");
+    }
+
+    {
+        ArpSettings placed=settings;
+        placed.mode=Mode::pattern;
+        placed.notePattern={117, 5};
+        placed.rootNote=65;
+        placed.noteFollow="key";
+        placed.kindPattern={1,0};
+        placed.accent=22;
+        placed.resetBars=2;
+        ArpSettings restored;
+        arpFromVar(arpToVar(placed),restored);
+        check(restored.notePattern==placed.notePattern && restored.accent==22 && restored.resetBars==2,
+              "full-range notes, accent and bar reset reopen from the rack");
+        const auto firstNotes=[&](const ArpSettings& values)
+        {
+            ArpEngine player; player.setSettings(values);
+            Transport time;time.setTempo(120);time.start();
+            std::vector<int> pitches;
+            for(int b=0;b<120 && pitches.size()<4;++b)
+            {
+                juce::MidiBuffer output;
+                player.process(b==0?in:juce::MidiBuffer(),output,time.advance(blockSize,sampleRate),blockSize);
+                for(const auto event:output)
+                    if(event.getMessage().isNoteOn())
+                    {
+                        pitches.push_back(event.getMessage().getNoteNumber());
+                        pitches.push_back(event.getMessage().getVelocity());
+                    }
+            }
+            return pitches;
+        };
+        check(firstNotes(restored)==std::vector<int>{112,122,0,100},
+              "a held key transposes the full-range roll and accents only the marked step");
+        restored.noteFollow="off";
+        check(firstNotes(restored)==std::vector<int>{117,122,5,100},"Follow Off preserves absolute pitches");
+        restored.noteFollow="chord";
+        check(firstNotes(restored)==std::vector<int>{112,122,0,100},"Follow Chord picks pitches in the held chord");
+        ArpSettings walk=settings;
+        walk.velocityPattern={0,100,100};
+        check(firstNotes(walk)==std::vector<int>{60,100,64,100},"a rest advances the lane without consuming a note of the walk");
+        walk.velocityPattern.clear();
+        walk.kindPattern = {0, 3, 0};
+        check (firstNotes (walk) == std::vector<int>{60, 100, 64, 100},
+               "a typed tie continues the note without consuming another walk pitch");
+    }
 
     std::vector<int> played;
     for (int b = 0; b < 93; ++b)   // one beat, less a block
@@ -1864,6 +2478,22 @@ void testMidiInsertRack()
                  && resolved[1].fx.scaleType == "dorian",
                "following modules take the song key; one with its own key keeps it");
         check (MidiSlot::create ("chord", "x").fx.followSongKey, "a module added now follows the song key");
+
+        auto melodic = MidiSlot::create ("sequencer", "lead");
+        check (melodic.arp.mode == ArpSettings::Mode::pattern && !melodic.arp.enabled
+               && !melodic.arp.notePattern.isEmpty(), "a new sequencer has editable pitches and starts bypass-transparent");
+        auto drawn = MidiSlot::create ("arp", "older-drawing");
+        drawn.arp.mode = ArpSettings::Mode::pattern;
+        drawn.arp.degreePattern = {0, -1, 2};
+        auto saved = midiSlotToVar (drawn);
+        MidiSlot reopened;
+        midiSlotFromVar (saved, reopened);
+        check (reopened.type == "arp", "a newly authored NOTES arp stays an arp");
+        saved.getDynamicObject()->removeProperty ("moduleVersion");
+        midiSlotFromVar (saved, reopened);
+        check (reopened.type == "sequencer" && reopened.slotId == drawn.slotId
+               && reopened.arp.degreePattern == drawn.arp.degreePattern,
+               "an old Drawn arp opens as a sequencer with the same notes, rests and identity");
 
         MidiSlot old;
         auto* stored = new juce::DynamicObject();
@@ -2670,6 +3300,11 @@ void testScalesAndSerialization()
     }
     source.lanes.add (locks);
 
+    source.kitMode = "repeat";
+    source.kitRate = 8;
+    source.energyEnabled = true;
+    source.energy = -35;
+    source.appliedGrooveId = "saved-groove";
     const auto feel = makePatternVariation (source, 'B', 0.55f);
     const auto sparse = makePatternVariation (source, 'C', 0.55f);
     const auto fill = makePatternVariation (source, 'D', 0.55f);
@@ -2680,6 +3315,30 @@ void testScalesAndSerialization()
             active += step.active ? 1 : 0;
         return active;
     };
+    check (feel.kitMode == source.kitMode && feel.kitRate == source.kitRate
+             && feel.energyEnabled && feel.energy == source.energy
+             && feel.appliedGrooveId == source.appliedGrooveId,
+           "variation retains the source kit, Energy and applied groove");
+    auto highSeed = feel;
+    highSeed.seed = 0xf1234567u;
+    Pattern reopened;
+    auto saved = patternToVar (highSeed);
+    check (patternFromVar (saved, reopened) && reopened.seed == highSeed.seed,
+           "a variation retains all 32 bits of its playback seed on reopen");
+    saved.getDynamicObject()->setProperty ("seed", (int) highSeed.seed);
+    check (patternFromVar (saved, reopened) && reopened.seed == highSeed.seed,
+           "a legacy signed variation seed restores the original bits");
+    const auto zeroFill = makePatternVariation (source, 'D', 0.0f);
+    const auto firstRoll = [] (const Pattern& p)
+    {
+        return compileSong ({p}, {}, {})->patterns[0].lanes[0].events.front().seed;
+    };
+    check (firstRoll (feel) == firstRoll (makePatternVariation (source, 'B', 0.55f)),
+           "regenerating a variation repeats its compiled probability rolls");
+    check (firstRoll (zeroFill) == firstRoll (source),
+           "zero variation amount keeps the source probability roll");
+    check (activeSteps (zeroFill.lanes[0]) == activeSteps (source.lanes[0]),
+           "zero variation amount preserves the authored hit pattern");
     check (feel.variationLabel == "B" && sparse.variationLabel == "C"
              && fill.variationLabel == "D" && feel.patternId != source.patternId,
            "A generates independent, labelled B/C/D patterns");
@@ -2702,6 +3361,42 @@ void testScalesAndSerialization()
     check (locksFollowNotes && ! fill.lanes[1].steps[13].active
                             && ! fill.lanes[1].steps[15].active,
            "sparse locks follow removed notes and fill notes do not invent locks");
+
+    auto locked = source;
+    auto& trigger = locked.lanes.getReference (0);
+    auto& lock = locked.lanes.getReference (1);
+    trigger.steps.getReference (0).probability = 48;
+    lock.steps.getReference (0).probability = 48;
+    trigger.steps.getReference (4).active = false;
+    trigger.steps.getReference (8).microtiming = .25f;
+    auto scheduled = compileSong ({locked}, {}, contextForOnePart());
+    const auto& writes = scheduled->patterns[0].lanes[1].events;
+    check (std::none_of (writes.begin(), writes.end(), [] (const auto& e) { return e.ppq == 1.; })
+             && std::any_of (writes.begin(), writes.end(), [] (const auto& e) { return e.ppq == 2.0625; }),
+           "a stored lock follows its current trigger's activity and timing after a grid replacement");
+    Clip lockedClip;
+    lockedClip.clipId = "locked";
+    lockedClip.patternId = locked.patternId;
+    lockedClip.launchQuantize = Quantize::immediate;
+    trigger.stepCount = lock.stepCount = 1;
+    trigger.resizeSteps(); lock.resizeSteps();
+    lock.type = LaneType::cc; lock.ccNumber = 74; lock.targetPartId = "p1";
+    PerformanceEngine lockedEngine;
+    lockedEngine.prepare (sampleRate, blockSize, 1);
+    lockedEngine.setSong (compileSong ({locked}, {lockedClip}, contextForOnePart()), 1);
+    lockedEngine.getTransport().setTempo (120);
+    lockedEngine.getTransport().start();
+    lockedEngine.launchClip (0);
+    bool matched = true, sounded = false;
+    juce::MidiBuffer live;
+    for (int i = 0; i < 1000; ++i)
+    {
+        lockedEngine.processBlock (blockSize, live);
+        bool note = false, cc = false;
+        for (auto m : lockedEngine.stagingFor (0)) { note |= m.getMessage().isNoteOn(); cc |= m.getMessage().isControllerOfType (74); }
+        matched &= note == cc; sounded |= note;
+    }
+    check (matched && sounded, "probabilistic notes and their CC locks make the same decision on each loop");
 
     Clip loopClip;
     loopClip.clipId = "loop-1";
@@ -2977,6 +3672,13 @@ void testScalesAndSerialization()
              && restoredArticulations.articulations[0].bankMsb == 3
              && restoredArticulations.articulations[0].bankLsb == 9,
            "the named articulation map and bank/program action survive the session round trip");
+    auto damagedMap = noteModuleToVar (articulationSettings);
+    damagedMap.getDynamicObject()->getProperty ("articulations").getArray()->insert (0, juce::var());
+    NoteModuleSettings recoveredMap;
+    noteModuleFromVar (damagedMap, recoveredMap);
+    check (recoveredMap.articulations.size() == 1 && recoveredMap.articulations[0].name == "Spiccato",
+           "an unreadable articulation row preserves the valid entries after it");
+
 
     auto* legacyStrumObject = new juce::DynamicObject();
     legacyStrumObject->setProperty ("strumBeats", 0.25);
@@ -4112,6 +4814,108 @@ void testMpeTransformer()
     }
 
     {
+        NoteModuleSettings cfg;
+        cfg.mpeEnabled = true;
+        cfg.mpeInput = "mpe";
+        cfg.mpeOutput = "channel pressure";
+        cfg.mpeOutputChannel = 5;
+        cfg.mpeMemberFirst = 2;
+        cfg.mpeMemberLast = 8;
+        MpeTransformerEngine transform;
+        transform.setSettings (cfg);
+        juce::MidiBuffer input, output;
+        input.addEvent (juce::MidiMessage::noteOn (16, 60, (juce::uint8) 100), 1);
+        input.addEvent (juce::MidiMessage::noteOn (16, 64, (juce::uint8) 100), 2);
+        transform.process (input, output);
+        bool transparent = output.getNumEvents() == 2;
+        for (auto e : output) transparent &= e.getMessage().isNoteOn() && e.getMessage().getChannel() == 16;
+        check (transparent, "a second instrument outside the MPE zone keeps its polyphony and channel");
+
+        input.clear();
+        input.addEvent (juce::MidiMessage::noteOn (2, 67, (juce::uint8) 100), 0);
+        input.addEvent (juce::MidiMessage::noteOn (3, 67, (juce::uint8) 90), 1);
+        input.addEvent (juce::MidiMessage::noteOff (2, 67), 2);
+        input.addEvent (juce::MidiMessage::noteOff (3, 67), 3);
+        transform.process (input, output);
+        std::vector<int> noteEdges;
+        for (auto e : output) if (e.getMessage().isNoteOnOrOff()) noteEdges.push_back (e.samplePosition);
+        check (noteEdges == std::vector<int> ({0, 3}),
+               "two MPE fingers collapsed to the same pitch sound until both release it");
+    }
+
+    {
+        NoteModuleSettings cfg;
+        cfg.mpeEnabled = true;
+        cfg.mpeInput = "cc";
+        cfg.mpeInputCc = 11;
+        cfg.mpeOutput = "mpe";
+        cfg.mpeOutputAxis = "timbre";
+        MpeTransformerEngine transform;
+        transform.setSettings (cfg);
+        juce::MidiBuffer input, output;
+        input.addEvent (juce::MidiMessage::controllerEvent (1, 11, 96), 0);
+        input.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 1);
+        input.addEvent (juce::MidiMessage::noteOn (4, 64, (juce::uint8) 100), 2);
+        input.addEvent (juce::MidiMessage::controllerEvent (1, 11, 23), 3);
+        transform.process (input, output);
+        bool inherited = false, crossed = false;
+        for (auto e : output) if (auto m = e.getMessage(); m.isControllerOfType (74))
+        {
+            inherited |= e.samplePosition == 1 && m.getControllerValue() == 96;
+            crossed |= e.samplePosition == 3 && m.getChannel() == 3;
+        }
+        check (inherited, "a new MPE finger inherits the input channel's current expression pedal");
+        check (!crossed, "moving one input channel's expression pedal leaves other channels' fingers alone");
+    }
+
+    {
+        NoteModuleSettings cfg;
+        cfg.mpeEnabled = true;
+        cfg.mpeInput = "poly aftertouch";
+        cfg.mpeOutput = "mpe";
+        cfg.mpeMemberFirst = cfg.mpeMemberLast = 2;
+        MpeTransformerEngine transform;
+        transform.setSettings (cfg);
+        juce::MidiBuffer input, output;
+        input.addEvent (juce::MidiMessage::noteOn (2, 60, (juce::uint8) 90), 0);
+        input.addEvent (juce::MidiMessage::noteOn (3, 60, (juce::uint8) 100), 1);
+        input.addEvent (juce::MidiMessage::noteOff (2, 60), 2);
+        input.addEvent (juce::MidiMessage::noteOff (3, 60), 3);
+        transform.process (input, output);
+        std::vector<int> releases;
+        for (auto e : output) if (e.getMessage().isNoteOff()) releases.push_back (e.samplePosition);
+        check (releases == std::vector<int> ({1, 3}),
+               "releasing a stolen MPE voice cannot silence the new owner of its member channel");
+    }
+
+    {
+        NoteModuleSettings cfg;
+        cfg.mpeEnabled = true;
+        cfg.mpeInput = "poly aftertouch";
+        cfg.mpeOutput = "cc";
+        cfg.mpeCollapse = "average";
+        cfg.mpeOutputCc = 11;
+        MpeTransformerEngine transform;
+        transform.setSettings (cfg);
+        juce::MidiBuffer input, output;
+        input.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 0);
+        input.addEvent (juce::MidiMessage::aftertouchChange (1, 60, 100), 1);
+        input.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 2);
+        transform.process (input, output);
+        bool meanChanged = false;
+        for (auto e : output)
+            meanChanged |= e.samplePosition == 2 && e.getMessage().isControllerOfType (11)
+                                                 && e.getMessage().getControllerValue() == 50;
+        check (meanChanged, "adding a finger immediately updates the mean pressure of the chord");
+        output.clear();
+        transform.allNotesOff (output, 0);
+        bool reset = false;
+        for (auto e : output)
+            reset |= e.getMessage().isControllerOfType (11) && e.getMessage().getControllerValue() == 0;
+        check (reset, "flushing the expression insert returns its aggregate controller to rest");
+    }
+
+    {
         auto slot = MidiSlot::create ("mpe", "mpe-bypass");
         slot.mod.mpeEnabled = true;
         slot.mod.mpeInput = "poly aftertouch";
@@ -4227,6 +5031,61 @@ void testArticulationManager()
     manager.process (input, playable, actions);
     check (playable.getNumEvents() == 1 && actions.isEmpty(),
            "bypassing an articulation map restores the trigger note unchanged");
+
+    ArticulationManagerEngine remapped;
+    input.clear();
+    input.addEvent (juce::MidiMessage::noteOn (2, 14, (juce::uint8) 80), 0);
+    remapped.process (input, playable, actions);
+    slot.bypassed = false;
+    remapped.setSlots ({slot});
+    input.clear();
+    input.addEvent (juce::MidiMessage::noteOff (2, 14), 7);
+    remapped.process (input, playable, actions);
+    check (playable.getNumEvents() == 1 && firstMessage (playable).isNoteOff(),
+           "adding a trigger to a held playable key still releases the instrument");
+    input.clear();
+    input.addEvent (juce::MidiMessage::noteOn (2, 14, (juce::uint8) 80), 0);
+    remapped.process (input, playable, actions);
+    remapped.setSlots ({});
+    input.clear();
+    input.addEvent (juce::MidiMessage::noteOff (2, 14), 7);
+    remapped.process (input, playable, actions);
+    check (playable.isEmpty(), "a removed articulation consumes the release of its own trigger");
+
+    auto full = slot;
+    full.mod.articulations.clearQuick();
+    for (int i = 0; i < ArticulationManagerEngine::maxArticulations; ++i)
+    {
+        auto entry = keyswitch;
+        entry.triggerNote = 32 + i;
+        entry.articulationId = juce::String (i);
+        full.mod.articulations.add (entry);
+    }
+    remapped.setSlots ({full, slot});
+    input.clear();
+    input.addEvent (juce::MidiMessage::noteOn (2, 14, (juce::uint8) 80), 0);
+    remapped.process (input, playable, actions);
+    check (playable.isEmpty() && actions.getNumEvents() == 1 && firstMessage (actions).isController(),
+           "a full articulation map leaves the following slot's map playable");
+
+    // Reapply the same mapping while repeatedly triggering a note. At every
+    // instant the complete map should handle the key and consume its release.
+    input.addEvent (juce::MidiMessage::noteOff (2, 14), 1);
+    ArticulationManagerEngine concurrent;
+    const juce::Array<MidiSlot> map {slot, full};
+    concurrent.setSlots (map);
+    concurrent.process (input, playable, actions);
+    std::atomic<bool> running {true};
+    std::thread writer ([&] { while (running.load()) concurrent.setSlots (map); });
+    bool alwaysMapped = true;
+    for (int i = 0; i < 20000 && alwaysMapped; ++i)
+    {
+        concurrent.process (input, playable, actions);
+        alwaysMapped = playable.isEmpty() && actions.getNumEvents() == 1;
+    }
+    running.store (false);
+    writer.join();
+    check (alwaysMapped, "publishing an unchanged map never leaks an articulation trigger");
 }
 
 void testPerformanceReplayMidi()
@@ -4263,14 +5122,187 @@ void testPerformanceReplayMidi()
            "cancelling a replay invalidates future MIDI without touching live input");
 }
 
+void testHeldNoteBoundaries()
+{
+    using Msg = juce::MidiMessage;
+    const auto press = [] (int key) { return Msg::noteOn (1, key, (juce::uint8) 100); };
+    juce::MidiBuffer input, output;
+    MidiInsertRack rack;
+    rack.prepare (128);
+    auto octave = MidiSlot::create ("transpose", "octave");
+    auto fifth = MidiSlot::create ("transpose", "fifth");
+    octave.fx.transpose = 12;
+    fifth.fx.transpose = 7;
+    rack.setSlots ({octave, fifth});
+    input.addEvent (press (60), 0);
+    rack.process (input, output, {}, 128);
+    check (firstMessage (output).getNoteNumber() == 79, "the two inserts sound MIDI note 79");
+    rack.setSlots ({fifth});
+    input.clear();
+    rack.process (input, output, {}, 128);
+    check (output.getNumEvents() == 1 && firstMessage (output).isNoteOff()
+           && firstMessage (output).getNoteNumber() == 79, "removing the first insert releases the final output pitch");
+
+    ceditor::host::PartMidiFilterCore filter;
+    ceditor::host::PartMidiRules rules;
+    rules.transpose = 12;
+    filter.setRules (rules);
+    input.addEvent (press (60), 0);
+    filter.process (input, output);
+    rules.transpose = 0;
+    filter.setRules (rules);
+    input.clear();
+    input.addEvent (Msg::aftertouchChange (1,60,100), 0);
+    filter.process (input, output);
+    check (firstMessage (output).isAftertouch() && firstMessage (output).getNoteNumber() == 72,
+           "poly pressure follows the sounding voice across a transpose edit");
+
+    ceditor::host::RecentPlay recent;
+    recent.add (1, press (60));
+    recent.add (1.1, press (60));
+    recent.add (1.2, Msg::noteOff (1,60));
+    const auto phrase = recent.phrase (4, 1, 4);
+    check (phrase.size() == 4 && phrase.getLast().message.isNoteOff() && phrase.getLast().beat == 4,
+           "overlapping strikes receive individual releases including the phrase boundary");
+
+    for (int pedal : {64,66,69})
+    {
+        juce::MidiMessageSequence seq;
+        seq.addEvent (press (60));
+        seq.addEvent (Msg::controllerEvent (1,pedal,127), 0.1);
+        seq.addEvent (Msg::noteOff (1,60), 0.2);
+        seq.addEvent (Msg::controllerEvent (1,pedal,0), 0.9);
+        seq.updateMatchedPairs();
+        auto region = std::make_unique<MidiBackingRegion>();
+        region->seconds = 0.5;
+        region->appendTrack (seq, 0, 0.5);
+        MidiBackingPlayer player;
+        player.select (std::move (region));
+        Transport::BlockTime playing {};
+        playing.playing = true;
+        output.clear();
+        player.render (output, playing, 600, 1000, false, true);
+        bool released = false;
+        for (const auto e : output)
+            released |= e.samplePosition == 500 && e.getMessage().isControllerOfType (pedal)
+                        && e.getMessage().getControllerValue() == 0;
+        check (released, "backing boundary releases hold controller " + juce::String (pedal));
+        if (pedal == 64)
+        {
+            MidiBackingRegion trim;
+            trim.appendTrack (seq, 0.5, 1);
+            check (trim.events.size() == 4 && trim.events[0].isSustainPedalOn()
+                   && trim.events[1].isNoteOn() && trim.events[2].isNoteOff()
+                   && trim.events[3].isSustainPedalOff(), "trim reconstructs the ringing chord under the held pedal");
+        }
+    }
+
+    for (const bool cutSound : { false, true })
+    {
+        juce::MidiMessageSequence seq;
+        seq.addEvent (press (60));
+        seq.addEvent (cutSound ? Msg::allSoundOff (1) : Msg::allNotesOff (1), 0.1);
+        seq.addEvent (Msg::channelPressureChange (1, 44), 0.2);
+        seq.addEvent (press (62), 0.3); // no explicit release in this file
+        seq.addEvent (Msg::noteOff (1,60), 1);
+        seq.updateMatchedPairs();
+        MidiBackingRegion trimmed;
+        trimmed.appendTrack (seq, 0.5, 0.9);
+        check (trimmed.events.size() == 2 && trimmed.events[0].isChannelPressure()
+               && trimmed.events[0].getChannelPressureValue() == 44 && trimmed.events[1].isNoteOn()
+               && trimmed.events[1].getNoteNumber() == 62,
+               "trim restores pressure and the surviving open key after "
+               + juce::String (cutSound ? "All Sound Off" : "All Notes Off"));
+    }
+
+    juce::MidiMessageSequence banks;
+    banks.addEvent (Msg::controllerEvent (1, 0, 4));
+    banks.addEvent (Msg::programChange (1, 12), 1);
+    banks.addEvent (Msg::controllerEvent (1, 0, 7), 2);
+    banks.addEvent (Msg::controllerEvent (2, 32, 9), 2);
+    MidiBackingRegion recalled;
+    recalled.appendTrack (banks, 3, 4);
+    check (recalled.events.size() == 4 && recalled.events[0].isControllerOfType (0)
+           && recalled.events[0].getControllerValue() == 4 && recalled.events[1].isProgramChange()
+           && recalled.events[1].getProgramChangeNumber() == 12 && recalled.events[2].getControllerValue() == 7
+           && recalled.events[3].isControllerOfType (32) && recalled.events[3].getChannel() == 2,
+           "trim recalls a partial active bank before its program and preserves later pending banks");
+    NoteModuleSettings settings;
+    settings.mpeEnabled = true;
+    settings.mpeInput = "cc";
+    settings.mpeOutput = "mpe";
+    MpeTransformerEngine transformer;
+    transformer.setSettings (settings);
+    input.clear();
+    input.addEvent (press (60), 0);
+    input.addEvent (Msg::allNotesOff (1), 1);
+    input.addEvent (Msg::controllerEvent (1,settings.mpeInputCc,100), 2);
+    transformer.process (input, output);
+    bool releasedMember = false, stale = false;
+    for (const auto e : output)
+    {
+        releasedMember |= e.getMessage().isNoteOff() && e.getMessage().getChannel() == 2;
+        stale |= e.samplePosition == 2;
+    }
+    check (releasedMember && ! stale, "All Notes Off releases the MPE member and ends expression routing");
+    for (const auto mode : {"highest", "average"})
+    {
+        settings.mpeCollapse = mode;
+        settings.mpeInput = "poly aftertouch";
+        settings.mpeOutput = "cc";
+        transformer.setSettings (settings);
+        input.clear();
+        input.addEvent (press (60), 0);
+        input.addEvent (press (64), 1);
+        input.addEvent (Msg::aftertouchChange (1,60,100), 2);
+        input.addEvent (Msg::aftertouchChange (1,64,30), 3);
+        input.addEvent (Msg::noteOff (1,60), 4);
+        input.addEvent (Msg::noteOff (1,64), 5);
+        transformer.process (input, output);
+        bool lower = false, zero = false;
+        for (const auto e : output)
+            if (e.getMessage().isControllerOfType (settings.mpeOutputCc))
+            {
+                lower |= e.samplePosition == 4 && e.getMessage().getControllerValue() == 30;
+                zero |= e.samplePosition == 5 && e.getMessage().getControllerValue() == 0;
+            }
+        check (lower && zero, juce::String (mode) + " pressure follows the remaining voices");
+    }
+
+    PerformanceEngine engine;
+    engine.prepare (1000, 128, 1);
+    juce::MidiMessageSequence audition;
+    audition.addEvent (press (60), 0.02);
+    audition.addEvent (Msg::noteOff (1,60), 0.42);
+    engine.setAuditionPhrase (audition);
+    for (int block = 0; block < 4; ++block)
+    {
+        input.clear();
+        engine.processBlock (128, input);
+        if (block == 0 || block == 3)
+            check (input.getNumEvents() == 1 && (*input.begin()).samplePosition == (block == 0 ? 20 : 36)
+                   && firstMessage (input).isNoteOn() == (block == 0), "audition event lands at its scheduled sample");
+        else check (input.isEmpty(), "audition holds the note through intermediate blocks");
+    }
+    engine.setAuditionPhrase (audition);
+    input.clear();
+    engine.processBlock (128, input);
+    engine.setAuditionPhrase ({});
+    input.clear();
+    engine.processBlock (128, input);
+    check (input.getNumEvents() == 1 && firstMessage (input).isNoteOff(), "cancelling an audition releases its sounding key");
+}
+
 int main()
 {
+    testHeldNoteBoundaries();
     std::cout << "Performance engine tests" << std::endl;
 
     testTransport();
     testRetrospectiveMidiJournal();
     testExternalClock();
     testHostSync();
+    testBuildTiming();
     testCompileAndPlay();
     testHeldFillSystem();
     testSwingRatchetsTiesMicrotiming();
@@ -4280,6 +5312,7 @@ int main()
     testLaunchQuantizeAndScenes();
     testFrozenMidiUsesPostFxStaging();
     testParameterLanesAndGlide();
+    testLineSteeringAndSlide();
     testFollowActions();
     testSceneVariations();
     testGestureLibrary();

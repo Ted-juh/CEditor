@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cmath>
+#include "MasterEq.h"
+#include "ChannelStrip.h"
 #include <juce_core/juce_core.h>
 #include <map>
 #include "PartMidiRules.h"
@@ -47,6 +49,9 @@ struct EffectSlot
         reads as "unchecked", never as "damaged". */
     juce::String stateBlobHash;
     bool bypassed = false;
+    bool failSilent = false;
+    bool laneB = false;
+    float mix = 1.0f;
 };
 
 // A shared return chain (Stage 5): every part can tap its post-fader signal into it by send
@@ -68,6 +73,7 @@ struct BusChain
     juce::Array<EffectSlot> effects;
     float level = 1.0f;               // linear, 0..2, like part volume
     juce::String destinationBusId;    // empty = the master chain
+    bool mute=false, solo=false;
 };
 
 struct ReturnChain
@@ -76,6 +82,9 @@ struct ReturnChain
     juce::String name;
     juce::Array<EffectSlot> effects;
     float level = 1.0f;               // linear, 0..2, like part volume
+    int outputPair = 0;
+    int feedbackNotchHz = 0;
+    bool mute=false, solo=false;
 };
 
 // One part's send into one return chain. Absent = level 0; the pair (part, return) is the
@@ -84,6 +93,8 @@ struct PartSend
 {
     juce::String returnId;
     float level = 0.0f;               // linear, 0..2
+    bool preFader = false;
+    float pan = 0.0f;
 };
 
 // Explicit multi-output routing (Stage 5): one extra stereo pair of a multi-output instrument
@@ -94,6 +105,9 @@ struct ExtraOut
 {
     int pairIndex = 1;
     float gain = 1.0f;                // linear, 0..2
+    juce::String destinationBusId;
+    float pan=0,sendLevel=0;
+    juce::String sendReturn,label;
 };
 
 struct RackPart
@@ -133,6 +147,9 @@ struct RackPart
     bool enabled = true;
     bool mute = false;
     bool solo = false;
+    juce::String duckSourcePartId;
+    float duckDepthDb = 12.f;
+    float insertBlend = 0.5f; // B fraction when any part insert is assigned to B.
     float volume = 1.0f;              // linear gain, 0..2
     float pan = 0.0f;                 // -1..+1
     bool editorOpen = false;
@@ -177,14 +194,21 @@ struct RackPart
     // one rule for what arrives, whichever way it arrived. Loops are refused at the model.
     juce::String midiSourcePartId;
 
+    bool liveInput = false;
+    float inputTrimDb = 0.0f;
+    ChannelStripSettings channelStrip;
     bool hardware = false;
     juce::String midiOutputId;
     juce::String midiOutputName;
+    juce::String midiConnection;
     int midiOutChannel = 1;           // 1..16 — the channel the external synth listens on
+    juce::String inputConnection;
     int audioReturnChannel = -1;      // first input channel of the managed return; -1 = none
     bool audioReturnStereo = true;
     int programBank = -1;             // -1 = never send bank select
     int programNumber = -1;           // -1 = never send program change
+    juce::var profileControlValues;
+    juce::String panelName, panelDocument, panelProfileName, panelProfileDocument;
     juce::String deviceProfileId;     // reference into CEditor's Device Profiles, when linked
 
     // -- total recall for a hardware part -------------------------------------------------
@@ -235,6 +259,13 @@ struct ControlBinding
     int steps = 0;
 
     bool isEmpty() const          { return parameterId.isEmpty(); }
+
+    bool sameFaderMapping (const ControlBinding& other) const
+    {
+        return partId == other.partId && pluginCeId == other.pluginCeId && parameterId == other.parameterId
+            && rangeMin == other.rangeMin && rangeMax == other.rangeMax
+            && inverted == other.inverted && steps == other.steps;
+    }
 
     bool stepped() const noexcept { return steps >= 2; }
 
@@ -297,6 +328,7 @@ struct ControlSlot
     // -1 = the layer's default colour (padLayerColour below), which is what makes the layer
     // readable off the pad itself before anybody has chosen anything.
     int colour = -1;
+    juce::var commandSteps;
 };
 
 /** The colour a pad shows on a layer when nobody has chosen one: the unit's own stock orange
@@ -313,6 +345,7 @@ struct ControlPage
     // Generated pages (Stage 3's automatic first pass) are marked so regeneration can
     // replace them without ever touching a user-authored page — and marked with WHOSE
     // registry produced them, so regenerating one part leaves another part's pages alone.
+    bool fromTouches = false;
     bool generated = false;
     juce::String generatedForPartId;
     /** A page made for one preset: loading that preset (on any part) shows this page, and
@@ -320,6 +353,8 @@ struct ControlPage
         ordinary page. The name is kept for display, as the library may not be loaded. */
     juce::String presetRecordId;
     juce::String presetName;
+    juce::var panelLayout, panelBindings;
+    bool envelopeLayout = false;  // E1-E4 are explicitly assigned A/D/S/R slots.
 
     /** Mints a page with a fresh stable id and `numSlots` empty encoder slots ("s1".."sN",
         indexed 0..N-1). */
@@ -598,6 +633,7 @@ struct PerformanceTakeAction
     action list holds everything Hostage itself changed while the take ran. */
 struct PerformanceTake
 {
+    bool rehearsal = false;
     juce::String takeId;
     juce::String name;
     juce::String createdAt;
@@ -642,9 +678,20 @@ struct Performance
     /** Master level, 0..2 linear (Stage 7): the one Performance-wide control the generated
         product exposes to DAW automation beside its macros, and the fader the standalone
         always lacked. */
+    std::array<float,8> outputLevels { 1,1,1,1,1,1,1,1 };
+    int masterNotchHz = 0;
     float masterLevel = 1.0f;
+    MasterEqSettings masterEq;
+    juce::var controllerNavigation;
+    struct ShortcutBank { int index; juce::String partId, customName; };
+    juce::Array<ShortcutBank> shortcutBanks;
+    juce::Array<int> controlShortcuts() const;
+    void ensurePartBank(const RackPart&);
+    juce::String bankName(const ShortcutBank&) const;
+    juce::var bankState() const;
     /** How many stereo output pairs the product offers. 1 is the plain stereo instrument;
         more declares aux buses on the outer VST3 (§18.9.3, "multi-output where justified"). */
+    std::array<juce::String,8> outputNames {};
     int outputPairs = 1;
 
     perf::TransportSettings transport;
@@ -687,6 +734,7 @@ struct Performance
     /** Reorders presentation only — identities never move with the index. */
     bool movePart (const juce::String& partId, int newIndex);
 
+    juce::String focusedMidiPart() const;
     RackPart* findPart (const juce::String& partId);
     const RackPart* findPart (const juce::String& partId) const;
     int indexOfPart (const juce::String& partId) const;

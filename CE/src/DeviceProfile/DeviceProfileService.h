@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -23,8 +24,15 @@ class DeviceProfileService final : private juce::Timer,
 public:
     using EventCallback = std::function<void (const juce::String&, const juce::var&)>;
 
-    /** Every profile in the profile folders: the editor's, which offers them all. */
-    DeviceProfileService();
+    struct RackPort
+    {
+        juce::MidiDeviceInfo output, input;
+        std::function<bool (const juce::MidiMessage&)> send;
+    };
+    /** Every profile in the profile folders: the editor's, which offers them all. With a port,
+        a rack panel's service, bound to that one pair of MIDI endpoints. */
+    explicit DeviceProfileService (std::optional<RackPort> port = {});
+    void receiveRackMidi (const juce::MidiMessage&);
 
     /** Only the profiles a panel names (profileIdsNamedIn), the two every service may fall back to
         (test-cc-synth, generic-cc-dpd), and any other asked for by id later: a player's, exported or
@@ -126,6 +134,7 @@ public:
     bool hasEventCallback() const { return static_cast<bool> (eventCallback); }
 
 private:
+    const std::optional<RackPort> rackPort;
     struct LoadedProfile
     {
         juce::File file;

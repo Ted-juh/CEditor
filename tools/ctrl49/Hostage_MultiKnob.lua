@@ -1,3 +1,4 @@
+-- compact hardware upload
 -- Hostage CTRL49 page: a branded startup screen followed by the live eight-knob page.
 -- The session draws once while mode is 0, keeps that splash visible for its loading dwell,
 -- then calls set_mode(1) and redraws. The logo is uploaded as object 0x0210, already orange.
@@ -33,28 +34,69 @@ local SYM = { play = { 0, 84, 11, 12 }, stop = { 14, 85, 10, 10 }, run = { 28, 8
 
 -- BEGIN LIVE SKIN PALETTES
 local skins = {
-    { 0xFF101412, 0xFFFFF0CE, 0xFFB1B19E, 0xFFFFBD54 },
-    { 0xFFB4B9B3, 0xFF1C262B, 0xFF405053, 0xFF7B2B13 },
-    { 0xFF43281D, 0xFFF5DDB1, 0xFFCDB17F, 0xFFFFD684 },
-    { 0xFF0C172A, 0xFFDAFAFF, 0xFF7EB5CE, 0xFF4DE8FF },
-    { 0xFF111111, 0xFFFFFFFF, 0xFF9A9A9A, 0xFFF09609 },
-    { 0xFF0F1424, 0xFFE6E9F5, 0xFF8890B0, 0xFFFFB547 },
-    { 0xFFEEEDE8, 0xFF151515, 0xFF6E6D68, 0xFFFF6A13 },
-    { 0xFF1E4C8A, 0xFFE8F1FF, 0xFF9FC1EC, 0xFFFFD54A },
-    { 0xFFFFD23F, 0xFF111111, 0xFF5A503F, 0xFFE8317F },
-    { 0xFFAFBF73, 0xFF1E2913, 0xFF56653A, 0xFF0B1205 },
-    { 0xFFB8181F, 0xFFFFFFFF, 0xFFFFC9C4, 0xFFFFD447 },
-    { 0xFF2B2B2D, 0xFFF4EFE2, 0xFFC9C4B5, 0xFFF2C514 },
-    { 0xFF151515, 0xFFF4F1EA, 0xFFBEBEBE, 0xFFFFB347 },
-    { 0xFF06100A, 0xFFFFF8E6, 0xFFE3DCC6, 0xFFFFB04A },
+    { 0xFF2E2E2C, 0xFFF0EEE6, 0xFFCDCAB9, 0xFFF0EEE6, 0xFF8A887E, 0xFF151816, 0xFF0C0E0D, 0xFF3A3A37, 0xFF8A887E, 0xFF6A6A64, 0xFF232624, 0xFFFFB73E, 0xFF9CFFD0, 0xFFFF7A5A, 0xFFE4E2DA, 0xFF0C0E0D, 0xFF2E2E2C, 2 },
+    { 0xFFB4B9B3, 0xFF1C262B, 0xFF405053, 0xFFC8701E, 0xFF57605E, 0xFFDCC994, 0xFFEAD7A4, 0xFF9AA09A, 0xFF405053, 0xFF57605E, 0xFFC9B57E, 0xFF1D313E, 0xFF2F7A3A, 0xFF7B2B13, 0xFFFFFDF4, 0xFF1C262B, 0xFF1C262B, 3 },
+    { 0xFF43281D, 0xFFF5DDB1, 0xFFCDB17F, 0xFFFFB060, 0xFFB29463, 0xFF24170F, 0xFF19100A, 0xFF5A3A28, 0xFFCDB17F, 0xFF99743B, 0xFF3A2617, 0xFFB29463, 0xFFFFD684, 0xFFE07A3A, 0xFFF5DDB1, 0xFF19100A, 0xFF43281D, 6 },
+    { 0xFF0C172A, 0xFFDAFAFF, 0xFF7EB5CE, 0xFFFFD24D, 0xFF3D85AF, 0xFF0E2238, 0xFF050E1D, 0xFF153953, 0xFF7EB5CE, 0xFF3D85AF, 0xFF153953, 0xFF3D85AF, 0xFF4DE8FF, 0xFFFF5CD6, 0xFFCFEFFF, 0xFF050E1D, 0xFF0C172A, 6 },
+    { 0xFF111111, 0xFFFFFFFF, 0xFF9A9A9A, 0xFFF09609, 0xFF7A7A7A, 0xFF262626, 0xFF1D1D1D, 0xFF2C2C2C, 0xFF6A6A6A, 0xFF6A6A6A, 0xFF3A3A3A, 0xFF1BA1E2, 0xFF8CBF26, 0xFFD80073, 0xFFE6E6E6, 0xFF111111, 0xFF111111, 0 },
+    { 0xFF0F1424, 0xFFE6E9F5, 0xFF8890B0, 0xFFFFB547, 0xFF6B7393, 0xFF1F2742, 0xFF171D33, 0xFF232B48, 0xFF565E7E, 0xFF4A5378, 0xFF2B3456, 0xFF8B7CFF, 0xFF2DD4BF, 0xFFFF5C93, 0xFFD9DCE8, 0xFF1A1F33, 0xFF0F1424, 4 },
+    { 0xFFEEEDE8, 0xFF151515, 0xFF6E6D68, 0xFF151515, 0xFF8C8B86, 0xFFE4E3DD, 0xFFF8F7F3, 0xFFCFCEC8, 0xFF8C8B86, 0xFF8C8B86, 0xFFCFCEC8, 0xFF2F5BEA, 0xFFFF6A13, 0xFF1A3DB8, 0xFFD2D1CB, 0xFF151515, 0xFF151515, 0 },
+    { 0xFF1E4C8A, 0xFFE8F1FF, 0xFF9FC1EC, 0xFFFFD54A, 0xFF7FA5D6, 0xFF22508C, 0xFF183F74, 0xFF3568A9, 0xFF9FC1EC, 0xFF9FC1EC, 0xFF3568A9, 0xFF9FC1EC, 0xFFE8F1FF, 0xFFFF6B6B, 0xFFD6E6FA, 0xFF183F74, 0xFF1E4C8A, 2 },
+    { 0xFFFFF1D0, 0xFF111111, 0xFF5A503F, 0xFFFFD23F, 0xFF7A6F5A, 0xFFEFE7D2, 0xFFFFFFFF, 0xFFE9DFC6, 0xFF5A503F, 0xFF111111, 0xFFD6CAA8, 0xFF3D7BFF, 0xFFE8317F, 0xFF111111, 0xFFEFE3C2, 0xFF111111, 0xFF111111, 4 },
+    { 0xFFB5C57A, 0xFF1E2913, 0xFF56653A, 0xFF0B1205, 0xFF6E7E48, 0xFFA0B065, 0xFFA8B86D, 0xFF9AAA5E, 0xFF56653A, 0xFF1E2913, 0xFF93A358, 0xFF56653A, 0xFF0B1205, 0xFF1E2913, 0xFFC5D48A, 0xFF1E2913, 0xFFB5C57A, 0 },
+    { 0xFFC31F26, 0xFFFFFFFF, 0xFFFFC9C4, 0xFFFFD447, 0xFFF09A94, 0xFF2A1012, 0xFF1A0D0E, 0xFF7A0D12, 0xFFFFC9C4, 0xFFFF6A60, 0xFF3A1416, 0xFFFF6A60, 0xFFFFE7E2, 0xFFFF6A5A, 0xFFF2E6E4, 0xFF2A0A0C, 0xFFC31F26, 3 },
+    { 0xFF2D2D2F, 0xFFEDE6CF, 0xFFC9C4B5, 0xFFF2A33A, 0xFF8E8C86, 0xFF222224, 0xFF171718, 0xFF46464A, 0xFF8E8C86, 0xFF77746E, 0xFF333336, 0xFFF07F1A, 0xFFF2C514, 0xFFD7262A, 0xFFEDE6CF, 0xFF151516, 0xFF2D2D2F, 3 },
+    { 0xFF151515, 0xFFF2F2F2, 0xFFBEBEBE, 0xFFF2F2F2, 0xFF9A9A9A, 0xFF141414, 0xFF060606, 0xFF2E2E2E, 0xFF9A9A9A, 0xFF6A6C6E, 0xFF222222, 0xFFC08A50, 0xFFFFB347, 0xFFFFC46B, 0xFFE8E4DA, 0xFF0A0A0A, 0xFF151515, 3 },
+    { 0xFF58665C, 0xFFEDE4C8, 0xFFE3DCC6, 0xFFFFB04A, 0xFFA8AE9F, 0xFF0C1A10, 0xFF040D07, 0xFF3E4840, 0xFFD2CCB6, 0xFF87958A, 0xFF163A20, 0xFF4FD46E, 0xFF9DFFB0, 0xFFF2FFF4, 0xFFEDE4C8, 0xFF1E2620, 0xFF58665C, 2 },
 }
 -- END LIVE SKIN PALETTES
 local skin, skin_decoded = 0, false
+local neon_decoded = false
+local IMAGE_WHITE = WHITE
+local classic = { BLACK, WHITE, GREY, ORANGE, DIM, DARK, ROW }
+local function role(index, fallback)
+    local palette = skins[skin]
+    if palette then return palette[index] end
+    return fallback
+end
+local function panel(x,y,w,h,colour)
+    local radius = math.min(3,role(18,0))
+    if radius == 0 then draw_rect(x,y,w,h,colour)
+    else
+        draw_rect(x+radius,y,w-radius*2,h,colour)
+        draw_rect(x,y+radius,w,h-radius*2,colour)
+    end
+    if skin == 9 then
+        draw_rect(x,y,w,1,WHITE); draw_rect(x,y+h-1,w,1,WHITE)
+        draw_rect(x,y,1,h,WHITE); draw_rect(x+w-1,y,1,h,WHITE)
+    end
+end
+local function panel_colour(bg, ink)
+    local colour = 0xFF000000
+    for i = 0, 2 do
+        local unit = 256 ^ i
+        local a, b = math.floor(bg / unit) % 256, math.floor(ink / unit) % 256
+        colour = colour + math.floor((a * 5 + b) / 6) * unit
+    end
+    return colour
+end
 function set_skin(args)
     local id = get_byte(args, 0)
-    skin = skins[id] and id or 0
-    if skin ~= 0 and not skin_decoded then
-        decode_image(14, 0x0220, 18, 0x0221, WHITE)
+    id = skins[id] and id or 0
+    if skin == id then return end
+    skin = id
+    local palette = skins[skin] or classic
+    BLACK, WHITE, GREY, ORANGE = palette[1], palette[2], palette[3], palette[4]
+    DIM, DARK, ROW = palette[5] or GREY, palette[6] or GREY, palette[7] or panel_colour(BLACK, WHITE)
+    READY, WARN = role(13,0xFF2DD4BF), role(4,0xFFFF4D6A)
+    SUGGEST, EMPTY = role(12,0xFF8B7CFF), role(8,0xFF1A202A)
+    if skin == 4 then
+        if not neon_decoded then
+            decode_image(14, 0x0240, 18, 0x0241, IMAGE_WHITE)
+            neon_decoded = true
+        end
+    elseif skin ~= 0 and not skin_decoded then
+        decode_image(14, 0x0220, 18, 0x0221, IMAGE_WHITE)
         skin_decoded = true
     end
 end
@@ -68,6 +110,7 @@ local values = { 0, 0, 0, 0, 0, 0, 0, 0 }
 -- A control page also sends each value as the plug-in writes it ("2.40 kHz") and which page of
 -- how many it is (set_values past byte 12); nil when the host did not, and the page shows the
 -- 0-127 positions as before.
+local envelope_layout = false
 local value_texts = nil
 local page_number, page_count = 0, 0
 -- The browser (set_values kind 7) sends no value texts, so its rings carry no numbers (the
@@ -172,14 +215,14 @@ end
 local knobs_decoded = false
 local function ensure_knobs()
     if knobs_decoded then return end
-    decode_image(14, KNOB_PNG_ID, 18, KNOB_DECODED_ID, WHITE)
+    decode_image(14, KNOB_PNG_ID, 18, KNOB_DECODED_ID, IMAGE_WHITE)
     knobs_decoded = true
 end
 
 function init(args)
     if initialized then return end
     configure_text()
-    decode_image(14, LOGO_PNG_ID, 18, LOGO_DECODED_ID, WHITE)
+    decode_image(14, LOGO_PNG_ID, 18, LOGO_DECODED_ID, IMAGE_WHITE)
     if pcall and set_hook_enabled then pcall(set_hook_enabled, 2, 1) end
     initialized = true
 end
@@ -235,6 +278,7 @@ function set_values(args)
     if beats_per_bar > 16 then beats_per_bar = 16 end
     -- a control page's extension (Ctrl49RackDisplay.h): the page number, then each value's text
     value_texts = nil
+    envelope_layout = false
     page_number, page_count = 0, 0
     browse_line = ""
     if #args > 13 then
@@ -243,6 +287,7 @@ function set_values(args)
         value_texts = {}
         local i = 14
         for slot = 1, 8 do value_texts[slot], i = read_string(args, i) end
+        envelope_layout = page_kind == 0 and i < #args and get_byte(args, i) == 1
         if page_kind == 7 then browse_line = read_string(args, i) end
     end
 end
@@ -328,6 +373,22 @@ local function symbol(name, x, y, colour)
 end
 
 local function title_bar(text, right)
+    if skin ~= 0 then
+        if skin == 13 then
+            for side=0,1 do
+                for strip=0,1 do draw_image(18,0x0221,side*476,25+strip*116,645,616,4,116,IMAGE_WHITE) end
+            end
+        end
+        if skin == 4 then
+            draw_image(18, 0x0241, 0, 0, 0, 0, 480, 24, IMAGE_WHITE)
+            draw_image(18, 0x0241, 0, 250, 0, 252, 480, 20, IMAGE_WHITE)
+        else
+            draw_rect(0, 3, 480, 21, ROW)
+        end
+        say(HEAD, text, WHITE, 10, 0, 134, 24)
+        say(ROWNUM, right, GREY, 146, 1, 324, 22)
+        return
+    end
     text_data.set(TITLE, { text = text, color = WHITE })
     draw_text(TITLE, 0, 5, 480, 22)
     if right ~= "" then say(ROWNUM, right, GREY, 240, 6, 232, 20) end
@@ -479,6 +540,12 @@ function set_layers(args)
         layers.held[get_byte(args, i)] = get_byte(args, i + 1)
         i = i + 2
     end
+    layers.last = nil
+    if i + 1 + layers.rows < #args then
+        layers.last = get_byte(args, i)
+        layers.velocity = get_byte(args, i + 1)
+        for r = 1, layers.rows do layers.parts[r].percent = get_byte(args, i + 1 + r) end
+    end
     page_kind = 3
 end
 
@@ -557,15 +624,23 @@ local function draw_layers()
                     end
                 end
             else
-                draw_rect(x0, y + 14, x1 + w1 - x0, 3, band)
+                local top = y + 11 + math.floor((127 - p.vhi) * 6 / 126)
+                local bottom = y + 11 + math.ceil((127 - p.vlo) * 6 / 126)
+                draw_rect(x0, top, x1 + w1 - x0, math.max(1, bottom - top + 1), band)
             end
             -- a note it answers is a white notch in its band, below the name rather than over it
             for n, v in pairs(sounding) do
-                if answers(p, n, v) then
+                if answers(p, n, v) and (n ~= layers.last or p.percent > 0) then
                     local kx, kw = key_x(n)
                     draw_rect(kx, y + 12, kw, 6, WHITE)
                 end
             end
+        end
+        if layers.last ~= nil and layers.last >= layers.key and layers.last <= layers.key + 48 then
+            local x, w = key_x(layers.last)
+            local mark = DARK
+            if p.percent > 0 then mark = WHITE end
+            draw_rect(x, y + 12 + math.floor((127 - layers.velocity) * 4 / 126), w, 2, mark)
         end
         local text = p.name
         if p.vlo > 1 or p.vhi < 127 then text = text .. "  VEL " .. tostring(p.vlo) .. "-" .. tostring(p.vhi) end
@@ -626,9 +701,9 @@ local function draw_layers()
             if (pass == 1 and not black) or (pass == 2 and black) then
                 local x, w = key_x(n)
                 local v = sounding[n]
-                local c = 0xFFC9CEE0
-                if (n < in_lo or n > in_hi) then c = 0xFF3D4250 end
-                if black then c = 0xFF161A2B end
+                local c = role(15,0xFFC9CEE0)
+                if (n < in_lo or n > in_hi) then c = role(6,0xFF3D4250) end
+                if black then c = role(16,0xFF161A2B) end
                 if v ~= nil then
                     c = DIM
                     for r = layers.rows, 1, -1 do
@@ -639,7 +714,8 @@ local function draw_layers()
             end
         end
     end
-    say(SMALL, "E1 PART  E2 LOW  E3 HIGH  E4 TRANSPOSE  E5 VEL LOW  E6 VEL HIGH", DARK, 12, 250, 460, 16)
+    say(SMALL, "HOLD PAD 1 LOW  2 HIGH  3 SOFT  4 HARD    5 MUTE  8 BACK", GREY, 12, 242, 460, 14)
+    say(SMALL, "E1 PART  2-3 KEYS  4 TRANS  5-6 VEL  7 FADE  8 GROUP", GREY, 12, 255, 460, 16)
 end
 
 -- CUE: set_cue (Ctrl49StagePages.h has the bytes). The setlist's cue screen: the song on stage
@@ -674,7 +750,7 @@ local function clock(s)
 end
 
 local function draw_cue()
-    local accent = PART_COLOURS[3]
+    local accent = skin ~= 0 and ORANGE or PART_COLOURS[3]
     title_bar("CUE", cue.set_s > 0 and ("SET " .. clock(cue.set_s)) or "")
     if cue.current == 0 then
         say(HEAD, "NO SONG ON STAGE YET", WHITE, 12, 70, 456, 24)
@@ -786,7 +862,7 @@ local function draw_changes()
     say(SMALL, against, GREY, 12, 54, 330, 16)
     if chg.saves > 1 then say(ROWNUM, "SAVE " .. tostring(chg.back + 1) .. " OF " .. tostring(chg.saves), GREY, 340, 54, 128, 16) end
     -- where the part is playing between the save and now
-    local accent = PART_COLOURS[2]
+    local accent = skin ~= 0 and ORANGE or PART_COLOURS[2]
     say(SMALL, "SAVED", GREY, 12, 74, 44, 14)
     say(ROWNUM, "NOW", GREY, 424, 74, 44, 14)
     draw_rect(60, 81, 360, 2, DARK)
@@ -957,7 +1033,7 @@ end
 -- lane are faint, the cursor walks them too, and a line under eight of them says which the pads are.
 local live = { flags = 0, mode = 0, spb = 4, gate = 50, steps = {}, cursor = 0, playing = 0, tempo = 0,
                key = 36, zones = {}, focused = 255, held = {}, arp = {}, part = "" }
-local ARP_MODES = { "UP", "DOWN", "UP-DOWN", "DOWN-UP", "ORDER", "RANDOM", "CHORD", "PATTERN" }
+local ARP_MODES = { "UP", "DOWN", "UP-DOWN", "DOWN-UP", "ORDER", "RANDOM", "CHORD", "PATTERN", "UP+DOWN", "CONVERGE", "DIVERGE", "PINKY", "THUMB" }
 local RATE_NAMES = { [1] = "1/4", [2] = "1/8", [3] = "1/8T", [4] = "1/16", [6] = "1/16T", [8] = "1/32",
                      [12] = "1/32T", [16] = "1/64" }
 
@@ -973,7 +1049,7 @@ function set_live(args)
     local i = 12
     live.steps = {}
     for k = 1, count do
-        live.steps[k] = { vel = get_byte(args, i), oct = get_byte(args, i + 1) - 2, rat = get_byte(args, i + 2),
+        live.steps[k] = { vel = get_byte(args, i), oct = (get_byte(args, i + 1) + 128) % 256 - 130, rat = get_byte(args, i + 2),
                           chance = get_byte(args, i + 3), tie = get_byte(args, i + 4) }
         i = i + 5
     end
@@ -989,7 +1065,13 @@ function set_live(args)
     live.arp = {}
     n = get_byte(args, i); i = i + 1
     for k = 1, n do live.arp[get_byte(args, i)] = true; i = i + 1 end
-    live.part = read_string(args, i)
+    live.part, i = read_string(args, i)
+    live.melody = {}
+    if i < #args then
+        local length = get_byte(args, i)
+        live.semitones = get_byte(args, i + 1) == 1
+        for k = 1, length do live.melody[k] = get_byte(args, i + 1 + k) - 1 end
+    end
     page_kind = 9
 end
 
@@ -1019,16 +1101,21 @@ local function draw_live()
         local q = live.steps[p]
         local x = GX + (p - 1) * GP
         local playing = on and live.playing == p
+        if skin >= 5 and q ~= nil then
+            draw_image(18, 0x0221, x, GY, (skin - 1) * 50, 672, GW, GH, IMAGE_WHITE)
+        elseif skin ~= 0 and q ~= nil then
+            draw_rect(x, GY, GW, GH, ROW)
+        end
         if p - 1 == live.cursor then draw_rect(x, GY, GW, GH, ROW) end
-        local c = DIM
+        local c = skin ~= 0 and ORANGE or DIM
         if playing then c = accent end
         if not on then c = DARK end
         if q == nil then
             -- past the end of the lane: a place, and nothing in it
-            draw_rect(x + 11, base - 2, GW - 22, 2, PAST)
+            draw_rect(x + 11, base - 2, GW - 22, 2, role(8,PAST))
             q = { vel = 0, oct = 0, rat = 1, chance = 100, tie = 0 }
         elseif q.vel > 0 then
-            local h = math.floor(q.vel * tall / 127)
+            local h = math.max(1, math.floor(q.vel * tall / 127))
             if h > 0 then draw_rect(x + 6, base - h, GW - 12, h, c) end
             local dots = q.rat * 5 - 2
             for j = 1, q.rat do draw_rect(x + math.floor((GW - dots) / 2) + (j - 1) * 5, GY + 3, 3, 3, c) end
@@ -1036,9 +1123,18 @@ local function draw_live()
         else
             draw_rect(x + 8, base - 2, GW - 16, 2, DARK)
         end
+        if live.mode == 7 and live.melody and #live.melody > 0 then
+            local pitch = live.melody[(p - 1) % #live.melody + 1]
+            local label = pitch < 0 and "REST" or (live.semitones and signed_int(pitch - 12) or "D" .. tostring(pitch + 1))
+            draw_rect(x + 1, base - 16, GW - 2, 14, ROW)
+            say(SMALL, label, WHITE, x + 1, base - 16, GW - 2, 14)
+        end
         if q.oct ~= 0 then say(SMALL, signed_int(q.oct), GREY, x, base + 3, GW, 12) end
         if q.chance < 100 then say(SMALL, tostring(q.chance) .. "%", DARK, x, base + 15, GW, 12) end
-        if playing then outline(x, GY, GW, GH, accent) end
+        if skin ~= 0 then
+            if p - 1 == live.cursor then outline(x, GY, GW, GH, WHITE) end
+            if playing then draw_rect(x + 2, GY + GH - 4, GW - 4, 3, ORANGE) end
+        elseif playing then outline(x, GY, GW, GH, accent) end
     end
     -- where a lane shorter than sixteen ends and goes round: a bar in the gap after its last step
     if #live.steps > 0 and #live.steps < 16 then
@@ -1077,8 +1173,8 @@ local function draw_live()
             local black = is_black(n % 12)
             if (pass == 1 and not black) or (pass == 2 and black) then
                 local x, w = key_at(live.key, n)
-                local c = 0xFFC9CEE0
-                if black then c = 0xFF161A2B end
+                local c = role(15,0xFFC9CEE0)
+                if black then c = role(16,0xFF161A2B) end
                 if live.held[n] or held[n] ~= nil then
                     c = DIM
                     for z = #live.zones, 1, -1 do
@@ -1113,6 +1209,7 @@ local function draw_live()
     end
     for k = 1, 8 do
         local x = 4 + (k - 1) * 59
+        if skin ~= 0 then draw_rect(x, 210, 57, 37, ROW) end
         say(SMALL, labels[k], DIM, x, 212, 57, 12)
         say(ROWTXT, values[k], k == 1 and WHITE or GREY, x, 226, 57, 18)
     end
@@ -1122,16 +1219,9 @@ end
 
 -- --- METERS -----------------------------------------------------------------------------------------
 
--- set_meters (Ctrl49StagePages.h has the bytes): every part's level after its fader, left and
--- right, as the loudest peak since the last redraw, its fader, and the master's. Five parts and
--- the master on strips, E1-E5 and E6 their faders, E7 the parts on the strips. Peak hold, the clip
--- lamps and the master's last seconds the page keeps itself, from the levels it is sent: a redraw
--- that comes without news (the keyboard redrawing when asked) does not age them.
-local meters = { count = 0, first = 0, strips = 0, touched = 255, parts = {}, master = { 0, 0, 0 } }
-local meter_hold = {}      -- per strip (6 the master): { level, frames left }
-local meter_clip = {}      -- per strip: frames the clip lamp stays lit
-local meter_history = {}   -- the master's loudest side, newest first
-local METER_HISTORY = 48
+-- The desk shares its eight channel positions with F1-F8. VOL is always the ninth strip.
+local meters = { strips = 0, first = 0, bank = "", touched = 255, parts = {}, master = {0,0,0} }
+local meter_hold, meter_clip = {}, {}
 local HOLD_FRAMES, CLIP_FRAMES = 15, 30   -- at the 10 redraws a second HoSTage sends: 1.5 s, 3 s
 local CLIP_BYTE = 115                     -- 0 dBFS (metersLevelByte)
 
@@ -1156,98 +1246,186 @@ local function meters_age(strip, l, r)
 end
 
 function set_meters(args)
-    local first = get_byte(args, 1)
-    if first ~= meters.first then meter_hold = {}; meter_clip = {} end   -- other parts on the strips
-    meters.count = get_byte(args, 0); meters.first = first; meters.strips = get_byte(args, 2)
-    meters.touched = get_byte(args, 3)
+    meters.strips = math.min(8,get_byte(args,2))
+    meters.touched = get_byte(args,3)
     local i = 4
-    meters.parts = {}
+    local parts = {}
     for k = 1, meters.strips do
-        local p = { l = get_byte(args, i), r = get_byte(args, i + 1), fader = get_byte(args, i + 2),
-                    flags = get_byte(args, i + 3) }
-        p.name, i = read_string(args, i + 4)
-        meters.parts[k] = p
-        meters_age(k, p.l, p.r)
+        local p = { l = get_byte(args,i), r = get_byte(args,i+1), fader = get_byte(args,i+2), flags = get_byte(args,i+3) }
+        p.name,i = read_string(args,i+4)
+        parts[k] = p
     end
-    meters.master = { get_byte(args, i), get_byte(args, i + 1), get_byte(args, i + 2) }
-    meters_age(6, meters.master[1], meters.master[2])
-    -- newest first; no table library assumed (the stress page found none promised)
-    for k = math.min(#meter_history, METER_HISTORY - 1), 1, -1 do meter_history[k + 1] = meter_history[k] end
-    meter_history[1] = math.max(meters.master[1], meters.master[2])
+    meters.master = {get_byte(args,i),get_byte(args,i+1),get_byte(args,i+2)}
+    meters.bank,i = read_string(args,i+3)
+    meters.first = get_byte(args,i)
+    meters.total = get_byte(args,i+1)
+    meters.mode = get_byte(args,i+2)
+    i = i+3
+    for k = 1, meters.strips do
+        local p = parts[k]
+        p.id,i = read_string(args,i)
+        p.kind,p.pan,p.gr,p.state = get_byte(args,i),get_byte(args,i+1),get_byte(args,i+2),get_byte(args,i+3)
+        i = i+4
+        if not meters.parts[k] or meters.parts[k].id ~= p.id then meter_hold[k] = nil; meter_clip[k] = nil end
+        meters_age(k,p.l,p.r)
+    end
+    local mix
+    mix,i = read_string(args,i)
+    if mix ~= meters.mix then
+        meter_hold={}; meter_clip={}
+        for k=1,meters.strips do meters_age(k,parts[k].l,parts[k].r) end
+    end
+    meters.mix = mix
+    meters.mixSlot = get_byte(args,i)
+    meters.mixNames = {}
+    local count = get_byte(args,i+1)
+    i=i+2
+    for k=1,math.min(count,6) do meters.mixNames[k],i=read_string(args,i) end
+    if #args >= i + meters.strips + 1 then
+        for k=1,meters.strips do parts[k].handle = get_byte(args,i+k-1) end
+        meters.master[4] = get_byte(args,i+meters.strips)
+    end
+    meters.parts = parts
+    meters_age(9,meters.master[1],meters.master[2])
     page_kind = 8
 end
 
-local MX, MY, MW, MH = 8, 50, 56, 144     -- the first strip, a strip's pitch, the meters' height
-
--- A level byte's height on the meters: -48 dB at the bottom, +6 dB at the top.
-local function meter_h(b)
+local function desk_height(b)
     if b == 0 then return 0 end
-    return math.max(0, math.min(MH, math.floor((meter_db(b) + 48) * MH / 54)))
+    return math.max(0, math.min(134, math.floor((meter_db(b) + 48) * 134 / 54)))
 end
 
-local function draw_strip(k, name, l, r, fader, colour, off)
-    local x = MX + (k - 1) * MW
-    local touched = meters.touched == k - 1
-    say(SMALL, name, touched and WHITE or GREY, x, 32, MW - 4, 14)
-    draw_rect(x + 6, MY, 30, MH, ROW)
-    if (meter_clip[k] or 0) > 0 then draw_rect(x + 6, MY - 6, 30, 4, WARN) end
-    for side = 0, 1 do
-        local b = side == 0 and l or r
-        local h = meter_h(b)
-        local c = colour
-        if off then c = DARK end
-        if b > CLIP_BYTE then c = WARN end
-        if h > 0 then draw_rect(x + 8 + side * 14, MY + MH - h, 12, h, c) end
+local desk_modes = {
+    {"M","Mute",0xFF50A9FF}, {"L","Listen",0xFF55DB87},
+    {"S","Solo",0xFFFFD257}, {"O","On/Off",0xFFFF6565}
+}
+
+local function draw_desk_strip(k, name, l, r, fader, flags, gr, state, handle, kind)
+    local x = 4 + (k - 1) * 52
+    local accent = skin > 0 and skins[skin][2] or PART_COLOURS[(k-1)%8+1]
+    outline(x,32,50,207,meters.touched == k-1 and WHITE or ROW)
+    say(SMALL,name,WHITE,x+2,34,46,26)
+    draw_rect(x+17,63,3,134,GREY)
+    draw_rect(x+33,63,10,134,ROW)
+    -- Older payloads carry only the gain readout. Convert dB back to linear travel.
+    if handle == nil then handle = fader == 0 and 0 or math.floor(67 * 10^(meter_db(fader)/20) + 0.5) end
+    local y = 196-math.min(134,handle)
+    if skin > 0 then
+        local id,sx,sy = 0x0221,(skin-1)*50,616
+        if skin == 4 then id,sx,sy = 0x0241,112,592 end
+        draw_image(18,id,x+1,y-17,sx,sy,34,40,IMAGE_WHITE)
+    else
+        draw_rect(x+4,y-2,25,5,accent)
     end
-    local hold = meter_hold[k] or { 0, 0 }
-    local hh = meter_h(hold[1])
-    if hh > 0 then draw_rect(x + 8, MY + MH - hh, 26, 2, WHITE) end
-    -- the fader, on the meters' own scale
-    local fh = meter_h(fader)
-    if fader > 0 then draw_rect(x + 38, MY + MH - fh - 1, 6, 3, touched and WHITE or colour) end
-    say(SMALL, meter_db_text(hold[1]), GREY, x, MY + MH + 4, MW - 4, 14)
-    local f = meter_db_text(fader)
-    if fader == 0 then f = "OFF" end
-    if off then f = "MUTED" end
-    say(ROWTXT, f, touched and WHITE or GREY, x, MY + MH + 22, MW - 4, 16)
+    for side = 0,1 do
+        local h = desk_height(side == 0 and l or r)
+        if h > 0 then
+            if skin == 4 then draw_image(18,0x0241,x+34+side*5,197-h,148,592+144-h,3,h,IMAGE_WHITE)
+            else draw_rect(x+33+side*6,197-h,4,h,accent) end
+        end
+    end
+    local held = desk_height(meter_hold[k][1])
+    if held > 0 then draw_rect(x+33,197-held,10,1,WHITE) end
+    if (meter_clip[k] or 0) > 0 then draw_rect(x+32,60,12,3,WARN) end
+    if gr > 0 then draw_rect(x+45,63,2,math.min(134,gr*4),WARN) end
+    say(SMALL,meter_db_text(fader),WHITE,x+1,202,48,15)
+    if k < 9 then
+        draw_rect(x+2,220,46,16,0xFF101216)
+        local active = { flags%2==1, state>=2, state%2==1, math.floor(flags/2)%2==0 }
+        for i=1,(kind==0 and 4 or 3) do
+            local item = desk_modes[i]
+            say(SMALL,item[1],active[i] and item[3] or 0xFFAFB4BC,x+5+(i-1)*11,221,11,14)
+        end
+    end
+end
+
+local feedback_view = {}
+function set_feedback(args)
+    feedback_view.hz=get_byte(args,0)+256*get_byte(args,1)
+    feedback_view.notch=get_byte(args,2)+256*get_byte(args,3)
+    feedback_view.name=read_string(args,4)
+    page_kind=18
+end
+
+local function draw_feedback()
+    title_bar("FEEDBACK FINDER",feedback_view.name)
+    local accent=skin>0 and skins[skin][2] or WHITE
+    say(ROWTXT,feedback_view.hz>0 and tostring(feedback_view.hz).." Hz" or "Listening for a sustained ring",accent,12,65,450,36)
+    say(ROWTXT,feedback_view.notch>0 and "Active notch: "..tostring(feedback_view.notch).." Hz" or "No notch applied",WHITE,12,130,450,36)
+    say(SMALL,"PAD 1 APPLY    PAD 2 REMOVE    PAD 8 BACK",GREY,8,249,464,18)
+end
+
+local channel = {values={},positions={},hz={}}
+function set_channel(args)
+    channel.flags = get_byte(args,0)
+    channel.selected = get_byte(args,1)
+    local i = 2
+    channel.name,i = read_string(args,i)
+    channel.inserts,i = read_string(args,i)
+    for k=1,8 do
+        channel.positions[k] = get_byte(args,i)
+        channel.values[k],i = read_string(args,i+1)
+    end
+    for k=1,4 do
+        channel.hz[k] = get_byte(args,i)+256*get_byte(args,i+1)
+        i=i+2
+    end
+    page_kind=17
+end
+
+local function draw_channel()
+    local labels={"Trim","Gate","Low shelf","Low mid","High mid","High shelf","Threshold","Ratio"}
+    local pads={"HP","Gate","EQ","Comp","Listen"}
+    local accent = skin > 0 and skins[skin][2] or WHITE
+    title_bar("CHANNEL",channel.name)
+    for k=1,8 do
+        local x=6+((k-1)%4)*118
+        local y=31+math.floor((k-1)/4)*74
+        local selected=channel.selected==k-1
+        outline(x,y,112,68,selected and accent or ROW)
+        say(SMALL,labels[k],GREY,x+4,y+3,102,14)
+        say(ROWTXT,channel.values[k],WHITE,x+4,y+18,102,24)
+        if k>=3 and k<=6 then say(SMALL,tostring(channel.hz[k-2]).." Hz",accent,x+4,y+42,102,14) end
+        draw_rect(x+4,y+61,102,2,ROW)
+        if channel.positions[k]>0 then draw_rect(x+4,y+61,channel.positions[k],2,accent) end
+    end
+    for k=1,5 do
+        local on=math.floor(channel.flags/2^(k-1))%2==1
+        local x=6+(k-1)*92
+        outline(x,184,86,23,on and accent or ROW)
+        say(SMALL,pads[k],on and WHITE or GREY,x+4,188,78,15)
+    end
+    say(SMALL,channel.inserts=="" and "No plug-in inserts" or "Inserts: "..channel.inserts,GREY,8,218,464,22)
+    say(SMALL,"SHIFT + E3-E6: BAND FREQUENCY      PAD 8: DESK",GREY,8,250,464,18)
 end
 
 local function draw_meters()
-    -- the loudest part now, at the top right
-    local loudest, top = nil, 0
-    for k = 1, meters.strips do
+    local bank = meters.bank or ""
+    if meters.total and meters.total > 8 then
+        bank = bank .. "  " .. tostring(meters.first+1) .. "-" .. tostring(meters.first+meters.strips)
+    end
+    local mix = meters.mix and meters.mix~=""
+    title_bar(mix and "MIX" or "DESK",bank)
+    for k = 1,meters.strips do
         local p = meters.parts[k]
-        if math.max(p.l, p.r) > top then loudest, top = p, math.max(p.l, p.r) end
+        draw_desk_strip(k,p.name,p.l,p.r,p.fader,p.flags,p.gr,p.state,p.handle,p.kind)
     end
-    local right = "NOTHING PLAYING"
-    if loudest ~= nil then right = loudest.name .. "  " .. meter_db_text(top) .. " dB" end
-    if meters.count > meters.strips then
-        right = tostring(meters.first + 1) .. "-" .. tostring(meters.first + meters.strips) .. " OF "
-                .. tostring(meters.count) .. "   " .. right
+    draw_desk_strip(9,mix and "MIX" or "MAIN",meters.master[1],meters.master[2],meters.master[3],0,0,0,meters.master[4])
+    if mix then
+        say(SMALL,"1-6 MIX   7 TALK   8 DESK   Shift + dial press: Feedback Finder",GREY,8,249,464,18)
+        return
     end
-    title_bar("METERS", right)
-    for k = 1, meters.strips do
-        local p = meters.parts[k]
-        local off = p.flags % 2 == 1 or math.floor(p.flags / 2) % 2 == 1
-        draw_strip(k, p.name, p.l, p.r, p.fader, PART_COLOURS[(meters.first + k - 1) % 8 + 1], off)
+    draw_rect(0,240,480,32,BLACK)
+    draw_rect(5,244,470,23,ROW)
+    outline(5,244,470,23,DIM)
+    say(SMALL,"Button Mode:",GREY,12,248,70,16)
+    local starts = {85,137,194,245}
+    for i,item in ipairs(desk_modes) do
+        local x = starts[i]
+        draw_rect(x,252,7,7,item[3])
+        say(SMALL,item[2],WHITE,x+10,248,44,16)
     end
-    -- the master in the sixth place whatever the rack holds, so E6 is always the master
-    draw_strip(6, "MASTER", meters.master[1], meters.master[2], meters.master[3], WHITE, false)
-    -- what the encoders do, under the fader values
-    local more = ""
-    if meters.count > 5 then more = "   E7 MORE PARTS" end
-    say(SMALL, "FADERS   E1-E5 THE PARTS   E6 THE MASTER" .. more, DIM, 8, 250, 464, 14)
-    -- the master's last seconds, newest on the right
-    local hx = MX + 6 * MW + 4
-    say(SMALL, "MASTER, LAST 5 S", GREY, hx, 32, 470 - hx, 14)
-    draw_rect(hx, MY, 2 * METER_HISTORY, MH, ROW)
-    for i = 1, #meter_history do
-        local h = meter_h(meter_history[i])
-        if h > 0 then
-            local x = hx + (METER_HISTORY - i) * 2
-            draw_rect(x, MY + MH - h, 2, h, meter_history[i] > CLIP_BYTE and WARN or DIM)
-        end
-    end
+    say(SMALL,"Shift + dial: Feedback Finder",GREY,308,248,160,16)
 end
 
 -- --- the knob pages -------------------------------------------------------------------------------
@@ -1281,9 +1459,82 @@ local function value_text(slot)
     return text
 end
 
--- The same assignments and payload as Classic, with the lab knob artwork
--- sampled at sixteen angles. Numbers always show the full live value.
+-- Horizontal distances show normalized parameter positions. The parameter readouts
+-- keep the units supplied by the instrument; this is not a time-calibrated plot.
+local function draw_envelope()
+    title_bar(title, "ADSR")
+    local roles = { "ATTACK", "DECAY", "SUSTAIN", "RELEASE" }
+    local bound = true
+    for i = 1, 4 do
+        if labels[i] == "" or labels[i]:sub(1,1) == "!" then bound = false end
+    end
+    draw_rect(8, 30, 464, 120, ROW)
+    if bound then
+        local x, y = 16, 140
+        local sustain = 140 - math.floor(values[3] * 100 / 127)
+        local ends = { {18 + values[1], 40}, {8 + values[2], sustain}, {38, sustain}, {8 + values[4], 140} }
+        for i = 1, 4 do
+            local width, target = ends[i][1], ends[i][2]
+            for dx = 0, width - 1, 3 do
+                local w = math.min(3, width - dx)
+                local a = y + math.floor((target - y) * dx / width)
+                local b = y + math.floor((target - y) * (dx + w) / width)
+                draw_rect(x + dx, math.min(a,b), w, math.abs(a-b) + 2, ORANGE)
+            end
+            x, y = x + width, target
+            if skin == 4 then
+                draw_image(18, 0x0241, x - 7, y - 7, 160, 592, 14, 14, IMAGE_WHITE)
+            elseif skin ~= 0 then
+                draw_image(18, 0x0221, x - 7, y - 7, (skin - 1) * 50, 658, 14, 14, IMAGE_WHITE)
+            end
+        end
+    else
+        say(ROWTXT, "Assign Attack, Decay, Sustain and Release in Surface", WHITE, 18, 76, 444, 24)
+    end
+    for i = 1, 8 do
+        local x = 4 + (i - 1) % 4 * 118
+        local y = i <= 4 and 158 or 204
+        if i == active + 1 then outline(x, y, 116, 44, ORANGE) end
+        local name = unmark(labels[i])
+        say(SMALL, roles[i] or name, GREY, x + 3, y + 1, 110, 14)
+        say(ROWTXT, name == "" and "-" or value_text(i), WHITE, x + 3, y + 17, 110, 22)
+    end
+    local name = unmark(labels[active + 1] or "")
+    say(SMALL, name, GREY, 10, 252, 460, 16)
+end
+
+-- The 80px Screen Lab knobs retain their original size in both rows.
+local function draw_neon_controls()
+    local ink, dim, cyan = skins[4][2], skins[4][3], skins[4][4]
+    draw_image(18, 0x0241, 0, 0, 0, 0, 480, 272, IMAGE_WHITE)
+    say(HEAD, title, ink, 12, 0, 348, 22)
+    say(ROWNUM, "PAGE " .. tostring(page_number) .. " / " .. tostring(page_count), dim, 360, 0, 108, 22)
+    for slot = 1, 8 do
+        local x = 8 + (slot - 1) % 4 * 118
+        local y = slot <= 4 and 24 or 138
+        local name, mark = unmark(labels[slot])
+        local assigned = name ~= "" or values[slot] ~= 0 or (value_texts and value_texts[slot] ~= "")
+        say(LBL, name, ink, x, y, 110, 16)
+        local frame = values[slot] * 23 / 127 + 0.5
+        frame = frame - frame % 1
+        draw_image(18, 0x0241, x + 15, y + 16, (frame % 6) * 80, 272 + (frame - frame % 6) / 6 * 80, 80, 80, IMAGE_WHITE)
+        say(VALM, assigned and value_text(slot) or "-", cyan, x + 8, y + 96, 94, 18)
+        if mark == "warn" then symbol("warn", x + 93, y + 16, WARN) end
+        if slot == active + 1 then
+            for side = 0, 1 do
+                local edge = y + 1 + side * 110
+                draw_rect(x+1, edge, 12, 2, cyan)
+                draw_rect(x+97, edge, 12, 2, cyan)
+                draw_rect(x+1, edge-side*6, 2, 8, cyan)
+                draw_rect(x+107, edge-side*6, 2, 8, cyan)
+            end
+            if assigned then say(LBL, name .. "   " .. value_text(slot), ink, 13, 252, 454, 20) end
+        end
+    end
+end
+
 local function draw_skinned_controls()
+    if skin == 4 then draw_neon_controls(); return end
     local palette = skins[skin]
     local bg, ink, label, accent = palette[1], palette[2], palette[3], palette[4]
     draw_rect(0, 0, 480, 272, bg)
@@ -1295,7 +1546,7 @@ local function draw_skinned_controls()
         if name ~= "" or values[slot] ~= 0 or (value_texts and value_texts[slot] ~= "") then
             local frame = values[slot] * 15 / 127 + 0.5
             frame = frame - frame % 1
-            draw_image(18, 0x0221, x + 10, y, frame * 44, (skin - 1) * 44, 44, 44, WHITE)
+            draw_image(18, 0x0221, x + 10, y, frame * 44, (skin - 1) * 44, 44, 44, IMAGE_WHITE)
             say(VALM, value_text(slot), ink, x - 21, y + 46, 106, 18)
             say(LBL, name, label, x - 21, y + 66, 106, 16)
             if mark == "warn" then symbol("warn", x + 53, y, WARN) end
@@ -1335,7 +1586,15 @@ local function draw_knobs()
             -- nothing on this knob: its ring, barely there, and no number
             draw_image(18, KNOB_DECODED_ID, x, y, 0, 0, FRAME, FRAME, EMPTY)
         else
+            if skin == 4 then
+                local frame = math.floor(values[slot] * 23 / 127 + 0.5)
+                draw_image(18, 0x0241, x - 8, y - 8, frame % 6 * 80, 272 + math.floor(frame / 6) * 80, 80, 80, IMAGE_WHITE)
+            elseif skin ~= 0 then
+                local frame = math.floor(values[slot] * 15 / 127 + 0.5)
+                draw_image(18, 0x0221, x + 10, y + 8, frame * 44, (skin - 1) * 44, 44, 44, IMAGE_WHITE)
+            else
             draw_image(18, KNOB_DECODED_ID, x, y, 0, FRAME * values[slot], FRAME, FRAME, is_active and ORANGE or DIM)
+            end
             local text = value_text(slot)
             if text ~= "" then
                 local box = VAL
@@ -1395,19 +1654,569 @@ end
 
 local function draw_rack()
     local presets = page_kind == 11
-    title_bar(rack_screen.title, rack_screen.position)
-    if #rack_screen.rows == 0 then say(ROWTXT, presets and "No presets for this part" or "No parts in rack", GREY, 10, 48, 450, 24) end
+    local neon = skin == 4
+    local ink, dim, accent = WHITE, GREY, ORANGE
+    if neon then
+        ink, dim, accent = skins[4][2], skins[4][3], skins[4][4]
+        draw_rect(0, 0, 480, 272, skins[4][1])
+        draw_image(18, 0x0241, 0, 0, 0, 0, 480, 24, IMAGE_WHITE)
+        draw_image(18, 0x0241, 0, 249, 0, 252, 480, 20, IMAGE_WHITE)
+        say(HEAD, rack_screen.title, ink, 12, 0, 354, 22)
+        say(ROWNUM, rack_screen.position, dim, 366, 0, 100, 22)
+    else
+        title_bar(rack_screen.title, rack_screen.position)
+    end
+    if #rack_screen.rows == 0 then say(ROWTXT, presets and "No presets for this part" or "No parts in rack", dim, 10, 48, 450, 24) end
     for r, row in ipairs(rack_screen.rows) do
         local y = 36 + (r - 1) * 38
-        if r == rack_screen.cursor then
-            draw_rect(4, y, 472, 36, ROW)
-            draw_rect(4, y, 3, 36, ORANGE)
+        if neon then
+            draw_rect(6, y, 468, 35, 0xFF28516A)
+            draw_rect(7, y + 1, 466, 33, 0xFF142337)
         end
-        say(ROWTXT, row.instrument, WHITE, 12, y + 7, presets and 365 or 215, 24)
-        say(ROWTXT, row.preset, GREY, presets and 386 or 230, y + 7, presets and 86 or 240, 24)
+        if r == rack_screen.cursor then
+            draw_rect(6, y + 1, 468, 33, neon and 0xFF21465C or ROW)
+            draw_rect(4, y, 3, 36, accent)
+        end
+        say(ROWTXT, row.instrument, ink, 12, y + 7, presets and 365 or 215, 24)
+        say(ROWTXT, row.preset, neon and presets and row.preset == "Loaded" and accent or dim, presets and 386 or 230, y + 7, presets and 86 or 240, 24)
     end
-    if presets then say(SMALL, rack_screen.path, GREY, 8, 228, 464, 18) end
-    say(SMALL, presets and "PRESS: OPEN/LOAD    LEFT: BACK    BROWSE: MENU" or "UP/DOWN OR DIAL: BROWSE     PRESS DIAL: SELECT     CONTROL: BACK", GREY, 8, 250, 464, 16)
+    if presets then say(SMALL, rack_screen.path, dim, 8, 228, 464, 18) end
+    say(SMALL, presets and "PRESS: OPEN/LOAD    LEFT: BACK    BROWSE: MENU" or "UP/DOWN OR DIAL: BROWSE     PRESS DIAL: SELECT     CONTROL: BACK", dim, 8, 250, 464, 16)
+end
+
+local footer_slots = {
+    [2] = { "Song", "", "", "", "", "", "", "Recheck" },
+    [3] = { "Part", "Low key", "High key", "Transp.", "Low vel", "High vel" },
+    [4] = { "Pick", "Reach", "Kind", "Keep" },
+    [5] = { "Song" },
+    [6] = { "Listen", "Change", "Put back", "History" }
+}
+
+local function draw_stage_footer()
+    local cells = footer_slots[page_kind]
+    draw_rect(0, 248, 480, 24, BLACK)
+    for i = 1, #cells do
+        if cells[i] ~= "" then
+            local x = 4 + (i - 1) * 59
+            draw_rect(x, 249, 57, 21, ROW)
+            say(SMALL, cells[i], WHITE, x + 2, 251, 54, 16)
+        end
+    end
+end
+
+local graphic = ""
+local eq_names = {
+ [4]={"120","450","2.2k","6.5k"},
+ [8]={"63","125","250","500","1k","2k","4k","8k"},
+ [16]={"25","40","63","100","160","250","400","630","1k","1.6k","2.5k","4k","6.3k","10k","12.5k","16k"},
+ [32]={"16","20","25","32","40","50","63","80","100","125","160","200","250","315","400","500","630","800","1k","1.25k","1.6k","2k","2.5k","3.15k","4k","5k","6.3k","8k","10k","12.5k","16k","20k"}
+}
+local graphic_presets = {"Flat","Warm","Presence","User 1","User 2","4 bands","8 bands","16 bands","32 bands"}
+function set_graphic_eq(args)
+    graphic = args
+    page_kind = 14
+end
+
+local function draw_graphic_eq()
+    local selected = get_byte(graphic,0)
+    local on = get_byte(graphic,1) == 1
+    local pickup = get_byte(graphic,2)
+    local preset = graphic_presets[get_byte(graphic,3)] or "Custom"
+    local menu = get_byte(graphic,4)
+    local accent = role(12, ORANGE)
+    if skin == 4 then
+        draw_rect(0,0,480,272,0xFF071725)
+        draw_image(18,0x0241,0,0,0,0,480,24,IMAGE_WHITE)
+        draw_image(18,0x0241,0,250,0,252,480,20,IMAGE_WHITE)
+    end
+    local count=get_byte(graphic,13)
+    if not eq_names[count] then count=8 end
+    local bank=get_byte(graphic,14)
+    local visible=math.min(8,count)
+    local title=count .. " bands   Bank " .. (bank+1) .. "/" .. math.ceil(count/8)
+    say(HEAD,menu > 0 and "Master EQ" or title,WHITE,8,1,270,23)
+    say(ROWNUM,(on and "On  " or "BYPASSED  ") .. preset,accent,275,2,200,22)
+    if menu > 0 then
+        local first=math.min(5,math.max(1,menu-2))
+        for i=first,first+4 do
+            local y=31+(i-first)*40
+            if i==menu then draw_rect(8,y,464,36,ROW); draw_rect(8,y,3,36,accent) end
+            say(ROWTXT,graphic_presets[i],i==menu and accent or WHITE,18,y+6,445,25)
+        end
+        say(SMALL,"Turn dial to browse   Press to select   Left to cancel",GREY,10,250,462,17)
+        return
+    end
+    local w=math.floor(438/count)
+    for i=0,count-1 do
+        local x=34+i*w
+        local active=math.floor(i/8)==bank
+        draw_rect(x,25,w-1,21,active and ROW or role(8, 0xFF172733))
+        draw_rect(x,43-math.floor(get_byte(graphic,15+i)*0.33),w-1,2,active and accent or GREY)
+    end
+    local strip=math.floor(440/visible)
+    for i=0,visible-1 do
+        local x=34+i*strip
+        if skin==4 then
+            if visible==4 then draw_rect(x,48,strip-2,191,ROW) end
+            draw_image(18,0x0241,x,48,0,592,53,87,IMAGE_WHITE)
+            draw_image(18,0x0241,x,135,56,592,53,104,IMAGE_WHITE)
+        else draw_rect(x,48,strip-2,191,ROW) end
+    end
+    for i=0,4 do
+        local y=55+i*36
+        say(SMALL,tostring(12-i*6),GREY,1,y-8,30,16)
+        draw_rect(34,y,438,1,i==2 and role(11, 0xFF85A6B8) or role(6, 0xFF334A58))
+    end
+    for i=0,visible-1 do
+        local x=34+i*strip
+        local gain=(get_byte(graphic,5+i)-24)/2
+        local y=127-math.floor(gain*6+0.5)
+        draw_rect(x+4,y-4,strip-10,8,role(10, 0xFF267595))
+        draw_rect(x+6,y-2,strip-14,2,accent)
+        say(SMALL,eq_names[count][bank*8+i+1],i==selected and accent or WHITE,x,217,strip-2,18)
+        if i==selected then
+            draw_rect(x,48,strip-2,2,accent); draw_rect(x,237,strip-2,2,accent)
+            draw_rect(x,48,2,190,accent); draw_rect(x+strip-4,48,2,190,accent)
+            local detail="F" .. (i+1) .. "    " .. eq_names[count][bank*8+i+1] .. " Hz    " .. (gain>0 and "+" or "") .. gain .. " dB"
+            say(VALM,detail,WHITE,7,247,245,24)
+        end
+    end
+    local hint=pickup==0 and "Pickup: lower fader" or pickup==2 and "Pickup: raise fader" or "Dial: EQ menu"
+    say(SMALL,hint,accent,257,249,211,19)
+end
+
+function set_eq(args)
+    set_labels(args)
+    page_kind = 12
+end
+
+local response_plot, module_trace = nil, nil
+function set_module(args)
+    set_labels(args)
+    page_kind=20
+    module_pads={}
+    local i=0
+    for n=1,9 do i=i+get_byte(args,i)+1 end
+    while i < #args and #module_pads<8 do
+        local name,j=read_string(args,i)
+        module_pads[#module_pads+1]={name=name,on=get_byte(args,j)%2==1,hint=get_byte(args,j)>=2}
+        i=j+1
+    end
+    response_plot,module_trace=nil,nil
+    if (title=="VELOCITY" or title=="EXPRESSION") and i+36<=#args then
+        response_plot={}
+        for n=1,36 do response_plot[n]=get_byte(args,i+n-1) end
+    elseif i+3<=#args and get_byte(args,i)==84 then
+        module_trace={{},{}}
+        i=i+1
+        for lane=1,2 do
+            local count=get_byte(args,i)
+            i=i+1
+            for n=1,count do
+                if i+5>#args then break end
+                module_trace[lane][n]={get_byte(args,i),get_byte(args,i+1),get_byte(args,i+2),get_byte(args,i+3),get_byte(args,i+4)}
+                i=i+5
+            end
+        end
+        module_trace.keys={}
+        if title=="KEY" then
+            for pc=0,11 do module_trace.keys[pc]=i+pc<#args and get_byte(args,i+pc)==1 end
+        elseif title=="LATCH" then
+            while i<#args do module_trace.keys[get_byte(args,i)]=true; i=i+1 end
+        end
+    end
+end
+
+local function draw_module_keyboard(trace,latch)
+    local incoming,outgoing=trace[1][#trace[1]],trace[2][#trace[2]]
+    local lo,hi=128,-1
+    for n=0,127 do
+        if (latch and trace.keys[n]) or (not latch and ((incoming and incoming[3]==n) or (outgoing and outgoing[3]==n))) then
+            lo=math.min(lo,n); hi=math.max(hi,n)
+        end
+    end
+    local first=lo==128 and 48 or 12*math.floor(lo/12)
+    local last=math.min(127,math.max(first+23,hi))
+    local whites=0
+    for n=first,last do if not is_black(n%12) then whites=whites+1 end end
+    local width=math.floor(462/whites)
+    for pass=0,1 do
+        local w=0
+        for n=first,last do
+            local black=is_black(n%12)
+            if black==(pass==1) then
+                local x=8+w*width-(black and math.floor(width/3) or 0)
+                local c=black and role(16,BLACK) or role(15,WHITE)
+                if latch and trace.keys[n] then c=ORANGE end
+                if not latch and incoming and incoming[3]==n then c=ORANGE end
+                if not latch and outgoing and outgoing[3]==n then c=READY end
+                local span=math.max(1,black and math.floor(width*2/3) or width-1)
+                draw_rect(x,145,span,black and 23 or 39,c)
+                if not latch and trace.keys[n%12] then draw_rect(x,black and 165 or 181,span,3,role(12,ORANGE)) end
+            end
+            if not black then w=w+1 end
+        end
+    end
+    local label=latch and "Held notes" or "Scale"
+    if not latch and incoming then label=label.."   In "..note_name(incoming[3]) end
+    if not latch and outgoing then label=label.."   Last out "..note_name(outgoing[3]) end
+    say(SMALL,label,WHITE,8,122,462,21)
+end
+
+local function draw_expression_channels(trace)
+    for lane=1,2 do
+        local values={}
+        for _,e in ipairs(trace[lane]) do values[e[5]]=e[3] end
+        local y=123+(lane-1)*32
+        say(SMALL,lane==1 and "IN" or "OUT",GREY,7,y+4,36,20)
+        for ch=1,16 do
+            local x=46+(ch-1)*27
+            local value=values[ch]
+            draw_rect(x,y+3,24,25,ROW)
+            if value then draw_rect(x,y+26-math.floor(value*22/127),24,2+math.floor(value*22/127),lane==1 and GREY or ORANGE) end
+            say(SMALL,tostring(ch),WHITE,x,y+4,24,21)
+        end
+    end
+end
+
+function draw_midi_module()
+    title_bar(title,"")
+    local compact=response_plot or module_trace
+    for n=1,8 do
+        local label=labels[n]
+        local split=label:find("|",1,true)
+        if split then
+            local x=6+((n-1)%4)*118
+            local y=n<5 and 32 or (compact and 78 or 101)
+            panel(x,y,113,compact and 43 or 64,ROW)
+            say(SMALL,label:sub(1,split-1),GREY,x+3,y+2,108,18)
+            say(VALM,label:sub(split+1),WHITE,x+3,y+(compact and 17 or 27),108,compact and 24 or 29)
+        end
+        local pad=module_pads[n]
+        if pad and pad.name~="" then
+            local x=4+(n-1)*59
+            panel(x,189,56,43,pad.on and READY or ROW)
+            if pad.hint then
+                for dash=0,6 do draw_rect(x+2+dash*8,190,4,2,ORANGE);draw_rect(x+2+dash*8,229,4,2,ORANGE) end
+            end
+            say(SMALL,pad.name,pad.on and role(17,BLACK) or WHITE,x+1,200,54,20)
+        end
+    end
+    if module_trace and (title=="KEY" or title=="LATCH") then
+        draw_module_keyboard(module_trace,title=="LATCH")
+    elseif module_trace and title=="MPE" then
+        draw_expression_channels(module_trace)
+    elseif module_trace then
+        local low,high=127,0
+        for lane=1,2 do
+            for _,e in ipairs(module_trace[lane]) do low=math.min(low,e[3]); high=math.max(high,e[3]) end
+        end
+        if title=="MPE" then low,high=0,127 end
+        if high<=low then low,high=low-1,low+1 end
+        for lane=1,2 do
+            local y=124+(lane-1)*31
+            panel(6,y,468,29,ROW)
+            say(SMALL,lane==1 and "IN" or "OUT",GREY,10,y+3,36,22)
+            for _,e in ipairs(module_trace[lane]) do
+                local x=51+math.floor(e[1]*3.25)
+                local row=y+22-math.floor((e[3]-low)*17/(high-low))
+                draw_rect(x,row,math.max(3,math.floor((e[2]-e[1])*3.25)),2+math.floor(e[4]/43),lane==1 and GREY or ORANGE)
+            end
+        end
+    elseif response_plot then
+        panel(6,124,468,62,ROW)
+        for n=1,32 do
+            local y=179-math.floor(response_plot[n]*50/127)
+            local next_y=179-math.floor(response_plot[n+1]*50/127)
+            draw_rect(12+(n-1)*10,y,10,2,ORANGE)
+            draw_rect(21+(n-1)*10,math.min(y,next_y),2,math.abs(y-next_y)+2,ORANGE)
+        end
+        if response_plot[34]==1 then
+            local input,output=response_plot[35],response_plot[36]
+            outline(10+math.floor(input*320/127),176-math.floor(output*50/127),7,7,WHITE)
+            say(SMALL,"IN  "..input,WHITE,344,130,120,22)
+            say(SMALL,"OUT  "..output,WHITE,344,153,120,22)
+        end
+    end
+    say(SMALL,"DIAL: MODULE    LEFT/RIGHT: PAGE",GREY,8,250,464,18)
+end
+
+function set_chain(args)
+    set_labels(args)
+    page_kind = 19
+    local i = 0
+    for n = 1, 9 do i = i + get_byte(args,i) + 1 end
+    chain_plot = nil
+    if #args < i + 123 then return end
+    chain_plot = {step=get_byte(args,i), low=get_byte(args,i+1), play=get_byte(args,i+2)-1, rows={}, sounding={}}
+    i=i+3
+    for n=1,16 do
+        chain_plot.rows[n]={pitch=get_byte(args,i), velocity=get_byte(args,i+1), chance=get_byte(args,i+2),
+                          octave=get_byte(args,i+3)-10, hits=get_byte(args,i+4), kind=get_byte(args,i+5)}
+        i=i+6
+    end
+    for n=1,24 do chain_plot.sounding[n]=get_byte(args,i+n-1) end
+    i=i+24
+    if #args < i+4 then return end
+    local d=chain_plot
+    d.gate=get_byte(args,i)
+    d.accent=get_byte(args,i+1)
+    d.phase=get_byte(args,i+2)
+    local count=get_byte(args,i+3)
+    i=i+4
+    d.held={}; d.played={}; d.walk={}
+    for n=1,count do d.held[get_byte(args,i)]=true; i=i+1 end
+    for n=0,15 do
+        local bits=get_byte(args,i+n)
+        for bit=0,7 do d.played[n*8+bit]=math.floor(bits/2^bit)%2==1 end
+    end
+    i=i+16
+    for n=1,math.min(32,#args-i) do d.walk[n]=get_byte(args,i+n-1) end
+end
+
+local function chain_keys(d,y)
+    local root=48
+    for n=0,127 do if d.held[n] or d.played[n] then root=math.min(91,math.floor(n/12)*12); break end end
+    local whites=0
+    for n=root,math.min(127,root+35) do
+        if not is_black(n%12) then
+            local c=d.played[n] and READY or d.held[n] and role(12,ORANGE) or role(15,WHITE)
+            draw_rect(7+whites*22,y,21,19,c); whites=whites+1
+        end
+    end
+    whites=0
+    for n=root,math.min(127,root+35) do
+        if is_black(n%12) then
+            local c=d.played[n] and READY or d.held[n] and role(12,ORANGE) or role(16,BLACK)
+            draw_rect(1+whites*22,y,12,11,c)
+        else whites=whites+1 end
+    end
+end
+
+local function chain_contour(d,motion)
+    local count=motion and 32 or 16
+    local w=math.floor(466/count)
+    local low,high=127,0
+    for n=1,count do
+        local p=d.walk[n] or 128
+        if p<128 then low=math.min(low,p);high=math.max(high,p) end
+    end
+    local lastY=nil
+    for n=1,count do
+        local row=d.rows[(d.phase+n-1)%16+1]
+        local x=8+(n-1)*w
+        draw_rect(x,34,1,84,n%4==1 and role(11,DARK) or role(6,ROW))
+        local p=d.walk[n] or 128
+        if p<128 then
+            local y=82-math.floor(41*(p-low)/math.max(1,high-low))
+            local colour=row.kind==1 and role(14,ORANGE) or row.kind==2 and WHITE or role(12,READY)
+            if motion then
+                if lastY then draw_rect(x,math.min(y,lastY),1,math.abs(y-lastY)+1,colour) end
+                draw_rect(x,y,w,3,colour)
+            else
+                local hits=math.max(1,row.hits)
+                local hitW=math.max(1,math.floor(w/hits))
+                for hit=0,hits-1 do draw_rect(x+hit*hitW,y,math.max(1,math.floor(hitW*d.gate/100)),2+math.floor(row.velocity/28),colour) end
+            end
+            lastY=y
+        elseif row.kind==3 and lastY then draw_rect(x,lastY,w,2,WHITE)
+        elseif row.chance<100 and row.velocity>0 then
+            for dot=0,2 do draw_rect(x+dot*math.floor(w/3),102,2,2,DIM) end
+        end
+    end
+    if low>high then say(HEAD,"Hold keys to see the walk",GREY,30,60,420,24) end
+    chain_keys(d,124)
+    local now=""
+    for n=0,127 do if d.played[n] then now=now.." "..note_name(n) end end
+    say(SMALL,"NOW"..now.."    STEP "..(d.play+1),GREY,8,150,464,22)
+end
+
+function draw_chain_module()
+    title_bar(title,"")
+    local data=chain_plot
+    if not data then return end
+    local isnotes=title:find("NOTES",1,true)
+    local lane=title:find("VELOCITY",1,true) or title:find("OCTAVE",1,true)
+               or title:find("CHANCE",1,true) or title:find("STEPS",1,true)
+    local count=lane and 8 or 16
+    local base=lane and math.floor(data.step%16/8)*8 or 0
+    local left=isnotes and 38 or 6
+    local width=math.floor((476-left)/count)
+    local contour=data.walk and (title:find("PLAY",1,true) or title:find("MOTION",1,true))
+    if contour then
+        chain_contour(data,title:find("MOTION",1,true))
+    else
+    if isnotes then
+        for i=0,23 do
+            local pitch=data.low+i
+            local pc=pitch%12
+            local black=pc==1 or pc==3 or pc==6 or pc==8 or pc==10
+            local y=34+(23-i)*5
+            draw_rect(4,y,black and 20 or 29,4,data.sounding[i+1]==1 and ORANGE or black and role(16,GREY) or role(15,WHITE))
+            if pc==0 then draw_rect(left,y+4,435,1,DARK) end
+        end
+    end
+    for n=1,count do
+        local row=data.rows[base+n]
+        local x=left+(n-1)*width
+        local at=math.floor(data.step/16)*16+base+n-1
+        if not isnotes then draw_rect(x,34,width-2,119,ROW) end
+        if isnotes then
+            if row.pitch<128 and row.velocity>0 then
+                local offset=math.max(0,math.min(23,row.pitch-data.low))
+                local outside=row.pitch<data.low or row.pitch>data.low+23
+                draw_rect(x+2,34+(23-offset)*5,width-4,4,outside and GREY or ORANGE)
+            end
+        elseif title:find("CHANCE",1,true) then
+            for dot=1,10 do
+                local lit=row.chance>=(dot*10-5)
+                draw_rect(x+6,146-dot*10,width-14,5,lit and role(12,READY) or DARK)
+            end
+        elseif title:find("OCTAVE",1,true) then
+            local centre=94
+            draw_rect(x,centre,width-2,1,role(11,GREY))
+            local extent=math.min(54,math.abs(row.octave)*5)
+            draw_rect(x+5,row.octave>=0 and centre-extent or centre,width-12,math.max(2,extent),role(12,READY))
+            say(SMALL,tostring(row.octave),WHITE,x,128,width-2,16)
+        else
+            local fraction=row.velocity/127
+            if title:find("CHANCE",1,true) then fraction=row.chance/100 end
+            if title:find("OCTAVE",1,true) then fraction=(row.octave+10)/20 end
+            local height=math.floor(95*fraction)
+            local colour=row.kind==1 and role(14,ORANGE) or row.kind==2 and WHITE or READY
+            for hit=1,row.hits do
+                local w=math.floor((width-4)/row.hits)
+                if height>0 then draw_rect(x+2+(hit-1)*w,149-height,math.max(1,w-1),height,colour) end
+            end
+            if row.kind==3 then draw_rect(x,95,width,3,WHITE) end
+        end
+        if at==data.step then outline(x,33,width-1,122,ORANGE) end
+        if at==data.play then draw_rect(x,156,width-1,3,READY) end
+        say(SMALL,tostring(at+1),GREY,x,161,width,16)
+    end
+    end
+    for n=1,8 do
+        local split=labels[n]:find("|",1,true)
+        if split then
+            local x=4+(n-1)%4*118
+            local y=n<=4 and 182 or 214
+            say(SMALL,labels[n]:sub(1,split-1),GREY,x,y,112,15)
+            say(SMALL,labels[n]:sub(split+1),WHITE,x,y+14,112,17)
+        end
+    end
+    say(SMALL,"LEFT/RIGHT: PAGE    UP/DOWN: STEP BANK",GREY,8,250,460,18)
+end
+
+function set_help(args)
+    set_labels(args)
+    page_kind = 13
+end
+
+local function draw_eq()
+    title_bar(title, "")
+    for i = 1, 8 do
+        local line = labels[i]
+        local separator = line:find("|", 1, true)
+        if separator then
+            local x = 8 + (i - 1) % 4 * 118
+            local y = i <= 4 and 34 or 140
+            draw_rect(x, y, 110, 96, ROW)
+            say(SMALL, line:sub(1, separator - 1), GREY, x + 4, y + 8, 102, 18)
+            say(VALM, line:sub(separator + 1), WHITE, x + 3, y + 36, 104, 30)
+        end
+    end
+    say(SMALL, "CURSORS: BAND   SHIFT+SETUP: HELP", GREY, 10, 252, 460, 16)
+end
+
+function set_build_kit(args)
+    set_labels(args)
+    page_kind = 21
+end
+
+local function draw_build_kit()
+    local kind = title:match("^[A-Z]+") or ""
+    local mark=title:find("~",1,true)
+    title_bar(mark and title:sub(1,mark-1) or title,"")
+    if mark then
+        for i=1,#title-mark do
+            local h=math.max(1,(title:byte(mark+i)-65)*1.1)
+            draw_rect(8+(i-1)*14,55-h,12,2*h,role(13,ORANGE))
+        end
+    end
+    local hints = { DRUMS="Pads: steps   E3: strength   E4: chance   E5: repeat", KIT="Pads: play   E4: mode   E5: rate   E6: full", PATTERN="Pads 1-4: variation   5: fill   6: Euclid   7: play   8: double",
+        LINE="Pads: steps   E2: pitch   E3: accent   E4: slide", GROOVE="E2: bars   Pad 8: keep", BEATBOX="Pads: 1 teach   2 record   3 keep   4 cancel", STEPS="Pads: steps   E2: step   E3: value   E4: shape",
+        DUCK="E2: target   E3: depth   E4: attack   E5: hold", ENERGY="E2: density   E3: lines   Pad 8: keep", SAMPLES="Pads: hear sample   E1: select   E2/E3: trim", KEYS="Pads: hear sample   E2: root   E3/E4: key range" }
+    for i=1,8 do
+        local line=labels[i] or ""
+        local split=line:find("|",1,true)
+        if split then
+            local key,value=line:sub(1,split-1),line:sub(split+1)
+            local x,y=8+((i-1)%4)*117,36+math.floor((i-1)/4)*99
+            if mark then y=86+math.floor((i-1)/4)*73 end
+            panel(x,y,112,mark and 67 or 90,ROW)
+            if kind=="DRUMS" then
+                say(VALM,key,WHITE,x+5,y+5,100,28)
+                panel(x+8,y+45,96,28,value=="Hit" and role(13,ORANGE) or DARK)
+            else
+                draw_rect(x,y,112,3,kind=="KIT" and role(13,ORANGE) or role(12,DIM))
+                say(SMALL,key,GREY,x+5,y+9,102,22)
+                say(VALM,value,WHITE,x+5,y+35,102,43)
+            end
+        end
+    end
+    say(SMALL,hints[kind] or "",GREY,9,246,462,20)
+end
+
+function set_practice(args)
+    set_labels(args)
+    page_kind = 15
+end
+
+function set_linecheck(args)
+    set_labels(args)
+    page_kind = 16
+end
+
+local function draw_linecheck()
+    title_bar(title, labels[1])
+    say(SMALL, labels[2], GREY, 12, 36, 235, 22)
+    say(VALM, labels[3], WHITE, 12, 66, 455, 32)
+    draw_rect(8, 106, 462, 62, ROW)
+    say(VALM, labels[4], WHITE, 15, 115, 168, 33)
+    say(VALM, labels[5], WHITE, 185, 115, 155, 33)
+    say(SMALL, labels[6], ORANGE, 345, 122, 112, 25)
+    say(SMALL, labels[7], WHITE, 12, 180, 460, 22)
+    say(SMALL, labels[8], GREY, 12, 207, 460, 22)
+    say(SMALL, "1 OK   2 IDENT   3 SKIP   4 AGAIN   5 BACK", GREY, 8, 246, 466, 22)
+end
+
+local function draw_practice()
+    title_bar(title, labels[6])
+    say(SMALL, "NEXT NOTES", GREY, 10, 35, 110, 22)
+    local x = 10
+    for n in labels[7]:gmatch("%S+") do
+        draw_rect(x, 63, 53, 44, x == 10 and ORANGE or ROW)
+        say(VALM, n, WHITE, x + 3, 70, 47, 29)
+        x = x + 57
+    end
+    say(SMALL, "LAST RUN", GREY, 10, 117, 95, 21)
+    say(VALM, labels[8], WHITE, 105, 112, 300, 30)
+    local names = {"TEMPO", "FROM", "TO", "COUNT-IN", "RIG"}
+    for i = 1, 5 do
+        x = 8 + (i-1)*93
+        draw_rect(x, 154, 89, 66, ROW)
+        say(SMALL, names[i], GREY, x+3, 158, 83, 18)
+        say(VALM, labels[i], WHITE, x+3, 181, 83, 28)
+    end
+    say(SMALL, "1 PLAY   2 RESTART   3 WAIT   4 LOOP", WHITE, 8, 225, 464, 21)
+    say(SMALL, "5 LEFT   6 RIGHT   7 BOTH   8 BACK", GREY, 8, 248, 464, 21)
+end
+
+local function draw_help()
+    title_bar(title, "")
+    for i = 1, 8 do
+        say(ROWTXT, labels[i], WHITE, 12, 30 + (i - 1) * 27, 456, 25)
+    end
 end
 
 function draw(args)
@@ -1421,25 +2230,40 @@ function draw(args)
         return
     end
 
+    if page_kind == 21 then draw_build_kit(); return end
+    if page_kind == 18 then draw_feedback(); return end
+    if page_kind == 17 then draw_channel(); return end
+    if page_kind == 16 then draw_linecheck(); return end
+    if page_kind == 15 then draw_practice(); return end
+    if page_kind == 14 then draw_graphic_eq(); return end
+    if page_kind == 20 then draw_midi_module(); return end
+    if page_kind == 19 then draw_chain_module(); return end
+    if page_kind == 12 then draw_eq(); return end
+    if page_kind == 13 then draw_help(); return end
     if page_kind == 10 or page_kind == 11 then draw_rack() return end
     if page_kind == 2 then
         draw_check()
+        draw_stage_footer()
         return
     end
     if page_kind == 3 then
         draw_layers()
+        draw_stage_footer()
         return
     end
     if page_kind == 4 then
         draw_discover()
+        draw_stage_footer()
         return
     end
     if page_kind == 5 then
         draw_cue()
+        draw_stage_footer()
         return
     end
     if page_kind == 6 then
         draw_changes()
+        draw_stage_footer()
         return
     end
     if page_kind == 8 then
@@ -1451,5 +2275,6 @@ function draw(args)
         return
     end
 
+    if page_kind == 0 and envelope_layout then draw_envelope(); return end
     if page_kind == 0 and skin ~= 0 then draw_skinned_controls() else draw_knobs() end
 end

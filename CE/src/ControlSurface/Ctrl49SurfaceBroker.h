@@ -3,6 +3,7 @@
 #include <array>
 
 #include "Ctrl49Reducer.h"
+#include "Ctrl49ChainEditor.h"
 #include "Ctrl49Session.h"
 #include "InstrumentHost/InstrumentHostService.h"
 
@@ -75,6 +76,7 @@ struct Ctrl49SurfaceEndpoints
 {
     std::unique_ptr<IControllerOutput> output;
     std::function<std::optional<Bytes>()> dequeueInput;
+    std::function<bool (int, bool)> setYellowButtonLight, setGreenButtonLight, setRedButtonLight;
     std::function<bool (int, bool)> setBlueButtonLight; // zero-based strip, steady on/off
     std::function<bool()> inputRunning;
     std::function<std::string()> inputFailure;
@@ -134,25 +136,22 @@ public:
         than inferring it from bytes it cannot decode. */
     int currentPage() const noexcept    { return reducer.page(); }
 
-    /** Where the pages are. The control pages come first, then the performance page, then the
-        stage pages (CUE, LIVE, LAYERS, METERS, SOUNDCHECK: Ctrl49StagePages.h), then DISCOVER, CHANGES and the browser
-        (Sound Browser Stage F) — last because they are the ones you go to deliberately rather
-        than the ones you play from, and Page Right walks towards them.
-
-        The pages after the performance page are only THERE when they have been asked for
-        (cueOnSurface, liveOnSurface, layersOnSurface, metersOnSurface, soundcheckOnSurface, discoverOnSurface, changesOnSurface,
-        browsingOnSurface). A surface that quietly grew
-        an extra page under somebody's hands is a surface that stopped doing what they had it
-        doing, which is the same rule each flag itself follows. */
+    /** Internal screen indices. Manage pages controls the Page Left/Right sequence
+        separately, so a hidden page can still be reached by shortcut. */
     struct Pages
     {
         int control = 0;       // pages [0, control)
         int rack = -1;
+        int eq = -1;
+        int help = -1;
         int performance = 0;
-        int cue = -1;          // -1 when the page is off
+        int cue = -1;
         int live = -1;
         int layers = -1;
         int meters = -1;
+        int groove=-1, beatbox=-1, steps=-1, duck=-1, samples=-1, keys=-1, energy=-1;
+        int drums = -1, kit = -1, pattern = -1, line = -1;
+        int practice = -1, lineCheck = -1, chain = -1;
         int soundcheck = -1;
         int discover = -1;
         int changes = -1;
@@ -160,6 +159,16 @@ public:
         int count = 1;
     };
 
+    struct Destination
+    {
+        juce::String id, name;
+        int page, group, shortcut;
+        bool sequential;
+    };
+    std::vector<Destination> destinations (const Pages&) const;
+    void openDestination (const Destination&, const Pages&);
+    int pageGroup (const Pages&) const;
+    int chooserGroup = -1, chooserBank = 0, paintedGroup = -1;
     Pages pages() const;
     juce::String stateName() const;
     juce::String detail() const         { return statusDetail; }
@@ -176,6 +185,7 @@ private:
     void refreshDisplay (bool toHardware);
     void emitScreen (const Bytes& labels, const Bytes& state, const std::string& stageCall,
                      const Bytes& stage) const;
+    bool onMainDesk() const;
     void paintPads();
     /** LIVE: the part it shows (the rack's focused part, else the first), -1 without parts. */
     int livePart() const;
@@ -206,6 +216,8 @@ private:
 
     std::unique_ptr<Ctrl49SurfaceEndpoints> endpoints;
     std::unique_ptr<Ctrl49Session> session;
+    std::vector<Bytes> startupControls;
+    void checkDisplayReply (const Bytes& message);
     Ctrl49Reducer reducer;
     juce::int64 movementSequence = 0;
     int movingSlot = -1;
@@ -220,14 +232,20 @@ private:
     std::string lastStageCall;
     // The stage pages' own cursors: the song SOUNDCHECK shows in full and the part LAYERS edits.
     // -1 until first shown, when they start on the song on stage and the rack's focused part.
+    int lineStep=0;
+    int drumIndex=0,drumBank=0,drumStep=0;juce::String heldBuildFill;
+    int practiceReturnPage = 0, lineCheckReturnPage = 0;
+    bool lineCheckPageOpen=false, lineCheckStartedOnScreen=false;
     int soundcheckSong = -1;
-    int layersPart = -1;
+    int layersPart = -1, layersLearnPad = 0;
+    unsigned layersLearnSerial = 0;
+    juce::String layersLearnPart;
     double lastCheckMs = -1.0e12;            // E8 on SOUNDCHECK re-checks, at most once a second
     // LIVE: the step of the focused part's arp lane that E2-E5 edit.
     juce::String rackPadPage() const;
     juce::String lastControlPage;
     juce::String rackCursorPart;
-    int previousRackPage = -1;
+    std::optional<Pages> previousPages;
     int rackCursorIndex() const;
     void openPartPresets();
     bool browsingPartPresets = false;
@@ -236,9 +254,42 @@ private:
     std::map<juce::String, PresetBrowser::Path> presetRoutes;
     std::array<juce::String, 8> heldRackPadPages;
     int liveCursor = 0;
+    int eqBand = 0;
+    int graphicBand = 0, graphicPresetCursor = -1;
+    juce::String graphicPickupRack;
+    std::array<host::MidiPickup,8> graphicPickup {};
+    void sendEqField (const juce::String&, juce::var);
+    void setGraphicGain (int band, float gain);
+
+    int helpReturnPage = 0;
+    int octaveDetents = 0;
+    juce::String octavePart;
+    int octaveStep = -1;
+    std::array<int,8> redLights {-1,-1,-1,-1,-1,-1,-1,-1};
+    std::array<int,8> greenLights {-1,-1,-1,-1,-1,-1,-1,-1};
+    std::array<int, 8> yellowLights { -1,-1,-1,-1,-1,-1,-1,-1 };
     std::array<int, 8> blueLights { -1, -1, -1, -1, -1, -1, -1, -1 };
     // METERS: the first part on a strip (E7) and the strip whose encoder turned last.
-    int metersFirst = 0;
+    juce::String deskChannel, deskMix, finderTarget;
+    void finderCommand (const juce::String& cmd);
+    void closeFinder();
+    int mixBankIndex = 0;
+    int& visibleDeskBank() { return deskMix.isEmpty() ? deskBankIndex : mixBankIndex; }
+    void chooseMonitorMix (const juce::String& id);
+    int channelEncoder = 0;
+    ChainEditor chainEditor;
+    struct ChordPadHold { juce::String part,slot; int pad=0; };
+    std::array<ChordPadHold,8> chainPadHolds;
+    void releaseChainPad(int pad);
+
+    const perf::MidiSlot* chainModule() const;
+    std::vector<uint8_t> chainAudioPage (int encoder = -1, int delta = 0, int pad = -1);
+    void editChain (int encoder, int delta, int pad = -1);
+    bool handleDeskChannel (const Ctrl49Action& action);
+    void stepDeskBank (int delta);
+    int deskBankIndex = 0;
+    std::array<host::MidiPickup,9> deskPickup {};
+    std::array<juce::String,9> deskTargets {};
     int metersTouched = -1;
     // DISCOVER's cursor and the kind it keeps to, and what it last read from the library. A read
     // walks the whole library, so it is kept for two seconds, or until a turn changes what it

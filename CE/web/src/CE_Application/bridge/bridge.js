@@ -943,6 +943,12 @@ export function sendInstrumentHostCommand(payload) {
 }
 
 /** Full host state ({ instruments, modules, scanPaths, scanning, rack }), after every mutation. */
+export function onInstrumentHostPageLayout(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token=window.__JUCE__.backend.addEventListener('instrumentHostPageLayout',callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostState(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostState', callback);
@@ -978,6 +984,18 @@ export function onInstrumentHostVersionDiff(callback) {
 }
 
 /** The closest measured sounds to one ({ recordId, matches }). */
+export function onTouchedPageCandidates(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostTouchedPage',callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
+export function onRecordingMatches(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostRecordingMatches',callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostSimilar(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostSimilar', callback);
@@ -1017,6 +1035,35 @@ export function onInstrumentHostSurfaceBrowse(callback) {
 export function onInstrumentHostError(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostError', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
+export function onInstrumentHostLineCheck(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostLineCheck', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
+export function onInstrumentHostMidiPortLearn(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiPortLearn', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
+export function onInstrumentHostInputLearn(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostInputLearn', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
+export function onDrumFile(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostDrumFile',callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+export function onInstrumentHostPractice(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostPractice', callback);
   return () => window.__JUCE__.backend.removeEventListener(token);
 }
 
@@ -1111,6 +1158,12 @@ export function onInstrumentHostLibraryLoad(callback) {
 
 /** MIDI arriving from any enabled input ({ device, text }) — at most one per UI tick,
     carrying the latest message. The Audio & MIDI panel's "is it even plugged in" answer. */
+export function onInstrumentHostLayerNote(callback) {
+  if (!isJuceAvailable()) return () => {};
+  const token = window.__JUCE__.backend.addEventListener('instrumentHostLayerNote', callback);
+  return () => window.__JUCE__.backend.removeEventListener(token);
+}
+
 export function onInstrumentHostMidiActivity(callback) {
   if (!isJuceAvailable()) return () => {};
   const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiActivity', callback);

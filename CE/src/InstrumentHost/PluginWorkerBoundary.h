@@ -1,4 +1,5 @@
 #pragma once
+#include "../Performance/TimedParameterBlock.h"
 
 #include <juce_core/juce_core.h>
 
@@ -12,7 +13,12 @@ namespace ceditor::host
 
 struct PluginWorkerBoundary
 {
+    virtual std::shared_ptr<std::atomic<float>> parameterMirror(int)const{return {};}
+    virtual juce::StringArray drumNames(){return {};}
+    virtual std::shared_ptr<perf::TimedParameterBlock> automationBlock() const {return {};}
     virtual ~PluginWorkerBoundary() = default;
+    virtual void setFailSilent (bool) noexcept {}
+    virtual double workerLoadPercent() const noexcept { return -1.0; }
     virtual bool workerIsRunning() const noexcept = 0;
     /** Explicit rack saves must read the worker, even when autosave has a cached state. */
     virtual bool readFreshState (juce::MemoryBlock&, juce::String& error)
@@ -20,6 +26,7 @@ struct PluginWorkerBoundary
         error = "The plug-in worker cannot supply a fresh state.";
         return false;
     }
+    virtual bool lastStateReadUsedCache() const noexcept { return false; }
     virtual void terminateWorker() noexcept = 0;
     /** Schedules hidden editor construction only after control traffic has been quiet for the
         requested interval. Returns false when the caller should retry later. */

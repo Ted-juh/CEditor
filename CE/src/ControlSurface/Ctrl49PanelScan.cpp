@@ -41,10 +41,11 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivsthostapplication.h"
 #include "pluginterfaces/vst/ivstmessage.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstplugview.h"
 #include "pluginterfaces/vst/ivstunits.h"
 
-#include "ControlSurface/Ctrl49PanelScan.h"
+#include "ControlSurface/Ctrl49PanelScanReport.h"
 #include "ControlSurface/Ctrl49PanelScanFixture.h"
 
 #include <atomic>
@@ -70,6 +71,9 @@
 using namespace Steinberg;
 namespace scan = ceditor::ctrl49::panelscan;
 namespace fs = std::filesystem;
+using scan::CaptureWay;
+using scan::Control;
+using scan::Result;
 
 namespace
 {
@@ -116,11 +120,14 @@ std::string lowerAscii (std::string s)
     return s;
 }
 
-std::string hexUid (const TUID uid)
+std::string printableClassId (const TUID uid)
 {
     static const char* digits = "0123456789ABCDEF";
     std::string s;
-    for (int i = 0; i < 16; ++i)
+    // The SDK formats the first three Windows GUID fields as integers. Use the same
+    // canonical VST3 class ID as the Linux scanner and .vstpreset headers.
+    constexpr int order[] { 3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15 };
+    for (const int i : order)
     {
         const auto b = (unsigned char) uid[i];
         s += digits[b >> 4];
@@ -202,6 +209,36 @@ tresult answer (Interface* self, const TUID asked, const TUID offered, void** ob
     *obj = nullptr;
     return kNoInterface;
 }
+
+// A parameter-only process call reaches editors that redraw from processor state.
+class ScanChange final : public Vst::IParameterChanges, public Vst::IParamValueQueue
+{
+public:
+    ScanChange (Vst::ParamID idToUse, Vst::ParamValue valueToUse) : id(idToUse), value(valueToUse) {}
+    SCAN_REFCOUNT
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (sameIid(iid,Vst::IParamValueQueue_iid))
+            return answer (static_cast<Vst::IParamValueQueue*>(this), iid, Vst::IParamValueQueue_iid, obj);
+        return answer (static_cast<Vst::IParameterChanges*>(this), iid, Vst::IParameterChanges_iid, obj);
+    }
+    int32 PLUGIN_API getParameterCount() override { return 1; }
+    Vst::IParamValueQueue* PLUGIN_API getParameterData (int32 index) override { return index == 0 ? this : nullptr; }
+    Vst::IParamValueQueue* PLUGIN_API addParameterData (const Vst::ParamID&, int32&) override { return nullptr; }
+    Vst::ParamID PLUGIN_API getParameterId() override { return id; }
+    int32 PLUGIN_API getPointCount() override { return 1; }
+    tresult PLUGIN_API getPoint (int32 index, int32& offset, Vst::ParamValue& result) override
+    {
+        if (index != 0) return kInvalidArgument;
+        offset = 0;
+        result = value;
+        return kResultOk;
+    }
+    tresult PLUGIN_API addPoint (int32, Vst::ParamValue, int32&) override { return kNotImplemented; }
+private:
+    Vst::ParamID id;
+    Vst::ParamValue value;
+};
 
 class AttributeList final : public Vst::IAttributeList
 {
@@ -525,20 +562,6 @@ private:
     void* bits = nullptr;
 };
 
-enum class CaptureWay { printFull, printPlain, screen, none };
-
-const char* captureName (CaptureWay w)
-{
-    switch (w)
-    {
-        case CaptureWay::printFull:  return "printwindow";
-        case CaptureWay::printPlain: return "printwindow-plain";
-        case CaptureWay::screen:     return "screen";
-        case CaptureWay::none:       return "blank";
-    }
-    return "?";
-}
-
 scan::Image captureWith (HWND window, CaptureWay way)
 {
     RECT r {};
@@ -595,32 +618,6 @@ bool writePng (const fs::path& path, const scan::Image& image)
 }
 
 // --- the scan of one plug-in ----------------------------------------------------------------------
-
-struct Control
-{
-    scan::Param param;
-    double value = 0.0;            // when the scan began
-    std::string valueText;
-    std::optional<scan::Box> box;
-    std::string how = "none";      // finder | diff | none
-    std::string why;               // when none: what the diff saw
-    scan::Overlay kind = scan::Overlay::knob;
-    std::optional<scan::KnobColours> colours;   // a placed knob's cap and pointer, off the picture
-    int section = -1, page = -1, knob = -1;
-};
-
-struct Result
-{
-    std::string name, vendor, classId;
-    int editorWidth = 0, editorHeight = 0;
-    CaptureWay capture = CaptureWay::none;
-    bool hasEditor = false, finder = false;
-    scan::Grouped grouped;
-    std::vector<Control> controls;
-    std::vector<std::vector<scan::Page>> pages;   // per section
-    scan::Image picture;
-    std::string problem;                          // empty when ok
-};
 
 const COLORREF kSectionColours[] { RGB (255, 196, 0), RGB (0, 200, 255), RGB (255, 80, 160), RGB (120, 230, 80),
                                    RGB (255, 128, 40), RGB (170, 120, 255), RGB (0, 230, 180), RGB (240, 240, 240) };
@@ -757,50 +754,6 @@ void drawPage (const Result& r, size_t s, size_t p, const fs::path& path)
     }
 
     writePng (path, c.image());
-}
-
-std::string jsonResult (const Result& r, const fs::path& pluginFile)
-{
-    std::ostringstream j;
-    j << "{\n  \"format\": 1,\n";
-    j << "  \"plugin\": { \"name\": " << scan::jsonString (r.name) << ", \"vendor\": " << scan::jsonString (r.vendor)
-      << ", \"classId\": " << scan::jsonString (r.classId) << ", \"file\": " << scan::jsonString (narrow (pluginFile.wstring())) << " },\n";
-    j << "  \"editor\": { \"width\": " << r.editorWidth << ", \"height\": " << r.editorHeight
-      << ", \"capture\": " << scan::jsonString (r.hasEditor ? captureName (r.capture) : "none")
-      << ", \"finder\": " << (r.finder ? "true" : "false") << " },\n";
-    j << "  \"grouping\": " << scan::jsonString (scan::groupingName (r.grouped.how)) << ",\n";
-    j << "  \"controls\": [\n";
-    for (size_t i = 0; i < r.controls.size(); ++i)
-    {
-        const auto& c = r.controls[i];
-        j << "    { \"id\": " << c.param.id << ", \"title\": " << scan::jsonString (c.param.title)
-          << ", \"units\": " << scan::jsonString (c.param.units) << ", \"stepCount\": " << c.param.stepCount
-          << ", \"section\": " << c.section << ", \"how\": " << scan::jsonString (c.how)
-          << ", \"kind\": " << scan::jsonString (scan::overlayName (c.kind));
-        if (c.box) j << ", \"box\": " << scan::jsonBox (*c.box);
-        if (c.colours) j << ", \"cap\": " << scan::jsonColour (c.colours->cap)
-                         << ", \"pointer\": " << scan::jsonColour (c.colours->pointer);
-        if (! c.why.empty()) j << ", \"why\": " << scan::jsonString (c.why);
-        j << " }" << (i + 1 < r.controls.size() ? "," : "") << "\n";
-    }
-    j << "  ],\n  \"sections\": [\n";
-    for (size_t s = 0; s < r.grouped.sections.size(); ++s)
-    {
-        j << "    { \"name\": " << scan::jsonString (r.grouped.sections[s].name) << ", \"pages\": [";
-        for (size_t p = 0; p < r.pages[s].size(); ++p)
-        {
-            const auto& page = r.pages[s][p];
-            j << (p ? ", " : " ") << "{ ";
-            if (page.box) j << "\"box\": " << scan::jsonBox (*page.box) << ", ";
-            j << "\"controls\": [";
-            for (size_t k = 0; k < page.members.size(); ++k)
-                j << (k ? ", " : "") << r.controls[page.members[k]].param.id;
-            j << "] }";
-        }
-        j << " ] }" << (s + 1 < r.grouped.sections.size() ? "," : "") << "\n";
-    }
-    j << "  ]\n}\n";
-    return j.str();
 }
 
 std::string resultRow (const Result& r)
@@ -959,7 +912,7 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
         return 3;
     }
     r.name = classInfo.name;
-    r.classId = hexUid (classInfo.cid);
+    r.classId = printableClassId (classInfo.cid);
     say ("  " + r.name + (r.vendor.empty() ? "" : " by " + r.vendor) + ", class " + r.classId);
 
     // Component and controller, wired the way a host does.
@@ -1023,12 +976,31 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
     controller->setComponentHandler (handler);
 
     auto* processor = ask<Vst::IAudioProcessor> (component, Vst::IAudioProcessor_iid);
+    bool prepared = false;
     if (processor != nullptr)
     {
         Vst::ProcessSetup setup { Vst::kRealtime, Vst::kSample32, 512, 48000.0 };
-        processor->setupProcessing (setup);
+        prepared = processor->setupProcessing (setup) == kResultOk;
     }
-    component->setActive (true);
+    const bool active = component->setActive (true) == kResultOk;
+    bool flushSupported = active && prepared;
+    const bool processing = flushSupported && processor->setProcessing(true) == kResultOk;
+    const auto moveParameter = [&](Vst::ParamID id, Vst::ParamValue value)
+    {
+        controller->setParamNormalized (id, value);
+        if (!processing || !flushSupported) return;
+        auto* change = new ScanChange (id, value);
+        Vst::ProcessData flush;
+        flush.processMode = Vst::kRealtime;
+        flush.inputParameterChanges = change;
+        const auto result = processor->process (flush);
+        change->release();
+        if (result != kResultOk)
+        {
+            flushSupported = false;
+            note ("Processor declined parameter-only updates; continuing with controller updates.");
+        }
+    };
 
     // Parameters and units.
     std::vector<scan::Param> params;
@@ -1204,8 +1176,20 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
             say ("  Moves by itself: " + std::to_string (masked * 100 / std::max<long long> (1, (long long) W * H)) + "% of the editor, masked");
 
         std::vector<size_t> todo;
-        for (size_t i = 0; i < r.controls.size(); ++i)
-            if (! r.controls[i].box) todo.push_back (i);
+        // Give each section an early probe before large banks exhaust the time budget.
+        std::vector<size_t> nextMember (r.grouped.sections.size(), 0);
+        size_t previousSize;
+        do
+        {
+            previousSize = todo.size();
+            for (size_t s = 0; s < nextMember.size(); ++s)
+            {
+                const auto& members = r.grouped.sections[s].members;
+                auto& next = nextMember[s];
+                while (next < members.size() && r.controls[members[next]].box) ++next;
+                if (next < members.size()) todo.push_back (members[next++]);
+            }
+        } while (todo.size() != previousSize);
         say ("  Watching " + std::to_string (todo.size()) + " controls the finder did not place...");
 
         const auto started = std::chrono::steady_clock::now();
@@ -1224,18 +1208,29 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
             std::vector<scan::Image> shots { capture() };
             for (const auto v : scan::probeValues (c.value))
             {
-                controller->setParamNormalized (c.param.id, v);
+                moveParameter (c.param.id, v);
                 pump (kSettleMs);
                 shots.push_back (capture());
             }
-            controller->setParamNormalized (c.param.id, c.value);
+            moveParameter (c.param.id, c.value);
             pump (kRestoreMs);
 
+            const auto restored = capture();
+            const auto valid = [W,H] (const scan::Image& image)
+            { return image.width == W && image.height == H && !scan::isBlank (image); };
+            if (!valid (restored) || !std::all_of (shots.begin(), shots.end(), valid))
+            {
+                c.why = "editor capture incomplete";
+                continue;
+            }
             scan::Mask changed ((size_t) W * (size_t) H, 0);
             for (size_t a = 0; a < shots.size(); ++a)
                 for (size_t b = a + 1; b < shots.size(); ++b)
                     scan::addInto (changed, scan::changedMask (shots[a], shots[b]));
-            const auto outcome = scan::classifyDiff (scan::without (changed, noise), W, H);
+            // A redraw that persists after restoring the parameter may be a tab change or a
+            // shared value readout. Only pixels that returned to baseline can locate the control.
+            const auto persisted = scan::changedMask (shots.front(), restored);
+            const auto outcome = scan::classifyDiff (scan::without (scan::without (std::move (changed), noise), persisted), W, H);
             if (outcome.result == scan::DiffResult::placed)
             {
                 c.box = outcome.box;
@@ -1254,26 +1249,7 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
         say ("  Watching: " + std::to_string (placed) + " more placed");
     }
 
-    // 3 and 4: overlays and pages.
-    std::vector<std::optional<scan::Box>> boxes;
-    for (auto& c : r.controls)
-    {
-        c.kind = scan::overlayFor (c.param, c.box);
-        if (c.kind == scan::Overlay::knob && c.box)
-            c.colours = scan::knobColours (r.picture, *c.box);
-        boxes.push_back (c.box);
-    }
-    for (size_t s = 0; s < r.grouped.sections.size(); ++s)
-    {
-        r.pages.push_back (scan::layoutPages (r.grouped.sections[s].members, boxes, r.editorWidth, r.editorHeight));
-        for (size_t p = 0; p < r.pages[s].size(); ++p)
-            for (size_t k = 0; k < r.pages[s][p].members.size(); ++k)
-            {
-                auto& c = r.controls[r.pages[s][p].members[k]];
-                c.page = (int) p;
-                c.knob = (int) k;
-            }
-    }
+    finishPages (r);
 
     // Results, before anything is torn down.
     if (r.picture.valid()) drawScanPicture (r, outDir / "scan.png");
@@ -1289,7 +1265,7 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
                             + std::to_string (p + 1) + "-" + std::to_string (r.pages[s].size()) + ".png";
             drawPage (r, s, p, outDir / "pages" / fs::path (widen (name)));
         }
-    std::ofstream (outDir / "scan.json") << jsonResult (r, plugin);
+    std::ofstream (outDir / "scan.json") << jsonResult (r, narrow (plugin.wstring()));
     writeResult();
     say ("  " + std::to_string (pageNumber) + " keyboard pages written to " + narrow ((outDir / "pages").wstring()));
 
@@ -1306,6 +1282,7 @@ int scanOne (const fs::path& plugin, const fs::path& outDir, bool noDiff, bool f
     }
     if (top != nullptr) DestroyWindow (top);
     if (frame != nullptr) frame->release();
+    if (processing) processor->setProcessing (false);
     component->setActive (false);
     if (processor != nullptr) processor->release();
     if (componentPoint != nullptr && controllerPoint != nullptr)

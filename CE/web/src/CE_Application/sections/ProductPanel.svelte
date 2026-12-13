@@ -69,13 +69,14 @@
         </select>
       </label>
 
-      {#if product.daw.outputPairs > 1}
+      {#if product.daw.outputPairs > 1 || parts.some(p=>p.outputPair >= product.daw.outputPairs)}
         <div class="routing" data-testid="product-routing">
           {#each parts as part (part.partId)}
             <div class="readout">
               <span class="label">{part.pluginName || 'Empty part'}</span>
               <select value={part.outputPair} aria-label={`Output pair for ${part.pluginName || 'part'}`}
                       onchange={(e) => setPartOutputPair(part.partId, Number(e.currentTarget.value))}>
+                {#if part.outputPair >= product.daw.outputPairs}<option value={part.outputPair} disabled>Not mapped</option>{/if}
                 {#each Array.from({ length: product.daw.outputPairs }, (_, i) => i) as pair (pair)}
                   <option value={pair}>{pair === 0 ? 'Main (1/2)' : `Out ${pair * 2 + 1}/${pair * 2 + 2}`}</option>
                 {/each}
@@ -111,7 +112,7 @@
         </span>
       </div>
       <div class="matrix" data-testid="product-platform">
-        {#each product.platform.rows as row (row.id)}
+        {#each product.platform.rows.filter(row => !row.id.startsWith('windows-')) as row (row.id)}
           <div class="matrix-row" class:missing={row.required && !row.present}>
             <span class="tick">{row.present ? '✓' : row.required ? '✕' : '·'}</span>
             <span class="label">{row.description}</span>
@@ -216,48 +217,48 @@
 
   .product-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .sub { margin-top: 6px; }
-  .note { margin: 0; color: #7d8894; font-size: 11px; line-height: 1.45; }
-  .note.quiet { color: #66707b; }
+  .note { margin: 0; color: var(--host-text-dim); font-size: 11px; line-height: 1.45; }
+  .note.quiet { color: var(--host-text-faint); }
 
   .readout { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-  .label { flex: 0 0 118px; color: #9aa5b1; font-size: 11px; }
-  .value { color: #d6dbe0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .value.on { color: #9fd6a3; }
-  .value.warn { color: #e4b3b3; }
+  .label { flex: 0 0 118px; color: var(--host-text-soft); font-size: 11px; }
+  .value { color: var(--host-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .value.on { color: var(--host-active); }
+  .value.warn { color: var(--host-danger); }
 
-  .field { display: flex; align-items: center; gap: 8px; color: #9aa5b1; font-size: 11px; }
+  .field { display: flex; align-items: center; gap: 8px; color: var(--host-text-soft); font-size: 11px; }
   .field input[type='range'] { flex: 1; min-width: 60px; }
 
-  .routing { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #2c343d; padding-top: 6px; }
+  .routing { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--host-line-soft); padding-top: 6px; }
 
   .macro-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .macro-slot {
     display: flex;
     flex-direction: column;
     gap: 1px;
-    border: 1px solid #2c343d;
+    border: 1px solid var(--host-line-soft);
     border-radius: 3px;
     padding: 3px 5px;
     min-width: 0;
   }
-  .macro-slot.bound { border-color: #5b9bd5; background: #1c2126; }
-  .macro-index { color: #66707b; font-size: 10px; }
-  .macro-name { color: #7d8894; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .macro-slot.bound .macro-name { color: #d6dbe0; }
+  .macro-slot.bound { border-color: #5b9bd5; background: var(--host-surface-raised); }
+  .macro-index { color: var(--host-text-faint); font-size: 10px; }
+  .macro-name { color: var(--host-text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .macro-slot.bound .macro-name { color: var(--host-text); }
 
   .matrix { display: flex; flex-direction: column; gap: 3px; }
   .matrix-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
-  .matrix-row .label { flex: 1; color: #d6dbe0; }
-  .matrix-row.missing .label { color: #e4b3b3; }
-  .tick { flex: 0 0 12px; color: #9fd6a3; }
-  .tick.warn { color: #e4b3b3; }
-  .matrix-row.missing .tick { color: #e4b3b3; }
-  .detail { flex: 0 0 auto; color: #66707b; font-size: 11px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .matrix-row .label { flex: 1; color: var(--host-text); }
+  .matrix-row.missing .label { color: var(--host-danger); }
+  .tick { flex: 0 0 12px; color: var(--host-active); }
+  .tick.warn { color: var(--host-danger); }
+  .matrix-row.missing .tick { color: var(--host-danger); }
+  .detail { flex: 0 0 auto; color: var(--host-text-faint); font-size: 11px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .degraded {
-    border: 1px solid #7a4a4a;
+    border: 1px solid var(--host-danger-line);
     border-radius: 4px;
-    background: #2a1d1d;
+    background: var(--host-danger-surface);
     padding: 6px 8px;
     display: flex;
     flex-direction: column;

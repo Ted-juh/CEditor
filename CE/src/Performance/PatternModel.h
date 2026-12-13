@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 
 #include <juce_core/juce_core.h>
 #include <functional>
@@ -51,6 +52,7 @@ struct PatternStep
     float microtiming = 0.0f;       // -0.5..+0.5 of a step, the humanizing nudge
     int probability = 100;          // 0..100, rolled against a deterministic seed
     int ratchets = 1;               // 1..8 retriggers inside the step
+    bool accent = false, slide = false;
     bool tie = false;               // hold the previous step through this one instead of retriggering
     int conditionEvery = 1;         // play only on every Nth loop (1 = always)
     int conditionOffset = 0;        // which loop of the N (0-based)
@@ -69,10 +71,23 @@ struct Lane
     juce::String targetCeId;        // the class captured at assignment — identity honesty
     int channel = 1;                // 1..16, the channel the events carry
     int ccNumber = 74;              // cc lanes
+    juce::String lineFollow = "off", lineGlide = "synth";
+    int bendRange=2;
+    int lineRoot = 60, lineAccent = 24;
+    int chokeGroup=0,drumLevel=100,duckAttackMs=1,duckHoldMs=0;
+    juce::StringArray duckExtra;
+    int duckStrength=0,duckReleaseMs=0;bool duckNotes=false;
+    std::map<juce::String,int> duckLevels;
+    bool duckPads=true,lineLatch=false,lineDiatonic=false;juce::String lineSource;
+    juce::String duckPartId;
+    int duckDepthDb = 8, duckReleaseSteps = 1;
     int drumNote = 36;              // drum lanes: the one note every hit uses
     int stepCount = 16;             // lane length in steps — polymeter lives here
     int stepsPerBeat = 4;           // rate: 4 = sixteenths, 6 = sextuplets, 2 = eighths
     bool muted = false;
+    juce::String fxSharedPart;
+    bool fxRelative=false, fxReturn=false;
+    float fxRange=0.3f;
     bool glide = false;             // cc/parameter lanes: interpolate between steps
     juce::String lockSourceLaneId;  // non-empty: hidden lane carrying per-step parameter locks
     juce::Array<PatternStep> steps;
@@ -81,6 +96,8 @@ struct Lane
     // then edit, so nothing downstream has to know a lane was generated.
     int euclidPulses = 0;
     int euclidRotation = 0;
+
+    juce::String variationSourceLaneId; // stable input to probability rolls across regeneration
 
     /** Grows/shrinks `steps` to stepCount, keeping what is there. */
     void resizeSteps();
@@ -140,6 +157,14 @@ struct Pattern
     juce::String patternId;
     juce::String name;
     juce::Array<Lane> lanes;
+    juce::String kitMode = "play";
+    juce::String energyDonor;
+    int kitRate = 4;
+    int kitVelocity = 96, kitDrum = 0;
+    bool kitFull = false;
+    int energy = 0;
+    bool fixedKitVelocity=false;
+    bool energyEnabled = false, energyLines=false;
     float swing = 0.0f;             // 0..0.75: how late every second step lands
     juce::uint32 seed = 1;          // deterministic randomness (§18.8.13)
 
@@ -262,6 +287,7 @@ struct Clip
     Quantize fillQuantize = Quantize::beat;
     int fillCc = -1;                // -1 = no pedal/controller assigned
     int fillChannel = 0;            // 0 = any channel, otherwise 1..16
+    juce::String variationSourceClipId;
 };
 
 /** One part's state inside a scene — the same fields the mixer already owns, recalled
@@ -294,10 +320,32 @@ struct SceneParameterValue
     float value = 0.0f;
 };
 
+struct ShowOscCue
+{
+    juce::String destination, address, types;
+    juce::Array<juce::var> arguments;
+    juce::MemoryBlock packet;
+};
+
+juce::var oscCuesToVar (const juce::Array<ShowOscCue>&);
+bool readOscCues (const juce::var&, juce::Array<ShowOscCue>&);
+
+struct ShowMidiCue
+{
+    juce::String portId, portName;
+    bool program = true;
+    int channel = 1, number = 0, value = 0;
+};
+
+juce::var midiCuesToVar (const juce::Array<ShowMidiCue>&);
+bool readMidiCues (const juce::var&, juce::Array<ShowMidiCue>&);
+
 struct Scene
 {
     juce::String sceneId;
     juce::String name;
+    juce::Array<ShowMidiCue> midiCues;
+    juce::Array<ShowOscCue> oscCues;
     juce::StringArray clipIds;      // launched together, on the scene's quantization
     juce::Array<SceneSlot> slots;
     juce::Array<SceneMacroValue> macros;
@@ -316,6 +364,7 @@ struct Scene
     juce::String variationLabel;         // "A" | "B" | "C" | "D"; empty on a plain scene
     juce::String variationSourceSceneId;
     float variationAmount = 0.0f;
+    juce::var commandSteps;
 };
 
 /** Whether a scene parameter's value has a midpoint at all — the question `morphPolicyFor` in
@@ -357,7 +406,8 @@ using SceneParameterIsContinuous = std::function<bool (const juce::String& targe
 void makeSceneVariation (const Scene& source, char label, float amount,
                          juce::Array<Pattern>& patterns, juce::Array<Clip>& clips,
                          Scene& out,
-                         const SceneParameterIsContinuous& isContinuous = {});
+                         const SceneParameterIsContinuous& isContinuous = {},
+                         const Scene* previous = nullptr);
 
 /** One block in the deliberately small song arranger. It sequences existing scenes for an
     integer number of bars; it does not duplicate clips or introduce a DAW-style timeline. */
@@ -367,6 +417,10 @@ struct ArrangementItem
     juce::String name;
     juce::String sceneId;
     int bars = 4;                   // 1..128 bars before the following scene
+    juce::String chart;             // lyrics and chords, retaining line breaks and spacing
+    juce::var commandSteps;
+    juce::String rehearsalNote;
+    bool useEnergy=false;int startEnergy=0,endEnergy=0,riseBars=0;
 };
 
 struct Arrangement
@@ -374,6 +428,18 @@ struct Arrangement
     juce::Array<ArrangementItem> items;
     bool loop = false;
 };
+
+struct BackingStem
+{
+    juce::String asset, name;
+    bool isMidi() const { return asset.endsWith (".mid") || asset.endsWith (".midi"); }
+    double startSeconds = 0, endSeconds = 0;
+    bool loop = false;
+    juce::StringArray trackNames, trackParts;
+};
+
+juce::var backingStemsToVar (const juce::Array<BackingStem>&);
+bool readBackingStems (const juce::var&, juce::Array<BackingStem>&);
 
 struct SetlistItem
 {
@@ -388,6 +454,11 @@ struct SetlistItem
     // The song's own structure: its sections, each a scene held for a number of bars. Played
     // on bar boundaries while this song is the current one; empty = the song stays on sceneId.
     Arrangement sections;
+    juce::Array<BackingStem> backing;
+    juce::Array<ShowMidiCue> midiCues;
+    juce::Array<ShowOscCue> oscCues;
+    int transpose = 0;
+    juce::var commandSteps;
 };
 
 struct Setlist
@@ -395,13 +466,19 @@ struct Setlist
     juce::Array<SetlistItem> items;
     int currentIndex = -1;          // -1 = nothing recalled yet
     int preloadAhead = 1;            // 0=off, 1=next song, 2=next two songs
+    int transpose = 0;
+    int playingTranspose() const
+    {
+        return transpose + (juce::isPositiveAndBelow(currentIndex,items.size()) ? items.getReference(currentIndex).transpose : 0);
+    }
 };
 
 /** Per-part arpeggiator settings (§18.8.5). The arp is a mode over the shared engine, not a
     second clock: rate is in steps per beat, exactly like a lane's. */
 struct ArpSettings
 {
-    enum class Mode { up = 0, down, upDown, downUp, order, random, chord, pattern };
+    enum class Mode { up = 0, down, upDown, downUp, order, random, chord, pattern,
+                      upDownDouble, converge, diverge, pinky, thumb };
 
     bool enabled = false;
     Mode mode = Mode::up;
@@ -409,6 +486,10 @@ struct ArpSettings
     float gate = 0.5f;              // 0.05..1.0 of a step
     float swing = 0.0f;
     int octaves = 1;                // 1..4
+    int repeat = 1;
+    int transpose = 0;
+    int inversion = 0;
+    int randomPercent = 0;
     bool latch = false;             // held after release until the next fresh chord
     juce::Array<int> velocityPattern;   // accents, cycled; empty = play what was played
     // The drawn melody for Mode::pattern: per step, a GRID ROW or -1 for a rest. What a
@@ -418,6 +499,9 @@ struct ArpSettings
     // Semitones (true): the row is an offset from the GROUND note (the lowest held key),
     // row 12 = the ground itself, spanning -12..+12 — the drawing transposes chromatically
     // with one finger and can hold notes the chord does not. Ignored by the walk modes.
+    juce::Array<int> notePattern, kindPattern; // absolute MIDI key (-1 rest), step kind (plain, accent, chord, tie)
+    int rootNote = 60, accent = 20, resetBars = 0;
+    juce::String noteFollow = "key", octaveOrder = "up";
     juce::Array<int> degreePattern;
     bool patternSemitones = false;
     bool constrainToScale = false;
@@ -426,7 +510,7 @@ struct ArpSettings
     // keeps them all the lane's length). Empty means the plain behaviour for every step.
     juce::Array<int> ratchetPattern;    // 1..4 hits inside the step
     juce::Array<int> tiePattern;        // 1 = hold into the next step (legato), 0 = gate
-    juce::Array<int> octavePattern;     // -2..+2 octaves added to the step's note(s)
+    juce::Array<int> octavePattern;     // -10..+10 octaves added to the step's note(s)
     juce::Array<int> chancePattern;     // 0..100 % that the step plays at all
     juce::String feel = "straight";     // straight | triplet (2/3 step) | dotted (1.5 step)
 
@@ -474,6 +558,7 @@ struct MidiFxSettings
 
     static constexpr int maxSetChords = 32;
 
+    juce::Array<int> drumNotes; // source index to destination, missing entries pass through
     int transpose = 0;              // semitones or scale steps, -48..48
     juce::String transposeMode = "chromatic"; // chromatic | diatonic
     bool constrainToScale = false;
@@ -722,9 +807,12 @@ struct MidiSlot
     NoteModuleSettings mod;
 
     /** The module kinds this build understands, in the order the UI offers them. */
+    bool hasControllerEditor() const { return type != "fx"; }
+    bool usesArpEngine() const { return type == "arp" || type == "sequencer"; }
     static juce::StringArray types();
     /** A slot of `type` with its settings defaulted so it is audibly transparent until
         configured — an inserted module must never change the sound by existing. */
+    static MidiSlot audition(const juce::String& type,const juce::String& slotId);
     static MidiSlot create (const juce::String& type, const juce::String& slotId);
     /** True for the modules whose settings are `mod` (echo, strum, humanize, chance, length,
         latch, mpe, articulation). */

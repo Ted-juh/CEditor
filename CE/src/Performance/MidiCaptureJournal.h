@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -49,6 +50,8 @@ public:
         std::int64_t startSample = 0;
         std::int64_t endSample = 0;
         double requestedSeconds = 0.0;
+        std::uint64_t generation = 0;
+        std::int64_t lastEvictedSample = -1;
         bool eventCapacityReached = false;
     };
 
@@ -63,12 +66,15 @@ public:
     /** Called with the rest of engine preparation, before processing starts. */
     void prepare (double sampleRate) noexcept
     {
+        const std::scoped_lock guard (prepareLock);
+        ++generation;
         writerSequence = 0;
+        lastEvictedSample.store (-1);
         writerSamplePosition = 0;
         publishedSequence.store (0, std::memory_order_release);
         publishedSamplePosition.store (0, std::memory_order_release);
         lastNoteOnSample.store (-1, std::memory_order_release);
-        publishedSampleRate.store (sampleRate > 0.0 ? sampleRate : 44100.0,
+        publishedSampleRate.store (std::isfinite (sampleRate) && sampleRate > 0.0 ? sampleRate : 44100.0,
                                    std::memory_order_release);
 
         for (int i = 0; i < maxEvents; ++i)
@@ -78,13 +84,13 @@ public:
     /** Audio thread: append this block's channel-voice messages and advance wall-clock time. */
     void appendBlock (const juce::MidiBuffer& midi, int numSamples) noexcept
     {
-        const auto blockSamples = juce::jmax (0, numSamples);
+        if (numSamples <= 0) return;
+        const auto blockSamples = numSamples;
 
         for (const auto metadata : midi)
         {
-            const auto message = metadata.getMessage();
-            const auto* data = message.getRawData();
-            const auto size = message.getRawDataSize();
+            const auto* data = metadata.data;
+            const auto size = metadata.numBytes;
             if (data == nullptr || size < 1 || size > 3)
                 continue;
 
@@ -106,64 +112,61 @@ public:
 
             // The payload fields are atomic too. That matters in C++: a classic seqlock over
             // plain fields would still be a formal data race when this slot wraps mid-copy.
+            if (sequence >= (std::uint64_t) maxEvents)
+                lastEvictedSample.store (slot.samplePosition.load (std::memory_order_relaxed), std::memory_order_release);
             slot.sequence.store (0, std::memory_order_release);
-            slot.samplePosition.store (absoluteSample, std::memory_order_relaxed);
-            slot.packedMessage.store (packed, std::memory_order_relaxed);
+            slot.samplePosition.store (absoluteSample, std::memory_order_release);
+            slot.packedMessage.store (packed, std::memory_order_release);
             slot.sequence.store (sequence + 1, std::memory_order_release);
-            publishedSequence.store (sequence + 1, std::memory_order_release);
 
-            if (message.isNoteOn())
+            if (statusClass == 0x90 && size == 3 && data[2] != 0)
                 lastNoteOnSample.store (absoluteSample, std::memory_order_release);
         }
 
         writerSamplePosition += (std::int64_t) blockSamples;
+        publishedSequence.store (writerSequence, std::memory_order_release);
         publishedSamplePosition.store (writerSamplePosition, std::memory_order_release);
     }
 
     /** Message thread: copy at most the requested recent time span. */
-    Snapshot snapshot (double seconds) const
+    Snapshot snapshot (double seconds, std::int64_t sinceSample = -1) const
     {
+        const std::scoped_lock guard (prepareLock);
         Snapshot result;
+        result.generation = generation;
         result.sampleRate = publishedSampleRate.load (std::memory_order_acquire);
         result.requestedSeconds = juce::jlimit (0.01, maxHistorySeconds, seconds);
         result.endSample = publishedSamplePosition.load (std::memory_order_acquire);
         const auto wantedSamples = (std::int64_t) std::llround (result.requestedSeconds
                                                                 * result.sampleRate);
-        result.startSample = juce::jmax ((std::int64_t) 0, result.endSample - wantedSamples);
+        result.startSample = sinceSample >= 0 ? sinceSample : juce::jmax ((std::int64_t) 0, result.endSample - wantedSamples);
 
         const auto endSequence = publishedSequence.load (std::memory_order_acquire);
         const auto firstSequence = endSequence > (std::uint64_t) maxEvents
                                      ? endSequence - (std::uint64_t) maxEvents : 0;
-        const bool ringHasWrapped = endSequence > (std::uint64_t) maxEvents;
-        std::int64_t oldestRetainedSample = result.endSample;
-        bool foundRetainedEvent = false;
-        result.events.reserve ((size_t) juce::jmin ((std::uint64_t) maxEvents,
-                                                   endSequence - firstSequence));
-
-        for (auto sequence = firstSequence; sequence < endSequence; ++sequence)
+        // Short incremental recording reads need only the tail of the chronological ring.
+        for (auto cursor = endSequence; cursor > firstSequence;)
         {
+            const auto sequence = --cursor;
             const auto& slot = slots[(size_t) (sequence % (std::uint64_t) maxEvents)];
             const auto expected = sequence + 1;
             if (slot.sequence.load (std::memory_order_acquire) != expected)
                 continue;
 
             Event event;
-            event.samplePosition = slot.samplePosition.load (std::memory_order_relaxed);
-            event.packedMessage = slot.packedMessage.load (std::memory_order_relaxed);
+            event.samplePosition = slot.samplePosition.load (std::memory_order_acquire);
+            event.packedMessage = slot.packedMessage.load (std::memory_order_acquire);
 
             if (slot.sequence.load (std::memory_order_acquire) != expected)
                 continue; // the audio thread wrapped onto this slot while it was copied
-            if (! foundRetainedEvent)
-            {
-                oldestRetainedSample = event.samplePosition;
-                foundRetainedEvent = true;
-            }
-            if (event.samplePosition >= result.startSample && event.samplePosition <= result.endSample)
+            if (event.samplePosition < result.startSample) break;
+            if (event.samplePosition < result.endSample)
                 result.events.push_back (event);
         }
 
-        result.eventCapacityReached = ringHasWrapped && foundRetainedEvent
-                                      && oldestRetainedSample > result.startSample;
+        std::reverse (result.events.begin(), result.events.end());
+        result.lastEvictedSample = lastEvictedSample.load (std::memory_order_acquire);
+        result.eventCapacityReached = result.lastEvictedSample >= result.startSample;
 
         return result;
     }
@@ -186,6 +189,12 @@ public:
     std::int64_t currentSamplePosition() const noexcept
     {
         return publishedSamplePosition.load (std::memory_order_acquire);
+    }
+
+    std::int64_t samplePositionForGeneration (std::uint64_t expected) const
+    {
+        const std::scoped_lock guard (prepareLock);
+        return generation == expected ? currentSamplePosition() : -1;
     }
 
     double sampleRate() const noexcept
@@ -211,6 +220,9 @@ private:
         std::atomic<std::uint32_t> packedMessage { 0 };
     };
 
+    std::uint64_t generation = 0; // protected by prepareLock
+    mutable std::mutex prepareLock; // never acquired in appendBlock
+    std::atomic<std::int64_t> lastEvictedSample { -1 };
     std::unique_ptr<Slot[]> slots;                // allocated once, never on the audio thread
     std::uint64_t writerSequence = 0;             // audio-thread owned
     std::int64_t writerSamplePosition = 0;        // audio-thread owned

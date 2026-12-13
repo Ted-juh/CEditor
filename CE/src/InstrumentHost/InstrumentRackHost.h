@@ -5,6 +5,7 @@
 #include "RackModel.h"
 #include "RackProcessors.h"
 #include "AuditionPlayer.h"
+#include "BackingFilePlayer.h"
 
 // InstrumentRackHost — Hostage's live multi-part rack over one AudioProcessorGraph.
 //
@@ -63,7 +64,7 @@ public:
         VST3 by delegating its processBlock, tests directly. */
     juce::AudioProcessorGraph& getGraph()                 { return graph; }
 
-    struct MeterReading { juce::String id; float left = 0.0f, right = 0.0f; };
+    struct MeterReading { juce::String id; float left = 0.0f, right = 0.0f, reductionDb = 0.0f; };
     /** Controlling thread. Post-insert, post-fader peaks since the previous drain.
         IDs are part/bus/return IDs or @master (main output pair only). */
     juce::Array<MeterReading> drainMeters();
@@ -76,6 +77,40 @@ public:
     // Named part gone or empty: it feeds the master chain instead, which is a preview rather
     // than a rehearsal and is honest about the difference.
     AuditionPlayer& getAuditionPlayer() const;
+    using MidiBackingRoutes = std::map<juce::String, std::unique_ptr<perf::MidiBackingRegion>>;
+    juce::Result selectBackingFiles (const std::vector<BackingFilePlayer::FileRegion>& regions, MidiBackingRoutes midi = {})
+    {
+        const auto result = static_cast<BackingFilePlayer*> (backingNode->getProcessor())->select (regions);
+        const juce::ScopedLock guard (graph.getCallbackLock());
+        for (auto& [id, part] : live)
+            if (part.filter)
+            {
+                const auto found = midi.find (id);
+                part.filter->backing.select (result.wasOk() && found != midi.end() ? std::move (found->second) : nullptr);
+            }
+        return result;
+    }
+    void setListenPair (int pair,bool external=false);
+    void attachListenDevice(std::shared_ptr<ListenDevice> device)
+    {
+        static_cast<GainPanProcessor*>(listenTap->getProcessor())->listenDevice=std::move(device);
+    }
+    bool listenTo (const juce::String& strip, bool on = true);
+    void refreshShowTranspose();
+    void stopFeedbackCapture();
+    FeedbackTap* feedbackTap (const juce::String& target) const;
+    bool setFeedbackNotch (const juce::String& target,int hz);
+    int feedbackNotch (const juce::String& target) const;
+    bool beginTalkback (int input, const juce::String& returnId);
+    void endTalkback();
+    const juce::String& talkbackMix() const { return talkReturn; }
+    const juce::StringArray& listenedStrips() const { return listenIds; }
+    void setClockOutput (perf::MidiClockOutput::Sink sink)
+    {
+        static_cast<PerformanceEngineProcessor*> (engineNode->getProcessor())->setClockOutput (std::move (sink));
+    }
+    void setPracticeClickPair (int pair);
+    void practiceClick (bool accent);
     /** Which part's chain the preview joins. Rewires; safe to call while audio runs. */
     void setAuditionTarget (const juce::String& partId);
     const juce::String& getAuditionTarget() const         { return auditionPartId; }
@@ -83,7 +118,13 @@ public:
     // -- rack structure -----------------------------------------------------------------
     const Performance& getPerformance() const             { return model; }
     juce::String addPart();
+    juce::String addLiveInput();
+    bool bindInputConnection (const juce::String& partId, const juce::String& name, int channel);
+    bool setInputChannelStrip (const juce::String& id, const juce::var& settings);
+    InputPerformanceTools* inputTools(const juce::String& id) const;
+    bool configureLiveInput (const juce::String& partId, int channel, bool stereo, float trimDb);
     bool removePart (const juce::String& partId);
+    juce::String duplicatePart (RackPart copy);
     bool movePart (const juce::String& partId, int newIndex);
     bool focusPart (const juce::String& partId);
 
@@ -99,9 +140,17 @@ public:
     /** Appends an empty slot to a part's chain or (chainId=="master") the master chain and
         returns its minted effectId — empty for an unknown chain. */
     juce::String addEffectSlot (const juce::String& chainId);   // partId, "master" or a returnId
+    juce::String transferEffectSlot (const juce::String& id, const juce::String& destination, bool copy);
     bool removeEffectSlot (const juce::String& effectId);
     /** Reorders within its own chain; identities and nodes stay put. */
     bool moveEffectSlot (const juce::String& effectId, int newIndex);
+    bool setEffectFailSilent (const juce::String& effectId, bool silent);
+    juce::var effectMeasurement(const juce::String& effectId) const;
+    juce::var effectMeasurements() const;
+    bool setPartDucking (const juce::String& id, const juce::String& source, float depthDb);
+    bool setInsertLane (const juce::String& effectId, bool laneB);
+    void setInsertBlend (const juce::String& partId, float blend);
+    bool setEffectMix (const juce::String& effectId, float wet);
     bool setEffectBypassed (const juce::String& effectId, bool bypassed);
     /** Writes an effect's identity and state blob into the slot's DOCUMENT only; the slot's
         load transaction then restores the primed blob on commit. */
@@ -109,7 +158,7 @@ public:
                           const juce::String& stateBlobBase64);
     int  beginEffectLoad (const juce::String& effectId);
     bool commitEffectLoad (const juce::String& effectId, int generation,
-                           std::unique_ptr<juce::AudioProcessor> effect, const ClassInfo& info);
+                           std::unique_ptr<juce::AudioProcessor> effect, const ClassInfo& info, bool statePrepared = false);
     juce::AudioProcessor* getEffect (const juce::String& effectId) const;
     bool effectHasProcessor (const juce::String& effectId) const;
 
@@ -136,9 +185,12 @@ public:
         into it, and heals the wiring. */
     bool removeReturn (const juce::String& returnId);
     bool renameReturn (const juce::String& returnId, const juce::String& name);
+    bool setReturnOutput (const juce::String& returnId, int pair);
+    bool setPreFaderSend (const juce::String& partId, const juce::String& returnId, bool pre);
     bool setReturnLevel (const juce::String& returnId, float level);
 
     // -- group buses (Stage 8) ----------------------------------------------------------
+    bool splitKitOutputs(const juce::String& partId);
     juce::String addBus (const juce::String& name);
     bool removeBus (const juce::String& busId);
     bool renameBus (const juce::String& busId, const juce::String& name);
@@ -149,13 +201,15 @@ public:
     /** Routes a part into a bus, or back to the master when `busId` is empty. */
     bool setPartDestination (const juce::String& partId, const juce::String& busId);
     /** Sets one part's send level into one return (creating the send on first use). */
+    bool setMonitorPan (const juce::String& partId, const juce::String& returnId, float pan);
     bool setSendLevel (const juce::String& partId, const juce::String& returnId, float level);
 
     // -- explicit multi-output routing (Stage 5) ----------------------------------------
     /** Routes the instrument's output pair `pairIndex` (channels 2k/2k+1) to the master path
         with its own gain — added on first call, updated after. Pair 0 is the part's main
         pair and is refused here. */
-    bool setExtraOut (const juce::String& partId, int pairIndex, float gain);
+    std::vector<std::pair<int,float>> readKitOutputs(const juce::String&);
+    bool setExtraOut (const juce::String& partId, int pairIndex, float gain,const juce::var& fields={});
     bool removeExtraOut (const juce::String& partId, int pairIndex);
     /** Output channels the part's LIVE instrument exposes — 0 when none is loaded. */
     int instrumentOutputChannels (const juce::String& partId) const;
@@ -180,6 +234,7 @@ public:
 
     /** Makes the part a hardware part (unloading any live instrument first — the part's
         plug-in identity and blob stay for the day it turns back) or reconfigures one. */
+    bool bindMidiConnection (const juce::String& partId, const juce::String& connection, const juce::String& portId, const juce::String& portName);
     bool setHardwareConfig (const juce::String& partId, const HardwareConfig& config);
     /** Back to a software part: the sender and return wiring go; identity and zones stay. */
     bool clearHardware (const juce::String& partId);
@@ -192,6 +247,7 @@ public:
         release so no old allocation can remain held under the new rules. */
     void refreshLayerRouting();
     /** Updates every macro-sourced layer without rebuilding the configuration. */
+    LayerRouter::PlayedNote lastLayerNote() const { return layerRouter.lastPlayed(); }
     void setLayerMacroValue (const juce::String& macroId, float value);
     /** Hands the part's sender its device sink — empty disconnects. */
     bool setHardwareMidiSink (const juce::String& partId, MidiSendProcessor::Sink sink);
@@ -217,9 +273,25 @@ public:
     /** The Performance-wide fader, 0..2 linear. The one control the generated product hands
         a DAW beside its macros, and the fader the standalone always lacked. */
     bool setMasterLevel (float level);
+    bool renameShortcutBank(int index, const juce::String& partId, const juce::String& name)
+    {
+        for(auto& bank:model.shortcutBanks)
+            if(bank.index==index && bank.partId==partId)
+            { bank.customName=name.trim().substring(0,48); return true; }
+        return false;
+    }
+    void setControllerNavigation (const juce::var& rows) { model.controllerNavigation = rows.clone(); }
+    void setMasterEq (const juce::var& value);
     /** How many stereo pairs the rack renders. Pair 0 runs the master chain; the rest leave
         unprocessed, the way every multi-output instrument works. */
+    bool bindOutputConnection (int slot, const juce::String& name, int physical);
+    int physicalOutputPair (int slot) const;
+    int requiredOutputPairs() const;
+    bool identifyOutput (int physical);
+    void clearOutputIdent();
+    bool setOutputLevel (int pair, float level);
     bool setOutputPairs (int pairs);
+    void setStandbyOutputs(bool muted);
     /** Routes a part to an output pair; 0 is the main pair. */
     bool setPartOutputPair (const juce::String& partId, int pair);
 
@@ -274,15 +346,21 @@ public:
     bool setPartMidiFx (const juce::String& partId, const perf::MidiFxSettings& settings);
     bool setPartArp (const juce::String& partId, const perf::ArpSettings& settings);
     /** Replaces the part's MIDI insert chain (capped at MidiInsertRack::maxSlots). */
-    bool setPartMidiChain (const juce::String& partId, juce::Array<perf::MidiSlot> chain);
+    void previewMidiModule(const juce::String& partId, const juce::String& type);
+    bool setPartMidiChain (const juce::String& partId, juce::Array<perf::MidiSlot> chain, bool commitAudition=false);
     /** The arp's live pattern step for the UI playhead; -1 when idle or the part isn't live. */
-    int arpLiveStep (const juce::String& partId) const;
+    perf::ArpEngine::WalkSnapshot arpWalk (const juce::String& partId, const juce::String& slotId) const;
+    int arpLiveStep (const juce::String& partId, const juce::String& slotId = {}) const;
     /** The notes the part's arp is sounding, and has started since the last call (128 bits). */
-    std::array<std::uint64_t, 2> arpLiveNotes (const juce::String& partId) const;
+    std::array<std::uint64_t, 2> arpLiveNotes (const juce::String& partId, const juce::String& slotId = {}) const;
     /** The part's song key; every module following it takes the new scale at once. */
     bool setPartKey (const juce::String& partId, int root, const juce::String& scale);
     /** A part's Chords module (named, or the first): pad hits, progression steps, readout.
         All false / not present when the part is not live. */
+    void selectArticulation (const juce::String& part, const juce::String& slot, const juce::String& entry);
+    perf::MidiModuleTrace::Snapshot moduleTrace (const juce::String& part, const juce::String& slot) const;
+    int lastModuleResponse (const juce::String& part, const juce::String& slot, bool expression) const;
+    bool isArticulationSelected (const juce::String& part, const juce::String& slot, const juce::String& entry) const;
     bool triggerChordPad (const juce::String& partId, const juce::String& slotId, int pad, int velocity);
     bool moveChordProgression (const juce::String& partId, const juce::String& slotId, int value, bool absolute);
     perf::MidiInsertRack::ChordsLive chordsLive (const juce::String& partId, const juce::String& slotId = {}) const;
@@ -302,7 +380,7 @@ public:
     // -- control pages (Stage 2) --------------------------------------------------------
     // Model-only: pages bind control slots to parameter addresses and never touch the
     // graph. They live on the Performance so they persist and travel with the rack.
-    juce::String addControlPage (const juce::String& name);
+    juce::String addControlPage (const juce::String& name, bool envelopeLayout = false);
     /** Adopts a fully built page (the automatic generator's output) as-is. */
     void adoptControlPage (ControlPage page)      { model.pages.add (std::move (page)); }
     bool removeControlPage (const juce::String& pageId);
@@ -362,6 +440,8 @@ public:
     bool setMidiRules (const juce::String& partId, const PartMidiRules& rules);
     bool setEnabled (const juce::String& partId, bool enabled);
     bool setMute (const juce::String& partId, bool mute);
+    void clearSolos();
+    bool setGroupSwitch (const juce::String& id,bool solo,bool on);
     bool setSolo (const juce::String& partId, bool solo);
     bool setVolume (const juce::String& partId, float volume);
     bool setPan (const juce::String& partId, float pan);
@@ -384,7 +464,7 @@ public:
     bool commitLoad (const juce::String& partId, int generation,
                      std::unique_ptr<juce::AudioProcessor> instrument,
                      const ClassInfo& info,
-                     std::optional<juce::String> primedState = std::nullopt);
+                     std::optional<juce::String> primedState = std::nullopt, bool statePrepared = false);
 
     /** Removes the part's instrument (capturing its state first) but keeps the part, its
         identity and its rules — reloading the same class restores where it left off. */
@@ -403,7 +483,20 @@ public:
 
     // -- state --------------------------------------------------------------------------
     /** The document with every live instrument's state freshly captured into its blob. */
-    Performance captureState (juce::String* freshCaptureError = nullptr);
+    bool markPartSound(const juce::String& id);
+    bool hasPartSoundMark(const juce::String& id) const;
+    bool holdPartSoundMark(const juce::String& id, bool held);
+    std::optional<juce::String> captureTargetBlob(const juce::String& id);
+    struct ShowCapture
+    {
+        struct Worker { juce::AudioProcessorGraph::Node::Ptr node; juce::String id; bool effect; };
+        Performance performance;
+        std::vector<Worker> workers;
+        juce::String error;
+        void readWorkers();
+    };
+    ShowCapture prepareShowCapture();
+    Performance captureState (juce::String* freshCaptureError = nullptr, bool* incomplete = nullptr);
 
     struct UnresolvedPart
     {
@@ -415,7 +508,8 @@ public:
     /** Replaces the whole rack with `performance`: structure and settings become live
         immediately; instruments do not exist yet. Returns the parts that reference a plug-in
         class, for the caller to instantiate and commit through the normal transaction. */
-    juce::Array<UnresolvedPart> loadModel (Performance performance);
+    juce::Array<UnresolvedPart> loadModel (Performance performance, bool keepSongTail = false);
+    void collectSongTail();
 
     // -- panic --------------------------------------------------------------------------
     void panicPart (const juce::String& partId);
@@ -424,15 +518,21 @@ public:
 private:
     struct LivePart
     {
-        juce::AudioProcessorGraph::Node::Ptr filterNode;
-        juce::AudioProcessorGraph::Node::Ptr gainNode;
+        juce::AudioProcessorGraph::Node::Ptr filterNode, chainOutputNode;
+        juce::uint32 generatorId=0;
+        juce::AudioProcessorGraph::Node::Ptr ducker;
+        std::array<juce::AudioProcessorGraph::Node::Ptr,2> laneOutputs;
+        juce::AudioProcessorGraph::Node::Ptr gainNode, preFaderNode, dryGate;
         juce::AudioProcessorGraph::Node::Ptr instrumentNode;   // may be null
         juce::AudioProcessorGraph::Node::Ptr midiSendNode;     // hardware parts only
+        juce::AudioProcessorGraph::Node::Ptr inputTrimNode;
         PartMidiFilterProcessor* filter = nullptr;             // owned by filterNode
         GainPanProcessor* gain = nullptr;                      // owned by gainNode
         MidiSendProcessor* midiSend = nullptr;                 // owned by midiSendNode
         std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> sendNodes;     // per returnId
+        std::map<int,juce::AudioProcessorGraph::Node::Ptr> extraSendNodes;
         std::map<int, juce::AudioProcessorGraph::Node::Ptr> extraOutNodes;          // per pairIndex
+        std::optional<juce::String> markedSound, workingSound;
         int loadGeneration = 0;
     };
 
@@ -451,8 +551,8 @@ private:
     void createLiveNodes (const RackPart& part);
     void applyPartToLive (const RackPart& part, LivePart& live);
     void applyMixerState();
-    void refreshStateBlob (RackPart& part, juce::String* error = nullptr);
-    void refreshEffectBlobs (juce::Array<EffectSlot>& effects, juce::String* error);
+    void refreshStateBlob (RackPart& part, juce::String* error = nullptr, bool* incomplete = nullptr);
+    void refreshEffectBlobs (juce::Array<EffectSlot>& effects, juce::String* error, bool* incomplete);
     /** Stereo-adapting hop: mono fans out, stereo folds into mono, sums where several
         sources meet one input. */
     void connectAudio (juce::AudioProcessorGraph::Node* from, juce::AudioProcessorGraph::Node* to);
@@ -479,12 +579,32 @@ private:
     perf::PerformanceEngine engine;
     LayerRouter layerRouter;
     std::map<juce::String, LivePart> live;
+    std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> missingSilentInserts;
+    juce::AudioProcessorGraph::Node* insertNode (const EffectSlot& slot);
     std::map<juce::String, LiveEffect> liveEffects;   // keyed by effectId, every chain kind
     std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> returnLevelNodes;   // per returnId
     std::map<juce::String, juce::AudioProcessorGraph::Node::Ptr> busLevelNodes;   // per busId — a group bus's fader
+    void retireSong();
+    void clearSongTail();
+    std::set<juce::uint32> tailNodes;
+    std::vector<juce::AudioProcessorGraph::Connection> tailWires;
+    std::vector<juce::AudioProcessorGraph::Node::Ptr> tailMeters;
+    double tailStarted = 0, tailLastSignal = 0, tailMinimumMs = 0;
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorGraph::Node::Ptr midiInNode, audioInNode, audioOutNode, engineNode;
     juce::AudioProcessorGraph::Node::Ptr masterGainNode;   // the Performance fader (Stage 7)
+    std::array<juce::AudioProcessorGraph::Node::Ptr,8> outputStages;
+    std::array<int,8> physicalOutputs {-1,-1,-1,-1,-1,-1,-1,-1};
+    juce::AudioProcessorGraph::Node::Ptr identOutputNode;
+    int identPair = -1;
+    int listenPair = -1;
+    bool externalListen = false;
+    juce::StringArray listenIds;
+    juce::String talkReturn;
+    int talkInput = -1, talkPair = -1;
+    juce::AudioProcessorGraph::Node::Ptr listenTap, monitorMix;
+    int practiceClickPair = -1;
+    juce::AudioProcessorGraph::Node::Ptr practiceClickNode, backingNode;
     juce::AudioProcessorGraph::Node::Ptr auditionNode;     // the snapshot preview (Stage C)
     juce::String auditionPartId;   // whose chain it feeds; empty = the master chain
     double currentSampleRate = 44100.0;

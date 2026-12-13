@@ -14,7 +14,7 @@
   import { onMount } from 'svelte';
   import {
     hostState, saveShow, openShow, revertShow, deleteShow, importShow, exportShow,
-    setShowChanges, refreshShows, createPlayer,
+    setShowChanges, refreshShows, createPlayer, captureGig, compareGig, exportGig,
   } from '../stores/instrumentHost.js';
   import HostConfirmButton from './HostConfirmButton.svelte';
 
@@ -23,6 +23,7 @@
   // Opening another show throws away changes that were kept apart; it asks first.
   let unsaved = $derived(shows.changed && shows.changes === 'keep');
   let newName = $state('');
+  let gigName = $state('');
 
   onMount(() => refreshShows());
 
@@ -72,6 +73,7 @@
         <div class="current">
           <span class="current-name" data-testid="show-current-name">{current.name}</span>
           {#if current.builtIn}<span class="tag" title="It came with this program. Saving it keeps a copy here, in its place.">built in</span>{/if}
+          {#if shows.saveError}<span role="alert">{shows.saveError}</span>{/if}
           {#if shows.changed}<span class="tag changed" data-testid="show-changed">changed</span>{/if}
         </div>
         <div class="actions">
@@ -83,6 +85,24 @@
                                onclick={() => revertShow()}>Back to the show</HostConfirmButton>
           {/if}
         </div>
+        <details>
+          <summary>Gig history</summary>
+          <form class="save-as" onsubmit={(e)=>{e.preventDefault(); if (gigName.trim()) captureGig(current.file,gigName.trim());}}>
+            <input type="text" aria-label="Gig name" placeholder="Venue or gig name" bind:value={gigName} maxlength="48" />
+            <button type="submit" disabled={!gigName.trim()}>Keep gig snapshot</button>
+          </form>
+          {#each shows.gigs ?? [] as gig (gig.file)}
+            <div class="actions">
+              <strong>{gig.name}</strong><time>{new Date(gig.savedAtMs).toLocaleString()}</time>
+              <button type="button" onclick={()=>compareGig(current.file,gig.file)}>Compare with current rig</button>
+              {#if shows.canPick}<button type="button" onclick={()=>exportGig(current.file,gig.file)}>Export snapshot</button>{/if}
+            </div>
+            {#if shows.comparedGig===gig.file}
+              {#if shows.gigChanges.length}<ul>{#each shows.gigChanges as change}<li>{change}</li>{/each}</ul>
+              {:else}<p>No changes found.</p>{/if}
+            {/if}
+          {/each}
+        </details>
       {:else}
         <p class="note">This rig is not a show yet. Name it below to keep it, with every sound its songs use.</p>
       {/if}
@@ -232,14 +252,14 @@
   .shows-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
   .shows-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .sub { margin-top: 8px; }
-  .note { margin: 0; color: #7d8894; font-size: 11px; line-height: 1.45; }
+  .note { margin: 0; color: var(--skin-dim, #7d8894); font-size: 11px; line-height: 1.45; }
   .missing { margin: 0; padding: 6px 8px; border: 1px solid #7a4a4a; border-radius: 4px;
     background: #2a1d1d; color: #e4b3b3; font-size: 12px; line-height: 1.4; }
 
   .current { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .current-name { color: #d6dbe0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { flex: none; padding: 1px 6px; border: 1px solid #3b4652; border-radius: 3px; color: #9aa5b1; font-size: 10px; }
-  .tag.changed { border-color: #8a7444; color: #e2c98f; }
+  .current-name { color: var(--skin-text, #d6dbe0); font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { flex: none; padding: 1px 6px; border: 1px solid var(--skin-gridS, #3b4652); border-radius: 3px; color: var(--skin-label, #9aa5b1); font-size: 10px; }
+  .tag.changed { border-color: var(--skin-warn, #8a7444); color: var(--skin-warn, #e2c98f); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
   .save-as { display: flex; gap: 6px; margin-top: 4px; }
@@ -247,13 +267,13 @@
 
   .show-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
   .show-list li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 3px; font-size: 12px; }
-  .show-list li.current { background: #1c2630; }
-  .row-name { flex: 1; min-width: 0; color: #d6dbe0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-date { flex: none; color: #66707b; font-size: 11px; }
-  .open-now { flex: none; color: #9fd6a3; font-size: 11px; padding: 0 8px; }
+  .show-list li.current { background: var(--skin-raised, #1c2630); }
+  .row-name { flex: 1; min-width: 0; color: var(--skin-text, #d6dbe0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-date { flex: none; color: var(--skin-dim, #66707b); font-size: 11px; }
+  .open-now { flex: none; color: var(--skin-on, #9fd6a3); font-size: 11px; padding: 0 8px; }
 
-  .choice { display: flex; align-items: flex-start; gap: 6px; color: #aab5be; font-size: 12px; line-height: 1.4; }
+  .choice { display: flex; align-items: flex-start; gap: 6px; color: var(--skin-label, #aab5be); font-size: 12px; line-height: 1.4; }
   .choice input { margin-top: 2px; }
   .player-shows { display: flex; flex-direction: column; gap: 2px; }
-  .made { margin: 0; color: #9fd6a3; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+  .made { margin: 0; color: var(--skin-on, #9fd6a3); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 </style>

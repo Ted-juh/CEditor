@@ -1,3 +1,4 @@
+#include "Osc/OscCodec.h"
 #include "PatternModel.h"
 #include <algorithm>
 #include <cmath>
@@ -74,13 +75,18 @@ const char* ArpSettings::modeName (Mode mode) noexcept
         case Mode::random: return "random";
         case Mode::chord:   return "chord";
         case Mode::pattern: return "pattern";
+        case Mode::upDownDouble: return "up+down";
+        case Mode::converge: return "converge";
+        case Mode::diverge: return "diverge";
+        case Mode::pinky: return "pinky";
+        case Mode::thumb: return "thumb";
     }
     return "up";
 }
 
 ArpSettings::Mode ArpSettings::modeFromName (const juce::String& name) noexcept
 {
-    for (int i = 0; i <= (int) Mode::pattern; ++i)
+    for (int i = 0; i <= (int) Mode::thumb; ++i)
         if (name == modeName ((Mode) i))
             return (Mode) i;
     return Mode::up;
@@ -933,11 +939,10 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
     const auto intensity = juce::jlimit (0.0f, 1.0f, amount);
     const auto labelText = juce::String::charToString ((juce::juce_wchar) normalizedLabel);
 
-    Pattern variation;
+    Pattern variation = source;
     variation.patternId = juce::Uuid().toDashedString();
     variation.name = source.name + " " + labelText;
-    variation.swing = source.swing;
-    variation.seed = juce::jmax ((juce::uint32) 1,
+    variation.seed = intensity == 0.0f ? source.seed : juce::jmax ((juce::uint32) 1,
                                  variationHash (source.seed ^ ((juce::uint32) normalizedLabel << 24)));
     variation.variationGroupId = source.variationGroupId.isNotEmpty()
                                    ? source.variationGroupId : source.patternId;
@@ -949,18 +954,19 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
     juce::StringArray oldLaneIds, newLaneIds;
     for (int laneIndex = 0; laneIndex < source.lanes.size(); ++laneIndex)
     {
-        auto lane = source.lanes.getReference (laneIndex);
+        auto& lane = variation.lanes.getReference (laneIndex);
         oldLaneIds.add (lane.laneId);
+        if (lane.variationSourceLaneId.isEmpty())
+            lane.variationSourceLaneId = lane.laneId;
         lane.laneId = juce::Uuid().toDashedString();
         newLaneIds.add (lane.laneId);
 
-        if (lane.lockSourceLaneId.isEmpty())
+        if (intensity > 0.0f && lane.lockSourceLaneId.isEmpty())
         {
             if (normalizedLabel == 'B') makeFeelVariation (lane, source.seed, laneIndex, intensity);
             if (normalizedLabel == 'C') makeSparseVariation (lane, source.seed, laneIndex, intensity);
             if (normalizedLabel == 'D') makeFillVariation (lane, source.seed, laneIndex, intensity);
         }
-        variation.lanes.add (std::move (lane));
     }
 
     // Repoint each implementation lane at the generated visible lane. Its trigger timing
@@ -1018,7 +1024,7 @@ namespace
 void makeSceneVariation (const Scene& source, char label, float amount,
                          juce::Array<Pattern>& patterns, juce::Array<Clip>& clips,
                          Scene& out,
-                         const SceneParameterIsContinuous& isContinuous)
+                         const SceneParameterIsContinuous& isContinuous, const Scene* previous)
 {
     const auto normalizedLabel = label == 'B' || label == 'C' || label == 'D' ? label : 'B';
     const auto intensity = juce::jlimit (0.0f, 1.0f, amount);
@@ -1092,10 +1098,51 @@ void makeSceneVariation (const Scene& source, char label, float amount,
         // A clip is how a pattern is launched, so a varied pattern needs one of its own. It
         // inherits the source clip's launch behaviour — quantization, looping, fill — because
         // the B section of a set should start the way the A section does.
+        if (previous != nullptr)
+        {
+            const auto existing = std::find_if (clips.begin(), clips.end(), [&] (const Clip& clip)
+            {
+                return clip.variationSourceClipId == clipId && clip.patternId == variationPatternId
+                    && previous->clipIds.contains (clip.clipId);
+            });
+            if (existing != clips.end())
+            {
+                out.clipIds.add (existing->clipId);
+                continue;
+            }
+
+            // Older scenes did not record the source clip. Adopt a unique match within
+            // this scene only. Ambiguous or user-renamed legacy clips remain untouched.
+            const auto generatedName = sourceClip->name + " " + labelText;
+            const auto sameSource = [&] (const Clip& clip)
+            {
+                return clip.name == sourceClip->name && clip.patternId == sourceClip->patternId
+                    && source.clipIds.contains (clip.clipId);
+            };
+            if (std::count_if (clips.begin(), clips.end(), sameSource) == 1)
+            {
+                Clip* legacy = nullptr;
+                for (auto& candidate : clips)
+                {
+                    if (candidate.variationSourceClipId.isNotEmpty() || candidate.name != generatedName
+                        || candidate.patternId != variationPatternId || !previous->clipIds.contains (candidate.clipId)
+                        || source.clipIds.contains (candidate.clipId)) continue;
+                    if (legacy != nullptr) { legacy = nullptr; break; }
+                    legacy = &candidate;
+                }
+                if (legacy != nullptr)
+                {
+                    legacy->variationSourceClipId = clipId;
+                    out.clipIds.add (legacy->clipId);
+                    continue;
+                }
+            }
+        }
         Clip variationClip = *sourceClip;
         variationClip.clipId = juce::Uuid().toDashedString();
         variationClip.name = sourceClip->name + " " + labelText;
         variationClip.patternId = variationPatternId;
+        variationClip.variationSourceClipId = clipId;
         // Follow actions name clips by id, and the source's target is a clip in the SOURCE
         // scene. Carrying it over would make the variation hand off into the section it is a
         // variation of, which is never what was meant.
@@ -1165,6 +1212,7 @@ static juce::var stepToVar (const PatternStep& step)
     s->setProperty ("microtiming", step.microtiming);
     s->setProperty ("probability", step.probability);
     s->setProperty ("ratchets",    step.ratchets);
+    s->setProperty("accent",step.accent); s->setProperty("slide",step.slide);
     s->setProperty ("tie",         step.tie);
     s->setProperty ("every",       step.conditionEvery);
     s->setProperty ("offset",      step.conditionOffset);
@@ -1191,6 +1239,7 @@ static PatternStep stepFromVar (const juce::var& stored)
     step.microtiming = floatOf (stored, "microtiming", 0.0f, -0.5f, 0.5f);
     step.probability = intOf (stored, "probability", 100, 0, 100);
     step.ratchets    = intOf (stored, "ratchets", 1, 1, 8);
+    step.accent=(bool)stored.getProperty("accent",false);step.slide=(bool)stored.getProperty("slide",false);
     step.tie         = (bool) stored.getProperty ("tie", false);
     step.conditionEvery  = intOf (stored, "every", 1, 1, 16);
     step.conditionOffset = intOf (stored, "offset", 0, 0, 15);
@@ -1212,6 +1261,8 @@ juce::var patternToVar (const Pattern& pattern)
             stepVars.add (stepToVar (step));
 
         auto* l = new juce::DynamicObject();
+        if (lane.variationSourceLaneId.isNotEmpty())
+            l->setProperty ("variationSourceLaneId", lane.variationSourceLaneId);
         l->setProperty ("laneId",        lane.laneId);
         l->setProperty ("type",          laneTypeName (lane.type));
         l->setProperty ("name",          lane.name);
@@ -1221,10 +1272,23 @@ juce::var patternToVar (const Pattern& pattern)
         l->setProperty ("targetCeId",    lane.targetCeId);
         l->setProperty ("channel",       lane.channel);
         l->setProperty ("ccNumber",      lane.ccNumber);
+        l->setProperty("lineRoot",lane.lineRoot);l->setProperty("lineAccent",lane.lineAccent);l->setProperty("lineFollow",lane.lineFollow);l->setProperty("lineGlide",lane.lineGlide);l->setProperty("bendRange",lane.bendRange);
+        l->setProperty("drumLevel",lane.drumLevel);
+            l->setProperty("duckAttackMs",lane.duckAttackMs);
+            l->setProperty("duckHoldMs",lane.duckHoldMs);
+            l->setProperty("lineSource",lane.lineSource);l->setProperty("lineDiatonic",lane.lineDiatonic);l->setProperty("lineLatch",lane.lineLatch);l->setProperty("duckPads",lane.duckPads);
+            l->setProperty("duckNotes",lane.duckNotes);l->setProperty("duckStrength",lane.duckStrength);l->setProperty("duckReleaseMs",lane.duckReleaseMs);
+            juce::var depths(new juce::DynamicObject());for(auto& [id,db]:lane.duckLevels)depths.getDynamicObject()->setProperty(juce::Identifier(id),db);
+            l->setProperty("duckLevels",depths);
+            l->setProperty("duckExtra",juce::var(lane.duckExtra));
+            l->setProperty("chokeGroup",lane.chokeGroup);
+        l->setProperty("duckPartId",lane.duckPartId); l->setProperty("duckDepthDb",lane.duckDepthDb); l->setProperty("duckReleaseSteps",lane.duckReleaseSteps);
         l->setProperty ("drumNote",      lane.drumNote);
         l->setProperty ("stepCount",     lane.stepCount);
         l->setProperty ("stepsPerBeat",  lane.stepsPerBeat);
         l->setProperty ("muted",         lane.muted);
+        l->setProperty("fxSharedPart",lane.fxSharedPart);
+        l->setProperty("fxRelative",lane.fxRelative);l->setProperty("fxReturn",lane.fxReturn);l->setProperty("fxRange",lane.fxRange);
         l->setProperty ("glide",         lane.glide);
         l->setProperty ("lockSourceLaneId", lane.lockSourceLaneId);
         l->setProperty ("euclidPulses",  lane.euclidPulses);
@@ -1237,10 +1301,20 @@ juce::var patternToVar (const Pattern& pattern)
     p->setProperty ("patternId", pattern.patternId);
     p->setProperty ("name",      pattern.name);
     p->setProperty ("swing",     pattern.swing);
-    p->setProperty ("seed",      (int) pattern.seed);
+    p->setProperty ("seed",      (juce::int64) pattern.seed);
     p->setProperty ("variationGroupId", pattern.variationGroupId);
     p->setProperty ("variationLabel", pattern.variationLabel);
     p->setProperty ("variationSourcePatternId", pattern.variationSourcePatternId);
+    p->setProperty ("kitRate",pattern.kitRate);
+    p->setProperty ("kitMode", pattern.kitMode);
+    p->setProperty ("kitDrum", pattern.kitDrum);
+    p->setProperty ("kitFull", pattern.kitFull);
+    p->setProperty ("kitVelocity", pattern.kitVelocity);
+    p->setProperty("energyDonor",pattern.energyDonor);
+    p->setProperty ("energy", pattern.energy);
+    p->setProperty("energyLines",pattern.energyLines);
+    p->setProperty("fixedKitVelocity",pattern.fixedKitVelocity);
+    p->setProperty ("energyEnabled", pattern.energyEnabled);
     p->setProperty ("variationAmount", pattern.variationAmount);
     p->setProperty ("appliedGrooveId", pattern.appliedGrooveId);
     p->setProperty ("appliedGrooveAmount", pattern.appliedGrooveAmount);
@@ -1257,12 +1331,24 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
 
     out.name  = stored.getProperty ("name", {}).toString();
     out.swing = floatOf (stored, "swing", 0.0f, 0.0f, 0.75f);
-    out.seed  = (juce::uint32) juce::jmax (1, (int) stored.getProperty ("seed", 1));
+    // Older sessions wrote the low 32 bits as a signed integer.
+    const auto seed = (juce::int64) stored.getProperty ("seed", 1);
+    out.seed = seed >= -2147483648LL && seed <= 0xffffffffLL && seed != 0 ? (juce::uint32) seed : 1u;
     out.variationGroupId = stored.getProperty ("variationGroupId", {}).toString();
     out.variationLabel = stored.getProperty ("variationLabel", {}).toString();
     if (! juce::StringArray { "", "A", "B", "C", "D" }.contains (out.variationLabel))
         out.variationLabel.clear();
     out.variationSourcePatternId = stored.getProperty ("variationSourcePatternId", {}).toString();
+    out.kitRate = intOf(stored,"kitRate",4,2,12);
+    out.kitMode = stored.getProperty ("kitMode","play").toString();
+    out.kitDrum = intOf (stored,"kitDrum",0,0,127);
+    out.kitVelocity = intOf (stored,"kitVelocity",96,1,127);
+    out.kitFull = (bool) stored.getProperty ("kitFull",false);
+    out.energyDonor=stored.getProperty("energyDonor",{}).toString();
+    out.energy = intOf (stored, "energy", 0, -100, 100);
+    out.energyLines=(bool)stored.getProperty("energyLines",false);
+    out.fixedKitVelocity=(bool)stored.getProperty("fixedKitVelocity",false);
+    out.energyEnabled = (bool) stored.getProperty ("energyEnabled", false);
     out.variationAmount = floatOf (stored, "variationAmount", 0.55f, 0.0f, 1.0f);
     out.appliedGrooveId = stored.getProperty ("appliedGrooveId", {}).toString();
     out.appliedGrooveAmount = floatOf (stored, "appliedGrooveAmount", 0.0f, 0.0f, 1.0f);
@@ -1277,6 +1363,7 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
             if (lane.laneId.isEmpty() || seenLaneIds.contains (lane.laneId))
                 return false;
             seenLaneIds.add (lane.laneId);
+            lane.variationSourceLaneId = l["variationSourceLaneId"].toString();
 
             lane.type          = laneTypeFromName (l.getProperty ("type", {}).toString());
             lane.name          = l.getProperty ("name", {}).toString();
@@ -1286,10 +1373,22 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
             lane.targetCeId    = l.getProperty ("targetCeId", {}).toString();
             lane.channel       = intOf (l, "channel", 1, 1, 16);
             lane.ccNumber      = intOf (l, "ccNumber", 74, 0, 127);
+            lane.bendRange=intOf(l,"bendRange",2,1,48);lane.lineRoot=intOf(l,"lineRoot",60,0,127);lane.lineAccent=intOf(l,"lineAccent",24,0,127);lane.lineFollow=l.getProperty("lineFollow","off").toString();lane.lineGlide=l.getProperty("lineGlide","synth").toString();
+            lane.drumLevel=intOf(l,"drumLevel",100,0,200);
+            lane.duckAttackMs=intOf(l,"duckAttackMs",1,1,200);
+            lane.duckHoldMs=intOf(l,"duckHoldMs",0,0,500);
+            lane.lineSource=l["lineSource"].toString();lane.lineLatch=(bool)l["lineLatch"];lane.lineDiatonic=(bool)l["lineDiatonic"];lane.duckPads=(bool)l.getProperty("duckPads",true);lane.duckNotes=(bool)l["duckNotes"];
+            lane.duckReleaseMs=intOf(l,"duckReleaseMs",0,0,4000);lane.duckStrength=intOf(l,"duckStrength",0,0,100);
+            if(auto* depths=l["duckLevels"].getDynamicObject())for(auto entry:depths->getProperties())lane.duckLevels[entry.name.toString()]=juce::jlimit(0,30,(int)entry.value);
+            if(auto* ids=l["duckExtra"].getArray())for(auto& id:*ids)lane.duckExtra.addIfNotAlreadyThere(id.toString());
+            lane.chokeGroup=intOf(l,"chokeGroup",0,0,8);
+            lane.duckPartId=l.getProperty("duckPartId",{}).toString(); lane.duckDepthDb=intOf(l,"duckDepthDb",8,0,30); lane.duckReleaseSteps=intOf(l,"duckReleaseSteps",1,1,16);
             lane.drumNote      = intOf (l, "drumNote", 36, 0, 127);
             lane.stepCount     = intOf (l, "stepCount", 16, 1, 128);
             lane.stepsPerBeat  = intOf (l, "stepsPerBeat", 4, 1, 16);
             lane.muted         = (bool) l.getProperty ("muted", false);
+            lane.fxSharedPart=l.getProperty("fxSharedPart",{}).toString();
+            lane.fxRelative=(bool)l.getProperty("fxRelative",false);lane.fxReturn=(bool)l.getProperty("fxReturn",false);lane.fxRange=floatOf(l,"fxRange",.3f,0.f,1.f);
             lane.glide         = (bool) l.getProperty ("glide", false);
             lane.lockSourceLaneId = l.getProperty ("lockSourceLaneId", {}).toString();
             lane.euclidPulses  = intOf (l, "euclidPulses", 0, 0, 128);
@@ -1414,6 +1513,8 @@ juce::var clipToVar (const Clip& clip)
     c->setProperty ("fillPatternId",    clip.fillPatternId);
     c->setProperty ("fillQuantize",     quantizeName (clip.fillQuantize));
     c->setProperty ("fillCc",           clip.fillCc);
+    if (clip.variationSourceClipId.isNotEmpty())
+        c->setProperty ("variationSourceClipId", clip.variationSourceClipId);
     c->setProperty ("fillChannel",      clip.fillChannel);
     return juce::var (c);
 }
@@ -1449,7 +1550,95 @@ bool clipFromVar (const juce::var& stored, Clip& out)
     out.fillPatternId    = stored.getProperty ("fillPatternId", {}).toString();
     out.fillQuantize     = quantizeFromName (stored.getProperty ("fillQuantize", "beat").toString());
     out.fillCc           = intOf (stored, "fillCc", -1, -1, 127);
+    out.variationSourceClipId = stored["variationSourceClipId"].toString();
     out.fillChannel      = intOf (stored, "fillChannel", 0, 0, 16);
+    return true;
+}
+
+juce::var oscCuesToVar (const juce::Array<ShowOscCue>& cues)
+{
+    juce::Array<juce::var> rows;
+    for (const auto& cue : cues)
+    {
+        auto* row = new juce::DynamicObject();
+        row->setProperty ("destination", cue.destination);
+        row->setProperty ("address", cue.address);
+        row->setProperty ("types", cue.types);
+        row->setProperty ("args", cue.arguments);
+        rows.add (juce::var (row));
+    }
+    return rows;
+}
+
+bool readOscCues (const juce::var& data, juce::Array<ShowOscCue>& result)
+{
+    const auto* rows = data.getArray();
+    if (! rows || rows->size() > 128) return false;
+    juce::Array<ShowOscCue> parsed;
+    for (const auto& row : *rows)
+    {
+        ShowOscCue cue;
+        cue.destination = row["destination"].toString().trim();
+        cue.address = row["address"].toString().trim();
+        cue.types = row["types"].toString();
+        const auto* args = row["args"].getArray();
+        if (cue.destination.isEmpty() || cue.destination.length() > 80 || cue.address.length() > 256
+            || cue.address.containsAnyOf (" \t\n\r") || ! args || args->size() > 32) return false;
+        cue.arguments = *args;
+        juce::String error;
+        cue.packet = osc::encodeMessage (cue.address, cue.arguments, cue.types, error);
+        if (error.isNotEmpty() || cue.packet.isEmpty() || cue.packet.getSize() > 65507) return false;
+        parsed.add (std::move (cue));
+    }
+    result.swapWith (parsed);
+    return true;
+}
+
+juce::var midiCuesToVar (const juce::Array<ShowMidiCue>& cues)
+{
+    juce::Array<juce::var> rows;
+    for (const auto& cue : cues)
+    {
+        auto* row = new juce::DynamicObject();
+        row->setProperty ("portId", cue.portId);
+        row->setProperty ("portName", cue.portName);
+        row->setProperty ("kind", cue.program ? "program" : "cc");
+        row->setProperty ("channel", cue.channel);
+        row->setProperty ("number", cue.number);
+        row->setProperty ("value", cue.value);
+        rows.add (juce::var (row));
+    }
+    return rows;
+}
+
+bool readMidiCues (const juce::var& data, juce::Array<ShowMidiCue>& result)
+{
+    const auto* rows = data.getArray();
+    if (! rows || rows->size() > 128) return false;
+    juce::Array<ShowMidiCue> parsed;
+    for (const auto& row : *rows)
+    {
+        const auto kind = row["kind"].toString();
+        ShowMidiCue cue;
+        cue.portId = row["portId"].toString();
+        cue.portName = row["portName"].toString();
+        cue.program = kind == "program";
+        const auto integer = [&row] (const char* field, int low, int high, int& into)
+        {
+            const auto v = row.getProperty (field, {});
+            if (! v.isInt() && ! v.isInt64() && ! v.isDouble()) return false;
+            const double n = v;
+            if (! std::isfinite (n) || n < low || n > high || n != std::floor (n)) return false;
+            into = (int) n;
+            return true;
+        };
+        if ((! cue.program && kind != "cc") || cue.portId.isEmpty() || cue.portId.length() > 1024
+            || cue.portName.length() > 1024 || ! integer ("channel", 1, 16, cue.channel)
+            || ! integer ("number", 0, 127, cue.number)
+            || (! cue.program && ! integer ("value", 0, 127, cue.value))) return false;
+        parsed.add (std::move (cue));
+    }
+    result.swapWith (parsed);
     return true;
 }
 
@@ -1497,6 +1686,9 @@ juce::var sceneToVar (const Scene& scene)
     s->setProperty ("sceneId",        scene.sceneId);
     s->setProperty ("name",           scene.name);
     s->setProperty ("clipIds",        clipVars);
+    s->setProperty ("commandSteps", scene.commandSteps);
+    s->setProperty ("midiCues", midiCuesToVar (scene.midiCues));
+    s->setProperty ("oscCues", oscCuesToVar (scene.oscCues));
     s->setProperty ("slots",          slotVars);
     s->setProperty ("macros",         macroVars);
     s->setProperty ("parameters",     parameterVars);
@@ -1520,6 +1712,9 @@ bool sceneFromVar (const juce::var& stored, Scene& out)
     if (out.sceneId.isEmpty())
         return false;
 
+    if (stored.hasProperty ("oscCues") && ! readOscCues (stored["oscCues"], out.oscCues)) return false;
+    out.commandSteps = stored.getProperty ("commandSteps", {});
+    if (stored.hasProperty ("midiCues") && ! readMidiCues (stored["midiCues"], out.midiCues)) return false;
     out.name           = stored.getProperty ("name", {}).toString();
     out.focusPartId    = stored.getProperty ("focusPartId", {}).toString();
     out.pageId         = stored.getProperty ("pageId", {}).toString();
@@ -1583,6 +1778,67 @@ bool sceneFromVar (const juce::var& stored, Scene& out)
     return true;
 }
 
+juce::var backingStemsToVar (const juce::Array<BackingStem>& stems)
+{
+    juce::Array<juce::var> values;
+    for (const auto& stem : stems)
+    {
+        auto* value = new juce::DynamicObject();
+        value->setProperty ("asset", stem.asset);
+        if (stem.isMidi())
+        {
+            value->setProperty ("trackNames", juce::var (stem.trackNames));
+            value->setProperty ("trackParts", juce::var (stem.trackParts));
+        }
+        value->setProperty ("name", stem.name);
+        value->setProperty ("start", stem.startSeconds);
+        value->setProperty ("end", stem.endSeconds);
+        value->setProperty ("loop", stem.loop);
+        values.add (juce::var (value));
+    }
+    return values;
+}
+
+bool readBackingStems (const juce::var& value, juce::Array<BackingStem>& out)
+{
+    const auto* rows = value.getArray();
+    if (! rows || rows->size() > 64) return false;
+    juce::Array<BackingStem> stems;
+    bool hasMidi = false;
+    for (const auto& row : *rows)
+    {
+        BackingStem stem;
+        stem.asset = row["asset"].toString();
+        stem.name = row["name"].toString();
+        const auto id = stem.asset.upToFirstOccurrenceOf (".", false, false);
+        const auto ext = stem.asset.fromFirstOccurrenceOf (".", false, false);
+        if (id.length() != 32 || ! id.containsOnly ("0123456789abcdef") || ext.isEmpty()
+            || ext.length() > 8 || ! ext.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789"))
+            return false;
+        if (stem.isMidi())
+        {
+            const auto* names = row["trackNames"].getArray();
+            const auto* parts = row["trackParts"].getArray();
+            if (hasMidi || ! names || ! parts || names->isEmpty() || names->size() != parts->size()) return false;
+            for (int i = 0; i < names->size(); ++i)
+            {
+                stem.trackNames.add ((*names)[i].toString());
+                stem.trackParts.add ((*parts)[i].toString());
+            }
+            hasMidi = true;
+        }
+        stem.startSeconds = row.getProperty ("start", 0);
+        stem.endSeconds = row.getProperty ("end", 0);
+        stem.loop = (bool) row.getProperty ("loop", false);
+        if (! std::isfinite (stem.startSeconds) || ! std::isfinite (stem.endSeconds)
+            || stem.startSeconds < 0 || (stem.endSeconds != 0 && stem.endSeconds <= stem.startSeconds))
+            return false;
+        stems.add (std::move (stem));
+    }
+    out.swapWith (stems);
+    return true;
+}
+
 juce::var setlistToVar (const Setlist& setlist)
 {
     juce::Array<juce::var> itemVars;
@@ -1596,7 +1852,12 @@ juce::var setlistToVar (const Setlist& setlist)
         i->setProperty ("pageId",       item.pageId);
         i->setProperty ("notes",   item.notes);
         i->setProperty ("tempo",   item.tempo);
+        i->setProperty ("commandSteps", item.commandSteps);
+        i->setProperty ("midiCues", midiCuesToVar (item.midiCues));
+        i->setProperty ("oscCues", oscCuesToVar (item.oscCues));
+        i->setProperty ("transpose", item.transpose);
         i->setProperty ("plannedSeconds", item.plannedSeconds);
+        i->setProperty ("backing", backingStemsToVar (item.backing));
         i->setProperty ("sections", arrangementToVar (item.sections));
         itemVars.add (juce::var (i));
     }
@@ -1604,6 +1865,7 @@ juce::var setlistToVar (const Setlist& setlist)
     auto* s = new juce::DynamicObject();
     s->setProperty ("items",        itemVars);
     s->setProperty ("currentIndex", setlist.currentIndex);
+    s->setProperty ("transpose",setlist.transpose);
     s->setProperty ("preloadAhead", setlist.preloadAhead);
     return juce::var (s);
 }
@@ -1630,7 +1892,12 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
             item.pageId       = i.getProperty ("pageId", {}).toString();
             item.notes   = i.getProperty ("notes", {}).toString();
             item.tempo   = juce::jlimit (0.0, 300.0, (double) i.getProperty ("tempo", 0.0));
+            if (i.hasProperty ("oscCues") && ! readOscCues (i["oscCues"], item.oscCues)) return false;
+            item.commandSteps = i.getProperty ("commandSteps", {});
+            if (i.hasProperty ("midiCues") && ! readMidiCues (i["midiCues"], item.midiCues)) return false;
+            item.transpose = juce::jlimit(-24,24,(int)i.getProperty("transpose",0));
             item.plannedSeconds = juce::jlimit (0, 3600, (int) i.getProperty ("plannedSeconds", 0));
+            if (i.hasProperty ("backing") && ! readBackingStems (i["backing"], item.backing)) return false;
             if (! arrangementFromVar (i.getProperty ("sections", {}), item.sections))
                 return false;
             out.items.add (std::move (item));
@@ -1638,6 +1905,7 @@ bool setlistFromVar (const juce::var& stored, Setlist& out)
 
     out.currentIndex = juce::jlimit (-1, out.items.size() - 1,
                                      (int) stored.getProperty ("currentIndex", -1));
+    out.transpose = juce::jlimit(-24,24,(int)stored.getProperty("transpose",0));
     out.preloadAhead = juce::jlimit (0, 2, (int) stored.getProperty ("preloadAhead", 1));
     return true;
 }
@@ -1652,6 +1920,10 @@ juce::var arrangementToVar (const Arrangement& arrangement)
         i->setProperty ("name",    item.name);
         i->setProperty ("sceneId", item.sceneId);
         i->setProperty ("bars",    item.bars);
+        i->setProperty ("commandSteps", item.commandSteps);
+        i->setProperty ("chart",   item.chart);
+        i->setProperty("useEnergy",item.useEnergy);i->setProperty("startEnergy",item.startEnergy);i->setProperty("endEnergy",item.endEnergy);i->setProperty("riseBars",item.riseBars);
+        i->setProperty ("rehearsalNote",item.rehearsalNote);
         itemVars.add (juce::var (i));
     }
 
@@ -1680,6 +1952,10 @@ bool arrangementFromVar (const juce::var& stored, Arrangement& out)
             item.name    = i.getProperty ("name", {}).toString();
             item.sceneId = i.getProperty ("sceneId", {}).toString();
             item.bars    = intOf (i, "bars", 4, 1, 128);
+            item.commandSteps = i.getProperty ("commandSteps", {});
+            item.chart   = i.getProperty ("chart", {}).toString();
+            item.useEnergy=(bool)i.getProperty("useEnergy",false);item.startEnergy=intOf(i,"startEnergy",0,-100,100);item.endEnergy=intOf(i,"endEnergy",0,-100,100);item.riseBars=intOf(i,"riseBars",0,0,8);
+            item.rehearsalNote=i.getProperty("rehearsalNote",{}).toString();
             out.items.add (std::move (item));
         }
 
@@ -1703,6 +1979,10 @@ juce::var arpToVar (const ArpSettings& arp)
     a->setProperty ("stepsPerBeat",      arp.stepsPerBeat);
     a->setProperty ("gate",              arp.gate);
     a->setProperty ("swing",             arp.swing);
+    a->setProperty ("repeat", arp.repeat);
+    a->setProperty ("transpose", arp.transpose);
+    a->setProperty ("inversion", arp.inversion);
+    a->setProperty ("randomPercent", arp.randomPercent);
     a->setProperty ("octaves",           arp.octaves);
     a->setProperty ("latch",             arp.latch);
     a->setProperty ("constrainToScale",  arp.constrainToScale);
@@ -1718,6 +1998,13 @@ juce::var arpToVar (const ArpSettings& arp)
         a->setProperty ("tiePattern",     list (arp.tiePattern));
         a->setProperty ("octavePattern",  list (arp.octavePattern));
         a->setProperty ("chancePattern",  list (arp.chancePattern));
+        a->setProperty ("notePattern",list(arp.notePattern));
+        a->setProperty ("kindPattern",list(arp.kindPattern));
+        a->setProperty ("rootNote",arp.rootNote);
+        a->setProperty ("accent",arp.accent);
+        a->setProperty ("resetBars",arp.resetBars);
+        a->setProperty ("noteFollow",arp.noteFollow);
+        a->setProperty ("octaveOrder",arp.octaveOrder);
         a->setProperty ("feel",           arp.feel);
     }
     a->setProperty ("velocityPattern",   velocities);
@@ -1737,6 +2024,10 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
     out.stepsPerBeat     = intOf (stored, "stepsPerBeat", 4, 1, 16);
     out.gate             = floatOf (stored, "gate", 0.5f, 0.05f, 1.0f);
     out.swing            = floatOf (stored, "swing", 0.0f, 0.0f, 0.75f);
+    out.repeat = intOf (stored, "repeat", 1, 1, 4);
+    out.transpose = intOf (stored, "transpose", 0, -12, 12);
+    out.inversion = intOf (stored, "inversion", 0, 0, 15);
+    out.randomPercent = intOf (stored, "randomPercent", 0, 0, 100);
     out.octaves          = intOf (stored, "octaves", 1, 1, 4);
     out.latch            = (bool) stored.getProperty ("latch", false);
     out.constrainToScale = (bool) stored.getProperty ("constrainToScale", false);
@@ -1751,7 +2042,17 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
         };
         read ("ratchetPattern", 1, 4, out.ratchetPattern);
         read ("tiePattern", 0, 1, out.tiePattern);
-        read ("octavePattern", -2, 2, out.octavePattern);
+        read ("octavePattern", -10, 10, out.octavePattern);
+        read ("notePattern",-1,127,out.notePattern);
+        read ("kindPattern",0,3,out.kindPattern);
+        out.rootNote=intOf(stored,"rootNote",60,0,127);
+        out.accent=intOf(stored,"accent",20,0,127);
+        const auto bars=(int)stored.getProperty("resetBars",0);
+        out.resetBars=bars==1 || bars==2 || bars==4 ? bars : 0;
+        const auto follow=stored["noteFollow"].toString();
+        out.noteFollow=follow=="off" || follow=="chord" ? follow : juce::String("key");
+        const auto order=stored["octaveOrder"].toString();
+        out.octaveOrder=juce::StringArray{"down","up-down","interleaved"}.contains(order) ? order : juce::String("up");
         read ("chancePattern", 0, 100, out.chancePattern);
         const auto feel = stored.getProperty ("feel", "straight").toString();
         out.feel = feel == "triplet" || feel == "dotted" ? feel : "straight";
@@ -1770,6 +2071,12 @@ void arpFromVar (const juce::var& stored, ArpSettings& out)
 juce::var midiFxToVar (const MidiFxSettings& fx)
 {
     auto* f = new juce::DynamicObject();
+    if (!fx.drumNotes.isEmpty())
+    {
+        juce::Array<juce::var> notes;
+        for (const auto n:fx.drumNotes) notes.add(n);
+        f->setProperty("drumNotes",notes);
+    }
     f->setProperty ("transpose",        fx.transpose);
     f->setProperty ("transposeMode",    fx.transposeMode);
     {
@@ -1866,6 +2173,9 @@ void midiFxFromVar (const juce::var& stored, MidiFxSettings& out)
     if (! stored.isObject())
         return;
 
+    if(const auto* notes=stored["drumNotes"].getArray())
+        for(int i=0;i<juce::jmin(128,notes->size());++i)
+            out.drumNotes.add(juce::jlimit(0,127,(int)(*notes)[i]));
     out.transpose        = intOf (stored, "transpose", 0, -48, 48);
     out.transposeMode    = stored.getProperty ("transposeMode", "chromatic").toString();
     if (out.transposeMode != "diatonic")
@@ -2017,7 +2327,7 @@ juce::StringArray MidiSlot::types()
 {
     // Order is the order the UI offers them: the two that reorder or repeat what you play,
     // then the shapers, then the performance processors in the order somebody reaches for them.
-    return { "arp", "key", "chord", "velocity", "fx",
+    return { "arp", "sequencer", "key", "chord", "velocity", "fx", "drumMap",
              "echo", "strum", "humanize", "chance", "length", "latch", "mpe",
              "articulation" };
 }
@@ -2047,9 +2357,30 @@ MidiSlot MidiSlot::create (const juce::String& type, const juce::String& slotId)
     slot.type = types().contains (canonicalType (type)) ? canonicalType (type) : juce::String ("arp");
     // A module added now reads the part's song key; one from before keeps its own scale.
     slot.fx.followSongKey = true;
+    if (slot.type == "sequencer")
+    {
+        slot.arp.mode = ArpSettings::Mode::pattern;
+        slot.arp.notePattern = {60, 62, 64, 67};
+    }
     // Defaults are already transparent: ArpSettings starts disabled, MidiFxSettings starts
     // at no transpose, no scale, no chord, unity velocity. An inserted module must not
     // change the sound by existing — it changes it when you set it up.
+    return slot;
+}
+
+MidiSlot MidiSlot::audition(const juce::String& type,const juce::String& id)
+{
+    auto slot=create(type,id);
+    if(type=="arp" || type=="sequencer") slot.arp.enabled=true;
+    else if(type=="strum") slot.mod.strumBeats=.25;
+    else if(type=="echo") slot.mod.echoRepeats=3;
+    else if(type=="key" || type=="fx") slot.fx.transpose=12;
+    else if(type=="chord") slot.fx.chord=MidiFxSettings::ChordType::triad;
+    else if(type=="velocity") slot.fx.velocityScale=.65f;
+    else if(type=="latch") slot.mod.latchOn=true;
+    else if(type=="chance") slot.mod.chance=.65f;
+    else if(type=="length") slot.mod.lengthBeats=.5;
+    else if(type=="humanize") slot.mod.humanizeTimingBeats=.04;
     return slot;
 }
 
@@ -2230,8 +2561,8 @@ void noteModuleFromVar (const juce::var& stored, NoteModuleSettings& out)
     if (const auto* articulations = stored.getProperty ("articulations", {}).getArray())
         for (const auto& entry : *articulations)
         {
-            if (out.articulations.size() >= 32 || ! entry.isObject())
-                break;
+            if (out.articulations.size() >= 32) break;
+            if (!entry.isObject()) continue;
             NoteModuleSettings::Articulation articulation;
             articulation.articulationId = entry.getProperty ("articulationId", {}).toString();
             if (articulation.articulationId.isEmpty())
@@ -2271,6 +2602,7 @@ juce::var midiSlotToVar (const MidiSlot& slot)
     auto* s = new juce::DynamicObject();
     s->setProperty ("slotId",   slot.slotId);
     s->setProperty ("type",     slot.type);
+    s->setProperty ("moduleVersion", 2);
     s->setProperty ("bypassed", slot.bypassed);
     s->setProperty ("amount",   slot.amount);
     s->setProperty ("arp",      arpToVar (slot.arp));
@@ -2293,6 +2625,10 @@ void midiSlotFromVar (const juce::var& stored, MidiSlot& out)
     out.bypassed = (bool) stored.getProperty ("bypassed", false);
     out.amount   = juce::jlimit (0.0f, 1.0f, (float) (double) stored.getProperty ("amount", 1.0));
     arpFromVar (stored.getProperty ("arp", {}), out.arp);
+    if (out.type == "arp" && ! stored.hasProperty ("moduleVersion") && out.arp.mode == ArpSettings::Mode::pattern)
+        out.type = "sequencer";
+    if (out.type == "sequencer")
+        out.arp.mode = ArpSettings::Mode::pattern;
     midiFxFromVar (stored.getProperty ("fx", {}), out.fx);
     noteModuleFromVar (stored.getProperty ("mod", {}), out.mod);
 }
@@ -2310,6 +2646,7 @@ juce::Array<MidiSlot> migrateLegacyEventChain (const MidiFxSettings& fx, const A
 
     auto arpSlot = MidiSlot::create ("arp", juce::Uuid().toDashedString());
     arpSlot.arp = arp;
+    if (arp.mode == ArpSettings::Mode::pattern) arpSlot.type = "sequencer";
     // The old arp took its scale from the shared note-shaping block, so the slot carries a
     // copy: constrain-to-scale keeps folding into the same scale it always did.
     arpSlot.fx = fx;

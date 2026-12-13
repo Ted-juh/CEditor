@@ -116,19 +116,19 @@
 <style>
   .controls { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
   .field { display: flex; flex-direction: column; gap: 4px; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: #8d969e; }
+  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--skin-dim, #8d969e); }
   .spacer { flex: 1; }
-  .route { border-color: #9b5e31; color: #f0b47d; white-space: nowrap; }
-  .midi-head { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #2d343a; }
+  .route { border-color: var(--skin-primary, #9b5e31); color: var(--skin-primary, #f0b47d); white-space: nowrap; }
+  .midi-head { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--skin-grid, #2d343a); }
   .midi-head > div { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-  .midi-head span { color: #737f89; font-size: 11px; }
-  .empty { color: #717c86; font-size: 11px; }
+  .midi-head span { color: var(--skin-dim, #737f89); font-size: 11px; }
+  .empty { color: var(--skin-dim, #717c86); font-size: 11px; }
   .outputs { display: flex; flex-direction: column; gap: 6px; }
-  .output { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px; border: 1px solid #30373d; background: #14181b; }
+  .output { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px; border: 1px solid var(--skin-grid, #30373d); background: var(--skin-bg, #14181b); }
   .output.unresolved { border-color: #744d42; }
   .power { min-width: 28px; min-height: 26px; padding: 2px 6px; border-radius: 3px; cursor: pointer;
-           color: #737e87; background: transparent; border: 1px solid #3b434a; }
-  .power.on { color: #efad70; border-color: #8f5a35; }
+           color: var(--skin-dim, #737e87); background: transparent; border: 1px solid var(--skin-gridS, #3b434a); }
+  .power.on { color: var(--skin-primary, #efad70); border-color: var(--skin-primary, #8f5a35); }
   .target { width: auto; min-width: 130px; flex: 1; }
   .pair { display: inline-flex; align-items: center; gap: 5px; }
   .sysex { flex: 1; min-width: 220px; font: 11px var(--host-font-mono, monospace); }

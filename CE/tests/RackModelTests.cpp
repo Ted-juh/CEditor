@@ -224,10 +224,10 @@ void testRoundTrip()
              && ra->midi.velocityLow == 10 && ra->midi.velocityHigh == 100
              && ra->midi.transpose == -12,
            "MIDI rules survive");
-    check (ra != nullptr && ra->mute && ra->solo && ra->editorOpen
+    check (ra != nullptr && ra->mute && ! ra->solo && ra->editorOpen
              && juce::approximatelyEqual (ra->volume, 0.5f)
              && juce::approximatelyEqual (ra->pan, -0.25f),
-           "mixer and editor state survive");
+           "mixer and editor state survive with solo cleared");
     check (ra != nullptr && ra->microtuningEnabled
              && restored.microtuning.enabled
              && restored.microtuning.name == "Five-limit triad"

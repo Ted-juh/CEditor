@@ -1,6 +1,9 @@
 #include "SonicAnalysisWorker.h"
 
+#include "../AtomicFileWrite.h"
+
 #include <atomic>
+#include <string>
 #include <set>
 #include <thread>
 
@@ -40,8 +43,8 @@ SonicAnalysisWorker::runOnePass (const AnalysisJob& job,
     // The job goes in a file rather than on the command line: a captured state is eighteen
     // kilobytes of base64 and there can be hundreds of them in one job, which is orders past
     // what any platform will accept as an argument.
-    const auto jobFile = directory.getNonexistentChildFile ("ce-audition", ".xml");
-    if (! jobFile.replaceWithText (analysisJobToXml (job)))
+    const auto jobFile = directory.getChildFile ("ce-audition-" + juce::Uuid().toString() + ".xml");
+    if (! ceditor::writeTextAtomically (jobFile, analysisJobToXml (job)))
     {
         pass.fatal = "could not write the audition job to " + jobFile.getFullPathName();
         return pass;
@@ -65,7 +68,7 @@ SonicAnalysisWorker::runOnePass (const AnalysisJob& job,
     // block this thread on a pipe that will never produce another byte. Killing the child is
     // what makes the read return, so the timeout is enforced from beside the loop rather than
     // inside it.
-    std::atomic<juce::int64> lastOutput { juce::Time::currentTimeMillis() };
+    std::atomic<double> lastOutput { juce::Time::getMillisecondCounterHiRes() };
     std::atomic<bool> readingFinished { false };
     std::atomic<bool> killedByWatchdog { false };
     std::atomic<bool> seenOutput { false };
@@ -79,7 +82,7 @@ SonicAnalysisWorker::runOnePass (const AnalysisJob& job,
                 return;
 
             const auto limit = seenOutput.load() ? options.quietTimeoutMs : options.startupTimeoutMs;
-            const auto quietFor = juce::Time::currentTimeMillis() - lastOutput.load();
+            const auto quietFor = juce::Time::getMillisecondCounterHiRes() - lastOutput.load();
 
             const auto cancelled = shouldContinue != nullptr && ! shouldContinue();
             if (cancelled || quietFor > limit)
@@ -91,58 +94,55 @@ SonicAnalysisWorker::runOnePass (const AnalysisJob& job,
         }
     });
 
-    juce::String pending;
-    char buffer[8192];
-
-    for (;;)
+    std::string pending;
+    // Both JUCE pipe implementations can wait for the full requested size or
+    // EOF. Consume a line as soon as the worker flushes its progress event.
+    char byte;
+    while (child.readProcessOutput (&byte, 1) == 1)
     {
-        const auto read = child.readProcessOutput (buffer, (int) sizeof (buffer));
-        if (read <= 0)
-            break;
-
-        lastOutput = juce::Time::currentTimeMillis();
-        seenOutput = true;
-        pending += juce::String::fromUTF8 (buffer, read);
-
-        for (;;)
+        if (byte != '\n')
         {
-            const auto newline = pending.indexOfChar ('\n');
-            if (newline < 0)
+            pending.push_back (byte);
+            continue;
+        }
+
+        const auto line = juce::String::fromUTF8 (pending.data(), (int) pending.size());
+        pending.clear();
+
+        // A plug-in that prints to stdout on load is common enough that it must not be able
+        // to derail the run: anything that is not one of our lines is simply not one of our
+        // lines.
+        const auto event = analysisEventFromLine (line);
+
+        if (event.kind != AnalysisEvent::Kind::unknown)
+        {
+            lastOutput = juce::Time::getMillisecondCounterHiRes();
+            seenOutput = true;
+        }
+        switch (event.kind)
+        {
+            case AnalysisEvent::Kind::trying:
+                pass.onThePlate = event.recordId;
                 break;
 
-            const auto line = pending.substring (0, newline);
-            pending = pending.substring (newline + 1);
+            case AnalysisEvent::Kind::finding:
+                pass.onThePlate.clear();
+                pass.measuredIds.push_back (event.finding.recordId);
+                if (onFinding != nullptr)
+                    onFinding (event.finding);
+                break;
 
-            // A plug-in that prints to stdout on load is common enough that it must not be able
-            // to derail the run: anything that is not one of our lines is simply not one of our
-            // lines.
-            const auto event = analysisEventFromLine (line);
+            case AnalysisEvent::Kind::fatal:
+                pass.fatal = event.detail;
+                break;
 
-            switch (event.kind)
-            {
-                case AnalysisEvent::Kind::trying:
-                    pass.onThePlate = event.recordId;
-                    break;
+            case AnalysisEvent::Kind::done:
+                pass.sawDone = true;
+                break;
 
-                case AnalysisEvent::Kind::finding:
-                    pass.onThePlate.clear();
-                    pass.measuredIds.push_back (event.finding.recordId);
-                    if (onFinding != nullptr)
-                        onFinding (event.finding);
-                    break;
-
-                case AnalysisEvent::Kind::fatal:
-                    pass.fatal = event.detail;
-                    break;
-
-                case AnalysisEvent::Kind::done:
-                    pass.sawDone = true;
-                    break;
-
-                case AnalysisEvent::Kind::unknown:
-                default:
-                    break;
-            }
+            case AnalysisEvent::Kind::unknown:
+            default:
+                break;
         }
     }
 
@@ -194,11 +194,19 @@ SonicAnalysisWorker::run (const AnalysisJob& job,
                 left.push_back (std::move (preset));
         remaining.presets = std::move (left);
 
-        if (pass.sawDone || remaining.presets.empty())
+        if (remaining.presets.empty())
             return outcome;
 
         if (shouldContinue != nullptr && ! shouldContinue())
             return outcome;
+
+        if (pass.sawDone)
+        {
+            outcome.moduleFailed = true;
+            outcome.detail = "The audition worker finished without reporting "
+                           + juce::String ((int) remaining.presets.size()) + " requested sounds.";
+            return outcome;
+        }
 
         // It never got as far as playing anything: the plug-in did not load. Report it and
         // leave the presets alone — a load failure is usually the machine that day, and

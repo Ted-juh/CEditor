@@ -55,8 +55,8 @@ const PLAYER_KEEPS = {
 };
 
 test('every page, surface and project command in the host is decided for a player', () => {
-  const commands = new Set([...cpp.matchAll(/cmd == "([A-Za-z]+)"/g)].map((m) => m[1]));
-  const kinds = /ControlPage|ControlSlot|UserSurface|SurfaceControl|HostProject|HostProduct|quickLearn|FaderLayers|PadLayers|SurfaceLayout|HardwareSurface|OnSurface|TryAsPlayer|Player\b|CreatorLicence/;
+  const commands = new Set([...cpp.matchAll(/cmd\s*==\s*"([A-Za-z]+)"/g)].map((m) => m[1]));
+  const kinds = /PageLayout|LayoutBinding|ControllerNavigation|ControlPage|ControlSlot|UserSurface|SurfaceControl|HostProject|HostProduct|quickLearn|FaderLayers|PadLayers|SurfaceLayout|HardwareSurface|OnSurface|TryAsPlayer|Player\b|CreatorLicence/;
   const undecided = [...commands].filter((cmd) => kinds.test(cmd)
     && !EDITOR_ONLY_COMMANDS.has(cmd) && !(cmd in PLAYER_KEEPS));
   assert.deepEqual(undecided, [], 'add each to the editor-only list or to PLAYER_KEEPS, with a reason');
@@ -89,6 +89,9 @@ test('a slot option is the editor\'s unless it only says how the knob sends MIDI
   assert.equal(editorOnlyCommand({ cmd: 'setControlSlotOptions', pageId: 'p', slotId: 's1', colour: 255 }), true);
   assert.equal(editorOnlyCommand({ cmd: 'addPart' }), false, 'the rig is everyone\'s');
   assert.equal(editorOnlyCommand({ cmd: 'addControlPage' }), true);
+  for (const cmd of ['setPageLayout', 'setLayoutBinding', 'setControllerNavigation']) {
+    assert.equal(editorOnlyCommand({ cmd }), true, `players cannot edit through ${cmd}`);
+  }
 });
 
 test('the preview\'s refusal reads like the host\'s', () => {

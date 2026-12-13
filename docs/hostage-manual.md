@@ -58,12 +58,7 @@ See [chapter 11](#11-on-stage).
 
 **The header** also holds:
 
-- **Undo** and **Redo** (**Ctrl+Z**, and **Ctrl+Shift+Z** or **Ctrl+Y**), for Build edits — up to 20
-  steps. Undo waits while anything is playing or recording ("Stop playback and recording to undo
-  Build edits.") and under Stage Lock. Some actions start the history afresh, so nothing before them
-  can be undone: loading a plugin, an effect or a sound, stepping through presets, learning a control,
-  changing the tuning or a hardware synth's settings, and finishing a recording or a capture. Undo
-  does not cover the sound library, a plugin's own window or your hardware.
+- **Undo**, **Redo** and **History** cover up to 100 Build edits within a 64 MB budget. Open History to undo or redo several edits at once. Loading an instrument or instrument preset is a step. Closing an edited plug-in window or leaving its part records the visit. The label shows which controls changed when the plug-in reports them. Stop playback and recording and leave Stage Lock to use history. Opening a different show starts a new history. Hardware patch memory and library management are outside rack history.
 - The **transport**: play, **▷** continue from where it stopped, stop, **↤** back to the beginning, the
   position in bars and beats, the tempo, **tap tempo**, the time signature, and **EXT** to follow an
   external MIDI clock.
@@ -181,26 +176,37 @@ left, then buses, then the master, with returns in a band of their own.
 - Drop an effect on a part, a bus, a return or the master to add it there.
 - **Reset layout** forgets the places you dragged boxes to.
 
+Drag an instrument or sound onto a rack row to replace that part. Drop between rows to add a part there. Dropping onto a key splits the rack at that key. Bass takes the lower keys, other sounds take the upper keys, and a pad offers a layer. Hold Shift while dragging to flip the split or change the pad to a split. Drop directly on a part’s coloured keyboard band to copy its range. Undo restores the original zones and sound together.
+
+The grip reorders a part. Its Duplicate button copies the sound, zone and inserts into the row below. Tick several parts to set their channel, transpose, output or insert together. Drag an insert or MIDI module to another row to move it. Hold Ctrl during the drop to copy it.
+
+The rack shows each part’s measured plug-in worker time as a percentage of an audio block. A hardware part shows a dash. **Even it** appears when the preset’s measured peak and fader position put the part more than 6 dB from the other measured parts. Hover for the gain change and click to apply it.
+
+In **Utilities → Appearance**, choose colours independently for the CTRL49, the HoSTage window and the Stage screen. **Follow HoSTage** makes Stage use the program’s choice. The Stage daylight button still selects its high-contrast colours.
+
 ### The dock
 
-The dock along the bottom has the tabs **Sounds**, **Zone**, **MIDI**, **Inserts**, **Routing**, **Params**
-and **Rack**. Zone, MIDI, Inserts, Routing and Params appear when a part is selected. Click the open tab again to fold the dock away; drag its top edge to resize it
+The dock along the bottom has the tabs **Sounds**, **Zone**, **Chain**, **Routing**, **Params**
+and **Rack**. Zone, Chain, Routing and Params appear when a part is selected. Click the open tab again to fold the dock away; drag its top edge to resize it
 (double-click it to fit), and use **↗** to enlarge it. The part picker in the dock chooses which part
 you are editing.
 
 - **Zone** — the part's key range and velocity range, its MIDI **Channel** (Omni or 1–16) and
   **Transpose** (up to 60 semitones either way). **● learn range by playing** sets the range from the
   lowest and highest key you play; **every key** opens it up again.
-- **MIDI** — the MIDI effects in front of the instrument. **MIDI from** chooses where the part's notes
+- **Chain → MIDI** — choose a module in the signal strip to edit the notes before the instrument. **MIDI from** chooses where the part's notes
   come from: your keyboard, or the output of another part's MIDI chain (choices that would make a loop
-  are greyed out). **+ Add module…** adds one of: **Arpeggiator**, **Key** (scale and transpose),
-  **Chords**, **Velocity / Expression**, **Note shaping**, **Echo**, **Strum**, **Humanize**, **Chance**,
+  are greyed out). **+ Add module…** adds one of: **Arpeggiator**, **Step Sequencer**, **Key** (scale and transpose),
+  **Chords**, **Velocity / Expression**, **Drum Map**, **Echo**, **Strum**, **Humanize**, **Chance**,
   **Note length**, **Latch**, **MPE Transformer** and **Articulation Manager** — up to eight per part.
   Drag modules by their grip or use **▲▼** to reorder them; **Byp** bypasses one; each has its own
   presets.
-- **Inserts** — the audio effects after the instrument. HoSTage has no built-in effects: **+ Add
-  effect…** lists every VST3 effect you have scanned. Each effect can be reordered, bypassed (**Byp**),
-  opened in its window (**Editor**), its parameters shown (**P**), or removed.
+  Older racks can contain a combined **Note shaping** block. Choose **Split Note shaping into modules** inside that block to edit Velocity, Key and Chords separately. After a split, chord trigger ranges receive the output of Key. Rack history can undo the split.
+
+  On **Articulations**, E1 chooses the entry to edit. The eight drum pads activate entries in the current group of eight on that part. The highlighted entry follows a trigger played from the keyboard as well. Velocity and Expression display the response curve and the last measured input and output. The Latch page shows the notes the module is still holding.
+- **Inserts** — use **+ Add effect…** to add a scanned effect after the instrument. Each effect has an editor, a parameter view, bypass and wet mix. In Pro, assign effects to lanes **A** and **B** for two parallel chains. **Parallel blend** sets how much of each lane reaches the part fader. Existing racks start with their effects in series on A. With an effect on B and A empty, A carries the dry signal.
+
+  To lower one part while another plays, open Inserts on the part that should get quieter. Choose the triggering part under **Duck under** and set **Maximum cut** in dB. For pedal control, **Learn stomp** toggles effect bypass and **Learn expression** controls its wet mix. **Learn throw** beside a return send opens it to unity while a momentary pedal is held and closes it on release.
 - **Routing** — the part's sends to the return buses (once there are returns) and, for instruments
   with several outputs, where each output goes. For a hardware synth this tab holds its settings
   (see [External synths](#external-synths)).
@@ -471,6 +477,47 @@ more, as a list.
 In a player, and under **Try as player**, pages can be played and switched but not made or changed.
 See [Editor and player](#2-getting-around).
 
+### Master EQ
+
+Open **Rack** in the main workspace, then **Rack** in the bottom dock. Master EQ
+in **Parametric** mode has a low shelf, two bell bands and a high shelf, each with frequency, gain and
+width (Q). **Enabled** switches the EQ on; it is bypassed by default. **Output
+gain** trims the equalized mix. These settings are saved with the rack.
+
+The EQ processes the stereo master mix after master effects and before the
+master fader. Parts routed directly to additional hardware outputs do not pass
+through the stereo master EQ.
+
+**Show on CTRL49**, or **Master EQ** beside After Performance, opens its controller
+page. In Parametric mode, E1 selects the band, E2 frequency, E3 gain, E4 Q and E5 output gain. Turn E6
+clockwise to enable EQ, anticlockwise to bypass it. The cursor buttons also select
+the band. The dock and controller edit the same settings.
+
+In **Graphic** mode, choose **Bands** in the Rack tab or press the CTRL49 data
+dial, scroll past the presets to a band count, and press to select. Four bands
+give you bass and treble shelves plus two broad middle bands. Eight, sixteen
+and thirty-two bands offer progressively narrower frequency adjustments.
+Bank Left/Right selects up to eight bands at a time. The highlighted portion
+of the overview shows their place in the whole curve. Match F1–F8 to their
+markers to pick up gain, or turn E1–E8 for half-decibel adjustments. The
+four-band layout uses F1–F4 and E1–E4. Each size recalls its own edits and
+two user presets with the rack. On first use it starts from the previous curve.
+
+On Surface and ADSR pages, the four cursor buttons select among the eight encoders
+without changing their values. **Shift + Setup** opens or closes Help for the current page;
+**Main** opens the rack, including from Help. Help opens only with **Shift + Setup**. Page Left and Right skip it.
+
+In **Manage pages → A · Controls → Edit shortcuts**, choose a part bank to assign
+its five keys or edit its name. Clearing the custom name restores the instrument
+name. Each plug-in part gets a separate bank, including two copies of the same
+instrument. Existing shortcuts keep their places. On the keyboard, press **Shift +
+A**, release, select the bank with the data dial or left/right cursor and press
+**0–4**.
+
+On the **A · Controls** bar, click **+** beside **ADSR** to add an envelope
+page. Select an envelope page to enable **−**, then confirm its name or click
+**Cancel**. You can also remove an envelope from **Manage pages**.
+
 ## 10. The CTRL49 and its screen
 
 The **M-Audio CTRL49** is a 49-key controller keyboard with a colour screen (480 × 272 pixels), eight
@@ -548,6 +595,26 @@ A CTRL49 screen in HoSTage is a control page. To make one:
 The screen updates as you go: there is nothing to upload or send. HoSTage redraws the page about ten
 times a second, with only what changed. Every page has the same layout — a title and eight labelled
 knobs with their values; you choose what is on it, not how it looks.
+
+### Manage pages and group shortcuts (Ubuntu preview 40)
+
+In **Controller**, choose **Manage pages** beside the screen’s page buttons. Select
+**A · Controls**, **B · Rack**, **C · Play** or **D · Tools**. Drag a row or use its
+arrows to change the order within that group. **In Page ‹ ›** includes the page when
+stepping through pages. Clearing it still allows direct selection. Control pages
+can be renamed here. The layout is stored with the rack.
+
+**Edit shortcuts** shows five numbered slots for each bank. Choose a destination
+for a slot or select **Unassigned** to clear it. Moving a destination into an occupied
+slot exchanges their assignments. **Done** returns to the controller drawing.
+
+On the keyboard, hold **Shift**, tap a group letter, and release Shift. The letter
+stays bright and the chooser lists the five current shortcuts. Press **0–4** to jump
+immediately. Use the left/right cursors or data dial for more banks. For example,
+the default shortcut for **Master EQ** is **Shift+B**, release, then **3**.
+The lit letter follows the destination when you use the app or the hardware.
+This uses the former Shift + pad-bank gesture. Main, Browse, Control and Shift + Setup
+remain direct shortcuts.
 
 ### The CTRL49 screen card
 
@@ -843,7 +910,7 @@ scan folders, the sound library and its previews, and the logs. The CTRL49's con
 Linux). The id is the product's **Installer identity** from the [Project](#project) utility, so
 renaming a product keeps its rig. A file in the folder, `product.json`, names the product. The
 Product utility shows the folder under **This machine**. Two products on one computer keep
-separate rigs, plugin lists, sound libraries and licences.
+separate rigs, plugin lists, sound libraries and licences. On Windows the standalone product writes its CTRL49 connection report, `ctrl49-trace.log`, in that same product folder.
 
 **The Creator licence** is kept in `creator\` inside CEditor's HoSTage folder, apart from the
 HoSTage tab's own licence.
@@ -888,3 +955,52 @@ go, and the others leave it alone.
   even when the standalone is made for a USB stick.
 - **Not yet tested on real hardware**: the MIDI and the CTRL49 stage pages have been checked in
   software.
+
+
+## Live audio inputs
+
+In Rack, choose **+ Audio input**. In its **Routing** tab, choose the interface channel, select **Stereo pair** for two adjacent channels, and set input trim. The Mixer input meter shows the level arriving at the interface even while the part is muted. CLIP lights at 0 dBFS. Check this meter before unmuting. Input parts open muted whenever a show is recalled.
+
+Add processors in **Chain → Audio**. For a vocoder or other effect that accepts notes, choose its driving part in **Chain → Insert MIDI → MIDI from**. Each insert offers **On failure**. **Pass dry** keeps the incoming sound audible. **Silence** is useful for an amp simulator whose unprocessed guitar signal should stay out of the PA. **Mute inputs** beside Panic silences all live inputs together, including in Stage.
+
+To measure the interface's round trip, connect line output 1 to line input 1 with a cable and disable hardware direct monitoring on that return. Open **Audio & MIDI → Measure round trip**. HoSTage briefly suspends rack playback, sends a quiet coded click, measures its return, and resumes playback. A successful reading belongs to the particular driver, input, output, sample rate and buffer size.
+
+## Practice with the current rack
+
+In Build, open **Practice → Open song** and choose a MIDI, MusicXML or compressed MusicXML file. Open **Tracks** to choose which hand plays each track. Choose **Rig** for accompaniment and select a destination part, or leave it set to **Through keyboard** to follow the rack’s keyboard routing. Channel 10 percussion starts switched off.
+
+Use **Wait for me** to hold the song and accompaniment until you play the displayed chord. With waiting switched off, the song keeps moving and the results include early, on-time, late and missed notes. Drag across the bar strip to practise a loop. Use **Results** to revisit difficult bars. The same song recalls its settings even after a file rename.
+
+Count-in is visual by default. To hear it, open **Audio & MIDI → Count-in output** and select a spare stereo output connected to your headphones or monitor mix. Outputs 1/2 carry the main mix. Interfaces with just one stereo output offer the visual count-in.
+
+Choose **Show on CTRL49** to see upcoming notes and the current bar on the physical controller. On the Practice page pad 1 starts or stops, pad 2 restarts, pad 3 changes wait mode and pad 4 switches looping.
+
+### Monitor mixes and headphone Listen
+
+In the Mixer, route a return to an auxiliary output pair for the monitor mix. Set a part’s send to **Pre** to keep its monitor level independent of its PA fader. **Post** follows the part fader. Mute closes both kinds of send.
+
+Select a separate stereo pair under **Audio & MIDI → Headphone Listen output**. Press **Listen** on a part, bus, return or master strip to hear its signal before its fader. A muted part can be checked this way. The monitor mix on that pair drops by 12 dB while checking a strip. The count-in keeps its own level. Press Listen again to return to the monitor mix. Solo and Listen both clear when a stored rack is loaded.
+
+**Audio & MIDI → Output levels** selects how many stereo pairs the rack uses. Each output has a trim, a peak meter and a limiter gain-reduction readout. Limiting is linked across the two channels of that pair. An overloaded headphone mix can engage its own limiter independently of the main mix.
+
+### Named audio inputs
+
+Open **Audio & MIDI → Map connections…**. Give the input a name such as **Vocal mic**, select its mono channel or stereo pair on the current interface, and click **Apply**. The rack carries that name. HoSTage keeps the channel mapping in its local data directory for this input device and driver. A show opened on another interface leaves the named input silent until it has a mapping there. The routing dock also offers **Map inputs…**. Older numeric input routes acquire names when the original interface is available.
+
+For automatic assignment, enter the connection name and choose **Learn by playing**. Play the instrument or sing into the mic. The first available channel with a signal is selected. For stereo, either side selects the matching pair. Cancel stops listening, and the previous audio setup is restored. Learning also ends after 30 seconds.
+
+The same mapper names the rack’s stereo outputs and assigns them to the physical pairs on this interface. Use **Identify** to play a short, quiet tone on the selected pair. The main output asks for a second click before sounding. If the main connection is unavailable it uses outputs 1/2. An unavailable monitor connection stays silent.
+
+For a hardware synth, name its MIDI connection in the mapper. Choose a port or press **Learn from synth** and play a key or move a knob. HoSTage selects a matching duplex endpoint or a uniquely named output. When the driver gives several outputs the same name and different input identifiers, the mapper displays the input it heard and asks you to choose the output.
+
+### Run a line check
+
+Before soundcheck, open **Audio & MIDI → Start line check**. The list covers the rack’s audio inputs, stereo outputs and hardware MIDI connections. Play into an audio input to check for signal. A clipped input stays marked **Clip** until you choose **Again**. Play a key or turn a knob on a hardware synth to check its MIDI connection. For an output, choose **Identify**, listen on that pair and select **Heard it · OK**. The main pair asks for confirmation before the tone. Use **Map connections…** for an unresolved connection or **Skip** to carry on.
+
+On the CTRL49 choose **Line check** in group D. Encoder 1 selects the connection. The display shows its name, level and clipping. Pads 1–5 are OK, Identify, Skip, Again and Back.
+
+On Linux, Audio & MIDI also offers JACK when a JACK client library is available. To build standalone HoSTage with JACK, install your distribution’s JACK development headers (on Ubuntu, **libjack-jackd2-dev**). For headers in a private install, set the CMake cache entry **HOSTAGE_JACK_INCLUDE_DIR** to the directory containing **jack/jack.h**. The application loads JACK at runtime.
+
+### If the interface disconnects on stage
+
+Stage shows the name of the interface HoSTage is waiting for. During that time HoSTage keeps the rack transport and hardware MIDI running with a silent audio clock. It waits for the selected driver and device. When that device returns, live input strips and hardware audio returns come back muted. Check the inputs, then unmute the strips you need.

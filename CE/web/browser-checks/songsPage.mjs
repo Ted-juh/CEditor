@@ -32,6 +32,7 @@ try {
   });
   await page.evaluate(async () => {
     const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.addControlPage();
     for (const name of ['Pad', 'Keys', 'Full']) s.addScene(name);
   });
   await page.getByRole('button', { name: 'Performance', exact: true }).first().click();
@@ -47,8 +48,127 @@ try {
   await page.getByTestId('song-row').first().click();
   await page.getByTestId('setlist-song-name').fill('Glass Harbour');
   await page.getByTestId('setlist-song-name').press('Tab');
+  await page.getByRole('spinbutton',{name:'Set transpose in semitones'}).press('ArrowDown');
+  await page.getByRole('spinbutton',{name:'Song transpose in semitones'}).press('ArrowUp');
+  const transposed=(await perf()).setlist;
+  assert.equal(transposed.transpose,-1);
+  assert.equal(transposed.items[0].transpose,1);
+  assert.equal(transposed.items[1].transpose ?? 0,0);
   const songId = (await perf()).setlist.items[0].itemId;
   assert.equal((await perf()).setlist.items[0].name, 'Glass Harbour');
+
+  await page.evaluate(async () => {
+    const {hostAudioDevices} = await import('/src/CE_Application/stores/instrumentHost.js');
+    hostAudioDevices.update(devices => ({...devices, midiOutputs:[{id:'lights',name:'Lights'}]}));
+  });
+  await songsPage.getByRole('button',{name:'Command sequence',exact:true}).click();
+  const sequence = songsPage.getByRole('group',{name:'Command sequence',exact:true});
+  await sequence.getByRole('button',{name:'+ Step'}).click();
+  await sequence.getByLabel('Find command').fill('Tempo');
+  await sequence.getByRole('button',{name:'Tempo Transport'}).click();
+  await sequence.getByLabel('BPM').fill('106');
+  await sequence.getByLabel('Run step').selectOption('afterBars');
+  await sequence.getByLabel('Bars',{exact:true}).fill('2');
+  await sequence.getByRole('button',{name:'Save sequence'}).click();
+  const programmed = (await perf()).setlist.items[0].commandSteps;
+  assert.deepEqual(programmed,[{action:'tempo',when:'afterBars',value:106,bars:2}]);
+  await songsPage.getByRole('button',{name:'Command sequence · 1'}).click();
+  await sequence.getByRole('button',{name:'Remove step 1'}).click();
+  await page.getByTestId('song-row').nth(1).click();
+  await songsPage.getByRole('button',{name:'Command sequence',exact:true}).waitFor();
+  await page.getByTestId('song-row').first().click();
+  assert.deepEqual((await perf()).setlist.items[0].commandSteps,programmed);
+  await songsPage.getByRole('button',{name:'MIDI cues',exact:true}).click();
+  const cues = songsPage.getByRole('group',{name:'MIDI cues',exact:true});
+  await cues.getByRole('button',{name:'Add MIDI cue'}).click();
+  await cues.getByLabel('Message').selectOption('cc');
+  await cues.getByLabel('Channel').fill('9');
+  await cues.getByLabel('CC number').fill('17');
+  await cues.getByLabel('Value').fill('108');
+  await cues.getByRole('button',{name:'Save cues'}).click();
+  assert.deepEqual((await perf()).setlist.items[0].midiCues,
+    [{kind:'cc',portId:'lights',portName:'Lights',channel:9,number:17,value:108}]);
+  await songsPage.getByRole('button',{name:'MIDI cues · 1'}).click();
+  await cues.getByRole('button',{name:'Remove MIDI cue 1'}).click();
+  await cues.getByRole('button',{name:'Cancel'}).click();
+  assert.equal((await perf()).setlist.items[0].midiCues.length,1,'Cancel preserves the saved lighting cue');
+
+  await page.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    store.configureOscOutput({name:'Lyrics', host:'127.0.0.1', port:8000});
+  });
+  await songsPage.getByRole('button',{name:'OSC cues',exact:true}).click();
+  const osc = songsPage.getByRole('group',{name:'OSC cues',exact:true});
+  await osc.getByRole('button',{name:'Add OSC cue'}).click();
+  await osc.getByLabel('OSC address').fill('/lyrics/song');
+  await osc.getByRole('button',{name:'Add argument'}).click();
+  await osc.getByLabel('Text',{exact:true}).fill('Glass Harbour');
+  await osc.getByRole('button',{name:'Add argument'}).click();
+  await osc.getByRole('combobox',{name:/^Argument 2/}).selectOption('i');
+  await osc.getByLabel('Value',{exact:true}).fill('2');
+  await osc.getByRole('button',{name:'Save OSC cues'}).click();
+  assert.deepEqual((await perf()).setlist.items[0].oscCues,
+    [{destination:'Lyrics', address:'/lyrics/song', types:'si', args:['Glass Harbour',2]}]);
+
+  await page.evaluate(async id => {
+    const s = await import('/src/CE_Application/stores/instrumentHost.js');
+    s.setSetlistItem(id,{backing:[{asset:'0123456789abcdef0123456789abcdef.wav', name:'Stage stem.wav', start:0, end:0, loop:false}]});
+  }, songId);
+  const backing = songsPage.locator('details').filter({has:page.getByText('Backing files · 1',{exact:true})}).last();
+  await backing.locator('summary').click();
+  await backing.getByLabel('Start (s)').fill('2');
+  await backing.getByLabel('End (s)').fill('1');
+  await backing.getByRole('button',{name:'Apply'}).click();
+  assert.equal((await perf()).setlist.items[0].backing[0].start,0,'a reversed trim stays in the form');
+  await backing.getByLabel('End (s)').fill('5');
+  await backing.getByLabel('Loop',{exact:true}).check();
+  await backing.getByRole('button',{name:'Apply'}).click();
+  const stem = (await perf()).setlist.items[0].backing[0];
+  assert.deepEqual([stem.start,stem.end,stem.loop],[2,5,true]);
+  await backing.getByRole('button',{name:'Remove Stage stem.wav'}).click();
+  assert.equal((await perf()).setlist.items[0].backing.length,0);
+
+  const routeId = await page.evaluate(async id => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    let state;
+    store.hostState.subscribe(value => { state=value; })();
+    const route = state.rack.parts.find(part => !part.liveInput);
+    store.setSetlistItem(id,{backing:[{asset:'0123456789abcdef0123456789abcdef.mid',name:'Duo.mid',
+      start:0,end:0,loop:false,trackNames:['','Melody'],trackParts:['','']}]});
+    return route.partId;
+  },songId);
+  await backing.getByRole('combobox',{name:/Melody/}).selectOption(routeId);
+  await backing.getByRole('button',{name:'Apply'}).click();
+  assert.deepEqual((await perf()).setlist.items[0].backing[0].trackParts,['',routeId]);
+  await backing.getByRole('button',{name:'Remove Duo.mid'}).click();
+
+  await songsPage.locator('.library summary').click();
+  const sources = songsPage.locator('.source');
+  const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();
+  await control.dragTo(page.getByTestId('song-row').first());
+  assert.ok((await perf()).setlist.items[0].pageId,'dropping a control page assigns the song');
+  const sound = sources.filter({has:page.locator('small',{hasText:/^sound$/})}).first();
+  await sound.dragTo(page.getByTestId('song-row').first());
+  const offer=songsPage.getByRole('group',{name:'Make a rig for this song'});
+  await offer.getByRole('button',{name:'Cancel'}).click();
+  assert.equal((await perf()).setlist.items[0].rackRecordId,'','cancel leaves the rig alone');
+  await sound.dragTo(page.getByTestId('song-row').first());
+  await offer.getByRole('button',{name:'Make rig'}).click();
+  assert.ok((await perf()).setlist.items[0].rackRecordId,'confirming assigns the captured rig');
+  const madeRig=(await perf()).setlist.items[0].rackRecordId;
+  const rack=sources.filter({has:page.locator('small',{hasText:/^rack$/})}).filter({hasText:'Glass Harbour'}).first();
+  await rack.dragTo(page.getByTestId('song-row').nth(1));
+  assert.equal((await perf()).setlist.items[1].rackRecordId,madeRig);
+  await songsPage.locator('.library summary').click();
+  await page.getByTestId('perf-tab-clips').click();
+  const launcher=page.getByTestId('perf-launcher');
+  await launcher.locator('.library summary').click();
+  await launcher.locator('.source').first().dragTo(launcher.getByTestId('launch-scene').nth(1));
+  const assignedScenes=(await perf()).scenes;
+  assert.equal(assignedScenes[1].pageId,(await perf()).setlist.items[0].pageId);
+  assert.equal(assignedScenes[0].pageId,'','the other scene keeps its binding');
+  await page.getByTestId('perf-tab-setlist').click();
+  await page.getByTestId('song-row').first().click();
 
   // Sections from scenes, drawn to scale.
   for (const scene of ['Pad', 'Keys', 'Full']) await page.getByTestId('song-add-section').selectOption({ label: scene });
@@ -89,6 +209,9 @@ try {
   await editor.getByLabel('Section name').fill('Verse');
   await editor.getByLabel('Section name').press('Tab');
   assert.equal((await sections())[1].name, 'Verse');
+  await editor.getByLabel('Lyrics and chords').fill('Am    F\nHold on');
+  await editor.getByLabel('Lyrics and chords').press('Tab');
+  assert.equal((await sections())[1].chart, 'Am    F\nHold on');
   if (process.env.SONGS_SCREENSHOT) await page.screenshot({ path: process.env.SONGS_SCREENSHOT });
 
   // Play from the top: it becomes the current song and its sections run.

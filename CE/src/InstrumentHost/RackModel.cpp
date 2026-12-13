@@ -161,6 +161,9 @@ static juce::var effectsToVar (const juce::Array<EffectSlot>& effects)
         e->setProperty ("pluginVendor",     slot.pluginVendor);
         e->setProperty ("stateBlob",        slot.stateBlobBase64);
         e->setProperty ("stateBlobHash",    SessionRecovery::hashState (slot.stateBlobBase64));
+        e->setProperty ("failSilent", slot.failSilent);
+        e->setProperty ("laneB", slot.laneB);
+        e->setProperty ("mix", slot.mix);
         e->setProperty ("bypassed",         slot.bypassed);
         out.add (juce::var (e));
     }
@@ -188,6 +191,9 @@ static bool effectsFromVar (const juce::var& stored, juce::Array<EffectSlot>& ou
         slot.pluginVendor     = e.getProperty ("pluginVendor", {}).toString();
         slot.stateBlobBase64  = e.getProperty ("stateBlob", {}).toString();
         slot.stateBlobHash    = e.getProperty ("stateBlobHash", {}).toString();
+        slot.failSilent = (bool) e.getProperty ("failSilent", false);
+        slot.laneB = (bool) e.getProperty ("laneB", false);
+        slot.mix = juce::jlimit (0.f, 1.f, (float) e.getProperty ("mix", 1.0));
         slot.bypassed         = (bool) e.getProperty ("bypassed", false);
         out.add (std::move (slot));
     }
@@ -218,12 +224,86 @@ juce::String Performance::addPart()
     return part.partId;
 }
 
+juce::Array<int> Performance::controlShortcuts() const
+{
+    juce::Array<int> slots;
+    for (int i=0;i<pages.size();++i) slots.add(-2);
+    if (auto* rows=controllerNavigation.getArray())
+        for (const auto& row:*rows)
+            for (int i=0;i<pages.size();++i)
+                if (pages[i].pageId==row["id"].toString())
+                    slots.set(i,juce::jlimit(-1,999,(int)row["shortcut"]));
+    for (int i=0;i<pages.size();++i)
+    {
+        if (slots[i]!=-2) continue;
+        int key=i;
+        while (key<1000)
+        {
+            bool reserved=false;
+            for (const auto& bank:shortcutBanks)
+                if (bank.index==key/5) { reserved=true; break; }
+            if (!reserved && !slots.contains(key)) break;
+            ++key;
+        }
+        slots.set(i,key<1000 ? key : -1);
+    }
+    return slots;
+}
+
+void Performance::ensurePartBank(const RackPart& part)
+{
+    if (part.hardware || part.pluginCeId.isEmpty()) return;
+    bool occupied[200]{};
+    for (const auto& bank:shortcutBanks)
+    {
+        if(bank.partId==part.partId) return;
+        occupied[bank.index]=true;
+    }
+    for(int slot:controlShortcuts())
+        if(slot>=0) occupied[slot/5]=true;
+    for(int i=0;i<200;++i)
+        if(!occupied[i]) { shortcutBanks.add({i,part.partId,{}}); return; }
+}
+
+juce::String Performance::bankName(const ShortcutBank& bank) const
+{
+    if(bank.customName.isNotEmpty()) return bank.customName;
+    if(const auto* part=findPart(bank.partId)) return part->pluginName;
+    return {};
+}
+
+juce::var Performance::bankState() const
+{
+    juce::Array<juce::var> result;
+    for(const auto& bank:shortcutBanks)
+    {
+        auto* row=new juce::DynamicObject();
+        row->setProperty("index",bank.index);
+        row->setProperty("partId",bank.partId);
+        row->setProperty("customName",bank.customName);
+        row->setProperty("name",bankName(bank));
+        result.add(row);
+    }
+    return result;
+}
+
 bool Performance::removePart (const juce::String& partId)
 {
     const auto index = indexOfPart (partId);
     if (index < 0)
         return false;
 
+    const auto shortcuts=controlShortcuts();
+    for(int i=shortcutBanks.size(); --i>=0;)
+    {
+        auto& bank=shortcutBanks.getReference(i);
+        if(bank.partId!=partId) continue;
+        bool used=false;
+        for(int slot:shortcuts)
+            if(slot>=0 && slot/5==bank.index) used=true;
+        if(used) { bank.customName=bankName(bank); bank.partId.clear(); }
+        else shortcutBanks.remove(i);
+    }
     parts.remove (index);
 
     // A layer cannot retain a destination that no longer exists. A one-member group is no
@@ -253,6 +333,15 @@ bool Performance::movePart (const juce::String& partId, int newIndex)
 
     parts.move (index, juce::jlimit (0, parts.size() - 1, newIndex));
     return true;
+}
+
+juce::String Performance::focusedMidiPart() const
+{
+    const auto* focused = findPart (focusedPartId);
+    if (focused != nullptr && ! focused->liveInput) return focusedPartId;
+    for (const auto& part : parts)
+        if (! part.liveInput) return part.partId;
+    return {};
 }
 
 RackPart* Performance::findPart (const juce::String& partId)
@@ -543,8 +632,10 @@ juce::var Performance::toVar() const
         p->setProperty ("transpose",        part.midi.transpose);
         p->setProperty ("enabled",          part.enabled);
         p->setProperty ("mute",             part.mute);
-        p->setProperty ("solo",             part.solo);
         p->setProperty ("volume",           part.volume);
+        if (part.duckSourcePartId.isNotEmpty()) p->setProperty ("duckSourcePartId", part.duckSourcePartId);
+        p->setProperty ("duckDepthDb", part.duckDepthDb);
+        p->setProperty ("insertBlend", part.insertBlend);
         p->setProperty ("pan",              part.pan);
         p->setProperty ("editorOpen",       part.editorOpen);
         p->setProperty ("destinationBusId", part.destinationBusId);
@@ -572,8 +663,8 @@ juce::var Performance::toVar() const
             auto legacyArp = part.arp;
             for (const auto& slot : part.midiChain)
             {
-                if (slot.type == "arp")            legacyArp = slot.arp;
-                else if (slot.type != "arp")       legacyFx  = slot.fx;
+                if (slot.usesArpEngine())            legacyArp = slot.arp;
+                else                               legacyFx  = slot.fx;
             }
             p->setProperty ("midiFx", perf::midiFxToVar (legacyFx));
             p->setProperty ("arp",    perf::arpToVar (legacyArp));
@@ -590,7 +681,9 @@ juce::var Performance::toVar() const
             for (const auto& send : part.sends)
             {
                 auto* s = new juce::DynamicObject();
-                s->setProperty ("returnId", send.returnId);
+                s->setProperty ("preFader", send.preFader);
+                s->setProperty ("pan", send.pan);
+            s->setProperty ("returnId", send.returnId);
                 s->setProperty ("level",    send.level);
                 sendVars.add (juce::var (s));
             }
@@ -603,23 +696,51 @@ juce::var Performance::toVar() const
             for (const auto& extra : part.extraOuts)
             {
                 auto* o = new juce::DynamicObject();
+                o->setProperty("destinationBusId",extra.destinationBusId);
                 o->setProperty ("pairIndex", extra.pairIndex);
                 o->setProperty ("gain",      extra.gain);
+            o->setProperty("pan",extra.pan);o->setProperty("sendLevel",extra.sendLevel);
+            o->setProperty("sendReturn",extra.sendReturn);o->setProperty("label",extra.label);
                 outVars.add (juce::var (o));
             }
             p->setProperty ("extraOuts", outVars);
         }
 
-        if (part.hardware)
+        if (part.liveInput)
+        {
+            p->setProperty ("kind", "input");
+            if (part.inputConnection.isNotEmpty()) p->setProperty ("inputConnection", part.inputConnection);
+            else p->setProperty ("audioReturnChannel", part.audioReturnChannel);
+            p->setProperty ("audioReturnStereo", part.audioReturnStereo);
+            p->setProperty ("inputTrimDb", part.inputTrimDb);
+            p->setProperty ("channelStrip", part.channelStrip.toVar());
+        }
+        else if (part.hardware)
         {
             p->setProperty ("hardware",           true);
-            p->setProperty ("midiOutputId",       part.midiOutputId);
-            p->setProperty ("midiOutputName",     part.midiOutputName);
+            if (part.midiConnection.isNotEmpty()) p->setProperty ("midiConnection",part.midiConnection);
+            else
+            {
+                p->setProperty ("midiOutputId",part.midiOutputId);
+                p->setProperty ("midiOutputName",part.midiOutputName);
+            }
             p->setProperty ("midiOutChannel",     part.midiOutChannel);
-            p->setProperty ("audioReturnChannel", part.audioReturnChannel);
+            if (part.inputConnection.isNotEmpty()) p->setProperty ("inputConnection", part.inputConnection);
+            else p->setProperty ("audioReturnChannel", part.audioReturnChannel);
             p->setProperty ("audioReturnStereo",  part.audioReturnStereo);
             p->setProperty ("programBank",        part.programBank);
             p->setProperty ("programNumber",      part.programNumber);
+            if (part.panelDocument.isNotEmpty())
+            {
+                p->setProperty ("panelName", part.panelName);
+                p->setProperty ("panelDocument", part.panelDocument);
+            }
+            if (part.profileControlValues.isObject()) p->setProperty ("profileControlValues", part.profileControlValues.clone());
+            if (part.panelProfileDocument.isNotEmpty())
+            {
+                p->setProperty ("panelProfileName", part.panelProfileName);
+                p->setProperty ("panelProfileDocument", part.panelProfileDocument);
+            }
             p->setProperty ("deviceProfileId",    part.deviceProfileId);
             p->setProperty ("hardwarePatch",      part.hardwarePatchBase64);
             p->setProperty ("hardwarePatchName",  part.hardwarePatchName);
@@ -648,6 +769,7 @@ juce::var Performance::toVar() const
             s->setProperty ("toggle",      slot.binding.toggle);
             if (slot.binding.steps >= 2)
                 s->setProperty ("steps",   slot.binding.steps);
+            if (slot.commandSteps.isArray()) s->setProperty ("commandSteps", slot.commandSteps);
             s->setProperty ("kind",        slot.kind);
             s->setProperty ("index",       slot.index);
             s->setProperty ("midiCc",      slot.midiCc);
@@ -682,7 +804,13 @@ juce::var Performance::toVar() const
         pg->setProperty ("name",   page.name);
         pg->setProperty ("surfaceNameVersion", 1);
         pg->setProperty ("generated", page.generated);
+        pg->setProperty ("fromTouches",page.fromTouches);
         pg->setProperty ("generatedForPartId", page.generatedForPartId);
+        if (page.panelLayout.isObject()) {
+            pg->setProperty("panelLayout",page.panelLayout);
+            pg->setProperty("panelBindings",page.panelBindings);
+        }
+        if (page.envelopeLayout) pg->setProperty ("envelopeLayout", true);
         if (page.presetRecordId.isNotEmpty())
         {
             pg->setProperty ("presetRecordId", page.presetRecordId);
@@ -884,7 +1012,10 @@ juce::var Performance::toVar() const
         auto* r = new juce::DynamicObject();
         r->setProperty ("returnId", chain.returnId);
         r->setProperty ("name",     chain.name);
+        r->setProperty ("mute",chain.mute);
         r->setProperty ("level",    chain.level);
+        r->setProperty ("outputPair", chain.outputPair);
+        r->setProperty ("feedbackNotchHz",chain.feedbackNotchHz);
         r->setProperty ("effects",  effectsToVar (chain.effects));
         returnVars.add (juce::var (r));
     }
@@ -895,6 +1026,7 @@ juce::var Performance::toVar() const
         auto* b = new juce::DynamicObject();
         b->setProperty ("busId",            bus.busId);
         b->setProperty ("name",             bus.name);
+        b->setProperty ("mute",bus.mute);
         b->setProperty ("level",            bus.level);
         b->setProperty ("destinationBusId", bus.destinationBusId);
         b->setProperty ("effects",          effectsToVar (bus.effects));
@@ -936,6 +1068,7 @@ juce::var Performance::toVar() const
         auto* t = new juce::DynamicObject();
         t->setProperty ("takeId", take.takeId);
         t->setProperty ("name", take.name);
+        t->setProperty("rehearsal",take.rehearsal);
         t->setProperty ("createdAt", take.createdAt);
         t->setProperty ("sampleRate", take.sampleRate);
         t->setProperty ("durationSamples", take.durationSamples);
@@ -986,7 +1119,17 @@ juce::var Performance::toVar() const
 
     root->setProperty ("canvasPositions", positionVars);
     root->setProperty ("schemaVersion", currentSchemaVersion);
+    juce::Array<juce::var> outputTrims;
+    for (auto level : outputLevels) outputTrims.add (level);
+    root->setProperty ("outputLevels", outputTrims);
     root->setProperty ("masterLevel",   masterLevel);
+    root->setProperty("shortcutBanks",bankState());
+    root->setProperty ("controllerNavigation", controllerNavigation);
+    root->setProperty ("masterEq", masterEq.toVar());
+    root->setProperty ("masterNotchHz",masterNotchHz);
+    juce::Array<juce::var> outputNamesStored;
+    for (const auto& name : outputNames) outputNamesStored.add (name);
+    root->setProperty ("outputNames", outputNamesStored);
     root->setProperty ("outputPairs",   outputPairs);
     root->setProperty ("parts",         partVars);
     root->setProperty ("masterEffects", effectsToVar (masterEffects));
@@ -1046,7 +1189,16 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
     // so a future migration that needs more than defaults can tell the difference.
     parsed.schemaVersion = juce::jlimit (1, currentSchemaVersion,
                                          (int) stored.getProperty ("schemaVersion", 1));
+    if (auto* levels = stored["outputLevels"].getArray())
+        for (int i=0; i<juce::jmin (8,levels->size()); ++i)
+            parsed.outputLevels[(size_t)i] = juce::jlimit (0.0f,2.0f,(float)(double)levels->getReference(i));
     parsed.masterLevel = floatOf (stored, "masterLevel", 1.0f, 0.0f, 2.0f);
+    parsed.controllerNavigation = stored.getProperty ("controllerNavigation", {});
+    parsed.masterNotchHz = intOf (stored,"masterNotchHz",0,0,16000);
+    parsed.masterEq.update (stored.getProperty ("masterEq", {}));
+    if (const auto* names = stored["outputNames"].getArray())
+        for (int i=0;i<juce::jmin(8,names->size());++i)
+            parsed.outputNames[(size_t)i] = names->getReference(i).toString().trim().substring(0,96);
     parsed.outputPairs = intOf (stored, "outputPairs", 1, 1, 8);
 
     if (const auto audition = stored.getProperty ("presetAudition", {}); audition.isObject())
@@ -1184,8 +1336,11 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
 
         part.enabled    = (bool) p.getProperty ("enabled", true);
         part.mute       = (bool) p.getProperty ("mute", false);
-        part.solo       = (bool) p.getProperty ("solo", false);
+        part.solo       = false; // Solo is a temporary live mix choice, including for older shows.
         part.volume     = floatOf (p, "volume", 1.0f, 0.0f, 2.0f);
+        part.duckSourcePartId = p["duckSourcePartId"].toString();
+        part.duckDepthDb = floatOf (p, "duckDepthDb", 12.f, 0.f, 36.f);
+        part.insertBlend = floatOf (p, "insertBlend", 0.5f, 0.f, 1.f);
         part.pan        = floatOf (p, "pan", 0.0f, -1.0f, 1.0f);
         part.editorOpen = (bool) p.getProperty ("editorOpen", false);
         part.destinationBusId = p.getProperty ("destinationBusId", {}).toString();
@@ -1207,6 +1362,10 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             {
                 ExtraOut extra;
                 extra.pairIndex = intOf (o, "pairIndex", 1, 1, 15);
+                extra.pan=juce::jlimit(-1.f,1.f,(float)(double)o.getProperty("pan",0));
+                extra.sendLevel=juce::jlimit(0.f,2.f,(float)(double)o.getProperty("sendLevel",0));
+                extra.sendReturn=o["sendReturn"].toString();extra.label=o["label"].toString();
+                extra.destinationBusId=o.getProperty("destinationBusId",{}).toString();
                 extra.gain      = floatOf (o, "gain", 1.0f, 0.0f, 2.0f);
 
                 bool duplicate = false;
@@ -1216,16 +1375,33 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                     part.extraOuts.add (extra);
             }
 
-        if ((bool) p.getProperty ("hardware", false))
+        if (p.getProperty ("kind", {}).toString() == "input")
+        {
+            part.liveInput = true;
+            part.audioReturnStereo = (bool) p.getProperty ("audioReturnStereo", false);
+            part.inputConnection = p.getProperty ("inputConnection", {}).toString().trim().substring (0,96);
+            part.audioReturnChannel = part.inputConnection.isEmpty() ? intOf (p, "audioReturnChannel", 0, 0, part.audioReturnStereo ? 62 : 63) : -1;
+            if (p.hasProperty ("channelStrip") && ! part.channelStrip.update (p["channelStrip"])) return false;
+            part.inputTrimDb = floatOf (p, "inputTrimDb", 0.0f, -24.0f, 24.0f);
+            part.midiChain.clear();
+        }
+        else if ((bool) p.getProperty ("hardware", false))
         {
             part.hardware           = true;
+            part.midiConnection     = p.getProperty ("midiConnection",{}).toString().trim().substring(0,96);
             part.midiOutputId       = p.getProperty ("midiOutputId", {}).toString();
             part.midiOutputName     = p.getProperty ("midiOutputName", {}).toString();
             part.midiOutChannel     = intOf (p, "midiOutChannel", 1, 1, 16);
-            part.audioReturnChannel = intOf (p, "audioReturnChannel", -1, -1, 63);
+            part.inputConnection = p.getProperty ("inputConnection", {}).toString().trim().substring (0,96);
+            part.audioReturnChannel = part.inputConnection.isEmpty() ? intOf (p, "audioReturnChannel", -1, -1, 63) : -1;
             part.audioReturnStereo  = (bool) p.getProperty ("audioReturnStereo", true);
             part.programBank        = intOf (p, "programBank", -1, -1, 16383);
             part.programNumber      = intOf (p, "programNumber", -1, -1, 127);
+            part.profileControlValues = p["profileControlValues"].clone();
+            part.panelName = p["panelName"].toString();
+            part.panelDocument = p["panelDocument"].toString();
+            part.panelProfileName = p["panelProfileName"].toString();
+            part.panelProfileDocument = p["panelProfileDocument"].toString();
             part.deviceProfileId    = p.getProperty ("deviceProfileId", {}).toString();
             part.hardwarePatchBase64 = p.getProperty ("hardwarePatch", {}).toString();
             part.hardwarePatchName   = p.getProperty ("hardwarePatchName", {}).toString();
@@ -1283,6 +1459,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                     if (member.partId.isEmpty() || candidatePartIds.contains (member.partId)
                         || claimedPartIds.contains (member.partId)
                         || parsed.findPart (member.partId) == nullptr
+                        || parsed.findPart (member.partId)->liveInput
                         || parsed.findPart (member.partId)->midiSourcePartId.isNotEmpty())
                         continue;
 
@@ -1326,6 +1503,9 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             seenReturnIds.add (chain.returnId);
 
             chain.name  = r.getProperty ("name", {}).toString();
+            chain.outputPair = intOf (r, "outputPair", 0, 0, 7);
+            chain.feedbackNotchHz = intOf (r,"feedbackNotchHz",0,0,16000);
+            chain.mute=(bool)r.getProperty("mute",false);
             chain.level = floatOf (r, "level", 1.0f, 0.0f, 2.0f);
             if (! effectsFromVar (r.getProperty ("effects", {}), chain.effects, seenEffectIds))
                 return false;
@@ -1347,6 +1527,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             seenBusIds.add (bus.busId);
 
             bus.name  = b.getProperty ("name", {}).toString();
+            bus.mute=(bool)b.getProperty("mute",false);
             bus.level = floatOf (b, "level", 1.0f, 0.0f, 2.0f);
             bus.destinationBusId = b.getProperty ("destinationBusId", {}).toString();
             if (! effectsFromVar (b.getProperty ("effects", {}), bus.effects, seenEffectIds))
@@ -1378,6 +1559,8 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             {
                 PartSend send;
                 send.returnId = s.getProperty ("returnId", {}).toString();
+                send.preFader = (bool) s.getProperty ("preFader", false);
+                send.pan = floatOf (s, "pan", 0.0f, -1.0f, 1.0f);
                 send.level    = floatOf (s, "level", 0.0f, 0.0f, 2.0f);
 
                 bool duplicate = false;
@@ -1679,7 +1862,11 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             if (! page.generated && ! pg.hasProperty ("surfaceNameVersion")
                 && ((seenPageIds.size() == 1 && page.name == "Surface") || page.name == "Page " + number))
                 page.name = "Surface - " + number;
+            page.fromTouches=(bool)pg.getProperty("fromTouches",false);
             page.generatedForPartId = pg.getProperty ("generatedForPartId", {}).toString();
+            page.panelLayout = pg["panelLayout"];
+            page.panelBindings = pg["panelBindings"];
+            page.envelopeLayout = (bool) pg.getProperty ("envelopeLayout", false);
             page.presetRecordId = pg.getProperty ("presetRecordId", {}).toString();
             page.presetName = pg.getProperty ("presetName", {}).toString();
 
@@ -1736,6 +1923,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                                                    (int) s.getProperty ("layer", 0))
                                    : 0;
                     const auto colour = (int) s.getProperty ("colour", -1);
+                    slot.commandSteps = s.getProperty ("commandSteps", {});
                     slot.colour = colour >= 0 ? (colour & 0xFFFFFF) : -1;
                     page.slots.add (std::move (slot));
                 }
@@ -1867,6 +2055,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             if (take.takeId.isEmpty() || seenTakeIds.contains (take.takeId))
                 return false;
             seenTakeIds.add (take.takeId);
+            take.rehearsal=(bool)t.getProperty("rehearsal",false);
             take.name = t.getProperty ("name", "Performance take").toString().trim().substring (0, 80);
             take.createdAt = t.getProperty ("createdAt", {}).toString().substring (0, 80);
             take.sampleRate = juce::jlimit (8000.0, 768000.0,
@@ -1924,6 +2113,18 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
         }
     }
 
+    if(const auto* banks=stored["shortcutBanks"].getArray())
+        for(const auto& row:*banks)
+        {
+            const int index=(int)row.getProperty("index",-1);
+            const auto id=row["partId"].toString();
+            if(!juce::isPositiveAndBelow(index,200) || (id.isNotEmpty() && !parsed.findPart(id))) continue;
+            bool duplicate=false;
+            for(const auto& bank:parsed.shortcutBanks)
+                if(bank.index==index || (id.isNotEmpty() && bank.partId==id)) duplicate=true;
+            if(!duplicate) parsed.shortcutBanks.add({index,id,row["customName"].toString()});
+        }
+    for(const auto& part:parsed.parts) parsed.ensurePartBank(part);
     out = std::move (parsed);
     return true;
 }

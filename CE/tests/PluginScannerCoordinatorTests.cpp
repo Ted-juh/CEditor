@@ -141,6 +141,11 @@ void testScanLoop (const juce::File& stub)
     check (third.scanned == 1 && third.skippedUnchanged == 1,
            "a changed fingerprint rescans just that module");
 
+    const auto partial = coordinator.scanModules ({paths[0]}, catalog,
+        PluginScannerCoordinator::ScanScope::selectedModules);
+    check (partial.skippedUnchanged == 1 && !catalog.findModule(paths[2])->missing,
+           "scanning a folder notice leaves unrelated catalogue entries available");
+
     juce::StringArray withoutSecond;
     withoutSecond.add (paths[0]);
     withoutSecond.add (paths[1]);
@@ -266,6 +271,10 @@ void testEnumeration()
     bundle.getChildFile ("Contents").createDirectory();
     bundle.getChildFile ("Contents").getChildFile ("Inner.vst3").replaceWithText ("trap");
 
+   #if JUCE_LINUX || JUCE_MAC
+    check(root.createSymbolicLink(root.getChildFile("Vendor/Ancestor"), false),
+          "the folder fixture contains a link back to its parent");
+   #endif
     juce::Array<juce::File> roots;
     roots.add (root);
     const auto found = PluginScannerCoordinator::enumerateVst3Candidates (roots);
@@ -276,6 +285,16 @@ void testEnumeration()
                                    .getFullPathName()),
            "and nothing inside a bundle is walked into");
 
+   #if JUCE_LINUX
+    const auto lv2 = root.getChildFile ("Effects.lv2");
+    lv2.createDirectory();
+    lv2.getChildFile ("Internal.clap").replaceWithText ("ignored");
+    const auto clap = root.getChildFile ("Synth.clap");
+    clap.replaceWithText ("candidate");
+    const auto linuxCandidates = PluginScannerCoordinator::enumerateVst3Candidates (roots);
+    check (linuxCandidates.size() == 5 && linuxCandidates.contains (clap.getFullPathName())
+            && linuxCandidates.contains (lv2.getFullPathName()), "Linux adds LV2 bundles and CLAP modules once");
+   #endif
     root.deleteRecursively();
 }
 } // namespace

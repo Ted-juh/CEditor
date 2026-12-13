@@ -1,4 +1,5 @@
 #pragma once
+#include "../Performance/MidiRelease.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <atomic>
@@ -97,7 +98,10 @@ struct alignas (64) DataPlaneHeader
     juce::uint32 workerGeneration = 0;
     std::atomic<juce::uint64> latestInputSequence { 0 };
     std::atomic<juce::uint64> latestOutputSequence { 0 };
-    juce::uint32 reserved[2] {};
+    // One plus the smoothed processor time in tenths of a percent of the block deadline.
+    // Zero means no measured block yet. Uses a previously reserved header word.
+    std::atomic<juce::uint32> processorLoad { 0 };
+    juce::uint32 reserved = 0;
 };
 
 struct alignas (64) BlockHeader
@@ -366,33 +370,74 @@ struct MidiEncodeResult
     bool overflow = false;
 };
 
+inline bool appendMidiWireEvent (MidiEncodeResult& result, std::span<std::byte> destination,
+                                int sample, const juce::uint8* data, int size) noexcept
+{
+    const auto bytes = static_cast<juce::uint32> (size);
+    const auto position = static_cast<juce::int32> (sample);
+    const auto needed = sizeof (position) + sizeof (bytes) + bytes;
+    if (needed > destination.size() - result.bytes)
+        return false;
+    auto* write = destination.data() + result.bytes;
+    std::memcpy (write, &position, sizeof (position));
+    std::memcpy (write + sizeof (position), &bytes, sizeof (bytes));
+    std::memcpy (write + sizeof (position) + sizeof (bytes), data, bytes);
+    result.bytes += static_cast<juce::uint32> (needed);
+    ++result.events;
+    return true;
+}
+
 inline MidiEncodeResult encodeMidi (const juce::MidiBuffer& source,
                                     std::span<std::byte> destination) noexcept
 {
     MidiEncodeResult result;
     for (const auto metadata : source)
-    {
-        if (metadata.numBytes <= 0)
-            continue;
-        const auto bytesNeeded = sizeof (juce::int32) + sizeof (juce::uint32)
-                               + static_cast<size_t> (metadata.numBytes);
-        if (bytesNeeded > destination.size() - result.bytes)
+        if (metadata.numBytes > 0 && ! appendMidiWireEvent (result, destination,
+                                                           metadata.samplePosition, metadata.data, metadata.numBytes))
         {
             result.overflow = true;
             break;
         }
+    return result;
+}
 
-        const auto position = static_cast<juce::int32> (metadata.samplePosition);
-        const auto messageBytes = static_cast<juce::uint32> (metadata.numBytes);
-        auto* write = destination.data() + result.bytes;
-        std::memcpy (write, &position, sizeof (position));
-        write += sizeof (position);
-        std::memcpy (write, &messageBytes, sizeof (messageBytes));
-        write += sizeof (messageBytes);
-        std::memcpy (write, metadata.data, messageBytes);
-        result.bytes += static_cast<juce::uint32> (bytesNeeded);
-        ++result.events;
-    }
+inline MidiEncodeResult encodeMidiKeepingReleases (const juce::MidiBuffer& source,
+                                                   std::span<std::byte> destination) noexcept
+{
+    auto result = encodeMidi (source, destination);
+    if (! result.overflow)
+        return result;
+
+    // Suppress new attacks when overloaded. Keep ordered releases; if even those
+    // cannot fit, send a compact channel reset for each affected channel.
+    result = {};
+    result.overflow = true;
+    unsigned releaseChannels = 0;
+    bool needReset = false;
+    for (const auto event : source)
+        if (perf::isMidiRelease (event.data, event.numBytes))
+        {
+            releaseChannels |= 1u << (event.data[0] & 0x0f);
+            if (! needReset && ! appendMidiWireEvent (result, destination,
+                                                      event.samplePosition, event.data, event.numBytes))
+                needReset = true;
+        }
+    if (! needReset)
+        return result;
+
+    result = {};
+    result.overflow = true;
+    for (unsigned channel = 0; channel < 16; ++channel)
+        if ((releaseChannels & (1u << channel)) != 0)
+        {
+            const juce::uint8 status = static_cast<juce::uint8> (0xb0 | channel);
+            for (auto controller : { 120, 64, 66, 69, 123 })
+            {
+                const juce::uint8 message[] { status, static_cast<juce::uint8> (controller), 0 };
+                if (! appendMidiWireEvent (result, destination, 0, message, 3))
+                    return result;
+            }
+        }
     return result;
 }
 

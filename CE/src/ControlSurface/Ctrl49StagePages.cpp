@@ -166,6 +166,13 @@ Bytes buildLayersPayload (const LayersView& view)
         out.push_back (byte (view.held[(std::size_t) i].note, 0, 127));
         out.push_back (byte (view.held[(std::size_t) i].velocity, 0, 127));
     }
+    if (view.lastKey >= 0)
+    {
+        out.push_back (byte (view.lastKey, 0, 127));
+        out.push_back (byte (view.lastVelocity, 0, 127));
+        for (int i = first; i < first + rows; ++i)
+            out.push_back (byte (view.parts[(size_t) i].lastPercent, 0, 100));
+    }
     return out;
 }
 
@@ -226,7 +233,7 @@ int liveNextRate (int stepsPerBeat, int detents)
 
 int liveNextMode (int mode, int detents)
 {
-    return std::clamp (mode + detents, -1, 7);
+    return std::clamp (mode + detents, -1, 12);
 }
 
 Bytes buildLivePayload (const LiveView& view)
@@ -237,7 +244,7 @@ Bytes buildLivePayload (const LiveView& view)
 
     Bytes out;
     out.push_back ((std::uint8_t) ((view.arpOn ? 1 : 0) | (view.lane ? 2 : 0)));
-    out.push_back (byte (view.mode, 0, 7));
+    out.push_back (byte (view.mode, 0, 12));
     out.push_back (byte (view.stepsPerBeat, 1, 16));
     out.push_back (byte (view.gate, 0, 100));
     out.push_back (byte (steps));
@@ -252,7 +259,7 @@ Bytes buildLivePayload (const LiveView& view)
     {
         const auto& step = view.steps[(std::size_t) i];
         out.push_back (byte (step.velocity, 0, 127));
-        out.push_back (byte (step.octave + 2, 0, 4));
+        out.push_back (static_cast<std::uint8_t> (std::clamp (step.octave, -10, 10) + 2));
         out.push_back (byte (step.ratchet, 1, 4));
         out.push_back (byte (step.chance, 0, 100));
         out.push_back (step.tie ? 1 : 0);
@@ -273,6 +280,13 @@ Bytes buildLivePayload (const LiveView& view)
             out.push_back (byte ((*notes)[(std::size_t) i], 0, 127));
     }
     appendString (out, view.part, kLiveNameChars);
+    if (! view.melody.empty())
+    {
+        const auto count = std::min ((int) view.melody.size(), kLiveSteps);
+        out.push_back (byte (count));
+        out.push_back (view.semitoneRows ? 1 : 0);
+        for (int i = 0; i < count; ++i) out.push_back (byte (view.melody[(std::size_t) i] + 1, 0, 64));
+    }
     return out;
 }
 
@@ -304,6 +318,36 @@ int metersFirstPart (int parts, int first)
     return std::clamp (first, 0, std::max (0, parts - kMetersStrips));
 }
 
+Bytes buildFeedbackPayload (const std::string& name,int candidate,int notch)
+{
+    Bytes out;
+    for (const int hz : {candidate,notch})
+    {
+        out.push_back (byte(hz & 255));
+        out.push_back (byte(hz >> 8));
+    }
+    appendString (out,name,32,true);
+    return out;
+}
+
+Bytes buildChannelPayload (const ChannelView& view)
+{
+    Bytes out {byte (view.enabled), byte (view.selected,0,7)};
+    appendString (out,view.name,36);
+    appendString (out,view.inserts,64,true);
+    for (size_t i = 0; i < view.values.size(); ++i)
+    {
+        out.push_back (byte (view.positions[i],0,100));
+        appendString (out,view.values[i],18);
+    }
+    for (int hz : view.frequencies)
+    {
+        out.push_back (byte (hz & 255));
+        out.push_back (byte (hz >> 8));
+    }
+    return out;
+}
+
 Bytes buildMetersPayload (const MetersView& view)
 {
     const int count = (int) view.parts.size();
@@ -327,6 +371,33 @@ Bytes buildMetersPayload (const MetersView& view)
     out.push_back (metersLevelByte (view.masterLeft));
     out.push_back (metersLevelByte (view.masterRight));
     out.push_back (metersLevelByte (view.masterVolume));
+    if (!view.bank.empty())
+    {
+        appendString (out, view.bank, 20);
+        out.push_back (byte (view.bankFirst));
+        out.push_back (byte (view.bankTotal));
+        out.push_back (byte (view.padMode,0,3));
+        for (int i = first; i < first + strips; ++i)
+        {
+            const auto& row = view.parts[(size_t) i];
+            appendString (out, row.id, 64);
+            out.push_back (byte (row.kind));
+            out.push_back (byte ((int) std::lround (row.pan * 50) + 50, 0, 100));
+            out.push_back (byte ((int) std::lround (row.reduction)));
+            out.push_back ((row.solo ? 1 : 0) | (row.listen ? 2 : 0));
+        }
+        {
+            appendString (out,view.mixId,64);
+            out.push_back (byte(view.mixSlot));
+            out.push_back (byte((int)view.mixNames.size(),0,6));
+            for (size_t m=0;m<std::min<size_t>(6,view.mixNames.size());++m) appendString(out,view.mixNames[m],18);
+        }
+        // Separate physical travel from the half-decibel meter and readout bytes.
+        auto position = [](float gain) { return byte((int)std::lround(std::clamp(gain, 0.f, 2.f) * 67.f)); };
+        for (int i = first; i < first + strips; ++i)
+            out.push_back(position(view.parts[(size_t)i].volume));
+        out.push_back(position(view.masterVolume));
+    }
     return out;
 }
 

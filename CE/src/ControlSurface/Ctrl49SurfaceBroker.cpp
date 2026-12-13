@@ -3,6 +3,7 @@
 #include "Ctrl49RackDisplay.h"
 #include "Ctrl49PerformanceDisplay.h"
 #include "Ctrl49StagePages.h"
+#include "../InstrumentHost/DeskBanks.h"
 
 #include <algorithm>
 
@@ -13,23 +14,273 @@ Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceTo
                                           Options optionsToUse)
     : service (serviceToDrive), options (std::move (optionsToUse))
 {
-    service.onCtrl49BlueButton = [this] (int strip, bool down)
+    service.onCtrl49Bank = [this](int delta)
     {
-        if (currentState != State::connected || ! endpoints || ! endpoints->setBlueButtonLight
-            || reducer.page() != pages().live)
+        if (currentState == State::connected && reducer.page() == pages().meters)
+        {
+            if (chooserGroup < 0 && finderTarget.isEmpty()) stepDeskBank (delta);
+            return true;
+        }
+        const auto& eq=service.getRackHost().getPerformance().masterEq;
+        if(currentState!=State::connected || !eq.graphic || reducer.page()!=pages().eq) return false;
+        if(chooserGroup<0 && graphicPresetCursor<0)
+        {
+            sendEqField("eqBank",juce::jlimit(0,(eq.bandCount-1)/8,eq.bank+delta));
+            graphicPickup={};
+        }
+        return true;
+    };
+    service.onCtrl49Fader = [this](int band,float position,float minimum,float maximum)
+    {
+        const auto& performance = service.getRackHost().getPerformance();
+        if (currentState == State::connected && reducer.page() == pages().meters && juce::isPositiveAndBelow (band, 9))
+        {
+            if (chooserGroup >= 0) return true;
+            const auto banks = host::deskBanks (performance,deskMix);
+            const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size() - 1, visibleDeskBank())];
+            if (band != 8 && band >= (int) bank.strips.size()) return true;
+            const auto* row = band == 8 ? nullptr : &bank.strips[(size_t) band];
+            const auto* mix = performance.findReturn (deskMix);
+            if (deskMix.isNotEmpty() && (!mix || mix->outputPair <= 0)) return true;
+            const auto volume = row ? row->volume : mix ? mix->level : performance.masterLevel;
+            const auto identity = performance.performanceId + "/" + deskMix + "/" + (row ? row->id : juce::String ("@master"));
+            auto& pickup = deskPickup[(size_t) band];
+            if (identity != deskTargets[(size_t) band])
+            {
+                deskTargets[(size_t) band] = identity;
+                pickup = {};
+            }
+            if (pickup.accept (position, volume * 0.5f, minimum, maximum))
+            {
+                auto* command = new juce::DynamicObject();
+                juce::var message (command);
+                command->setProperty ("level", position * 2);
+                if (mix)
+                {
+                    command->setProperty ("returnId",mix->returnId);
+                    command->setProperty ("cmd",row ? "setSendLevel" : "setReturnLevel");
+                    if (row)
+                    {
+                        command->setProperty ("partId",row->id);
+                        command->setProperty ("monitorMix",true);
+                    }
+                }
+                else if (!row) command->setProperty ("cmd", "setMasterLevel");
+                else if (row->kind == host::DeskStrip::Kind::part)
+                {
+                    command->setProperty ("cmd", "setPartMixer");
+                    command->setProperty ("partId", row->id);
+                    command->setProperty ("volume", position * 2);
+                }
+                else if (row->kind == host::DeskStrip::Kind::bus)
+                {
+                    command->setProperty ("cmd", "setBusLevel");
+                    command->setProperty ("busId", row->id);
+                }
+                else
+                {
+                    command->setProperty ("cmd", "setReturnLevel");
+                    command->setProperty ("returnId", row->id);
+                }
+                service.handleCommand (message);
+                pickup.written (position);
+                metersTouched = band;
+            }
+            return true;
+        }
+        const auto& eq = performance.masterEq;
+        if (currentState != State::connected || !eq.graphic || reducer.page()!=pages().eq
+            || !juce::isPositiveAndBelow(band,8)) return false;
+        if (chooserGroup>=0 || graphicPresetCursor>=0) return true;
+        if(band>=eq.bandCount) return true;
+        graphicBand = band;
+        const int index=eq.bank*8+band;
+        auto& pickup = graphicPickup[band];
+        if (pickup.accept(position,(eq.graphicGain[index]+12)/24,minimum,maximum))
+        {
+            setGraphicGain(index,24*position-12);
+            pickup.written((performance.masterEq.graphicGain[index]+12)/24);
+        }
+        return true;
+    };
+    enum class DeskSwitch { mute, solo, enabled };
+    const auto toggleDeskStrip = [this](int strip, DeskSwitch action)
+    {
+        const auto banks = host::deskBanks(service.getRackHost().getPerformance());
+        const auto& rows = banks[(size_t)juce::jlimit(0,(int)banks.size()-1,visibleDeskBank())].strips;
+        if (!juce::isPositiveAndBelow(strip,(int)rows.size())) return;
+        const auto& row = rows[(size_t)strip];
+        auto* command = new juce::DynamicObject();
+        juce::var message(command);
+        const bool enabled = action==DeskSwitch::enabled;
+        if (enabled && row.kind!=host::DeskStrip::Kind::part) return;
+        const bool solo = action==DeskSwitch::solo;
+        const auto field = enabled ? "enabled" : solo ? "solo" : "mute";
+        const bool next = !(enabled ? row.enabled : solo ? row.solo : row.mute);
+        if (row.kind == host::DeskStrip::Kind::part)
+        {
+            command->setProperty("cmd","setPartMixer");
+            command->setProperty("partId",row.id);
+            command->setProperty(field,next);
+        }
+        else
+        {
+            command->setProperty("cmd","setGroupSwitch");
+            command->setProperty("strip",row.id);
+            command->setProperty("field",field);
+            command->setProperty("on",next);
+        }
+        service.handleCommand(message);
+        metersTouched = strip;
+    };
+    service.onCtrl49RedButton = [this,toggleDeskStrip](int strip,bool down)
+    {
+        if (currentState != State::connected || !endpoints || !onMainDesk()) return false;
+        // A local press can also extinguish a sibling's LED.
+        redLights.fill(-1);
+        if (down) toggleDeskStrip(strip,DeskSwitch::enabled);
+        return true;
+    };
+    service.onCtrl49GreenButton = [this](int strip,bool down)
+    {
+        if (currentState != State::connected || !endpoints || !onMainDesk()) return false;
+        greenLights.fill(-1);
+        if (!down) return true;
+        const auto banks = host::deskBanks(service.getRackHost().getPerformance());
+        const auto& rows = banks[(size_t)juce::jlimit(0,(int)banks.size()-1,visibleDeskBank())].strips;
+        if (!juce::isPositiveAndBelow(strip,(int)rows.size())) return true;
+        juce::var message(new juce::DynamicObject());
+        message.getDynamicObject()->setProperty("cmd","listenStrip");
+        message.getDynamicObject()->setProperty("strip",rows[(size_t)strip].id);
+        service.handleCommand(message);
+        metersTouched = strip;
+        return true;
+    };
+    service.onCtrl49YellowButton = [this,toggleDeskStrip](int strip, bool down)
+    {
+        if (currentState != State::connected || !endpoints || !onMainDesk())
+            return false;
+        // The keyboard can extinguish every sibling on a local press or release.
+        yellowLights.fill(-1);
+        if (down) toggleDeskStrip(strip,DeskSwitch::solo);
+        return true;
+    };
+    service.onCtrl49BlueButton = [this,toggleDeskStrip] (int strip, bool down)
+    {
+        if (currentState != State::connected || ! endpoints
+            || (!onMainDesk() && reducer.page() != pages().live))
             return false;
         // The keyboard also changes its own light. Reassert even an out-of-lane rest.
         blueLights[(std::size_t) strip] = -1;
-        if (down)
+        if (down && onMainDesk()) toggleDeskStrip(strip,DeskSwitch::mute);
+        else if (down)
             applyLiveTurns ({}, (liveCursor < 8 ? 0 : 8) + strip, 0);
         return true;
     };
     emitStatus();
 }
 
+bool Ctrl49SurfaceBroker::handleDeskChannel (const Ctrl49Action& action)
+{
+    const auto& rack = service.getRackHost();
+    const auto* part = rack.getPerformance().findPart (deskChannel);
+    if (!part || !part->liveInput) { deskChannel.clear(); return false; }
+    const auto& strip = part->channelStrip;
+    juce::var settings (new juce::DynamicObject());
+    if (action.encoderMoved && juce::isPositiveAndBelow (action.encoderSlot,8))
+    {
+        channelEncoder = action.encoderSlot;
+        const float delta = (float) action.encoderDelta;
+        if (channelEncoder == 0) settings.getDynamicObject()->setProperty ("trimDb", juce::jlimit (-24.f,24.f,part->inputTrimDb + 0.5f*delta));
+        else if (channelEncoder == 1) settings.getDynamicObject()->setProperty ("gateDb", juce::jlimit (-90.f,0.f,strip.gateDb + delta));
+        else if (channelEncoder == 6) settings.getDynamicObject()->setProperty ("thresholdDb", juce::jlimit (-60.f,0.f,strip.thresholdDb + delta));
+        else if (channelEncoder == 7) settings.getDynamicObject()->setProperty ("ratio", juce::jlimit (1.f,20.f,strip.ratio + delta*0.1f));
+        else
+        {
+            const auto band = (size_t) channelEncoder-2;
+            auto next = strip;
+            if (reducer.shiftHeld())
+                next.hz[band] = juce::jlimit (20.f,20000.f,strip.hz[band] * std::exp2 (delta / 24.f));
+            else next.gain[band] = juce::jlimit (-18.f,18.f,strip.gain[band] + delta*0.5f);
+            settings.getDynamicObject()->setProperty ("bands",next.toVar()["bands"]);
+        }
+    }
+    else if (action.padChanged && action.velocity > 0)
+    {
+        switch (action.pad)
+        {
+            case 1: settings.getDynamicObject()->setProperty ("highPass",!strip.highPass); break;
+            case 2: settings.getDynamicObject()->setProperty ("gate",!strip.gate); break;
+            case 3: settings.getDynamicObject()->setProperty ("equalizer",!strip.equalizer); break;
+            case 4: settings.getDynamicObject()->setProperty ("compressor",!strip.compressor); break;
+            case 5:
+            {
+                juce::var command (new juce::DynamicObject());
+                command.getDynamicObject()->setProperty ("cmd","listenStrip");
+                command.getDynamicObject()->setProperty ("strip",deskChannel);
+                service.handleCommand (command);
+                return true;
+            }
+            case 8: deskChannel.clear(); return true;
+            default: return true;
+        }
+    }
+    else return true;
+    juce::var command (new juce::DynamicObject());
+    command.getDynamicObject()->setProperty ("cmd","setInputChannelStrip");
+    command.getDynamicObject()->setProperty ("partId",deskChannel);
+    command.getDynamicObject()->setProperty ("settings",settings);
+    service.handleCommand (command);
+    return true;
+}
+
+void Ctrl49SurfaceBroker::finderCommand (const juce::String& cmd)
+{
+    juce::var message (new juce::DynamicObject());
+    auto* args = message.getDynamicObject();
+    args->setProperty ("cmd",cmd);
+    args->setProperty ("target",finderTarget);
+    args->setProperty ("hz",service.feedbackCandidateHz());
+    service.handleCommand (message);
+}
+
+void Ctrl49SurfaceBroker::closeFinder()
+{
+    if (finderTarget.isNotEmpty() && finderTarget==service.feedbackFinderTarget())
+        finderCommand ("stopFeedbackFinder");
+    finderTarget.clear();
+}
+
+void Ctrl49SurfaceBroker::chooseMonitorMix (const juce::String& id)
+{
+    service.holdTalkback ({},"surface",false);
+    closeFinder();
+    deskMix = id;
+    mixBankIndex = 0;
+    metersTouched = -1;
+    deskTargets = {};
+}
+
+void Ctrl49SurfaceBroker::stepDeskBank (int delta)
+{
+    deskChannel.clear();
+    const auto banks = host::deskBanks (service.getRackHost().getPerformance(),deskMix);
+    visibleDeskBank() = juce::jlimit (0, (int) banks.size()-1, visibleDeskBank() + delta);
+    metersTouched = -1;
+    deskTargets = {};
+}
+
 Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
 {
+    for(int i=0;i<8;++i) releaseChainPad(i);
+    for (int i=1;i<=8;++i) service.releaseBuildPad("ctrl-kit-"+juce::String(i));
+    closeFinder();
+    service.onCtrl49Fader = {};
+    service.onCtrl49Bank = {};
     service.onCtrl49BlueButton = {};
+    service.onCtrl49YellowButton = {};
+    service.onCtrl49GreenButton = {};
+    service.onCtrl49RedButton = {};
     joinWorker();
 
     if (session != nullptr)
@@ -40,7 +291,8 @@ Ctrl49SurfaceBroker::~Ctrl49SurfaceBroker()
     // The claim is the one piece of shared state: hand the surface back so another instance
     // (or this one, relaunched) does not wait out the heartbeat timeout.
     if (currentState == State::connected || currentState == State::connecting)
-        service.releaseHardwareSurface();
+        service.holdTalkback ({},"surface",false);
+    service.releaseHardwareSurface();
 }
 
 juce::String Ctrl49SurfaceBroker::stateName() const
@@ -206,6 +458,10 @@ void Ctrl49SurfaceBroker::beginSessionStart()
 
 void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
 {
+    for (int i=1;i<=8;++i) service.releaseBuildPad("ctrl-kit-"+juce::String(i));
+    for(int i=0;i<8;++i) releaseChainPad(i);
+    layersLearnPad = 0;
+    closeFinder();
     if (session != nullptr)
     {
         session->stop();
@@ -218,7 +474,9 @@ void Ctrl49SurfaceBroker::disconnect (const juce::String& why, State next)
         endpoints.reset();
     }
 
+    service.holdTalkback ({},"surface",false);
     service.releaseHardwareSurface();
+    startupControls.clear();
     lastLabels.clear();
     lastStage.clear();
     lastState.clear();
@@ -336,6 +594,15 @@ void Ctrl49SurfaceBroker::tick()
 
         case State::connecting:
         {
+            // The device acknowledges every upload frame. Drain input while the worker
+            // sends artwork; waiting for ready can overflow ALSA before the first page.
+            for (auto message = endpoints->dequeueInput(); message; message = endpoints->dequeueInput())
+            {
+                if (! message->empty() && message->front() == 0xf0)
+                    checkDisplayReply (*message);
+                else if (startupControls.size() < 1024)
+                    startupControls.push_back (std::move (*message));
+            }
             bool done = false;
             bool ready = false;
             juce::String failure;
@@ -374,6 +641,7 @@ void Ctrl49SurfaceBroker::tick()
             lastLabels.clear();
             lastState.clear();
             lastStage.clear();
+            paintedGroup = -1;
             lastSkin = 0; // freshly uploaded Lua starts in Classic
             forgetPadState();
             enter (State::connected, endpoints->description);
@@ -442,6 +710,278 @@ void Ctrl49SurfaceBroker::tick()
     }
 }
 
+const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
+{
+    if (const auto* part=service.getRackHost().getPerformance().findPart(chainEditor.partId))
+        for (const auto& slot : part->midiChain)
+            if(slot.slotId==chainEditor.slotId && slot.hasControllerEditor()) return &slot;
+    return nullptr;
+}
+
+std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta, int pad)
+{
+    auto& edit = chainEditor;
+    if (!service.chainFollowsSelection()) edit.following=false;
+    const auto& rack = service.getRackHost();
+    const auto& rig = rack.getPerformance();
+    const auto* part = rig.findPart (edit.partId);
+    juce::String owner;
+    const auto* fx = rig.findEffect (edit.slotId, &owner);
+    if (owner != edit.partId) fx = nullptr;
+    RackSlotViews cells {};
+    juce::StringArray buttons;
+    int lights = 0;
+    juce::String title;
+    auto* fields = new juce::DynamicObject();
+    juce::var command (fields);
+    fields->setProperty ("partId", edit.partId);
+    const auto put = [&](int slot, juce::String label, juce::String value)
+    {
+        auto& c = cells[(size_t)slot];
+        c.assigned = c.resolved = true;
+        c.label = (label+"|"+value).toStdString();
+    };
+    const auto write = [&](const char* cmd, const char* key, juce::var value)
+    {
+        fields->setProperty ("cmd",cmd);
+        fields->setProperty (key,value);
+    };
+    const auto percent = [](float v) { return juce::String(juce::roundToInt(v*100))+"%"; };
+    if (fx || (part && edit.slotId=="@instrument" && (!part->hardware || edit.following)))
+    {
+        const auto target = fx ? fx->effectId : part->partId;
+        const auto parameters = service.chainParameters (target,edit.parameterGroup,edit.pinned,edit.following);
+        edit.parameterGroup = juce::jlimit(0,juce::jmax(0,parameters.count-1),edit.parameterGroup);
+        if (fx) fields->setProperty ("effectId",fx->effectId);
+        if (edit.page == 0 && fx)
+        {
+            title = "EFFECTS / "+fx->pluginName;
+            if (const auto reading=rack.effectMeasurement(target);reading.isObject())
+                title += " / "+reading["label"].toString();
+            juce::StringArray inserts;
+            for (const auto& id : service.chainBlocks(owner)) if (rig.findEffect(id)) inserts.add(id);
+            const int index = inserts.indexOf(target);
+            put (0,"Insert",juce::String(index+1)+"/"+juce::String(inserts.size()));
+            put (7,"Mix",percent(fx->mix));
+            if (encoder==0 && delta) edit.open(owner,inserts[juce::jlimit(0,inserts.size()-1,index+delta)]);
+            if (encoder==7 && delta) write("setEffectMix","mix",juce::jlimit(0.f,1.f,fx->mix+.01f*delta));
+            for (int i=(index/8)*8; i<juce::jmin(inserts.size(),(index/8+1)*8); ++i)
+            {
+                const auto* row=rig.findEffect(inserts[i]);
+                buttons.add(row->pluginName);
+                if (!row->bypassed) lights |= 1<<(i%8);
+                if (pad==i%8)
+                {
+                    fields->setProperty("effectId",row->effectId);
+                    write("setEffectBypassed","bypassed",!row->bypassed);
+                }
+            }
+        }
+        else
+        {
+            title = juce::String(fx ? "EFFECT" : part->hardware ? "PARAMS" : "INSTRUMENT")+" / "+parameters.name;
+            buttons.add(fx ? "On" : "Presets");
+            buttons.add("Prev"); buttons.add("Next"); buttons.add("Pinned");
+            if (fx && !fx->bypassed) lights |= 1;
+            if (edit.pinned) lights |= 8;
+            if (pad==0 && fx) write("setEffectBypassed","bypassed",!fx->bypassed);
+            if (pad==0 && !fx)
+            {
+                if (rig.focusedPartId!=part->partId)
+                {
+                    fields->setProperty("cmd","focusPart");
+                    service.handleCommand(command);
+                    fields->removeProperty("cmd");
+                }
+                openPartPresets();
+                reducer.setPage(pages().browse);
+            }
+            if (pad==1 || pad==2) edit.parameterGroup=juce::jlimit(0,juce::jmax(0,parameters.count-1),edit.parameterGroup+(pad==1?-1:1));
+            if (pad==3) {edit.pinned=!edit.pinned;edit.parameterGroup=0;}
+        }
+        for (int i=0;i<8;++i)
+        {
+            const bool overview = fx && edit.page==0;
+            if (overview && (i==0 || i==7)) continue;
+            const auto& cell=parameters.controls[(size_t)(overview?i-1:i)];
+            if (!cell.resolved) continue;
+            put(i,cell.displayName,cell.valueText);
+            if (encoder==i && delta)
+            {
+                if (parameters.authoredPage.isNotEmpty())
+                {
+                    service.nudgeControlSlot(parameters.authoredPage,cell.slotId,delta);
+                    continue;
+                }
+                fields->setProperty("partId",target);
+                fields->setProperty("id",cell.slotId);
+                write("setParameter","value",juce::jlimit(0.f,1.f,cell.position+delta/127.f));
+            }
+        }
+    }
+    else if (part && edit.slotId=="@out")
+    {
+        title="STRIP / "+part->pluginName;
+        put(0,"Level",percent(part->volume)); put(1,"Pan",percent(part->pan));
+        put(7,"Output",part->outputPair ? juce::String(1+2*part->outputPair)+"/"+juce::String(2+2*part->outputPair) : juce::String("Main"));
+        if (encoder==0) write("setPartMixer","volume",juce::jlimit(0.f,2.f,part->volume+delta*.01f));
+        if (encoder==1) write("setPartMixer","pan",juce::jlimit(-1.f,1.f,part->pan+delta*.01f));
+        if (encoder==7) write("setPartOutputPair","pair",juce::jlimit(0,juce::jmax(0,rig.outputPairs-1),part->outputPair+delta));
+        for (int i=0;i<juce::jmin(5,rig.returns.size());++i)
+        {
+            const auto& ret=rig.returns.getReference(i);
+            float level=0;
+            bool pre=false;
+            for(const auto& send:part->sends) if(send.returnId==ret.returnId){level=send.level;pre=send.preFader;break;}
+            put(i+2,ret.name,percent(level)+(pre?" pre":" post"));
+            if (encoder==i+2)
+            {
+                fields->setProperty("returnId",ret.returnId);
+                write("setSendLevel","level",juce::jlimit(0.f,2.f,level+delta*.01f));
+            }
+        }
+        buttons={"On","Mute","Solo","Listen","Meters"};
+        lights=(part->enabled?1:0)|(part->mute?2:0)|(part->solo?4:0)|(rack.listenedStrips().contains(part->partId)?8:0);
+        if(pad==0) write("setPartMixer","enabled",!part->enabled);
+        if(pad==1) write("setPartMixer","mute",!part->mute);
+        if(pad==2) write("setPartMixer","solo",!part->solo);
+        if(pad==3) write("listenStrip","strip",part->partId);
+        if(pad==4) reducer.setPage(pages().meters);
+    }
+    else if(part && edit.slotId=="@input")
+    {
+        title="INPUT / "+part->inputConnection;
+        put(0,"Trim",juce::String(part->inputTrimDb,1)+" dB");
+        put(1,"Input",juce::String(part->audioReturnChannel+1));
+        put(2,"Channels",part->audioReturnStereo?"Stereo":"Mono");
+        if(encoder==0) write("configureLiveInput","trimDb",juce::jlimit(-60.f,24.f,part->inputTrimDb+delta*.5f));
+        buttons={"Mute","Listen","Channel"};
+        lights=(part->mute?1:0)|(rack.listenedStrips().contains(part->partId)?2:0);
+        if(pad==0) write("setPartMixer","mute",!part->mute);
+        if(pad==1) write("listenStrip","strip",part->partId);
+        if(pad==2){deskChannel=part->partId;reducer.setPage(pages().meters);}
+    }
+    else if(part && part->hardware && edit.slotId=="@instrument")
+    {
+        title="PATCH / "+part->hardwarePatchName;
+        put(0,"Bank",juce::String(part->programBank));put(1,"Program",juce::String(part->programNumber));
+        put(2,"Channel",juce::String(part->midiOutChannel));put(3,"Return",percent(part->volume));
+        put(4,"On open",part->hardwareRestore);
+        if(encoder==0) write("setHardwareConfig","programBank",juce::jlimit(-1,16383,part->programBank+delta));
+        if(encoder==1) write("setHardwareConfig","programNumber",juce::jlimit(-1,127,part->programNumber+delta));
+        if(encoder==2) write("setHardwareConfig","midiOutChannel",juce::jlimit(1,16,part->midiOutChannel+delta));
+        if(encoder==3) write("setPartMixer","volume",juce::jlimit(0.f,2.f,part->volume+delta*.01f));
+        if(encoder==4)
+        {
+            const juce::StringArray options{"ask","always","never"};
+            write("setHardwareRestorePolicy","policy",options[juce::jlimit(0,2,options.indexOf(part->hardwareRestore)+delta)]);
+        }
+        buttons={"Program","Patch","Capture","Read"};
+        if(pad>=0 && pad<4)
+        {
+            const char* commands[]{"sendHardwareProgram","sendHardwarePatch","captureHardwarePatch","readHardwareControls"};
+            fields->setProperty("cmd",commands[pad]);
+        }
+    }
+    else title="Select a Chain block";
+    if (edit.following && service.chainFollowsSelection())
+    {
+        title = "FOLLOWING / " + title;
+        while (buttons.size()<7) buttons.add("");
+        buttons.set(6,"Unfollow");
+        if (pad==6) { edit.following=false; write("setKnobsFollow","enabled",false); }
+    }
+    if(fields->hasProperty("cmd")) service.handleCommand(command);
+    auto data=buildRackLabelPayload(title.toStdString(),cells);
+    for(int i=0;i<buttons.size();++i)
+    {
+        auto label=buttons[i].retainCharacters(" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-/").substring(0,8).toStdString();
+        data.push_back((uint8_t)label.size());
+        data.insert(data.end(),label.begin(),label.end());
+        data.push_back((uint8_t)((lights>>i)&1));
+    }
+    return data;
+}
+
+void Ctrl49SurfaceBroker::releaseChainPad(int pad)
+{
+    auto held=std::exchange(chainPadHolds[(size_t)pad],{});
+    if(held.part.isEmpty()) return;
+    auto* message=new juce::DynamicObject();
+    message->setProperty("cmd","chordPad");
+    message->setProperty("partId",held.part);
+    message->setProperty("slotId",held.slot);
+    message->setProperty("pad",held.pad);
+    message->setProperty("velocity",0);
+    service.handleCommand(juce::var(message));
+}
+
+void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
+{
+    const auto* slot=chainModule();
+    if (!slot) { chainAudioPage(delta ? encoder : -1,delta,pad); return; }
+    auto* fields=new juce::DynamicObject();
+    juce::var command(fields);
+    if (slot->type == "articulation")
+    {
+        if (pad >= 0)
+        {
+            const auto index = 8 * (chainEditor.step / 8) + pad;
+            if (!juce::isPositiveAndBelow (index, slot->mod.articulations.size())) return;
+            chainEditor.step = index;
+            fields->setProperty ("cmd", "selectArticulation");
+            fields->setProperty ("partId", chainEditor.partId);
+            fields->setProperty ("slotId", slot->slotId);
+            fields->setProperty ("entryId", slot->mod.articulations.getReference (index).articulationId);
+            service.handleCommand (command);
+            return;
+        }
+        chainEditor.articulationControl (*slot, encoder, delta, *fields);
+    }
+    else if(slot->type=="chord")
+    {
+        if(pad>=0) return;
+        chainEditor.chords.control(slot->fx,chainEditor.page,encoder,delta,*fields);
+    }
+    else if (const auto* module=midiModulePage(slot->type,chainEditor.page))
+    {
+        const auto values=moduleFields(*slot);
+        if (pad>=0)
+        {
+            if(pad >= (int)module->pads.size()) return;
+            const juce::String key(module->pads[(size_t)pad].key);
+            if(key.isEmpty()) return;
+            if(key=="@next"){chainEditor.page=1-chainEditor.page;return;}
+            if(key=="humanizeSeed") fields->setProperty(key,1+(int)values.getProperty(key,0)%9999);
+            else fields->setProperty(key,!(bool)values.getProperty(key,false));
+        }
+        else if (slot->type == "drumMap") chainEditor.drumMapControl (*slot, encoder, delta, *fields);
+        else if (juce::isPositiveAndBelow(encoder,(int)module->knobs.size()))
+            readModuleControl(module->knobs[(size_t)encoder],values,delta,
+                              service.getRackHost().getPerformance().transport.tempo,*fields);
+    }
+    else if (pad>=0)
+    {
+        const int at=8*(chainEditor.step/8)+pad;
+        chainEditor.step=at;
+        juce::Array<juce::var> values;
+        const auto& row=slot->arp.velocityPattern;
+        for (int i=0;i<juce::jmax(at+1,row.size());++i)
+        {
+            const auto v=row.isEmpty()?100:row[i%row.size()];
+            values.add(i==at ? (v?0:100) : v);
+        }
+        fields->setProperty("velocityPattern",values);
+    }
+    else
+        chainEditor.control(*slot,encoder,delta,service.getRackHost().getPerformance().transport.tempo,*fields);
+    if (fields->getProperties().isEmpty()) return;
+    if(!fields->hasProperty("cmd")) fields->setProperty("cmd", fields->hasProperty("tempo") ? "setTempo" : "setMidiSlotOptions");
+    fields->setProperty("partId",chainEditor.partId);
+    fields->setProperty("slotId",chainEditor.slotId);
+    service.handleCommand(command);
+}
+
 Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
 {
     Pages layout;
@@ -451,17 +991,100 @@ Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
     layout.control = service.getRackHost().getPerformance().pages.size();
     layout.performance = layout.control;
     auto next = layout.performance + 1;
-    layout.cue = service.cueOnSurface() ? next++ : -1;
-    layout.live = service.liveOnSurface() ? next++ : -1;
-    layout.layers = service.layersOnSurface() ? next++ : -1;
-    layout.meters = service.metersOnSurface() ? next++ : -1;
-    layout.soundcheck = service.soundcheckOnSurface() ? next++ : -1;
-    layout.discover = service.discoverOnSurface() ? next++ : -1;
-    layout.changes = service.changesOnSurface() ? next++ : -1;
+    layout.cue = next++;
+    layout.live = next++;
+    layout.layers = next++;
+    layout.meters = next++;
+    layout.soundcheck = next++;
+    layout.discover = next++;
+    layout.changes = next++;
     layout.browse = service.browsingOnSurface() ? next++ : -1;
     layout.rack = next++;
+    layout.eq = next++;
+    layout.help = next++;
+    layout.practice = next++;
+    layout.lineCheck = next++;
+    layout.chain = next++;
+    layout.drums = next++; layout.kit = next++; layout.pattern = next++;layout.line=next++;
+    layout.groove=next++; layout.beatbox=next++; layout.steps=next++; layout.duck=next++; layout.samples=next++; layout.keys=next++; layout.energy=next++;
     layout.count = next;
     return layout;
+}
+
+std::vector<Ctrl49SurfaceBroker::Destination> Ctrl49SurfaceBroker::destinations (const Pages& l) const
+{
+    const auto& rack = service.getRackHost().getPerformance();
+    std::vector<Destination> rows;
+    const auto slots=rack.controlShortcuts();
+    for (int i = 0; i < rack.pages.size(); ++i)
+    {
+        const auto& page = rack.pages.getReference (i);
+        rows.push_back ({ page.pageId, page.name, i, 0, slots[i], true });
+    }
+    const bool setlists = service.entitlements().allows (licensing::Feature::scenesAndSetlists);
+    const Destination fixed[] = {
+        { "rack", "Rack", l.rack, 1, 0, true }, { "presets", "Browse", l.rack, 1, 1, false },
+        { "meters", "Mixer", l.meters, 1, 2, service.metersOnSurface() }, { "eq", "Master EQ", l.eq, 1, 3, true },
+        { "chain", "Chain", l.chain, 1, 4, false },
+        { "live", "Live / Arp", l.live, 2, 0, service.liveOnSurface() },
+        { "performance", "Clips & Scenes", l.performance, 2, 1, true },
+        { "cue", "Cue", l.cue, 2, 2, service.cueOnSurface() }, { "layers", "Layers", l.layers, 2, 3, service.layersOnSurface() },
+        { "practice", "Practice", l.practice, 2, 4, false },
+        { "soundcheck", "Soundcheck", l.soundcheck, 3, 0, service.soundcheckOnSurface() },
+        { "discover", "Discover", l.discover, 3, 1, service.discoverOnSurface() },
+        { "changes", "Changes", l.changes, 3, 2, service.changesOnSurface() },
+        { "lineCheck", "Line check", l.lineCheck, 3, 3, false },
+        { "browse", "Sound browser", l.browse, 3, 4, true }
+    };
+    for (const auto& d : fixed)
+        if (d.page >= 0 && (setlists || (d.id != "cue" && d.id != "soundcheck"))) rows.push_back (d);
+    std::vector<Destination> ordered;
+    if (const auto* saved = rack.controllerNavigation.getArray())
+        for (const auto& row : *saved)
+        {
+            const auto it = std::find_if (rows.begin(), rows.end(), [&] (const auto& d) { return d.id == row.getProperty ("id", {}).toString(); });
+            if (it == rows.end()) continue;
+            auto d = *it;
+            d.shortcut = juce::jlimit (-1, 999, (int) row.getProperty ("shortcut", d.shortcut));
+            d.sequential = (bool) row.getProperty ("sequential", d.sequential);
+            ordered.push_back (d);
+            rows.erase (it);
+        }
+    for (auto d : rows)
+    {
+        while (d.group!=0 && std::any_of (ordered.begin(), ordered.end(), [&] (const auto& item) { return item.group == d.group && item.shortcut == d.shortcut; })) ++d.shortcut;
+        ordered.push_back (d);
+    }
+    std::stable_sort (ordered.begin(), ordered.end(), [] (const auto& a, const auto& b) { return a.group < b.group; });
+    return ordered;
+}
+
+int Ctrl49SurfaceBroker::pageGroup (const Pages& l) const
+{
+    const auto page = reducer.page();
+    if (page < l.control) return 0;
+    if (page == l.rack || page == l.meters || page == l.eq) return 1;
+    if (page == l.live || page == l.performance || page == l.cue || page == l.layers || page == l.practice) return 2;
+    return 3;
+}
+
+void Ctrl49SurfaceBroker::openDestination (const Destination& d, const Pages& l)
+{
+    chooserGroup = -1;
+    if (d.id == "help" && reducer.page() != l.help) helpReturnPage = reducer.page();
+    browsingPartPresets = false;
+    if (d.id == "chain")
+    {
+        const auto& performance=service.getRackHost().getPerformance();
+        const auto blocks=service.chainBlocks(performance.focusedPartId);
+        chainEditor.open(performance.focusedPartId,blocks[0]);
+    }
+    if (d.id == "presets") openPartPresets();
+    if (d.id == "rack") rackCursorPart = service.getRackHost().getPerformance().focusedPartId;
+    reducer.setPage (d.page);
+    if (d.group == 0) lastControlPage = d.id;
+    discoverStale = changesStale = true;
+    switchDownAt.fill (-1.0);
 }
 
 void Ctrl49SurfaceBroker::openPartPresets()
@@ -490,33 +1113,69 @@ juce::String Ctrl49SurfaceBroker::rackPadPage() const
     return rack.pages.isEmpty() ? juce::String() : rack.pages.getReference (0).pageId;
 }
 
+void Ctrl49SurfaceBroker::checkDisplayReply (const Bytes& message)
+{
+    if (const auto ack = parseAck (message); ack && ! ack->ok())
+    {
+        ++deviceRefusals;
+        deviceError = "The keyboard refused " + juce::String (displayCommandName (ack->command))
+                      + ": " + juce::String (ackStatusName (ack->status));
+        emitStatus();
+    }
+}
+
+void Ctrl49SurfaceBroker::sendEqField (const juce::String& field, juce::var value)
+{
+    auto* command = new juce::DynamicObject();
+    command->setProperty("cmd","setMasterEq");
+    command->setProperty(field, value);
+    service.handleCommand(juce::var(command));
+}
+
+void Ctrl49SurfaceBroker::setGraphicGain (int band, float gain)
+{
+    const auto& eq=service.getRackHost().getPerformance().masterEq;
+    const float db=juce::jlimit(-12.0f,12.0f,std::round(gain*2)/2);
+    if(eq.graphicGain[band]==db) return;
+    auto* command=new juce::DynamicObject();
+    command->setProperty("cmd","setMasterEq");
+    command->setProperty("graphicBand",band);
+    command->setProperty("gainDb",db);
+    service.handleCommand(juce::var(command));
+}
+
 void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
 {
     const auto& performance = service.getRackHost().getPerformance();
     const auto layout = pages();
     const auto controlPages = layout.control;
     const auto performancePage = layout.performance;
-    if (reducer.page() < controlPages)
-        lastControlPage = performance.pages.getReference (reducer.page()).pageId;
     const auto pageBeforeCountChange = reducer.page();
     reducer.setPageCount (layout.count);
-    // Rack stays last as optional pages appear or disappear. Closing a stage page
-    // still falls back to the preceding page, as it did before Rack was added.
-    if (previousRackPage >= 0 && previousRackPage != layout.rack)
+    if (previousPages && (previousPages->control != controlPages || previousPages->browse != layout.browse))
     {
-        if (pageBeforeCountChange == previousRackPage) reducer.setPage (layout.rack);
-        else if (pageBeforeCountChange >= layout.rack) reducer.setPage (layout.rack - 1);
+        const auto& old = *previousPages;
+        const auto remap = [&] (int page)
+        {
+            if (page < old.control) return juce::jlimit (0, juce::jmax (0, controlPages - 1), page);
+            if (page == old.browse) return layout.browse >= 0 ? layout.browse : layout.rack;
+            if (page >= old.rack) return layout.rack + (page - old.rack);
+            return layout.performance + (page - old.performance);
+        };
+        int nextPage = remap (pageBeforeCountChange);
+        if (pageBeforeCountChange < old.control)
+            for (int i = 0; i < controlPages; ++i)
+                if (performance.pages.getReference (i).pageId == lastControlPage) { nextPage = i; break; }
+        reducer.setPage (nextPage);
+        helpReturnPage = remap (helpReturnPage);
+        practiceReturnPage = remap (practiceReturnPage);
+        lineCheckReturnPage = remap (lineCheckReturnPage);
     }
-    previousRackPage = layout.rack;
+    previousPages = layout;
+    if (reducer.page() < controlPages)
+        lastControlPage = performance.pages.getReference (reducer.page()).pageId;
     if (pageBeforeCountChange != reducer.page())
         emitStatus();
-    // Listening on CHANGES is only while the page is up: off it, the part plays as it is.
-    if (changesListen < 1.0f && reducer.page() != layout.changes)
-    {
-        service.surfaceChangesListen (changesBack, 1.0f);
-        changesListen = 1.0f;
-    }
-
     // Scene/setlist page recall is intentionally consumed once. It moves the hardware to
     // the requested layout, then gets out of the way so the player's next Page press wins.
     // A song gone to while CUE is up leaves CUE up: whoever is there is reading the set, and the
@@ -529,6 +1188,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             if (performance.pages.getReference (i).pageId == requested)
             {
                 browsingPartPresets = false;
+                chooserGroup = -1;
                 lastControlPage = requested;
                 if (reducer.setPage (i))
                 {
@@ -543,7 +1203,17 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
     // A stage page switched on in the app is shown at once: the switch is how it is asked for.
     if (const auto shown = service.consumeSurfaceStagePageRequest(); shown.isNotEmpty())
     {
-        const auto target = shown == "cue" ? layout.cue : shown == "live" ? layout.live
+
+        chooserGroup = -1;
+        if (shown == "cue" || shown == "soundcheck")
+            if (! service.entitlements().allows (licensing::Feature::scenesAndSetlists)) return;
+        if (shown=="chain")
+        {
+            const auto [part,slot]=service.requestedChainModule();
+            chainEditor.open(part,slot);
+            chainEditor.following = service.chainFollowsSelection();
+        }
+        const auto target = shown=="groove" ? layout.groove : shown=="beatbox" ? layout.beatbox : shown=="steps" ? layout.steps : shown=="duck" ? layout.duck : shown=="samples" ? layout.samples : shown=="keys" ? layout.keys : shown=="energy" ? layout.energy : shown=="line" ? layout.line : shown=="drums" ? layout.drums : shown=="kit" ? layout.kit : shown=="pattern" ? layout.pattern : shown=="chain" ? layout.chain : shown == "lineCheck" ? layout.lineCheck : shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
                           : shown == "layers" ? layout.layers : shown == "meters" ? layout.meters
                           : shown == "soundcheck" ? layout.soundcheck : shown == "discover" ? layout.discover
                           : shown == "changes" ? layout.changes : shown == "performance" ? layout.performance
@@ -561,14 +1231,41 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
     }
 
+    // Listening on CHANGES is only while the page is up: off it, the part plays as it is.
+    if (changesListen < 1.0f && reducer.page() != layout.changes)
+    {
+        service.surfaceChangesListen (changesBack, 1.0f);
+        changesListen = 1.0f;
+    }
+
     service.noteSurfacePage (reducer.page() < controlPages
         ? performance.pages.getReference (reducer.page()).pageId : juce::String());
 
     // LAYERS edits a part's zone by turning; the turns of one pump are summed and sent as one
     // edit, so a fast turn is one save of the rack rather than one a detent.
     std::array<int, 8> zoneTurns {};
-    // METERS likewise: E1-E5 the faders of the parts on its strips, E6 the master.
-    std::array<int, 6> meterTurns {};
+    if (reducer.page() != layout.layers) layersLearnPad = 0;
+    const auto captureLayerBoundary = [&]
+    {
+        if (layersLearnPad == 0) return;
+        const auto attack = service.getRackHost().lastLayerNote();
+        if (attack.key < 0 || attack.serial == layersLearnSerial) return;
+        const auto* part = performance.findPart (layersLearnPart);
+        const int pad = std::exchange (layersLearnPad, 0);
+        if (!part) return;
+        const auto& rules = part->midi;
+        const char* fields[] = { "keyLow", "keyHigh", "velocityLow", "velocityHigh" };
+        const int values[] = { std::min (attack.key, rules.keyHigh), std::max (attack.key, rules.keyLow),
+                               std::min (attack.velocity, rules.velocityHigh), std::max (attack.velocity, rules.velocityLow) };
+        auto* command = new juce::DynamicObject();
+        command->setProperty ("cmd", "setPartMidiRules");
+        command->setProperty ("partId", layersLearnPart);
+        command->setProperty (fields[pad-1], values[pad-1]);
+        service.handleCommand (juce::var (command));
+    };
+    captureLayerBoundary();
+    // Each desk encoder pans its visible input or instrument.
+    std::array<int, 8> meterTurns {};
     // LIVE likewise: E2-E8 edit the arp, a pad turns a step on or off (-1 none), and Shift + pad
     // makes a step the lane's last (counted from 1; 0 none).
     std::array<int, 8> liveTurns {};
@@ -576,26 +1273,227 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
 
     const auto handle = [&] (const std::uint8_t* data, std::size_t size, bool physical)
     {
-        // The keyboard answers every display command. A refusal used to be dropped with the
-        // rest of the SysEx here, which is how a page it would not draw became a black screen
-        // with no reason given; now the reason reaches the app.
-        if (const auto ack = parseAck (Bytes (data, data + size)); ack && ! ack->ok())
+        if (size > 0 && data[0] == 0xf0)
         {
-            ++deviceRefusals;
-            deviceError = "The keyboard refused " + juce::String (displayCommandName (ack->command))
-                          + ": " + juce::String (ackStatusName (ack->status));
-            emitStatus();
+            checkDisplayReply (Bytes (data, data + size));
             return;
         }
 
         const auto previousPage = reducer.page();
         const auto previousSlot = reducer.activeSlot();
         const auto previousBank = reducer.padBank();
+        const juce::ScopeGuard pageTransition { [&]
+        {
+            if (previousPage == reducer.page()) return;
+            layersLearnPad = 0;
+            if (reducer.page() != layout.rack) browsingPartPresets = false;
+            if (reducer.page() == layout.rack)
+                rackCursorPart = performance.focusedPartId;
+            if (reducer.page() < controlPages)
+                lastControlPage = performance.pages.getReference (reducer.page()).pageId;
+            service.noteSurfacePage (reducer.page() < controlPages
+                ? performance.pages.getReference (reducer.page()).pageId : juce::String());
+            switchDownAt.fill (-1.0);   // a hold does not carry over to another page's pads
+            discoverStale = true;       // DISCOVER opens on what the library holds now
+            changesStale = true;
+            if (changesListen < 1.0f)   // and CHANGES stops listening when it is left
+            {
+                service.surfaceChangesListen (changesBack, 1.0f);
+                changesListen = 1.0f;
+            }
+            emitStatus();
+        } };
         std::optional<Ctrl49Action> action;
         if (size == 3 && (data[0] & 0xf0) == 0xb0)
         {
             const int cc = data[1], value = data[2];
             const bool inRack = previousPage == layout.rack;
+            if (physical && cc == 7 && value == 0)
+                service.holdTalkback ({},"surface",false);
+            if (previousPage==layout.meters && chooserGroup<0 && deskChannel.isEmpty()
+                && cc==33 && value==127 && reducer.shiftHeld())
+            {
+                if (finderTarget.isNotEmpty()) closeFinder();
+                else
+                {
+                    service.holdTalkback ({},"surface",false);
+                    finderTarget=deskMix.isEmpty() ? juce::String("@master") : deskMix;
+                    finderCommand ("startFeedbackFinder");
+                }
+                return;
+            }
+            if (finderTarget.isNotEmpty() && previousPage==layout.meters && chooserGroup<0)
+            {
+                if (cc>=1 && cc<=8)
+                {
+                    if (value>0 && cc==1 && service.feedbackCandidateHz()>0) finderCommand ("applyFeedbackNotch");
+                    if (value>0 && cc==2) finderCommand ("clearFeedbackNotch");
+                    if (value>0 && cc==8) closeFinder();
+                    return;
+                }
+                if (cc==34) return;
+            }
+            if (physical && previousPage == layout.meters && deskMix.isNotEmpty()
+                && chooserGroup < 0 && cc == 7 && value > 0)
+            {
+                service.holdTalkback (deskMix,"surface",true);
+                return;
+            }
+            if (value == 127 && reducer.shiftHeld() && cc >= 42 && cc <= 45)
+            {
+                service.holdTalkback ({},"surface",false);
+                chooserGroup = cc - 42;
+                chooserBank = 0;
+                return;
+            }
+            if (chooserGroup >= 0 && (cc == 34 || (value == 127 && (cc == 29 || cc == 31 || (cc >= 71 && cc <= 75)))))
+            {
+                const auto rows = destinations (layout);
+                int maxBank = 0;
+                if(chooserGroup==0)
+                    for(const auto& bank:performance.shortcutBanks) maxBank=juce::jmax(maxBank,bank.index);
+                for (const auto& d : rows)
+                    if (d.group == chooserGroup) maxBank = juce::jmax (maxBank, d.shortcut / 5);
+                if (cc == 29 || cc == 31 || cc == 34)
+                {
+                    const int delta = cc == 34 ? (value < 64 ? value : value - 128) : (cc == 31 ? 1 : -1);
+                    chooserBank = juce::jlimit (0, maxBank, chooserBank + delta);
+                }
+                else
+                    for (const auto& d : rows)
+                        if (d.group == chooserGroup && d.shortcut == chooserBank * 5 + cc - 71)
+                        { openDestination (d, layout); break; }
+                return;
+            }
+            if (chooserGroup >= 0 && (cc == 35 || cc == 36 || cc == 37 || cc == 65)) chooserGroup = -1;
+            if (chooserGroup >= 0 && cc != 58) return;
+            if (previousPage==layout.chain && !reducer.shiftHeld() && cc==34)
+            {
+                const auto modules=service.chainBlocks(chainEditor.partId);
+                if(!modules.isEmpty())
+                {
+                    const int index=juce::jlimit(0,modules.size()-1,modules.indexOf(chainEditor.slotId)+(value<64?value:value-128));
+                    if(modules[index]!=chainEditor.slotId) chainEditor.open(chainEditor.partId,modules[index]);
+                }
+                return;
+            }
+            if (previousPage==layout.chain && !reducer.shiftHeld() && value==127 && (cc==29 || cc==31 || cc==30 || cc==32))
+            {
+                if (const auto* slot=chainModule())
+                {
+                    if(cc==29 || cc==31)
+                        chainEditor.page=juce::jlimit(0,chainEditor.pages(*slot).size()-1,chainEditor.page+(cc==31?1:-1));
+                    else
+                        chainEditor.step=juce::jlimit(0,31,chainEditor.step+(cc==32?8:-8));
+                }
+                else if (performance.findEffect(chainEditor.slotId) && (cc==29 || cc==31))
+                    chainEditor.page=cc==29?0:1;
+                return;
+            }
+            if (previousPage == layout.meters && deskMix.isNotEmpty() && cc == 34)
+            {
+                juce::StringArray mixes;
+                for (const auto& ret : performance.returns) if (ret.outputPair>0) mixes.add (ret.returnId);
+                if (!mixes.isEmpty())
+                    chooseMonitorMix (mixes[juce::jlimit (0,mixes.size()-1,mixes.indexOf(deskMix)+(value<64?value:value-128))]);
+                return;
+            }
+            if (previousPage == layout.meters && !reducer.shiftHeld() && value == 127)
+            {
+                if (cc == 29 || cc == 31) { stepDeskBank (cc == 29 ? -1 : 1); return; }
+
+            }
+            if (onMainDesk() && !reducer.shiftHeld() && ((cc == 33 && value == 127) || cc == 34))
+            {
+                const auto banks = host::deskBanks (performance, {});
+                const auto& strips = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, visibleDeskBank())].strips;
+                if (strips.empty()) return;
+                const int last = (int) strips.size()-1;
+                const int delta = cc == 34 ? (value < 64 ? value : value-128) : 0;
+                metersTouched = juce::jlimit (0, last, juce::jlimit (0, last, metersTouched) + delta);
+                if (cc == 34) return;
+                const auto& row = strips[(size_t) metersTouched];
+                if (const auto* part = performance.findPart (row.id))
+                {
+                    auto* message = new juce::DynamicObject();
+                    message->setProperty ("cmd", "focusPart");
+                    message->setProperty ("partId", row.id);
+                    service.handleCommand (juce::var (message));
+                    if (part->liveInput) { deskChannel = row.id; channelEncoder = 0; }
+                }
+                else if (const auto* ret = performance.findReturn (row.id); ret && ret->outputPair > 0)
+                    chooseMonitorMix (row.id);
+                return;
+            }
+            if (! reducer.shiftHeld() && value == 127 && (cc == 39 || cc == 40))
+            {
+                const auto rows = destinations (layout);
+                const auto current = std::find_if (rows.begin(), rows.end(), [&] (const auto& d) {
+                    return d.page == previousPage && (d.page != layout.rack || (d.id == "presets") == browsingPartPresets);
+                });
+                int index = (int) std::distance (rows.begin(), current);
+                for (int n = 0; n < (int) rows.size(); ++n)
+                {
+                    index = (index + (cc == 40 ? 1 : -1) + (int) rows.size()) % (int) rows.size();
+                    if (rows[index].sequential) { openDestination (rows[index], layout); break; }
+                }
+                return;
+            }
+            // Shift + Setup toggles contextual help. Main always opens the rack.
+            if (cc == 65 && value == 127 && reducer.shiftHeld())
+            {
+                if (previousPage == layout.help) reducer.setPage (juce::jlimit (0, layout.count - 1, helpReturnPage));
+                else { helpReturnPage = previousPage; reducer.setPage (layout.help); }
+                return;
+            }
+            if (previousPage == layout.help && cc != 58 && cc != 35) return;
+            if (previousPage == layout.eq && performance.masterEq.graphic)
+            {
+                if (cc == 33 && value == 127)
+                {
+                    if (graphicPresetCursor < 0) graphicPresetCursor = juce::jmax(0,performance.masterEq.preset);
+                    else { if(graphicPresetCursor<5) sendEqField("loadGraphicPreset",graphicPresetCursor);
+                           else sendEqField("bandCount",4<<(graphicPresetCursor-5)); graphicPresetCursor=-1; graphicPickup={}; }
+                    return;
+                }
+                if (graphicPresetCursor >= 0 && (cc == 34 || ((cc == 32 || cc == 30 || cc == 29) && value == 127)))
+                {
+                    if (cc == 29) graphicPresetCursor = -1;
+                    else graphicPresetCursor = juce::jlimit(0,8,graphicPresetCursor +
+                        (cc==34 ? (value<64 ? value : value-128) : (cc==30 ? 1 : -1)));
+                    return;
+                }
+                if (cc >= 29 && cc <= 32 && value==127)
+                {
+                    graphicBand=juce::jlimit(0,juce::jmin(8,performance.masterEq.bandCount)-1,graphicBand+((cc==30 || cc==31)?1:-1));
+                    return;
+                }
+            }
+            if (previousPage == layout.eq && value == 127 && cc >= 29 && cc <= 32)
+            {
+                eqBand = juce::jlimit (0, 3, eqBand + ((cc == 30 || cc == 31) ? 1 : -1));
+                return;
+            }
+            if (previousPage < layout.control && value == 127 && cc >= 29 && cc <= 32)
+            {
+                const auto slot = reducer.activeSlot();
+                const auto column = slot % 4;
+                const auto row = slot / 4;
+                const auto next = cc == 30 ? 4 + column : cc == 32 ? column
+                                : cc == 31 ? row * 4 + juce::jmin (3, column + 1)
+                                           : row * 4 + juce::jmax (0, column - 1);
+                reducer.selectSlot (next);
+                return;
+            }
+            if (cc == 37 && value == 127 && reducer.shiftHeld())
+            {
+                auto* command = new juce::DynamicObject();
+                command->setProperty ("cmd", "addControlPage");
+                command->setProperty ("name", "ADSR");
+                command->setProperty ("envelopeLayout", true);
+                service.handleCommand (juce::var (command));
+                return;
+            }
             if (cc == 36 && value == 127)
             {
                 if (inRack && browsingPartPresets && presetPartId == performance.focusedPartId)
@@ -660,6 +1558,8 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 return;
             }
         }
+        if(reducer.page()==layout.kit && physical && size==3 && (data[0]&0xf0)==0xa0 && data[1]>=1 && data[1]<=8)
+        {service.buildPressure(data[1],data[2]);return;}
         if (! action) action = reducer.process (data, size);
         if (! action)
             return;
@@ -682,28 +1582,9 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             ++movementSequence;
         }
 
-        if (previousPage != reducer.page() || previousSlot != reducer.activeSlot()
-            || previousBank != reducer.padBank() || encoderMoved)
+        if (previousPage == reducer.page() && (previousSlot != reducer.activeSlot()
+            || previousBank != reducer.padBank() || encoderMoved))
             emitStatus();
-
-        if (previousPage != reducer.page())
-        {
-            if (reducer.page() != layout.rack) browsingPartPresets = false;
-            if (reducer.page() == layout.rack)
-                rackCursorPart = performance.focusedPartId;
-            if (reducer.page() < controlPages)
-                lastControlPage = performance.pages.getReference (reducer.page()).pageId;
-            service.noteSurfacePage (reducer.page() < controlPages
-                ? performance.pages.getReference (reducer.page()).pageId : juce::String());
-            switchDownAt.fill (-1.0);   // a hold does not carry over to another page's pads
-            discoverStale = true;       // DISCOVER opens on what the library holds now
-            changesStale = true;
-            if (changesListen < 1.0f)   // and CHANGES stops listening when it is left
-            {
-                service.surfaceChangesListen (changesBack, 1.0f);
-                changesListen = 1.0f;
-            }
-        }
 
         if (action->switchChanged && action->switchSlot >= 0 && action->switchSlot < 8)
         {
@@ -712,6 +1593,30 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             switchFired[slot] = false;
         }
 
+        if(action->padChanged && juce::isPositiveAndBelow(action->pad-1,8))
+        {
+            const int index=action->pad-1;
+            if(action->velocity==0 && chainPadHolds[(size_t)index].part.isNotEmpty())
+            {
+                releaseChainPad(index);
+                return;
+            }
+            if(reducer.page()==layout.chain && action->velocity>0)
+                if(const auto* slot=chainModule(); slot && slot->type=="chord")
+                {
+                    releaseChainPad(index);
+                    const int pad=8*chainEditor.chords.bank+index;
+                    chainPadHolds[(size_t)index]={chainEditor.partId,slot->slotId,pad};
+                    auto* message=new juce::DynamicObject();
+                    message->setProperty("cmd","chordPad");
+                    message->setProperty("partId",chainEditor.partId);
+                    message->setProperty("slotId",slot->slotId);
+                    message->setProperty("pad",pad);
+                    message->setProperty("velocity",action->velocity);
+                    service.handleCommand(juce::var(message));
+                    return;
+                }
+        }
         // Physical LIVE pads play the last rack control page, including its layers and chord bank.
         // Remember the press target so leaving that page while a pad is held releases the same slot.
         if (physical && action->padChanged && juce::isPositiveAndBelow (action->pad - 1, 8))
@@ -722,7 +1627,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 service.pressSurfacePad (std::exchange (held, juce::String()), action->pad, false, 0, reducer.padBank());
                 return;
             }
-            if (reducer.page() < controlPages || reducer.page() == layout.live)
+            if (reducer.page() < controlPages || reducer.page() == layout.live || onMainDesk())
             {
                 const auto pageId = reducer.page() < controlPages
                     ? performance.pages.getReference (reducer.page()).pageId : rackPadPage();
@@ -732,6 +1637,14 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
         }
 
+        if(action->padChanged && action->velocity==0 && action->pad==5 && heldBuildFill.isNotEmpty())
+        {
+            juce::var update(new juce::DynamicObject());auto& edit=*update.getDynamicObject();
+            edit.setProperty("cmd","setPerformanceFill");edit.setProperty("clipId",heldBuildFill);edit.setProperty("active",false);
+            service.handleCommand(update);heldBuildFill.clear();
+        }
+        if(action->padChanged && action->velocity==0)service.releaseSampleAudition(action->pad-1);
+        if (action->padChanged && action->velocity == 0) service.releaseBuildPad("ctrl-kit-"+juce::String(action->pad));
         if (reducer.page() == performancePage)
         {
             // The demo's mapping, verbatim: pads launch clips (bank A) or scenes (bank B);
@@ -782,6 +1695,218 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 payload->setProperty ("pad", action->pad - 1);
                 service.handleCommand (juce::var (payload));
             }
+        }
+        else if(reducer.page()>=layout.groove && reducer.page()<=layout.energy)
+        {
+            const auto kind=juce::StringArray{"groove","beatbox","steps","duck","samples","keys","energy"}[reducer.page()-layout.groove];
+            if(encoderMoved)service.buildToolPage(kind,action->encoderSlot,action->encoderDelta);
+            else if(action->padChanged && action->velocity>0)service.buildToolPage(kind,-1,0,action->pad-1);
+        }
+        else if(reducer.page()==layout.line)
+        {
+            const auto* pattern=performance.findPattern(service.buildPatternId);
+            if(!pattern)return;
+            auto lane=std::find_if(pattern->lanes.begin(),pattern->lanes.end(),[](const auto& l){return l.type==perf::LaneType::note;});
+            if(lane==pattern->lanes.end())return;
+            lineStep=juce::jlimit(0,lane->stepCount-1,lineStep);
+            int index=lineStep;
+            juce::var command(new juce::DynamicObject());auto& fields=*command.getDynamicObject();
+            if(encoderMoved)
+            {
+                const auto& step=lane->steps[lineStep];
+                const auto d=action->encoderDelta;
+                switch(action->encoderSlot)
+                {
+                    case 0:lineStep=juce::jlimit(0,lane->stepCount-1,lineStep+d);return;
+                    case 1:fields.setProperty("note",juce::jlimit(0,127,step.note+d));break;
+                    case 2:fields.setProperty("accent",d>0);break;
+                    case 3:fields.setProperty("slide",d>0);break;
+                    case 4:fields.setProperty("gate",juce::jlimit(.05,4.,step.gate+d*.05));break;
+                    case 5:fields.setProperty("note",juce::jlimit(0,127,step.note+12*d));break;
+                    case 6:fields.setProperty("probability",juce::jlimit(0,100,step.probability+d));break;
+                    case 7:reducer.setPage(layout.pattern);return;
+                    default:return;
+                }
+            }
+            else if(action->padChanged && action->velocity>0 && juce::isPositiveAndBelow(action->pad-1,8))
+            {
+                index=(lineStep/8)*8+action->pad-1;if(index>=lane->stepCount)return;
+                const auto& step=lane->steps[index];lineStep=index;
+                if(reducer.padBank()==0)fields.setProperty("active",!step.active);
+                else if(reducer.padBank()==1)fields.setProperty("accent",!step.accent);
+                else if(reducer.padBank()==2)fields.setProperty("slide",!step.slide);
+                else return;
+            }
+            else return;
+            fields.setProperty("cmd","setStep");fields.setProperty("patternId",pattern->patternId);fields.setProperty("laneId",lane->laneId);fields.setProperty("index",index);
+            service.handleCommand(command);
+        }
+        else if (reducer.page() >= layout.drums && reducer.page() <= layout.pattern)
+        {
+            if (encoderMoved && action->encoderSlot == 7)
+            {
+                reducer.setPage (juce::jlimit (layout.drums,layout.pattern,reducer.page() + (action->encoderDelta > 0 ? 1 : -1)));
+                return;
+            }
+            const auto* pattern = performance.findPattern (service.buildPatternId);
+            if (!pattern) return;
+            juce::Array<const perf::Lane*> drums;
+            for (const auto& lane : pattern->lanes)
+                if (lane.type == perf::LaneType::drum) drums.add (&lane);
+            juce::var command (new juce::DynamicObject());
+            auto& fields = *command.getDynamicObject();
+            fields.setProperty ("patternId",pattern->patternId);
+            if (reducer.page() == layout.pattern && encoderMoved && action->encoderSlot == 0)
+            {
+                for (int i=0;i<performance.patterns.size();++i)
+                    if (performance.patterns.getReference(i).patternId == pattern->patternId)
+                    {
+                        service.buildPatternId = performance.patterns.getReference(juce::jlimit(0,performance.patterns.size()-1,i + action->encoderDelta)).patternId;
+                        drumBank = drumIndex = 0;
+                        break;
+                    }
+                return;
+            }
+            if(reducer.page()==layout.drums && encoderMoved && action->encoderSlot>=2 && action->encoderSlot<=6 && !drums.isEmpty())
+            {
+                const auto* lane=drums[juce::jmin(drumIndex,drums.size()-1)];
+                drumStep=juce::jlimit(0,lane->stepCount-1,drumStep);
+                const auto& step=lane->steps.getReference(drumStep);const int d=action->encoderDelta;
+                fields.setProperty("cmd","setStep");fields.setProperty("index",drumStep);fields.setProperty("laneId",lane->laneId);
+                if(action->encoderSlot==2)fields.setProperty("velocity",step.velocity+d);
+                if(action->encoderSlot==3)fields.setProperty("probability",step.probability+d);
+                if(action->encoderSlot==4)fields.setProperty("ratchets",step.ratchets+d);
+                if(action->encoderSlot==5)fields.setProperty("microtiming",step.microtiming+d*.01);
+                if(action->encoderSlot==6)fields.setProperty("every",step.conditionEvery+d);
+            }
+            else if(reducer.page()==layout.pattern && encoderMoved && action->encoderSlot==3)
+            {fields.setProperty("cmd","setPatternOptions");fields.setProperty("swing",pattern->swing+action->encoderDelta*.01);}
+            else if(reducer.page()==layout.pattern && action->padChanged && action->velocity>0 && action->pad>=1 && action->pad<=7)
+            {
+                const perf::Clip* clip=nullptr;
+                for(const auto& row:performance.clips)if(row.patternId==pattern->patternId){clip=&row;break;}
+                if(action->pad<=4)
+                {
+                    const auto label=juce::String::charToString((juce::juce_wchar)('A'+action->pad-1));
+                    for(const auto& row:performance.patterns)if(row.variationGroupId.isNotEmpty() && row.variationGroupId==pattern->variationGroupId && row.variationLabel==label)
+                    {service.buildPatternId=row.patternId;break;}
+                    return;
+                }
+                if(action->pad==6 && !drums.isEmpty())
+                {
+                    auto* l=drums[juce::jmin(drumIndex,drums.size()-1)];
+                    fields.setProperty("cmd","euclidFill");fields.setProperty("laneId",l->laneId);
+                    fields.setProperty("pulses",juce::jmax(1,l->euclidPulses));fields.setProperty("rotation",l->euclidRotation);
+                }
+                else if(clip)
+                {
+                    fields.setProperty("clipId",clip->clipId);
+                    if(action->pad==5){fields.setProperty("cmd","setPerformanceFill");fields.setProperty("active",true);heldBuildFill=clip->clipId;}
+                    else fields.setProperty("cmd","launchClip");
+                }
+            }
+            else if(reducer.page()==layout.kit && encoderMoved && action->encoderSlot>=3 && action->encoderSlot<=6)
+            {
+                fields.setProperty("cmd","setPatternOptions");
+                const int d=action->encoderDelta;
+                if(action->encoderSlot==3){const juce::StringArray modes{"play","repeat","strength","pitch","mute","erase","liveMute"};fields.setProperty("kitMode",modes[juce::jlimit(0,modes.size()-1,modes.indexOf(pattern->kitMode)+d)]);}
+                if(action->encoderSlot==4){const juce::Array<int> rates{2,3,4,6,8,12};fields.setProperty("kitRate",rates[juce::jlimit(0,5,rates.indexOf(pattern->kitRate)+d)]);}
+                if(action->encoderSlot==5)fields.setProperty("kitFull",d>0);
+                if(action->encoderSlot==6)fields.setProperty("kitDrum",juce::jlimit(0,juce::jmax(0,drums.size()-1),pattern->kitDrum+d));
+            }
+            else if (encoderMoved && action->encoderSlot == 2)
+            {
+                fields.setProperty ("cmd","setPatternEnergy");
+                fields.setProperty ("energy",pattern->energy + action->encoderDelta);
+            }
+            else if(reducer.page()==layout.pattern && action->padChanged && action->pad==8 && action->velocity>0)
+                fields.setProperty("cmd","doubleBuildPattern");
+            else if (drums.isEmpty()) return;
+            else if (encoderMoved && action->encoderSlot == 0)
+            {
+                drumIndex = juce::jlimit(0,drums.size()-1,drumIndex + action->encoderDelta);
+                drumBank = 0; return;
+            }
+            else if (encoderMoved && action->encoderSlot == 1)
+            {
+                auto* lane = drums[juce::jmin(drumIndex,drums.size()-1)];
+                const int size = reducer.page()==layout.kit ? drums.size() : lane->stepCount;
+                drumBank = juce::jlimit(0,(size-1)/8,drumBank + action->encoderDelta); return;
+            }
+            else if (action->padChanged && action->velocity>0 && juce::isPositiveAndBelow(action->pad-1,8))
+            {
+                const int index = drumBank*8 + action->pad-1;
+                if (reducer.page() == layout.kit)
+                {
+                    fields.setProperty ("cmd","kitPad"); fields.setProperty ("key","ctrl-kit-"+juce::String(action->pad)); fields.setProperty ("pad",index); fields.setProperty ("velocity",action->velocity);
+                }
+                else if (reducer.page() == layout.drums)
+                {
+                    auto* lane = drums[juce::jmin(drumIndex,drums.size()-1)];
+                    if (index >= lane->stepCount) return;
+                    drumStep=index;
+                    fields.setProperty ("cmd","toggleStep"); fields.setProperty ("laneId",lane->laneId); fields.setProperty ("index",index);
+                }
+                else return;
+            }
+            else return;
+            service.handleCommand (command);
+        }
+        else if (reducer.page()==layout.chain)
+        {
+            if (encoderMoved) editChain(action->encoderSlot,action->encoderDelta);
+            else if(action->padChanged && action->velocity>0 && juce::isPositiveAndBelow(action->pad-1,8))
+                editChain(0,0,action->pad-1);
+        }
+        else if (reducer.page() == layout.lineCheck)
+        {
+            auto* request=new juce::DynamicObject();
+            juce::var payload(request);
+            request->setProperty("cmd","lineCheckAction");
+            if (action->encoderMoved && action->encoderSlot==0)
+            {
+                request->setProperty("action","select");
+                request->setProperty("index",service.getLineCheck().index+action->encoderDelta);
+            }
+            else if (action->padChanged && action->velocity>0)
+            {
+                static const char* actions[]{"ok","ident","skip","retry","close"};
+                if (action->pad<1 || action->pad>5) return;
+                request->setProperty("action",actions[action->pad-1]);
+                if (action->pad==5) reducer.setPage(juce::jlimit(0,layout.count-1,lineCheckReturnPage));
+            }
+            else return;
+            service.handleCommand(payload);
+        }
+        else if (reducer.page() == layout.practice)
+        {
+            const auto& practice = service.getPracticeSession();
+            const auto opts = practice.preferences();
+            auto request = std::make_unique<juce::DynamicObject>();
+            request->setProperty ("cmd", "setPracticeOptions");
+            if (action->encoderMoved && juce::isPositiveAndBelow (action->encoderSlot, 5))
+            {
+                constexpr const char* keys[] {"tempo","first","last","countIn","rigLevel"};
+                const auto key = keys[action->encoderSlot];
+                request->setProperty (key, (int) opts[key] + action->encoderDelta);
+            }
+            else if (action->padChanged && action->velocity > 0)
+            {
+                switch (action->pad)
+                {
+                    case 1: request->setProperty ("cmd", practice.isPlaying() ? "practiceStop" : "practicePlay"); break;
+                    case 2: request->setProperty ("cmd", "practicePlay"); request->setProperty ("bar", (bool) opts["loop"] ? (int) opts["first"] : 0); break;
+                    case 3: request->setProperty ("wait", !(bool) opts["wait"]); break;
+                    case 4: request->setProperty ("loop", !(bool) opts["loop"]); break;
+                    case 5: request->setProperty ("hands", "left"); break;
+                    case 6: request->setProperty ("hands", "right"); break;
+                    case 7: request->setProperty ("hands", "both"); break;
+                    case 8: reducer.setPage (juce::jlimit (0,layout.count-1,practiceReturnPage)); return;
+                    default: return;
+                }
+            }
+            else return;
+            service.handleCommand (juce::var (request.release()));
         }
         else if (reducer.page() == layout.soundcheck)
         {
@@ -928,6 +2053,38 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 }
             }
         }
+        else if (reducer.page() == layout.eq)
+        {
+            if (action->encoderMoved)
+            {
+                const int slot = action->encoderSlot, delta = action->encoderDelta;
+                auto settings = service.getRackHost().getPerformance().masterEq;
+                if (settings.graphic)
+                {
+                    if (graphicPresetCursor<0 && juce::isPositiveAndBelow(slot,juce::jmin(8,settings.bandCount)))
+                    {
+                        graphicBand=slot;
+                        const int index=settings.bank*8+slot;
+                        setGraphicGain(index,settings.graphicGain[index]+delta*0.5f);
+                    }
+                }
+                else if (slot == 0) eqBand = juce::jlimit (0, 3, eqBand + delta);
+                else
+                {
+                    if (slot == 1) settings.frequency[eqBand] = juce::jlimit (20.0f, 20000.0f, settings.frequency[eqBand] * std::pow (2.0f, delta / 24.0f));
+                    if (slot == 2) settings.gain[eqBand] = juce::jlimit (-18.0f, 18.0f, settings.gain[eqBand] + delta * 0.5f);
+                    if (slot == 3) settings.q[eqBand] = juce::jlimit (0.2f, 10.0f, settings.q[eqBand] + delta * 0.05f);
+                    if (slot == 4) settings.output = juce::jlimit (-24.0f, 12.0f, settings.output + delta * 0.5f);
+                    if (slot == 5) settings.enabled = delta > 0;
+                    if (slot >= 1 && slot <= 5)
+                    {
+                        auto command = settings.toVar();
+                        command.getDynamicObject()->setProperty ("cmd", "setMasterEq");
+                        service.handleCommand (command);
+                    }
+                }
+            }
+        }
         else if (reducer.page() == layout.live)
         {
             // E1 picks the step, E2-E5 turn its velocity, octave, ratchets and chance, E6-E8 the
@@ -936,7 +2093,10 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             // a pad alone can only rest a step, which is not a shorter pattern (the owner at the
             // keyboard, 2026-10-08, wanting four steps round and round).
             if (action->encoderMoved && action->encoderSlot == 0)
+            {
                 liveCursor = juce::jlimit (0, kLiveSteps - 1, liveCursor + action->encoderDelta);
+                octaveDetents = 0;
+            }
             else if (action->encoderMoved && action->encoderSlot >= 1 && action->encoderSlot <= 7)
                 liveTurns[(std::size_t) action->encoderSlot] += action->encoderDelta;
             else if (action->padChanged && action->pad >= 1 && action->pad <= 8 && action->velocity > 0)
@@ -948,25 +2108,75 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
         else if (reducer.page() == layout.meters)
         {
-            // E1-E5 the faders of the five parts on the strips, E6 the master, E7 which parts are
-            // on the strips (when the rack has more than five).
-            if (action->encoderMoved && action->encoderSlot >= 0 && action->encoderSlot <= 5)
+            if (finderTarget.isNotEmpty()) return;
+            if (deskChannel.isNotEmpty() && handleDeskChannel (*action)) return;
+            if (action->encoderMoved && juce::isPositiveAndBelow (action->encoderSlot, 8))
             {
-                meterTurns[(std::size_t) action->encoderSlot] += action->encoderDelta;
+                meterTurns[(size_t) action->encoderSlot] += action->encoderDelta;
                 metersTouched = action->encoderSlot;
             }
-            else if (action->encoderMoved && action->encoderSlot == 6)
-                metersFirst = metersFirstPart (performance.parts.size(), metersFirst + action->encoderDelta);
+            else if (action->padChanged && action->velocity > 0 && juce::isPositiveAndBelow (action->pad - 1,8))
+            {
+                if (deskMix.isNotEmpty())
+                {
+                    if (action->pad == 8) chooseMonitorMix ({});
+                    else if (action->pad <= 6)
+                    {
+                        int index=0, current=0;
+                        for (const auto& ret : performance.returns)
+                            if (ret.outputPair>0) { if (ret.returnId==deskMix) current=index; ++index; }
+                        index=0;
+                        for (const auto& ret : performance.returns)
+                            if (ret.outputPair>0 && index++ == (current/6)*6+action->pad-1)
+                            { chooseMonitorMix (ret.returnId); break; }
+                    }
+                    return;
+                }
+
+            }
         }
         else if (reducer.page() == layout.layers)
         {
-            // E1 picks the part; E2-E6 turn its lowest key, highest key, transpose, lowest and
-            // highest velocity (summed, then sent once below).
             if (action->encoderMoved && action->encoderSlot == 0)
-                layersPart = juce::jlimit (0, juce::jmax (0, performance.parts.size() - 1),
-                                           layersPart + action->encoderDelta);
-            else if (action->encoderMoved && action->encoderSlot >= 1 && action->encoderSlot <= 5)
+            {
+                layersLearnPad = 0;
+                layersPart = juce::jlimit (0, juce::jmax (0, performance.parts.size() - 1), layersPart + action->encoderDelta);
+            }
+            else if (action->encoderMoved && action->encoderSlot >= 1 && action->encoderSlot < 8)
                 zoneTurns[(std::size_t) action->encoderSlot] += action->encoderDelta;
+            else if (action->padChanged && layersPart >= 0 && layersPart < performance.parts.size())
+            {
+                const auto& part = performance.parts.getReference (layersPart);
+                if (action->pad >= 1 && action->pad <= 4)
+                {
+                    if (action->velocity > 0)
+                    {
+                        layersLearnPad = action->pad;
+                        layersLearnSerial = service.getRackHost().lastLayerNote().serial;
+                        layersLearnPart = part.partId;
+                    }
+                    else if (action->pad == layersLearnPad)
+                    {
+                        captureLayerBoundary();
+                        layersLearnPad = 0;
+                    }
+                }
+                else if (action->pad == 5 && action->velocity > 0)
+                {
+                    auto* command = new juce::DynamicObject();
+                    command->setProperty ("cmd", "setPartMixer");
+                    command->setProperty ("partId", part.partId);
+                    command->setProperty ("mute", !part.mute);
+                    service.handleCommand (juce::var (command));
+                }
+                else if (action->pad == 8 && action->velocity > 0)
+                {
+                    int target = 0;
+                    for (int i = 0; i < controlPages; ++i)
+                        if (performance.pages.getReference (i).pageId == lastControlPage) target = i;
+                    reducer.setPage (target);
+                }
+            }
         }
         else if (controlPages > 0 && reducer.page() < controlPages && action->encoderMoved)
         {
@@ -991,11 +2201,42 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         handle (message.data(), message.size(), false);
 
     if (fromHardware)
+    {
+        for (const auto& message : startupControls)
+            handle (message.data(), message.size(), true);
+        startupControls.clear();
         for (auto message = endpoints->dequeueInput(); message; message = endpoints->dequeueInput())
             handle (message->data(), message->size(), true);
+    }
 
     if (reducer.page() == layout.layers && layersPart >= 0 && layersPart < performance.parts.size()
-        && std::any_of (zoneTurns.begin(), zoneTurns.end(), [] (int turn) { return turn != 0; }))
+        && (zoneTurns[6] || zoneTurns[7]))
+    {
+        const auto id = performance.parts.getReference (layersPart).partId;
+        int membership = 0;
+        float fade = 0;
+        for (int i = 0; i < performance.layerGroups.size(); ++i)
+            for (const auto& member : performance.layerGroups.getReference (i).members)
+                if (member.partId == id) { membership = i + 1; fade = member.crossfade; }
+        const int next = juce::jlimit (0, performance.layerGroups.size(), membership + zoneTurns[7]);
+        auto* command = new juce::DynamicObject();
+        const juce::var message (command);
+        command->setProperty ("partId", id);
+        command->setProperty ("layerGroupId", next ? performance.layerGroups.getReference (next-1).layerGroupId : juce::String());
+        if (next != membership)
+        {
+            command->setProperty ("cmd", "movePartLayerGroup");
+            service.handleCommand (message);
+        }
+        else if (membership && zoneTurns[6])
+        {
+            command->setProperty ("cmd", "setLayerMember");
+            command->setProperty ("crossfade", juce::jlimit (0.0f, .5f, fade + zoneTurns[6] / 127.0f));
+            service.handleCommand (message);
+        }
+    }
+    if (reducer.page() == layout.layers && layersPart >= 0 && layersPart < performance.parts.size()
+        && std::any_of (zoneTurns.begin()+1, zoneTurns.begin()+6, [] (int turn) { return turn != 0; }))
     {
         // Through the command surface, as the app's zone editor sends it: the stage lock refuses
         // it there, and the rack is saved there.
@@ -1021,30 +2262,20 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         && (livePad >= 0 || liveEnd > 0 || std::any_of (liveTurns.begin(), liveTurns.end(), [] (int turn) { return turn != 0; })))
         applyLiveTurns (liveTurns, livePad, liveEnd);
 
-    if (reducer.page() == layout.meters)
+    if (reducer.page() == layout.meters && std::any_of (meterTurns.begin(), meterTurns.end(), [] (int d){ return d != 0; }))
     {
-        // Through the command surface, as the app's mixer sends them: the stage lock refuses
-        // them there, gestures are recorded there and the rack is saved there.
-        const auto& parts = performance.parts;
-        const auto first = metersFirstPart (parts.size(), metersFirst);
-        for (int strip = 0; strip < kMetersStrips; ++strip)
+        const auto banks = host::deskBanks (performance,deskMix);
+        const auto& bank = banks[(size_t) juce::jlimit (0, (int) banks.size()-1, visibleDeskBank())];
+        for (size_t slot = 0; slot < bank.strips.size(); ++slot)
         {
-            const auto turn = meterTurns[(std::size_t) strip];
-            if (turn == 0 || first + strip >= parts.size())
-                continue;
-            const auto& part = parts.getReference (first + strip);
-            auto* payload = new juce::DynamicObject();
-            payload->setProperty ("cmd", "setPartMixer");
-            payload->setProperty ("partId", part.partId);
-            payload->setProperty ("volume", metersNudgeVolume (part.volume, turn));
-            service.handleCommand (juce::var (payload));
-        }
-        if (meterTurns[5] != 0)
-        {
-            auto* payload = new juce::DynamicObject();
-            payload->setProperty ("cmd", "setMasterLevel");
-            payload->setProperty ("level", metersNudgeVolume (performance.masterLevel, meterTurns[5]));
-            service.handleCommand (juce::var (payload));
+            const auto& row = bank.strips[slot];
+            if (!meterTurns[slot] || row.kind != host::DeskStrip::Kind::part) continue;
+            auto* command = new juce::DynamicObject();
+            command->setProperty ("cmd", deskMix.isEmpty() ? "setPartMixer" : "setMonitorPan");
+            if (deskMix.isNotEmpty()) command->setProperty ("returnId", deskMix);
+            command->setProperty ("partId", row.id);
+            command->setProperty ("pan", juce::jlimit (-1.0f, 1.0f, row.pan + 0.02f * meterTurns[slot]));
+            service.handleCommand (juce::var (command));
         }
     }
 
@@ -1130,7 +2361,17 @@ void Ctrl49SurfaceBroker::applyLiveTurns (const std::array<int, 8>& turns, int p
         {
             auto& step = steps[(std::size_t) liveCursor];
             step.velocity = juce::jlimit (0, 127, step.velocity + 4 * turns[1]);
-            step.octave = juce::jlimit (-2, 2, step.octave + turns[2]);
+            if (octavePart != part.partId || octaveStep != liveCursor)
+            {
+                octaveDetents = 0;
+                octavePart = part.partId;
+                octaveStep = liveCursor;
+            }
+            if (turns[2] * octaveDetents < 0) octaveDetents = 0;
+            octaveDetents += turns[2];
+            const auto octaves = octaveDetents / 4;
+            octaveDetents %= 4;
+            step.octave = juce::jlimit (-10, 10, step.octave + octaves);
             step.ratchet = juce::jlimit (1, 4, step.ratchet + turns[3]);
             step.chance = juce::jlimit (0, 100, step.chance + 5 * turns[4]);
         }
@@ -1168,7 +2409,16 @@ void Ctrl49SurfaceBroker::forgetPadState()
     switchDownAt.fill (-1.0);
     switchFired.fill (false);
     paintedPads.fill (-1);
+    redLights.fill(-1);
+    greenLights.fill(-1);
+    yellowLights.fill(-1);
     blueLights.fill (-1);
+}
+
+bool Ctrl49SurfaceBroker::onMainDesk() const
+{
+    return reducer.page() == pages().meters && chooserGroup < 0 && deskMix.isEmpty()
+        && deskChannel.isEmpty() && finderTarget.isEmpty();
 }
 
 void Ctrl49SurfaceBroker::paintPads()
@@ -1192,21 +2442,98 @@ void Ctrl49SurfaceBroker::paintPads()
     if (page == layout.live && livePart() >= 0)
         liveSteps = liveLaneOf (performance.parts.getReference (livePart()).arp);
     const auto padPage = onControlPage ? performance.pages.getReference (page).pageId : rackPadPage();
-    const bool paintBlue = page == layout.live && service.mackieSectionEnabled() && endpoints->setBlueButtonLight;
+    const bool mainDesk = onMainDesk();
+    const bool paintBlue = (mainDesk || page == layout.live) && service.mackieSectionEnabled() && endpoints->setBlueButtonLight;
     if (! paintBlue) blueLights.fill (-1);
+    const bool paintYellow = mainDesk && service.mackieSectionEnabled() && endpoints->setYellowButtonLight;
+    if (!paintYellow) yellowLights.fill(-1);
+    const bool paintRed = mainDesk && service.mackieSectionEnabled() && endpoints->setRedButtonLight;
+    if (!paintRed) redLights.fill(-1);
+    const bool paintGreen = mainDesk && service.mackieSectionEnabled() && endpoints->setGreenButtonLight;
+    if (!paintGreen) greenLights.fill(-1);
+    std::vector<host::DeskStrip> deskRows;
+    if (page == layout.meters)
+    {
+        const auto banks = host::deskBanks (performance,deskMix);
+        deskRows = banks[(size_t) juce::jlimit (0,(int) banks.size()-1,visibleDeskBank())].strips;
+    }
+    juce::StringArray mixIds;
+    if (page == layout.meters && deskMix.isNotEmpty())
+        for (const auto& ret : performance.returns) if (ret.outputPair>0) mixIds.add(ret.returnId);
+    const auto deskLight = [&] (size_t slot)
+    {
+        if (finderTarget.isNotEmpty())
+        {
+            if (slot==7) return 0x404040;
+            if (slot==0 && service.feedbackCandidateHz()>0) return 0x38ea70;
+            if (slot==1 && service.getRackHost().feedbackNotch(finderTarget)>0) return 0xd08020;
+            return 0;
+        }
+        if (!mixIds.isEmpty())
+        {
+            const int selection=mixIds.indexOf(deskMix);
+            if (slot==7) return 0x404040;
+            if (slot==6) return service.getRackHost().talkbackMix()==deskMix ? 0xff3820 : 0x270807;
+            if (slot>=6 || (selection/6)*6+(int)slot>=mixIds.size()) return 0;
+            return (int)slot==selection%6 ? 0x38ea70 : 0x07200e;
+        }
+        if (const auto* p = performance.findPart (deskChannel); p && page == layout.meters)
+        {
+            const auto& s = p->channelStrip;
+            const bool on[] {s.highPass,s.gate,s.equalizer,s.compressor,service.getRackHost().listenedStrips().contains(deskChannel)};
+            return slot < 5 ? (on[slot] ? 0x36c9ed : 0x092431) : slot == 7 ? 0x404040 : 0;
+        }
+        return 0;
+    };
     for (int pad = 1; pad <= 8; ++pad)
     {
         const auto liveStep = (liveCursor < 8 ? 0 : 8) + pad - 1;
         const bool stepOn = liveStep < (int) liveSteps.size() && liveSteps[(std::size_t) liveStep].velocity > 0;
-        const auto rgb = (onControlPage || page == layout.live) ? service.padLight (padPage, pad, reducer.padBank())
-                       : page == layout.layers || page == layout.meters || page == layout.soundcheck
+        int buildLight=0;
+        if(page==layout.drums || page==layout.kit)
+            if(const auto* pattern=performance.findPattern(service.buildPatternId))
+            {
+                juce::Array<const perf::Lane*> drums;
+                for(const auto& lane:pattern->lanes)if(lane.type==perf::LaneType::drum)drums.add(&lane);
+                const int index=drumBank*8+pad-1;
+                const bool spread=pattern->kitMode=="strength" || pattern->kitMode=="pitch";
+                if(page==layout.kit)
+                {
+                    if(const auto* lane=drums[spread?pattern->kitDrum:index])buildLight=(lane->muted || service.buildLaneMuted(pattern->patternId,lane->laneId))?0x660f10:0x26a5cb;
+                }
+                else if(const auto* lane=drums[drumIndex])
+                    if(const auto* step=lane->findStep(index))buildLight=step->active?0x35bceb:0x08151b;
+            }
+        const auto rgb = (page==layout.drums || page==layout.kit) ? buildLight : (onControlPage || page == layout.live || mainDesk) ? service.padLight (padPage, pad, reducer.padBank())
+                       : page == layout.meters ? deskLight ((size_t) pad-1)
+                       : page == layout.layers || page == layout.soundcheck
                          || page == layout.changes ? 0
                        : page == layout.cue ? (pad == 1 && cuePicked >= 0 ? 0xFFA500 : 0)
                        : page == layout.discover ? (pad <= discoverRows ? 0xFFA500 : 0)
                                                  : 0xFFA500;
         auto& blue = blueLights[(std::size_t) (pad - 1)];
-        if (paintBlue && blue != int (stepOn) && endpoints->setBlueButtonLight (pad - 1, stepOn))
-            blue = int (stepOn);
+        const auto slot = (size_t)(pad-1);
+        const bool blueOn = mainDesk ? slot < deskRows.size() && deskRows[slot].mute : stepOn;
+        if (paintBlue && blue != int(blueOn) && endpoints->setBlueButtonLight(pad-1,blueOn))
+            blue = int(blueOn);
+        if (paintRed)
+        {
+            const bool enabled = slot < deskRows.size() && deskRows[slot].kind==host::DeskStrip::Kind::part && deskRows[slot].enabled;
+            if (redLights[slot] != int(enabled) && endpoints->setRedButtonLight(pad-1,enabled))
+                redLights[slot] = int(enabled);
+        }
+        if (paintGreen)
+        {
+            const bool listened = slot < deskRows.size() && service.getRackHost().listenedStrips().contains(deskRows[slot].id);
+            if (greenLights[slot] != int(listened) && endpoints->setGreenButtonLight(pad-1,listened))
+                greenLights[slot] = int(listened);
+        }
+        if (paintYellow)
+        {
+            const bool solo = slot < deskRows.size() && deskRows[slot].solo;
+            if (yellowLights[slot] != int(solo) && endpoints->setYellowButtonLight(pad-1,solo))
+                yellowLights[slot] = int(solo);
+        }
         auto& painted = paintedPads[(std::size_t) (pad - 1)];
         if (painted == rgb)
             continue;
@@ -1245,12 +2572,18 @@ void Ctrl49SurfaceBroker::emitScreen (const Bytes& labels, const Bytes& state,
     obj->setProperty ("payload", toArray (stage));
     obj->setProperty ("pageIndex", reducer.page());
     obj->setProperty ("pageCount", layout.count);
-    obj->setProperty ("pageKind", reducer.page() == layout.rack          ? (browsingPartPresets ? "presets" : "rack")
+    obj->setProperty ("chooserGroup", chooserGroup);
+    obj->setProperty ("activeGroup", chooserGroup >= 0 ? chooserGroup : pageGroup (layout));
+    obj->setProperty ("pageKind", chooserGroup >= 0 ? "chooser" : reducer.page() == layout.eq ? "eq" : reducer.page() == layout.help ? "help" : reducer.page() == layout.rack          ? (browsingPartPresets ? "presets" : "rack")
                                 : reducer.page() == layout.browse        ? "browse"
                                 : reducer.page() == layout.performance   ? "performance"
                                 : reducer.page() == layout.layers        ? "layers"
                                 : reducer.page() == layout.meters        ? "meters"
                                 : reducer.page() == layout.live          ? "live"
+                                : reducer.page() == layout.chain         ? "chain"
+                                : reducer.page() == layout.lineCheck     ? "lineCheck"
+                                : reducer.page()==layout.groove ? "groove" : reducer.page()==layout.beatbox ? "beatbox" : reducer.page()==layout.steps ? "steps" : reducer.page()==layout.duck ? "duck" : reducer.page()==layout.samples ? "samples" : reducer.page()==layout.keys ? "keys" : reducer.page()==layout.energy ? "energy" : reducer.page() == layout.line ? "line" : reducer.page() == layout.drums ? "drums" : reducer.page() == layout.kit ? "kit" : reducer.page() == layout.pattern ? "pattern"
+                                : reducer.page() == layout.practice      ? "practice"
                                 : reducer.page() == layout.soundcheck    ? "soundcheck"
                                 : reducer.page() == layout.discover      ? "discover"
                                 : reducer.page() == layout.cue           ? "cue"
@@ -1275,8 +2608,73 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
 
     Bytes labels, state, stage;
     std::string stageCall;
+    if (reducer.page()!=layout.lineCheck)
+    {
+        if (lineCheckPageOpen && lineCheckStartedOnScreen && service.getLineCheck().active)
+        {
+            auto* cmd=new juce::DynamicObject();
+            cmd->setProperty("cmd","lineCheckAction");
+            cmd->setProperty("action","close");
+            service.handleCommand(juce::var(cmd));
+        }
+        lineCheckStartedOnScreen=false;
+        lineCheckPageOpen=false;
+        lineCheckReturnPage=reducer.page();
+    }
+    else if (!lineCheckPageOpen)
+    {
+        lineCheckPageOpen=true;
+        if (!service.getLineCheck().active)
+        {
+            lineCheckStartedOnScreen=true;
+            auto* command=new juce::DynamicObject();
+            command->setProperty("cmd","startLineCheck");
+            service.handleCommand(juce::var(command));
+        }
+    }
+    if (reducer.page() != layout.practice) practiceReturnPage = reducer.page();
 
-    if (reducer.page() == layout.rack && browsingPartPresets)
+    if (finderTarget.isNotEmpty() && (reducer.page()!=layout.meters || finderTarget!=service.feedbackFinderTarget()))
+        closeFinder();
+    if (deskMix.isNotEmpty())
+    {
+        const auto* mix = performance.findReturn (deskMix);
+        if (reducer.page() != layout.meters || !mix || mix->outputPair <= 0) chooseMonitorMix ({});
+    }
+    if (reducer.page() != layout.meters || !performance.findPart (deskChannel)) deskChannel.clear();
+    if (reducer.page() != layout.meters || chooserGroup >= 0 || !toHardware) deskTargets = {};
+    const auto pickupRack = reducer.page()==layout.eq && performance.masterEq.graphic && chooserGroup<0 && toHardware
+        ? performance.performanceId + "/" + juce::String(performance.masterEq.bandCount) + "/" + juce::String(performance.masterEq.bank) : juce::String();
+    if (pickupRack != graphicPickupRack)
+    {
+        graphicPickupRack=pickupRack;
+        graphicPickup={};
+        graphicPresetCursor=-1;
+    }
+    if (chooserGroup >= 0)
+    {
+        const auto rows = destinations (layout);
+        RackSlotViews views {};
+        const char* groups[] = { "A Controls", "B Rack", "C Play", "D Tools" };
+        for (int i = 0; i < 5; ++i)
+        {
+            views[i].assigned = views[i].resolved = true;
+            views[i].label = std::to_string (i) + "   -";
+            for (const auto& d : rows)
+                if (d.group == chooserGroup && d.shortcut == chooserBank * 5 + i)
+                    views[i].label = std::to_string (i) + "   " + d.name.toStdString();
+        }
+        views[6].assigned = views[6].resolved = true;
+        views[6].label = "Left / Right: bank";
+        auto title=std::string(groups[chooserGroup])+"   Bank "+std::to_string(chooserBank+1);
+        if(chooserGroup==0)
+            for(const auto& bank:performance.shortcutBanks)
+                if(bank.index==chooserBank)
+                    title="A"+std::to_string(bank.index+1)+"  "+performance.bankName(bank).toStdString();
+        stage = buildRackLabelPayload(title,views);
+        stageCall = "set_help";
+    }
+    else if (reducer.page() == layout.rack && browsingPartPresets)
     {
         const auto* part = performance.findPart (presetPartId);
         const int total = part ? presetBrowser.size() : 0;
@@ -1323,6 +2721,369 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         stage = buildRackListPayload (performance.name.toStdString(), cursor, parts.size(), first, rows);
         stageCall = "set_rack";
     }
+    else if (reducer.page()==layout.eq && performance.masterEq.graphic)
+    {
+        const auto& eq=performance.masterEq;
+        graphicBand=juce::jmin(graphicBand,eq.bandCount-1);
+        const auto direction=graphicPickup[graphicBand].direction((eq.graphicGain[8*eq.bank+graphicBand]+12)/24);
+        stage = { (uint8_t)graphicBand,(uint8_t)eq.enabled,(uint8_t)(direction+1),
+                  (uint8_t)(eq.preset+1),(uint8_t)(graphicPresetCursor+1) };
+        const auto level=[&](int i){return (uint8_t)juce::roundToInt(2*(eq.graphicGain[i]+12));};
+        for(int i=0;i<8;++i) stage.push_back(level(8*eq.bank+i));
+        stage.push_back((uint8_t)eq.bandCount);
+        stage.push_back((uint8_t)eq.bank);
+        for(int i=0;i<eq.bandCount;++i) stage.push_back(level(i));
+        stageCall = "set_graphic_eq";
+    }
+    else if (reducer.page() == layout.eq)
+    {
+        const auto& eq = performance.masterEq;
+        const char* bands[] = { "Low shelf", "Bell 1", "Bell 2", "High shelf" };
+        RackSlotViews views {};
+        const juce::String text[] = { "Band|" + juce::String (bands[eqBand]),
+            "Frequency|" + juce::String (eq.frequency[eqBand], 0) + " Hz",
+            "Gain|" + juce::String (eq.gain[eqBand], 1) + " dB",
+            "Width Q|" + juce::String (eq.q[eqBand], 2),
+            "Output|" + juce::String (eq.output, 1) + " dB",
+            juce::String ("EQ|") + (eq.enabled ? "On" : "Bypassed"), "", "" };
+        for (int i = 0; i < 8; ++i) { views[i].label = text[i].toStdString(); views[i].assigned = views[i].resolved = true; }
+        stage = buildRackLabelPayload ("MASTER EQ", views);
+        stageCall = "set_eq";
+    }
+    else if (reducer.page()==layout.chain)
+    {
+        RackSlotViews views {};
+        juce::String title="No playable module";
+        const auto* slot=chainModule();
+        const auto* module=slot ? midiModulePage(slot->type,chainEditor.page) : nullptr;
+        const bool chording=slot && slot->type=="chord";
+        if(chording)
+        {
+            title=ChordPage::names()[chainEditor.page];
+            const auto live=service.getRackHost().chordsLive(chainEditor.partId,slot->slotId);
+            if(live.lastChord>=0 && live.lastChord<slot->fx.chordSet.size())
+                title+=" / "+slot->fx.setChordName(live.lastChord);
+            juce::DynamicObject edit;
+            for(int i=0;i<8;++i)
+            {
+                const auto [label,value]=chainEditor.chords.control(slot->fx,chainEditor.page,i,0,edit);
+                views[i].assigned=views[i].resolved=label.isNotEmpty();
+                views[i].label=(label+"|"+value).toStdString();
+            }
+        }
+        else if(module)
+        {
+            title=module->name;
+            const auto values=moduleFields(*slot);
+            juce::DynamicObject edit;
+            for(size_t i=0;i<module->knobs.size();++i)
+            {
+                const auto& field=module->knobs[i];
+                const auto value = slot->type == "articulation" ? chainEditor.articulationControl (*slot, (int)i, 0, edit)
+                    : slot->type == "drumMap" ? chainEditor.drumMapControl (*slot, (int)i, 0, edit)
+                    : readModuleControl (field, values, 0, performance.transport.tempo, edit);
+                views[i].label = (juce::String(field.label) + "|" + value).toStdString();
+                views[i].assigned=views[i].resolved=true;
+            }
+        }
+        else if(slot)
+        {
+            title=(slot->type=="sequencer" ? "SEQ " : "ARP ")+chainEditor.pages(*slot)[chainEditor.page];
+            juce::DynamicObject fields;
+            for(int i=0;i<8;++i)
+            {
+                const auto control=chainEditor.control(*slot,i,0,performance.transport.tempo,fields);
+                views[i].label=(control.label+"|"+control.value).toStdString();
+                views[i].assigned=views[i].resolved=true;
+            }
+        }
+        stage=buildRackLabelPayload(title.toStdString(),views);
+        if(chording)
+        {
+            const auto live=service.getRackHost().chordsLive(chainEditor.partId,slot->slotId);
+            const auto* part=performance.findPart(chainEditor.partId);
+            const auto root=slot->fx.followSongKey && part ? part->keyRoot : slot->fx.scaleRoot;
+            const auto scale=slot->fx.followSongKey && part ? part->keyScale : slot->fx.scaleType;
+            const int degree=ChordPage::degree(slot->fx,live.lastChord,root,scale);
+            const int goal=degree==1?4:degree==4 || degree==2?5:degree==6?7:1;
+            bool suggested=false;
+            for(int i=0;i<8;++i)
+            {
+                const int pad=8*chainEditor.chords.bank+i;
+                const int chord=pad<slot->fx.padMap.size()?slot->fx.padMap[pad]:-1;
+                const auto label=(chord<0 ? juce::String("-") : slot->fx.setChordName(chord)).substring(0,8).retainCharacters(" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#b-/+").toStdString();
+                stage.push_back((uint8_t)label.size());
+                stage.insert(stage.end(),label.begin(),label.end());
+                const bool hint=!suggested && degree>0 && chord>=0 && (live.likelyNext>=0 ? chord==live.likelyNext : ChordPage::degree(slot->fx,chord,root,scale)==goal);
+                suggested|=hint;
+                stage.push_back((uint8_t)(((live.pads>>pad)&1) | (hint?2:0)));
+            }
+        }
+        else if (slot && slot->type == "articulation")
+        {
+            const auto& entries = slot->mod.articulations;
+            const int first = (chainEditor.step / 8) * 8;
+            for (int i = first; i < juce::jmin (first + 8, entries.size()); ++i)
+            {
+                const auto& entry = entries.getReference (i);
+                auto label = entry.name.retainCharacters (" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#b-/+").trim().substring (0,8);
+                if (label.isEmpty()) label = juce::String (i+1);
+                const auto bytes = label.toStdString();
+                stage.push_back (static_cast<uint8_t> (bytes.size()));
+                stage.insert (stage.end(), bytes.begin(), bytes.end());
+                stage.push_back (slot->mod.articulationEnabled && !slot->bypassed
+                    && service.getRackHost().isArticulationSelected (chainEditor.partId, slot->slotId, entry.articulationId));
+            }
+        }
+        else if(module)
+        {
+            const auto values=moduleFields(*slot);
+            for(const auto& pad:module->pads)
+            {
+                const juce::String key(pad.key);
+                const std::string label(pad.label);
+                stage.push_back((uint8_t)label.size());
+                stage.insert(stage.end(),label.begin(),label.end());
+                stage.push_back((uint8_t)(key.isNotEmpty() && (bool)values.getProperty(key,false)));
+            }
+            if (slot->type == "velocity")
+            {
+                // Both response pages have eight pad records. Firmware reads the plot after them.
+                const bool expression = chainEditor.page == 1;
+                const auto plot = perf::MidiFxChain::responsePlot (slot->fx, expression);
+                stage.insert (stage.end(), plot.begin(), plot.end());
+                const auto last = expression && !slot->fx.expressionEnabled ? -1
+                    : service.getRackHost().lastModuleResponse (chainEditor.partId, slot->slotId, expression);
+                stage.push_back (last >= 0);
+                stage.push_back (last >= 0 ? (last >> 8) & 127 : 0);
+                stage.push_back (last >= 0 ? last & 127 : 0);
+            }
+            else if (slot->type != "drumMap")
+            {
+                for (size_t i = module->pads.size(); i < 8; ++i)
+                    stage.insert (stage.end(), {0, 0});
+                const auto trace = service.getRackHost().moduleTrace (chainEditor.partId, slot->slotId);
+                stage.push_back (84); // two lanes of recent events after the eight pad records
+                for (size_t lane = 0; lane < trace.lanes.size(); ++lane)
+                {
+                    stage.push_back (static_cast<uint8_t> (trace.counts[lane]));
+                    for (unsigned i = 0; i < trace.counts[lane]; ++i)
+                    {
+                        const auto& e = trace.lanes[lane][i];
+                        stage.insert (stage.end(), {e.start, e.end, e.pitch, e.strength, e.channel});
+                    }
+                }
+                if (slot->type == "key")
+                {
+                    const auto* part = performance.findPart (chainEditor.partId);
+                    const bool follows = part && slot->fx.followSongKey;
+                    const auto mask = perf::scaleMask (follows ? part->keyScale : slot->fx.scaleType,
+                                                       follows ? part->keyRoot : slot->fx.scaleRoot);
+                    for (int pc = 0; pc < 12; ++pc) stage.push_back ((mask >> pc) & 1);
+                }
+                if (slot->type == "latch")
+                    for (unsigned n = 0; n < trace.held.size(); ++n)
+                        if (trace.held[n]) stage.push_back (static_cast<uint8_t> (n));
+            }
+        }
+        else if(slot)
+        {
+            const auto playhead=service.getRackHost().arpLiveStep(chainEditor.partId,slot->slotId);
+            const auto sounding=service.getRackHost().arpLiveNotes(chainEditor.partId,slot->slotId);
+            stage.push_back((uint8_t)chainEditor.step);
+            stage.push_back((uint8_t)chainEditor.scroll);
+            stage.push_back((uint8_t)(playhead+1));
+            const auto& a=slot->arp;
+            const auto read=[](const auto& row,int i,int fallback){return row.isEmpty()?fallback:row[i%row.size()];};
+            const int first=chainEditor.step/16*16;
+            for(int i=first;i<first+16;++i)
+            {
+                int pitch=read(a.notePattern,i,-1);
+                if(a.notePattern.isEmpty() && !a.degreePattern.isEmpty())
+                {
+                    int degree=read(a.degreePattern,i,-1);
+                    if(degree>=0) pitch=juce::jlimit(0,127,a.rootNote+degree-(a.patternSemitones?12:0));
+                }
+                stage.push_back((uint8_t)(pitch<0?128:pitch));
+                stage.push_back((uint8_t)read(a.velocityPattern,i,100));
+                stage.push_back((uint8_t)read(a.chancePattern,i,100));
+                stage.push_back((uint8_t)(read(a.octavePattern,i,0)+10));
+                stage.push_back((uint8_t)read(a.ratchetPattern,i,1));
+                stage.push_back((uint8_t)read(a.kindPattern,i,0));
+            }
+            for(int i=chainEditor.scroll;i<chainEditor.scroll+24;++i)
+                stage.push_back((uint8_t)((sounding[(size_t)i/64]>>(i%64))&1));
+            const auto snapshot = service.getRackHost().arpWalk (chainEditor.partId, slot->slotId);
+            stage.push_back ((uint8_t) juce::roundToInt (100 * a.gate));
+            stage.push_back ((uint8_t) a.accent);
+            stage.push_back ((uint8_t) (snapshot.nextStep % 32));
+            stage.push_back ((uint8_t) snapshot.count);
+            for (int i = 0; i < snapshot.count; ++i)
+                stage.push_back ((uint8_t) snapshot.notes[(size_t) i]);
+            for (int i = 0; i < 16; ++i)
+                stage.push_back ((uint8_t) (sounding[(size_t)i/8] >> (8 * (i%8))));
+            if (chainEditor.page < 2 && slot->type == "arp")
+                for (int pitch : perf::ArpEngine::forecast (a, snapshot))
+                    stage.push_back ((uint8_t) (pitch < 0 ? 128 : pitch));
+        }
+        if (!slot) stage=chainAudioPage();
+        stageCall=(!slot || module || chording) ? "set_module" : "set_chain";
+    }
+    else if (reducer.page()==layout.lineCheck)
+    {
+        const auto& check=service.getLineCheck();
+        RackSlotViews views {};
+        juce::StringArray fields;
+        if (!check.rows.empty())
+        {
+            const auto& row=check.rows[(size_t)check.index];
+            fields.add(juce::String(check.index+1)+"/"+juce::String((int)check.rows.size()));
+            fields.add(row.kind);
+            fields.add(row.name);
+            fields.add(row.result);
+            fields.add(row.kind=="Input"?juce::String(juce::roundToInt(juce::Decibels::gainToDecibels(row.peak,-90.0f)))+" dBFS":"");
+            fields.add(row.result=="Clip"?"CLIPPED":"");
+            fields.add(check.confirmMain?"Press IDENT again for MAIN":row.kind=="Output"?"Identify, then press OK":"Play into the connection");
+            fields.add(juce::String((int)std::count_if(check.rows.begin(),check.rows.end(),[](const auto& r){return r.result=="OK";}))+" passed");
+        }
+        for (int i=0;i<fields.size();++i) {views[(size_t)i].assigned=views[(size_t)i].resolved=true;views[(size_t)i].label=fields[i].toStdString();}
+        stage=buildRackLabelPayload("LINE CHECK",views);
+        stageCall="set_linecheck";
+    }
+    else if(reducer.page()>=layout.groove && reducer.page()<=layout.energy)
+    {
+        const auto kind=juce::StringArray{"groove","beatbox","steps","duck","samples","keys","energy"}[reducer.page()-layout.groove];
+        auto labels=service.buildToolPage(kind);
+        RackSlotViews views{};
+        for(int i=0;i<juce::jmin(8,labels.size());++i)
+        {
+            views[(size_t)i].assigned=views[(size_t)i].resolved=labels[i].isNotEmpty();
+            views[(size_t)i].label=labels[i].toStdString();
+        }
+        const auto heading=kind.toUpperCase()+(labels.size()>8?"~"+labels[8]:juce::String());
+        stage=buildRackLabelPayload(heading.toStdString(),views);stageCall="set_build_kit";
+    }
+    else if(reducer.page()==layout.line)
+    {
+        RackSlotViews views{};juce::String title="LINE";
+        if(const auto* pattern=performance.findPattern(service.buildPatternId))
+            for(const auto& lane:pattern->lanes)if(lane.type==perf::LaneType::note)
+            {
+                int index=juce::jlimit(0,lane.stepCount-1,lineStep);auto& step=lane.steps.getReference(index);
+                title+=" / "+pattern->name;
+                const juce::StringArray lines{"Step|"+juce::String(index+1),"Note|"+juce::MidiMessage::getMidiNoteName(step.note,true,true,3),
+                    juce::String("Accent|")+(step.accent?"On":"Off"),juce::String("Slide|")+(step.slide?"On":"Off"),
+                    "Length|"+juce::String(step.gate,2),"Octave|"+juce::String(step.note/12-1),"Chance|"+juce::String(step.probability)+"%","Page|Pattern"};
+                for(int i=0;i<8;++i){views[(size_t)i].assigned=views[(size_t)i].resolved=true;views[(size_t)i].label=lines[i].toStdString();}
+                break;
+            }
+        stage=buildRackLabelPayload(title.toStdString(),views);stageCall="set_build_kit";
+    }
+    else if (reducer.page() >= layout.drums && reducer.page() <= layout.pattern)
+    {
+        RackSlotViews views {};
+        const auto* pattern = performance.findPattern (service.buildPatternId);
+        juce::String title = reducer.page()==layout.drums ? "DRUMS" : reducer.page()==layout.kit ? "KIT" : "PATTERN";
+        if (pattern)
+        {
+            title += " / " + pattern->name;
+            juce::Array<const perf::Lane*> drums;
+            for (const auto& lane : pattern->lanes) if(lane.type==perf::LaneType::drum) drums.add(&lane);
+            const auto* selected = drums[juce::jlimit(0,juce::jmax(0,drums.size()-1),drumIndex)];
+            for (int i=0;i<8;++i)
+            {
+                juce::String label;
+                const int index = drumBank*8+i;
+                if (reducer.page()==layout.pattern)
+                {
+                    if (i==0) label = "Pattern|" + pattern->name;
+                    if (i==1) label = "Variation|" + pattern->variationLabel;
+                    if (i==2) label = "Energy|" + juce::String(pattern->energy);
+                    if(i==4)label="Pad 5|Hold fill";if(i==5)label="Pad 6|Euclid";if(i==6)label="Pad 7|Launch";if(i==7)label="Pad 8|Double";
+                    if (i==3) label = "Swing|" + juce::String(juce::roundToInt(pattern->swing*100))+"%";
+                }
+                else if(reducer.page()==layout.kit && (pattern->kitMode=="pitch" || pattern->kitMode=="strength") && drums[pattern->kitDrum])
+                    label=drums[pattern->kitDrum]->name+"|"+(pattern->kitMode=="pitch"?juce::MidiMessage::getMidiNoteName(juce::jmin(127,drums[pattern->kitDrum]->drumNote+i),true,true,3):juce::String((i+1)*16-1));
+                else if (reducer.page()==layout.kit && drums[index])
+                    label = juce::String(index+1)+"|"+drums[index]->name;
+                else if (reducer.page()==layout.drums && selected && index<selected->steps.size())
+                    label = juce::String(index+1)+"|"+(selected->steps[index].active ? "Hit" : "-");
+                views[(size_t)i].assigned = views[(size_t)i].resolved = label.isNotEmpty();
+                views[(size_t)i].label = label.toStdString();
+            }
+            if(reducer.page()==layout.kit)title+=" / "+pattern->kitMode.toUpperCase();
+            if (reducer.page()==layout.drums && selected) title += " / " + selected->name;
+        }
+        stage = buildRackLabelPayload (title.toStdString(),views);
+        stageCall = "set_build_kit";
+    }
+    else if (reducer.page() == layout.practice)
+    {
+        const auto& session = service.getPracticeSession();
+        const auto& song = session.song();
+        const auto opts = session.preferences();
+        const auto status = session.state (false);
+        const auto barName = [&] (int bar) { return juce::isPositiveAndBelow (bar, (int)song.bars.size())
+            ? song.bars[(size_t)bar].label : juce::String ("-"); };
+        RackSlotViews views {};
+        juce::StringArray lines;
+        lines.add (juce::String ((int)opts["tempo"]) + "%");
+        lines.add (barName ((int)opts["first"])); lines.add (barName ((int)opts["last"]));
+        lines.add (juce::String ((int)opts["countIn"])); lines.add (juce::String ((int)opts["rigLevel"]) + "%");
+        lines.add (song.title.isEmpty() ? "Open a song on the computer" : "Bar " + barName ((int)status["bar"]) + "   " + song.title);
+        juce::StringArray next;
+        if (auto* notes = status["nextNames"].getArray()) for (const auto& note : *notes)
+            next.add (note.toString());
+        lines.add (next.joinIntoString (" "));
+        const auto runs = opts["runs"];
+        lines.add (runs.size() ? juce::String ((int)runs[runs.size()-1]["accuracy"]) + "% right" : "No run yet");
+        for (int i=0; i<lines.size(); ++i) { views[(size_t)i].assigned = views[(size_t)i].resolved = true; views[(size_t)i].label = lines[i].toStdString(); }
+        stage = buildRackLabelPayload ((bool)status["waiting"] ? "PRACTICE / WAIT" : "PRACTICE",views);
+        stageCall = "set_practice";
+    }
+    else if (reducer.page() == layout.help)
+    {
+        RackSlotViews views {};
+        juce::String title = "HELP / CONTROLS";
+        juce::StringArray lines;
+        if (helpReturnPage == layout.live)
+        {
+            title = "HELP / LIVE";
+            lines = { "E1 Step  E2 Velocity", "E3 Octave (4 detents)", "E4 Ratchet  E5 Chance", "E6 Gate  E7 Rate  E8 Mode",
+                      "Blue B1-B8: steps of this half", "Drum pads: rack assignments" };
+        }
+        else if (helpReturnPage == layout.eq && performance.masterEq.graphic)
+            lines = {"F1-F8: gain for each band","Match saved gain for pickup","E1-E8: adjust in half dB","Bank Left/Right: frequencies","Press dial: presets / band count"};
+        else if (helpReturnPage == layout.eq)
+        {
+            title = "HELP / MASTER EQ";
+            lines = { "Cursors / E1: choose band", "E2 Frequency  E3 Gain", "E4 Width Q  E5 Output", "E6 Right on / left bypass",
+                      "Shapes the whole master mix" };
+        }
+        else if (helpReturnPage == layout.rack)
+            lines = { "Dial / up/down: highlight", "Press dial: select/load", "Left: back in Browse", "Browse: presets / menu", "Control: return to controls" };
+        else if (helpReturnPage == layout.meters)
+            lines = { "E1-E5: part faders", "E6: master fader", "E7: show more parts", "Drag faders in app preview" };
+        else if (helpReturnPage == layout.layers)
+            lines = { "E1 Part  E2 Lowest key", "E3 Highest key  E4 Transpose", "E5 Lowest velocity", "E6 Highest velocity" };
+        else if (helpReturnPage == layout.performance)
+            lines = { "E1 Tempo  E2 Swing", "E3 Rate  E4 Length", "E5 Gate  E6 Velocity", "E7 Chance  E8 Master level" };
+        else if (helpReturnPage == layout.cue)
+            lines = { "E1: pick a song", "Pad 1: load picked song" };
+        else if (helpReturnPage == layout.soundcheck)
+            lines = { "E1: pick a song", "E8: run checks again" };
+        else if (helpReturnPage == layout.changes)
+            lines = { "E1 Listen: saved / current", "E2: select change", "E3: put change back", "E4: walk through saves" };
+        else if (helpReturnPage == layout.discover)
+            lines = { "E1 Pick  E2 Reach", "E3 Kind  E4 Keep", "Pads: try suggested sounds" };
+        else
+            lines = { "Cursors: select encoder", "Turn: adjust selected control", "Page Left/Right: change page", "Main: rack  Browse: presets",
+                      "Shift+Control: add ADSR" };
+        lines.add ("Shift+Setup: return  Main: rack");
+        for (int i = 0; i < juce::jmin (8, lines.size()); ++i) { views[i].label = lines[i].toStdString(); views[i].assigned = views[i].resolved = true; }
+        stage = buildRackLabelPayload (title.toStdString(), views);
+        stageCall = "set_help";
+    }
     else if (reducer.page() == layout.live)
     {
         // The keys as they are played, and the focused part's arp lane with its playhead.
@@ -1353,6 +3114,12 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             view.stepsPerBeat = arp.stepsPerBeat;
             view.gate = juce::roundToInt (arp.gate * 100.0f);
             view.steps = liveLaneOf (arp);
+            if (arp.mode == perf::ArpSettings::Mode::pattern)
+            {
+                view.semitoneRows = arp.patternSemitones;
+                for (int i = 0; i < juce::jmin (arp.degreePattern.size(), kLiveSteps); ++i)
+                    view.melody.push_back (arp.degreePattern[i]);
+            }
             view.lane = ! arp.velocityPattern.isEmpty() || ! arp.octavePattern.isEmpty() || ! arp.ratchetPattern.isEmpty()
                      || ! arp.chancePattern.isEmpty() || ! arp.tiePattern.isEmpty();
             if ((int) view.steps.size() > kLiveSteps)
@@ -1371,20 +3138,95 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         stage = buildLivePayload (view);
         stageCall = "set_live";
     }
+    else if (reducer.page()==layout.meters && finderTarget.isNotEmpty())
+    {
+        const auto* mix=performance.findReturn (finderTarget);
+        stage=buildFeedbackPayload (mix ? mix->name.toStdString() : "Main",service.feedbackCandidateHz(),
+                                    service.getRackHost().feedbackNotch(finderTarget));
+        stageCall="set_feedback";
+    }
+    else if (reducer.page() == layout.meters && deskChannel.isNotEmpty())
+    {
+        const auto& part = *performance.findPart (deskChannel);
+        const auto& strip = part.channelStrip;
+        ChannelView view;
+        view.name = (part.inputConnection.isNotEmpty() ? part.inputConnection : "Input " + juce::String (part.audioReturnChannel+1)).toStdString();
+        juce::StringArray inserts;
+        for (const auto& fx : part.effects) inserts.add (fx.pluginName + (fx.bypassed ? " (bypass)" : ""));
+        view.inserts = inserts.joinIntoString (" > ").toStdString();
+        view.enabled = (strip.highPass ? 1 : 0) | (strip.gate ? 2 : 0) | (strip.equalizer ? 4 : 0)
+                     | (strip.compressor ? 8 : 0) | (service.getRackHost().listenedStrips().contains(deskChannel) ? 16 : 0);
+        view.selected = channelEncoder;
+        const auto field = [&] (size_t i,float value,float lo,float hi,const char* unit)
+        {
+            view.values[i] = (juce::String(value,1) + unit).toStdString();
+            view.positions[i] = juce::roundToInt ((value-lo)*100/(hi-lo));
+        };
+        field (0,part.inputTrimDb,-24,24," dB");
+        field (1,strip.gateDb,-90,0," dB");
+        for (size_t b=0;b<4;++b)
+        {
+            field (2+b,strip.gain[b],-18,18," dB");
+            view.frequencies[b] = juce::roundToInt (strip.hz[b]);
+        }
+        field (6,strip.thresholdDb,-60,0," dB");
+        field (7,strip.ratio,1,20,":1");
+        stage = buildChannelPayload (view);
+        stageCall = "set_channel";
+    }
     else if (reducer.page() == layout.meters)
     {
         // The rack's own meters, the loudest peak since the last redraw, and the faders.
+        const auto banks = host::deskBanks (performance,deskMix);
+        visibleDeskBank() = juce::jlimit (0, (int) banks.size()-1, visibleDeskBank());
+        const auto& bank = banks[(size_t) visibleDeskBank()];
         const auto meters = service.takeSurfaceMeters();
         MetersView view;
-        for (const auto& part : meters.parts)
-            view.parts.push_back ({ part.name.toStdString(), part.left, part.right, part.volume,
-                                    part.muted, part.enabled });
-        metersFirst = metersFirstPart ((int) view.parts.size(), metersFirst);
-        view.first = metersFirst;
+        view.bank = bank.name.toStdString();
+        view.padMode = 0; // Reserved in the display protocol.
+        view.bankFirst = bank.first;
+        view.bankTotal = bank.total;
+        for (const auto& strip : bank.strips)
+        {
+            MetersPartView row {strip.name.toStdString(), 0, 0, strip.volume, strip.mute, strip.enabled};
+            row.id = strip.id.toStdString();
+            row.pan = strip.pan;
+            row.kind = (int) strip.kind;
+            row.solo = strip.solo;
+            row.listen = service.getRackHost().listenedStrips().contains(strip.id);
+            for (const auto& reading : meters.parts)
+                if (reading.id == (deskMix.isEmpty() ? strip.id : "@send:"+strip.id+"/"+deskMix))
+                {
+                    row.left = reading.left;
+                    row.right = reading.right;
+                    row.reduction = reading.reduction;
+                    break;
+                }
+            view.parts.push_back (std::move (row));
+        }
         view.touched = metersTouched;
         view.masterLeft = meters.masterLeft;
         view.masterRight = meters.masterRight;
         view.masterVolume = meters.masterVolume;
+        if (const auto* mix = performance.findReturn (deskMix))
+        {
+            view.mixId = mix->returnId.toStdString();
+            view.masterLeft = view.masterRight = 0;
+            view.masterVolume = mix->level;
+            for (const auto& reading : meters.parts) if (reading.id == deskMix)
+            { view.masterLeft=reading.left; view.masterRight=reading.right; break; }
+            std::vector<std::string> names;
+            size_t selected = 0;
+            for (const auto& r : performance.returns)
+                if (r.outputPair > 0)
+                {
+                    if (r.returnId == deskMix) selected = names.size();
+                    names.push_back (r.name.toStdString());
+                }
+            view.mixSlot = (int) selected%6;
+            const auto start = selected/6*6;
+            view.mixNames.assign(names.begin()+start,names.begin()+std::min(start+6,names.size()));
+        }
         stage = buildMetersPayload (view);
         stageCall = "set_meters";
     }
@@ -1536,6 +3378,9 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         layersPart = juce::jlimit (0, juce::jmax (0, parts.size() - 1), layersPart);
 
         LayersView view;
+        const auto attack = service.getRackHost().lastLayerNote();
+        view.lastKey = attack.key;
+        view.lastVelocity = attack.velocity;
         for (int i = 0; i < parts.size(); ++i)
         {
             const auto& part = parts.getReference (i);
@@ -1547,6 +3392,14 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             LayersPartView row { name.toStdString(), part.midi.keyLow, part.midi.keyHigh,
                                  part.midi.velocityLow, part.midi.velocityHigh, part.midi.transpose,
                                  part.enabled, part.mute, part.midiSourcePartId.isEmpty() };
+            if (i < (int)attack.velocityByPart.size() && row.enabled && !row.muted && row.fromKeyboard
+                && (part.midi.channel == 0 || attack.channel == part.midi.channel)
+                && attack.key >= row.keyLow && attack.key <= row.keyHigh)
+            {
+                const auto velocity = attack.velocityByPart[(size_t) i];
+                if (velocity >= row.velocityLow && velocity <= row.velocityHigh)
+                    row.lastPercent = attack.percentByPart[(size_t) i];
+            }
             // Its layer group, if an enabled one holds it: what it reads and its share of it.
             for (int g = 0; g < performance.layerGroups.size() && row.group == 0; ++g)
             {
@@ -1630,7 +3483,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         for (int i = 0; i < juce::jmin (8, slots.size()); ++i)
         {
             const auto& s = slots.getReference (i);
-            views[(std::size_t) i] = { s.displayName.toStdString(),
+            views[(std::size_t) i] = { s.shortLabel.toStdString(),
                                        (int) std::lround (s.position * 127.0f),
                                        s.assigned, s.resolved, s.valueText.toStdString() };
         }
@@ -1640,11 +3493,14 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         // With each knob's value as the plug-in writes it, and which page of how many: the page
         // shows "2.40 kHz" rather than 88, and the page number in its bottom strip.
         state = buildRackStatePayload (reducer.activeSlot(), views, reducer.page() + 1, controlPages);
+        if (page.envelopeLayout) state.push_back (1);
     }
 
     // Only bytes that changed travel — the display link is slow and redraws flicker.
     if (toHardware && session != nullptr)
     {
+        const auto group = chooserGroup >= 0 ? chooserGroup : pageGroup (layout);
+        if (paintedGroup != group) { session->showNavigationGroup (group); paintedGroup = group; }
         const auto skin = service.controlScreenSkin();
         if (skin != lastSkin)
         {

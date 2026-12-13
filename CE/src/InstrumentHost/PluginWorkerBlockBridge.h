@@ -103,6 +103,8 @@ public:
 
     /** Resets the bridge to one prepared-block of latency. Call only while audio processing is
         stopped, immediately after the worker accepts prepareToPlay. */
+    void setFailSilent (bool silent) noexcept { failSilent.store (silent); }
+
     void setPipelineLatency (juce::uint32 frames) noexcept
     {
         if (fifoCapacity == 0)
@@ -205,8 +207,8 @@ public:
         }
 
         copyInputAudio (audio, current);
-        const auto encodedMidi = encodeMidi (midi, current.inputMidiCapacity());
-        current.getHeader()->inputMidiBytes = encodedMidi.overflow ? 0 : encodedMidi.bytes;
+        const auto encodedMidi = encodeMidiKeepingReleases (midi, current.inputMidiCapacity());
+        current.getHeader()->inputMidiBytes = encodedMidi.bytes;
         result.inputMidiOverflow = encodedMidi.overflow;
         auto parameterCapacity = current.inputParameterCapacity();
         const auto parameterCount = juce::jmin (parameterCapacity.size(), parameterEvents.size());
@@ -337,7 +339,7 @@ private:
             || header->numFrames > config.maxFrames)
             return;
 
-        if (! effect)
+        if (! effect || failSilent.load (std::memory_order_relaxed))
         {
             queueSilence (header->numFrames);
             return;
@@ -427,7 +429,7 @@ private:
     template <typename Sample>
     void applyImmediateFailure (juce::AudioBuffer<Sample>& audio, juce::MidiBuffer& midi) const noexcept
     {
-        if (! effect)
+        if (! effect || failSilent.load (std::memory_order_relaxed))
         {
             audio.clear();
             midi.clear();
@@ -461,6 +463,7 @@ private:
 
     DataPlaneView plane;
     const bool effect = false;
+    std::atomic<bool> failSilent { false };
     const int missedBlocksBeforeFailure = 4;
     ChannelCounts activeChannels;
     struct QueuedMidiEvent

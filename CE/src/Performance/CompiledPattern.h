@@ -1,4 +1,5 @@
 #pragma once
+#include "TimedParameterBlock.h"
 
 #include <vector>
 #include <functional>
@@ -31,6 +32,7 @@ namespace ceditor::perf
 enum class CompiledEventType : juce::uint8
 {
     note = 0,     // data1 = note, data2 = velocity, durationPpq = how long it holds
+    pitchBend,
     controller,   // data1 = cc number, data2 = value
     parameter,    // targetIndex + value: leaves through the parameter FIFO, not MIDI
 };
@@ -43,6 +45,9 @@ struct CompiledEvent
     juce::uint8 channel = 1;
     juce::uint8 data1 = 60;
     juce::uint8 data2 = 100;
+    int sourceStep=-1;
+    int portamento = -1; // -1 leaves CC65 alone; positive is the incoming slide time
+    int minimumEnergy = -100;
     float value = 0.0f;           // parameter events
     juce::uint8 probability = 100;
     juce::uint8 conditionEvery = 1;
@@ -56,8 +61,22 @@ struct CompiledLane
     double lengthPpq = 4.0;
     int stepCount = 16;           // kept so capture can snap a played note to this lane's grid
     int stepsPerBeat = 4;
+    std::shared_ptr<std::atomic<uint64_t>> erased;
+    std::shared_ptr<std::atomic<bool>> liveMuted;
+    bool isMuted()const {return muted || (liveMuted && liveMuted->load(std::memory_order_relaxed));}
+    int chokeGroup=0;
+    int pitch=36, channel=1;
+    std::array<float,64> repeatNudge{};float swing=0;
+    int gatePart=-1;double advanceMs=0;
+    bool duckPads=true,lineLatch=false,ownSteering=true,lineDiatonic=false,minorScale=false;int scaleRoot=0;int sourceLow=0,sourceHigh=127,sourceChannel=0;
+    int follow = 0, lineRoot = 60;
+    std::vector<int> duckTargets,duckLevels;
+    bool duckNotes=false;int duckStrength=0,duckReleaseMs=0;
+    int duckAttackMs=1,duckHoldMs=0,drumLevel=100;
+    int duckPart = -1, duckDepth = 0, duckRelease = 1;
     bool muted = false;
     bool glide = false;
+    int lockTriggerIndex = -1;    // use the visible lane's probability roll
     int partIndex = -1;           // resolved rack slot for MIDI lanes; -1 = unresolved
     int targetIndex = -1;         // resolved row in CompiledSong::parameterTargets; -1 = unresolved
     std::vector<CompiledEvent> events;   // sorted by ppq
@@ -65,9 +84,11 @@ struct CompiledLane
 
 struct CompiledPattern
 {
+    std::shared_ptr<std::atomic<int>> energy;
     juce::String patternId;
     double lengthPpq = 4.0;       // the longest lane: what "one loop of this clip" means
     std::vector<CompiledLane> lanes;
+    juce::Array<juce::var> energyPreviews;
 };
 
 struct CompiledClip
@@ -90,8 +111,26 @@ struct CompiledClip
     back when it drains events; the audio thread only ever handles the index. */
 struct CompiledParameterTarget
 {
+    // Scope and range for step-effect lanes. Ordinary automation retains its value.
+
     juce::String targetId;
     juce::String parameterId;
+    bool relative=false, restore=false;float range=.3f;
+    std::shared_ptr<TimedParameterBlock> timed;
+    int parameter=-1;
+    float base=0;
+    std::shared_ptr<std::atomic<float>> mirror,playBase;
+    void schedule(int offset,float value)const noexcept
+    {
+        if(!timed)return;
+        float start=base;
+        if(playBase && mirror)
+        {
+            start=playBase->load(std::memory_order_relaxed);
+            if(start<0){start=mirror->load(std::memory_order_relaxed);playBase->store(start,std::memory_order_relaxed);}
+        }
+        timed->append(parameter,offset,relative?juce::jlimit(0.f,1.f,start+(2*value-1)*range):value);
+    }
 };
 
 /** Everything the scheduler needs for one Performance, built as a unit so a swap is atomic.
@@ -99,6 +138,7 @@ struct CompiledParameterTarget
 struct CompiledSong
 {
     std::vector<CompiledPattern> patterns;
+    std::vector<std::pair<int,int>> noteDucks;
     std::vector<CompiledClip> clips;
     std::vector<CompiledParameterTarget> parameterTargets;
 

@@ -1,13 +1,40 @@
 #pragma once
 #include "RackModel.h"
+#include "InterfaceMidiMap.h"
 #include <functional>
 
 namespace ceditor::host
 {
+// Keep rehearsal checks and cue delivery on the same port-selection rules.
+inline juce::String availableMidiPort (const juce::StringPairArray& ports,
+                                      const juce::String& id, const juce::String& name)
+{
+    if (id.isNotEmpty() && ports.getAllKeys().contains (id)) return id;
+    if (name.isEmpty()) return {};
+    juce::String match;
+    for (const auto& key : ports.getAllKeys())
+        if (ports[key] == name)
+        {
+            if (match.isNotEmpty()) return {};
+            match = key;
+        }
+    return match;
+}
+
+inline void checkCuePorts (juce::StringArray& issues, const juce::Array<perf::ShowMidiCue>& cues,
+                           const juce::StringPairArray& outputs)
+{
+    for (const auto& cue : cues)
+        if (availableMidiPort (outputs, cue.portId, cue.portName).isEmpty())
+            issues.addIfNotAlreadyThere ("MIDI cue output unavailable: "
+                                         + (cue.portName.isNotEmpty() ? cue.portName : cue.portId));
+}
+
 // Reference checks only: neither loading processors nor sending MIDI is part of this pass.
 inline juce::StringArray soundcheckReferences (const Performance& rig, const perf::SetlistItem& item,
     const std::function<juce::String (const juce::String&)>& pluginIssue,
-    const juce::StringArray& midiOutputs)
+    const juce::StringPairArray& midiOutputs, const InterfaceMidiMap& connections,
+    const juce::String& interfaceKey)
 {
     juce::StringArray issues;
     const auto plugin = [&] (const juce::String& ceId, const juce::String& name) {
@@ -21,9 +48,32 @@ inline juce::StringArray soundcheckReferences (const Performance& rig, const per
     for (const auto& part : rig.parts)
     {
         if (! part.hardware) plugin (part.pluginCeId, part.pluginName);
-        else if (part.midiOutputId.isEmpty() || ! midiOutputs.contains (part.midiOutputId))
-            issues.addIfNotAlreadyThere ("MIDI output unavailable: "
-                + (part.midiOutputName.isNotEmpty() ? part.midiOutputName : juce::String ("no port selected")));
+        else
+        {
+            MappedMidiPort port { part.midiOutputId, part.midiOutputName };
+            if (part.midiConnection.isNotEmpty())
+                port = connections.get (interfaceKey, part.midiConnection)
+                           .value_or (MappedMidiPort { {}, part.midiConnection });
+            if (availableMidiPort (midiOutputs, port.id, port.name).isEmpty())
+            {
+                auto label = port.name.isNotEmpty() ? port.name : port.id;
+                if (label.isEmpty()) label = part.midiConnection.isEmpty() ? "no port selected" : part.midiConnection;
+                issues.addIfNotAlreadyThere ("MIDI output unavailable: " + label);
+            }
+        }
+        const auto checkReturn = [&] (const juce::String& id) {
+            if (id.isNotEmpty() && rig.findReturn (id) == nullptr)
+                issues.addIfNotAlreadyThere ("Send return is missing: " + id);
+        };
+        for (const auto& send : part.sends) checkReturn (send.returnId);
+        for (const auto& extra : part.extraOuts)
+        {
+            checkReturn (extra.sendReturn);
+            if (extra.destinationBusId.isNotEmpty() && rig.findBus (extra.destinationBusId) == nullptr)
+                issues.addIfNotAlreadyThere ("Extra output bus is missing: " + extra.destinationBusId);
+        }
+        if (part.duckSourcePartId.isNotEmpty() && rig.findPart (part.duckSourcePartId) == nullptr)
+            issues.addIfNotAlreadyThere ("Ducking source part is missing: " + part.duckSourcePartId);
         effects (part.effects);
         if (part.midiSourcePartId.isNotEmpty() && rig.findPart (part.midiSourcePartId) == nullptr)
             issues.addIfNotAlreadyThere ("MIDI source part is missing: " + part.midiSourcePartId);
@@ -40,12 +90,23 @@ inline juce::StringArray soundcheckReferences (const Performance& rig, const per
     for (const auto& chain : rig.returns) effects (chain.effects);
     if (item.pageId.isNotEmpty() && rig.findPage (item.pageId) == nullptr)
         issues.add ("Control page is missing: " + item.pageId);
-    if (item.sceneId.isNotEmpty())
+    juce::StringArray sceneIds;
+    if (item.sceneId.isNotEmpty()) sceneIds.add (item.sceneId);
+    for (const auto& section : item.sections.items)
+        if (section.sceneId.isNotEmpty()) sceneIds.addIfNotAlreadyThere (section.sceneId);
+    for (const auto& stem : item.backing)
+        if (stem.isMidi())
+            for (int i = 0; i < stem.trackParts.size(); ++i)
+                if (stem.trackNames[i].isNotEmpty() && stem.trackParts[i].isNotEmpty()
+                    && rig.findPart (stem.trackParts[i]) == nullptr)
+                    issues.addIfNotAlreadyThere ("MIDI backing track destination is missing: " + stem.trackParts[i]);
+    for (const auto& sceneId : sceneIds)
     {
-        const auto* scene = rig.findScene (item.sceneId);
-        if (scene == nullptr) issues.add ("Scene is missing: " + item.sceneId);
+        const auto* scene = rig.findScene (sceneId);
+        if (scene == nullptr) issues.add ("Scene is missing: " + sceneId);
         else
         {
+            checkCuePorts (issues, scene->midiCues, midiOutputs);
             if (scene->focusPartId.isNotEmpty() && rig.findPart (scene->focusPartId) == nullptr)
                 issues.addIfNotAlreadyThere ("Scene focus part is missing: " + scene->focusPartId);
             for (const auto& macro : scene->macros)

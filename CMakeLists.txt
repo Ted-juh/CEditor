@@ -5,6 +5,25 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CE_ROOT "${CMAKE_SOURCE_DIR}/CE")
 
+# Embed the same performance command permissions used by the web preview.
+set(HOSTAGE_STAGE_COMMAND_FILE "${CE_ROOT}/shared/stageSafeCommands.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HOSTAGE_STAGE_COMMAND_FILE}")
+file(READ "${HOSTAGE_STAGE_COMMAND_FILE}" HOSTAGE_STAGE_COMMANDS)
+string(JSON HOSTAGE_COMMAND_COUNT LENGTH "${HOSTAGE_STAGE_COMMANDS}")
+math(EXPR HOSTAGE_LAST_COMMAND "${HOSTAGE_COMMAND_COUNT} - 1")
+set(HOSTAGE_STAGE_COMMAND_NAMES "")
+foreach(index RANGE 0 ${HOSTAGE_LAST_COMMAND})
+    string(JSON command GET "${HOSTAGE_STAGE_COMMANDS}" ${index})
+    string(APPEND HOSTAGE_STAGE_COMMAND_NAMES "        \"${command}\",\n")
+endforeach()
+set(HOSTAGE_PERFORMANCE_COMMAND_FILE "${CE_ROOT}/shared/performanceCommands.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HOSTAGE_PERFORMANCE_COMMAND_FILE}")
+file(READ "${HOSTAGE_PERFORMANCE_COMMAND_FILE}" HOSTAGE_PERFORMANCE_COMMANDS)
+configure_file("${CE_ROOT}/shared/HoSTagePerformanceCommands.h.in" "generated/HoSTagePerformanceCommands.h" @ONLY)
+configure_file("${CE_ROOT}/shared/HoSTageStageCommands.h.in" "generated/HoSTageStageCommands.h" @ONLY)
+set_property(SOURCE "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
+    APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
 # Refuse MinGW here, where the reason still fits on a screen.
 #
 # JUCE does not support it and says so, but it says so from inside a header — juce_core's
@@ -207,6 +226,7 @@ set(HOSTAGE_CTRL49_INPUTS
     "${CMAKE_SOURCE_DIR}/tools/ctrl49/Hostage_MultiKnob.lua"
     "${CMAKE_SOURCE_DIR}/tools/ctrl49/knob_strip.png"
     "${CMAKE_SOURCE_DIR}/tools/ctrl49/live_knobs.png"
+    "${CMAKE_SOURCE_DIR}/tools/ctrl49/live_neon.png"
     "${CMAKE_SOURCE_DIR}/tools/ctrl49/hostage_logo.png"
     "${CMAKE_SOURCE_DIR}/tools/installer/hostage.svg")
 set(HOSTAGE_CTRL49_EMBED_OUT "${CMAKE_BINARY_DIR}/generated/HostageCtrl49Assets.cpp")
@@ -265,6 +285,7 @@ if(CEDITOR_BUILD_APP)
                             "dist-embed/ with dist/, and the player, the plug-in and Hostage embed it.")
     endif()
     juce_add_binary_data(PlayerWebData
+        HEADER_NAME PlayerWebResources.h
         NAMESPACE PlayerWebData
         HEADER_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/PlayerWebData"
         SOURCES ${PLAYER_WEB_DIST}
@@ -279,6 +300,9 @@ if(CEDITOR_BUILD_APP)
     )
 
     target_sources(CEditor PRIVATE
+        "${CE_ROOT}/src/InstrumentHost/HardwarePanelWindow.cpp"
+        "${CE_ROOT}/src/Player/PlayerHost.cpp"
+        "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         "${CE_ROOT}/src/Main.cpp"
         "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
         "${CE_ROOT}/src/DeviceProfile/DeviceProfileService.cpp"
@@ -307,6 +331,8 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/IsolatedPluginProxy.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
         "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
+        "${CE_ROOT}/src/Performance/PracticeScore.cpp"
+        "${CE_ROOT}/src/Performance/PracticeSession.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
@@ -386,7 +412,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/BinaryData"
     )
 
-    target_link_libraries(CEditor PRIVATE ce_sqlite
+    target_link_libraries(CEditor PRIVATE ce_sqlite PlayerWebData
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         juce::juce_cryptography
@@ -676,6 +702,23 @@ if(CEDITOR_BUILD_APP)
         string(JSON CE_HOST_COMPANY_NAME GET "${host_manifest}" publisher)
     endif()
 
+    set(CE_HOST_PANEL_SOURCES
+        "${CE_ROOT}/src/InstrumentHost/HardwarePanelWindow.cpp"
+        "${CE_ROOT}/src/Player/PlayerHost.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileService.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMidiIO.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceLoopback.cpp"
+        "${CE_ROOT}/src/DeviceProfile/SimulatedDevice.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMessages.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceRequests.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceJobs.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMidiCi.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceVars.cpp"
+        "${CE_ROOT}/src/DeviceProfile/MidiCiSession.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceRuntimeBridge.cpp"
+    )
+
     set(CE_HOST_COMMON_SOURCES
         "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"
@@ -687,6 +730,9 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/IsolatedPluginProxy.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
         "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
+        "${CE_ROOT}/src/Performance/PracticeScore.cpp"
+        "${CE_ROOT}/src/Performance/PracticeSession.cpp"
+        "${CE_ROOT}/src/Osc/OscService.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
@@ -719,6 +765,23 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp"
     )
 
+    set(host_link_archive "${CE_ROOT}/thirdparty/ableton-link/link-3.1.3-headers.tar.xz")
+    set(host_link_sdk "${CMAKE_CURRENT_BINARY_DIR}/host-link-sdk")
+    file(SHA256 "${host_link_archive}" host_link_hash)
+    if(NOT host_link_hash STREQUAL "b11c7d356c3d0608f8731272719ff3218cb53572cb3950ac81870bc1d5f4c8c1")
+        message(FATAL_ERROR "Unexpected HoSTage Ableton Link SDK archive")
+    endif()
+    if(NOT EXISTS "${host_link_sdk}/${host_link_hash}")
+        file(ARCHIVE_EXTRACT INPUT "${host_link_archive}" DESTINATION "${host_link_sdk}")
+        file(TOUCH "${host_link_sdk}/${host_link_hash}")
+    endif()
+    include("${host_link_sdk}/AbletonLinkConfig.cmake")
+    add_library(hostage_link STATIC "${CE_ROOT}/src/Performance/LinkSession.cpp")
+    target_link_libraries(hostage_link PRIVATE Ableton::Link)
+    if(WIN32)
+        target_link_libraries(hostage_link PRIVATE ws2_32 iphlpapi)
+    endif()
+
     juce_add_gui_app(CEHostStandalone
         NEEDS_WEB_BROWSER TRUE
         NEEDS_CURL TRUE
@@ -727,6 +790,29 @@ if(CEDITOR_BUILD_APP)
         COMPANY_NAME "${CE_HOST_COMPANY_NAME}"
     )
 
+    if (WIN32)
+        target_compile_definitions(CEHostStandalone PRIVATE JUCE_USE_WINRT_MIDI=1)
+        find_path(HOSTAGE_ASIO_INCLUDE_DIR iasiodrv.h HINTS ENV ASIO_SDK_DIR PATH_SUFFIXES common)
+        if (HOSTAGE_ASIO_INCLUDE_DIR)
+            target_include_directories(CEHostStandalone PRIVATE "${HOSTAGE_ASIO_INCLUDE_DIR}")
+            target_compile_definitions(CEHostStandalone PRIVATE JUCE_ASIO=1)
+            message(STATUS "HoSTage standalone: ASIO enabled")
+        else()
+            message(STATUS "HoSTage standalone: ASIO SDK not found; set ASIO_SDK_DIR to enable ASIO")
+        endif()
+    endif()
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(HOSTAGE_PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+        target_sources(CEHostStandalone PRIVATE "${CE_ROOT}/src/InstrumentHost/PipeWireListen.cpp")
+        target_link_libraries(CEHostStandalone PRIVATE PkgConfig::HOSTAGE_PIPEWIRE)
+        option(HOSTAGE_JACK "Build the optional JACK audio backend for standalone HoSTage" ON)
+        if (HOSTAGE_JACK)
+            find_path(HOSTAGE_JACK_INCLUDE_DIR jack/jack.h REQUIRED)
+            target_include_directories(CEHostStandalone PRIVATE "${HOSTAGE_JACK_INCLUDE_DIR}")
+            target_compile_definitions(CEHostStandalone PRIVATE JUCE_JACK=1)
+        endif()
+    endif()
     if(WIN32)
         # JUCE 8.0.7 reads the target metadata to generate this resource, but
         # omits that input dependency, leaving Explorer metadata stale on rebuild.
@@ -748,7 +834,27 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/HostRuntimeShell.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         ${CE_HOST_COMMON_SOURCES}
+        ${CE_HOST_PANEL_SOURCES}
     )
+
+    add_custom_command(TARGET CEHostStandalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt"
+            "$<TARGET_FILE_DIR:CEHostStandalone>/Link-Licenses.txt")
+
+    function(stage_hostage_instrument profile panel)
+        set(catalog "$<TARGET_FILE_DIR:CEHostStandalone>/Hardware instruments")
+        add_custom_command(TARGET CEHostStandalone POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${catalog}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CE_ROOT}/profiles/test/${profile}.ceditor-device.json" "${catalog}/${profile}.ceditor-device.json"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CE_ROOT}/panels/${panel}.cepanel" "${catalog}/${profile}.cepanel"
+            VERBATIM)
+    endfunction()
+    stage_hostage_instrument(roland-sh-201 "Roland SH-201")
+    stage_hostage_instrument(roland-gaia-sh01 "Roland GAIA SH-01")
+    stage_hostage_instrument(yamaha-an1x-dpd "Yamaha AN1x")
 
     target_compile_definitions(CEHostStandalone PRIVATE
         JUCE_WEB_BROWSER=1
@@ -766,7 +872,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_link_libraries(CEHostStandalone PRIVATE ce_sqlite
+    target_link_libraries(CEHostStandalone PRIVATE hostage_link ce_sqlite juce::juce_midi_ci
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         # The licence check (Licensing/*.cpp in the shared host sources above) uses RSAKey and
@@ -807,6 +913,7 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/InstrumentHost/HostPluginProcessor.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         ${CE_HOST_COMMON_SOURCES}
+        ${CE_HOST_PANEL_SOURCES}
     )
 
     target_compile_definitions(CEHostVST3 PRIVATE
@@ -824,7 +931,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_link_libraries(CEHostVST3 PRIVATE ce_sqlite
+    target_link_libraries(CEHostVST3 PRIVATE ce_sqlite juce::juce_midi_ci
         $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
         juce::juce_core
         # The licence check (Licensing/*.cpp in the shared host sources above) uses RSAKey and
@@ -1335,6 +1442,10 @@ if(WIN32)
         "${CE_ROOT}/src/InstrumentHost/IsolatedPluginProxy.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
         "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
+        "${CE_ROOT}/src/Performance/PracticeScore.cpp"
+        "${CE_ROOT}/src/Performance/PracticeSession.cpp"
+        "${CE_ROOT}/src/Osc/OscService.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
@@ -1757,6 +1868,7 @@ add_executable(CEditorRackHostTests
 target_compile_features(CEditorRackHostTests PRIVATE cxx_std_23)
 target_include_directories(CEditorRackHostTests PRIVATE "${CE_ROOT}/src")
 target_link_libraries(CEditorRackHostTests PRIVATE
+    juce::juce_audio_formats
     juce::juce_core
     juce::juce_audio_processors
 )
@@ -1775,7 +1887,11 @@ add_executable(CEditorInstrumentHostServiceTests
     "${CE_ROOT}/src/InstrumentHost/RackModel.cpp"
     "${CE_ROOT}/src/InstrumentHost/InstrumentRackHost.cpp"
     "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
-    "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
+    "${CE_ROOT}/src/Performance/PracticeScore.cpp"
+    "${CE_ROOT}/src/Performance/PracticeSession.cpp"
+    "${CE_ROOT}/src/Osc/OscService.cpp"
+    "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
+        "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
     "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp"
     "${CE_ROOT}/src/InstrumentHost/PlatformMatrix.cpp"
     "${CE_ROOT}/src/InstrumentHost/SupportBundle.cpp"
@@ -1863,6 +1979,10 @@ if (CEDITOR_REAL_PLUGIN_CHECK)
         "${CE_ROOT}/src/InstrumentHost/RackModel.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentRackHost.cpp"
         "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
+        "${CE_ROOT}/src/Performance/PracticeScore.cpp"
+        "${CE_ROOT}/src/Performance/PracticeSession.cpp"
+        "${CE_ROOT}/src/Osc/OscService.cpp"
+        "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
         "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
@@ -1959,8 +2079,13 @@ if (CEDITOR_SCANNER_WORKER)
         "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     )
     target_compile_features(CEditorPluginScanner PRIVATE cxx_std_23)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_sources(CEditorPluginScanner PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
+        target_include_directories(CEditorPluginScanner PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
+    endif()
     target_compile_definitions(CEditorPluginScanner PRIVATE
         JUCE_PLUGINHOST_VST3=1
+        $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1
@@ -1983,8 +2108,13 @@ if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
     )
     target_compile_features(CEditorPluginWorker PRIVATE cxx_std_23)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_sources(CEditorPluginWorker PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
+        target_include_directories(CEditorPluginWorker PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
+    endif()
     target_compile_definitions(CEditorPluginWorker PRIVATE
         JUCE_PLUGINHOST_VST3=1
+        $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1
@@ -2026,6 +2156,13 @@ if (CEDITOR_REAL_VST_SMOKE)
         message(FATAL_ERROR
             "CEDITOR_REAL_VST_SMOKE requires CEDITOR_SCANNER_WORKER=ON and CEDITOR_PLUGIN_WORKER=ON.")
     else()
+        juce_add_plugin(PackageSmokeInstrument PRODUCT_NAME "PackageSmokeInstrument"
+            COMPANY_NAME HoSTage PLUGIN_MANUFACTURER_CODE Hstg PLUGIN_CODE TstI
+            VERSION 1.0.0 FORMATS VST3 IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE
+            VST3_AUTO_MANIFEST FALSE COPY_PLUGIN_AFTER_BUILD FALSE)
+        target_sources(PackageSmokeInstrument PRIVATE "${CE_ROOT}/tests/PackageSmokeInstrument.cpp")
+        target_compile_definitions(PackageSmokeInstrument PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(PackageSmokeInstrument PRIVATE juce::juce_audio_processors)
         add_executable(CEditorPluginWorkerRealVstSmoke EXCLUDE_FROM_ALL
             "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
             "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"
@@ -2272,6 +2409,24 @@ endif()
 # The isolated Linux editor uses the X Shape extension to clip its native
 # child to the visible part of the JUCE viewport.
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(Ctrl49PanelScan EXCLUDE_FROM_ALL
+        "${CE_ROOT}/src/ControlSurface/Ctrl49PanelScanLinux.cpp"
+        "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp")
+    target_compile_definitions(Ctrl49PanelScan PRIVATE HOSTAGE_SECTION_LAB=1 JUCE_PLUGINHOST_VST3=1
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_include_directories(Ctrl49PanelScan PRIVATE "${CE_ROOT}/src")
+    target_include_directories(Ctrl49PanelScan SYSTEM PRIVATE
+        "${CMAKE_SOURCE_DIR}/JUCE/include/JUCE-8.0.7/modules/juce_audio_processors/format_types/VST3_SDK")
+    target_link_libraries(Ctrl49PanelScan PRIVATE juce::juce_audio_processors)
+    foreach(snapshot_target Ctrl49PanelScan CEditor CEHostStandalone CEHostVST3 Ctrl49RackDemo CEditorInstrumentHostServiceTests CEditorRealPluginCheck)
+        if (TARGET ${snapshot_target})
+            if (NOT TARGET PkgConfig::HOSTAGE_XCB)
+                find_package(PkgConfig REQUIRED)
+                pkg_check_modules(HOSTAGE_XCB REQUIRED IMPORTED_TARGET xcb)
+            endif()
+            target_link_libraries(${snapshot_target} PRIVATE PkgConfig::HOSTAGE_XCB)
+        endif()
+    endforeach()
     foreach(host_target CEditor CEHostStandalone CEHostVST3 Ctrl49RackDemo CEditorPluginWorkerRealVstSmoke)
         if (TARGET ${host_target})
             find_package(X11 REQUIRED COMPONENTS Xext)

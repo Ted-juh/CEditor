@@ -4,12 +4,13 @@
    * the rack's macros as faders a finger can move. A part a stuck note is sounding on is marked.
    */
   import { hostMeters } from '../../stores/hostMeters.js';
-  import { setMacroValue } from '../../stores/instrumentHost.js';
+  import { hostState, setMacroValue } from '../../stores/instrumentHost.js';
   import { meterPercent } from '../../utils/mixerMeters.js';
 
   let { parts = [], macros = [], troubledParts = new Set(), show = 'both' } = $props();
 
-  const partName = (part) => part.pluginName || part.midiOutputName || 'Unresolved part';
+  let anySolo = $derived($hostState.rack.parts.some(part => part.solo));
+  const partName = (part) => part.pluginName || (part.liveInput ? 'Live input' : '') || part.midiOutputName || 'Unresolved part';
   const level = (part, side) => meterPercent($hostMeters.channels[part.partId]?.levels?.[side] ?? -Infinity);
 
   // A fader follows the finger; the macro hears every move and is told when the gesture ends.
@@ -50,13 +51,13 @@
 {#if show !== 'macros'}
   <section class="stage-panel parts-panel" aria-label="Active parts" data-testid="stage-parts">
     <div class="panel-head"><span class="eyebrow">Parts</span>
-      <span class="count">{parts.filter((p) => p.enabled && !p.mute).length} live</span></div>
+      <span class="count">{parts.filter((p) => p.enabled && !p.mute && (!anySolo || p.solo)).length} live</span></div>
     <div class="parts">
       {#each parts as part (part.partId)}
-        <article class="stage-part" class:muted={part.mute || !part.enabled} class:solo={part.solo}
+        <article class="stage-part" class:muted={part.mute || !part.enabled || (anySolo && !part.solo)} class:solo={part.solo}
                  class:troubled={troubledParts.has(part.partId)} data-testid="stage-part">
           <span class="part-state">{!part.enabled ? 'OFF' : troubledParts.has(part.partId) ? 'STUCK NOTE'
-            : part.mute ? 'MUTE' : part.solo ? 'SOLO' : 'LIVE'}</span>
+            : part.mute ? 'MUTE' : part.solo ? 'SOLO' : anySolo ? 'SOLOED OUT' : 'LIVE'}</span>
           <strong>{partName(part)}</strong>
           <span class="preset">{part.presetName || (part.hardware ? part.hardwarePatchName : '') || '—'}</span>
           <div class="meter" aria-hidden="true">

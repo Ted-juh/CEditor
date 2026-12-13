@@ -16,7 +16,7 @@ import path from 'node:path';
 import {
   normalizeProject, sanitizeBaseName, artifactCandidateDirs, resolveArtifacts,
   stagePlan, privateSymbolPlan, isccArgs, TEMPLATE_DEFINES, factoryPerformance,
-  hostageManifestJson, showFileNameFor, factoryShow,
+  hostageManifestJson, showFileNameFor, factoryShow, backingFileIds,
 } from '../../../tools/scripts/build-host-product.mjs';
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -198,6 +198,20 @@ test('every target ships hostage.json, naming the product whose data folder it k
     .filter((op) => op.to.endsWith('hostage.json')).length, 1, 'a disabled target ships none of it');
 });
 
+test('show media from songs and nested racks is staged beside both player forms', () => {
+  const { project } = normalizeProject(goodProject);
+  const asset = '0123456789abcdef0123456789abcdef.wav';
+  const rack = {setlist:{items:[{backing:[{asset}]}]}};
+  const show = {rack, library:{records:[{type:'rack', rackManifest:JSON.stringify(rack)}]}};
+  assert.deepEqual(backingFileIds(show), [asset]);
+  assert.throws(() => backingFileIds(null,{setlist:{items:[{backing:[{asset:'../a.wav'}]}]}}));
+  const {ops} = stagePlan({project, artifacts:foundArtifacts, stageDir:'/s', backingFiles:[{asset, from:'/stems/one.wav'}]});
+  assert.deepEqual(ops.filter(op => op.from === '/stems/one.wav').map(op=>op.to), [
+    path.join('/s','Standalone','shows','Backing files',asset),
+    path.join('/s','VST3','Hostage.vst3','Contents','Resources','shows','Backing files',asset),
+  ]);
+});
+
 test('a show ships in a shows folder beside each target, and is the product\'s first show', () => {
   // The rack alone is not enough: a song that loads its own rack points at a sound-library
   // record, and only the show carries those (HostShow.h).
@@ -294,6 +308,12 @@ test('stage notes are stripped from the rack a product ships', () => {
     patterns: [{ patternId: 'p1', name: 'Beat' }],
   };
 
+  const chart = { items: [{ name:'Verse', chart:'Am    F\nHold on' }] };
+  const withCharts = { ...authored, arrangement:chart, setlist:{ items:[{ notes:'Intro', sections:chart }] } };
+  const stripped = factoryPerformance(withCharts);
+  assert.equal(stripped.arrangement.items[0].chart, '');
+  assert.equal(stripped.setlist.items[0].sections.items[0].chart, '');
+  assert.equal(factoryPerformance(withCharts, {includeStageNotes:true}).arrangement.items[0].chart, chart.items[0].chart);
   const shipped = factoryPerformance(authored);
   assert.equal(shipped.setlist.items[0].notes, '', 'the prose goes');
   assert.equal(shipped.setlist.items[0].name, 'Opener', 'the song name stays — the set is what it plays');
@@ -422,7 +442,9 @@ test('every shipping host entry point uses the isolated live-worker instantiator
       `${name} must report isolation only when its worker executable exists`);
   }
 
-  assert.match(worker, /AudioPluginFormatManager[\s\S]*createPluginInstance\s*\(/,
+  const formats = readRepo('CE', 'src', 'InstrumentHost', 'HostedPluginFormats.h');
+  assert.match(worker, /AudioPluginFormatManager[\s\S]*ceditor::host::createWorkerInstance\s*\(/);
+  assert.match(formats, /createWorkerInstance[\s\S]*initialiseWorkerFormats \(manager, xml\)[\s\S]*manager\.createPluginInstance\s*\(/,
     'the disposable worker owns the only live third-party plug-in constructor');
   assert.doesNotMatch(worker, /enableAllBuses\s*\(/,
     'the worker must preserve negotiated buses instead of activating optional sidechains');
@@ -571,7 +593,7 @@ test('each live worker joins a host-owned bounded Windows job before loading ven
   assert.match(proxy, /createHost \(jobName, error\)[\s\S]*process->start/,
     'Hostage must create and retain the job before starting the child process');
   assert.match(worker,
-    /joinCurrentProcess \(workerJobName, error\)[\s\S]*manager\.addDefaultFormats\(\)/,
+    /joinCurrentProcess \(workerJobName, error\)[\s\S]*ceditor::host::createWorkerInstance\s*\(/,
     'the real worker must join before discovering or constructing vendor code');
   assert.match(stub, /joinCurrentProcess[\s\S]*MessageType::createReply/,
     'the process fixture must obey the same pre-handshake job contract');
@@ -604,7 +626,7 @@ test('unhandled live-worker faults write a fixed-ring minidump with explicit exp
   assert.match(reporter, /metadataPath[\s\S]*WriteFile/,
     'the crash path must persist its precomputed sidecar without JSON work in the handler');
   assert.match(worker,
-    /crashReporter\.install[\s\S]*manager\.createPluginInstance/,
+    /crashReporter\.install[\s\S]*ceditor::host::createWorkerInstance\s*\(/,
     'the reporter must be active before vendor construction begins');
   assert.match(service, /includeWorkerDumps[^\n]*false/,
     'support export must default worker minidumps off at the native command boundary');
@@ -644,6 +666,22 @@ test('the isolated worker fixture repeatedly covers every representative support
     'the fixture must prove that every planned block completed the one-block pipeline');
 });
 
+// Follow component imports from the standalone entry point, including Svelte state
+// modules used by child components. Exclude store definitions from evidence of UI use.
+function hostageComponentSources() {
+  const pending = [path.join(repoRoot, 'CE/web/src/HostRuntime.svelte')];
+  const sources = new Map();
+  while (pending.length) {
+    const file = pending.pop();
+    if (sources.has(file)) continue;
+    const source = readFileSync(file, 'utf8');
+    sources.set(file, source);
+    for (const [, specifier] of source.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.[^'"]+\.svelte(?:\.js)?)['"]/g))
+      pending.push(path.resolve(path.dirname(file), specifier));
+  }
+  return [...sources.values()].join('\n');
+}
+
 test('every command exposed by the Hostage store has a native service handler', () => {
   const store = readFileSync(path.join(
     repoRoot, 'CE', 'web', 'src', 'CE_Application', 'stores', 'instrumentHost.js'), 'utf8');
@@ -651,13 +689,28 @@ test('every command exposed by the Hostage store has a native service handler', 
     repoRoot, 'CE', 'src', 'InstrumentHost', 'InstrumentHostService.cpp'), 'utf8');
 
   const storeCommands = new Set(
-    [...store.matchAll(/cmd:\s*'([^']+)'/g)].map((match) => match[1]));
+    [...store.matchAll(/cmd:\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
+  const ui = hostageComponentSources();
+  for (const [, cmd] of (store + ui).matchAll(/\b(?:practiceCommand|rangeCommand)\(\s*['"](\w+)['"]/g))
+    storeCommands.add(cmd);
+  for (const name of ['BuildKit', 'DrumFileImport', 'SamplePads', 'BuildPatternHead']) {
+    const component = readFileSync(path.join(repoRoot,
+      'CE/web/src/CE_Application/sections/performance', name + '.svelte'), 'utf8');
+    for (const [, cmd] of component.matchAll(/(?:\bcmd:\s*|\bsend\(\s*)['"](\w+)['"]/g))
+      storeCommands.add(cmd);
+  }
+  for (const [, cmd] of ui.matchAll(/\bbuildCommand\(\{\s*cmd:\s*['"](\w+)['"]/g))
+    storeCommands.add(cmd);
+  const practice = readFileSync(path.join(repoRoot, 'CE/web/src/CE_Application/sections/PracticePanel.svelte'), 'utf8');
+  for (const [, cmd] of practice.matchAll(/\bcommand\(\s*['"](\w+)['"]/g))
+    storeCommands.add(cmd);
   const nativeCommands = new Set(
     [...service.matchAll(/cmd\s*==\s*"([^"]+)"/g)].map((match) => match[1]));
   const missing = [...storeCommands].filter((command) => !nativeCommands.has(command)).sort();
   const internalNativeCommands = [
     'addLibraryPath',            // continuation of the native directory chooser
     'getLicence',                // state-refresh compatibility route
+    'kitEraseSteps',             // native pad release commits the steps visited as one undo
     'setSurfaceActive',          // sent by the editor's HoSTage tab opening and closing (panels.js)
     'surfacePerformanceEncoder', // CTRL49 callback and recorded replay action
     'surfaceStepPad',            // CTRL49 callback and recorded replay action
@@ -694,21 +747,7 @@ test('persisted rack and performance lists expose their native edit operations',
 test('every command-sending store export is reachable from Svelte or deliberately internal', () => {
   const store = readFileSync(path.join(
     repoRoot, 'CE', 'web', 'src', 'CE_Application', 'stores', 'instrumentHost.js'), 'utf8');
-  const ui = [
-    'InstrumentHostView.svelte', 'HostMixerPanel.svelte', 'PerformancePanel.svelte',
-    'MidiChainPanel.svelte', 'LayerGroupsPanel.svelte', 'LayerGroupEditor.svelte', 'HostRackCanvas.svelte',
-    'ProductPanel.svelte', 'ReliabilityPanel.svelte', 'LicencePanel.svelte',
-    'StageView.svelte', 'HostSurfacePanel.svelte', 'SoundBrowser.svelte', 'HostLibraryPanel.svelte',
-    'Ctrl49ScreenCard.svelte', 'HostShowsPanel.svelte',
-    // The Performance modulators each own their card, and the commands it sends.
-    'performance/LfoCard.svelte', 'performance/EnvelopeCard.svelte', 'performance/MsegCard.svelte',
-    'performance/RandomCard.svelte', 'performance/SongsPage.svelte',
-    // The sound browser's parts, and the state they share.
-    'sounds/SoundsRail.svelte', 'sounds/SoundsInspector.svelte', 'sounds/SoundsMap.svelte',
-    'sounds/SoundsAuditionBar.svelte', 'sounds/SoundsBulkBar.svelte', 'sounds/SoundsShootout.svelte',
-    'sounds/soundsBrowser.svelte.js', 'sounds/RackLibraryActions.svelte',
-  ].map((name) => readFileSync(path.join(
-    repoRoot, 'CE', 'web', 'src', 'CE_Application', 'sections', name), 'utf8')).join('\n');
+  const ui = hostageComponentSources();
 
   const commandExports = store.split(/(?=export const\s+)/).flatMap((source) => {
     const name = source.match(/^export const\s+(\w+)/)?.[1];
