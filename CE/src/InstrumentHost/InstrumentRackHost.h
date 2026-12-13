@@ -158,7 +158,7 @@ public:
                           const juce::String& stateBlobBase64);
     int  beginEffectLoad (const juce::String& effectId);
     bool commitEffectLoad (const juce::String& effectId, int generation,
-                           std::unique_ptr<juce::AudioProcessor> effect, const ClassInfo& info);
+                           std::unique_ptr<juce::AudioProcessor> effect, const ClassInfo& info, bool statePrepared = false);
     juce::AudioProcessor* getEffect (const juce::String& effectId) const;
     bool effectHasProcessor (const juce::String& effectId) const;
 
@@ -464,7 +464,7 @@ public:
     bool commitLoad (const juce::String& partId, int generation,
                      std::unique_ptr<juce::AudioProcessor> instrument,
                      const ClassInfo& info,
-                     std::optional<juce::String> primedState = std::nullopt);
+                     std::optional<juce::String> primedState = std::nullopt, bool statePrepared = false);
 
     /** Removes the part's instrument (capturing its state first) but keeps the part, its
         identity and its rules — reloading the same class restores where it left off. */
@@ -487,6 +487,15 @@ public:
     bool hasPartSoundMark(const juce::String& id) const;
     bool holdPartSoundMark(const juce::String& id, bool held);
     std::optional<juce::String> captureTargetBlob(const juce::String& id);
+    struct ShowCapture
+    {
+        struct Worker { juce::AudioProcessorGraph::Node::Ptr node; juce::String id; bool effect; };
+        Performance performance;
+        std::vector<Worker> workers;
+        juce::String error;
+        void readWorkers();
+    };
+    ShowCapture prepareShowCapture();
     Performance captureState (juce::String* freshCaptureError = nullptr, bool* incomplete = nullptr);
 
     struct UnresolvedPart

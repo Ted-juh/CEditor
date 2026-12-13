@@ -3,9 +3,25 @@
 #include <juce_core/juce_core.h>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace ceditor::host
 {
+inline int presetProgramIndex (const juce::String& locator)
+{
+    const auto token = locator.fromLastOccurrenceOf ("/", false, false);
+    int index = 0;
+    if (token.isEmpty()) return -1;
+    for (auto c : token)
+    {
+        if (c < '0' || c > '9') return -1;
+        const int digit = (int) (c - '0');
+        if (index > (std::numeric_limits<int>::max() - digit) / 10) return -1;
+        index = index * 10 + digit;
+    }
+    return index;
+}
+
 /** "stateFile" is a file from a preset folder assigned to one plug-in: the plug-in's own saved
     state written to disk under a vendor's extension (Sugar Bytes' .sbtr, for one). It is only
     ever indexed from a folder the host has test-loaded into that plug-in and seen take. */

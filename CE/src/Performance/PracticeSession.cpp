@@ -95,6 +95,7 @@ void Session::configure (const var& change, double now)
     tempo = jlimit (10, 100, (int) change.getProperty ("tempo", tempo));
     split = jlimit (0, 127, (int) change.getProperty ("split", split));
     countIn = jlimit (0, 2, (int) change.getProperty ("countIn", countIn));
+    const int previousLevel = rigLevel;
     rigLevel = jlimit (0, 100, (int) change.getProperty ("rigLevel", rigLevel));
     const auto choice = change.getProperty ("hands", hands).toString();
     if (choice == "both" || choice == "left" || choice == "right") hands = choice;
@@ -119,6 +120,11 @@ void Session::configure (const var& change, double now)
     if (!wait && waiting) { waiting = false; anchor = now; clockAtAnchor = position; }
     if (resume && !onlyPerformanceControls) start (now, oldBar);
     else if (playing && change.hasProperty ("maps")) refreshSchedule (now);
+    else if (playing && previousLevel != rigLevel)
+    {
+        if (rigLevel == 0) releaseRig();
+        else if (previousLevel == 0) reconcileRig();
+    }
 }
 
 double Session::atBeat (double beat) const
@@ -163,14 +169,15 @@ void Session::buildSchedule()
         for (const auto& note : score.tracks[i].notes)
         {
             const double start = atBeat (note.beat);
-            if (start < from || start >= until) continue;
+            const double end = atBeat (note.beat + note.duration);
+            if (end <= from || start >= until) continue;
             const auto role = map.role == "split" ? (note.pitch < split ? "left" : "right") : map.role;
-            if (map.show && handPlayed (role)) due.push_back ({start, note.pitch, barAt (note.beat),
+            if (start >= from && map.show && handPlayed (role)) due.push_back ({start, note.pitch, barAt (note.beat),
                 note.spelling.isEmpty() ? score.pitchName (note.pitch, note.beat) : note.spelling, role, map.rig});
             if (map.rig)
             {
                 edges.push_back ({start, map.part, note.pitch, note.channel, note.velocity, true});
-                edges.push_back ({std::min (until, atBeat (note.beat+note.duration)), map.part, note.pitch, note.channel, 0, false});
+                edges.push_back ({std::min (until, end), map.part, note.pitch, note.channel, 0, false});
             }
         }
     }
@@ -182,24 +189,44 @@ void Session::buildSchedule()
 void Session::refreshSchedule (double now)
 {
     // A live checkbox edit keeps the transport and sounding voices in place.
-    std::set<std::pair<double,int>> matched;
-    for (const auto& d : due)
-        if (d.ms >= position && d.hit) matched.emplace (d.ms,d.pitch);
+    const double earliest = wait ? position : position - 230 * tempo / 100.0;
+    std::set<std::pair<double,int>> matched, pendingLate;
+    for (size_t i = dueCursor; i < due.size(); ++i)
+    {
+        const auto& d = due[i];
+        if (d.hit) matched.emplace (d.ms,d.pitch);
+        else if (d.ms < position && d.ms >= earliest) pendingLate.emplace (d.ms,d.pitch);
+    }
+    for (size_t i = dueCursor; i > 0 && due[i-1].ms >= earliest; --i)
+        matched.emplace (due[i-1].ms,due[i-1].pitch);
     const bool playedBoundary = edgeCursor > 0 && edges[edgeCursor-1].ms == position;
     buildSchedule();
-    dueCursor = (size_t)(std::lower_bound (due.begin(), due.end(), position,
+    dueCursor = (size_t)(std::lower_bound (due.begin(), due.end(), earliest,
         [] (const Due& d, double ms) { return d.ms < ms; }) - due.begin());
-    for (size_t i = dueCursor; i < due.size() && !matched.empty(); ++i)
-        due[i].hit = matched.erase ({due[i].ms,due[i].pitch}) != 0;
-
-    std::map<Key,int> nextHeld, velocities;
-    edgeCursor = 0;
-    const double through = waiting && !playedBoundary ? std::nextafter (position, -INFINITY) : position;
-    while (edgeCursor < edges.size() && edges[edgeCursor].ms <= through)
+    for (size_t i = dueCursor; i < due.size(); ++i)
     {
-        const auto& edge = edges[edgeCursor++];
+        auto& d = due[i];
+        const auto key = std::make_pair (d.ms,d.pitch);
+        d.hit = matched.count (key) || (d.ms < position && !pendingLate.count (key));
+    }
+
+    const double through = waiting && !playedBoundary ? std::nextafter (position, -INFINITY) : position;
+    edgeCursor = position < from ? 0 : static_cast<size_t> (std::upper_bound (edges.begin(), edges.end(), through,
+        [] (double ms, const Edge& e) { return ms < e.ms; }) - edges.begin());
+    reconcileRig();
+    waiting = false;
+    update (now);
+}
+
+void Session::reconcileRig()
+{
+    if (rigLevel == 0) { releaseRig(); return; }
+    std::map<Key,int> nextHeld, velocities;
+    for (size_t i = 0; i < edgeCursor; ++i)
+    {
+        const auto& edge = edges[i];
         const Key key {edge.part,edge.pitch,edge.channel};
-        if (edge.on && rigLevel > 0) { ++nextHeld[key]; velocities[key] = edge.velocity; }
+        if (edge.on) { ++nextHeld[key]; velocities[key] = edge.velocity; }
         else if (auto it = nextHeld.find (key); it != nextHeld.end() && --it->second == 0) nextHeld.erase (it);
     }
     if (send)
@@ -211,8 +238,6 @@ void Session::refreshSchedule (double now)
                                          std::max (1,velocities[key]*rigLevel/100),true);
     }
     held = std::move (nextHeld);
-    waiting = false;
-    update (now);
 }
 
 void Session::start (double now, int bar)
@@ -222,10 +247,14 @@ void Session::start (double now, int bar)
     cursorBar = jlimit (loop ? first : 0, loop ? last : (int)score.bars.size()-1, bar < 0 ? cursorBar : bar);
     from = atBeat (score.bars[(size_t) cursorBar].beat);
     until = atBeat (loop && last+1 < (int)score.bars.size() ? score.bars[(size_t) last+1].beat : score.end);
-    countBeat = atBeat (score.bars[(size_t) cursorBar].beat + 1) - from;
-    const double nextBar = cursorBar+1 < (int)score.bars.size() ? score.bars[(size_t) cursorBar+1].beat : score.end;
-    const int beats = jlimit (1, 32, roundToInt (nextBar-score.bars[(size_t) cursorBar].beat));
-    clockAtAnchor = position = from - countIn * countBeat * beats;
+    const auto& barInfo = score.bars[(size_t) cursorBar];
+    const double firstBeat = barInfo.beat;
+    const auto tempoAfterStart = score.tempo.upper_bound (firstBeat);
+    countBeat = 60000.0 * barInfo.beatUnit / (tempoAfterStart == score.tempo.begin() ? 120.0 : std::prev (tempoAfterStart)->second);
+    const double nextBar = cursorBar+1 < (int)score.bars.size() ? score.bars[(size_t) cursorBar+1].beat
+                                                              : std::max (score.lastBarEnd, score.end);
+    countBeatsPerBar = barInfo.countBeats > 0 ? barInfo.countBeats : jlimit (1, 32, roundToInt (nextBar-firstBeat));
+    clockAtAnchor = position = countStart = from - countIn * countBeat * countBeatsPerBar;
     anchor = now; clickIndex = -1; waiting = false; playing = true;
     prepareRun();
     update (now);
@@ -266,9 +295,9 @@ void Session::emitDueEdges (double through)
         }
     }
 }
-void Session::mark (int pitch, int bar, double offset, const String& result, const String& spelling, const String& hand)
+void Session::mark (int pitch, int bar, double offset, const String& result, const String& spelling, const String& hand, double expectedMs)
 {
-    feedback = object ({{"hand",hand},{"pitch", pitch},{"name", spelling.isEmpty() ? score.pitchName (pitch,beatAt(position)) : spelling},{"bar",bar},{"beat",beatAt(position)},{"offset",roundToInt (offset)},{"result",result}});
+    feedback = object ({{"hand",hand},{"pitch", pitch},{"name", spelling.isEmpty() ? score.pitchName (pitch,beatAt(position)) : spelling},{"bar",bar},{"beat",beatAt(expectedMs >= 0 ? expectedMs : position)},{"offset",roundToInt (offset)},{"result",result}});
     dots.add (feedback);
     if (result == "wrong" || result == "missed" || result == "early" || result == "late")
         ++errorsPerBar[(size_t)bar];
@@ -279,8 +308,8 @@ void Session::update (double now)
     position = clockAtAnchor + std::max (0.0,now-anchor) * tempo / 100.0;
     if (position < from)
     {
-        const int i = (int) std::floor ((position-clockAtAnchor) / countBeat);
-        if (i != clickIndex && click) click (i == 0);
+        const int i = (int) std::floor ((position-countStart) / countBeat);
+        if (i != clickIndex && click) click (i % countBeatsPerBar == 0);
         clickIndex = i;
         return;
     }
@@ -295,7 +324,7 @@ void Session::update (double now)
         }
         else if (!wait && position - d.ms > 230 * tempo / 100.0)
         {
-            mark (d.pitch, d.bar, 0, "missed", d.spelling,d.hand); ++missed; ++dueCursor;
+            mark (d.pitch, d.bar, 0, "missed", d.spelling,d.hand,d.ms); ++missed; ++dueCursor;
             continue;
         }
         break;
@@ -339,7 +368,7 @@ void Session::attack (int pitch, double now)
 void Session::finish (double now)
 {
     for (; dueCursor < due.size(); ++dueCursor)
-        if (!due[dueCursor].hit) { ++missed; mark (due[dueCursor].pitch,due[dueCursor].bar,0,"missed",due[dueCursor].spelling,due[dueCursor].hand); }
+        if (!due[dueCursor].hit) { ++missed; mark (due[dueCursor].pitch,due[dueCursor].bar,0,"missed",due[dueCursor].spelling,due[dueCursor].hand,due[dueCursor].ms); }
     const int total = right + wrong + missed;
     const int accuracy = total ? roundToInt (100.0*right/total) : 0;
     Array<var> worst;

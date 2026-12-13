@@ -11,11 +11,41 @@ public:
     // player's Apply command changes the sound.
     int poll (FeedbackTap& tap,double nowMs)
     {
-        double rate=0;
-        if (nowMs-lastWindowMs > 500) reset();
-        if (!tap.take(samples,rate)) return candidate;
-        lastWindowMs=nowMs;
-        if (!(rate>0)) { reset(); return 0; }
+        for (int i=0; i<FeedbackTap::backlog; ++i)
+        {
+            FeedbackTap::Stamp stamp;
+            const bool available = tap.take (samples, stamp);
+            if (stamp.generation != generation)
+            {
+                reset();
+                generation = stamp.generation;
+            }
+            if (!available) break;
+            const double maxGap = std::max (500.0, 2000.0 * FeedbackTap::size / stamp.rate);
+            if (stamp.sequence != sequence + 1 || stamp.endMs-lastWindowMs > maxGap)
+                clearTone();
+            sequence = stamp.sequence;
+            lastWindowMs = stamp.endMs;
+            expiryMs = stamp.endMs + maxGap;
+            if (nowMs <= expiryMs) analyse (stamp.rate);
+            else clearTone();
+        }
+        if (nowMs > expiryMs) clearTone();
+        return candidate;
+    }
+
+    void reset()
+    {
+        clearTone();
+        lastWindowMs = expiryMs = 0;
+        sequence = generation = 0;
+    }
+
+private:
+    void clearTone() { anchorHz=stableSeconds=0; candidate=0; }
+
+    void analyse (double rate)
+    {
         powers.fill(0);
         for (const auto& channel : samples)
         {
@@ -26,35 +56,38 @@ public:
             for (size_t i=0;i<powers.size();++i) powers[i]+=scratch[i]*scratch[i];
         }
         const double binHz=rate/FeedbackTap::size;
-        const int first=juce::jlimit(1,(int)powers.size()-2,(int)std::ceil(55/binHz));
-        const int end=juce::jlimit(first+1,(int)powers.size()-1,(int)(16000/binHz)+1);
+        const int first=juce::jlimit(1,(int)powers.size()-2,juce::roundToInt(55/binHz));
+        const int end=juce::jlimit(first+1,(int)powers.size()-1,juce::roundToInt(16000/binHz)+1);
         const int peak=(int)std::distance(powers.begin(),std::max_element(powers.begin()+first,powers.begin()+end));
         double total=0;
-        for (int i=first;i<end;++i) total+=powers[i];
+        for (const auto power : powers) total += power;
         const double centre=powers[peak], left=powers[peak-1], right=powers[peak+1];
         if (!std::isfinite(total) || centre<FeedbackTap::size*FeedbackTap::size*1e-5
-            || centre+left+right < 0.38*total)
-        { reset(); return 0; }
+            || centre < left || centre < right || centre+left+right < 0.38*total)
+        { clearTone(); return; }
         const double a=std::log(left+1e-12), b=std::log(centre+1e-12), c=std::log(right+1e-12);
         const double denominator=a-2*b+c;
         const double offset=denominator < -1e-6 ? juce::jlimit(-0.5,0.5,0.5*(a-c)/denominator) : 0;
         const double frequency=(peak+offset)*binHz;
-        if (std::abs(frequency-lastHz)>std::max(binHz,frequency*.015))
-        { stableSeconds=0; candidate=0; }
-        stableSeconds+=FeedbackTap::size/rate;
-        lastHz=frequency;
-        if (stableSeconds>=.35) candidate=juce::jlimit(55,16000,juce::roundToInt(frequency));
-        return candidate;
+        const int hz = juce::roundToInt (frequency);
+        if (! FeedbackTap::supportsNotch (hz, rate))
+        { clearTone(); return; }
+        if (anchorHz == 0 || std::abs (frequency-anchorHz) > std::max (binHz,anchorHz*.015))
+        {
+            clearTone();
+            anchorHz = frequency;
+        }
+        stableSeconds += FeedbackTap::size/rate;
+        if (stableSeconds >= .35) candidate = hz;
     }
-    void reset() { lastHz=0; stableSeconds=0; candidate=0; }
 
-private:
     juce::dsp::FFT fft {FeedbackTap::order};
     juce::dsp::WindowingFunction<float> window {FeedbackTap::size,juce::dsp::WindowingFunction<float>::hann};
     FeedbackTap::Window samples;
     std::array<float,FeedbackTap::size*2> scratch;
     std::array<float,FeedbackTap::size/2> powers;
-    double lastHz=0,stableSeconds=0,lastWindowMs=0;
+    uint64_t generation=0, sequence=0;
+    double anchorHz=0,stableSeconds=0,lastWindowMs=0,expiryMs=0;
     int candidate=0;
 };
 }

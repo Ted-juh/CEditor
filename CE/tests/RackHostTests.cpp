@@ -12,6 +12,7 @@
 
 #include "InstrumentHost/InstrumentRackHost.h"
 #include "InstrumentHost/InterfaceChannelMap.h"
+#include "InstrumentHost/EffectAnalysis.h"
 #include "InstrumentHost/PluginWorkerBoundary.h"
 #include "StubSynthProcessor.h"
 #include <iostream>
@@ -887,6 +888,14 @@ void testSongTail()
     rig.noteOn(1,67); rig.settle();
     check(near(rig.level(),.4f) && oldSynth->activeNotes==1 && newSynth->activeNotes==1,
           "a new note sounds in the new rack beside the old chord and never retriggers the old instrument");
+    for (int pedal : {66,69})
+    {
+        rig.midi.addEvent (juce::MidiMessage::controllerEvent (1,pedal,0), 0);
+        rig.process();
+        check (std::any_of (oldSynth->received.begin(),oldSynth->received.end(),[&](const auto& m) {
+            return m.isControllerOfType (pedal) && m.getControllerValue()==0;
+        }), "retired song receives release for hold pedal " + juce::String (pedal));
+    }
     rig.noteOff(1,60); rig.process();
     check(oldSynth->activeNotes==0,"a physical key release reaches the retired instrument");
     rig.host.panicAll(); rig.settle();
@@ -895,6 +904,26 @@ void testSongTail()
 
 void testSmoothEffectBypass()
 {
+    {
+        ceditor::host::EffectAnalysis analysis;
+        analysis.prepare (10240);
+        // Four 100 ms windows in one callback, with no intermediate UI polls.
+        juce::AudioBuffer<float> input (1,4096), output (1,4096);
+        input.clear(); output.clear();
+        std::fill_n (input.getWritePointer (0),1024,.5f);
+        std::fill_n (output.getWritePointer (0),1024,.5f);
+        std::fill_n (output.getWritePointer (0,1024),1024,.25f);
+        analysis.before (input); analysis.after (output);
+        auto reading = analysis.reading();
+        auto levels = reading["outputHistory"];
+        check (levels.size()==40 && std::abs ((float)levels[36]+6.02f)<.1f
+               && std::abs ((float)levels[37]+12.04f)<.1f && (float)levels[38]<-80.f,
+               "late UI poll preserves the actual loud, quiet and silent effect windows");
+        check (std::abs ((float)reading["tail"]-.1f)<.001f && reading["label"].toString()=="Silent",
+               "a tail between UI polls is measured in audio time and ends at silence");
+        analysis.prepare (48000);
+        check (analysis.reading().isVoid(), "restarting audio clears the previous effect reading");
+    }
     struct Delay final : ceditor::test::StubEffectProcessor
     {
         Delay() {setLatencySamples(0);}
@@ -1454,20 +1483,86 @@ int main()
         ceditor::host::InputPerformanceTools tools;
         tools.prepare(48000);
         juce::AudioBuffer<float> audio(2,4096);
+        audio.clear();
         tools.command("tune");
         for(int n=0;n<4096;++n)
             audio.setSample(0,n,(float)std::sin(n*juce::MathConstants<double>::twoPi*440/48000));
         tools.process(audio);
         check(near((float)tools.state()["frequency"],440,2) && audio.getMagnitude(0,4096)==0,
               "Live input tuner identifies A4 while silencing its output");
+        const auto tone = [&](int channel, double frequency, float offset)
+        {
+            audio.clear();
+            for (int n=0; n<audio.getNumSamples(); ++n)
+                audio.setSample (channel,n,offset + .1f * (float)std::sin (n*juce::MathConstants<double>::twoPi*frequency/48000));
+            tools.process (audio);
+            return (float)tools.state()["frequency"];
+        };
+        check (near (tone (0,41.2,0),41.2f,.5f), "a low bass E uses its full period rather than the initial correlation slope");
+        check (near (tone (1,110,.7f),110,.8f), "a right-channel A2 is recognised even with a large DC offset");
+        check (tone (0,0,.4f)==0, "constant input does not report a note");
+        tone (0,440,0);
+        tools.command ("endTune");
+        tools.command ("tune");
+        check ((float)tools.state()["frequency"]==0, "reopening the tuner waits for a fresh window");
+        juce::AudioBuffer<float> half (2,2048);
+        half.clear();
+        for(int n=0;n<2048;++n) half.setSample(0,n,(float)std::sin(n*juce::MathConstants<double>::twoPi*440/48000));
+        tools.process (half);
+        tools.command ("endTune");
+        tools.command ("tune");
+        half.clear(); tools.process (half);
+        check ((float)tools.state()["frequency"]==0, "half a pitch window from a previous tuning session is discarded");
+        tools.prepare (44100);
+        audio.clear(); audio.setSample (1,0,1); tools.process (audio);
+        check ((bool)tools.state()["tuning"] && audio.getMagnitude (0,4096)==0,
+               "repreparing the audio device keeps the active tuner muted");
+        tools.prepare (48000);
         tools.command("endTune");
         tools.command("record");
         audio.clear(); audio.setSample(0,0,0.25f); tools.process(audio);
+        tools.command ("record");
+        check (near ((float)(double)tools.state()["seconds"],4096.f/48000.f,.00001f),
+               "a repeated Record command keeps the start of the take");
         tools.command("overdub"); audio.clear(); audio.setSample(0,0,0.5f); tools.process(audio);
         tools.command("play"); audio.clear(); tools.process(audio);
         check(near(audio.getSample(0,0),0.75f),"Live input loop preserves recorded and overdubbed audio");
         tools.command("stop"); audio.clear(); tools.process(audio);
         check(audio.getMagnitude(0,4096)==0,"Stopped input loop passes silence");
+        tools.prepare (48000);
+        tools.command ("play"); audio.clear(); tools.process (audio);
+        check (near (audio.getSample (0,0),.75f), "same-rate preparation retains loop content and stopped playback can resume");
+        tools.prepare (44100);
+        check (tools.state()["mode"].toString()=="Empty" && (double)tools.state()["seconds"]==0,
+               "a sample-rate change clears a loop recorded on the old clock");
+        tools.command ("record");
+        juce::AudioBuffer<float> mono (1,4); mono.clear(); mono.setSample (0,0,.3f);
+        tools.process (mono); tools.command ("overdub");
+        mono.clear(); mono.setSample (0,0,.2f); tools.process (mono);
+        tools.command ("play"); audio.clear(); tools.process (audio);
+        check (near (audio.getSample (0,0),.5f) && near (audio.getSample (1,0),.5f),
+               "mono recording and overdub supply both channels when played in stereo");
+        std::atomic<bool> polling {false}, done {false};
+        std::thread display ([&]
+        {
+            do
+            {
+                tools.state();
+                polling.store (true);
+            } while (! done.load());
+        });
+        while (! polling.load()) std::this_thread::yield();
+        juce::AudioBuffer<float> playback (2,4);
+        bool continuous = true;
+        for (int block = 0; block < 10000; ++block)
+        {
+            playback.clear();
+            tools.process (playback);
+            if (! near (playback.getSample (0,0),.5f)) continuous = false;
+        }
+        done.store (true);
+        display.join();
+        check (continuous, "loop playback remains continuous while another thread polls its status");
         tools.command("clear");
         check((double)tools.state()["seconds"]==0,"Clearing an input loop resets its length");
     }

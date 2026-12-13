@@ -38,12 +38,13 @@ private:
     void refreshSchedule (double now);
     void finish (double now);
     void releaseRig();
+    void reconcileRig();
     void emitDueEdges (double until);
     double atBeat (double beat) const;
     double beatAt (double position) const;
     int barAt (double beat) const;
     bool handPlayed (const juce::String& role) const;
-    void mark (int pitch, int bar, double offset, const juce::String& result, const juce::String& spelling = {}, const juce::String& hand = {});
+    void mark (int pitch, int bar, double offset, const juce::String& result, const juce::String& spelling = {}, const juce::String& hand = {}, double expectedMs = -1);
     Score score;
     std::vector<Mapping> maps;
     std::vector<Timing> clock;
@@ -60,7 +61,8 @@ private:
     int cursorBar = 0, right = 0, wrong = 0, early = 0, late = 0, onTime = 0, missed = 0, clickIndex = -1;
     unsigned revision = 0;
     bool wait = false, loop = false, playing = false, waiting = false;
-    double position = 0, from = 0, until = 0, anchor = 0, clockAtAnchor = 0, countBeat = 500;
+    double position = 0, from = 0, until = 0, anchor = 0, clockAtAnchor = 0, countBeat = 500, countStart = 0;
+    int countBeatsPerBar = 4;
     size_t dueCursor = 0, edgeCursor = 0;
 };
 }

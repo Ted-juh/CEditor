@@ -6,7 +6,7 @@ on:
       linux_version:
         description: Debian package version
         required: true
-        default: '0.1.4~linuxpreview68'
+        default: '0.1.4~linuxpreview69'
 
 permissions:
   contents: read
@@ -53,11 +53,11 @@ jobs:
           xvfb-run -a bash -e -c '
             cmake -S . -B build/hostage-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCEDITOR_BUILD_APP=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=OFF \
-              -DCEDITOR_SCANNER_WORKER=ON -DCEDITOR_PLUGIN_WORKER=ON \
+              -DCEDITOR_SCANNER_WORKER=ON -DCEDITOR_PLUGIN_WORKER=ON -DCEDITOR_REAL_VST_SMOKE=ON \
               -DCEDITOR_JUCE_HELPER_DIR="$1"
             cmake --build build/hostage-ci --parallel 4 --target CEHostStandalone \
               CEditorPluginScanner CEditorPluginWorker CEditorInstrumentHostServiceTests \
-              CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests
+              CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests PackageSmokeInstrument_VST3 CEditorPluginWorkerRealVstSmoke
           ' bash "$helpers"
       - name: Check fresh saves, sample kits, MIDI transport and controller assets
         run: |
@@ -83,12 +83,22 @@ jobs:
             export XDG_CONFIG_HOME="$RUNNER_TEMP/hostage-smoke-config"
             export XDG_DATA_HOME="$RUNNER_TEMP/hostage-smoke-data"
             export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1
+            export HOSTAGE_PACKAGE_READY_FILE="$RUNNER_TEMP/rack-ready"
+            export HOSTAGE_SMOKE_REQUIRE_SOUND=1
+            native="$PWD/build/hostage-ci"
+            "$native/CEditorPluginWorkerRealVstSmoke" /usr/lib/hostage/CEditorPluginScanner /usr/lib/hostage/CEditorPluginWorker \
+              "$native/PackageSmokeInstrument_artefacts/Release/VST3/PackageSmokeInstrument.vst3"
             cd "$RUNNER_TEMP"
             /usr/bin/hostage >hostage-startup.log 2>&1 &
             app_pid=$!
             trap "kill $app_pid 2>/dev/null || true; wait $app_pid || true" EXIT
             timeout 90s xdotool search --sync --onlyvisible --pid "$app_pid" --name HoSTage
-            kill -0 "$app_pid"
+            for i in {1..90}; do
+              kill -0 "$app_pid"
+              if test -s "$HOSTAGE_PACKAGE_READY_FILE"; then break; fi
+              sleep 1
+            done
+            test "$(cat "$HOSTAGE_PACKAGE_READY_FILE")" = ready
           '
       - uses: actions/upload-artifact@v7
         with:
@@ -127,7 +137,7 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $studio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $vcvars = Join-Path $studio 'VC/Auxiliary/Build/vcvars64.bat'
-          $command = "`"$vcvars`" && cmake --build --preset hostage-windows-release --target CEditorInstrumentHostServiceTests CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests"
+          $command = "`"$vcvars`" && cmake -S . -B build/hostage-windows -DCEDITOR_REAL_VST_SMOKE=ON && cmake --build --preset hostage-windows-release --target CEditorInstrumentHostServiceTests CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests PackageSmokeInstrument_VST3 CEditorPluginWorkerRealVstSmoke"
           cmd /c $command
           if ($LASTEXITCODE -ne 0) { throw 'Building native HoSTage tests failed.' }
           $native = 'build/hostage-windows/Release'
@@ -160,6 +170,11 @@ jobs:
               throw "Missing installed file: $item"
             }
           }
+          $env:HOSTAGE_SMOKE_REQUIRE_SOUND = '1'
+          $fixture = Resolve-Path 'build/hostage-windows/PackageSmokeInstrument_artefacts/Release/VST3/PackageSmokeInstrument.vst3'
+          & 'build/hostage-windows/Release/CEditorPluginWorkerRealVstSmoke.exe' "$destination/CEditorPluginScanner.exe" "$destination/CEditorPluginWorker.exe" $fixture.Path
+          if ($LASTEXITCODE -ne 0) { throw 'Installed scanner or live worker smoke failed.' }
+          $env:HOSTAGE_PACKAGE_READY_FILE = Join-Path $env:RUNNER_TEMP 'rack-ready'
           $app = Start-Process -FilePath (Join-Path $destination 'HoSTage.exe') -WorkingDirectory $destination -PassThru
           try {
             $limit = [DateTime]::UtcNow.AddSeconds(90)
@@ -167,9 +182,10 @@ jobs:
               Start-Sleep -Seconds 1
               $app.Refresh()
               if ($app.HasExited) { throw "HoSTage closed during startup with code $($app.ExitCode)." }
-              if ($app.MainWindowHandle -ne 0) { break }
+              if (($app.MainWindowHandle -ne 0) -and (Test-Path $env:HOSTAGE_PACKAGE_READY_FILE)) { break }
             } while ([DateTime]::UtcNow -lt $limit)
             if ($app.MainWindowHandle -eq 0) { throw 'HoSTage did not open a window.' }
+            if ((Get-Content $env:HOSTAGE_PACKAGE_READY_FILE -Raw) -ne 'ready') { throw 'Rack interface did not become ready.' }
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id }
           }

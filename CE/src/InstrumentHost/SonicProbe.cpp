@@ -54,29 +54,44 @@ Spectrum analyseSpectrum (const ProbeRender& render, const ProbeSpec& spec)
 {
     Spectrum out;
     const auto& audio = render.audio;
-    if (audio.getNumSamples() < fftSize || audio.getNumChannels() == 0)
+    if (audio.getNumSamples() == 0 || audio.getNumChannels() == 0)
         return out;
 
-    const auto start = spectrumStart (render, spec);
-    std::vector<float> data ((size_t) fftSize * 2, 0.0f);
-
-    // Channels summed to mono: a spectral centroid is about colour, and a sound panned hard left
-    // has the same colour as one panned hard right.
+    int start = spectrumStart (render, spec);
+    // A pluck or drum can have finished before the sustain window. Use its
+    // loudest window when the preferred window contains no measurable signal.
+    auto magnitudeAt = [&](int at) {
+        return audio.getMagnitude (at, std::min (fftSize, audio.getNumSamples() - at));
+    };
+    if (magnitudeAt (start) < 1.0e-5f)
+    {
+        float highest = 0;
+        for (int at = 0; at < audio.getNumSamples(); at += fftSize / 2)
+        {
+            const int n = std::min (fftSize, audio.getNumSamples()-at);
+            float energy = 0;
+            for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+            {
+                const float rms = audio.getRMSLevel (ch, at, n);
+                energy += rms * rms * n;
+            }
+            if (energy > highest) { start = at; highest = energy; }
+        }
+    }
+    const int count = std::min (fftSize, audio.getNumSamples() - start);
+    std::vector<float> data (fftSize * 2);
+    std::vector<double> powers (fftSize / 2);
+    juce::dsp::WindowingFunction<float> window (fftSize, juce::dsp::WindowingFunction<float>::hann);
+    juce::dsp::FFT fft (fftOrder);
     for (int channel = 0; channel < audio.getNumChannels(); ++channel)
     {
-        const auto* source = audio.getReadPointer (channel, start);
-        for (int i = 0; i < fftSize; ++i)
-            data[(size_t) i] += source[i];
+        std::fill (data.begin(), data.end(), 0.f);
+        std::copy_n (audio.getReadPointer (channel, start), count, data.begin() + (fftSize-count)/2);
+        window.multiplyWithWindowingTable (data.data(), fftSize);
+        fft.performFrequencyOnlyForwardTransform (data.data(), true);
+        for (size_t bin = 0; bin < powers.size(); ++bin)
+            powers[bin] += (double) data[bin] * data[bin] / audio.getNumChannels();
     }
-
-    const auto scale = 1.0f / (float) audio.getNumChannels();
-    juce::dsp::WindowingFunction<float> window (fftSize, juce::dsp::WindowingFunction<float>::hann);
-    for (int i = 0; i < fftSize; ++i)
-        data[(size_t) i] *= scale;
-    window.multiplyWithWindowingTable (data.data(), (size_t) fftSize);
-
-    juce::dsp::FFT fft (fftOrder);
-    fft.performFrequencyOnlyForwardTransform (data.data());
 
     const auto binHz = (float) (render.sampleRate / fftSize);
     double weighted = 0.0, total = 0.0, logSum = 0.0;
@@ -89,8 +104,7 @@ Spectrum analyseSpectrum (const ProbeRender& render, const ProbeSpec& spec)
 
     for (int bin = firstBin; bin < lastBin; ++bin)
     {
-        const auto magnitude = data[(size_t) bin];
-        const auto power = magnitude * magnitude;
+        const auto power = powers[(size_t) bin];
         weighted += (double) power * bin * binHz;
         total += power;
         logSum += std::log ((double) power + 1.0e-12);
@@ -272,14 +286,16 @@ SonicProfile analyseProbe (const ProbeRender& loud, const ProbeRender& quiet, co
     // probe, so a pad that outlasts it reports the probe's length — which reads as "at least
     // this long" and is the honest answer rather than a wrong one.
     const auto holdWindow = juce::jmax (1, (int) (0.1 * loud.sampleRate));
-    const auto sustained = rmsOf (audio, juce::jmax (0, loud.noteOffSample - holdWindow), holdWindow);
+    const auto loudOff = juce::jlimit (0, samples, loud.noteOffSample);
+    const auto loudWindow = std::min (loudOff, holdWindow);
+    const auto sustained = rmsOf (audio, loudOff - loudWindow, loudWindow);
     const auto tailFloor = juce::jmax (1.0e-5f, sustained * 0.001f);
 
     int quiet60 = samples - 1;
-    while (quiet60 > loud.noteOffSample && peakAt (audio, quiet60) < tailFloor)
+    while (quiet60 > loudOff && peakAt (audio, quiet60) < tailFloor)
         --quiet60;
 
-    profile.tailSeconds = (float) juce::jmax (0.0, (quiet60 - loud.noteOffSample) / loud.sampleRate);
+    profile.tailSeconds = (float) juce::jmax (0.0, (quiet60 - loudOff) / loud.sampleRate);
     profile.tail = normaliseTail (profile.tailSeconds);
 
     // WIDTH: how much the two sides disagree. A correlation of 1 is mono however loud it is;
@@ -315,9 +331,10 @@ SonicProfile analyseProbe (const ProbeRender& loud, const ProbeRender& quiet, co
     // the maximum answer — that is a sound that needs to be hit.
     if (quiet.audio.getNumSamples() > 0 && quiet.audio.getNumChannels() > 0)
     {
-        const auto window = juce::jmin (holdWindow, quiet.audio.getNumSamples());
-        const auto loudRms = rmsOf (audio, juce::jmax (0, loud.noteOffSample - window), window);
-        const auto quietRms = rmsOf (quiet.audio, juce::jmax (0, quiet.noteOffSample - window), window);
+        const auto quietOff = juce::jlimit (0, quiet.audio.getNumSamples(), quiet.noteOffSample);
+        const auto window = std::min (loudWindow, quietOff);
+        const auto loudRms = rmsOf (audio, loudOff - window, window);
+        const auto quietRms = rmsOf (quiet.audio, quietOff - window, window);
         if (loudRms > 1.0e-6f)
         {
             const auto decibels = juce::Decibels::gainToDecibels (juce::jmax (1.0e-6f, quietRms / loudRms),
@@ -337,11 +354,11 @@ SonicProfile analyseProbe (const ProbeRender& loud, const ProbeRender& quiet, co
     // THE DRAWING. Peak per bucket, normalised to the loudest — the shape, not the level, is
     // what makes a slow pad recognisable as one at 190 pixels wide.
     profile.envelope.ensureStorageAllocated (sonicEnvelopePoints);
-    const auto bucket = juce::jmax (1, samples / sonicEnvelopePoints);
     for (int point = 0; point < sonicEnvelopePoints; ++point)
     {
-        const auto start = juce::jmin (samples - 1, point * bucket);
-        const auto length = juce::jmin (bucket, samples - start);
+        const int start = (int) ((juce::int64) point * samples / sonicEnvelopePoints);
+        const int end = (int) ((juce::int64) (point+1) * samples / sonicEnvelopePoints);
+        const int length = std::max (1, end-start);
         float bucketPeak = 0.0f;
         for (int i = 0; i < length; ++i)
             bucketPeak = juce::jmax (bucketPeak, peakAt (audio, start + i));

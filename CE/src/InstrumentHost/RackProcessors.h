@@ -150,6 +150,7 @@ public:
 
     void prepareToPlay (double rate, int maximumExpectedSamplesPerBlock) override
     {
+        articulations.resetTriggers();
         backingRate = rate;
         const auto size = (size_t) juce::jmax (256, maximumExpectedSamplesPerBlock * 4);
         unpitched.ensureSize(size);
@@ -207,7 +208,7 @@ public:
         if (engine != nullptr && partIndex >= 0)
         {
             articulations.process (engine->stagingFor (partIndex), articulationStaging,
-                                   stagingActions);
+                                   stagingActions, perf::ArticulationManagerEngine::Source::sequencer);
             merged.clear();
             merged.addEvents (scratch, 0, -1, 0);
             merged.addEvents (articulationStaging, 0, -1, 0);

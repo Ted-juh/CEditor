@@ -83,11 +83,33 @@ int runAudition (const std::string& jobPath)
     for (const auto& preset : presets)
     {
         ++index;
+        if (jobHas ("partial-done") && index == 2) break;
 
         // Named before it is touched: this is the marker that lets the coordinator blame
         // exactly one preset when the process dies.
         std::printf ("<TRYING recordId=\"%s\"/>\n", preset.recordId.c_str());
         std::fflush (stdout);
+
+        if (jobHas ("split-utf8"))
+        {
+            std::printf ("<FINDING recordId=\"%s\" problem=\"caf", preset.recordId.c_str());
+            std::putchar (0xc3);
+            std::fflush (stdout);
+            std::this_thread::sleep_for (std::chrono::milliseconds (100));
+            std::putchar (0xa9);
+            std::puts ("\"/>");
+            std::fflush (stdout);
+            continue;
+        }
+        if (jobHas ("stalled-noise"))
+        {
+            for (int i = 0; i < 25; ++i)
+            {
+                std::puts ("plug-in diagnostic");
+                std::fflush (stdout);
+                std::this_thread::sleep_for (std::chrono::milliseconds (40));
+            }
+        }
 
         if (jobHas ("chatty"))
         {

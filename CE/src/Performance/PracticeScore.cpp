@@ -70,27 +70,28 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
             if (pattern.noteCount == 0)
             {
                 build.score.silentMidiTracks.push_back (t + 1);
-                continue;
             }
             const auto offset = build.score.end;
             build.score.lastBarEnd = offset + pattern.score.lastBarEnd;
             for (const auto& [beat,bpm] : pattern.score.tempo) build.score.tempo[offset+beat]=bpm;
             for (const auto& [beat, fifths] : pattern.score.keySignatures) build.score.keySignatures[offset+beat] = fifths;
+            if (pattern.score.bars.size() > maxBars - build.score.bars.size()) throw LimitExceeded {};
             for (const auto& bar : pattern.score.bars)
-                build.score.bars.push_back ({offset+bar.beat,String ((int)build.score.bars.size()+1)});
+                build.score.bars.push_back ({offset+bar.beat,String ((int)build.score.bars.size()+1), bar.countBeats, bar.beatUnit});
             for (const auto& track : pattern.score.tracks)
                 for (auto n : track.notes)
                 {
                     n.beat += offset;
                     build.add (String(t)+"-"+track.id,track.name,track.hand,track.drums,n);
                 }
+            build.score.end = offset + pattern.score.end;
         }
         return;
     }
     const int ticks = midi.getTimeFormat();
     const double fps = -(ticks >> 8);
     const double ticksPerSecond = (fps == 29 ? 30000.0 / 1001.0 : fps) * (ticks & 255);
-    if (ticks < 0 && ticksPerSecond <= 0) throw Unsupported { "Invalid MIDI time division." };
+    if (ticks < 0 && (ticksPerSecond <= 0 || (fps != 24 && fps != 25 && fps != 29 && fps != 30))) throw Unsupported { "Invalid MIDI time division." };
     MidiMessageSequence tempos;
     midi.findAllTempoEvents (tempos);
     struct Segment { double tick, beat, bpm; };
@@ -112,7 +113,7 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
         clock.push_back ({ m.getTimeStamp(), beat, 60.0 / seconds });
         build.score.tempo[beat] = 60.0 / seconds;
     }
-    std::map<double, double> meters {{ 0, 4 }};
+    std::map<double, std::pair<int,double>> meters {{ 0, {4, 1.0} }};
     for (int t = 0; t < midi.getNumTracks(); ++t)
     {
         const int before = build.noteCount;
@@ -131,7 +132,7 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
             {
                 int n, d;
                 m.getTimeSignatureInfo (n, d);
-                if (n > 0 && d > 0) meters[beat] = 4.0 * n / d;
+                if (n > 0 && d > 0) meters[beat] = {n, 4.0 / d};
             }
             if (!m.isNoteOn() || !event->noteOffObject) continue;
             const int ch = m.getChannel();
@@ -162,13 +163,15 @@ void midiScore (MemoryInputStream& stream, Builder& build, int trackOffset = 0)
         }
         build.score.keySignatures[0] = best;
     }
+    build.score.end = std::max (build.score.end, beatAt (midi.getLastTimestamp()));
     int bar = 0;
     for (double beat = 0; beat < build.score.end; )
     {
         if (++bar > maxBars) throw LimitExceeded {};
-        build.score.bars.push_back ({ beat, String (bar) });
         auto next = meters.upper_bound (beat);
-        const double length = std::prev (next)->second;
+        const auto [beats, unit] = std::prev (next)->second;
+        build.score.bars.push_back ({ beat, String (bar), beats, unit });
+        const double length = beats * unit;
         beat = next == meters.end() ? beat + length : std::min (beat + length, next->first);
         build.score.lastBarEnd = beat;
     }
@@ -189,21 +192,37 @@ String zipText (ZipFile& zip, const String& name)
 struct Measure
 {
     String label;
-    double duration = 0;
+    double duration = 0, beatUnit = 1;
+    int countBeats = 4;
     bool repeatStart = false;
     int repeatTimes = 0;
     std::set<int> endings;
     std::vector<std::pair<double, double>> tempo;
-    struct Tone { Note note; int staff, voice; bool startTie, stopTie; };
+    struct Tone { Note note; int staff; String voice; bool startTie, stopTie, unpitched; };
     std::vector<Tone> notes;
 };
 
-std::vector<Measure> xmlPart (const XmlElement& part)
+struct Instrument
 {
+    int channel = 1, drumPitch = -1;
+};
+std::vector<Measure> xmlPart (const XmlElement& part, const XmlElement* definition)
+{
+    Instrument defaultInstrument;
+    std::map<String, Instrument> instruments;
+    if (definition)
+        for (auto* midi : definition->getChildWithTagNameIterator ("midi-instrument"))
+        {
+            Instrument instrument { jlimit (1, 16, number (*midi, "midi-channel", 1)),
+                                    jlimit (0, 128, number (*midi, "midi-unpitched", 0)) - 1 };
+            if (instruments.empty()) defaultInstrument = instrument;
+            instruments[midi->getStringAttribute ("id")] = instrument;
+        }
     std::vector<Measure> measures;
-    int divisions = 1, transpose = 0, diatonicShift = 0;
+    double divisions = 1;
+    int transpose = 0, diatonicShift = 0;
     bool spellTransposed = true;
-    double meterLength = 4;
+    double meterLength = 4, meterUnit = 1;
     std::set<int> endings;
     for (auto* measure : part.getChildWithTagNameIterator ("measure"))
     {
@@ -216,7 +235,12 @@ std::vector<Measure> xmlPart (const XmlElement& part)
         {
             if (e->hasTagName ("attributes"))
             {
-                divisions = std::max (1, number (*e, "divisions", divisions));
+                if (auto* d = e->getChildByName ("divisions"))
+                {
+                    divisions = d->getAllSubText().getDoubleValue();
+                    if (!std::isfinite (divisions) || divisions <= 0)
+                        throw Unsupported { "Invalid MusicXML divisions." };
+                }
                 if (auto* key = e->getChildByName ("transpose"))
                 {
                     const int octaves = number (*key, "octave-change", 0);
@@ -226,19 +250,48 @@ std::vector<Measure> xmlPart (const XmlElement& part)
                     diatonicShift = number (*key, "diatonic", 7 * (chromatic / 12)) + 7 * octaves;
                 }
                 if (auto* time = e->getChildByName ("time"))
-                    meterLength = 4.0 * std::max (1, number (*time, "beats", 4))
-                                     / std::max (1, number (*time, "beat-type", 4));
+                {
+                    double total = 0, smallestUnit = 4;
+                    double beats = 0;
+                    for (auto* component : time->getChildIterator())
+                    {
+                        if (component->hasTagName ("beats"))
+                        {
+                            beats = 0;
+                            for (const auto& term : StringArray::fromTokens (component->getAllSubText(), "+", {}))
+                                beats += jlimit (0, 1024, term.getIntValue());
+                        }
+                        else if (component->hasTagName ("beat-type"))
+                        {
+                            const int denominator = component->getAllSubText().getIntValue();
+                            if (denominator > 0 && beats > 0)
+                            {
+                                const double unit = 4.0 / denominator;
+                                total += beats * unit;
+                                smallestUnit = std::min (smallestUnit, unit);
+                            }
+                            beats = 0;
+                        }
+                    }
+                    if (total > 0) { meterLength = total; meterUnit = smallestUnit; }
+                }
             }
             auto* sound = e->hasTagName ("sound") ? e : e->getChildByName ("sound");
-            if (sound && sound->getDoubleAttribute ("tempo") > 0)
-                m.tempo.emplace_back (std::max (0.0, cursor + (double) number (*e, "offset", 0) / divisions),
-                                      sound->getDoubleAttribute ("tempo"));
+            const double playbackTempo = sound ? sound->getDoubleAttribute ("tempo") : 0.0;
+            const bool hasPlaybackTempo = std::isfinite (playbackTempo) && playbackTempo > 0;
+            const double offset = childText (*e, "offset").getDoubleValue() / divisions;
+            if (hasPlaybackTempo)
+            {
+                const double playbackOffset = sound->getChildByName ("offset")
+                    ? childText (*sound, "offset").getDoubleValue() / divisions : offset;
+                m.tempo.emplace_back (std::max (0.0, cursor + playbackOffset), playbackTempo);
+            }
             if (e->hasTagName ("barline"))
             {
                 if (auto* r = e->getChildByName ("repeat"))
                 {
                     if (r->getStringAttribute ("direction") == "forward") m.repeatStart = true;
-                    else m.repeatTimes = jlimit (2, 32, r->getIntAttribute ("times", 2));
+                    else if (r->getStringAttribute ("direction") == "backward") m.repeatTimes = jlimit (1, 32, r->getIntAttribute ("times", 2));
                 }
                 if (auto* ending = e->getChildByName ("ending"))
                 {
@@ -252,36 +305,53 @@ std::vector<Measure> xmlPart (const XmlElement& part)
                     else endings.clear();
                 }
             }
-            if (!sound && e->hasTagName ("direction"))
-                if (auto* dir = e->getChildByName ("direction-type"))
+            if (!hasPlaybackTempo && e->hasTagName ("direction"))
+                for (auto* dir : e->getChildWithTagNameIterator ("direction-type"))
                     if (auto* met = dir->getChildByName ("metronome"))
                     {
-                        const StringArray units {"whole","half","quarter","eighth","16th","32nd"};
+                        const StringArray units {"maxima","long","breve","whole","half","quarter","eighth","16th","32nd","64th","128th","256th","512th","1024th"};
                         const int unit = units.indexOf (childText (*met,"beat-unit"));
                         double bpm = childText (*met,"per-minute").getDoubleValue();
                         if (unit >= 0 && bpm > 0)
                         {
-                            bpm *= 4.0 / (1 << unit);
-                            if (met->getChildByName ("beat-unit-dot")) bpm *= 1.5;
-                            m.tempo.emplace_back (cursor,bpm);
+                            bpm *= std::ldexp (32.0, -unit);
+                            double factor = 1.0, dot = 0.5;
+                            for (auto* child : met->getChildIterator())
+                            {
+                                if (child->hasTagName ("per-minute")) break;
+                                if (child->hasTagName ("beat-unit-dot")) { factor += dot; dot *= 0.5; }
+                            }
+                            bpm *= factor;
+                            m.tempo.emplace_back (std::max (0.0, cursor + offset), bpm);
                         }
                     }
-            const double length = std::max (0.0, (double) number (*e, "duration", 0) / divisions);
+            const double length = std::max (0.0, childText (*e, "duration").getDoubleValue() / divisions);
             if (e->hasTagName ("backup")) cursor = std::max (0.0, cursor - length);
             if (e->hasTagName ("forward")) cursor += length;
             if (e->hasTagName ("note"))
             {
                 const bool chord = e->getChildByName ("chord") != nullptr;
                 if (!chord) onset = cursor;
-                if (auto* pitch = e->getChildByName ("pitch"); pitch && length > 0)
+                auto instrument = defaultInstrument;
+                if (auto* ref = e->getChildByName ("instrument"))
+                    if (auto it = instruments.find (ref->getStringAttribute ("id")); it != instruments.end())
+                        instrument = it->second;
+                const int staff = number (*e, "staff", 1);
+                const auto voice = e->getChildByName ("voice") ? childText (*e, "voice") : String ("1");
+                const int velocity = jlimit (1, 127, roundToInt (0.9 * jlimit (0.0, 200.0, e->getDoubleAttribute ("dynamics", 100))));
+                if (e->getChildByName ("unpitched") && instrument.drumPitch >= 0 && length > 0 && !e->getChildByName ("cue"))
+                    m.notes.push_back ({{ onset, length, instrument.drumPitch, velocity, instrument.channel, 0 },
+                                        staff, voice, false, false, true });
+                if (auto* pitch = e->getChildByName ("pitch"); pitch && length > 0 && !e->getChildByName ("cue"))
                 {
-                    const int degree = String ("CDEFGAB").indexOf (childText (*pitch, "step"));
+                    const auto letterName = childText (*pitch, "step");
+                    const int degree = letterName.length() == 1 ? String ("CDEFGAB").indexOf (letterName) : -1;
                     if (degree >= 0 && degree < 7)
                     {
                         constexpr int offsets[] { 0, 2, 4, 5, 7, 9, 11 };
                         Measure::Tone tone {{ onset, length,
                             12 * (number (*pitch, "octave", 4) + 1) + offsets[degree] + transpose + number (*pitch, "alter", 0),
-                            90, 1, 0 }, number (*e, "staff", 1), number (*e, "voice", 1), false, false };
+                            velocity, instrument.channel, 0 }, staff, voice, false, false, false };
                         if (spellTransposed && isPositiveAndBelow (tone.note.pitch, 128))
                         {
                             const int letterIndex = 7 * (number (*pitch, "octave", 4) + 1) + degree + diatonicShift;
@@ -309,6 +379,8 @@ std::vector<Measure> xmlPart (const XmlElement& part)
             }
             m.duration = std::max (m.duration, cursor);
         }
+        m.beatUnit = meterUnit;
+        m.countBeats = roundToInt (jlimit (1.0, 1024.0, meterLength / meterUnit));
         if (m.duration == 0 || !measure->getBoolAttribute ("implicit"))
             m.duration = std::max (m.duration, meterLength);
         measures.push_back (std::move (m));
@@ -323,6 +395,7 @@ void xmlScore (const String& contents, Builder& build)
     {
         auto converted = std::make_unique<XmlElement> ("score-partwise");
         if (auto* list = doc->getChildByName ("part-list")) converted->addChildElement (new XmlElement (*list));
+        if (auto* title = doc->getChildByName ("movement-title")) converted->addChildElement (new XmlElement (*title));
         if (auto* work = doc->getChildByName ("work")) converted->addChildElement (new XmlElement (*work));
         std::map<String, XmlElement*> parts;
         for (auto* measure : doc->getChildWithTagNameIterator ("measure"))
@@ -340,48 +413,64 @@ void xmlScore (const String& contents, Builder& build)
     if (!doc || !doc->hasTagName ("score-partwise"))
         throw Unsupported { "Expected a partwise MusicXML score." };
     if (auto* work = doc->getChildByName ("work")) build.score.title = childText (*work, "work-title");
-    std::map<String, String> names;
+    if (build.score.title.isEmpty()) build.score.title = childText (*doc, "movement-title");
+    std::map<String, const XmlElement*> definitions;
     if (auto* list = doc->getChildByName ("part-list"))
         for (auto* sp : list->getChildWithTagNameIterator ("score-part"))
-            names[sp->getStringAttribute ("id")] = childText (*sp, "part-name");
+            definitions[sp->getStringAttribute ("id")] = sp;
     std::vector<int> order;
     std::vector<double> starts;
     for (auto* part : doc->getChildWithTagNameIterator ("part"))
     {
-        const auto measures = xmlPart (*part);
-        if (measures.empty()) continue;
         const auto id = part->getStringAttribute ("id");
+        const auto* definition = definitions[id];
+        const auto name = definition ? childText (*definition, "part-name") : String();
+        const auto measures = xmlPart (*part, definition);
+        if (measures.empty()) continue;
         if (order.empty())
         {
-            int repeatFrom = 0, pass = 1;
+            struct Repeat { int from, pass; };
+            std::vector<Repeat> repeats;
+            int implicitFrom = 0, endingPass = 0;
             double beat = 0;
             for (int i = 0, visited = 0; i < (int) measures.size();)
             {
                 if (++visited > maxBars) throw LimitExceeded {};
                 const auto& m = measures[(size_t) i];
-                if (m.repeatStart) repeatFrom = i;
+                if (m.repeatStart && (repeats.empty() || repeats.back().from != i))
+                    repeats.push_back ({i, 1});
+                if (m.endings.empty() || m.repeatStart) endingPass = 0;
+                const int pass = endingPass ? endingPass : repeats.empty() ? 1 : repeats.back().pass;
                 if (m.endings.empty() || m.endings.count (pass))
                 {
                     starts.push_back (beat);
-                    build.score.bars.push_back ({ beat, m.label });
+                    build.score.bars.push_back ({ beat, m.label, m.countBeats, m.beatUnit });
                     order.push_back (i);
                     beat += m.duration;
                 }
-                if (m.repeatTimes && pass < m.repeatTimes) { ++pass; i = repeatFrom; }
-                else
+                if (m.repeatTimes)
                 {
-                    ++i;
-                    if (m.repeatTimes) repeatFrom = i;
-                    if (i < (int) measures.size() && measures[(size_t) i].endings.empty() && i == repeatFrom) pass = 1;
-                    if (!m.endings.empty() && i < (int) measures.size() && measures[(size_t) i].endings.empty()) pass = 1;
+                    if (repeats.empty()) repeats.push_back ({implicitFrom, 1});
+                    auto& repeat = repeats.back();
+                    if (repeat.pass < m.repeatTimes)
+                    {
+                        ++repeat.pass;
+                        i = repeat.from;
+                        endingPass = 0;
+                        continue;
+                    }
+                    endingPass = repeat.pass;
+                    repeats.pop_back();
+                    if (repeats.empty()) implicitFrom = i + 1;
                 }
+                ++i;
             }
             build.score.end = beat;
         }
         std::set<int> staves;
         for (const auto& m : measures)
             for (const auto& tone : m.notes) staves.insert (tone.staff);
-        std::map<std::tuple<int,int,int>, std::pair<String,size_t>> ties;
+        std::map<std::tuple<String,String,int,int>, std::pair<String,size_t>> ties;
         for (size_t j = 0; j < order.size(); ++j)
         {
             if ((size_t) order[j] >= measures.size()) continue;
@@ -389,8 +478,8 @@ void xmlScore (const String& contents, Builder& build)
             for (const auto& [offset,bpm] : m.tempo) build.score.tempo[starts[j] + offset] = bpm;
             for (const auto& tone : m.notes)
             {
-                const auto key = std::make_tuple (tone.staff, tone.voice, tone.note.pitch);
-                const auto track = id + "-" + String (tone.staff);
+                const auto track = id + "-" + String (tone.staff) + (tone.unpitched ? "-drums" : "");
+                const auto key = std::make_tuple (track, tone.voice, tone.note.channel, tone.note.pitch);
                 auto note = tone.note;
                 note.beat += starts[j];
                 if (auto it = ties.find (key); tone.stopTie && it != ties.end())
@@ -399,17 +488,27 @@ void xmlScore (const String& contents, Builder& build)
                     if (std::abs (old.beat + old.duration - note.beat) < 0.001)
                     {
                         old.duration += note.duration;
+                        build.score.end = std::max (build.score.end, old.beat + old.duration);
                         if (!tone.startTie) ties.erase (it);
                         continue;
                     }
                 }
                 if (note.pitch < 0 || note.pitch > 127) continue;
                 const String hand = staves.size() > 1 ? (tone.staff == 1 ? "right" : "left") : "";
-                build.add (track, names[id].isNotEmpty() ? names[id] : id, hand, false, note);
+                build.add (track, (name.isNotEmpty() ? name : id) + (tone.unpitched ? " · Drums" : ""), hand, tone.unpitched, note);
                 if (tone.startTie) ties[key] = {track, build.score.tracks[build.indices.at (track)].notes.size()-1};
                 else ties.erase (key);
             }
         }
+    }
+    // A backward repeat restores the tempo in force where the repeated passage begins.
+    std::map<int,double> entryTempos;
+    for (size_t j = 0; j < order.size(); ++j)
+    {
+        const auto start = starts[j];
+        if (j && order[j] <= order[j-1] && entryTempos.count (order[j]))
+            build.score.tempo.try_emplace (start, entryTempos.at (order[j]));
+        entryTempos.try_emplace (order[j], std::prev (build.score.tempo.upper_bound (start))->second);
     }
 }
 }

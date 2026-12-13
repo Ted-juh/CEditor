@@ -2,6 +2,8 @@
 
 #include <array>
 #include <atomic>
+#include <limits>
+#include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "PatternModel.h"
 
@@ -14,9 +16,8 @@
 // three practical formats exposed by orchestral plug-ins and hardware without putting scripts on
 // the audio thread. Trigger note-on performs the action and trigger note-off is consumed.
 //
-// THREADING. setSlots/setPartInputChannel are the controlling thread. The audio thread only reads
-// fixed arrays of atomics. setSlots publishes count=0 while replacing the array, then publishes
-// the final count; the only observable intermediate state is a temporarily transparent manager.
+// The controlling thread compiles a complete replacement. The audio thread takes it by
+// swapping buffers under a try-lock and keeps its previous map if the publisher is busy.
 
 namespace ceditor::perf
 {
@@ -36,44 +37,41 @@ public:
         partEnabled.store (shouldBeEnabled);
     }
 
-    void setSlots (const juce::Array<MidiSlot>& slots) noexcept
+    void setSlots (const juce::Array<MidiSlot>& slots)
     {
-        count.store (0);
-        int next = 0;
+        std::vector<Compiled> replacement;
 
         for (const auto& slot : slots)
         {
             if (slot.type != "articulation" || slot.bypassed || ! slot.mod.articulationEnabled)
                 continue;
 
+            int slotEntries = 0;
             for (const auto& source : slot.mod.articulations)
             {
-                if (next >= maxArticulations)
+                if (slotEntries++ >= maxArticulations)
                     break;
 
-                auto& destination = entries[(size_t) next++];
-                destination.identity.store (identityOf (slot.slotId, source.articulationId));
-                destination.triggerNote.store (juce::jlimit (0, 127, source.triggerNote));
-                destination.triggerChannel.store (juce::jlimit (0, 16, source.triggerChannel));
-                destination.type.store (source.type == "program change" ? programChange
-                                      : source.type == "cc" ? controller : keyswitch);
-                destination.outputChannel.store (juce::jlimit (0, 16, source.outputChannel));
-                destination.keyswitchNote.store (juce::jlimit (0, 127, source.keyswitchNote));
-                destination.keyswitchVelocity.store (juce::jlimit (1, 127,
-                                                                    source.keyswitchVelocity));
-                destination.program.store (juce::jlimit (0, 127, source.program));
-                destination.bankMsb.store (juce::jlimit (-1, 127, source.bankMsb));
-                destination.bankLsb.store (juce::jlimit (-1, 127, source.bankLsb));
-                destination.controllerNumber.store (juce::jlimit (0, 127, source.controller));
-                destination.controllerValue.store (juce::jlimit (0, 127,
-                                                                  source.controllerValue));
+                auto& destination = replacement.emplace_back();
+                destination.identity = identityOf (slot.slotId, source.articulationId);
+                destination.triggerNote = juce::jlimit (0, 127, source.triggerNote);
+                destination.triggerChannel = juce::jlimit (0, 16, source.triggerChannel);
+                destination.type = source.type == "program change" ? programChange
+                                      : source.type == "cc" ? controller : keyswitch;
+                destination.outputChannel = juce::jlimit (0, 16, source.outputChannel);
+                destination.keyswitchNote = juce::jlimit (0, 127, source.keyswitchNote);
+                destination.keyswitchVelocity = juce::jlimit (1, 127, source.keyswitchVelocity);
+                destination.program = juce::jlimit (0, 127, source.program);
+                destination.bankMsb = juce::jlimit (-1, 127, source.bankMsb);
+                destination.bankLsb = juce::jlimit (-1, 127, source.bankLsb);
+                destination.controllerNumber = juce::jlimit (0, 127, source.controller);
+                destination.controllerValue = juce::jlimit (0, 127, source.controllerValue);
             }
-
-            if (next >= maxArticulations)
-                break;
         }
 
-        count.store (next);
+        const juce::SpinLock::ScopedLockType lock (mapLock);
+        replacement.swap (pendingEntries);
+        mapChanged = true;
     }
 
     static juce::int64 identityOf (const juce::String& slot, const juce::String& entry)
@@ -90,14 +88,26 @@ public:
         if (region.blockSize1) requests[(size_t) region.startIndex1] = identity;
     }
 
+    enum class Source { live, sequencer };
+
+    void resetTriggers() noexcept { consumed = {}; }
+
     /** Splits input into ordinary playable/configuration MIDI and articulation actions. Both
         outputs are cleared. Actions must be appended after the musical insert chain. */
     void process (const juce::MidiBuffer& input, juce::MidiBuffer& playable,
-                  juce::MidiBuffer& actions) noexcept
+                  juce::MidiBuffer& actions, Source source = Source::live) noexcept
     {
         playable.clear();
         actions.clear();
-        const auto entriesToRead = count.load();
+        {
+            const juce::SpinLock::ScopedTryLockType lock (mapLock);
+            if (lock.isLocked() && mapChanged)
+            {
+                entries.swap (pendingEntries);
+                mapChanged = false;
+            }
+        }
+        auto& triggers = consumed[(size_t) source];
         const auto partChannel = partInputChannel.load();
 
         const bool enabled = partEnabled.load();
@@ -106,41 +116,52 @@ public:
             available.forEach ([&] (int i)
             {
                 if (!enabled) return;
-                for (int n = 0; n < entriesToRead; ++n)
+                for (const auto& entry : entries)
                 {
-                    const auto& entry = entries[(size_t) n];
-                    if (entry.identity.load() != requests[(size_t) i]) continue;
-                    const int triggerChannel = entry.triggerChannel.load();
+                    if (entry.identity != requests[(size_t) i]) continue;
+                    const int triggerChannel = entry.triggerChannel;
                     emitSelection (entry, triggerChannel ? triggerChannel : juce::jmax (1, partChannel), 0, actions);
                     break;
                 }
             });
         }
 
-        if (! enabled || entriesToRead == 0)
-        {
-            playable.addEvents (input, 0, -1, 0);
-            return;
-        }
-
         for (const auto metadata : input)
         {
+            if (metadata.numBytes != 3)
+            {
+                playable.addEvent (metadata.data, metadata.numBytes, metadata.samplePosition);
+                continue;
+            }
             const auto message = metadata.getMessage();
             if (! message.isNoteOnOrOff())
             {
+                if (message.isAllNotesOff() || message.isAllSoundOff())
+                    triggers[(size_t) message.getChannel() - 1].fill (0);
                 playable.addEvent (message, metadata.samplePosition);
                 continue;
             }
 
             const auto incomingChannel = message.getChannel();
             const auto note = message.getNoteNumber();
-            const Compiled* matched = nullptr;
-            for (int index = 0; index < entriesToRead; ++index)
+            auto& captured = triggers[(size_t) incomingChannel - 1][(size_t) note];
+            if (message.isNoteOff())
             {
-                const auto& candidate = entries[(size_t) index];
-                if (candidate.triggerNote.load() != note)
+                if (captured > 0) --captured;
+                else playable.addEvent (message, metadata.samplePosition);
+                continue;
+            }
+            if (!enabled)
+            {
+                playable.addEvent (message, metadata.samplePosition);
+                continue;
+            }
+            const Compiled* matched = nullptr;
+            for (const auto& candidate : entries)
+            {
+                if (candidate.triggerNote != note)
                     continue;
-                const auto explicitChannel = candidate.triggerChannel.load();
+                const auto explicitChannel = candidate.triggerChannel;
                 const auto acceptedChannel = explicitChannel > 0 ? explicitChannel : partChannel;
                 if (acceptedChannel == 0 || acceptedChannel == incomingChannel)
                 {
@@ -155,10 +176,7 @@ public:
                 continue;
             }
 
-            // The release is consumed too: the trigger is a selector, never a playable note.
-            if (message.isNoteOff())
-                continue;
-
+            if (captured < std::numeric_limits<unsigned short>::max()) ++captured;
             emitSelection (*matched, incomingChannel, metadata.samplePosition, actions);
         }
     }
@@ -167,50 +185,50 @@ private:
     enum OutputType { keyswitch = 0, programChange, controller };
     struct Compiled
     {
-        std::atomic<juce::int64> identity {0};
-        std::atomic<int> triggerNote { 24 };
-        std::atomic<int> triggerChannel { 0 };
-        std::atomic<int> type { keyswitch };
-        std::atomic<int> outputChannel { 0 };
-        std::atomic<int> keyswitchNote { 24 };
-        std::atomic<int> keyswitchVelocity { 100 };
-        std::atomic<int> program { 0 };
-        std::atomic<int> bankMsb { -1 };
-        std::atomic<int> bankLsb { -1 };
-        std::atomic<int> controllerNumber { 0 };
-        std::atomic<int> controllerValue { 127 };
+        juce::int64 identity {0};
+        int triggerNote { 24 };
+        int triggerChannel { 0 };
+        int type { keyswitch };
+        int outputChannel { 0 };
+        int keyswitchNote { 24 };
+        int keyswitchVelocity { 100 };
+        int program { 0 };
+        int bankMsb { -1 };
+        int bankLsb { -1 };
+        int controllerNumber { 0 };
+        int controllerValue { 127 };
     };
 
     void emitSelection (const Compiled& entry, int incomingChannel, int position, juce::MidiBuffer& actions) noexcept
     {
-        active.store (entry.identity.load());
-        const auto outputChannel = entry.outputChannel.load() > 0
-                                     ? entry.outputChannel.load() : incomingChannel;
-        switch (entry.type.load())
+        active.store (entry.identity);
+        const auto outputChannel = entry.outputChannel > 0
+                                     ? entry.outputChannel : incomingChannel;
+        switch (entry.type)
         {
             case programChange:
-                if (const auto msb = entry.bankMsb.load(); msb >= 0)
+                if (const auto msb = entry.bankMsb; msb >= 0)
                     actions.addEvent (juce::MidiMessage::controllerEvent (outputChannel, 0, msb),
                                       position);
-                if (const auto lsb = entry.bankLsb.load(); lsb >= 0)
+                if (const auto lsb = entry.bankLsb; lsb >= 0)
                     actions.addEvent (juce::MidiMessage::controllerEvent (outputChannel, 32, lsb),
                                       position);
                 actions.addEvent (juce::MidiMessage::programChange (outputChannel,
-                                                                     entry.program.load()),
+                                                                     entry.program),
                                   position);
                 break;
             case controller:
                 actions.addEvent (juce::MidiMessage::controllerEvent (
-                                      outputChannel, entry.controllerNumber.load(),
-                                      entry.controllerValue.load()), position);
+                                      outputChannel, entry.controllerNumber,
+                                      entry.controllerValue), position);
                 break;
             case keyswitch:
             default:
             {
-                const auto key = entry.keyswitchNote.load();
+                const auto key = entry.keyswitchNote;
                 actions.addEvent (juce::MidiMessage::noteOn (
                                       outputChannel, key,
-                                      (juce::uint8) entry.keyswitchVelocity.load()), position);
+                                      (juce::uint8) entry.keyswitchVelocity), position);
                 // Most articulation engines latch on note-on; the paired release prevents a
                 // library that tracks held keys from leaving a silent key logically down.
                 actions.addEvent (juce::MidiMessage::noteOff (outputChannel, key), position);
@@ -222,8 +240,10 @@ private:
     juce::AbstractFifo pending {64};
     std::array<juce::int64,64> requests {};
     std::atomic<juce::int64> active {0};
-    std::array<Compiled, maxArticulations> entries {};
-    std::atomic<int> count { 0 };
+    juce::SpinLock mapLock;
+    bool mapChanged = false;
+    std::vector<Compiled> pendingEntries, entries;
+    std::array<std::array<std::array<unsigned short, 128>, 16>, 2> consumed {};
     std::atomic<int> partInputChannel { 0 };
     std::atomic<bool> partEnabled { true };
 };

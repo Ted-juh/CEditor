@@ -465,3 +465,5 @@ result. For this layer it is steps 2 → 3 → 5 → 7 run in order on one machi
 mid-load, watch the product come back up without the plug-in that killed it and say so, go back
 to the rig that last booted, and hand somebody a bundle that describes all of it without
 carrying anything it was not asked to carry.
+
+The [Windows and Linux review ledger](hostage-review-ledger.md) records subsequent findings, fixes, regression coverage and outstanding hardware checks by preview.

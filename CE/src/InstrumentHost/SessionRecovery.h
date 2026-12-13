@@ -2,6 +2,8 @@
 
 #include <juce_core/juce_core.h>
 #include "../AtomicFileWrite.h"
+#include <map>
+#include <mutex>
 
 // SessionRecovery — what §17.3 asks a session to maintain, and what to do with it after a crash.
 //
@@ -67,21 +69,25 @@ public:
 
     /** Names what is about to happen, in case it does not finish. Cheap enough to call around
         every plug-in load: one small file write, and the alternative is not knowing. */
-    void beginOperation (const juce::String& kind, const juce::String& detail) const
+    juce::uint64 beginOperation (const juce::String& kind, const juce::String& detail) const
     {
         dataDirectory.createDirectory();
         auto* obj = new juce::DynamicObject();
         obj->setProperty ("kind",   kind);
         obj->setProperty ("detail", detail);
         obj->setProperty ("at",     juce::Time::getCurrentTime().toISO8601 (true));
-        (void) ceditor::writeTextAtomically (operationMarkerFile(),
-                                             juce::JSON::toString (juce::var (obj)));
+        const std::scoped_lock lock (operationMutex);
+        const auto id = ++nextOperation;
+        operations.emplace (id, juce::var (obj));
+        writeOperations();
+        return id;
     }
 
     /** It finished. Nothing that happens from here is attributable to that operation. */
-    void endOperation() const
+    void endOperation (juce::uint64 id) const
     {
-        operationMarkerFile().deleteFile();
+        const std::scoped_lock lock (operationMutex);
+        if (operations.erase (id)) writeOperations();
     }
 
     /** Call once at startup, before anything is loaded or saved. Consumes the marker and, when
@@ -181,13 +187,13 @@ public:
             : owner (ownerToUse)
         {
             if (owner != nullptr)
-                owner->beginOperation (kind, detail);
+                token = owner->beginOperation (kind, detail);
         }
 
         ~ScopedOperation()
         {
             if (owner != nullptr)
-                owner->endOperation();
+                owner->endOperation (token);
         }
 
         ScopedOperation (const ScopedOperation&) = delete;
@@ -195,6 +201,7 @@ public:
 
     private:
         const SessionRecovery* owner;
+        juce::uint64 token = 0;
     };
 
 private:
@@ -211,6 +218,23 @@ private:
             preserved.getReference (i).deleteFile();
     }
 
+    void writeOperations() const
+    {
+        if (operations.empty())
+        {
+            operationMarkerFile().deleteFile();
+            return;
+        }
+        auto document = operations.rbegin()->second.clone();
+        juce::Array<juce::var> pending;
+        for (const auto& entry : operations) pending.add (entry.second);
+        document.getDynamicObject()->setProperty ("pending", pending);
+        (void) ceditor::writeTextAtomically (operationMarkerFile(), juce::JSON::toString (document));
+    }
+
+    mutable std::mutex operationMutex;
+    mutable juce::uint64 nextOperation = 0;
+    mutable std::map<juce::uint64, juce::var> operations;
     juce::File dataDirectory;
     Report currentReport;
 };

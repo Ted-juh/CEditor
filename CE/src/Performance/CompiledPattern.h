@@ -46,6 +46,7 @@ struct CompiledEvent
     juce::uint8 data1 = 60;
     juce::uint8 data2 = 100;
     int sourceStep=-1;
+    int portamento = -1; // -1 leaves CC65 alone; positive is the incoming slide time
     int minimumEnergy = -100;
     float value = 0.0f;           // parameter events
     juce::uint8 probability = 100;
@@ -75,6 +76,7 @@ struct CompiledLane
     int duckPart = -1, duckDepth = 0, duckRelease = 1;
     bool muted = false;
     bool glide = false;
+    int lockTriggerIndex = -1;    // use the visible lane's probability roll
     int partIndex = -1;           // resolved rack slot for MIDI lanes; -1 = unresolved
     int targetIndex = -1;         // resolved row in CompiledSong::parameterTargets; -1 = unresolved
     std::vector<CompiledEvent> events;   // sorted by ppq

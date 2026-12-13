@@ -449,9 +449,11 @@ function mockSoundcheckSongs(state) {
   const db = (linear) => (linear > 1e-6 ? 20 * Math.log10(linear) : -120);
   return (state?.performance?.setlist?.items ?? []).map((item, i) => {
     const entry = entries.find((row) => row.itemId === item.itemId);
+    const issues = entry?.issues ?? [];
+    const problems = entry?.error ? [entry.error, ...issues] : issues;
     return {
       name: item.name || `Song ${i + 1}`, checked: (entry?.checkedAt ?? 0) > 0,
-      problems: entry?.issues?.length ?? 0, issues: entry?.issues ?? [], basis: entry?.basis ?? '',
+      problems: problems.length, issues: problems, basis: entry?.basis ?? '',
       measured: entry?.measured === true, rmsDb: db(entry?.rms ?? 0), peakDb: db(entry?.peak ?? 0),
       seconds: entry?.seconds ?? 0, loadSeconds: entry?.loadSeconds ?? -1,
       loadTimedOut: entry?.loadTimedOut === true, preloaded: entry?.loadPreloaded === true,
@@ -2849,6 +2851,7 @@ export function normalizeShows(payload) {
     gigs: Array.isArray(p.gigs) ? p.gigs : [],
     comparedGig: String(p.comparedGig ?? ''),
     gigChanges: Array.isArray(p.gigChanges) ? p.gigChanges.map(String) : [],
+    ...(p.saveError ? { saveError: String(p.saveError) } : {}),
     changed: current !== null && p.changed === true,
     changes: p.changes === 'save' ? 'save' : 'keep',
     list: (Array.isArray(p.list) ? p.list : []).map((row) => ({
@@ -9239,6 +9242,8 @@ export function initInstrumentHostBridge() {
     const next = normalizeHostState(payload);
     if (next.rack.performanceId !== get(hostState).rack.performanceId) { resetHostMeters(); hostLayerNote.set(null); }
     hostState.set(next);
+    if (payload.confirmRackReady && next.rack.performanceId)
+      send({ cmd: 'confirmRackReady', performanceId: next.rack.performanceId });
   });
   onInstrumentHostScanProgress((payload) => {
     hostScanLog.update((lines) => [...lines.slice(-49), String(payload?.line ?? '')]);

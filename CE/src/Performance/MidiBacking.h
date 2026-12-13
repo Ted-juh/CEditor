@@ -19,8 +19,14 @@ struct MidiBackingFile
     juce::Result read (const juce::File& file)
     {
         juce::FileInputStream input (file);
+        if (! input.openedOk()) return juce::Result::fail ("Could not open the MIDI backing file.");
+        return read (input);
+    }
+
+    juce::Result read (juce::InputStream& input)
+    {
         int type = -1;
-        if (! input.openedOk() || ! midi.readFrom (input, true, &type) || type == 2)
+        if (! midi.readFrom (input, true, &type) || type == 2)
             return juce::Result::fail ("Choose a standard single-song MIDI file (type 0 or 1).");
         midi.convertTimestampTicksToSeconds();
         duration = midi.getLastTimestamp();
@@ -57,11 +63,102 @@ struct MidiBackingRegion
         // Restore program, controls and notes sounding across the left trim edge.
         if (start > 0)
         {
+            struct Bank { int msb = -1, lsb = -1; };
+            struct Patch { Bank pending, committed; int program = -1; };
+            std::array<Patch, 16> patches;
+            for (const auto* event : track)
+            {
+                const auto& msg = event->message;
+                if (msg.getTimeStamp() >= start) break;
+                if (msg.getChannel() == 0) continue;
+                auto& patch = patches[(size_t) msg.getChannel()-1];
+                if (msg.isControllerOfType (0)) patch.pending.msb = msg.getControllerValue();
+                if (msg.isControllerOfType (32)) patch.pending.lsb = msg.getControllerValue();
+                if (msg.isProgramChange())
+                {
+                    patch.committed = patch.pending;
+                    patch.program = msg.getProgramChangeNumber();
+                }
+            }
             for (int ch = 1; ch <= 16; ++ch)
             {
+                const auto& patch = patches[(size_t) ch-1];
+                const auto bank = [&] (const Bank& values, const Bank& previous)
+                {
+                    if (values.msb >= 0 && values.msb != previous.msb)
+                        events.push_back (juce::MidiMessage::controllerEvent (ch, 0, values.msb));
+                    if (values.lsb >= 0 && values.lsb != previous.lsb)
+                        events.push_back (juce::MidiMessage::controllerEvent (ch, 32, values.lsb));
+                };
+                if (patch.program >= 0)
+                {
+                    bank (patch.committed, {});
+                    events.push_back (juce::MidiMessage::programChange (ch, patch.program));
+                }
+                bank (patch.pending, patch.committed);
                 juce::Array<juce::MidiMessage> state;
                 track.createControllerUpdatesForTime (ch, std::nextafter (start, 0.0), state);
-                for (auto msg : state) events.push_back (msg.withTimeStamp (0));
+                for (const auto& msg : state)
+                    if (!msg.isAllSoundOff() && !msg.isAllNotesOff() && !msg.isProgramChange()
+                        && !msg.isControllerOfType (0) && !msg.isControllerOfType (32))
+                        events.push_back (msg.withTimeStamp (0));
+            }
+        }
+        // Recreate released keys still sounding under the damper. Their note-offs
+        // must follow their synthetic attacks while the restored pedal is down.
+        if (start > 0)
+        {
+            std::array<bool, 16> pedal {};
+            std::array<int, 16> pressure;
+            pressure.fill (-1);
+            std::array<std::array<int, 128>, 16> keys {}, ringing {};
+            for (const auto* evt : track)
+            {
+                const auto& msg = evt->message;
+                if (msg.getTimeStamp() >= start) break;
+                const int ch = msg.getChannel() - 1;
+                if (ch < 0) continue;
+                if (msg.isControllerOfType (64) || msg.isControllerOfType (121))
+                {
+                    pedal[ch] = msg.isControllerOfType (64) && msg.getControllerValue() >= 64;
+                    if (! pedal[ch]) ringing[ch].fill (0);
+                    if (msg.isControllerOfType (121)) pressure[ch] = -1;
+                }
+                else if (msg.isAllSoundOff())
+                {
+                    ringing[ch].fill (0);
+                    keys[ch].fill (0);
+                }
+                else if (msg.isAllNotesOff())
+                {
+                    for (size_t k = 0; k < keys[ch].size(); ++k)
+                        if (pedal[ch] && keys[ch][k]) ringing[ch][k] = keys[ch][k];
+                    keys[ch].fill (0);
+                }
+                else if (msg.isChannelPressure()) pressure[ch] = msg.getChannelPressureValue();
+                else if (msg.isNoteOn())
+                    keys[ch][msg.getNoteNumber()] = msg.getVelocity();
+                else if (msg.isNoteOff())
+                {
+                    const auto key = msg.getNoteNumber();
+                    if (pedal[ch] && keys[ch][key]) ringing[ch][key] = keys[ch][key];
+                    keys[ch][key] = 0;
+                }
+            }
+            for (int ch = 0; ch < 16; ++ch)
+            {
+                if (pressure[ch] >= 0)
+                    events.push_back (juce::MidiMessage::channelPressureChange (ch+1, pressure[ch]));
+                for (int key = 0; key < 128; ++key)
+                {
+                    if (ringing[ch][key])
+                    {
+                        events.push_back (juce::MidiMessage::noteOn (ch+1, key, (juce::uint8) ringing[ch][key]));
+                        events.push_back (juce::MidiMessage::noteOff (ch+1, key));
+                    }
+                    if (keys[ch][key])
+                        events.push_back (juce::MidiMessage::noteOn (ch+1, key, (juce::uint8) keys[ch][key]));
+                }
             }
         }
         for (const auto* evt : track)
@@ -71,8 +168,7 @@ struct MidiBackingRegion
             if (t >= end) break;
             if (msg.getChannel() == 0) continue;
             if (t >= start) events.push_back (msg.withTimeStamp (t-start));
-            else if (msg.isNoteOn() && evt->noteOffObject && evt->noteOffObject->message.getTimeStamp() > start)
-                events.push_back (msg.withTimeStamp (0));
+
         }
     }
 };
@@ -90,7 +186,7 @@ public:
     void render (juce::MidiBuffer& out, const Transport::BlockTime& block, int size, double rate, bool panic, bool enabled)
     {
         const juce::SpinLock::ScopedTryLockType guard (lock);
-        if (! guard.isLocked()) { if (panic || block.justStopped) release (out, 0); return; }
+        if (! guard.isLocked()) { if (panic || !enabled || !block.playing || block.justStopped) release (out, 0); return; }
         if (rewind || (block.justStarted && block.startPpq == 0))
         {
             release (out, 0);
@@ -121,7 +217,10 @@ public:
                 out.addEvent (msg, sample);
                 const auto channel = (size_t) (msg.getChannel()-1);
                 if (msg.isNoteOnOrOff()) notes[channel].set ((size_t) msg.getNoteNumber(), msg.isNoteOn());
-                if (msg.isControllerOfType (64)) sustain[channel] = msg.getControllerValue() >= 64;
+                for (size_t i = 0; i < holdControllers.size(); ++i)
+                    if (msg.isControllerOfType (holdControllers[i]))
+                        holds[channel][i] = msg.getControllerValue() >= 64;
+                if (msg.isControllerOfType (121)) holds[channel] = {};
                 if (msg.isAllNotesOff() || msg.isAllSoundOff()) notes[channel].reset();
             }
             position = end;
@@ -133,8 +232,10 @@ private:
     {
         for (size_t ch = 0; ch < notes.size(); ++ch)
         {
-            if (sustain[ch]) out.addEvent (juce::MidiMessage::controllerEvent ((int)ch+1,64,0), offset);
-            sustain[ch] = false;
+            for (size_t i = 0; i < holdControllers.size(); ++i)
+                if (holds[ch][i])
+                    out.addEvent (juce::MidiMessage::controllerEvent ((int) ch+1, holdControllers[i], 0), offset);
+            holds[ch] = {};
             if (notes[ch].none()) continue;
             for (int pitch = 0; pitch < 128; ++pitch)
                 if (notes[ch].test ((size_t) pitch)) out.addEvent (juce::MidiMessage::noteOff ((int)ch+1,pitch),offset);
@@ -144,7 +245,8 @@ private:
     juce::SpinLock lock;
     std::unique_ptr<MidiBackingRegion> region;
     std::array<std::bitset<128>,16> notes;
-    std::array<bool,16> sustain {};
+    static constexpr std::array<int,3> holdControllers {64, 66, 69};
+    std::array<std::array<bool,3>,16> holds {};
     size_t cursor = 0;
     double position = 0;
     bool rewind = false;

@@ -62,7 +62,7 @@
       <label>Microphone <select bind:value={mic}><option value="">Choose live input</option>{#each parts.filter(p=>p.liveInput) as p}<option value={p.partId}>{p.name||p.partId}</option>{/each}</select></label>
       <label>Sound <select bind:value={drum}><option value="">Choose drum</option>{#each drums as l}<option value={l.laneId}>{l.name}</option>{/each}</select></label>
       <button disabled={!mic||!drum} onclick={()=>send('beatboxTrain',{input:mic,laneId:drum})}>Teach four hits</button>
-      <span>{beatbox.pattern===pattern.patternId ? beatbox.classes?.[drum]||0 : 0} / 4</span>
+      <span>{beatbox.pattern===pattern.patternId && beatbox.input===mic ? beatbox.classes?.[drum]||0 : 0} / 4</span>
       <label>Bars <input type="number" min="1" max="4" bind:value={bars}/></label>
       <button disabled={!mic} onclick={()=>send('beatboxRecord',{input:mic,bars})}>Count in and record</button>
       {#if beatbox.pattern===pattern.patternId && beatbox.mode}

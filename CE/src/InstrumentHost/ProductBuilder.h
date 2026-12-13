@@ -188,7 +188,8 @@ inline player::Plan plan (const player::Template& from, const Request& request)
     const auto& project = request.project;
     const auto name = player::legalName (project.name);
     // A folder per version, so the build of 1.1 does not land on top of the 1.0 still being sent.
-    result.folder = player::freshFolder (request.destination, name + " " + project.version);
+    result.baseFolderName = name + " " + project.version;
+    result.folder = player::freshFolder (request.destination, result.baseFolderName);
 
     player::Contents contents;
     contents.programName = project.standalone ? name + from.standalone.getFileExtension() : juce::String();

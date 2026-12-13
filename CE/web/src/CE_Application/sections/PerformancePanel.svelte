@@ -1881,7 +1881,7 @@
           {#if tuningFileMessage}<span class="tuning-file-message">{tuningFileMessage}</span>{/if}
           <span class="perf-spacer"></span>
           <button type="button" class="ghost"
-                  onclick={() => { resetMicrotuning(); tuningFileMessage = 'Restored 12-tone equal temperament'; }}>
+                  onclick={() => { tuningFileMessage = ''; resetMicrotuning(); }}>
             Reset 12-TET
           </button>
         </div>

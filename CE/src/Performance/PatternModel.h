@@ -97,6 +97,8 @@ struct Lane
     int euclidPulses = 0;
     int euclidRotation = 0;
 
+    juce::String variationSourceLaneId; // stable input to probability rolls across regeneration
+
     /** Grows/shrinks `steps` to stepCount, keeping what is there. */
     void resizeSteps();
     PatternStep* findStep (int index);
@@ -285,6 +287,7 @@ struct Clip
     Quantize fillQuantize = Quantize::beat;
     int fillCc = -1;                // -1 = no pedal/controller assigned
     int fillChannel = 0;            // 0 = any channel, otherwise 1..16
+    juce::String variationSourceClipId;
 };
 
 /** One part's state inside a scene — the same fields the mixer already owns, recalled
@@ -403,7 +406,8 @@ using SceneParameterIsContinuous = std::function<bool (const juce::String& targe
 void makeSceneVariation (const Scene& source, char label, float amount,
                          juce::Array<Pattern>& patterns, juce::Array<Clip>& clips,
                          Scene& out,
-                         const SceneParameterIsContinuous& isContinuous = {});
+                         const SceneParameterIsContinuous& isContinuous = {},
+                         const Scene* previous = nullptr);
 
 /** One block in the deliberately small song arranger. It sequences existing scenes for an
     integer number of bars; it does not duplicate clips or introduce a DAW-style timeline. */

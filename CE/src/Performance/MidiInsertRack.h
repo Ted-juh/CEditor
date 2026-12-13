@@ -133,6 +133,7 @@ private:
     mutable juce::SpinLock lock;
     std::vector<std::unique_ptr<Module>> modules;   // guarded by `lock`
     juce::MidiBuffer pendingFlush;                  // guarded by `lock`
+    std::array<std::array<unsigned, 128>, 16> sounding {};
     bool hasPendingFlush = false;                   // guarded by `lock`
 
     int64_t sampleClock = 0;

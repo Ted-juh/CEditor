@@ -92,7 +92,7 @@ public:
     /** A scene's clips, launched together at one boundary. `token` comes back through the
         outbound FIFO when the launch actually lands, so the message thread applies the
         non-audio half of the scene (macros, mixer, focus) at the same musical instant. */
-    void launchScene (const juce::Array<int>& clipIndices, bool stopOthers, Quantize quantize,
+    bool launchScene (const juce::Array<int>& clipIndices, bool stopOthers, Quantize quantize,
                       int token);
 
     /** All notes off, everywhere, now. */
@@ -103,7 +103,7 @@ public:
         enum class Type : juce::uint8
         {
             parameterValue = 0,
-            sceneApplied,
+            sceneApplied, sceneCancelled,
             clipStarted,
             clipStopped,
             fillChanged,
@@ -143,11 +143,19 @@ public:
     {
         return midiJournal.snapshot (seconds);
     }
+    MidiCaptureJournal::Snapshot midiSinceSample (std::int64_t cursor) const
+    {
+        return midiJournal.snapshot (MidiCaptureJournal::maxHistorySeconds, cursor);
+    }
     double midiHistorySecondsAvailable() const noexcept { return midiJournal.secondsAvailable(); }
     int midiHistoryEventCount() const noexcept          { return midiJournal.retainedEventCount(); }
     juce::int64 midiHistorySamplePosition() const noexcept
     {
         return (juce::int64) midiJournal.currentSamplePosition();
+    }
+    juce::int64 midiHistorySamplePosition (std::uint64_t generation) const
+    {
+        return midiJournal.samplePositionForGeneration (generation);
     }
     double midiHistorySampleRate() const noexcept       { return midiJournal.sampleRate(); }
     bool hasRecentMidiNotes (double seconds) const noexcept
@@ -158,6 +166,7 @@ public:
     /** Message thread: schedules one recorded channel-voice message against the engine's
         monotonic sample clock. The audio thread merges it into the universal inlet, before
         zones, MIDI FX, modulation observation and the retrospective journal. */
+    void setAuditionPhrase (juce::MidiMessageSequence events); // timestamps in seconds
     bool scheduleReplayMidi (const juce::MidiMessage& message, juce::int64 absoluteSample);
     void clearReplayMidi() noexcept;
     int replayMidiSlotsAvailable() const noexcept;
@@ -244,15 +253,14 @@ private:
 
     struct ClipState
     {
-        bool active = false;
-        bool pending = false;
+        // These five readouts are also polled by the controller/UI thread.
+        std::atomic<bool> active {false}, pending {false};
         double pendingLaunchPpq = 0.0;
-        double startPpq = 0.0;
+        std::atomic<double> startPpq {0.0};
         double stopAtPpq = -1.0;
-        int loopsPlayed = 0;
         int sceneToken = 0;         // non-zero when this launch belongs to a scene
-        int fillPatternIndex = -1;
-        int pendingFillPatternIndex = -2; // -2 = no edge waiting; -1 = release waiting
+        std::atomic<int> fillPatternIndex {-1};
+        std::atomic<int> pendingFillPatternIndex {-2}; // -2 = no edge waiting; -1 = release waiting
         double fillAtPpq = -1.0;
         std::array<float, maxGlideLanes> lastGlide {};
     };
@@ -273,21 +281,34 @@ private:
     std::array<KitHit,128> kitQueue{};juce::AbstractFifo kitFifo{128};
     struct ChokeHit{int clip,group,offset;double beat;};
     std::array<ChokeHit,512> chokeHits{};int chokeCount=0;
+    void cancelPendingLaunch (ClipState&);
+    void cancelEmptyScene();
     void handleCommands (double positionPpq);
-    void applyLaunch (int clipIndex, double atPpq, int sceneToken);
+    void applyLaunch (int clipIndex, double atPpq, int offset, int sceneToken);
+    void finishClip (int index, const CompiledSong& song, double beat, int offset, bool follow);
     void renderClip (int clipIndex, const CompiledSong& song, const Transport::BlockTime& block,
-                     int numSamples);
+                     int numSamples, double clipStart, double clipEnd);
     void renderPatternWindow (int clipIndex, const CompiledSong& song,const CompiledPattern& pattern,
                               const Transport::BlockTime& block, int numSamples,
                               double clipStart, double clipEnd, bool postFx);
     void emitNote (int partIndex, int clipIndex, juce::uint8 channel, juce::uint8 note,
-                   juce::uint8 velocity, double releasePpq, int sampleOffset, bool postFx, int chokeGroup, double onset,int chokePattern);
+                   juce::uint8 velocity, double releasePpq, int sampleOffset, bool postFx, int chokeGroup, double onset,int chokePattern, int portamento = -1);
+    // Zero is idle. Other entries identify the last clip to enable portamento on this MIDI route.
+    std::array<std::array<std::array<int, 16>, maxParts>, 2> portamentoOwners {};
+    void releasePortamento (int clipIndex, int sampleOffset);
     void releaseDueNotes (const Transport::BlockTime& block, int numSamples);
     void flushNotes (int clipIndex, int sampleOffset);   // clipIndex < 0 = every note
     void pushEvent (OutEvent::Type type, int index, float value, int data1 = 0, int data2 = 0);
     void captureFrom (const juce::MidiBuffer& liveInput, const CompiledSong& song,
-                      const Transport::BlockTime& block, int numSamples);
+                      const Transport::BlockTime& block, double from, double to);
     void reclaimRetiredSongs();
+    void renderAuditionPhrase (juce::MidiBuffer& input, int numSamples);
+    juce::SpinLock auditionLock;
+    juce::MidiMessageSequence auditionEvents;
+    int auditionCursor = 0;
+    double auditionSeconds = 0;
+    bool releasePreviousAudition = false;
+    std::array<std::array<unsigned,128>,16> auditionHeld {};
     void injectReplayMidi (juce::MidiBuffer& input, int numSamples);
 
     struct ReplayMidiEvent
@@ -312,9 +333,17 @@ private:
     std::array<RepeatVoice,repeatPads> repeatVoices{};
     double idleRepeatBeat=0;
     void renderRepeats(const Transport::BlockTime& block,int samples);
-    std::array<unsigned,128> lineHeld{};
-    std::array<std::array<uint64_t,16>,128> lineOrder{};uint64_t lineSerial=0;
-    int lastLineKey=-1;
+    struct LineKeys
+    {
+        std::array<unsigned, 128> held {};
+        std::array<std::array<uint64_t, 16>, 128> order {};
+        uint64_t serial = 0;
+        void apply (const juce::MidiMessage& message) noexcept;
+    };
+    LineKeys lineKeys, lineBlockStart;
+    juce::MidiBufferIterator firstTimedKey, nextTimedKey, endOfKeys;
+    int keysReadThrough = -1;
+    void advanceLineKeys (int sampleOffset) noexcept;
     std::array<DuckBlock,maxParts> duckBlocks{};
     std::array<bool,maxParts> steerOnly{};
     std::array<GateBlock,maxParts> gateBlocks{};

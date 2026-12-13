@@ -73,6 +73,7 @@
         <div class="current">
           <span class="current-name" data-testid="show-current-name">{current.name}</span>
           {#if current.builtIn}<span class="tag" title="It came with this program. Saving it keeps a copy here, in its place.">built in</span>{/if}
+          {#if shows.saveError}<span role="alert">{shows.saveError}</span>{/if}
           {#if shows.changed}<span class="tag changed" data-testid="show-changed">changed</span>{/if}
         </div>
         <div class="actions">

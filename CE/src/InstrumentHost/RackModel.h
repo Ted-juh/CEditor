@@ -260,6 +260,13 @@ struct ControlBinding
 
     bool isEmpty() const          { return parameterId.isEmpty(); }
 
+    bool sameFaderMapping (const ControlBinding& other) const
+    {
+        return partId == other.partId && pluginCeId == other.pluginCeId && parameterId == other.parameterId
+            && rangeMin == other.rangeMin && rangeMax == other.rangeMax
+            && inverted == other.inverted && steps == other.steps;
+    }
+
     bool stepped() const noexcept { return steps >= 2; }
 
     /** A 0..1 control position snapped to this binding's steps (unchanged when smooth). */

@@ -22,7 +22,13 @@ struct Track
 
 struct Score
 {
-    struct Bar { double beat; juce::String label; };
+    struct Bar
+    {
+        double beat;
+        juce::String label;
+        int countBeats = 0;         // zero for legacy callers supplying just bar markers
+        double beatUnit = 1.0;      // quarter notes per written beat
+    };
     juce::String title;
     std::vector<Track> tracks;
     std::map<double, double> tempo {{ 0.0, 120.0 }};

@@ -22,7 +22,8 @@
 #include "InstrumentHost/OneShotSampler.h"
 #include "InstrumentHost/PluginWorkerBoundary.h"
 #include "InstrumentHost/HostageManifest.h"
-#include "InstrumentHost/HostShow.h"
+#include "InstrumentHost/GigHistory.h"
+#include "InstrumentHost/FeedbackFinder.h"
 #include "InstrumentHost/PlayerCreator.h"
 #include "InstrumentHost/ProductBuilder.h"
 #include "InstrumentHost/EditorSnapshot.h"
@@ -30,6 +31,7 @@
 #include "InstrumentHost/PatchDiff.h"
 #include "InstrumentHost/PluginWorkerCrashDumps.h"
 #include "InstrumentHost/SonicProbe.h"
+#include "InstrumentHost/SonicAnalysisJob.h"
 #include "InstrumentHost/SnapshotStore.h"
 #include "InstrumentHost/AuditionPlayer.h"
 #include "InstrumentHost/RecentPlay.h"
@@ -95,10 +97,15 @@ struct SwitchableServiceEffect final : StubEffectProcessor
     bool throwOnProcess = false;
 };
 
+juce::File serviceTestRoot()
+{
+    static const juce::TemporaryFile root (".hostage-tests");
+    return root.getFile();
+}
+
 juce::File freshDataDir (const juce::String& name)
 {
-    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                   .getChildFile ("ceditor-host-service-tests").getChildFile (name);
+    auto dir = serviceTestRoot().getChildFile (name);
     dir.deleteRecursively();
     dir.createDirectory();
     return dir;
@@ -1071,6 +1078,10 @@ void testSessionRecovery()
     // on disk at startup means, and what a crash leaves behind.
     const auto goodBefore = probe.lastKnownGoodFile().loadFileAsString();
     probe.beginOperation ("loadInstrument", "Good Synth");
+    const auto otherLoad = probe.beginOperation ("loadEffect", "Concurrent effect");
+    probe.endOperation (otherLoad);
+    check (juce::JSON::parse (probe.operationMarkerFile())["detail"].toString() == "Good Synth",
+           "completing a concurrent effect leaves the instrument recovery marker intact");
 
     // Something also edits the live session in the meantime, so preserved-versus-known-good is
     // a real distinction rather than two copies of the same bytes.
@@ -1897,6 +1908,37 @@ void testSonicProbe()
         configure (processor);
         return probeProcessor (processor, spec);
     };
+
+    {
+        ProbeRender hit;
+        hit.sampleRate = 16000;
+        hit.noteOffSample = 16000;
+        hit.audio.setSize (2, 16001);
+        hit.audio.clear();
+        for (int i = 0; i < 4096; ++i)
+        {
+            const auto value = .5f * std::sin (juce::MathConstants<double>::twoPi * i / 16);
+            hit.audio.setSample (0,i,(float)value);
+            hit.audio.setSample (1,i,(float)-value);
+        }
+        hit.audio.setSample (0,16000,1);
+        auto profile = analyseProbe (hit, {}, spec);
+        check (std::abs (profile.centroidHz - 1000) < 5,
+               "an opposite-polarity stereo hit keeps its spectral colour after its sustain has gone silent");
+        check (profile.envelope.getLast() == 1.f, "the final sample contributes to the drawn preset waveform");
+
+        ProbeRender quiet;
+        hit.audio.setSize (1,64);
+        quiet.audio.setSize (1,64);
+        hit.audio.clear(); quiet.audio.clear();
+        hit.noteOffSample = quiet.noteOffSample = 8;
+        std::fill_n (hit.audio.getWritePointer (0),8,.5f);
+        std::fill_n (quiet.audio.getWritePointer (0),8,.05f);
+        std::fill_n (quiet.audio.getWritePointer (0,8),56,1.f);
+        profile = analyseProbe (hit,quiet,spec);
+        check (std::abs (profile.dynamics-20.f/24)<.001f,
+               "a short held note measures velocity over the key-down samples only");
+    }
 
     // The transport first: the note goes on at the top and off where the hold ends, and the
     // render is exactly as long as the spec says.
@@ -3202,6 +3244,48 @@ void testInstantAudition()
         check (store.count() == 3, "and two different awkward keys are two different files");
         check (store.get ("a/b:c").getNumSamples() > 0, "each readable by its own key");
 
+        source.applyGain (1,0,source.getNumSamples(),-1.f);
+        check (store.put ("wide",source,44100), "an opposite-polarity preset preview stores");
+        const auto wide = store.get ("wide");
+        check (wide.getNumSamples() && wide.getMagnitude (0,wide.getNumSamples()) > .2f,
+               "a wide stereo preset remains audible in the mono cache");
+        check (!store.put ("wide",source,std::numeric_limits<double>::quiet_NaN()) && store.has ("wide"),
+               "a failed replacement keeps the previous preview");
+        store.remove ("wide");
+
+        AnalysisJob silentJob;
+        silentJob.targetCeId = "test.synth";
+        silentJob.snapshotDirectory = dir;
+        silentJob.spec.settleWallMs = 0;
+        silentJob.spec.settleMinBlocks = 0;
+        AnalysisPreset preset;
+        preset.recordId = "old-preview";
+        silentJob.presets.push_back (preset);
+        store.put (preset.recordId,source,44100);
+        ToneProbeProcessor synth;
+        synth.mute = true;
+        measurePresets (silentJob,synth,[](auto&,const auto&){ return juce::String(); },
+                       [](const auto&){}, []{return true;});
+        check (!store.has (preset.recordId), "a silent remeasurement removes the previous audible preview");
+
+        preset.sourceType = "programList";
+        preset.sourceLocator = "synth/not-a-number";
+        check (applyPresetStatePlain (synth, preset).isNotEmpty(),
+               "a malformed program locator cannot silently audition program zero");
+        std::barrier start (2);
+        bool wrote[2] {};
+        auto write = [&](int worker) {
+            SnapshotStore concurrent (dir);
+            start.arrive_and_wait();
+            wrote[worker] = concurrent.put ("shared",source,44100);
+        };
+        std::thread other (write,1);
+        write (0);
+        other.join();
+        const auto shared = store.get ("shared");
+        check (wrote[0] && wrote[1] && shared.getNumSamples()==16000,
+               "two simultaneous writers both publish complete previews to the same key");
+        store.remove ("shared");
         // The budget. This is a cache and it has to behave like one: least recently HEARD goes
         // first, which is what makes the snapshots you browse the ones that survive.
         store.get ("sound-a");                       // heard now
@@ -5814,7 +5898,7 @@ void testReliableSaveAndMidi()
             getStateInformation (state);
             return true;
         }
-        bool busy = false;
+        std::atomic<bool> busy { false };
     };
     const auto directory = freshDataDir ("show-fresh-state");
     seedCatalog (directory);
@@ -5837,7 +5921,14 @@ void testReliableSaveAndMidi()
     check (worker != nullptr && original.isNotEmpty(), "fresh worker state permits a show save");
     if (worker != nullptr && original.isNotEmpty())
     {
+        h.cmd ("captureGig", {{"show", file.getFileName()}, {"name", "Rehearsal"}});
+        const auto gig = (*h.emits.lastState())["shows"]["gigs"][0]["file"].toString();
+        h.cmd ("compareGig", {{"show", file.getFileName()}, {"file", gig}});
         worker->busy = true;
+        h.cmd ("compareGig", {{"show", file.getFileName()}, {"file", gig}});
+        check (h.emits.lastError().contains ("Fixture worker is busy")
+               && (*h.emits.lastState())["shows"]["comparedGig"].toString().isEmpty(),
+               "gig comparison clears the previous match when fresh worker state is unavailable");
         h.cmd ("addControlPage", {{"name", "Edited while busy"}});
         const auto recovery = juce::JSON::parse (directory.getChildFile ("session-performance.json"));
         check ((bool) recovery.getProperty ("recoveryUsesCachedPlugInState", false),
@@ -5854,6 +5945,58 @@ void testReliableSaveAndMidi()
         h.cmd ("saveShow", {{"name", "Fresh set"}});
         check (file.loadFileAsString() != original, "save can be retried after the busy worker responds");
     }
+
+    if (worker)
+    {
+        const auto before = file.loadFileAsString();
+        worker->busy = true;
+        h.cmd ("addControlPage", {{"name", "Automatic retry"}});
+        h.cmd ("setShowChanges", {{"mode", "save"}});
+        const auto until = juce::Time::getMillisecondCounterHiRes() + 5000;
+        while (juce::Time::getMillisecondCounterHiRes() < until)
+        {
+            h.service->drainParameterEvents();
+            if ((*h.emits.lastState())["shows"]["saveError"].toString().contains ("busy")) break;
+            juce::Thread::sleep (10);
+        }
+        check (file.loadFileAsString() == before, "busy autosave preserves the prior show");
+        worker->busy = false;
+        const auto retryUntil = juce::Time::getMillisecondCounterHiRes() + 5000;
+        while (file.loadFileAsString() == before && juce::Time::getMillisecondCounterHiRes() < retryUntil)
+        {
+            h.service->drainParameterEvents();
+            juce::Thread::sleep (10);
+        }
+        check (file.loadFileAsString() != before, "autosave recovers without a second edit");
+        h.cmd ("setShowChanges", {{"mode", "keep"}});
+        const auto external = file.loadFileAsString() + " ";
+        file.replaceWithText (external);
+        h.cmd ("saveShow");
+        check (file.loadFileAsString() == external && h.emits.lastError().contains ("destination has changed"),
+               "a second writer's revision survives a stale show save");
+        h.cmd ("saveShow", {{"name", "Recovered edits"}});
+        check (file.getSiblingFile ("Recovered edits.hostageshow").existsAsFile(), "conflicting edits can be saved as a copy");
+    }
+
+    host::MidiInputHolds holds;
+    std::vector<juce::MidiMessage> routed;
+    const auto receive = [&] (const auto& m) { routed.push_back (m); };
+    const auto held = juce::MidiMessage::noteOn (3, 64, (juce::uint8) 90);
+    const auto sustain = juce::MidiMessage::controllerEvent (3, 64, 127);
+    for (auto id : { "first", "second" })
+    {
+        holds.route (id, held, receive);
+        holds.route (id, sustain, receive);
+    }
+    holds.route ("first", juce::MidiMessage::noteOn (5, 70, (juce::uint8) 90), receive);
+    routed.clear();
+    holds.releaseMissing ({"second"}, receive);
+    check (routed.size() == 1 && routed.front().isNoteOff() && routed.front().getChannel() == 5
+           && routed.front().getNoteNumber() == 70, "unplug releases only the vanished input's exclusive notes");
+    routed.clear();
+    holds.release ("second", receive);
+    check (routed.size() == 2 && routed.front().isNoteOff() && routed.front().getChannel() == 3
+           && routed.back().isSustainPedalOff(), "disable releases the final owner's key and sustain");
 
     host::MidiSendProcessor sender;
     sender.setOutChannel (3);
@@ -5892,6 +6035,25 @@ void testShows()
     check (show::isShowFileName ("Gig.hostageshow") && ! show::isShowFileName ("../Gig.hostageshow")
              && ! show::isShowFileName ("a/Gig.hostageshow") && ! show::isShowFileName ("Gig.json"),
            "and the page names a show by its file alone, never by a path");
+
+    {
+        auto before = juce::JSON::parse (R"({"rack":{"parts":[{"partId":"a","name":"Bass","duckSource":"b"},{"partId":"b"}],"optional":true},"library":{"records":[{"recordId":"x"},{"recordId":"y"}]}})");
+        auto after = juce::JSON::parse (R"({"rack":{"parts":[{"partId":"b"},{"name":"Bass","partId":"a"},{"partId":"c"}]},"library":{"records":[{"recordId":"y"},{"recordId":"x"}]}})");
+        const auto changes = show::gig::changes (before, after);
+        check (changes.contains (juce::String::fromUTF8 ("Rack · optional changed")) && changes.contains (juce::String::fromUTF8 ("Part · Bass changed (duckSource)")),
+               "gig comparison names removed rack and part fields");
+        check (changes.contains ("Part order changed") && changes.contains (juce::String::fromUTF8 ("Part · c added")),
+               "gig comparison detects a reorder alongside a new part");
+        check (changes.size() == 4, "traversing carried library records in another order leaves the comparison unchanged");
+        const auto twins = juce::JSON::parse (R"({"rack":{"parts":[{"partId":"a","pluginName":"TyrellN6","mute":false},{"partId":"b","pluginName":"TyrellN6","mute":false}]}})");
+        auto edited = twins.clone();
+        edited["rack"]["parts"][1].getDynamicObject()->setProperty ("mute", true);
+        check (show::gig::changes (twins, edited).contains (juce::String::fromUTF8 ("Part 2 · TyrellN6 changed (mute)")),
+               "a change in the second of two identically named instruments identifies its rack position");
+        check (show::gig::sameValue (juce::JSON::parse (R"({"a":[{"x":1,"y":2}]})"),
+                                     juce::JSON::parse (R"({"a":[{"y":2,"x":1}]})")),
+               "nested JSON property order does not create gig changes");
+    }
 
     const auto rackOf = [] (Harness& h) { return h.emits.lastState()->getProperty ("rack", {}); };
     const auto showsOf = [] (Harness& h) { return h.emits.lastState()->getProperty ("shows", {}); };
@@ -5946,6 +6108,10 @@ void testShows()
         check (showsOf(h)["comparedGig"].toString()==gig && showsOf(h)["gigChanges"].size()==0,
                "a fresh snapshot matches the current rig");
         h.cmd ("setSetlistItem",{{"itemId",itemId},{"notes","capo 4"}});
+        check (showsOf (h)["comparedGig"].toString().isEmpty(), "editing the setlist dismisses the previous gig match");
+        const auto savedState = juce::JSON::parse (editorDir.getChildFile ("show-state.json"));
+        check (savedState.isObject() && ! savedState.hasProperty ("gigs") && ! savedState.hasProperty ("gigChanges"),
+               "the session file omits the transient gig list and comparison");
         h.cmd ("compareGig",{{"show",showId},{"file",gig}});
         check (showsOf(h)["gigChanges"].toString().contains("Song two") ||
                (showsOf(h)["gigChanges"].size()==1 && showsOf(h)["gigChanges"][0].toString().contains("Song two")),
@@ -5953,6 +6119,20 @@ void testShows()
         const auto archive=editorDir.getChildFile("shows/.gigs").getChildFile(showId).getChildFile(gig);
         check (juce::JSON::parse(archive)["rack"]["setlist"]["items"][0]["notes"].toString()=="capo 3",
                "comparison preserves the gig as played");
+        const auto archivedText = archive.loadFileAsString();
+        auto edited = juce::JSON::parse (archivedText);
+        edited.getDynamicObject()->setProperty ("version", show::formatVersion + 1);
+        archive.replaceWithText (juce::JSON::toString (edited));
+        h.cmd ("compareGig", {{"show", showId}, {"file", gig}});
+        check (h.emits.lastError().contains ("newer") && showsOf (h)["comparedGig"].toString().isEmpty()
+               && showsOf (h)["gigChanges"].size() == 0, "a newer gig clears the previous result and explains the incompatible version");
+        edited.getDynamicObject()->setProperty ("version", show::formatVersion);
+        edited.getDynamicObject()->removeProperty ("rack");
+        archive.replaceWithText (juce::JSON::toString (edited));
+        h.cmd ("compareGig", {{"show", showId}, {"file", gig}});
+        check (h.emits.lastError().contains ("rig") && showsOf (h)["comparedGig"].toString().isEmpty(),
+               "an unreadable archived rig produces an error instead of a list of added parts");
+        archive.replaceWithText (archivedText);
         h.cmd ("setSetlistItem",{{"itemId",itemId},{"notes","capo 3"}});
         const auto file = juce::JSON::parse (showPath);
         const auto needs = file.getProperty ("requires", {}).getProperty ("plugins", {});
@@ -6237,10 +6417,31 @@ void testPlayerCreator()
     check (player::plan (from, request).folder == destination.getChildFile ("Friday Rig 2"),
            "a second player of the same name is numbered, never written over the first");
 
+    // Both jobs picked the same destination before either began copying.
+    const auto competing = player::plan (from, request);
+    juce::File firstFolder, secondFolder;
+    auto firstJob = std::async (std::launch::async, [&] { return player::execute (competing, &firstFolder); });
+    const auto secondResult = player::execute (competing, &secondFolder);
+    check (firstJob.get().wasOk() && secondResult.wasOk() && firstFolder != secondFolder
+           && firstFolder.getChildFile ("Read me.txt").existsAsFile()
+           && secondFolder.getChildFile ("Read me.txt").existsAsFile(),
+           "competing exports reserve and report distinct completed folders");
+    auto occupied = player::plan (from, request);
+    occupied.folder.replaceWithText ("existing file");
+    juce::File alternative;
+    check (player::execute (occupied, &alternative).wasOk()
+           && alternative.getChildFile ("Standalone/hostage.json").existsAsFile()
+           && occupied.folder.loadFileAsString() == "existing file",
+           "a file appearing at the proposed path preserves the normal numbered export layout");
     auto broken = player::plan (from, request);
     rehearsal.deleteFile();
     check (player::execute (broken).failed() && ! broken.folder.exists(),
            "a copy that fails half-way takes away what it made");
+    juce::File failedFolder;
+    check (player::execute (competing, &failedFolder).failed() && ! failedFolder.exists()
+           && firstFolder.getChildFile ("Read me.txt").existsAsFile()
+           && secondFolder.getChildFile ("Read me.txt").existsAsFile(),
+           "rollback of a stale export leaves both earlier results intact");
 }
 
 void testCreatePlayerCommand()
@@ -8747,15 +8948,53 @@ void testSetlistSoundcheck()
         if (id == "synth") ++synthChecks; else if (id == "effect") ++effectChecks;
         return "missing";
     };
-    auto issues = soundcheckReferences (rig, item, unavailable, {});
+    InterfaceMidiMap connections;
+    juce::StringPairArray ports;
+    ports.set ("stage-port", "Stage keys");
+    auto issues = soundcheckReferences (rig, item, unavailable, {}, connections, "interface");
     check (synthChecks == 1 && effectChecks == 4 && issues.size() == 3,
            "check visits instrument, part/master/bus/return effects and missing hardware port; duplicate issues fold");
     const auto available = [] (const juce::String&) -> juce::String { return {}; };
-    check (soundcheckReferences (rig, item, available, { "stage-port" }).isEmpty(),
+    check (soundcheckReferences (rig, item, available, ports, connections, "interface").isEmpty(),
            "known references and an available MIDI output pass without loading");
     item.sceneId = "gone"; item.pageId = "gone";
-    check (soundcheckReferences (rig, item, available, { "stage-port" }).size() == 2,
+    check (soundcheckReferences (rig, item, available, ports, connections, "interface").size() == 2,
            "missing scene and control page are separate reference issues");
+
+    item.sceneId.clear(); item.pageId.clear();
+    auto& keys = rig.parts.getReference (1);
+    keys.midiConnection = "Keys";
+    connections.set ("interface", "Keys", {"changed-id", "Stage keys"});
+    auto references = [&] { return soundcheckReferences (rig, item, available, ports, connections, "interface"); };
+    check (references().isEmpty(), "logical MIDI mapping resolves a changed ID by its unique live port name");
+    ports.set ("other", "Stage keys");
+    check (references().size() == 1, "ambiguous live port names fail rehearsal preflight");
+    connections.set ("interface", "Keys", {"other", "Stage keys"});
+    check (references().isEmpty(), "exact mapped ID wins even when the device names match");
+
+    ceditor::perf::ArrangementItem section;
+    section.sceneId = "section-scene"; item.sections.items.add (section);
+    check (references().contains ("Scene is missing: section-scene"), "a missing scene in a later song section is reported");
+    scene.sceneId = section.sceneId;
+    scene.midiCues.add ({"offline", "Lighting"});
+    scene.focusPartId = "absent";
+    rig.scenes.add (scene);
+    ceditor::perf::BackingStem backing;
+    backing.asset = "00000000000000000000000000000000.mid"; backing.name = "Guide";
+    backing.trackNames.add ("Piano"); backing.trackParts.add ("lost-piano");
+    item.backing.add (backing);
+    auto& synth = rig.parts.getReference (0);
+    synth.duckSourcePartId = "lost-key";
+    synth.sends.add ({"lost-return", 1.0f});
+    ExtraOut extra; extra.destinationBusId = "lost-bus"; extra.sendReturn = "lost-extra-return";
+    synth.extraOuts.add (extra);
+    auto problems = references();
+    check (problems.contains ("MIDI cue output unavailable: Lighting") && problems.contains ("Scene focus part is missing: absent"),
+           "section scenes get their full reference and MIDI cue checks");
+    check (problems.contains ("MIDI backing track destination is missing: lost-piano"), "a missing MIDI backing track destination is reported");
+    check (problems.contains ("Ducking source part is missing: lost-key") && problems.contains ("Send return is missing: lost-return")
+           && problems.contains ("Extra output bus is missing: lost-bus") && problems.contains ("Send return is missing: lost-extra-return"),
+           "missing sidechain, return and auxiliary output targets appear in the preflight");
 
     const auto dir = freshDataDir ("setlist-soundcheck"); seedTwoSynthCatalog (dir);
     Harness h (dir);
@@ -8770,6 +9009,10 @@ void testSetlistSoundcheck()
         .getProperty ("items", {})[0].getProperty ("itemId", {}).toString();
     const auto state = [&] { return h.emits.lastState()->getProperty ("soundcheck", {}); };
     const auto row = [&] { return state().getProperty ("entries", {})[0]; };
+    const auto missingSong = h.emits.lastState()->getProperty ("performance", {}).getProperty ("setlist", {})
+        .getProperty ("items", {})[1].getProperty ("itemId", {}).toString();
+    h.cmd ("setSetlistItem", {{"itemId", missingSong}, {"backing", ceditor::perf::backingStemsToVar (item.backing)},
+                             {"midiCues", ceditor::perf::midiCuesToVar (scene.midiCues)}});
     const int before = h.instantiateCount;
     h.cmd ("checkSetlistSoundcheck");
     check (h.instantiateCount == before && state().getProperty ("currentItemId", {}).toString().isEmpty(),
@@ -8778,6 +9021,13 @@ void testSetlistSoundcheck()
            "missing Library rig is reported");
     check (state().getProperty ("entries", {})[2].getProperty ("issues", {})[0].toString().contains ("preceding"),
            "following Current rig songs inherit an unresolved capture");
+    const auto missing = state().getProperty ("entries", {})[1];
+    check (missing.getProperty ("basis", {}).toString().contains ("missing-rack")
+           && state().getProperty ("entries", {})[2].getProperty ("basis", {}) == missing.getProperty ("basis", {}),
+           "unresolved songs identify the missing capture even on inherited rows");
+    const auto missingIssues = juce::JSON::toString (missing.getProperty ("issues", {}));
+    check (missingIssues.contains ("Missing backing file: Guide") && missingIssues.contains ("MIDI cue output unavailable: Lighting"),
+           "song-level media and cues are checked even when the rig is unavailable");
     h.cmd ("startSoundcheck", { { "itemId", songId } });
     check (h.emits.lastError().isNotEmpty(), "measurement refuses an unrecalled song");
     h.cmd ("setlistGo", { { "index", 0 } });
@@ -8796,6 +9046,9 @@ void testSetlistSoundcheck()
     h.cmd ("startSoundcheck", { { "itemId", songId } }); h.cmd ("finishSoundcheck");
     check ((double) row().getProperty ("peak", 0) == peak && row().getProperty ("error", {}).toString().contains ("No audio buffers"),
            "attempt without buffers preserves the previous reading with an explicit error");
+    const auto surfaceSongs = h.service->surfaceSoundcheck();
+    check (! surfaceSongs.isEmpty() && surfaceSongs[0].measured && surfaceSongs[0].problems.joinIntoString (" ").contains ("No audio buffers"),
+           "CTRL49 soundcheck reports the failed attempt alongside the retained reading");
     h.cmd ("checkSetlistSoundcheck");
     check ((double) row().getProperty ("peak", 0) == peak, "reference recheck retains measured levels");
 }
@@ -8844,6 +9097,10 @@ void testSteppedControlsAndShownPage()
     h.cmd ("setControlSlotOptions", { { "pageId", pageA }, { "slotId", "s1" }, { "midiRelative", true } });
     move (1);
     check (near (stub->cutoff->get(), 0.25f), "a relative CC also moves one step per detent");
+    stub->cutoff->setValueNotifyingHost (1.0f);
+    for (int v : {1, 127}) h.service->noteMidiActivity ("Keys", juce::MidiMessage::controllerEvent (1,74,v));
+    h.service->drainParameterEvents();
+    check (near (stub->cutoff->get(), 0.75f), "a stepped encoder reverses one detent from a saturated endpoint");
     move (100);
     h.cmd ("setControlSlotOptions", { { "pageId", pageA }, { "slotId", "s1" }, { "midiRelative", false } });
     move (100);
@@ -9269,12 +9526,21 @@ void testMidiLearn()
                "the wiggled knob drives the parameter from then on");
 
         // A second quick learn takes the next empty slot of the existing page.
+        h.service->noteMidiActivity ("Test Keys", cc (1, 33, 20));
         h.cmd ("quickLearnParameter", { { "partId", quickPart }, { "parameterId", "wave" } });
         const auto after = h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {});
         check (after.size() == 1
                  && after[0].getProperty ("slots", {})[1].getProperty ("parameterId", {})
                         .toString() == "wave",
                "a second quick learn reuses the page's next empty slot");
+        check (std::abs (stub->cutoff->get() - 20.0f / 127) < 0.01f,
+               "arming Quick Learn delivers the previous knob movement to its original assignment");
+        h.service->noteMidiActivity ("Test Keys", juce::MidiMessage::noteOn (1, 45, (juce::uint8) 100));
+        h.service->drainParameterEvents();
+        const auto boundPages = h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {});
+        check ((int)boundPages[0]["slots"][1].getProperty ("midiNote", -1) == 45,
+               "Quick Learn hears an immediate pad press even with no previous note assignments");
+
     }
 }
 
@@ -9686,7 +9952,7 @@ void testMidiChainCommands()
         spiccato->setProperty ("program", 16);
         spiccato->setProperty ("bankMsb", 3);
         spiccato->setProperty ("bankLsb", 9);
-        juce::Array<juce::var> articulationMap { juce::var (spiccato) };
+        juce::Array<juce::var> articulationMap { juce::var(), juce::var (spiccato) };
         h.cmd ("setMidiSlotOptions", { { "partId", partId }, { "slotId", articulationId },
                                        { "articulationEnabled", true },
                                        { "articulationMapName", "Solo strings" },
@@ -11016,8 +11282,7 @@ void testEnrichedPerformanceRestore()
     std::cout << "\nenriched performance restore" << std::endl;
 
     // Continues the previous test's session — the same directory WITHOUT the fresh wipe.
-    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                         .getChildFile ("ceditor-host-service-tests").getChildFile ("effects");
+    const auto dir = serviceTestRoot().getChildFile ("effects");
     Harness h (dir);
     h.cmd ("getState");
 
@@ -11664,6 +11929,18 @@ void testPadsAndFaders()
         h.service->drainParameterEvents();
         check (std::abs (value() - 1.0f) < 0.01f, "all the way up");
 
+        h.cmd ("setControlSlotOptions", {{"pageId", pageId}, {"slotId", faderSlot}, {"toggle", true}});
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 0));
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 127));
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 0));
+        h.service->drainParameterEvents();
+        check ((bool)slotAt ("fader", 2)["latched"], "a complete CC tap inside one drain toggles once");
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 127));
+        h.service->drainParameterEvents();
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 126));
+        h.service->drainParameterEvents();
+        check (!(bool)slotAt ("fader", 2)["latched"], "another high value during one CC press cannot retrigger a toggle");
+
         // A pad: assigned, then learned from a NOTE, then pressed and released.
         h.cmd ("assignSurfaceControl", { { "pageId", pageId }, { "kind", "pad" }, { "index", 5 },
                                          { "partId", partId }, { "parameterId", "cutoff" } });
@@ -11689,6 +11966,20 @@ void testPadsAndFaders()
         h.service->noteMidiActivity ("Desk", juce::MidiMessage::noteOff (1, 36));
         h.service->drainParameterEvents();
         check (std::abs (value() - 0.0f) < 0.01f, "release lets go");
+
+        // Fader and pad share cutoff. Dispatch them in wire order through one drain.
+        h.cmd ("setControlSlotOptions", {{"pageId", pageId}, {"slotId", faderSlot}, {"toggle", false}});
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 30));
+        h.service->noteMidiActivity ("Desk", juce::MidiMessage::noteOn (1, 36, (juce::uint8) 90));
+        h.service->noteMidiActivity ("Desk", cc (1, 7, 60));
+        h.service->drainParameterEvents();
+        check (std::abs (value() - 60.0f / 127) < 0.015f, "a fader after a pad press retains the last word");
+        h.service->noteMidiActivity ("Desk", juce::MidiMessage::noteOff (1, 36));
+        h.cmd ("learnUserSurface");
+        h.service->noteMidiActivity ("Desk", juce::MidiMessage::noteOn (1, 38, (juce::uint8) 90));
+        h.cmd ("finishUserSurfaceLearn");
+        check (std::abs (value()) < 0.01f && h.emits.lastError().contains ("Nothing moved"),
+               "surface discovery preserves a queued pad release and counts only real CC controls");
 
         // Toggle: each press flips, releases are ignored, the state is remembered.
         h.cmd ("setControlSlotOptions", { { "pageId", pageId }, { "slotId", padSlot }, { "toggle", true } });
@@ -12049,6 +12340,46 @@ void testMackieSection()
         check (std::abs (cutoff() - 0.2f) < 0.02f, "once it has reached the value it takes over");
         fader (2, 0.8f);
         check (std::abs (cutoff() - 0.2f) < 0.02f, "and a fader with nothing on it moves nothing");
+
+        // A routed fader event and a page-changing button can arrive in the same MIDI drain.
+        h.cmd ("addControlPage", { { "name", "Spare" } });
+        juce::String spare;
+        for (const auto& pg : *h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {}).getArray())
+            if (pg.getProperty ("name", {}).toString() == "Spare")
+                spare = pg.getProperty ("pageId", {}).toString();
+        h.service->noteSurfacePage (pageId);
+        h.service->onCtrl49RedButton = [&] (int, bool) { h.service->noteSurfacePage (spare); return true; };
+        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::pitchWheel (1, 4915));
+        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::noteOn (1, 0, (juce::uint8) 127));
+        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::pitchWheel (1, 14745));
+        h.service->drainParameterEvents();
+        h.service->onCtrl49RedButton = {};
+        check (std::abs (cutoff() - 0.3f) < 0.01f, "a button between two fader moves redirects only the later move");
+        h.service->noteSurfacePage (pageId);
+        fader (1, 0.88f);
+        check (std::abs (cutoff() - 0.3f) < 0.01f, "returning from an unassigned fader waits for pickup");
+        fader (1, 0.3f);
+        h.service->onCtrl49Fader = [] (int, float, float, float) { return true; };
+        fader (1, 0.9f);
+        h.service->onCtrl49Fader = {};
+        fader (1, 0.88f);
+        check (std::abs (cutoff() - 0.3f) < 0.01f, "a fader used by a dedicated page must pick up its Surface slot again");
+        h.service->noteMidiActivity ("Mackie", juce::MidiMessage::pitchWheel (1, 4915), 0.0, "desk-a");
+        h.service->drainParameterEvents();
+        h.service->noteMidiActivity ("Mackie", juce::MidiMessage::pitchWheel (1, 8192), 1.0, "desk-a");
+        h.service->noteMidiActivity ("Mackie", juce::MidiMessage::pitchWheel (1, 15564), 2.0, "desk-b");
+        h.service->drainParameterEvents();
+        check (std::abs (cutoff() - 0.5f) < 0.01f, "another Mackie port cannot share a sweep or inherit pickup");
+        fader (1, 0.5f);
+        h.cmd ("setControlSlotOptions", { { "pageId", pageId }, { "slotId", "fader-1" }, { "inverted", true } });
+        fader (1, 0.9f);
+        check (std::abs (cutoff() - 0.5f) < 0.01f, "inverting an acquired assignment at its midpoint rearms pickup");
+        h.cmd ("setControlSlotOptions", { { "pageId", pageId }, { "slotId", "fader-1" },
+                                          { "rangeMin", 0.2 }, { "rangeMax", 0.2 } });
+        fader (1, 0.9f);
+        check (std::abs (cutoff() - 0.2f) < 0.01f, "a fixed range writes its only value from any fader position");
+        h.cmd ("setControlSlotOptions", { { "pageId", pageId }, { "slotId", "fader-1" },
+                                          { "inverted", false }, { "rangeMin", 0.0 }, { "rangeMax", 1.0 } });
 
         // Fader layers: all faders at once, stepped by Bank.
         h.cmd ("setFaderLayers", { { "pageId", pageId }, { "count", 2 } });
@@ -12587,6 +12918,12 @@ void testLineCheck()
     LineCheck checkList;
     LineCheckRow input; input.kind="Input";input.name="Vocal";input.mapped=true;input.channel=2;input.width=2;
     LineCheckRow port;port.kind="MIDI";port.name="Bass";port.portId="duplex-1";port.portName="Juno";port.mapped=true;
+    checkList.addRoute (input);
+    checkList.addRoute (input);
+    auto second = input;
+    second.channel = 4;
+    checkList.addRoute (second);
+    check (checkList.rows.size()==2, "identical labels retain distinct physical routes in Line check");
     checkList.rows={input,port};checkList.clearResults();
     checkList.observeInput(0,1);checkList.observeInput(3,0.2f);
     check(checkList.rows[0].result=="OK","Line check accepts a clean signal on either mapped stereo channel");
@@ -12596,6 +12933,12 @@ void testLineCheck()
     check(checkList.rows[1].result=="Pending","An ambiguous MIDI name cannot pass a line check");
     checkList.observeMidi("duplex-1","Juno",false);
     check(checkList.rows[1].result=="OK","A physical key from the mapped endpoint passes the MIDI line check");
+    juce::StringPairArray ports;
+    check (checkList.refreshMidiPorts (ports) && !checkList.rows[1].mapped
+           && checkList.rows[1].result=="Not mapped", "a missing MIDI port loses its previous pass");
+    ports.set ("duplex-1","Juno");
+    check (checkList.refreshMidiPorts (ports) && checkList.rows[1].result=="Pending",
+           "a reconnected MIDI port needs fresh evidence");
     Harness h(freshDataDir("line-check"));
     h.cmd("startLineCheck");
     auto state=h.emits.last("instrumentHostLineCheck");
@@ -12628,6 +12971,14 @@ void testInputSignalLearning()
         probe.arm (allowed,2); a[0]=0;
         probe.audioDeviceIOCallbackWithContext(ins,3,outs,1,16,{});
         check (probe.detected()==0,"The right input of a stereo pair selects its pair");
+        juce::BigInteger mask;
+        mask.setBit (4); mask.setBit (5);
+        probe.setActiveInputs (mask);
+        allowed.fill(false); allowed[4]=true;
+        probe.arm (allowed,2);
+        probe.audioDeviceIOCallbackWithContext (ins,2,outs,1,16,{});
+        check (probe.detected()==4 && probe.takePeak(5)>.29f && probe.takePeak(1)==0,
+               "sparse callbacks attribute signal and peaks to physical inputs 5 and 6");
     }
 }
 
@@ -13620,6 +13971,8 @@ void testPerformanceSystem()
         juce::MidiBuffer remembered;
         remembered.addEvent (juce::MidiMessage::noteOn (3, 72, (juce::uint8) 117), 12);
         remembered.addEvent (juce::MidiMessage::noteOff (3, 72), 180);
+        remembered.addEvent (juce::MidiMessage::noteOn (4, 81, (juce::uint8) 98), 10);
+        remembered.addEvent (juce::MidiMessage::allNotesOff (4), 11);
         buffer.clear(); h.service->getGraph().processBlock (buffer, remembered);
 
         const auto patternsBeforeRetrospective = h.emits.lastState()->getProperty ("performance", {})
@@ -13631,7 +13984,7 @@ void testPerformanceSystem()
                        .getProperty ("lastPatternId", {}).toString().isNotEmpty(),
                "retrospective capture creates an editable pattern while transport is stopped");
 
-        bool foundRememberedNote = false;
+        bool foundRememberedNote = false, channelRelease = false;
         const auto retroPatterns = retrospective.getProperty ("patterns", {});
         const auto retroLanes = retroPatterns[retroPatterns.size() - 1].getProperty ("lanes", {});
         for (int laneIndex = 0; laneIndex < retroLanes.size(); ++laneIndex)
@@ -13640,6 +13993,8 @@ void testPerformanceSystem()
             for (int stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
             {
                 const auto step = steps[stepIndex];
+                if ((bool)step.getProperty ("active", false) && (int)step.getProperty ("note", -1) == 81)
+                    channelRelease = std::abs ((double)step.getProperty ("gate", 0) - 0.05) < 1e-5;
                 bool noteInChord = false;
                 const auto chordValue = step.getProperty ("chordNotes", {});
                 if (const auto* chord = chordValue.getArray())
@@ -13650,6 +14005,7 @@ void testPerformanceSystem()
                         && ((int) step.getProperty ("note", -1) == 72 || noteInChord));
             }
         }
+        check (channelRelease, "a channel-wide release closes a recovered note at its recorded sample");
         check (foundRememberedNote,
                "the recovered clip contains the notes played before Capture was pressed");
 
@@ -13733,10 +14089,18 @@ void testPerformanceSystem()
         check (recordedParameterLanes == 2,
                "plug-in and mixer movements become separate editable parameter lanes");
 
+        h.cmd ("addControlPage", { { "name", "Stepped gesture" } });
+        juce::String gesturePage;
+        for (const auto& pg : *h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {}).getArray())
+            if (pg.getProperty ("name", {}).toString() == "Stepped gesture")
+                gesturePage = pg.getProperty ("pageId", {}).toString();
+        h.cmd ("assignSurfaceControl", { { "pageId", gesturePage }, { "kind", "fader" }, { "index", 0 },
+                                         { "partId", partA }, { "parameterId", "cutoff" } });
+        h.cmd ("setControlSlotOptions", { { "pageId", gesturePage }, { "slotId", "fader-1" }, { "steps", 3 } });
         h.cmd ("startGestureRecording");
         h.cmd ("setParameter", { { "partId", partA }, { "id", "cutoff" }, { "value", 0.34 } });
         for (int b = 0; b < 5; ++b) { buffer.clear(); h.service->getGraph().processBlock (buffer, midi); }
-        h.cmd ("setParameter", { { "partId", partA }, { "id", "cutoff" }, { "value", 0.68 } });
+        h.cmd ("setControlSlotValue", { { "pageId", gesturePage }, { "slotId", "fader-1" }, { "value", 0.68 } });
         for (int b = 0; b < 2; ++b) { buffer.clear(); h.service->getGraph().processBlock (buffer, midi); }
         h.cmd ("finishGestureRecording");
 
@@ -13746,6 +14110,16 @@ void testPerformanceSystem()
                  && (int) gestureClips[gestureClips.size() - 1]
                       .getProperty ("gesturePasses", 0) == 1,
                "a standalone take creates a running, reusable gesture clip");
+
+        const auto patternsAfterTake = gesturePerformance.getProperty ("patterns", {});
+        const auto lanesAfterTake = patternsAfterTake[patternsAfterTake.size() - 1].getProperty ("lanes", {});
+        const auto stepsAfterTake = lanesAfterTake[0].getProperty ("steps", {});
+        bool recordedMiddleStep = false;
+        for (int i = 0; i < stepsAfterTake.size(); ++i)
+            if ((bool) stepsAfterTake[i].getProperty ("active", false)
+                && std::abs ((double) stepsAfterTake[i].getProperty ("value", -1) - 0.5) < 0.001)
+                recordedMiddleStep = true;
+        check (recordedMiddleStep, "a three-position fader gesture records the audible middle step");
 
         // -- scenes recall through the rack, not a snapshot engine ---------------------------
         h.cmd ("addPart");
@@ -13887,8 +14261,8 @@ void testPerformanceSystem()
 
         h.emits.clear();
         h.cmd ("setlistNext");
-        check (h.emits.lastError().contains ("cannot be recalled"),
-               "an item whose scene is gone refuses out loud");
+        check (h.emits.lastError().contains ("scene is missing"),
+               "an item whose scene is gone identifies the missing scene");
         check ((int) h.emits.lastState()->getProperty ("performance", {})
                    .getProperty ("setlist", {}).getProperty ("currentIndex", -1) == 0,
                "and leaves the rig on the last item that worked");
@@ -14534,8 +14908,8 @@ void testGeneratedProduct()
         marker.markActive ("C:\\VST3\\Crashy.vst3", "Crashy");
         check (marker.consumePendingIncident().count == 2, "and repeat offences are counted");
 
-        marker.markActive ("C:\\VST3\\Fine.vst3", "Fine");
-        marker.clear();
+        const auto fineLoad = marker.markActive ("C:\\VST3\\Fine.vst3", "Fine");
+        marker.clear (fineLoad);
         check (marker.consumePendingIncident().modulePath.isEmpty(),
                "while a plug-in that survived leaves nothing behind");
 
@@ -14873,8 +15247,267 @@ void testSavedLibraryAndLoadResults()
 
 }
 
+void testBeatboxCapture()
+{
+    using namespace ceditor::host;
+    juce::AudioBuffer<float> hit (2, 4800);
+    hit.clear();
+    for (int i = 0; i < 1200; ++i) hit.setSample (1, i, .5f);
+    BeatboxCapture detector;
+    BeatboxCapture::Hit event;
+    detector.start();
+    detector.process (hit, 48000);
+    check (detector.pop (event) && event.peak == .5f, "a microphone on the right input alone triggers a beatbox hit");
+    detector.process (hit, 48000);
+    juce::AudioBuffer<float> partial (2, 600);
+    partial.clear();
+    for (int i = 0; i < 600; ++i) partial.setSample (0, i, .5f);
+    detector.process (partial, 48000);
+    detector.stop();
+    detector.start();
+    partial.clear();
+    detector.process (partial, 48000);
+    check (! detector.pop (event), "rearming discards queued hits and the previous half-finished hit");
+    partial.setSample (0, 0, std::numeric_limits<float>::quiet_NaN());
+    detector.process (partial, 48000);
+    detector.process (hit, 48000);
+    check (detector.pop (event) && std::isfinite (event.shape[0]) && event.peak == .5f,
+           "a non-finite input sample does not poison the next beatbox hit");
+
+    const auto directory = freshDataDir ("beatbox-to-drums");
+    Harness h (directory);
+    h.cmd ("getState");
+    h.cmd ("addLiveInput");
+    const auto mic = h.firstPartId();
+    h.service->prepareRuntime (48000, 256, 2);
+    h.cmd ("addPattern", {{"kind", "drums"}});
+    auto& rack = h.service->getRackHost();
+    const auto& patterns = rack.getPerformance().patterns;
+    const auto pattern = patterns.getLast().patternId;
+    const auto lane = patterns.getLast().lanes[0].laneId;
+    h.cmd ("showSurfaceStagePage", {{"kind","beatbox"},{"patternId",pattern}});
+    check (h.service->buildToolPage ("beatbox", 2, 1)[2] == "Bars|2", "CTRL49 encoder three selects the beatbox length");
+    h.service->buildToolPage ("groove", 1, 1);
+    check (h.service->buildToolPage ("beatbox")[2] == "Bars|2", "changing the groove length leaves the beatbox length intact");
+    auto* input = rack.inputTools (mic);
+    check (input != nullptr, "beatbox rehearsal has a live input");
+    if (! input) return;
+    const auto state = [&] { return (*h.emits.lastState())["performance"]["beatbox"]; };
+    const auto train = [&] { h.cmd ("beatboxTrain", {{"patternId", pattern}, {"input", mic}, {"laneId", lane}}); };
+    const auto tap = [&] { input->beatbox.process (hit, 48000); h.service->drainParameterEvents(); };
+    train();
+    tap();
+    h.cmd ("beatboxRecord", {{"patternId", pattern}, {"input", mic}});
+    h.cmd ("getState");
+    check (state()["mode"].toString() == "train" && (int)state()["classes"][juce::Identifier (lane)] == 1,
+           "a refused recording request preserves training in progress");
+    tap(); tap(); tap();
+    check ((int)state()["classes"][juce::Identifier (lane)] == 4, "four examples commit a complete microphone profile");
+    train(); tap(); h.cmd ("beatboxCancel");
+    check ((int)state()["classes"][juce::Identifier (lane)] == 4, "cancelling retraining keeps the previous four examples");
+    auto& transport = const_cast<InstrumentRackHost&> (rack).getEngine().getTransport();
+    transport.start(); transport.advance (1, 48000);
+    h.cmd ("configureLiveInput", {{"partId",mic},{"channel",1},{"stereo",false}});
+    h.cmd ("beatboxRecord", {{"patternId",pattern},{"input",mic}});
+    check (h.emits.lastError().contains ("Teach four") && state()["mode"].toString().isEmpty(),
+           "changing the microphone channel on the same part cannot reuse the old channel's training");
+    h.cmd ("configureLiveInput", {{"partId",mic},{"channel",0},{"stereo",false}});
+    input = rack.inputTools (mic);
+    const auto profiles = directory.getChildFile ("Beatbox").findChildFiles (juce::File::findFiles, false, "*.json");
+    check (profiles.size() == 1, "completed training writes a microphone profile");
+    if (profiles.size() != 1) return;
+    auto table = juce::JSON::parse (profiles[0]);
+    const auto duplicate = table["36"];
+    table.getDynamicObject()->setProperty ("38", duplicate);
+    profiles[0].replaceWithText (juce::JSON::toString (table));
+    h.cmd ("beatboxRecord", {{"patternId", pattern}, {"input", mic}, {"bars", 1}});
+    check (state()["mode"].toString() == "record", "the retained training can arm a fresh recording");
+    transport.setPosition (9); transport.advance (1, 48000);
+    tap();
+    check (state()["hits"].size() == 1 && (bool) state()["hits"][0]["unsure"],
+           "a hit equally matching two taught drums is flagged for review");
+    const int count = patterns.size();
+    h.cmd ("keepBeatboxTake", {{"patternId", pattern}});
+    check (patterns.size() == count && state()["hits"].size() == 1, "Keep during recording preserves the pending hit");
+    transport.setPosition (13); transport.advance (1, 48000);
+    h.service->drainParameterEvents();
+    check (state()["mode"].toString() == "review", "a complete recording enters review");
+    h.cmd ("keepBeatboxTake", {{"patternId", "another-pattern"}});
+    check (patterns.size() == count, "Keep on another pattern cannot claim this microphone take");
+    h.cmd ("keepBeatboxTake", {{"patternId", pattern}});
+    check (patterns.size() == count + 1 && patterns.getLast().lanes[0].stepCount == 16,
+           "the reviewed one-bar take becomes a new sixteen-step pattern");
+    auto invalidProfile = juce::JSON::parse (R"({"36":[[0,0,0,0],[0,0,0,0],[0,0,0,0],["bad",0,0,0]]})");
+    profiles[0].replaceWithText (juce::JSON::toString (invalidProfile));
+    h.cmd ("beatboxRecord", {{"patternId",pattern},{"input",mic}});
+    check (h.emits.lastError().contains ("Teach four") && state()["mode"].toString().isEmpty(),
+           "a malformed saved example cannot arm the classifier");
+    train(); tap();
+    h.cmd ("beatboxCancel", {{"patternId","another-pattern"}});
+    h.cmd ("getState");
+    check (state()["mode"].toString() == "train", "Cancel on another pattern leaves teaching in progress");
+    h.cmd ("configureLiveInput", {{"partId",mic},{"channel",1},{"stereo",false}});
+    h.service->drainParameterEvents();
+    check (state()["mode"].toString().isEmpty() && state()["input"].toString().isEmpty(),
+           "moving the input during teaching clears the stale training session");
+}
+
+void testSceneQueueLifecycle()
+{
+    Harness h (freshDataDir ("scene-queue"));
+    auto& engine = const_cast<ceditor::perf::PerformanceEngine&> (h.service->getRackHost().getEngine());
+    const auto& rig = h.service->getRackHost().getPerformance();
+    h.cmd ("addPattern"); h.cmd ("addClip", {{"patternId", rig.patterns[0].patternId}});
+    h.cmd ("addScene", {{"name", "Empty"}});
+    const auto empty = rig.scenes[0].sceneId;
+    h.cmd ("addScene", {{"name", "Band"}});
+    const auto band = rig.scenes[1].sceneId;
+    h.cmd ("setSceneClip", {{"sceneId", band}, {"clipId", rig.clips[0].clipId}});
+    h.cmd ("setSceneOptions", {{"sceneId", band}, {"launchQuantize", "immediate"}, {"stopOtherClips", true}});
+    engine.prepare (48000, 256, 1); engine.getTransport().setTempo (120); engine.getTransport().start();
+    juce::MidiBuffer input;
+    const auto advance = [&] (int blocks)
+    {
+        for (int i = 0; i < blocks; ++i) engine.processBlock (256, input);
+        h.service->drainParameterEvents();
+        h.cmd ("getState");
+        return (*h.emits.lastState())["performance"];
+    };
+    advance (1);
+    h.cmd ("launchScene", {{"sceneId", empty}});
+    advance (1);
+    h.cmd ("launchScene", {{"sceneId", band}});
+    auto state = advance (380);
+    check (state["currentSceneId"].toString() == band,
+           "a replacement scene prevents a previously queued empty scene from recalling the old mix later");
+    h.cmd ("setSceneOptions", {{"sceneId", band}, {"launchQuantize", "bar"}});
+    h.cmd ("launchScene", {{"sceneId", band}});
+    advance (1);
+    engine.stopAllClips (ceditor::perf::Quantize::immediate);
+    state = advance (1);
+    check (state["queuedSceneId"].toString().isEmpty(),
+           "cancelling the last pending clip clears the service's queued scene");
+    Harness busy (freshDataDir ("full-scene-queue"));
+    busy.cmd ("getState");
+    busy.cmd ("addScene");
+    auto& other = const_cast<ceditor::perf::PerformanceEngine&> (busy.service->getRackHost().getEngine());
+    other.prepare (48000, 256, 1); other.getTransport().start();
+    other.processBlock (256, input);
+    for (int i = 0; i < 300; ++i) other.stopClip (0, ceditor::perf::Quantize::immediate);
+    busy.cmd ("launchScene", {{"sceneId", busy.service->getRackHost().getPerformance().scenes[0].sceneId}});
+    busy.cmd ("getState");
+    check ((*busy.emits.lastState())["performance"]["queuedSceneId"].toString().isEmpty(),
+           "a full audio command queue cannot leave a never-accepted scene listed as pending");
+}
+
+void testVariationCommands()
+{
+    const auto dir = freshDataDir ("variation-commands");
+    seedLicence (dir, ceditor::licensing::Edition::pro);
+    Harness h (dir);
+    h.cmd ("addPattern", {{"name", "Beat"}});
+    const auto& rig = h.service->getRackHost().getPerformance();
+    const auto pattern = rig.patterns[0].patternId;
+    h.cmd ("addClip", {{"patternId", pattern}});
+    const auto clip = rig.clips[0].clipId;
+    h.cmd ("addScene", {{"name", "Verse"}});
+    const auto scene = rig.scenes[0].sceneId;
+    h.cmd ("setSceneClip", {{"sceneId", scene}, {"clipId", clip}});
+    h.cmd ("createSceneVariations", {{"sceneId", scene}});
+    const auto b = rig.scenes[1].sceneId;
+    const auto launch = rig.scenes[1].clipIds[0];
+    h.cmd ("createPatternVariations", {{"patternId", pattern}});
+    check (rig.patterns.size() == 4, "scene-first and pattern-first variation commands share one family");
+    h.cmd ("createSceneVariations", {{"sceneId", scene}});
+    check (rig.clips.size() == 4 && rig.scenes[1].clipIds[0] == launch,
+           "regenerating an existing scene retains its launch clip without growing the launcher");
+    h.cmd ("createSceneVariations", {{"sceneId", b}});
+    check (rig.scenes.size() == 4 && rig.scenes[1].variationLabel == "B"
+             && rig.scenes[1].name == "Verse B",
+           "regenerating from B uses the authored scene and keeps B in its own slot");
+    const auto oldName = rig.findClip (launch)->name;
+    h.cmd ("setClipOptions", {{"clipId", launch}, {"name", "Rejected"}, {"fillPatternId", "missing"}});
+    check (rig.findClip (launch)->name == oldName, "a rejected clip edit does not partially rename it");
+    const auto& row = rig.findPattern (pattern)->lanes.getReference (0);
+    const auto oldLength = row.stepCount;
+    h.cmd ("setLaneOptions", {{"patternId", pattern}, {"laneId", row.laneId},
+                               {"stepCount", 1}, {"parameterId", "missing"}});
+    check (row.stepCount == oldLength, "rejecting an invalid automation target preserves the step grid");
+    h.cmd ("setSceneClip", {{"sceneId", scene}, {"clipId", "removed"}});
+    check (!rig.findScene (scene)->clipIds.contains ("removed"), "a stale clip picker cannot add a missing scene member");
+    h.cmd ("setClipOptions", {{"clipId", launch}, {"followAction", "clip"},
+                               {"followClipId", clip}, {"followAfterLoops", 1}});
+    h.cmd ("removePattern", {{"patternId", pattern}});
+    check (!rig.scenes[0].clipIds.contains (clip) && rig.findClip (launch)->followAction == "none",
+           "removing a pattern also disconnects the deleted clips from scenes and follow actions");
+
+}
+
+void testPrivatePatternLifetime()
+{
+    Harness h (freshDataDir ("private-pattern-lifetime"));
+    auto& rig = const_cast<ceditor::host::Performance&> (h.service->getRackHost().getPerformance());
+    h.cmd ("addPattern"); h.cmd ("addClip", {{"patternId", rig.patterns[0].patternId}});
+    const auto layer = rig.clips[0].clipId;
+    const auto pattern = rig.patterns[0].patternId;
+    rig.clips.getReference (0).looperLayer = true;
+    h.cmd ("startGestureRecording", {{"clipId", layer}});
+    h.cmd ("removePattern", {{"patternId", pattern}});
+    check (rig.findClip (layer) && rig.findPattern (pattern),
+           "removing a pattern cannot discard the target of a live gesture overdub");
+    h.cmd ("cancelGestureRecording");
+
+    h.cmd ("addPattern");
+    const auto fill = rig.patterns.getLast().patternId;
+    h.cmd ("addClip", {{"patternId", fill}});
+    const auto owner = rig.clips.getLast().clipId;
+    rig.clips.getReference (rig.clips.size() - 1).frozenMidi = true;
+    h.cmd ("addPattern");
+    h.cmd ("addClip", {{"patternId", rig.patterns.getLast().patternId}});
+    h.cmd ("setClipOptions", {{"clipId", rig.clips.getLast().clipId}, {"fillPatternId", fill}});
+    h.cmd ("removeClip", {{"clipId", owner}});
+    check (rig.findPattern (fill) != nullptr, "removing a private clip retains a pattern used as another clip's fill");
+}
+
+void testKeepDrumEnergy()
+{
+    Harness h (freshDataDir ("keep-drum-energy"));
+    h.cmd ("addPattern", {{"kind", "drums"}});
+    const auto& patterns = h.service->getRackHost().getPerformance().patterns;
+    const auto pattern = patterns[0].patternId;
+    const auto lane = patterns[0].lanes[0].laneId;
+    h.cmd ("addPattern", {{"kind", "drums"}});
+    const auto donor = patterns[1].patternId;
+    h.cmd ("setStep", {{"patternId", donor}, {"laneId", patterns[1].lanes[0].laneId},
+                        {"index", 1}, {"active", true}, {"velocity", 80}, {"microtiming", -.22}});
+    h.cmd ("setStep", {{"patternId", pattern}, {"laneId", lane}, {"index", 1},
+                        {"active", false}, {"ratchets", 4}, {"probability", 0}});
+    h.cmd ("setPatternOptions", {{"patternId", pattern}, {"energyDonor", donor}, {"swing", .4}});
+    h.cmd ("setPatternEnergy", {{"patternId", pattern}, {"energy", 100}});
+    h.cmd ("keepPatternEnergy", {{"patternId", pattern}});
+    const auto& kept = patterns.getLast().lanes.getReference (0).steps.getReference (1);
+    check (kept.active && kept.velocity == 80 && kept.probability == 100 && kept.ratchets == 1
+             && std::abs (kept.microtiming + .22f) < 1.0e-5f,
+           "keeping a donor hit preserves its timing and plays it once despite old hidden edits");
+    h.cmd ("setPatternEnergy", {{"patternId", pattern}, {"energy", 0}});
+    const auto* song = h.service->getRackHost().getEngine().getSong();
+    const int index = song->indexOfPattern (pattern);
+    // Section automation moves the compiled knob while the saved manual setting stays at zero.
+    song->patterns[(size_t) index].energy->store (100);
+    h.cmd ("keepPatternEnergy", {{"patternId", pattern}});
+    check (patterns.getLast().name.endsWith ("+100") && patterns.getLast().lanes[0].steps[1].active,
+           "Keep captures the currently audible section Energy and labels the saved pattern with it");
+    h.cmd ("removePattern", {{"patternId", donor}});
+    check (patterns[0].energyDonor.isEmpty(), "removing an Energy donor releases its selection on the receiving pattern");
+}
+
 void testBuildDrums()
 {
+    testSceneQueueLifecycle();
+    testPrivatePatternLifetime();
+    testKeepDrumEnergy();
+    testVariationCommands();
+    testBeatboxCapture();
     using namespace ceditor;
     practice::Score score;
     score.title="Loop";score.bars={{0,"1"},{3,"2"}};score.lastBarEnd=6;score.end=5;
@@ -14892,6 +15525,15 @@ void testBuildDrums()
     auto song=perf::compileSong({pattern},{},context);
     auto& hits=song->patterns[0].lanes[0].events;
     check(hits.size()==3 && hits[0].minimumEnergy==-100 && hits[1].minimumEnergy>0 && hits[2].minimumEnergy<0,"energy preserves downbeat and adds a quiet midpoint");
+    auto& roll = pattern.lanes.getReference (0).steps.getReference (2);
+    roll.ratchets = 8;
+    const auto rolled = perf::compileSong ({pattern}, {}, context);
+    const auto& events = rolled->patterns[0].lanes[0].events;
+    const auto threshold = events.back().minimumEnergy;
+    check (std::all_of (events.begin(), events.end(), [threshold] (const auto& event)
+           { return event.sourceStep != 2 || event.minimumEnergy == threshold; }),
+           "Energy thins a written drum step and its retriggers together");
+    roll.ratchets = 1;
     perf::PerformanceEngine engine;engine.prepare(48000,512,1);
     engine.setSong(perf::compileSong({pattern},{},context),1);
     engine.getTransport().setTempo(120);
@@ -14949,6 +15591,25 @@ void testBuildDrums()
            "permitting an incomplete kit publishes repairable assignments");
     file.replaceWithData(wav.getData(),wav.getDataSize());
     check(missing.load(0,"hit.wav","Kick").wasOk() && !(bool)missing.settings()[0]["missing"],"relink restores missing sample");
+    std::atomic<bool> stopRender { false };
+    std::atomic<int> blocks { 0 };
+    std::thread renderer ([&]
+    {
+        juce::MidiBuffer notes;
+        juce::AudioBuffer<float> block (2, 64);
+        while (! stopRender.load())
+        {
+            notes.addEvent (juce::MidiMessage::noteOn (1, 36, (juce::uint8) 96), 0);
+            sampler.processBlock (block, notes);
+            ++blocks;
+        }
+    });
+    bool published = true;
+    for (int i = 0; i < 80; ++i)
+        published &= sampler.recallKit (i % 2 ? savedKit : juce::var (juce::Array<juce::var>()), false).wasOk();
+    stopRender = true;
+    renderer.join();
+    check (published && blocks > 0, "rendering continues while populated and empty kits replace each other");
     check(sampler.load(0,"../hit.wav","escape").failed(),"invalid sample path is rejected");
     const auto appDir=directory.getChildFile("host");
     seedLicence(appDir,licensing::Edition::pro);
@@ -14999,6 +15660,120 @@ void testBuildDrums()
 void testPractice()
 {
     using namespace ceditor::practice;
+    const auto parseFixture = [] (const juce::String& xml)
+    {
+        Score parsed;
+        const juce::MemoryBlock data (xml.toRawUTF8(), xml.getNumBytesAsUTF8());
+        check (readScore ("timing.musicxml", data, parsed).wasOk(), "timing fixture imports");
+        return parsed;
+    };
+    const auto written = parseFixture (R"(<score-timewise><movement-title>Odd time</movement-title>
+      <measure number="1"><part id="P"><attributes><divisions>2.5</divisions><time>
+      <beats>3+2</beats><beat-type>8</beat-type><beats>1</beats><beat-type>4</beat-type>
+      </time></attributes><direction><direction-type><words>slow</words></direction-type>
+      <direction-type><metronome><beat-unit>64th</beat-unit><beat-unit-dot/><beat-unit-dot/>
+      <per-minute>160</per-minute></metronome></direction-type><offset>1.25</offset></direction>
+      <note><cue/><pitch><step>D</step><octave>4</octave></pitch><duration>1.25</duration></note>
+      <note dynamics="50"><pitch><step>F</step><octave>4</octave></pitch><duration>1.25</duration></note>
+      <note><pitch><step>CD</step><octave>4</octave></pitch><duration>1.25</duration></note>
+      <barline><repeat direction="backward" times="1"/></barline></part></measure>
+      <measure number="2"><part id="P"><direction><offset>2.5</offset><sound tempo="80"><offset>1.25</offset></sound></direction>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2.5</duration></note></part></measure>
+      </score-timewise>)");
+    check (written.title == "Odd time" && written.bars.size() == 2 && written.bars.back().beat == 3.5,
+           "movement title, additive mixed meter and single-pass repeat survive timewise conversion");
+    check (written.tracks.size() == 1 && written.tracks[0].notes.size() == 2
+           && written.tracks[0].notes[0].beat == 0.5 && written.tracks[0].notes[0].duration == 0.5
+           && written.tracks[0].notes[0].velocity == 45,
+           "fractional timing, cue silence and written dynamics survive without phantom pitches");
+    check (written.tempo.count (0.5) && written.tempo.at (0.5) == 17.5
+           && written.tempo.count (4) && written.tempo.at (4) == 80,
+           "multiple direction types, dotted 64ths and distinct playback offsets reach the tempo map");
+    Session mixedMeter;
+    mixedMeter.open (written, juce::JSON::parse (R"({"countIn":1})"));
+    mixedMeter.start (0);
+    check ((int)mixedMeter.state()["countdown"] == 7, "5/8 plus 1/4 counts seven eighths");
+    const auto repeats = parseFixture (R"(<score-partwise><part id="P">
+      <measure number="A"><barline><repeat direction="forward"/></barline>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration></note></measure>
+      <measure number="B"><barline><repeat direction="forward"/></barline><sound tempo="80"/></measure>
+      <measure number="C"><barline><repeat direction="backward"/></barline></measure>
+      <measure number="D"><barline><repeat direction="backward"/></barline></measure>
+      </part></score-partwise>)");
+    juce::String playedOrder;
+    for (const auto& bar : repeats.bars) playedOrder += bar.label;
+    check (playedOrder == "ABCBCDABCBCD" && repeats.tempo.count (24) && repeats.tempo.at (24) == 120,
+           "an outer repeat replays the inner repeat and restores its initial tempo");
+
+    const auto voices = parseFixture (R"(<score-partwise><part id="P"><measure implicit="yes">
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/><voice>upper</voice></note>
+      <backup><duration>1</duration></backup>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>lower</voice></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="stop"/><voice>upper</voice></note>
+      </measure></part></score-partwise>)");
+    check (voices.tracks.size() == 1 && voices.tracks[0].notes.size() == 2 && voices.tracks[0].notes[0].duration == 2,
+           "a same-pitch note in another named voice cannot break a tie");
+
+    const auto orchestration = parseFixture (R"(<score-partwise><part-list><score-part id="P"><part-name>Kit</part-name>
+      <midi-instrument id="lead"><midi-channel>3</midi-channel></midi-instrument>
+      <midi-instrument id="snare"><midi-channel>10</midi-channel><midi-unpitched>39</midi-unpitched></midi-instrument>
+      </score-part></part-list><part id="P"><measure><note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>1</duration></note><note><unpitched/><duration>1</duration><instrument id="snare"/></note>
+      </measure></part></score-partwise>)");
+    check (orchestration.tracks.size() == 2 && orchestration.tracks[0].notes.front().channel == 3
+           && orchestration.tracks[1].drums && orchestration.tracks[1].notes.front().channel == 10
+           && orchestration.tracks[1].notes.front().pitch == 38,
+           "written instruments route melodic and percussion notes to their declared MIDI channels and keys");
+
+    juce::MidiFile patterns;
+    patterns.setTicksPerQuarterNote (96);
+    juce::MidiMessageSequence phrase, silence;
+    phrase.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100));
+    phrase.addEvent (juce::MidiMessage::noteOff (1, 60), 96);
+    phrase.addEvent (juce::MidiMessage::endOfTrack(), 384);
+    silence.addEvent (juce::MidiMessage::endOfTrack(), 192);
+    patterns.addTrack (phrase); patterns.addTrack (silence); patterns.addTrack (phrase);
+    juce::MemoryOutputStream patternBytes;
+    patterns.writeTo (patternBytes, 2);
+    Score sequences;
+    check (readScore ("patterns.mid", patternBytes.getMemoryBlock(), sequences).wasOk()
+           && sequences.end == 10 && sequences.tracks.size() == 2 && sequences.tracks.back().notes.front().beat == 6,
+           "format-2 playback retains each trailing rest and a silent intervening pattern");
+    juce::MidiFile invalidRate;
+    invalidRate.setSmpteTimeFormat (26, 80);
+    invalidRate.addTrack (phrase);
+    juce::MemoryOutputStream invalidTimecode;
+    invalidRate.writeTo (invalidTimecode, 0);
+    check (readScore ("rate.mid", invalidTimecode.getMemoryBlock(), sequences).failed() && sequences.end == 10,
+           "unsupported timecode preserves the previously loaded song");
+    juce::MidiMessageSequence extended;
+    extended.addEvent (juce::MidiMessage::noteOn (1, 48, (juce::uint8) 90));
+    extended.addEvent (juce::MidiMessage::noteOff (1, 48), 1);
+    extended.addEvent (juce::MidiMessage::endOfTrack(), 40004);
+    juce::MidiFile longPatterns;
+    longPatterns.setTicksPerQuarterNote (1);
+    longPatterns.addTrack (extended);
+    longPatterns.addTrack (extended);
+    juce::MemoryOutputStream combined;
+    longPatterns.writeTo (combined, 2);
+    check (readScore ("long.mid", combined.getMemoryBlock(), sequences).failed() && sequences.end == 10,
+           "the bar limit applies across format-2 patterns before replacing the current score");
+    const auto tiedEnd = parseFixture (R"(<score-partwise><part id="grid"><measure/><measure/></part>
+      <part id="long"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>
+      <tie type="start"/></note></measure><measure><note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>5</duration><tie type="stop"/></note></measure></part></score-partwise>)");
+    check (tiedEnd.end == 9 && tiedEnd.tracks.front().notes.front().duration == 9,
+           "the sounding end includes a tied release beyond the first part's bar grid");
+    const auto pickupSong = parseFixture (R"(<score-partwise><part id="P"><measure implicit="yes">
+      <attributes><time><beats>3</beats><beat-type>8</beat-type></time></attributes>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration></note>
+      </measure></part></score-partwise>)");
+    Session pickupCount;
+    pickupCount.open (pickupSong, juce::JSON::parse (R"({"countIn":1})"));
+    pickupCount.start (0);
+    check ((int)pickupCount.state()["countdown"] == 3 && pickupSong.end == 1,
+           "a pickup keeps its written duration while count-in uses the full 3/8 meter");
+
     const juce::String scoreXml = R"xml(<score-partwise><work><work-title>Practice fixture</work-title></work>
     <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">
     <measure number="6"><attributes><divisions>4</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
@@ -15085,6 +15860,82 @@ void testPractice()
             session.stop();
             check (!playRig || rig == std::vector<int>{60,-60}, "guide playback releases its note");
         }
+    const auto tempoWithSound = [&] (const juce::String& attrs)
+    {
+        const auto xml = scoreXml.replace ("<direction><sound tempo=\"120\"/></direction>",
+            "<direction><direction-type><metronome><beat-unit>quarter</beat-unit>"
+            "<per-minute>84</per-minute></metronome></direction-type><sound " + attrs + "/></direction>");
+        Score song;
+        if (readScore ("tempo.musicxml", {xml.toRawUTF8(), xml.getNumBytesAsUTF8()}, song).failed())
+            return 0.0;
+        return song.tempo.at (0);
+    };
+    check (tempoWithSound ("dynamics=\"75\"") == 84 && tempoWithSound ("tempo=\"0\"") == 84
+           && tempoWithSound ("tempo=\"110\"") == 110,
+           "written tempo survives dynamics or invalid playback tempo and yields to valid playback tempo");
+
+    Score sustain;
+    sustain.end = 8;
+    sustain.bars = {{0,"1"},{4,"2"}};
+    sustain.tracks = {{"t","Piano","right",false,{{2,4,60},{7,1,64}}}};
+    rig.clear();
+    session.open (sustain, juce::JSON::parse (R"({"maps":[{"id":"t","part":"bass","show":true,"rig":true}]})"));
+    session.start (0, 1);
+    check (rig == std::vector<int>{60} && (int)session.state()["next"][0] == 64,
+           "starting in bar two restores held rig audio and scores only new attacks");
+    session.configure (juce::JSON::parse (R"({"rigLevel":0})"), 200);
+    check (rig == std::vector<int>{60,-60} && session.state()["rig"].size() == 0,
+           "muting the rig immediately releases an active practice note");
+    session.configure (juce::JSON::parse (R"({"rigLevel":80})"), 400);
+    session.update (1000);
+    check (rig == std::vector<int>{60,-60,60,-60},
+           "unmuting restores the held tail and releases it at its original end");
+    session.stop();
+    rig.clear();
+    session.configure (juce::JSON::parse (R"({"loop":true,"first":1,"last":1})"), 0);
+    session.start (0, 1);
+    session.update (2000);
+    check (rig == std::vector<int>{60,-60,64,-64,60},
+           "a new loop iteration restores the bass across the loop boundary");
+    session.stop();
+
+    rig.clear();
+    session.configure (juce::JSON::parse (R"({"countIn":1})"), 0);
+    session.start (0, 1);
+    session.configure (juce::JSON::parse (R"({"maps":[{"id":"t","show":false}]})"), 1500);
+    check (rig.empty(), "editing the mapping during count-in keeps carried notes silent");
+    session.update (2000);
+    check (rig == std::vector<int>{60}, "carried note sounds on the downbeat after count-in");
+    session.stop();
+
+    std::vector<bool> clicks;
+    Session counting ({}, [&] (bool downbeat) { clicks.push_back (downbeat); });
+    Score shortBar;
+    shortBar.bars = {{0, "1"}};
+    shortBar.end = 1;
+    shortBar.lastBarEnd = 4;
+    shortBar.tempo = {{0, 120}, {0.5, 60}};
+    shortBar.tracks = {{"t", "Piano", "right", false, {{0, 1, 60}}}};
+    counting.open (shortBar, juce::JSON::parse (R"({"countIn":2})"));
+    counting.start (0);
+    check ((int)counting.state()["countdown"] == 8, "the final partial MIDI bar counts in two full measures");
+    counting.update (500);
+    counting.configure (juce::JSON::parse (R"({"rigLevel":50})"), 750);
+    for (int t = 1000; t <= 2000; t += 500) counting.update (t);
+    check (clicks == std::vector<bool> {true,false,false,false,true},
+           "count-in follows the opening tempo and accents both downbeats across a live edit");
+
+    Session scoring;
+    scoring.open (shortBar);
+    scoring.start (0);
+    scoring.configure (juce::JSON::parse (R"({"maps":[{"id":"t","rig":true}]})"), 90);
+    scoring.attack (60, 100);
+    check ((int)scoring.state()["right"] == 1, "a live routing edit preserves a still-playable late attack");
+    scoring.start (0);
+    scoring.update (900);
+    const auto missedDots = scoring.state()["run"]["dots"];
+    check (missedDots.size() == 1 && (double)missedDots[0]["beat"] == 0,
+           "a late update places the missed-note marker on the scored beat");
     const auto dir=freshDataDir ("practice-song");
     Harness h (dir);
     h.cmd ("getState");
@@ -15154,12 +16005,74 @@ void testCommandSequences()
 
 void testFeedbackFinder()
 {
+    using ceditor::host::FeedbackFinder;
+    using ceditor::host::FeedbackTap;
+    {
+        FeedbackTap tap;
+        FeedbackFinder finder;
+        double rate = 48000, phase = 0;
+        const auto feed = [&](int count, double hz)
+        {
+            juce::AudioBuffer<float> audio (2, count);
+            for (int i=0; i<count; ++i)
+            {
+                const auto sample = static_cast<float> (0.1 * std::sin (phase));
+                phase += juce::MathConstants<double>::twoPi * hz / rate;
+                audio.setSample (0, i, sample);
+                audio.setSample (1, i, -sample);
+            }
+            tap.process (audio);
+        };
+        const auto poll = [&] { return finder.poll (tap, juce::Time::getMillisecondCounterHiRes()); };
+        const auto restart = [&] { tap.listen (true); };
+        tap.prepare (rate);
+        restart();
+        feed (FeedbackTap::size*5, 997);
+        check (std::abs (poll()-997)<=2, "one large audio callback preserves all five completed FFT windows");
+        tap.prepare (rate);
+        check (poll()==0, "audio preparation invalidates a previously qualified feedback reading immediately");
+        for (int i=0; i<32; ++i) feed (640,997);
+        check (std::abs (poll()-997)<=2, "unaligned audio blocks retain their samples across window boundaries");
+        restart();
+        feed (FeedbackTap::size*4, 997);
+        check (poll()==0, "four windows at 48 kHz are just short of the qualification interval");
+        feed (FeedbackTap::size, 997);
+        FeedbackTap::Window discarded;
+        FeedbackTap::Stamp discardedStamp;
+        tap.take (discarded, discardedStamp);
+        feed (FeedbackTap::size, 997);
+        check (poll()==0, "a missed window cannot join two shorter observations into a sustained ring");
+        restart();
+        feed (FeedbackTap::size*5,997);
+        check (finder.poll (tap,juce::Time::getMillisecondCounterHiRes()+1000)==0,
+               "unread old audio cannot produce a fresh suggestion after capture stops");
+        restart();
+        for (int i=0; i<9; ++i) { feed (FeedbackTap::size,1000+i*12); poll(); }
+        check (poll()==0, "a continuously drifting tone cannot qualify by comparison to its previous window alone");
+        restart();
+        for (int i=0; i<6; ++i) { feed (FeedbackTap::size,16040); poll(); }
+        check (poll()==0, "an above-band tone leaking into the top search bin is not labelled 16 kHz");
+        rate=16000; tap.prepare (rate);
+        for (int i=0; i<3; ++i) { feed (FeedbackTap::size,7900); poll(); }
+        check (poll()==0, "the finder never offers a frequency beyond the notch filter's usable range");
+        rate=44100; tap.prepare (rate);
+        for (int i=0; i<6; ++i) { feed (FeedbackTap::size,55); poll(); }
+        check (poll()==55, "the 55 Hz lower boundary remains detectable at 44.1 kHz");
+        restart();
+        for (int i=0; i<5; ++i) { feed (FeedbackTap::size,997); poll(); }
+        check (std::abs (poll()-997)<=2, "a fresh ring qualifies before the display pauses");
+        // Fill beyond the bounded backlog, ending with enough silence to supersede the ring.
+        for (int i=0; i<5; ++i) feed (FeedbackTap::size,997);
+        juce::AudioBuffer<float> silence (2, FeedbackTap::size); silence.clear();
+        for (int i=0; i<FeedbackTap::backlog; ++i) tap.process (silence);
+        check (poll()==0, "a slow display sees recent silence after capture overruns");
+    }
     Harness h (freshDataDir ("feedback-finder"));
     h.cmd ("addLiveInput");
     const auto id = h.firstPartId();
     h.cmd ("configureLiveInput", {{"partId",id},{"channel",0},{"stereo",true}});
     h.cmd ("setPartMixer", {{"partId",id},{"mute",false}});
-    h.cmd ("setOutputPairs", {{"pairs",2}});
+    h.cmd ("setOutputPairs", {{"pairs",3}});
     h.service->prepareRuntime (48000.0, 256, 2);
     h.cmd ("addReturn", {{"name","Wedge"}});
     auto& rack = h.service->getRackHost();
@@ -15170,7 +16083,7 @@ void testFeedbackFinder()
     int sample = 0;
     auto render = [&] (int blocks, float amplitude)
     {
-        juce::AudioBuffer<float> io (4,256);
+        juce::AudioBuffer<float> io (6,256);
         juce::MidiBuffer midi;
         while (blocks-- > 0)
         {
@@ -15203,6 +16116,14 @@ void testFeedbackFinder()
     check (std::abs(render (32,0.1f).second-before.second)<0.002f, "removing notch restores the monitor");
     render (32,0);
     check (candidate()==0,"silence clears the suggestion");
+    render (96,0.1f);
+    const int oldReading = candidate();
+    h.cmd ("setReturnOutput", {{"returnId",mix},{"pair",2}});
+    h.cmd ("applyFeedbackNotch", {{"target",mix},{"hz",oldReading}});
+    check (oldReading > 0 && rack.feedbackNotch(mix)==0
+           && (*h.emits.lastState())["product"]["daw"]["feedbackTarget"].toString().isEmpty(),
+           "moving between two valid monitor outputs invalidates the old mix reading before Apply");
+    h.cmd ("startFeedbackFinder", {{"target",mix}});
     h.cmd ("setReturnOutput", {{"returnId",mix},{"pair",0}});
     h.service->drainParameterEvents();
     check ((*h.emits.lastState())["product"]["daw"]["feedbackTarget"].toString().isEmpty(), "rerouting ends capture");
@@ -15456,6 +16377,10 @@ void testMidiBackingRoutes()
     h.cmd ("setHardwareConfig", {{"partId",lead},{"midiOutputId","keys"},{"midiOutputName","Keys"},{"midiOutChannel",5}});
     h.cmd ("addSetlistItem", {{"name","Duo"}});
     const auto& song = rack.getPerformance().setlist.items.getReference (0);
+    h.cmd ("useDrumMidiBacking", {{"itemId", song.itemId}, {"name", "invalid.mid"},
+                                   {"bytes", juce::Base64::toBase64 ("invalid", 7)}});
+    check (song.backing.isEmpty() && dir.getChildFile ("Backing files").getNumberOfChildFiles (juce::File::findFiles) == 0,
+           "rejecting invalid MIDI in the drum importer leaves no managed backing asset");
     h.cmd ("importBackingFile", {{"itemId",song.itemId}});
     for (int i = 0; i < 100 && song.backing.isEmpty(); ++i)
         juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
@@ -15908,6 +16833,17 @@ void testSongMarkerExport()
     h.cmd ("setSetlistItem", { { "itemId", song }, { "tempo", 100 } });
     h.cmd ("addArrangementItem", { { "songId", song }, { "sceneId", scene }, { "name", "Intro" }, { "bars", 2 } });
     h.cmd ("addArrangementItem", { { "songId", song }, { "sceneId", fast }, { "name", "Verse" }, { "bars", 4 } });
+    h.cmd ("saveRackToLibrary", { { "name", "Saved meter" } });
+    h.cmd ("getLibrary");
+    juce::String savedRackId;
+    const auto records = h.emits.last ("instrumentHostLibrary")->getProperty ("records", {});
+    if (const auto* rows = records.getArray())
+        for (const auto& row : *rows)
+            if (row["name"].toString() == "Saved meter") savedRackId = row["recordId"].toString();
+    check (savedRackId.isNotEmpty(), "the marker fixture has an independent saved rack");
+    h.cmd ("setSetlistItem", { { "itemId", song }, { "rackRecordId", savedRackId } });
+    h.cmd ("setTimeSignature", { { "numerator", 4 }, { "denominator", 4 } });
+    h.cmd ("setSceneOptions", { { "sceneId", fast }, { "tempo", 190 } });
     h.cmd ("exportSectionMarkers", { { "itemId", song } });
     check ((bool) save, "export opens the chooser");
     if (! save) return;
@@ -16788,6 +17724,36 @@ void testLibrary()
                "and a captured rig taken from the warm pool says it was preloaded");
         check ((double) captured.getProperty ("checkedAt", -1.0) == 0.0,
                "a load time is not a reference check: the song still reads as not checked");
+        h.cmd ("setSetlistOptions", {{"preloadAhead", 0}});
+        h.cmd ("addSetlistItem", {{"name", "Cold rig"}, {"rackRecordId", rackId}});
+        const auto sounding = h.service->getRackHost().getInstrument (partId);
+        h.deferCallbacks = true;
+        h.cmd ("setlistNext");
+        check (h.service->getRackHost().getPerformance().setlist.currentIndex == 1
+               && h.service->getRackHost().getInstrument (partId) == sounding && ! h.deferred.empty(),
+               "cold song preparation leaves the current index and live processor intact");
+        if (! h.deferred.empty())
+        {
+            auto finish = std::move (h.deferred.front());
+            finish (nullptr, "Fixture failed during preparation");
+            h.service->drainParameterEvents();
+            check (h.service->getRackHost().getPerformance().setlist.currentIndex == 1
+                   && h.service->getRackHost().getInstrument (partId) == sounding,
+                   "a failed cold switch keeps the original song playing");
+            h.deferred.clear();
+            h.cmd ("setlistNext");
+            h.deferCallbacks = false;
+            if (! h.deferred.empty())
+            {
+                auto retry = std::move (h.deferred.front());
+                retry (std::make_unique<StubSynthProcessor>(), {});
+                h.service->drainParameterEvents();
+            }
+            check (h.service->getRackHost().getPerformance().setlist.currentIndex == 2
+                   && h.service->getRackHost().partHasInstrument (partId),
+                   "retry commits the prepared song after the last worker is ready");
+        }
+
     }
 
     {
@@ -18059,8 +19025,9 @@ void testUserDescribedSurface()
         check ((int) layoutOf (h).getProperty ("heard", 0) == 3,
                "one knob swept through its range counts once, not a hundred times");
 
+        h.service->noteMidiActivity ("Advance 49", juce::MidiMessage::controllerEvent (1, 24, 80));
         h.cmd ("finishUserSurfaceLearn", { { "name", "Swept" } });
-        check (countOfKind (layoutOf (h), "encoder") == 3,
+        check (countOfKind (layoutOf (h), "encoder") == 4,
                "and the count becomes the drawing");
         check (! (bool) layoutOf (h).getProperty ("learning", true), "arming is spent");
 
@@ -18286,7 +19253,21 @@ Five-limit triad
     check (h.emits.lastError().contains ("ends before"),
            "a malformed Scala file is refused aloud without replacing the tuning");
 
+    if (h.lastStub) h.lastStub->received.clear();
+    h.cmd ("setPartMicrotuning", { { "partId", partId }, { "enabled", false } });
     h.cmd ("resetMicrotuning");
+    h.service->getGraph().processBlock (audio, midi);
+    int resetKeys = 0;
+    if (h.lastStub)
+        for (const auto& msg : h.lastStub->received)
+            if (msg.isSysEx() && msg.getSysExDataSize() >= 6)
+            {
+                const auto* data = msg.getSysExData();
+                if (data[1] != 12 || data[4] != 3) continue;
+                for (int i = 6; i+3 < msg.getSysExDataSize(); i += 4)
+                    resetKeys += data[i] == data[i+1] && data[i+2] == 0 && data[i+3] == 0;
+            }
+    check (resetKeys == 128, "Reset sends all 128 equal-tempered pitches to the previous MTS destination");
     tuningState = h.emits.lastState()->getProperty ("rack", {}).getProperty ("microtuning", {});
     check (! (bool) tuningState.getProperty ("enabled", true)
              && (int) tuningState.getProperty ("degreeCount", 0) == 12,
@@ -18360,6 +19341,17 @@ void testWholePerformanceRecorderAndReplay()
     check (h.emits.lastState()->getProperty ("performance", {})
              .getProperty ("performanceTakes", {}).size() == 0,
            "a finished take can be removed without touching the performed rig");
+    h.cmd ("startPerformanceRecording", {{"name", "Device restart"}});
+    played.clear();
+    played.addEvent (juce::MidiMessage::noteOn (1, 67, (juce::uint8) 91), 0);
+    audio.clear(); h.service->getGraph().processBlock (audio, played);
+    h.service->drainParameterEvents();
+    h.service->prepareRuntime (44100, 512);
+    h.service->drainParameterEvents();
+    const auto saved = h.emits.lastState()->getProperty ("performance", {}).getProperty ("performanceTakes", {});
+    check (saved.size() == 1 && (bool)saved[0]["truncated"] && (int)saved[0]["midiEventCount"] == 1,
+           "a device reprepare saves the captured portion instead of mixing two recording clocks");
+
 }
 
 void testAutomaticFailover()
@@ -19037,6 +20029,10 @@ int main (int argc, char* argv[])
     testRandomProbabilityModulators();
     testEnrichedPerformanceRestore();
     testPerformanceSystem();
+    testSceneQueueLifecycle();
+    testPrivatePatternLifetime();
+    testKeepDrumEnergy();
+    testVariationCommands();
     testPerformanceSurfaceAndScripting();
     testGeneratedProduct();
     testSendsAndReturns();
@@ -19117,9 +20113,6 @@ int main (int argc, char* argv[])
     testAuditionerClosureOutlivesTheService();
     testClosingWhileTheAuditionerWaits();
     testFailedPresetLoadKeepsThePart();
-
-    juce::File::getSpecialLocation (juce::File::tempDirectory)
-        .getChildFile ("ceditor-host-service-tests").deleteRecursively();
 
     std::cout << (failures == 0 ? "\nALL PASSED" : "\nFAILURES: " + std::to_string (failures)) << std::endl;
     return failures == 0 ? 0 : 1;

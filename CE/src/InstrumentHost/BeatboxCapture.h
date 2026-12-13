@@ -8,21 +8,45 @@ class BeatboxCapture
 {
 public:
     struct Hit { double atMs=0; std::array<float,4> shape{}; float peak=0; };
-    std::atomic<bool> listening{false};
+    void start()
+    {
+        const auto next = ++generation;
+        active.store (next);
+    }
+    void stop() { active.store (0); }
     bool pop(Hit& hit)
     {
-        auto scope=fifo.read(1);
-        if(!scope.blockSize1)return false;
-        hit=hits[(size_t)scope.startIndex1];return true;
+        for (;;)
+        {
+            auto scope = fifo.read (1);
+            if (! scope.blockSize1) return false;
+            const auto index = (size_t) scope.startIndex1;
+            if (sessions[index] == active.load()) { hit = hits[index]; return true; }
+        }
     }
     void process(const juce::AudioBuffer<float>& audio,double rate)
     {
-        if(!listening.load() || audio.getNumChannels()==0){remaining=quiet=0;floor=.001f;return;}
+        const auto session = active.load();
+        if (! session) return;
+        if (session != recording || rate != lastRate)
+        {
+            recording = session;
+            lastRate = rate;
+            remaining = quiet = 0;
+            previous = 0;
+            floor = .001f;
+        }
+        if (audio.getNumChannels() == 0 || ! std::isfinite (rate) || rate <= 0) return;
         const double start=juce::Time::getMillisecondCounterHiRes()-1000.0*audio.getNumSamples()/rate;
-        const auto* data=audio.getReadPointer(0);
+        const auto* left = audio.getReadPointer (0);
+        const auto* right = audio.getReadPointer (std::min (1, audio.getNumChannels() - 1));
         for(int i=0;i<audio.getNumSamples();++i)
         {
-            const float x=data[i],a=std::abs(x);
+            const auto l = std::isfinite (left[i]) ? left[i] : 0.0f;
+            const auto r = std::isfinite (right[i]) ? right[i] : 0.0f;
+            if (! remaining) useRight = std::abs (r) > std::abs (l);
+            const auto x = useRight ? r : l;
+            const auto a = std::abs (x);
             if(!remaining && quiet>0){--quiet;previous=x;continue;}
             if(!remaining)
             {
@@ -37,14 +61,23 @@ public:
             if(--remaining==0)
             {
                 auto scope=fifo.write(1);
-                if(scope.blockSize1)hits[(size_t)scope.startIndex1]={at,
+                if (scope.blockSize1)
+                {
+                    sessions[(size_t)scope.startIndex1] = session;
+                    hits[(size_t)scope.startIndex1]={at,
                     {diff/std::max(.001f,sum),4.f*early/std::max(.001f,sum),
                      4.f*cross/window,sum/(window*std::max(.001f,peak))},peak};
+                }
                 quiet=(int)(rate*.05);
             }
         }
     }
 private:
+    std::atomic<unsigned> active {0};
+    unsigned generation = 0, recording = 0; // controlling thread and audio thread respectively
+    double lastRate = 0;
+    bool useRight = false;
+    std::array<unsigned,128> sessions {};
     juce::AbstractFifo fifo{128};
     std::array<Hit,128> hits{};
     int quiet=0,remaining=0,window=0,cross=0;

@@ -123,7 +123,7 @@ public:
                  std::bit_cast<float> (static_cast<juce::uint32> (edit)), parameterValue,
                  static_cast<juce::uint32> (edit >> 32) };
     }
-    juce::uint32 flushedRevision = 0; // control thread only
+    juce::uint32 flushedRevision = 0; // serialized by requestLock
     void setFromWorker (float newValue)
     {
         const auto normal = juce::jlimit (0.0f, 1.0f, newValue);
@@ -1065,6 +1065,7 @@ bool IsolatedPluginProxy::applyParameterValues (const juce::MemoryBlock& payload
 
 bool IsolatedPluginProxy::flushParameterValues (int timeoutMs, juce::String& error)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     juce::Array<juce::var> edits;
     std::vector<ParameterEvent> pending;
     for (auto* parameter : remoteParameters)
@@ -1541,6 +1542,7 @@ void IsolatedPluginProxy::sendEditorClose() noexcept
 
 bool IsolatedPluginProxy::readFreshState (juce::MemoryBlock& state, juce::String& error)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     if (! flushParameterValues (3000, error)
         || ! request (MessageType::getState, {}, MessageType::stateReply, state, 3000, error))
         return false;
@@ -1551,6 +1553,7 @@ bool IsolatedPluginProxy::readFreshState (juce::MemoryBlock& state, juce::String
 
 void IsolatedPluginProxy::getStateInformation (juce::MemoryBlock& state)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     lastStateFromCache.store (false);
     juce::String error;
     juce::MemoryBlock getStatePayload;
@@ -1585,6 +1588,7 @@ void IsolatedPluginProxy::getStateInformation (juce::MemoryBlock& state)
 
 void IsolatedPluginProxy::setStateInformation (const void* data, int size)
 {
+    const juce::ScopedLock stateGuard (requestLock);
     juce::MemoryBlock payload;
     if (data != nullptr && size > 0)
         payload.append (data, static_cast<size_t> (size));
@@ -1597,6 +1601,7 @@ void IsolatedPluginProxy::setStateInformation (const void* data, int size)
 
 void IsolatedPluginProxy::refreshStateCache() noexcept
 {
+    const juce::ScopedLock stateGuard (requestLock);
     try
     {
         juce::MemoryBlock state;

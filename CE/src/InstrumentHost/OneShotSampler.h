@@ -43,17 +43,13 @@ public:
         if (auto result = decode (asset, name, kitBudgetBytes - used, sample); result.failed())
             return result;
 
-        std::shared_ptr<Sample> previous;
-        {
-            const juce::ScopedLock guard (getCallbackLock());
-            auto& pad = pads[static_cast<size_t> (index)];
-            voicesFor (index);
-            if (pad.asset.isEmpty())
-                pad.root = pad.low = pad.high = 36 + index;
-            pad.asset = asset;
-            pad.name = name;
-            previous = std::exchange (pad.sample, std::move (sample));
-        }
+        auto& pad = pads[static_cast<size_t> (index)];
+        if (pad.asset.isEmpty())
+            pad.root = pad.low = pad.high = 36 + index;
+        pad.asset = asset;
+        pad.name = name;
+        pad.sample = std::move (sample);
+        publishKit();
         return juce::Result::ok();
     }
 
@@ -61,8 +57,8 @@ public:
     {
         if (! juce::isPositiveAndBelow (index, 64)) return;
         const juce::ScopedLock edit (padEdits);
-        const juce::ScopedLock guard (getCallbackLock());
         configurePad (pads[static_cast<size_t> (index)], row);
+        publishKit();
     }
 
     juce::Result recallKit (const juce::var& state, bool allowMissing)
@@ -94,11 +90,8 @@ public:
             configurePad (pad, row);
         }
 
-        {
-            const juce::ScopedLock guard (getCallbackLock());
-            voices = {};
-            pads.swap (next);
-        }
+        pads.swap (next);
+        publishKit();
         return juce::Result::ok();
     }
 
@@ -133,6 +126,8 @@ public:
     void releaseResources() override {voices={};}
     void processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer& midi) override
     {
+        adoptKit();
+        const auto& playing = *renderedKit;
         audio.clear();int first=0;
         for(auto metadata:midi)
         {
@@ -141,13 +136,13 @@ public:
             const auto message=metadata.getMessage();
             if(message.isAllNotesOff()||message.isAllSoundOff()) voices={};
             if(message.isNoteOff()) for(auto& v:voices)
-                if(v.pad>=0 && pads[(size_t)v.pad].held && v.key==message.getNoteNumber() && v.channel==message.getChannel()) v.pad=-1;
+                if(v.pad>=0 && playing[(size_t)v.pad].held && v.key==message.getNoteNumber() && v.channel==message.getChannel()) v.pad=-1;
             if(!message.isNoteOn()) continue;
             for(int i=0;i<64;++i)
             {
-                const auto& p=pads[(size_t)i];const int note=message.getNoteNumber();
+                const auto& p=playing[(size_t)i];const int note=message.getNoteNumber();
                 if(!p.sample || note<p.low || note>p.high) continue;
-                if(p.choke) for(auto& v:voices) if(v.pad>=0 && pads[(size_t)v.pad].choke==p.choke) v.pad=-1;
+                if(p.choke) for(auto& v:voices) if(v.pad>=0 && playing[(size_t)v.pad].choke==p.choke) v.pad=-1;
                 auto it=std::find_if(voices.begin(),voices.end(),[](const Voice& v){return v.pad<0;});
                 auto& v=it!=voices.end()?*it:voices[steal++%voices.size()];
                 v={i,note,message.getChannel(),p.start*p.sample->audio.getNumSamples(),
@@ -239,13 +234,36 @@ private:
 
     mutable juce::CriticalSection padEdits;
     struct Voice{int pad=-1,key=0,channel=1;double cursor=0,speed=1,gain=1;};
-    void voicesFor(int index){for(auto& v:voices)if(v.pad==index)v.pad=-1;}
+    using Kit = std::array<Pad,64>;
+    juce::SpinLock handoff;
+    std::unique_ptr<Kit> pendingKit, retiredKit, renderedKit = std::make_unique<Kit>();
+
+    void publishKit()
+    {
+        auto next = std::make_unique<Kit> (pads);
+        std::unique_ptr<Kit> retired;
+        const juce::SpinLock::ScopedLockType guard (handoff);
+        pendingKit.swap (next);
+        retiredKit.swap (retired);
+    }
+
+    void adoptKit()
+    {
+        const juce::SpinLock::ScopedTryLockType guard (handoff);
+        if (! guard.isLocked() || ! pendingKit) return;
+        for (auto& voice : voices)
+            if (voice.pad >= 0 && (*pendingKit)[voice.pad].sample != (*renderedKit)[voice.pad].sample)
+                voice.pad = -1;
+        // Only the publisher destroys displaced samples, off the render thread.
+        retiredKit.swap (renderedKit);
+        renderedKit.swap (pendingKit);
+    }
     void render(juce::AudioBuffer<float>& out,int first,int end)
     {
         for(auto& v:voices)
         {
             if(v.pad<0)continue;
-            const auto& p=pads[(size_t)v.pad];const auto& s=*p.sample;
+            const auto& p=(*renderedKit)[(size_t)v.pad];const auto& s=*p.sample;
             const int length=s.audio.getNumSamples();
             for(int frame=first;frame<end;++frame)
             {

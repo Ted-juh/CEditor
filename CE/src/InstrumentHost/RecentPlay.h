@@ -113,7 +113,7 @@ public:
             const auto noteKey = (note.message.getChannel() - 1) * 128 + pitch;
             if (note.message.isNoteOn())
             {
-                sounding.addIfNotAlreadyThere (noteKey);
+                sounding.add (noteKey);
             }
             else
             {

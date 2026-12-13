@@ -75,6 +75,11 @@ test('turning the pages on in the stand-in adds them after the performance page,
   assert.equal(check.unchecked, 0, 'turning the page on checked the set');
   assert.deepEqual(check.songs.map((s) => s.status), ['ready', 'ready', 'problems']);
 
+  state.soundcheck.entries.find(row => row.itemId === 's2').error = 'No audio buffers received';
+  const failed = readSoundcheckPayload(mockSurfaceScreen(state, cursor(3)).payload);
+  assert.equal(failed.songs[1].status, 'problems');
+  assert.match(failed.problemLines[0], /No audio buffers/);
+
   state = applyMockCommand(state, { cmd: 'layersOnSurface', on: false });
   const shifted = mockSurfaceScreen(state, cursor(2));
   assert.equal(shifted.pageKind, 'soundcheck', 'with LAYERS off, SOUNDCHECK moves up to follow the performance page');

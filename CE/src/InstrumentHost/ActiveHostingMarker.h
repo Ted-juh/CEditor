@@ -2,6 +2,8 @@
 
 #include <juce_core/juce_core.h>
 #include "../AtomicFileWrite.h"
+#include <map>
+#include <mutex>
 
 // ActiveHostingMarker — startup evidence beside live failover, not process isolation.
 //
@@ -34,24 +36,27 @@ public:
 
     /** Called immediately before a plug-in is instantiated or first prepared: from here until
         clear(), an abnormal termination is attributable to this module. */
-    void markActive (const juce::String& modulePath, const juce::String& displayName)
+    juce::uint64 markActive (const juce::String& modulePath, const juce::String& displayName)
     {
         if (modulePath.isEmpty())
-            return;
+            return 0;
 
         dataDirectory.createDirectory();
         auto* marker = new juce::DynamicObject();
         marker->setProperty ("modulePath", modulePath);
         marker->setProperty ("name", displayName);
         marker->setProperty ("at", juce::Time::currentTimeMillis());
-        (void) ceditor::writeTextAtomically (markerFile(),
-                                             juce::JSON::toString (juce::var (marker)));
+        const std::scoped_lock lock (mutex);
+        const auto id = ++nextId;
+        active.emplace (id, juce::var (marker));
+        writeActive();
+        return id;
     }
 
-    /** The plug-in survived the window we were watching. */
-    void clear()
+    void clear (juce::uint64 id)
     {
-        markerFile().deleteFile();
+        const std::scoped_lock lock (mutex);
+        if (active.erase (id)) writeActive();
     }
 
     struct Incident
@@ -66,6 +71,8 @@ public:
         ended cleanly. Call once at startup, before anything loads. */
     Incident consumePendingIncident()
     {
+        const std::scoped_lock lock (mutex);
+        active.clear();
         Incident incident;
 
         const auto marker = markerFile();
@@ -140,6 +147,15 @@ private:
                                              juce::JSON::toString (juce::var (root)));
     }
 
+    void writeActive() const
+    {
+        if (active.empty()) markerFile().deleteFile();
+        else (void) ceditor::writeTextAtomically (markerFile(), juce::JSON::toString (active.rbegin()->second));
+    }
+
+    std::mutex mutex;
+    juce::uint64 nextId = 0;
+    std::map<juce::uint64, juce::var> active;
     juce::File dataDirectory;
 };
 

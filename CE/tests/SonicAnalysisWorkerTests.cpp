@@ -300,6 +300,8 @@ void testTheJobSurvivesTheRoundTrip()
     auto job = jobWith ("stub-clean", { "one", "two" });
     job.spec.holdSeconds = 1.5;
     job.spec.velocity = 111;
+    job.spec.settleMinBlocks = 5;
+    job.spec.settleWallMs = 7.5;
     job.snapshotDirectory = testRoot().getChildFile ("snaps");
     job.presets[0].stateBlobBase64 = "YWJjZGVm";
 
@@ -315,6 +317,11 @@ void testTheJobSurvivesTheRoundTrip()
     // transit would silently produce numbers that cannot be compared with the rest.
     check (std::abs (back.spec.holdSeconds - 1.5) < 1e-9 && back.spec.velocity == 111,
            "and the probe is exactly the probe that was asked for");
+    check (back.spec.settleMinBlocks == 5 && back.spec.settleWallMs == 7.5,
+           "the worker uses the requested preset settling time");
+    check (!ceditor::host::analysisJobFromXml ("<AUDITIONJOB blockSize='0'/>", back),
+           "a non-advancing render block is refused");
+    ceditor::host::analysisJobFromXml (ceditor::host::analysisJobToXml (job), back);
     check (back.snapshotDirectory == job.snapshotDirectory, "and the snapshots go where they were to go");
 
     check (! ceditor::host::analysisJobFromXml ("<SCANRESULT/>", back),
@@ -336,6 +343,24 @@ int main (int argc, char* argv[])
     testRoot().createDirectory();
 
     testCleanRun (worker);
+    {
+        SonicAnalysisWorker runner (optionsFor (worker));
+        auto partial = runner.run (jobWith ("partial-done", {"one","two"}), {});
+        check (partial.measured == 1 && partial.moduleFailed && partial.detail.contains ("1 requested"),
+               "an early DONE retains completed work and reports the missing finding");
+    }
+    {
+        auto options = optionsFor (worker);
+        options.quietTimeoutMs = 250;
+        SonicAnalysisWorker runner (options);
+        Collected collected;
+        runner.run (jobWith ("split-utf8", {"one"}), [&](const auto& f) { collected.findings.push_back (f); });
+        check (collected.findings.size() == 1 && collected.findings.front().problem == juce::String::fromUTF8 ("caf\xc3\xa9"),
+               "UTF-8 text survives a split between two pipe reads");
+        auto stalled = runner.run (jobWith ("stalled-noise", {"one"}), {});
+        check (stalled.blamed == 1 && stalled.measured == 0,
+               "plug-in log chatter cannot keep a stalled measurement alive");
+    }
     testCrashBlamesOnePresetAndCarriesOn (worker);
     testHangIsKilledAndBlamed (worker);
     testAPluginThatNeverLoadsLeavesItsPresetsAlone (worker);

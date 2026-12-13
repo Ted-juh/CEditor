@@ -2,6 +2,7 @@
 
 #include "InterfaceChannelMap.h"
 #include "InterfaceMidiMap.h"
+#include "MidiInputHolds.h"
 #include "LineCheck.h"
 #include "StandaloneAudioContinuity.h"
 #include "InputSignalProbe.h"
@@ -669,7 +670,7 @@ public:
         with soft takeover always on: these faders have no motors, so after a page or layer
         change the fader only takes over once it reaches the value it would otherwise jump. */
     bool moveSurfaceFader (const juce::String& pageId, int faderIndex, float position,
-                           float minimum, float maximum);
+                           float minimum, float maximum, const juce::String& sourceId = {});
 
     /** Bank ◀ ▶: the whole fader bank steps to its previous or next layer. Returns the layer now
         active, -1 for an unknown page. */
@@ -716,7 +717,7 @@ public:
     std::set<std::pair<juce::String,juce::String>> liveKitMutes;
     bool buildEnergyLinked=false,buildRecordPads=false;
     bool padPressureSeen=false;int firstKitVelocity=-1;bool variableKitVelocity=false;
-    int toolLane=0,toolStep=0,toolBars=4,toolMic=0,toolSample=0;
+    int toolLane=0,toolStep=0,toolBars=4,toolMic=0,beatboxBars=1,toolSample=0;
     juce::String consumeSurfaceStagePageRequest()
     {
         return std::exchange (requestedSurfaceStagePage, {});
@@ -1122,7 +1123,7 @@ public:
         are read). The two-argument form stamps the real clock; tests pass their own so "held
         for twenty seconds" can be asserted in twenty microseconds. */
     void noteMidiActivity (const juce::String& deviceName, const juce::MidiMessage& message,
-                           double nowMs);
+                           double nowMs, const juce::String& endpointId = {});
 
     /** MIDI health, judged from what the inputs have sent (§26.2's "test keys", grown up):
         - a note down for stuckNoteMs with nothing else from its keyboard since is a stuck
@@ -1395,7 +1396,7 @@ private:
     bool targetParameterExists (const juce::String& targetId, const juce::String& parameterId);
     /** One mapped, gesture-wrapped write through a binding — page slots, nudges and macro
         targets all funnel here so plug-in and virtual addresses share the transform. */
-    void writeMappedBinding (const ControlBinding& binding, float value01);
+    float writeMappedBinding (const ControlBinding& binding, float value01);
 
     /** A slot binding resolves only when its part still carries the class it was assigned
         against AND that parameter exists in the live registry — anything else is unresolved,
@@ -1538,7 +1539,7 @@ private:
     int selectedTalkInput() const;
     std::unique_ptr<FeedbackFinder> feedbackFinder;
     juce::String feedbackTarget, feedbackRack;
-    int feedbackHz = 0;
+    int feedbackHz = 0, feedbackPair = -1;
     void endFeedbackFinder();
     bool pollFeedbackFinder();
     std::map<juce::String, int> clickPairByOutput;
@@ -1558,6 +1559,7 @@ private:
     bool saveOutputConnections (const InterfaceChannelMap&);
 
     InputSignalProbe lineCheckProbe;
+    double lastLinePortCheck = 0;
     LineCheck lineCheck;
     std::atomic<bool> watchLineMidi {false};
     bool watchingLineAudio=false;
@@ -1654,7 +1656,7 @@ private:
     /** Builds and sends the Performance-global MIDI Tuning Standard table to one opted-in
         hardware device or software instrument. Compatibility is the destination's concern;
         delivery failures are exposed per part instead of silently pretending it was tuned. */
-    bool sendMicrotuningToPart (const juce::String& partId, bool reportError = true);
+    bool sendMicrotuningToPart (const juce::String& partId, bool reportError = true, const perf::Microtuning* reset = nullptr);
     void sendMicrotuningToEnabledParts();
 
     /** Caller holds catalogLock. */
@@ -1698,6 +1700,7 @@ private:
     void startMidiLoop (const juce::String& clipId);
     void finishMidiLoop();
     void cancelMidiLoop();
+    void erasePerformanceClip (Performance&, int index);
     void removeMidiLoop (const juce::String& clipId);
     void startGestureRecording (const juce::String& clipId, bool replace);
     void finishGestureRecording();
@@ -1734,7 +1737,7 @@ private:
     void startPerformanceRecording (const juce::String& name, bool rehearsal);
     void finishPerformanceRecording();
     void cancelPerformanceRecording();
-    void drainPerformanceRecordingMidi();
+    bool drainPerformanceRecordingMidi();
     void recordPerformanceAction (const juce::var& payload);
     bool startPerformanceReplay (const juce::String& takeId);
     void stopPerformanceReplay (bool announce = true);
@@ -2063,12 +2066,17 @@ private:
     std::deque<PresetAuditionEvent> presetAuditionEvents;
     struct BeatboxTake
     {
-        juce::String input,pattern,lane,mode;
+        juce::String input,pattern,lane,mode,endpoint;
+        int trainingNote = -1;
+        std::vector<std::array<float,4>> examples;
         std::map<juce::String,std::vector<std::array<float,4>>> classes;
         juce::Array<juce::var> hits;
         double start=0,end=0,leak=0;
         int bars=1;
     } beatbox;
+    std::map<juce::String, juce::var> unsavedBeatboxProfiles;
+    juce::var beatboxProfile (const juce::String& endpoint) const;
+    juce::String beatboxEndpoint (const RackPart&) const;
     void tickBeatbox();
     struct StepFxBase { float value; bool restore; std::set<int> clips; juce::String ceId; };
     std::map<std::pair<juce::String,juce::String>,StepFxBase> stepFxBases;
@@ -2116,6 +2124,7 @@ private:
     // Per-part MIDI-output failures ("port is gone"), reported in state until the next
     // successful open — the §18.7.7 missing-device diagnostic.
     std::map<juce::String, juce::String> hardwareMidiErrors, resolvedHardwareOutputs;
+    std::map<juce::String, std::set<std::tuple<juce::String,int,int>>> deliveredTunings;
     std::map<juce::String, juce::String> microtuningErrors;
 
     // Stage 6: the compiled song's generation, and the scene launches waiting for the engine
@@ -2143,7 +2152,8 @@ private:
     };
     struct SetlistPreloadRig
     {
-        juce::String recordId, name, error;
+        juce::String recordId, name, error, manifestJson;
+        uint64_t generation = 0;
         int total = 0;
         int ready = 0;
         int failed = 0;
@@ -2152,11 +2162,13 @@ private:
     struct SetlistPreloadJob
     {
         juce::String recordId, targetId, ceId, descriptionXml, modulePath, name;
+        uint64_t generation = 0;
         juce::String stateBlobBase64;
         bool effect = false;
     };
     std::map<juce::String, SetlistPreloadRig> setlistPreloads;
     std::deque<SetlistPreloadJob> setlistPreloadQueue;
+    uint64_t preloadGeneration = 0;
     bool setlistPreloadBusy = false;
     bool setlistPreloadPumpActive = false;
     juce::String consumingSetlistPreloadRecordId;
@@ -2164,7 +2176,7 @@ private:
     {
         bool active = false;
         int index = -1;
-        juce::String itemId, sceneId, pageId;
+        juce::String itemId, sceneId, pageId, preparingRecord;
         double tempo = 0.0;
         double startedMs = 0.0;
         double loadStartedMs = 0.0;     // before the rack was applied: what a load time counts from
@@ -2253,6 +2265,7 @@ private:
     bool performanceRecording = false;
     PerformanceTake performanceRecordingTake;
     juce::int64 performanceRecordingStartSample = 0;
+    std::uint64_t performanceRecordingGeneration = 0;
     juce::int64 performanceRecordingMidiCursor = 0;
     std::vector<perf::MidiCaptureJournal::Event> performanceRecordingMidi;
     static constexpr std::size_t maxPerformanceMidiEvents = 500000;
@@ -2336,9 +2349,9 @@ private:
     juce::File showStateFile() const      { return options.dataDirectory.getChildFile ("show-state.json"); }
     juce::File showFile (const juce::String& fileName, bool builtIn) const;
     juce::var buildShow (const juce::String& name, bool includeStageNotes,
-                         juce::String* captureError = nullptr);
+                         juce::String* captureError = nullptr, const Performance* captured = nullptr);
     juce::Result writeShow (const juce::File& file, const juce::String& name, bool includeStageNotes);
-    bool saveCurrentShowAs (const juce::String& name, const juce::String& fileName);
+    bool saveCurrentShowAs (const juce::String& name, const juce::String& fileName, const Performance* captured = nullptr);
     bool openShow (const juce::File& file, const juce::String& fileName, bool builtIn);
     bool openFirstBuiltInShow();
     void importShow (const juce::File& source);
@@ -2364,6 +2377,11 @@ private:
     bool showChangesSaved = false;      // the setting: changes go into the show's file as they happen
     bool showTracking = false;          // from the end of the session restore: its own saves are not changes
     bool openingShow = false;           // nor are the saves an opening show makes
+    std::optional<InstrumentRackHost::ShowCapture> showCapture;
+    std::future<void> showReader;
+    uint64_t showRevision = 0, captureRevision = 0;
+    unsigned showRetries = 0;
+    juce::String showBaseline, showSaveError;
     juce::int64 showSaveDueMs = 0;
     juce::StringArray showMissing;      // plug-ins the show opened last needs and this computer lacks
 
@@ -2469,6 +2487,9 @@ private:
     StandaloneOutputGate deviceGate {player};
     SilentRackClock silentClock;
     std::mutex midiIngress;
+    MidiInputHolds inputHolds;
+    void routePlayingMidi (juce::MidiInput*, const juce::MidiMessage&);
+    void sendInputRelease (const juce::MidiMessage&);
     bool collectorReady=false;
     bool waitingForInterface=false;
     juce::String expectedAudioType;
@@ -2481,6 +2502,7 @@ private:
     bool matchesExpectedAudio() const;
     AudioLoopbackProbe loopbackProbe;
     std::optional<juce::AudioDeviceManager::AudioDeviceSetup> beforeProbe;
+    juce::String probeTimingKey;
     double probeRate = 0.0;
     double probeDeadline = 0.0;
     double roundTripMs = -1.0;
@@ -2497,8 +2519,10 @@ private:
         explicit MidiActivityObserver (InstrumentHostService& ownerToUse) : owner (ownerToUse) {}
         void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& message) override
         {
-            if (source) owner.observeMidiEndpoint (source->getIdentifier(),source->getName(),message);
-            owner.noteMidiActivity (source != nullptr ? source->getName() : juce::String(), message);
+            const auto name = source != nullptr ? source->getName() : juce::String();
+            const auto id = source != nullptr ? source->getIdentifier() : juce::String();
+            if (source != nullptr) owner.observeMidiEndpoint (id, name, message);
+            owner.noteMidiActivity (name, message, juce::Time::getMillisecondCounterHiRes(), id);
         }
         InstrumentHostService& owner;
     };
@@ -2514,8 +2538,7 @@ private:
         {
             if (source != nullptr && owner.mackieSection.load() && mackie::isMackiePort (source->getName()))
                 return;
-            std::lock_guard lock(owner.midiIngress);
-            owner.player.handleIncomingMidiMessage (source, message);
+            owner.routePlayingMidi (source, message);
         }
         InstrumentHostService& owner;
     };
@@ -2628,20 +2651,24 @@ private:
     int recentTouchCount = 0;
     juce::int64 midiActivitySeq = 0, midiActivityEmittedSeq = 0;
 
-    // Controller changes captured by the same observer, coalesced per (channel, cc) so a
-    // knob sweep costs one entry however fast it turns. Guarded by midiActivityLock; drained
-    // on the controlling thread, where MIDI learn and the bound-slot writes actually happen.
+    // Consecutive sweeps on one input retain their range and encoder deltas. Reversals
+    // and switch edges stay in arrival order. The MIDI observer holds midiActivityLock.
     // A note rides the same queue with cc = -1: a pad that sends notes is a controller too,
     // and a key is a pad if you say so. Notes are never coalesced — each press counts.
     struct PendingCc {
         int channel = 0; int cc = 0; int value = 0; int note = -1; bool on = false;
         int minimum = 0, maximum = 0;
-        // One running total per relative format (MidiPickup::RelativeFormat): the queue does
-        // not know which slot a CC feeds, and the same value means different turns in each.
-        std::array<int, 3> relativeDelta {};
-        std::array<int, 3> relativeMinimum {};
-        std::array<int, 3> relativeMaximum { 127, 127, 127 };
+        std::array<int, MidiPickup::relativeFormatCount> delta {};
+        int region() const noexcept
+        {
+            // All supported relative formats have constant direction within each region.
+            return value == 0 || value == 64 ? value : value < 64 ? 1 : 65;
+        }
+        bool rising = false, countsForLearn = true;
+        juce::String source;
     };
+    static constexpr size_t maxPendingControls = 2048;
+    std::map<juce::String, std::bitset<2048>> controllerSwitches;
     std::vector<PendingCc> pendingCcs;
 
     // MIDI-learn armed target — controlling thread only, like every other piece of service
@@ -2676,6 +2703,7 @@ private:
     struct PendingMackie
     {
         mackie::Event event;
+        juce::String sourceId;
         float minimum = 0.0f, maximum = 0.0f;
     };
     std::vector<PendingMackie> pendingMackie;
@@ -2683,7 +2711,13 @@ private:
     /** The page the hardware is looking at: the one the surface broker last reported, else the
         first. Empty when there are no pages. */
     juce::String hardwarePageId() const;
-    std::map<std::pair<juce::String, juce::String>, MidiPickup> faderPickups;
+    struct SurfaceFaderPickup
+    {
+        juce::String sourceId, pageId, slotId;
+        ControlBinding binding;
+        MidiPickup pickup;
+    };
+    std::array<SurfaceFaderPickup, 9> faderPickups; // eight channel strips and master
 
     // Last arp playhead step announced per part, so the drain only speaks on change.
     std::map<juce::String, int> lastArpStepByPart;
@@ -2781,9 +2815,7 @@ private:
             return slot.midiPickup && ! slot.midiRelative && ! b.toggle && slot.midiNote < 0
                 && slot.midiCc >= 0 && b.rangeMin != b.rangeMax
                 && cc == slot.midiCc && channel == slot.midiChannel
-                && binding.partId == b.partId && binding.pluginCeId == b.pluginCeId
-                && binding.parameterId == b.parameterId && binding.rangeMin == b.rangeMin
-                && binding.rangeMax == b.rangeMax && binding.inverted == b.inverted;
+                && binding.sameFaderMapping (b);
         }
     };
     std::map<std::pair<juce::String, juce::String>, PickupRuntime> midiPickups;

@@ -37,6 +37,64 @@ namespace
         return juce::jmax (stepPpq * 0.02, duration);
     }
 
+    int laneRollSalt (const Lane& lane) noexcept
+    {
+        return (lane.variationSourceLaneId.isEmpty() ? lane.laneId : lane.variationSourceLaneId).hashCode();
+    }
+
+    void linkStepLocks (CompiledPattern& pattern, const std::vector<const Lane*>& rows)
+    {
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            const auto& sourceId = rows[i]->lockSourceLaneId;
+            if (sourceId.isEmpty()) continue;
+            auto& locks = pattern.lanes[i];
+            auto found = std::find_if (rows.begin(), rows.end(), [&] (const Lane* lane)
+            { return lane->laneId == sourceId && lane->lockSourceLaneId.isEmpty(); });
+            if (found == rows.end()) { locks.events.clear(); continue; }
+
+            locks.lockTriggerIndex = (int) (found - rows.begin());
+            auto& trigger = pattern.lanes[(size_t) locks.lockTriggerIndex];
+            locks.muted |= trigger.muted;
+            locks.liveMuted = trigger.liveMuted;
+            locks.erased = trigger.erased;
+            locks.lengthPpq = trigger.lengthPpq;
+            locks.glide = false;
+            std::vector<const CompiledEvent*> onsets ((size_t) trigger.stepCount);
+            for (const auto& e : trigger.events)
+            {
+                if (! juce::isPositiveAndBelow (e.sourceStep, trigger.stepCount)) continue;
+                if ((trigger.type == LaneType::note || trigger.type == LaneType::chord || trigger.type == LaneType::drum)
+                     && e.type != CompiledEventType::note) continue;
+                auto& onset = onsets[(size_t) e.sourceStep];
+                if (onset == nullptr && (*found)->steps[e.sourceStep].active) onset = &e;
+            }
+            std::erase_if (locks.events, [&] (const CompiledEvent& e)
+            {
+                return ! juce::isPositiveAndBelow (e.sourceStep, trigger.stepCount) || onsets[(size_t) e.sourceStep] == nullptr;
+            });
+            for (auto& event : locks.events)
+            {
+                const auto* onset = onsets[(size_t) event.sourceStep];
+                event.ppq = onset->ppq;
+                event.probability = onset->probability;
+                event.conditionEvery = onset->conditionEvery;
+                event.conditionOffset = onset->conditionOffset;
+                event.seed = onset->seed;
+                event.minimumEnergy = onset->minimumEnergy;
+            }
+            // A locked chord or ratchet is one trigger. Every attack on that trigger shares
+            // the decision that sends the lock, including its first attack.
+            for (auto& e : trigger.events)
+                if (juce::isPositiveAndBelow (e.sourceStep, trigger.stepCount))
+                    if (const auto* lockStep = rows[i]->findStep (e.sourceStep); lockStep && lockStep->active)
+                        if (const auto* onset = onsets[(size_t) e.sourceStep])
+                            e.seed = onset->seed;
+            std::stable_sort (locks.events.begin(), locks.events.end(),
+                [] (const auto& a, const auto& b) { return a.ppq < b.ppq; });
+        }
+    }
+
     void addNoteEvents (CompiledLane& compiled, const Lane& lane, const Pattern& pattern,
                         int stepIndex, int noteNumber, double stepPpq)
     {
@@ -47,15 +105,27 @@ namespace
         if(lane.type==LaneType::note && step.slide && lane.lineGlide!="bend")
         {
             const auto* next=lane.findStep(stepIndex+1);
-            if(next && next->active) full=juce::jmax(full,stepPpq*1.08);
+            if (next && next->active && !next->tie)
+            {
+                const auto target = stepPosition (stepIndex + 1, stepPpq, pattern.swing, next->microtiming);
+                full = juce::jmax (full, target - base + stepPpq * 0.08);
+            }
         }
         // Ratchets share the step: each retrigger gets its slice, gated like the original.
         const auto slice = stepPpq / (double) ratchets;
         const auto duration = ratchets > 1 ? juce::jmin (full, slice * 0.9) : full;
 
+        const auto stepSalt = (juce::uint32) laneRollSalt (lane) + (juce::uint32) noteNumber * 31u;
+        const auto stepSeed = deterministicRoll (pattern.seed, stepIndex, (int) stepSalt);
         for (int r = 0; r < ratchets; ++r)
         {
             CompiledEvent event;
+            if (lane.type == LaneType::note && lane.lineGlide == "cc")
+            {
+                const auto* previous = lane.findStep (stepIndex - 1);
+                event.portamento = r == 0 && previous && previous->active && !previous->tie && previous->slide
+                    ? juce::jlimit (1, 127, juce::roundToInt (previous->gate * 64)) : 0;
+            }
             event.sourceStep=stepIndex;
             event.ppq = base + slice * (double) r;
             event.durationPpq = duration;
@@ -68,15 +138,14 @@ namespace
             event.conditionOffset = (juce::uint8) juce::jlimit (0, 15, step.conditionOffset);
             // Each event rolls its own dice, but from the pattern's seed: reproducible, and
             // not correlated between steps the way a single stream would be.
-            event.seed = deterministicRoll (pattern.seed, stepIndex,
-                                            noteNumber * 31 + r * 7 + (int) lane.laneId.hashCode());
+            event.seed = r == 0 ? stepSeed : deterministicRoll (pattern.seed, stepIndex, (int) (stepSalt + (unsigned) r * 7u));
             if (pattern.energyEnabled && (lane.type == LaneType::drum || (pattern.energyLines && lane.type==LaneType::note)))
             {
                 const bool onBeat = stepIndex % lane.stepsPerBeat == 0;
                 if (!onBeat || (lane.type==LaneType::drum && step.velocity < 100))
                 {
                     const int priority = step.velocity < 65 ? 0 : onBeat ? 65 : stepIndex % 2 == 0 ? 42 : 20;
-                    event.minimumEnergy = -1 - priority - (int)(event.seed % 18u);
+                    event.minimumEnergy = -1 - priority - (int)(stepSeed % 18u);
                 }
             }
             compiled.events.push_back (event);
@@ -223,14 +292,6 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
                 switch (lane.type)
                 {
                     case LaneType::note:
-                        if(lane.lineGlide=="cc" && (step.slide || (i>0 && lane.steps[i-1].slide)))
-                        {
-                            CompiledEvent cc;
-                            cc.type=CompiledEventType::controller;cc.ppq=stepPosition(i,stepPpq,pattern.swing,step.microtiming);
-                            cc.channel=(juce::uint8)lane.channel;cc.data1=65;cc.data2=step.slide?127:0;
-                            compiled.events.push_back(cc);
-                            if(step.slide){cc.data1=5;cc.data2=juce::jlimit(1,127,juce::roundToInt(step.gate*64));compiled.events.push_back(cc);}
-                        }
                         if(lane.lineGlide=="bend" && step.slide)
                         {
                             const auto* next=lane.findStep(i+1);
@@ -243,7 +304,7 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
                                 {
                                     CompiledEvent e;e.type=CompiledEventType::pitchBend;e.channel=(juce::uint8)lane.channel;
                                     e.ppq=start+duration*j/16.;e.value=j==16?0.f:(float)(next->note-step.note)/lane.bendRange*j/15.f;
-                                    e.seed=deterministicRoll(pattern.seed,i,step.note*31+(int)lane.laneId.hashCode());
+                                    e.seed=deterministicRoll(pattern.seed,i,step.note*31+laneRollSalt (lane));
                                     e.conditionEvery=(juce::uint8)step.conditionEvery;e.conditionOffset=(juce::uint8)step.conditionOffset;e.probability=(juce::uint8)step.probability;
                                     compiled.events.push_back(e);
                                 }
@@ -269,6 +330,7 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
                     case LaneType::parameter:
                     {
                         CompiledEvent event;
+                        event.sourceStep = i;
                         event.ppq = stepPosition (i, stepPpq, pattern.swing, step.microtiming);
                         event.type = lane.type == LaneType::cc ? CompiledEventType::controller
                                                                : CompiledEventType::parameter;
@@ -280,7 +342,7 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
                         event.probability = (juce::uint8) juce::jlimit (0, 100, step.probability);
                         event.conditionEvery = (juce::uint8) juce::jlimit (1, 16, step.conditionEvery);
                         event.conditionOffset = (juce::uint8) juce::jlimit (0, 15, step.conditionOffset);
-                        event.seed = deterministicRoll (pattern.seed, i, (int) lane.laneId.hashCode());
+                        event.seed = deterministicRoll (pattern.seed, i, laneRollSalt (lane));
                         compiled.events.push_back (event);
                         break;
                     }
@@ -293,6 +355,8 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
 
             compiledPattern.lanes.push_back (std::move (compiled));
         }
+
+        linkStepLocks (compiledPattern, playbackLanes);
 
         for(int amount:{-100,-50,0,50,100})
         {

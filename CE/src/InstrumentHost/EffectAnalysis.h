@@ -11,23 +11,66 @@ class EffectAnalysis
     static constexpr int length = 1024;
     using Stereo = std::array<std::array<float,length>,2>;
     struct Window { Stereo input {}, output {}; double rate=48000; };
-    Window capture, published;
-    juce::SpinLock lock;
-    int position=0,skip=0,offset=0,count=0;
-    unsigned generation=0, lastRead=0;
-    juce::var cached;
-    std::array<float,40> inHistory {},outHistory {};
-    int historyIndex=0;
-    float ringing=0,lastTail=0;
-    bool hasSignal=false;
-
-    template <typename T>
-    void copy(const juce::AudioBuffer<T>& buffer,Stereo& dest)
+    struct Level { float rms = 0, peak = 0; };
+    static constexpr int historySize = 40;
+    struct Stream
     {
-        for (int ch=0;ch<2 && buffer.getNumChannels();++ch)
-            std::copy_n(buffer.getReadPointer(juce::jmin(ch,buffer.getNumChannels()-1),offset),count,
-                        dest[(size_t)ch].begin()+position);
-    }
+        Stereo samples {};
+        std::array<Level,historySize> levels {};
+        int position = 0, skip = 0;
+        uint64_t windows = 0;
+
+        template<typename T, typename Fn>
+        void capture (const juce::AudioBuffer<T>& buffer, int interval, Fn completed)
+        {
+            for (int offset = 0; offset < buffer.getNumSamples();)
+            {
+                const int ignored = std::min (skip, buffer.getNumSamples() - offset);
+                offset += ignored;
+                skip -= ignored;
+                const int count = std::min (length-position, buffer.getNumSamples()-offset);
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    auto* dest = samples[ch].data() + position;
+                    if (buffer.getNumChannels() == 0) std::fill_n (dest, count, 0.f);
+                    else std::copy_n (buffer.getReadPointer (std::min (ch,buffer.getNumChannels()-1),offset), count, dest);
+                }
+                offset += count;
+                position += count;
+                if (position < length) continue;
+
+                double energy = 0;
+                float peak = 0;
+                for (const auto& channel : samples)
+                    for (const auto sample : channel)
+                    {
+                        energy += (double) sample * sample;
+                        peak = std::max (peak, std::abs (sample));
+                    }
+                levels[windows % historySize] = { (float) std::sqrt (energy/(2*length)), peak };
+                completed (windows++);
+                position = 0;
+                skip = interval-length;
+            }
+        }
+    };
+    Stream input, output;
+    Stereo inputSpectrum {};
+    Window published;
+    juce::SpinLock lock;
+    int interval = 4800;
+    double sampleRate = 48000;
+    uint64_t generation = 0, lastRead = 0;
+    juce::var cached;
+    struct History
+    {
+        std::array<float,historySize> input {}, output {};
+        int next = 0;
+        float ringing = 0, lastTail = 0;
+    };
+    History history, publishedHistory;
+    bool hasSignal = false, hasWindow = false;
+
     struct Stats { float rms=0, peak=0, width=0, brightness=0; std::array<float,8> bands {}; };
     static Stats analyse(const Stereo& audio,double rate)
     {
@@ -63,54 +106,69 @@ class EffectAnalysis
 public:
     void prepare(double rate)
     {
-        capture.rate=rate;
-        position=skip=count=0;
+        sampleRate = rate > 0 ? rate : 48000;
+        interval = std::max (length, juce::roundToInt (sampleRate * .1));
+        input.position = input.skip = output.position = output.skip = 0;
+        input.windows = output.windows = 0;
+        hasSignal = false;
+        history = {};
+        const juce::SpinLock::ScopedLockType guard (lock);
+        hasWindow = false;
+        ++generation;
     }
     template <typename T> void before(const juce::AudioBuffer<T>& audio)
     {
-        offset=std::min(skip,audio.getNumSamples());
-        skip-=offset;
-        count=std::min(length-position,audio.getNumSamples()-offset);
-        copy(audio,capture.input);
+        input.capture (audio, interval, [&](uint64_t) { inputSpectrum = input.samples; });
     }
     template <typename T> void after(const juce::AudioBuffer<T>& audio)
     {
-        copy(audio,capture.output);
-        position+=count;
-        if(position<length) return;
-        const juce::SpinLock::ScopedTryLockType hold(lock);
-        if(hold.isLocked()){ published=capture; ++generation; }
-        position=0;
-        skip=std::max(0,juce::roundToInt(capture.rate*.1)-length-(audio.getNumSamples()-offset-count));
+        output.capture (audio, interval, [&](uint64_t sequence)
+        {
+            if (input.windows - sequence > historySize) return;
+            const int index = (int) (sequence % historySize);
+            const auto in = input.levels[index], out = output.levels[index];
+            history.input[index] = in.rms;
+            history.output[index] = out.rms;
+            history.next = (index+1) % historySize;
+            if (in.peak > .001f) { hasSignal = true; history.ringing = 0; }
+            else if (hasSignal && out.peak > .001f)
+            {
+                history.ringing += (float) (interval/sampleRate);
+                history.lastTail = history.ringing;
+            }
+            else { hasSignal = false; history.ringing = 0; }
+
+            // Only the final complete pair in this callback needs a spectrum.
+            if (sequence+1 != input.windows) return;
+            const juce::SpinLock::ScopedTryLockType guard (lock);
+            if (!guard.isLocked()) return;
+            published.input = inputSpectrum;
+            published.output = output.samples;
+            published.rate = sampleRate;
+            publishedHistory = history;
+            hasWindow = true;
+            ++generation;
+        });
     }
     juce::var reading()
     {
         Window frame;
-        unsigned current;
+        History levels;
         {
-            const juce::SpinLock::ScopedLockType hold(lock);
-            current=generation;
-            if(current==lastRead) return cached;
-            frame=published;
+            const juce::SpinLock::ScopedLockType guard (lock);
+            if (!hasWindow) return {};
+            if (generation == lastRead) return cached;
+            lastRead = generation;
+            frame = published;
+            levels = publishedHistory;
         }
-        const int elapsed=(int)std::min(current-lastRead,40u);
-        lastRead=current;
         const auto in=analyse(frame.input,frame.rate),out=analyse(frame.output,frame.rate);
         const auto db=[](float v){return juce::Decibels::gainToDecibels(v,-90.f);};
         const float gain=db(out.rms)-db(in.rms);
         const float tone=db(out.brightness)-db(in.brightness);
         const float squash=(db(in.peak)-db(in.rms))-(db(out.peak)-db(out.rms));
         const float width=100*(out.width-in.width);
-        if(in.peak>.001f){hasSignal=true;ringing=0;}
-        else if(hasSignal && out.peak>.001f){ringing+=elapsed*.1f;lastTail=ringing;}
-        else hasSignal=false;
         auto* o=new juce::DynamicObject();
-        for(int i=0;i<elapsed;++i)
-        {
-            inHistory[historyIndex]=in.rms;
-            outHistory[historyIndex]=out.rms;
-            historyIndex=(historyIndex+1)%40;
-        }
         const auto array=[&](const auto& values,int start)
         {
             juce::Array<juce::var> data;
@@ -119,12 +177,12 @@ public:
         };
         o->setProperty("input",db(in.rms));o->setProperty("output",db(out.rms));
         o->setProperty("gain",gain);o->setProperty("tone",tone);o->setProperty("squash",squash);
-        o->setProperty("width",width);o->setProperty("tail",lastTail);
+        o->setProperty("width",width);o->setProperty("tail",levels.lastTail);
         o->setProperty("inputBands",array(in.bands,0));o->setProperty("outputBands",array(out.bands,0));
-        o->setProperty("inputHistory",array(inHistory,historyIndex));o->setProperty("outputHistory",array(outHistory,historyIndex));
+        o->setProperty("inputHistory",array(levels.input,levels.next));o->setProperty("outputHistory",array(levels.output,levels.next));
         juce::String label="Unchanged";
         if(in.peak<.001f && out.peak<.001f) label="Silent";
-        else if(ringing>0) label="Tail "+juce::String(ringing,1)+" s";
+        else if(levels.ringing>0) label="Tail "+juce::String(levels.ringing,1)+" s";
         else if(squash>2) label="Squash "+juce::String(squash,1)+" dB";
         else if(std::abs(gain)>1) label="Gain "+juce::String(gain,1)+" dB";
         else if(std::abs(tone)>1) label=tone>0?"Brighter":"Darker";

@@ -2137,6 +2137,13 @@ if (CEDITOR_REAL_VST_SMOKE)
         message(FATAL_ERROR
             "CEDITOR_REAL_VST_SMOKE requires CEDITOR_SCANNER_WORKER=ON and CEDITOR_PLUGIN_WORKER=ON.")
     else()
+        juce_add_plugin(PackageSmokeInstrument PRODUCT_NAME "PackageSmokeInstrument"
+            COMPANY_NAME HoSTage PLUGIN_MANUFACTURER_CODE Hstg PLUGIN_CODE TstI
+            VERSION 1.0.0 FORMATS VST3 IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE
+            VST3_AUTO_MANIFEST FALSE COPY_PLUGIN_AFTER_BUILD FALSE)
+        target_sources(PackageSmokeInstrument PRIVATE "${CE_ROOT}/tests/PackageSmokeInstrument.cpp")
+        target_compile_definitions(PackageSmokeInstrument PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(PackageSmokeInstrument PRIVATE juce::juce_audio_processors)
         add_executable(CEditorPluginWorkerRealVstSmoke EXCLUDE_FROM_ALL
             "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
             "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"

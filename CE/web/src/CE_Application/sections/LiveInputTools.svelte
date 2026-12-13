@@ -22,8 +22,8 @@
   <button disabled={s.mode==='Recording'} onclick={()=>act('record')}>Record</button>
   <button disabled={!s.seconds} onclick={()=>act('play')}>Play</button>
   <button disabled={!s.seconds} onclick={()=>act('overdub')}>Overdub</button>
-  <button disabled={!s.seconds} onclick={()=>act('stop')}>Stop</button>
-  <button disabled={!s.seconds} onclick={()=>act('clear')}>Clear</button>
+  <button disabled={!s.seconds && s.mode!=='Recording'} onclick={()=>act('stop')}>Stop</button>
+  <button disabled={!s.seconds && s.mode!=='Recording'} onclick={()=>act('clear')}>Clear</button>
   <span>{s.mode ?? 'Empty'}{s.seconds?' · '+s.seconds.toFixed(1)+' s':''}</span>
 </div>
 <style>.tools{display:flex;gap:.45em;align-items:center;flex-wrap:wrap}</style>

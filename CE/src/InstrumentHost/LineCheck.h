@@ -20,6 +20,15 @@ struct LineCheck
     int index=0;
     bool active=false, confirmMain=false;
 
+    void addRoute (LineCheckRow row)
+    {
+        const auto same = [&](const LineCheckRow& other) {
+            return row.kind == other.kind && row.name == other.name && row.channel == other.channel
+                && row.width == other.width && row.portId == other.portId && row.mapped == other.mapped;
+        };
+        if (std::none_of (rows.begin(), rows.end(), same)) rows.push_back (std::move (row));
+    }
+
     LineCheckRow* current() { return juce::isPositiveAndBelow(index,(int)rows.size()) ? &rows[(size_t)index] : nullptr; }
     void select(int pos) { index=juce::jlimit(0,juce::jmax(0,(int)rows.size()-1),pos);confirmMain=false; }
     void clearResults()
@@ -36,6 +45,21 @@ struct LineCheck
             if (peak>=1.0f) r.result="Clip";
             else if (peak>=0.0158f && r.result!="Clip") r.result="OK";
         }
+    }
+    bool refreshMidiPorts (const juce::StringPairArray& ports)
+    {
+        bool changed = false;
+        for (auto& row : rows)
+        {
+            if (row.kind != "MIDI") continue;
+            const bool available = row.portId.isNotEmpty() && ports.containsKey (row.portId);
+            if (available == row.mapped) continue;
+            row.mapped = available;
+            if (available) row.portName = ports[row.portId];
+            row.result = available ? "Pending" : "Not mapped";
+            changed = true;
+        }
+        return changed;
     }
     void observeMidi(const juce::String& id,const juce::String& name,bool uniqueName)
     {

@@ -939,11 +939,10 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
     const auto intensity = juce::jlimit (0.0f, 1.0f, amount);
     const auto labelText = juce::String::charToString ((juce::juce_wchar) normalizedLabel);
 
-    Pattern variation;
+    Pattern variation = source;
     variation.patternId = juce::Uuid().toDashedString();
     variation.name = source.name + " " + labelText;
-    variation.swing = source.swing;
-    variation.seed = juce::jmax ((juce::uint32) 1,
+    variation.seed = intensity == 0.0f ? source.seed : juce::jmax ((juce::uint32) 1,
                                  variationHash (source.seed ^ ((juce::uint32) normalizedLabel << 24)));
     variation.variationGroupId = source.variationGroupId.isNotEmpty()
                                    ? source.variationGroupId : source.patternId;
@@ -955,18 +954,19 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
     juce::StringArray oldLaneIds, newLaneIds;
     for (int laneIndex = 0; laneIndex < source.lanes.size(); ++laneIndex)
     {
-        auto lane = source.lanes.getReference (laneIndex);
+        auto& lane = variation.lanes.getReference (laneIndex);
         oldLaneIds.add (lane.laneId);
+        if (lane.variationSourceLaneId.isEmpty())
+            lane.variationSourceLaneId = lane.laneId;
         lane.laneId = juce::Uuid().toDashedString();
         newLaneIds.add (lane.laneId);
 
-        if (lane.lockSourceLaneId.isEmpty())
+        if (intensity > 0.0f && lane.lockSourceLaneId.isEmpty())
         {
             if (normalizedLabel == 'B') makeFeelVariation (lane, source.seed, laneIndex, intensity);
             if (normalizedLabel == 'C') makeSparseVariation (lane, source.seed, laneIndex, intensity);
             if (normalizedLabel == 'D') makeFillVariation (lane, source.seed, laneIndex, intensity);
         }
-        variation.lanes.add (std::move (lane));
     }
 
     // Repoint each implementation lane at the generated visible lane. Its trigger timing
@@ -1024,7 +1024,7 @@ namespace
 void makeSceneVariation (const Scene& source, char label, float amount,
                          juce::Array<Pattern>& patterns, juce::Array<Clip>& clips,
                          Scene& out,
-                         const SceneParameterIsContinuous& isContinuous)
+                         const SceneParameterIsContinuous& isContinuous, const Scene* previous)
 {
     const auto normalizedLabel = label == 'B' || label == 'C' || label == 'D' ? label : 'B';
     const auto intensity = juce::jlimit (0.0f, 1.0f, amount);
@@ -1098,10 +1098,51 @@ void makeSceneVariation (const Scene& source, char label, float amount,
         // A clip is how a pattern is launched, so a varied pattern needs one of its own. It
         // inherits the source clip's launch behaviour — quantization, looping, fill — because
         // the B section of a set should start the way the A section does.
+        if (previous != nullptr)
+        {
+            const auto existing = std::find_if (clips.begin(), clips.end(), [&] (const Clip& clip)
+            {
+                return clip.variationSourceClipId == clipId && clip.patternId == variationPatternId
+                    && previous->clipIds.contains (clip.clipId);
+            });
+            if (existing != clips.end())
+            {
+                out.clipIds.add (existing->clipId);
+                continue;
+            }
+
+            // Older scenes did not record the source clip. Adopt a unique match within
+            // this scene only. Ambiguous or user-renamed legacy clips remain untouched.
+            const auto generatedName = sourceClip->name + " " + labelText;
+            const auto sameSource = [&] (const Clip& clip)
+            {
+                return clip.name == sourceClip->name && clip.patternId == sourceClip->patternId
+                    && source.clipIds.contains (clip.clipId);
+            };
+            if (std::count_if (clips.begin(), clips.end(), sameSource) == 1)
+            {
+                Clip* legacy = nullptr;
+                for (auto& candidate : clips)
+                {
+                    if (candidate.variationSourceClipId.isNotEmpty() || candidate.name != generatedName
+                        || candidate.patternId != variationPatternId || !previous->clipIds.contains (candidate.clipId)
+                        || source.clipIds.contains (candidate.clipId)) continue;
+                    if (legacy != nullptr) { legacy = nullptr; break; }
+                    legacy = &candidate;
+                }
+                if (legacy != nullptr)
+                {
+                    legacy->variationSourceClipId = clipId;
+                    out.clipIds.add (legacy->clipId);
+                    continue;
+                }
+            }
+        }
         Clip variationClip = *sourceClip;
         variationClip.clipId = juce::Uuid().toDashedString();
         variationClip.name = sourceClip->name + " " + labelText;
         variationClip.patternId = variationPatternId;
+        variationClip.variationSourceClipId = clipId;
         // Follow actions name clips by id, and the source's target is a clip in the SOURCE
         // scene. Carrying it over would make the variation hand off into the section it is a
         // variation of, which is never what was meant.
@@ -1220,6 +1261,8 @@ juce::var patternToVar (const Pattern& pattern)
             stepVars.add (stepToVar (step));
 
         auto* l = new juce::DynamicObject();
+        if (lane.variationSourceLaneId.isNotEmpty())
+            l->setProperty ("variationSourceLaneId", lane.variationSourceLaneId);
         l->setProperty ("laneId",        lane.laneId);
         l->setProperty ("type",          laneTypeName (lane.type));
         l->setProperty ("name",          lane.name);
@@ -1258,7 +1301,7 @@ juce::var patternToVar (const Pattern& pattern)
     p->setProperty ("patternId", pattern.patternId);
     p->setProperty ("name",      pattern.name);
     p->setProperty ("swing",     pattern.swing);
-    p->setProperty ("seed",      (int) pattern.seed);
+    p->setProperty ("seed",      (juce::int64) pattern.seed);
     p->setProperty ("variationGroupId", pattern.variationGroupId);
     p->setProperty ("variationLabel", pattern.variationLabel);
     p->setProperty ("variationSourcePatternId", pattern.variationSourcePatternId);
@@ -1288,7 +1331,9 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
 
     out.name  = stored.getProperty ("name", {}).toString();
     out.swing = floatOf (stored, "swing", 0.0f, 0.0f, 0.75f);
-    out.seed  = (juce::uint32) juce::jmax (1, (int) stored.getProperty ("seed", 1));
+    // Older sessions wrote the low 32 bits as a signed integer.
+    const auto seed = (juce::int64) stored.getProperty ("seed", 1);
+    out.seed = seed >= -2147483648LL && seed <= 0xffffffffLL && seed != 0 ? (juce::uint32) seed : 1u;
     out.variationGroupId = stored.getProperty ("variationGroupId", {}).toString();
     out.variationLabel = stored.getProperty ("variationLabel", {}).toString();
     if (! juce::StringArray { "", "A", "B", "C", "D" }.contains (out.variationLabel))
@@ -1318,6 +1363,7 @@ bool patternFromVar (const juce::var& stored, Pattern& out)
             if (lane.laneId.isEmpty() || seenLaneIds.contains (lane.laneId))
                 return false;
             seenLaneIds.add (lane.laneId);
+            lane.variationSourceLaneId = l["variationSourceLaneId"].toString();
 
             lane.type          = laneTypeFromName (l.getProperty ("type", {}).toString());
             lane.name          = l.getProperty ("name", {}).toString();
@@ -1467,6 +1513,8 @@ juce::var clipToVar (const Clip& clip)
     c->setProperty ("fillPatternId",    clip.fillPatternId);
     c->setProperty ("fillQuantize",     quantizeName (clip.fillQuantize));
     c->setProperty ("fillCc",           clip.fillCc);
+    if (clip.variationSourceClipId.isNotEmpty())
+        c->setProperty ("variationSourceClipId", clip.variationSourceClipId);
     c->setProperty ("fillChannel",      clip.fillChannel);
     return juce::var (c);
 }
@@ -1502,6 +1550,7 @@ bool clipFromVar (const juce::var& stored, Clip& out)
     out.fillPatternId    = stored.getProperty ("fillPatternId", {}).toString();
     out.fillQuantize     = quantizeFromName (stored.getProperty ("fillQuantize", "beat").toString());
     out.fillCc           = intOf (stored, "fillCc", -1, -1, 127);
+    out.variationSourceClipId = stored["variationSourceClipId"].toString();
     out.fillChannel      = intOf (stored, "fillChannel", 0, 0, 16);
     return true;
 }
@@ -2512,8 +2561,8 @@ void noteModuleFromVar (const juce::var& stored, NoteModuleSettings& out)
     if (const auto* articulations = stored.getProperty ("articulations", {}).getArray())
         for (const auto& entry : *articulations)
         {
-            if (out.articulations.size() >= 32 || ! entry.isObject())
-                break;
+            if (out.articulations.size() >= 32) break;
+            if (!entry.isObject()) continue;
             NoteModuleSettings::Articulation articulation;
             articulation.articulationId = entry.getProperty ("articulationId", {}).toString();
             if (articulation.articulationId.isEmpty())

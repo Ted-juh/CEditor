@@ -3,6 +3,7 @@
 #include "PartDucker.h"
 #include "PluginWorkerBoundary.h"
 #include "EffectAnalysis.h"
+#include "Performance/MidiRelease.h"
 
 #include <atomic>
 #include <exception>
@@ -218,7 +219,8 @@ private:
             {
                 for(int ch=0; ch<16; ++ch)
                 {
-                    releaseMidi.addEvent(juce::MidiMessage::controllerEvent(ch+1,64,0),0);
+                    for (int pedal : {64, 66, 69})
+                        releaseMidi.addEvent (juce::MidiMessage::controllerEvent (ch+1, pedal, 0), 0);
                     releaseMidi.addEvent(juce::MidiMessage::allNotesOff(ch+1),0);
                     heldKeys[(size_t)ch].reset();
                 }
@@ -227,8 +229,7 @@ private:
             for (auto event : midi)
             {
                 auto msg = event.getMessage();
-                if (msg.isNoteOff() || msg.isAllNotesOff() || msg.isAllSoundOff()
-                    || (msg.isControllerOfType(64) && msg.getControllerValue()<64))
+                if (perf::isMidiRelease (msg.getRawData(), msg.getRawDataSize()))
                 {
                     if (msg.isNoteOff())
                     {
@@ -473,7 +474,7 @@ int InstrumentRackHost::feedbackNotch (const juce::String& target) const
 bool InstrumentRackHost::setFeedbackNotch (const juce::String& target,int hz)
 {
     auto* tap=feedbackTap(target);
-    if (!tap || (hz!=0 && (hz<55 || hz>16000))) return false;
+    if (!tap || (hz != 0 && ! FeedbackTap::supportsNotch (hz, currentSampleRate))) return false;
     if (target=="@master") model.masterNotchHz=hz;
     else model.findReturn(target)->feedbackNotchHz=hz;
     tap->setNotch(hz);
@@ -1386,7 +1387,7 @@ int InstrumentRackHost::beginEffectLoad (const juce::String& effectId)
 
 bool InstrumentRackHost::commitEffectLoad (const juce::String& effectId, int generation,
                                            std::unique_ptr<juce::AudioProcessor> effect,
-                                           const ClassInfo& info)
+                                           const ClassInfo& info, bool statePrepared)
 {
     auto* slot = model.findEffect (effectId);
     const auto it = liveEffects.find (effectId);
@@ -1401,7 +1402,7 @@ bool InstrumentRackHost::commitEffectLoad (const juce::String& effectId, int gen
     effect = std::move (guardedEffect);
 
     // Same restore rule as instruments: state only re-enters the same class identity.
-    if (info.ceId == slot->pluginCeId && slot->stateBlobBase64.isNotEmpty())
+    if (! statePrepared && info.ceId == slot->pluginCeId && slot->stateBlobBase64.isNotEmpty())
     {
         juce::MemoryOutputStream decoded;
         if (juce::Base64::convertFromBase64 (decoded, slot->stateBlobBase64))
@@ -2478,7 +2479,7 @@ int InstrumentRackHost::beginLoad (const juce::String& partId)
 bool InstrumentRackHost::commitLoad (const juce::String& partId, int generation,
                                      std::unique_ptr<juce::AudioProcessor> instrument,
                                      const ClassInfo& info,
-                                     std::optional<juce::String> primedState)
+                                     std::optional<juce::String> primedState, bool statePrepared)
 {
     auto* part = model.findPart (partId);
     auto* lp = findLive (partId);
@@ -2498,7 +2499,7 @@ bool InstrumentRackHost::commitLoad (const juce::String& partId, int generation,
     const auto restore = primedState.has_value() ? *primedState
                        : info.ceId == part->pluginCeId ? part->stateBlobBase64
                                                        : juce::String();
-    if (restore.isNotEmpty())
+    if (! statePrepared && restore.isNotEmpty())
     {
         juce::MemoryOutputStream decoded;
         if (juce::Base64::convertFromBase64 (decoded, restore))
@@ -2618,6 +2619,40 @@ std::optional<juce::String> InstrumentRackHost::captureTargetBlob(const juce::St
     captureBlob(*wrapper,blob,&error);
     if(error.isNotEmpty()) return std::nullopt;
     return blob;
+}
+
+InstrumentRackHost::ShowCapture InstrumentRackHost::prepareShowCapture()
+{
+    ShowCapture capture { model, {}, {} };
+    const auto stage = [&] (auto node, const juce::String& id, bool effect, juce::String& blob)
+    {
+        if (!node) return;
+        if (dynamic_cast<PluginWorkerBoundary*> (unwrapAvailable (node->getProcessor())))
+            capture.workers.push_back ({ node, id, effect });
+        else
+            captureBlob (*node->getProcessor(), blob, &capture.error);
+    };
+    for (auto& part : capture.performance.parts)
+        if (auto* live = findLive (part.partId))
+        {
+            if (live->workingSound) part.stateBlobBase64 = *live->workingSound;
+            else stage (live->instrumentNode, part.partId, false, part.stateBlobBase64);
+        }
+    for (const auto& [id, live] : liveEffects)
+        if (auto* slot = capture.performance.findEffect (id))
+            stage (live.node, id, true, slot->stateBlobBase64);
+    return capture;
+}
+
+void InstrumentRackHost::ShowCapture::readWorkers()
+{
+    for (const auto& worker : workers)
+    {
+        if (error.isNotEmpty()) break;
+        auto& blob = worker.effect ? performance.findEffect (worker.id)->stateBlobBase64
+                                   : performance.findPart (worker.id)->stateBlobBase64;
+        captureBlob (*worker.node->getProcessor(), blob, &error);
+    }
 }
 
 Performance InstrumentRackHost::captureState (juce::String* freshCaptureError, bool* incomplete)
