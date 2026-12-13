@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "b26afcc2",
+  "fingerprint": "bdc4ad39",
   "set": {
     "id": "machined",
     "name": "Machined",
@@ -57,8 +57,8 @@
       "control.tick.minor": "881B1D20",
       "accent": "FF2CB8DA",
       "accent.hot": "FF8FE9FF",
-      "text.primary": "FF1B1D20",
-      "text.label": "FF1B1D20",
+      "text.primary": "FF0F1012",
+      "text.label": "FF0F1012",
       "text.muted": "FF3E4247",
       "text.focus": "FF0F5C70",
       "text.inverse": "FFF4F6F8",
@@ -71,6 +71,7 @@
       "border.field": "66303338",
       "border.mixed": "FFC9A227",
       "panel.surface": "FF9A9FA6",
+      "control.readout": "{text.label}",
       "section.surface": "FFBDC1C5"
     },
     "lamp": {
@@ -1686,6 +1687,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1724,6 +1726,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1770,7 +1773,7 @@
           "TabContainer.tabColour": "{section.surface}",
           "TabContainer.activeTabColour": "{surface.checked}",
           "TabContainer.labelColour": "{text.primary}",
-          "TabContainer.activeLabelColour": "FF15171A",
+          "TabContainer.activeLabelColour": "{text.primary}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,
@@ -1812,6 +1815,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,
@@ -3560,7 +3564,7 @@
       "Shape": {
         "component": {
           "Shape.fillColour": "{section.surface}",
-          "Shape.strokeColour": "FF414448",
+          "Shape.strokeColour": "FF393B3E",
           "Shape.strokeWidth": 1.5,
           "Shape.cornerRadius": 3,
           "Shape.strokeStyle": "solid"

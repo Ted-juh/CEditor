@@ -5,7 +5,7 @@
   import { activePanel, selectedComponentIds } from '../stores/panels.js';
   import FieldList from '../properties/FieldList.svelte';
   import {
-    METER_ARC_FIELDS, METER_FIELDS, METER_FILL_FIELDS, METER_PEAK_FIELDS, METER_READOUT_FIELDS, METER_VALUE_FIELDS,
+    METER_ARC_FIELDS, METER_FIELDS, METER_FILL_FIELDS, METER_MOTION_FIELDS, METER_PEAK_FIELDS, METER_READOUT_FIELDS, METER_VALUE_FIELDS,
   } from '../models/inspectorFieldSets.js';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
@@ -19,9 +19,11 @@
   import Mountain from 'lucide-svelte/icons/mountain';
   import Ruler from 'lucide-svelte/icons/ruler';
   import Radius from 'lucide-svelte/icons/radius';
+  import Activity from 'lucide-svelte/icons/activity';
   import MeterPartsEditor from './MeterPartsEditor.svelte';
   import AttachedLabelsEditor from './AttachedLabelsEditor.svelte';
   import { meterDeviceDrawn, meterNeedsPeak } from '../models/meterDeviceParts.js';
+  import { meterValueAxis } from '../utils/meterBoxLayout.js';
   import { anatomyForm } from '../models/controlAnatomy.js';
 
   let { control = null } = $props();
@@ -43,12 +45,21 @@
   let zones = $derived(Array.isArray(m?.zones) ? m.zones : []);
 
   // Drawn with its own parts (models/meterDeviceParts.js, sections/MeterPartsEditor.svelte), a
-  // meter has no use for the plain meter's orientation, fill, arc, ticks or peak marker colour: those
-  // are hidden, as the Knob tab hides the slider's. Its zones, peak hold and readout still apply.
+  // meter has no use for the plain meter's fill, arc, ticks or peak marker colour: those are hidden,
+  // as the Knob tab hides the slider's. Its zones, peak hold and readout still apply. A bar drawn
+  // with its parts keeps Orientation, horizontal or vertical: it is laid out in its box along it and
+  // a design drawn the other way is turned (utils/meterBoxLayout.js). A picture (a needle, a
+  // counter) has no way to run, and shows none.
   let partsMode = $derived(!anatomyForm(core?.controlType, core?.controlForm) && meterDeviceDrawn(control));
+  let partsBar = $derived(partsMode && !!meterValueAxis(control?._children?.Parts?._children ?? {}));
   let needsPeak = $derived(meterNeedsPeak(control));
   const without = (fields, keys) => fields.filter((field) => !keys.includes(field.key ?? field.slot));
-  let meterFields = $derived(partsMode ? without(METER_FIELDS, ['orientation']) : METER_FIELDS);
+  const BAR_ORIENTATIONS = [['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
+  let meterFields = $derived(!partsMode ? METER_FIELDS
+    : partsBar ? METER_FIELDS.map((field) => (field.key === 'orientation'
+      ? { ...field, options: BAR_ORIENTATIONS, hint: 'Which way the bar runs: its drawing is laid along the box that way, turned if it was drawn the other way.' }
+      : field))
+      : without(METER_FIELDS, ['orientation']));
   // Steps or Blend is the zones' own setting now, in the Zones section.
   let fillFields = $derived(without(METER_FILL_FIELDS, ['gradient']));
   let peakFields = $derived(partsMode ? without(METER_PEAK_FIELDS, ['peakColour']) : METER_PEAK_FIELDS);
@@ -105,7 +116,7 @@
   {/if}
 
   <PropertySection title="Meter" icon={Gauge}>
-    <FieldList fields={meterFields} values={m} {set} />
+    <FieldList fields={meterFields} values={partsBar && String(m?.orientation) === 'arc' ? { ...m, orientation: 'horizontal' } : m} {set} />
   </PropertySection>
 
   <PropertySection title="Value" icon={Hash}>
@@ -155,6 +166,11 @@
                   onchange={() => toggle('peakHold')} />
     {/snippet}
     <FieldList fields={peakFields} values={peakValues} {set} slots={{ peakColour }} />
+  </PropertySection>
+
+  <!-- How the drawing gets to a new level, and a level made up in Preview (utils/meterMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={METER_MOTION_FIELDS} values={m} {set} />
   </PropertySection>
 
   <MeterPartsEditor {control} />

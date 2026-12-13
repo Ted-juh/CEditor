@@ -17,6 +17,10 @@
   import Repeat from 'lucide-svelte/icons/repeat';
   import Play from 'lucide-svelte/icons/play';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+
+  import FieldList from '../properties/FieldList.svelte';
+  import { ENVELOPE_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -152,6 +156,10 @@
         </PropertyCell>
       {/if}
     {/if}
+  </PropertySection>
+
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={ENVELOPE_MOTION_FIELDS} values={e} {set} />
   </PropertySection>
 
   <PropertySection title="Style" icon={Palette}>

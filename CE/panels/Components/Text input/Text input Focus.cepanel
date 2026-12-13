@@ -1,0 +1,337 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "1f6918d5-c0b5-4e1a-9f3d-1f6918d51f69",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Text input Focus",
+  "scriptId": "component_textinput-focus",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 266,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF141A22",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "blueprint"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1776981333000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Text input · Focus","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1776981333001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the field while it has the keys. Each is typed into by a Demo in Preview; click one to type yourself.","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusRing","id":"ctrl_1776981333002","description":"Focus ring: a ring round the field while it has the keys.","controlType":"TextInput"},
+        "Transform": {"x":174,"y":120,"width":184},
+        "Text": {"content":"Patch name"},
+        "TextInput": {"focusRing":true,"demo":"type","demoWords":"Bright Pad, Bass 02, Glass Lead"},
+        "Animations": {"presetSettings":{"ce:textinput:focus-ring":{"revision":1,"fields":{"TextInput.focusRing":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusRingCaption","id":"ctrl_1776981333003","controlType":"Label"},
+        "Transform": {"x":158,"y":164,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Focus ring","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusRingHow","id":"ctrl_1776981333004","controlType":"Label"},
+        "Transform": {"x":158,"y":186,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"TYPING","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusRingWhat","id":"ctrl_1776981333005","controlType":"Label"},
+        "Transform": {"x":160,"y":204,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a ring round the field while it has the keys","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusLine","id":"ctrl_1776981333006","description":"Focus line: a line drawn on under the field.","controlType":"TextInput"},
+        "Transform": {"x":410,"y":120,"width":184},
+        "Text": {"content":"Patch name"},
+        "TextInput": {"focusLine":true,"demo":"type","demoWords":"Night Keys, Wire Lead"},
+        "Animations": {"presetSettings":{"ce:textinput:focus-line":{"revision":1,"fields":{"TextInput.focusLine":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusLineCaption","id":"ctrl_1776981333007","controlType":"Label"},
+        "Transform": {"x":394,"y":164,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Focus line","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusLineHow","id":"ctrl_1776981333008","controlType":"Label"},
+        "Transform": {"x":394,"y":186,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"TYPING","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FocusLineWhat","id":"ctrl_1776981333009","controlType":"Label"},
+        "Transform": {"x":396,"y":204,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a line drawn on under the field","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FloatName","id":"ctrl_1776981333010","description":"Float name: its name floated above, where it would hide.","controlType":"TextInput"},
+        "Transform": {"x":646,"y":120,"width":184},
+        "Text": {"content":"Patch name"},
+        "TextInput": {"floatLabel":true,"demo":"type","demoWords":"Init, Sub Drone, Pluck Echo"},
+        "Animations": {"presetSettings":{"ce:textinput:float-name":{"revision":1,"fields":{"TextInput.floatLabel":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FloatNameCaption","id":"ctrl_1776981333011","controlType":"Label"},
+        "Transform": {"x":630,"y":164,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Float name","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FloatNameHow","id":"ctrl_1776981333012","controlType":"Label"},
+        "Transform": {"x":630,"y":186,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WORDS IN IT","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FloatNameWhat","id":"ctrl_1776981333013","controlType":"Label"},
+        "Transform": {"x":632,"y":204,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"its name floated above, where it would hide","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:focus-ring",
+      "name": "Focus ring",
+      "category": "Text input",
+      "tags": [
+        "Focus",
+        "typing"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.focusRing": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:focus-line",
+      "name": "Focus line",
+      "category": "Text input",
+      "tags": [
+        "Focus",
+        "typing"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.focusLine": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:textinput:float-name",
+      "name": "Float name",
+      "category": "Text input",
+      "tags": [
+        "Focus",
+        "words in it"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "TextInput.floatLabel": true
+      }
+    }
+  ]
+}

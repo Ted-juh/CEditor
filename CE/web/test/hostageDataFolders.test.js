@@ -46,7 +46,8 @@ test('in the preview, the offer is answered once, as the host answers it', () =>
 test('the workspace asks, and the Product utility says where the data is', () => {
   const view = source('sections/InstrumentHostView.svelte');
   const prompt = view.match(/data-testid="host-legacy-prompt"[\s\S]*?\{\/if\}\s*<\/div>/)?.[0] ?? '';
-  assert.match(view, /\{#if legacyData\.legacy === 'offered' \|\| legacyData\.legacy === 'pending'\}/);
+  assert.match(view, /const legacyAsking = \$derived\(legacyData\.legacy === 'offered' \|\| legacyData\.legacy === 'pending'\);/);
+  assert.match(view, /\{:else if legacyAsking\}\s*<div class="patch-prompt long" data-testid="host-legacy-prompt">/);
   assert.match(prompt, /data-testid="host-legacy-adopt" onclick=\{\(\) => adoptLegacyData\(\)\}/);
   assert.match(prompt, /data-testid="host-legacy-decline" onclick=\{\(\) => declineLegacyData\(\)\}/);
   assert.match(prompt, /replace what this product has, the next time it starts/,

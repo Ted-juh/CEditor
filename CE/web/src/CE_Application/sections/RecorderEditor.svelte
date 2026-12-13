@@ -23,6 +23,9 @@
   import Bookmark from 'lucide-svelte/icons/bookmark';
   import Monitor from 'lucide-svelte/icons/monitor';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { RECORDER_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -262,6 +265,11 @@
     <PropertyCell label="Min rows" span={1} compact hint="The roll fits itself to the take, but never shows fewer rows than this.">
       <NumberCell label="Rows" min={4} max={48} step={1} value={num(p.minSpan, 12)} defaultValue={12} onchange={(v) => set('minSpan', clampInt(v, 4, 48, 12))} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a note sent (utils/recorderMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={RECORDER_MOTION_FIELDS} values={p} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

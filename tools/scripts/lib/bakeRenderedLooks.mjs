@@ -57,6 +57,7 @@ async function launch(chromium) {
  */
 export async function bakeRenderedLookImages(panel, { size = 320 } = {}) {
   const { renderedBakeKey, renderedLookJobs } = await import(webSrc('utils/renderedLookCore.js'));
+  const { meterLaidOut } = await import(webSrc('utils/meterBoxLayout.js'));
   const { resolveControlForSet } = await import(webSrc('models/controlSetFamilies.js'));
   const { getControlSet, isTokenReference, resolveColourLiteral } = await import(webSrc('models/controlSets.js'));
   const { controlsInTree } = await import(webSrc('scripting/scriptPanelExport.js'));
@@ -66,7 +67,7 @@ export async function bakeRenderedLookImages(panel, { size = 320 } = {}) {
   for (const control of controlsInTree(panel?.controls ?? [])) {
     // A component's state may colour a rendered layer by a role; it draws in the set's colour.
     const resolveColour = (value) => (isTokenReference(value) ? resolveColourLiteral(value, set, value) : value);
-    for (const job of renderedLookJobs(resolveControlForSet(control, set, sources), { lamp: set?.lamp ?? null, resolveColour })) {
+    for (const job of renderedLookJobs(resolveControlForSet(control, set, sources), { lamp: set?.lamp ?? null, resolveColour, layMeter: meterLaidOut })) {
       jobs.set(renderedBakeKey(job.spec, job.angle), job);
     }
   }

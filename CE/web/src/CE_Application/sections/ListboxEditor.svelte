@@ -26,6 +26,9 @@
   import MousePointer from 'lucide-svelte/icons/mouse-pointer';
   import Database from 'lucide-svelte/icons/database';
   import { syncPresetChoiceRows, initPresetChoiceSync } from '../stores/presetChoiceSync.js';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { LISTBOX_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
   let core = $derived(getSection(control, 'Core'));
@@ -186,6 +189,11 @@
         onchange={(v) => set('confirmMode', v)}
       />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a message sent (utils/listboxMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={LISTBOX_MOTION_FIELDS} values={lb} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Data" icon={Database}>

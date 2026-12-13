@@ -10,6 +10,11 @@
   import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
   import SquareDashedBottomCode from 'lucide-svelte/icons/square-dashed-bottom-code';
   import Monitor from 'lucide-svelte/icons/monitor';
+  import Activity from 'lucide-svelte/icons/activity';
+  import { JOYSTICK_TRAIL_STYLES, JOYSTICK_TRAIL_LABELS } from '../utils/joystickMotion.js';
+
+  import FieldList from '../properties/FieldList.svelte';
+  import { JOYSTICK_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -112,9 +117,16 @@
       <PropertyToggle value={j.showTrail === true} onchange={() => toggle('showTrail')} />
     </PropertyCell>
     {#if j.showTrail === true}
-      <PropertyCell label="Trail length" span={1} compact hint="Number of trail points.">
-        <NumberCell label="Len" value={j.trailLength ?? 24} min={2} max={200} step={1} defaultValue={24} onchange={(v) => set('trailLength', Math.max(2, Math.round(num(v, 24))))} />
+      <PropertyCell label="Trail style" span={2} hint="A line of the last points, as it always was; or in Preview and the player, a trail by time: a comet, a tapering ribbon, dots, echoes of the puck, or ink that stays a while.">
+        <select class="val" value={j.trailStyle ?? 'line'} onchange={(e) => set('trailStyle', e.target.value)}>
+          {#each JOYSTICK_TRAIL_STYLES as style (style)}<option value={style}>{JOYSTICK_TRAIL_LABELS[style]}</option>{/each}
+        </select>
       </PropertyCell>
+      {#if (j.trailStyle ?? 'line') === 'line'}
+        <PropertyCell label="Trail length" span={1} compact hint="Number of trail points.">
+          <NumberCell label="Len" value={j.trailLength ?? 24} min={2} max={200} step={1} defaultValue={24} onchange={(v) => set('trailLength', Math.max(2, Math.round(num(v, 24))))} />
+        </PropertyCell>
+      {/if}
     {/if}
     <PropertyCell label="Colours" span={4} hint="Puck, pad background, corner marks, motion trail. Click a swatch to edit it in the Colors tab.">
       <SwatchCluster swatches={[
@@ -124,6 +136,21 @@
         { key: 'trailColour', label: 'Trail', value: j.trailColour ?? '665B9BD5', target: { type: 'control', controlId: core?.id, path: 'Joystick.trailColour' } },
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/joystickMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    {#snippet xName()}
+      <PropertyCell label="X name" span={2} hint="Empty: what X is bound to on the Device tab, else X. Used by the readouts too.">
+        <input class="val" type="text" value={j.xName ?? ''} placeholder="from its binding" onchange={(e) => set('xName', e.target.value)} />
+      </PropertyCell>
+    {/snippet}
+    {#snippet yName()}
+      <PropertyCell label="Y name" span={2} hint="Empty: what Y is bound to on the Device tab, else Y.">
+        <input class="val" type="text" value={j.yName ?? ''} placeholder="from its binding" onchange={(e) => set('yName', e.target.value)} />
+      </PropertyCell>
+    {/snippet}
+    <FieldList fields={JOYSTICK_MOTION_FIELDS} values={j} {set} slots={{ xName, yName }} />
   </PropertySection>
 {/if}
 

@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "ee30edfd",
+  "fingerprint": "aeee62fb",
   "set": {
     "id": "satellite",
     "name": "Satellite",
@@ -71,6 +71,7 @@
       "display.screen": "FF2B2358",
       "display.backlight": "FF443D6C",
       "panel.surface": "FF162B35",
+      "control.readout": "{control.cap}",
       "section.surface": "FF112229"
     },
     "lamp": {
@@ -557,6 +558,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -582,6 +584,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -644,6 +647,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

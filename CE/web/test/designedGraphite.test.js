@@ -15,6 +15,7 @@ import {
 } from '../src/CE_Application/models/controlSets.js';
 import { familyPatchFor, resolveControlForSet } from '../src/CE_Application/models/controlSetFamilies.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
+import { meterDeviceDrawn } from '../src/CE_Application/models/meterDeviceParts.js';
 import { createControlSetStarter } from '../src/CE_Application/models/controlSetStarter.js';
 import { labelTreatmentFor } from '../src/CE_Application/models/labelDesigns.js';
 import { sectionTreatmentFor } from '../src/CE_Application/models/sectionDesigns.js';
@@ -106,17 +107,21 @@ test('the designed Graphite is Graphite: its colours, lettering, lamp, buttons a
   }
 });
 
-test('it draws the knob and the meter Graphite\'s starter already drew with', () => {
+test('it draws the knob Graphite\'s starter already drew with, and its meters plain', () => {
   const starter = createControlSetStarter('graphite');
   const starterControl = (type) => starter.controls.find((c) => c._children.Core.controlType === type);
-  // The meter is Graphite's flat bar, drawn as the meter's parts in both (models/meterFormParts.js).
-  const designedMeter = resolveControlForSet(createControl('Meter'), designed);
-  for (const meter of [starterControl('Meter'), designedMeter]) {
-    const parts = meter._children.Parts._children;
-    assert.equal(meter._children.Core.controlForm || '', '', 'no form');
-    assert.equal(parts.track.visible, true, 'a groove');
-    assert.equal(parts.indicator.motion, 'fill', 'the value as a bar filling it');
-    assert.equal(parts.scale.visible, false, 'no scale');
+  // The starter's meter is Graphite's flat bar, drawn as the meter's parts (models/meterFormParts.js).
+  const starterMeter = starterControl('Meter');
+  const parts = starterMeter._children.Parts._children;
+  assert.equal(starterMeter._children.Core.controlForm || '', '', 'no form');
+  assert.equal(parts.track.visible, true, 'a groove');
+  assert.equal(parts.indicator.motion, 'fill', 'the value as a bar filling it');
+  assert.equal(parts.scale.visible, false, 'no scale');
+  // A new panel's meter and progress bar are drawn plain, as Graphite Classic's are: the parts bar
+  // drew a 49 by 10 sliver in a new meter's box before it learned to fill one, and the plain meter has
+  // the orientations and colour frames the bar lacked (models/controlSetCoverage.js, OWN_MECHANISMS).
+  for (const type of ['Meter', 'ProgressBar']) {
+    assert.equal(meterDeviceDrawn(resolveControlForSet(createControl(type), designed)), false, `${type}: drawn plain`);
   }
   // The knob is Graphite's flat disc, drawn as the knob's parts in both (models/knobFormParts.js).
   const knobPart = (control, name) => control._children.Parts._children[name];

@@ -1,0 +1,948 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "29c3e797-c0b5-4e1a-9f3d-29c3e79729c3",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Turing machine Attention",
+  "scriptId": "component_turing-attention",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 586,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF202039",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Pulse.rate",
+      "label": "Pulse Rate",
+      "controlName": "Pulse",
+      "path": "Pulse.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 2,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Pulse.randomness",
+      "label": "Pulse Randomness",
+      "controlName": "Pulse",
+      "path": "Pulse.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Pulse.gateThreshold",
+      "label": "Pulse Gate threshold",
+      "controlName": "Pulse",
+      "path": "Pulse.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Pulse.length",
+      "label": "Pulse Length",
+      "controlName": "Pulse",
+      "path": "Pulse.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Breathe.rate",
+      "label": "Breathe Rate",
+      "controlName": "Breathe",
+      "path": "Breathe.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 2,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Breathe.randomness",
+      "label": "Breathe Randomness",
+      "controlName": "Breathe",
+      "path": "Breathe.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Breathe.gateThreshold",
+      "label": "Breathe Gate threshold",
+      "controlName": "Breathe",
+      "path": "Breathe.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Breathe.length",
+      "label": "Breathe Length",
+      "controlName": "Breathe",
+      "path": "Breathe.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LookHere.rate",
+      "label": "LookHere Rate",
+      "controlName": "LookHere",
+      "path": "LookHere.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 2,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LookHere.randomness",
+      "label": "LookHere Randomness",
+      "controlName": "LookHere",
+      "path": "LookHere.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LookHere.gateThreshold",
+      "label": "LookHere Gate threshold",
+      "controlName": "LookHere",
+      "path": "LookHere.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LookHere.length",
+      "label": "LookHere Length",
+      "controlName": "LookHere",
+      "path": "LookHere.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PopIn.rate",
+      "label": "PopIn Rate",
+      "controlName": "PopIn",
+      "path": "PopIn.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 2,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PopIn.randomness",
+      "label": "PopIn Randomness",
+      "controlName": "PopIn",
+      "path": "PopIn.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PopIn.gateThreshold",
+      "label": "PopIn Gate threshold",
+      "controlName": "PopIn",
+      "path": "PopIn.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PopIn.length",
+      "label": "PopIn Length",
+      "controlName": "PopIn",
+      "path": "PopIn.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BeatPulse.rate",
+      "label": "BeatPulse Rate",
+      "controlName": "BeatPulse",
+      "path": "BeatPulse.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 2,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BeatPulse.randomness",
+      "label": "BeatPulse Randomness",
+      "controlName": "BeatPulse",
+      "path": "BeatPulse.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BeatPulse.gateThreshold",
+      "label": "BeatPulse Gate threshold",
+      "controlName": "BeatPulse",
+      "path": "BeatPulse.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BeatPulse.length",
+      "label": "BeatPulse Length",
+      "controlName": "BeatPulse",
+      "path": "BeatPulse.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [
+    {
+      "id": "component_turing-attention_1",
+      "name": "Look here",
+      "language": "javascript",
+      "source": "// Plays the Look here machine's own animation every four seconds, as a panel would to draw the eye\n// to it: ce.anim.play(control, animation).\nfunction lookHere() {\n  ce.anim.play('LookHere', 'lookHere');\n  after(4000, lookHere);\n}\nafter(1500, lookHere);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "arcade"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1770704663000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Turing machine · Attention","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1770704663001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the whole machine. Look here plays from a script; Beat pulse waits for the transport: press Play.","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Pulse","id":"ctrl_1770704663002","description":"Pulse: swells and settles, again and again.","controlType":"Turing"},
+        "Transform": {"x":43,"y":120,"width":236,"height":112},
+        "Turing": {"randomness":0.2},
+        "Animations": {"_children":{"pulse":{"_type":"Animation","name":"pulse","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.5,"scale":1.04},{"at":1,"scale":1}],"duration":1600,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:turing:pulse","revision":1,"from":"pulse"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PulseCaption","id":"ctrl_1770704663003","controlType":"Label"},
+        "Transform": {"x":40,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pulse","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PulseHow","id":"ctrl_1770704663004","controlType":"Label"},
+        "Transform": {"x":40,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PulseWhat","id":"ctrl_1770704663005","controlType":"Label"},
+        "Transform": {"x":42,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"swells and settles, again and again","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Breathe","id":"ctrl_1770704663006","description":"Breathe: fades a little and back, slowly.","controlType":"Turing"},
+        "Transform": {"x":305,"y":120,"width":236,"height":112},
+        "Turing": {"randomness":0.2},
+        "Animations": {"_children":{"breathe":{"_type":"Animation","name":"breathe","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"opacity":1},{"at":0.5,"opacity":0.6},{"at":1,"opacity":1}],"duration":2400,"delay":0,"easing":"inOutSine","iterations":"infinite","direction":"normal","preset":{"id":"ce:turing:breathe","revision":1,"from":"breathe"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BreatheCaption","id":"ctrl_1770704663007","controlType":"Label"},
+        "Transform": {"x":302,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Breathe","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BreatheHow","id":"ctrl_1770704663008","controlType":"Label"},
+        "Transform": {"x":302,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BreatheWhat","id":"ctrl_1770704663009","controlType":"Label"},
+        "Transform": {"x":304,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"fades a little and back, slowly","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHere","id":"ctrl_1770704663010","description":"Look here: jumps, as a panel says \"listen to this one\".","controlType":"Turing"},
+        "Transform": {"x":567,"y":120,"width":236,"height":112},
+        "Turing": {"randomness":0.2},
+        "Animations": {"_children":{"lookHere":{"_type":"Animation","name":"lookHere","enabled":true,"kind":"keyframes","trigger":{"type":"script","from":["*"],"to":[]},"targets":[{"path":"Transform"}],"frames":[{"at":0,"y":0},{"at":0.3,"y":-10},{"at":0.55,"y":0},{"at":0.75,"y":-3},{"at":1,"y":0}],"duration":700,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:turing:look-here","revision":1,"from":"lookHere"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHereCaption","id":"ctrl_1770704663011","controlType":"Label"},
+        "Transform": {"x":564,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Look here","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHereHow","id":"ctrl_1770704663012","controlType":"Label"},
+        "Transform": {"x":564,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A SCRIPT PLAYS IT","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LookHereWhat","id":"ctrl_1770704663013","controlType":"Label"},
+        "Transform": {"x":566,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"jumps, as a panel says \"listen to this one\"","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopIn","id":"ctrl_1770704663014","description":"Pop in: grows in from nothing as the panel opens.","controlType":"Turing"},
+        "Transform": {"x":829,"y":120,"width":236,"height":112},
+        "Turing": {"randomness":0.2},
+        "Animations": {"_children":{"popIn":{"_type":"Animation","name":"popIn","enabled":true,"kind":"keyframes","trigger":{"type":"always"},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":0.2,"opacity":0},{"at":0.6,"scale":1.05,"opacity":1},{"at":1,"scale":1,"opacity":1}],"duration":560,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:turing:pop-in","revision":1,"from":"popIn"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopInCaption","id":"ctrl_1770704663015","controlType":"Label"},
+        "Transform": {"x":826,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pop in","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopInHow","id":"ctrl_1770704663016","controlType":"Label"},
+        "Transform": {"x":826,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PopInWhat","id":"ctrl_1770704663017","controlType":"Label"},
+        "Transform": {"x":828,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"grows in from nothing as the panel opens","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulse","id":"ctrl_1770704663018","description":"Beat pulse: pulses on each beat while the transport plays.","controlType":"Turing"},
+        "Transform": {"x":43,"y":360,"width":236,"height":112},
+        "Turing": {"randomness":0.2},
+        "Animations": {"_children":{"beatPulse":{"_type":"Animation","name":"beatPulse","enabled":true,"kind":"keyframes","trigger":{"type":"beat","every":1},"targets":[{"path":"Transform"}],"frames":[{"at":0,"scale":1},{"at":0.2,"scale":1.04},{"at":1,"scale":1}],"duration":280,"delay":0,"easing":"outQuad","iterations":1,"direction":"normal","preset":{"id":"ce:turing:beat-pulse","revision":1,"from":"beatPulse"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulseCaption","id":"ctrl_1770704663019","controlType":"Label"},
+        "Transform": {"x":40,"y":484,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Beat pulse","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulseHow","id":"ctrl_1770704663020","controlType":"Label"},
+        "Transform": {"x":40,"y":506,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"TRANSPORT BEAT","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatPulseWhat","id":"ctrl_1770704663021","controlType":"Label"},
+        "Transform": {"x":42,"y":524,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"pulses on each beat while the transport plays","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:pulse",
+      "name": "Pulse",
+      "category": "Turing machine",
+      "tags": [
+        "Attention",
+        "always"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "pulse": {
+          "_type": "Animation",
+          "name": "pulse",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.5,
+              "scale": 1.04
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 1600,
+          "delay": 0,
+          "easing": "inOutSine",
+          "iterations": "infinite",
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:breathe",
+      "name": "Breathe",
+      "category": "Turing machine",
+      "tags": [
+        "Attention",
+        "always"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "breathe": {
+          "_type": "Animation",
+          "name": "breathe",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "opacity": 1
+            },
+            {
+              "at": 0.5,
+              "opacity": 0.6
+            },
+            {
+              "at": 1,
+              "opacity": 1
+            }
+          ],
+          "duration": 2400,
+          "delay": 0,
+          "easing": "inOutSine",
+          "iterations": "infinite",
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:look-here",
+      "name": "Look here",
+      "category": "Turing machine",
+      "tags": [
+        "Attention",
+        "a script plays it"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "lookHere": {
+          "_type": "Animation",
+          "name": "lookHere",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "script",
+            "from": [
+              "*"
+            ],
+            "to": []
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "y": 0
+            },
+            {
+              "at": 0.3,
+              "y": -10
+            },
+            {
+              "at": 0.55,
+              "y": 0
+            },
+            {
+              "at": 0.75,
+              "y": -3
+            },
+            {
+              "at": 1,
+              "y": 0
+            }
+          ],
+          "duration": 700,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:pop-in",
+      "name": "Pop in",
+      "category": "Turing machine",
+      "tags": [
+        "Attention",
+        "panel opens"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "popIn": {
+          "_type": "Animation",
+          "name": "popIn",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "always"
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 0.2,
+              "opacity": 0
+            },
+            {
+              "at": 0.6,
+              "scale": 1.05,
+              "opacity": 1
+            },
+            {
+              "at": 1,
+              "scale": 1,
+              "opacity": 1
+            }
+          ],
+          "duration": 560,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:beat-pulse",
+      "name": "Beat pulse",
+      "category": "Turing machine",
+      "tags": [
+        "Attention",
+        "transport beat"
+      ],
+      "size": "effect",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {
+        "beatPulse": {
+          "_type": "Animation",
+          "name": "beatPulse",
+          "enabled": true,
+          "kind": "keyframes",
+          "trigger": {
+            "type": "beat",
+            "every": 1
+          },
+          "targets": [
+            {
+              "path": "Transform"
+            }
+          ],
+          "frames": [
+            {
+              "at": 0,
+              "scale": 1
+            },
+            {
+              "at": 0.2,
+              "scale": 1.04
+            },
+            {
+              "at": 1,
+              "scale": 1
+            }
+          ],
+          "duration": 280,
+          "delay": 0,
+          "easing": "outQuad",
+          "iterations": 1,
+          "direction": "normal"
+        }
+      },
+      "states": {},
+      "fields": {}
+    }
+  ]
+}

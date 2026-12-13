@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "c27a351e",
+  "fingerprint": "2520f9ea",
   "set": {
     "id": "floating-halo",
     "name": "Floating Halo",
@@ -71,6 +71,7 @@
       "display.screen": "FF03040A",
       "display.backlight": "FF212227",
       "panel.surface": "FF151D25",
+      "control.readout": "{text.label}",
       "section.surface": "FF10171D"
     },
     "lamp": {
@@ -2061,6 +2062,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -2086,6 +2088,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Space Grotesk",
           "Background.Fill.gradientEnabled": false,
@@ -2148,6 +2151,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

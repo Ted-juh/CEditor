@@ -42,7 +42,9 @@
   // moves along a bar of menu buttons, and says whether it did.
   // `theme` is what the panel's control set makes of a menu (utils/menuTheme.js), or null for the
   // menu's own look. A menu's own accent wins over the set's: that one is the author's.
-  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0, onstep = null, theme = null } = $props();
+  // `onkeyboardback(element)` is told when the keys closed the menu and the focus is back on
+  // `element`: whatever opened the menu, the keyboard is what was last used on it.
+  let { surface = null, scale = 1, panelWidth = 0, panelHeight = 0, onstep = null, onkeyboardback = null, theme = null } = $props();
 
   const EDGE = 4;      // how close to the panel's edge a level may come
   const OVERLAP = 3;   // how far a submenu sits over its parent, so the two read as one thing
@@ -60,6 +62,9 @@
   // going up over a row picks it, so one press, a drag and a release choose a row.
   let pressHeld = false;
   let returnFocus = null;
+  // The last thing done in the open menu was a key, not a press: what gets the focus back then
+  // has it from the keyboard.
+  let keyed = false;
 
   /** The rows of each shown level, top level first. */
   let levels = $derived.by(() => {
@@ -88,6 +93,7 @@
     pointerQuiet = false;
     pressHeld = id != null && $scriptMenu.press === true;
     if (id != null && was == null) returnFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    if (id != null) keyed = $scriptMenu.keyboard === true;
     if (id != null && $scriptMenu.keyboard) {
       // From the keyboard the first row is lit, as it is in any menu a key opened; and a menu
       // button's menu gives the keyboard back to its button, which along a bar is not where it began.
@@ -101,7 +107,11 @@
       // Back to what had the focus, so a menu opened from the keyboard leaves the keyboard where it was.
       const back = returnFocus;
       returnFocus = null;
-      if (back?.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+      if (back?.isConnected && typeof back.focus === 'function') {
+        back.focus({ preventScroll: true });
+        if (keyed) onkeyboardback?.(back);
+      }
+      keyed = false;
     }
   });
 
@@ -275,6 +285,7 @@
       if (found >= 0) { setActive(level, found); reveal(level, found); }
     } else used = false;
     if (used) {
+      keyed = true;
       // The menu has the keyboard while it is open: the panel's shortcuts and the control under it
       // must not act on a key that moved a highlight.
       event.preventDefault();
@@ -284,6 +295,7 @@
 
   function onPointerDown(event) {
     if (!$scriptMenu) return;
+    keyed = false;
     if (event.target?.closest?.('.script-menu')) return;
     answerMenu(undefined, $scriptMenu.id);
   }

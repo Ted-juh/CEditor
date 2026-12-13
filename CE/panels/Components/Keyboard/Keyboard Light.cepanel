@@ -1,0 +1,450 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a8e82b01-c0b5-4e1a-9f3d-a8e82b01a8e8",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Keyboard Light",
+  "scriptId": "component_keyboard-light",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 820,
+  "height": 688,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF202039",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "arcade"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1743787649000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Keyboard · Light","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1743787649001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":760,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"how a sounding key lights and fades. Each plays in Preview; play it yourself too.","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlow","id":"ctrl_1743787649002","description":"Held glow: a key that sounds glows in the held colour, past its edges.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":96,"width":340,"height":96},
+        "Keyboard": {"keyGlow":0.8,"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:held-glow":{"revision":1,"fields":{"Keyboard.keyGlow":0.8}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlowCaption","id":"ctrl_1743787649003","controlType":"Label"},
+        "Transform": {"x":40,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Held glow","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlowHow","id":"ctrl_1743787649004","controlType":"Label"},
+        "Transform": {"x":40,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY HELD","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlowWhat","id":"ctrl_1743787649005","controlType":"Label"},
+        "Transform": {"x":44,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key that sounds glows in the held colour, past its edges","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityColour","id":"ctrl_1743787649006","description":"Velocity colour: a key lights paler the softer it was played.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":96,"width":340,"height":96},
+        "Keyboard": {"colourBy":"velocity","demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:velocity-colour":{"revision":1,"fields":{"Keyboard.colourBy":"velocity"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityColourCaption","id":"ctrl_1743787649007","controlType":"Label"},
+        "Transform": {"x":420,"y":204,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Velocity colour","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityColourHow","id":"ctrl_1743787649008","controlType":"Label"},
+        "Transform": {"x":420,"y":226,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY PLAYED","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityColourWhat","id":"ctrl_1743787649009","controlType":"Label"},
+        "Transform": {"x":424,"y":244,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key lights paler the softer it was played","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Afterglow","id":"ctrl_1743787649010","description":"Afterglow: a key's light fades slowly once it is let go.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":290,"width":340,"height":96},
+        "Keyboard": {"afterglowMs":900,"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:afterglow":{"revision":1,"fields":{"Keyboard.afterglowMs":900}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowCaption","id":"ctrl_1743787649011","controlType":"Label"},
+        "Transform": {"x":40,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Afterglow","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowHow","id":"ctrl_1743787649012","controlType":"Label"},
+        "Transform": {"x":40,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY LET GO","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowWhat","id":"ctrl_1743787649013","controlType":"Label"},
+        "Transform": {"x":44,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a key's light fades slowly once it is let go","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightGuide","id":"ctrl_1743787649014","description":"Light guide: a lamp above each key lights while it sounds, as on a light-up keyboard.","controlType":"Keyboard"},
+        "Transform": {"x":430,"y":290,"width":340,"height":96},
+        "Keyboard": {"afterglowMs":250,"lightGuide":true,"demo":"phrase"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:light-guide":{"revision":1,"fields":{"Keyboard.lightGuide":true,"Keyboard.afterglowMs":250}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightGuideCaption","id":"ctrl_1743787649015","controlType":"Label"},
+        "Transform": {"x":420,"y":398,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Light guide","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightGuideHow","id":"ctrl_1743787649016","controlType":"Label"},
+        "Transform": {"x":420,"y":420,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY HELD","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LightGuideWhat","id":"ctrl_1743787649017","controlType":"Label"},
+        "Transform": {"x":424,"y":438,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a lamp above each key lights while it sounds, as on a light-up keyboard","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Rainbow","id":"ctrl_1743787649018","description":"Rainbow: each note lights in a colour of its own.","controlType":"Keyboard"},
+        "Transform": {"x":50,"y":484,"width":340,"height":96},
+        "Keyboard": {"colourBy":"pitch","demo":"chords"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Animations": {"presetSettings":{"ce:keyboard:rainbow":{"revision":1,"fields":{"Keyboard.colourBy":"pitch"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainbowCaption","id":"ctrl_1743787649019","controlType":"Label"},
+        "Transform": {"x":40,"y":592,"width":360,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Rainbow","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainbowHow","id":"ctrl_1743787649020","controlType":"Label"},
+        "Transform": {"x":40,"y":614,"width":360,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A KEY HELD","_children":{"Fill":{"colour":"FFFF8FA0"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"RainbowWhat","id":"ctrl_1743787649021","controlType":"Label"},
+        "Transform": {"x":44,"y":632,"width":352,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each note lights in a colour of its own","_children":{"Fill":{"colour":"FFC9C5D9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:held-glow",
+      "name": "Held glow",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.keyGlow": 0.8
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:velocity-colour",
+      "name": "Velocity colour",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key played"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.colourBy": "velocity"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:afterglow",
+      "name": "Afterglow",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.afterglowMs": 900
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:light-guide",
+      "name": "Light guide",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.lightGuide": true,
+        "Keyboard.afterglowMs": 250
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:keyboard:rainbow",
+      "name": "Rainbow",
+      "category": "Keyboard",
+      "tags": [
+        "Light",
+        "a key held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Keyboard.colourBy": "pitch"
+      }
+    }
+  ]
+}

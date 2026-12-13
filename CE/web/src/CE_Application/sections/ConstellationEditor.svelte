@@ -13,6 +13,9 @@
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import { MIN_BARS, MAX_BARS } from '../utils/transportLayout.js';
   import Waypoints from 'lucide-svelte/icons/waypoints';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { CONSTELLATION_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
   import Palette from 'lucide-svelte/icons/palette';
   import Target from 'lucide-svelte/icons/target';
   import Bookmark from 'lucide-svelte/icons/bookmark';
@@ -135,6 +138,11 @@
     <PropertyCell label="Arrange" span={2} hint="Lay the presets out by sonic similarity (a best-effort 2D projection of their patches). Similar sounds cluster together.">
       <button type="button" class="action-btn" onclick={arrange} disabled={presets.length < 2}>Auto-arrange</button>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/constellationMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={CONSTELLATION_MOTION_FIELDS} values={cn} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

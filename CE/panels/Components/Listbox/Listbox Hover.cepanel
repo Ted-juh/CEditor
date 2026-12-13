@@ -1,0 +1,502 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "41ddb603-c0b5-4e1a-9f3d-41ddb60341dd",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Listbox Hover",
+  "scriptId": "component_listbox-hover",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1004,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF10161F",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Glow.value",
+      "label": "Glow",
+      "controlName": "Glow",
+      "path": "Glow.value",
+      "min": 0,
+      "max": 9,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Warm Pad",
+        "Glass Bell",
+        "Acid Bass",
+        "Soft Strings",
+        "Brass Stab",
+        "Wire Lead",
+        "Choir Air",
+        "Sub Drone",
+        "Pluck Echo",
+        "Night Keys"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Slide.value",
+      "label": "Slide",
+      "controlName": "Slide",
+      "path": "Slide.value",
+      "min": 0,
+      "max": 9,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Analog Brass",
+        "Sync Lead",
+        "Fat Bass",
+        "Pulse Pad",
+        "Hollow Keys",
+        "Noise Sweep",
+        "Bell Tree",
+        "Saw Stack",
+        "Rubber Bass",
+        "Moon Pad"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Scale.value",
+      "label": "Scale",
+      "controlName": "Scale",
+      "path": "Scale.value",
+      "min": 0,
+      "max": 9,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Init Patch",
+        "Detuned Saw",
+        "PWM Strings",
+        "FM Piano",
+        "Vox Pad",
+        "Square Lead",
+        "Clav Funk",
+        "Organ 16'",
+        "Drift Pad",
+        "Zap Kick"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Icon.value",
+      "label": "Icon",
+      "controlName": "Icon",
+      "path": "Icon.value",
+      "min": 0,
+      "max": 9,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Warm Pad",
+        "Glass Bell",
+        "Acid Bass",
+        "Soft Strings",
+        "Brass Stab",
+        "Wire Lead",
+        "Choir Air",
+        "Sub Drone",
+        "Pluck Echo",
+        "Night Keys"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "neon"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1725049091000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Listbox · Hover","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1725049091001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":944,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the row under the pointer. Each is browsed by a Demo in Preview; point at one yourself and it waits for you.","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Glow","id":"ctrl_1725049091002","description":"Glow: the row under the pointer outlined in light.","controlType":"Listbox"},
+        "Transform": {"x":53,"y":112,"width":190,"height":150},
+        "Behavior": {"defaultValue":"p1"},
+        "Value": {"rows":[{"id":"p1","displayText":"Warm Pad","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Glass Bell","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Acid Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Soft Strings","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Brass Stab","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Wire Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Choir Air","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Sub Drone","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Pluck Echo","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Night Keys","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Listbox": {"hoverAnim":"glow","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:glow":{"revision":1,"fields":{"Listbox.hoverAnim":"glow"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowCaption","id":"ctrl_1725049091003","controlType":"Label"},
+        "Transform": {"x":40,"y":274,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Glow","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowHow","id":"ctrl_1725049091004","controlType":"Label"},
+        "Transform": {"x":40,"y":296,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"HOVER","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GlowWhat","id":"ctrl_1725049091005","controlType":"Label"},
+        "Transform": {"x":42,"y":314,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the row under the pointer outlined in light","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Slide","id":"ctrl_1725049091006","description":"Slide: the row under the pointer nudged along.","controlType":"Listbox"},
+        "Transform": {"x":289,"y":112,"width":190,"height":150},
+        "Behavior": {"defaultValue":"p1"},
+        "Value": {"rows":[{"id":"p1","displayText":"Analog Brass","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Sync Lead","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Fat Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Pulse Pad","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Hollow Keys","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Noise Sweep","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Bell Tree","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Saw Stack","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Rubber Bass","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Moon Pad","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Listbox": {"hoverAnim":"slide","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:slide":{"revision":1,"fields":{"Listbox.hoverAnim":"slide"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SlideCaption","id":"ctrl_1725049091007","controlType":"Label"},
+        "Transform": {"x":276,"y":274,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Slide","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SlideHow","id":"ctrl_1725049091008","controlType":"Label"},
+        "Transform": {"x":276,"y":296,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"HOVER","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SlideWhat","id":"ctrl_1725049091009","controlType":"Label"},
+        "Transform": {"x":278,"y":314,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the row under the pointer nudged along","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Scale","id":"ctrl_1725049091010","description":"Scale: the row under the pointer grown a little.","controlType":"Listbox"},
+        "Transform": {"x":525,"y":112,"width":190,"height":150},
+        "Behavior": {"defaultValue":"p1"},
+        "Value": {"rows":[{"id":"p1","displayText":"Init Patch","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Detuned Saw","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"PWM Strings","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"FM Piano","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Vox Pad","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Square Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Clav Funk","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Organ 16'","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Drift Pad","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Zap Kick","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Listbox": {"hoverAnim":"scale","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:scale":{"revision":1,"fields":{"Listbox.hoverAnim":"scale"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleCaption","id":"ctrl_1725049091011","controlType":"Label"},
+        "Transform": {"x":512,"y":274,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scale","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleHow","id":"ctrl_1725049091012","controlType":"Label"},
+        "Transform": {"x":512,"y":296,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"HOVER","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleWhat","id":"ctrl_1725049091013","controlType":"Label"},
+        "Transform": {"x":514,"y":314,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the row under the pointer grown a little","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Icon","id":"ctrl_1725049091014","description":"Icon: each row's icon shown under the pointer.","controlType":"Listbox"},
+        "Transform": {"x":761,"y":112,"width":190,"height":150},
+        "Behavior": {"defaultValue":"p1"},
+        "Value": {"rows":[{"id":"p1","displayText":"Warm Pad","internalValue":"p1","sendValue":0,"selectedByDefault":true,"icon":"♪","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p2","displayText":"Glass Bell","internalValue":"p2","sendValue":1,"icon":"◆","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p3","displayText":"Acid Bass","internalValue":"p3","sendValue":2,"icon":"●","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p4","displayText":"Soft Strings","internalValue":"p4","sendValue":3,"icon":"▲","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p5","displayText":"Brass Stab","internalValue":"p5","sendValue":4,"icon":"■","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p6","displayText":"Wire Lead","internalValue":"p6","sendValue":5,"icon":"✦","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p7","displayText":"Choir Air","internalValue":"p7","sendValue":6,"icon":"◐","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p8","displayText":"Sub Drone","internalValue":"p8","sendValue":7,"icon":"♫","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p9","displayText":"Pluck Echo","internalValue":"p9","sendValue":8,"icon":"✶","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""},{"id":"p10","displayText":"Night Keys","internalValue":"p10","sendValue":9,"icon":"◇","subtitle":"","badge":"","swatch":"","isHeader":false,"parentValue":""}]},
+        "Listbox": {"hoverAnim":"icon","demo":"browse"},
+        "Animations": {"presetSettings":{"ce:listbox:icon":{"revision":1,"fields":{"Listbox.hoverAnim":"icon"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"IconCaption","id":"ctrl_1725049091015","controlType":"Label"},
+        "Transform": {"x":748,"y":274,"width":216,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Icon","_children":{"Fill":{"colour":"FFEAF7F8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"IconHow","id":"ctrl_1725049091016","controlType":"Label"},
+        "Transform": {"x":748,"y":296,"width":216,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"HOVER","_children":{"Fill":{"colour":"FFB6FFFA"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"IconWhat","id":"ctrl_1725049091017","controlType":"Label"},
+        "Transform": {"x":750,"y":314,"width":212,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each row's icon shown under the pointer","_children":{"Fill":{"colour":"FFB9C6CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:glow",
+      "name": "Glow",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "glow"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:slide",
+      "name": "Slide",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "slide"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:scale",
+      "name": "Scale",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "scale"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:listbox:icon",
+      "name": "Icon",
+      "category": "Listbox",
+      "tags": [
+        "Hover",
+        "hover"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Listbox.hoverAnim": "icon"
+      }
+    }
+  ]
+}

@@ -1,0 +1,380 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "fc1751a0-c0b5-4e1a-9f3d-fc1751a0fc17",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Chord Pad and Arp Demo",
+  "scriptId": "component_chordarp-demo",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 460,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1E211C",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Walk.rate",
+      "label": "Walk Rate",
+      "controlName": "Walk",
+      "path": "Walk.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 6,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Walk.gate",
+      "label": "Walk Gate",
+      "controlName": "Walk",
+      "path": "Walk.gate",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.6,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "gate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Walk.swing",
+      "label": "Walk Swing",
+      "controlName": "Walk",
+      "path": "Walk.swing",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "swing",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Walk.octaves",
+      "label": "Walk Octaves",
+      "controlName": "Walk",
+      "path": "Walk.octaves",
+      "min": 1,
+      "max": 4,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Arp",
+      "field": "octaves",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "laboratory"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1789386656000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Chord Pad and Arp · Demo","_children":{"Fill":{"colour":"FFF2EFE6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1789386656001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each plays by itself in Preview, drawn and never sent, never in a plug-in. Take a chord to play it yourself.","_children":{"Fill":{"colour":"FFC8C9C0"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Progression","id":"ctrl_1789386656002","description":"Progression: four chords, a bar each; never in a plug-in.","controlType":"ChordPad"},
+        "Transform": {"x":174,"y":96,"width":236,"height":250},
+        "ChordPad": {"demo":"progression"},
+        "Animations": {"presetSettings":{"ce:chordarp:progression":{"revision":1,"fields":{"ChordPad.demo":"progression"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionCaption","id":"ctrl_1789386656003","controlType":"Label"},
+        "Transform": {"x":171,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Progression","_children":{"Fill":{"colour":"FFF2EFE6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionHow","id":"ctrl_1789386656004","controlType":"Label"},
+        "Transform": {"x":171,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFE9A08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionWhat","id":"ctrl_1789386656005","controlType":"Label"},
+        "Transform": {"x":173,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"four chords, a bar each; never in a plug-in","_children":{"Fill":{"colour":"FFC8C9C0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionGrid","id":"ctrl_1789386656006","description":"Progression, grid: the same four chords on a pad laid out as a grid.","controlType":"ChordPad"},
+        "Transform": {"x":436,"y":96,"width":236,"height":250},
+        "ChordPad": {"layout":"grid","demo":"progression"},
+        "Animations": {"presetSettings":{"ce:chordarp:progression":{"revision":1,"fields":{"ChordPad.demo":"progression"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionGridCaption","id":"ctrl_1789386656007","controlType":"Label"},
+        "Transform": {"x":433,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Progression, grid","_children":{"Fill":{"colour":"FFF2EFE6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionGridHow","id":"ctrl_1789386656008","controlType":"Label"},
+        "Transform": {"x":433,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFE9A08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressionGridWhat","id":"ctrl_1789386656009","controlType":"Label"},
+        "Transform": {"x":435,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the same four chords on a pad laid out as a grid","_children":{"Fill":{"colour":"FFC8C9C0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Walk","id":"ctrl_1789386656010","description":"Walk: it walks its notes, drawn; never in a plug-in.","controlType":"Arp"},
+        "Transform": {"x":698,"y":178,"width":236,"height":86},
+        "Arp": {"running":false,"pattern":"updown","octaves":2,"key":9,"demo":"walk"},
+        "Animations": {"presetSettings":{"ce:chordarp:walk":{"revision":1,"fields":{"Arp.demo":"walk"}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WalkCaption","id":"ctrl_1789386656011","controlType":"Label"},
+        "Transform": {"x":695,"y":358,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Walk","_children":{"Fill":{"colour":"FFF2EFE6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WalkHow","id":"ctrl_1789386656012","controlType":"Label"},
+        "Transform": {"x":695,"y":380,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFE9A08A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"WalkWhat","id":"ctrl_1789386656013","controlType":"Label"},
+        "Transform": {"x":697,"y":398,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"it walks its notes, drawn; never in a plug-in","_children":{"Fill":{"colour":"FFC8C9C0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:progression",
+      "name": "Progression",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "ChordPad.demo": "progression"
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:chordarp:walk",
+      "name": "Walk",
+      "category": "Chord Pad and Arp",
+      "tags": [
+        "Demo",
+        "in Preview"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Arp.demo": "walk"
+      }
+    }
+  ]
+}

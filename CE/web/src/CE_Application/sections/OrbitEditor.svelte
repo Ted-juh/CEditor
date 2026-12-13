@@ -11,6 +11,9 @@
   import Orbit from 'lucide-svelte/icons/orbit';
   import Satellite from 'lucide-svelte/icons/satellite';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { ORBIT_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   import { componentListWithElement } from '../utils/componentElements.js';
   let { control = null } = $props();
@@ -75,6 +78,11 @@
     <PropertyCell label="Values" span={1} hint="Live per-satellite value readout.">
       <PropertyToggle value={o.showValues === true} onchange={() => set('showValues', !(o.showValues === true))} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/orbitMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={ORBIT_MOTION_FIELDS} values={o} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

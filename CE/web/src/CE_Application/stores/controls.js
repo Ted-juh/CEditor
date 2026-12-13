@@ -29,7 +29,11 @@ import { deleteNestedValue, setNestedValue, valueAtPath } from './controlTreeUti
 import { mutatePanelControlsByIdsInList, mutatePanelControlsInList, patchPanelControlsInList, updatePanelInList } from './panelDocumentHelpers.js';
 import { activeComponentControl, mutateComponentDocumentControl } from './componentWorkspace.js';
 import { targetLayerName } from './panelLayerActions.js';
-import { withSetPins } from '../models/controlSetFamilies.js';
+import { resolveControlForSet, withSetPins } from '../models/controlSetFamilies.js';
+import { controlSetForPanel } from '../models/controlSets.js';
+import { controlSetLibrary } from './controlSetLibraryStore.js';
+import { METER_DEVICE_TYPES, meterDeviceDrawn } from '../models/meterDeviceParts.js';
+import { meterPictureSize } from '../utils/meterBoxLayout.js';
 import { convertRangeControl } from '../utils/rangeControlConversion.js';
 import { isDesignerViewPatch } from '../utils/designerViewState.js';
 import { followMoves, remapAttachments, withAttached } from '../utils/attachedLabels.js';
@@ -352,6 +356,14 @@ function resolveInsertPosition(panel, w, h) {
   return { x, y };
 }
 
+/** The size a new meter drawn as a picture by the panel's set is inserted at, or null. */
+function pictureInsertSize(control, panel) {
+  if (!METER_DEVICE_TYPES.has(String(control?._children?.Core?.controlType ?? ''))) return null;
+  const library = get(controlSetLibrary);
+  const drawn = resolveControlForSet(control, controlSetForPanel(panel, library), { document: panel.controlSets ?? [], library });
+  return meterDeviceDrawn(drawn) ? meterPictureSize(drawn?._children?.Parts?._children ?? {}) : null;
+}
+
 /** Exactly one selected container → new controls insert into it. */
 function selectedContainerParentId(panel) {
   const sel = get(selectedComponentIds);
@@ -394,6 +406,13 @@ export function addControl(type, overrides = {}, { at = null } = {}) {
   let parentId = null;
   if (panel && !overrides.Transform && control._children.Transform) {
     const t = control._children.Transform;
+    // A meter its set draws as a picture (a needle dial, a counter) lands in a box of the picture's
+    // shape, so it fills it; a bar meter lays itself out in the bar's usual box (utils/meterBoxLayout.js).
+    const picture = pictureInsertSize(control, panel);
+    if (picture) {
+      t.width = picture.width;
+      t.height = picture.height;
+    }
     const w = t.width ?? 100;
     const h = t.height ?? 40;
 

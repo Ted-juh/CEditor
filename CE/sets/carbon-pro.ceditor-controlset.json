@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "838303f5",
+  "fingerprint": "05a73031",
   "set": {
     "id": "carbon-pro",
     "name": "Carbon Pro",
@@ -71,6 +71,7 @@
       "display.screen": "FF0A0A0B",
       "display.backlight": "FF272728",
       "panel.surface": "FF282D2E",
+      "control.readout": "{text.label}",
       "section.surface": "FF1F2324"
     },
     "lamp": {
@@ -1758,6 +1759,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1783,6 +1785,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Barlow",
           "Background.Fill.gradientEnabled": false,
@@ -1845,6 +1848,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

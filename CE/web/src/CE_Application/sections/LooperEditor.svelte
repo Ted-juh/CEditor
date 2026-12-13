@@ -10,6 +10,9 @@
   import Repeat from 'lucide-svelte/icons/repeat';
   import Palette from 'lucide-svelte/icons/palette';
   import Rows3 from 'lucide-svelte/icons/rows-3';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { LOOPER_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   import { componentListWithElement } from '../utils/componentElements.js';
   let { control = null } = $props();
@@ -78,6 +81,11 @@
         <NumberCell label="Minor" value={lp.minorTickCount ?? 0} step={1} min={0} max={8} defaultValue={0} onchange={(v) => set('minorTickCount', Math.max(0, Math.min(8, Math.round(num(v, 0)))))} />
       </PropertyCell>
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/looperMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={LOOPER_MOTION_FIELDS} values={lp} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

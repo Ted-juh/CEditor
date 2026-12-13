@@ -1,0 +1,518 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "e53cd42a-c0b5-4e1a-9f3d-e53cd42ae53c",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "XY pad Field",
+  "scriptId": "component_joystick-field",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 654,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF312C27",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "LitGrid.x",
+      "label": "LitGrid X",
+      "controlName": "LitGrid",
+      "path": "LitGrid.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LitGrid.y",
+      "label": "LitGrid Y",
+      "controlName": "LitGrid",
+      "path": "LitGrid.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GridRipple.x",
+      "label": "GridRipple X",
+      "controlName": "GridRipple",
+      "path": "GridRipple.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GridRipple.y",
+      "label": "GridRipple Y",
+      "controlName": "GridRipple",
+      "path": "GridRipple.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "QuadrantTint.x",
+      "label": "QuadrantTint X",
+      "controlName": "QuadrantTint",
+      "path": "QuadrantTint.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "QuadrantTint.y",
+      "label": "QuadrantTint Y",
+      "controlName": "QuadrantTint",
+      "path": "QuadrantTint.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "DrawOn.x",
+      "label": "DrawOn X",
+      "controlName": "DrawOn",
+      "path": "DrawOn.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "DrawOn.y",
+      "label": "DrawOn Y",
+      "controlName": "DrawOn",
+      "path": "DrawOn.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "chicken-head"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1765968938000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"XY pad · Field","_children":{"Fill":{"colour":"FFF3EDE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1765968938001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the pad itself. Lit grid and Quadrant tint move in Preview; touch Grid ripple; restart Preview to see Draw on again.","_children":{"Fill":{"colour":"FFCFC6B8"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitGrid","id":"ctrl_1765968938002","description":"Lit grid: the grid lines near the puck light up.","controlType":"VectorJoystick"},
+        "Transform": {"x":90,"y":96,"width":200,"height":170},
+        "Joystick": {"litGrid":true,"demo":"circle"},
+        "Animations": {"presetSettings":{"ce:joystick:lit-grid":{"revision":1,"fields":{"Joystick.litGrid":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitGridCaption","id":"ctrl_1765968938003","controlType":"Label"},
+        "Transform": {"x":40,"y":278,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Lit grid","_children":{"Fill":{"colour":"FFF3EDE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitGridHow","id":"ctrl_1765968938004","controlType":"Label"},
+        "Transform": {"x":40,"y":300,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE8B26A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LitGridWhat","id":"ctrl_1765968938005","controlType":"Label"},
+        "Transform": {"x":44,"y":318,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the grid lines near the puck light up","_children":{"Fill":{"colour":"FFCFC6B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GridRipple","id":"ctrl_1765968938006","description":"Grid ripple: a ripple runs across the grid from a touch.","controlType":"VectorJoystick"},
+        "Transform": {"x":410,"y":96,"width":200,"height":170},
+        "Joystick": {"gridRipple":true},
+        "Animations": {"presetSettings":{"ce:joystick:grid-ripple":{"revision":1,"fields":{"Joystick.gridRipple":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GridRippleCaption","id":"ctrl_1765968938007","controlType":"Label"},
+        "Transform": {"x":360,"y":278,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Grid ripple","_children":{"Fill":{"colour":"FFF3EDE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GridRippleHow","id":"ctrl_1765968938008","controlType":"Label"},
+        "Transform": {"x":360,"y":300,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A TOUCH","_children":{"Fill":{"colour":"FFE8B26A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GridRippleWhat","id":"ctrl_1765968938009","controlType":"Label"},
+        "Transform": {"x":364,"y":318,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a ripple runs across the grid from a touch","_children":{"Fill":{"colour":"FFCFC6B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"QuadrantTint","id":"ctrl_1765968938010","description":"Quadrant tint: the quadrant the puck is in is tinted.","controlType":"VectorJoystick"},
+        "Transform": {"x":730,"y":96,"width":200,"height":170},
+        "Joystick": {"quadrantTint":true,"demo":"figure8"},
+        "Animations": {"presetSettings":{"ce:joystick:quadrant-tint":{"revision":1,"fields":{"Joystick.quadrantTint":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"QuadrantTintCaption","id":"ctrl_1765968938011","controlType":"Label"},
+        "Transform": {"x":680,"y":278,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Quadrant tint","_children":{"Fill":{"colour":"FFF3EDE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"QuadrantTintHow","id":"ctrl_1765968938012","controlType":"Label"},
+        "Transform": {"x":680,"y":300,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE8B26A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"QuadrantTintWhat","id":"ctrl_1765968938013","controlType":"Label"},
+        "Transform": {"x":684,"y":318,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the quadrant the puck is in is tinted","_children":{"Fill":{"colour":"FFCFC6B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOn","id":"ctrl_1765968938014","description":"Draw on: the frame, the grid and the crosshair draw themselves in, then the puck pops in.","controlType":"VectorJoystick"},
+        "Transform": {"x":90,"y":370,"width":200,"height":170},
+        "Joystick": {"drawOn":true},
+        "Animations": {"presetSettings":{"ce:joystick:draw-on":{"revision":1,"fields":{"Joystick.drawOn":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnCaption","id":"ctrl_1765968938015","controlType":"Label"},
+        "Transform": {"x":40,"y":552,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Draw on","_children":{"Fill":{"colour":"FFF3EDE4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnHow","id":"ctrl_1765968938016","controlType":"Label"},
+        "Transform": {"x":40,"y":574,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FFE8B26A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnWhat","id":"ctrl_1765968938017","controlType":"Label"},
+        "Transform": {"x":44,"y":592,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the frame, the grid and the crosshair draw themselves in, then the puck pops in","_children":{"Fill":{"colour":"FFCFC6B8"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:lit-grid",
+      "name": "Lit grid",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.litGrid": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:grid-ripple",
+      "name": "Grid ripple",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "a touch"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.gridRipple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:quadrant-tint",
+      "name": "Quadrant tint",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.quadrantTint": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:draw-on",
+      "name": "Draw on",
+      "category": "XY pad",
+      "tags": [
+        "Field",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.drawOn": true
+      }
+    }
+  ]
+}

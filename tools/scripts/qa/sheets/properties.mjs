@@ -43,6 +43,9 @@ export const EXEMPT = {
   // that component's own sheet to write.
   Keyboard: 'ditto', StepSequencer: 'ditto', TabContainer: 'ditto', ScrollArea: 'ditto',
   Shape: 'ditto',
+  // The Components showcase's motion sections on the layout and text controls (2026-12-01): drawn in
+  // Preview and the player only, at their defaults nothing at all.
+  Label: 'ditto', Combobox: 'ditto', TextInput: 'ditto', Spinner: 'ditto', Progress: 'ditto', Image: 'ditto', Frame: 'ditto',
 
   // Custom-component authoring sections. These describe a component being *designed*, not one
   // being used, and they only mean anything inside a package. QA-07 instantiates real packages

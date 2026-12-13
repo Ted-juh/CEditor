@@ -1,0 +1,529 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "2ed9951f-c0b5-4e1a-9f3d-2ed9951f2ed9",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Pitch and mod wheels Light",
+  "scriptId": "component_wheel-light",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 980,
+  "height": 410,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF242A2B",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "BendLightPitch.value",
+      "label": "BendLightPitch",
+      "controlName": "BendLightPitch",
+      "path": "BendLightPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BendLightMod.value",
+      "label": "BendLightMod",
+      "controlName": "BendLightMod",
+      "path": "BendLightMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "FillRailPitch.value",
+      "label": "FillRailPitch",
+      "controlName": "FillRailPitch",
+      "path": "FillRailPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "FillRailMod.value",
+      "label": "FillRailMod",
+      "controlName": "FillRailMod",
+      "path": "FillRailMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CentreLampPitch.value",
+      "label": "CentreLampPitch",
+      "controlName": "CentreLampPitch",
+      "path": "CentreLampPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LedLadderPitch.value",
+      "label": "LedLadderPitch",
+      "controlName": "LedLadderPitch",
+      "path": "LedLadderPitch.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "LedLadderMod.value",
+      "label": "LedLadderMod",
+      "controlName": "LedLadderMod",
+      "path": "LedLadderMod.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "stompbox"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1766011423000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Pitch and mod wheels · Light","_children":{"Fill":{"colour":"FFF2F0EA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1766011423001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":920,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"light that shows how far it is moved. Each moves by itself in Preview but the lamp: bend it.","_children":{"Fill":{"colour":"FFC5CACB"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendLightPitch","id":"ctrl_1766011423002","description":"Bend light: the wheel lights the further it is moved from rest.","controlType":"PitchWheel"},
+        "Transform": {"x":79,"y":96,"width":56,"height":200},
+        "Ribbon": {"bendLight":true,"demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendLightMod","id":"ctrl_1766011423003","description":"Bend light: the wheel lights the further it is moved from rest.","controlType":"ModWheel"},
+        "Transform": {"x":155,"y":96,"width":56,"height":200},
+        "Ribbon": {"bendLight":true,"demo":"swell"},
+        "Animations": {"presetSettings":{"ce:wheel:bend-light":{"revision":1,"fields":{"Ribbon.bendLight":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendLightCaption","id":"ctrl_1766011423004","controlType":"Label"},
+        "Transform": {"x":40,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Bend light","_children":{"Fill":{"colour":"FFF2F0EA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendLightHow","id":"ctrl_1766011423005","controlType":"Label"},
+        "Transform": {"x":40,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFC7A764"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BendLightWhat","id":"ctrl_1766011423006","controlType":"Label"},
+        "Transform": {"x":42,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the wheel lights the further it is moved from rest","_children":{"Fill":{"colour":"FFC5CACB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FillRailPitch","id":"ctrl_1766011423007","description":"Fill rail: a light in the slot beside it, filled to the value.","controlType":"PitchWheel"},
+        "Transform": {"x":309,"y":96,"width":56,"height":200},
+        "Ribbon": {"fillRail":true,"demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FillRailMod","id":"ctrl_1766011423008","description":"Fill rail: a light in the slot beside it, filled to the value.","controlType":"ModWheel"},
+        "Transform": {"x":385,"y":96,"width":56,"height":200},
+        "Ribbon": {"fillRail":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:wheel:fill-rail":{"revision":1,"fields":{"Ribbon.fillRail":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FillRailCaption","id":"ctrl_1766011423009","controlType":"Label"},
+        "Transform": {"x":270,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Fill rail","_children":{"Fill":{"colour":"FFF2F0EA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FillRailHow","id":"ctrl_1766011423010","controlType":"Label"},
+        "Transform": {"x":270,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFC7A764"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"FillRailWhat","id":"ctrl_1766011423011","controlType":"Label"},
+        "Transform": {"x":272,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a light in the slot beside it, filled to the value","_children":{"Fill":{"colour":"FFC5CACB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CentreLampPitch","id":"ctrl_1766011423012","description":"Centre lamp: a lamp at the centre, lit while the wheel rests there.","controlType":"PitchWheel"},
+        "Transform": {"x":577,"y":96,"width":56,"height":200},
+        "Ribbon": {"centreLamp":true},
+        "Animations": {"presetSettings":{"ce:wheel:centre-lamp":{"revision":1,"fields":{"Ribbon.centreLamp":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CentreLampCaption","id":"ctrl_1766011423013","controlType":"Label"},
+        "Transform": {"x":500,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Centre lamp","_children":{"Fill":{"colour":"FFF2F0EA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CentreLampHow","id":"ctrl_1766011423014","controlType":"Label"},
+        "Transform": {"x":500,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AT REST","_children":{"Fill":{"colour":"FFC7A764"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CentreLampWhat","id":"ctrl_1766011423015","controlType":"Label"},
+        "Transform": {"x":502,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a lamp at the centre, lit while the wheel rests there","_children":{"Fill":{"colour":"FFC5CACB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LedLadderPitch","id":"ctrl_1766011423016","description":"LED ladder: a column of LEDs lit to the value.","controlType":"PitchWheel"},
+        "Transform": {"x":769,"y":96,"width":56,"height":200},
+        "Ribbon": {"ledLadder":true,"demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LedLadderMod","id":"ctrl_1766011423017","description":"LED ladder: a column of LEDs lit to the value.","controlType":"ModWheel"},
+        "Transform": {"x":845,"y":96,"width":56,"height":200},
+        "Ribbon": {"ledLadder":true,"demo":"swell"},
+        "Animations": {"presetSettings":{"ce:wheel:led-ladder":{"revision":1,"fields":{"Ribbon.ledLadder":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LedLadderCaption","id":"ctrl_1766011423018","controlType":"Label"},
+        "Transform": {"x":730,"y":308,"width":210,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LED ladder","_children":{"Fill":{"colour":"FFF2F0EA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LedLadderHow","id":"ctrl_1766011423019","controlType":"Label"},
+        "Transform": {"x":730,"y":330,"width":210,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFC7A764"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LedLadderWhat","id":"ctrl_1766011423020","controlType":"Label"},
+        "Transform": {"x":732,"y":348,"width":206,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a column of LEDs lit to the value","_children":{"Fill":{"colour":"FFC5CACB"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:bend-light",
+      "name": "Bend light",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Light",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.bendLight": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:fill-rail",
+      "name": "Fill rail",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Light",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.fillRail": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:centre-lamp",
+      "name": "Centre lamp",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Light",
+        "at rest"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.centreLamp": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:wheel:led-ladder",
+      "name": "LED ladder",
+      "category": "Pitch and mod wheels",
+      "tags": [
+        "Light",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Ribbon.ledLadder": true
+      }
+    }
+  ]
+}

@@ -60,3 +60,66 @@ export function needsImageRole(control = null, previewRole = '') {
   return !String(previewRole ?? '').trim()
     && String(control?._children?.Core?.screenReaderText ?? '').trim() !== '';
 }
+
+/**
+ * The role Preview gives a control with nothing to operate, or undefined for any other control,
+ * whose Behavior (or whose own renderer) decides.
+ *
+ * A MISSING BEHAVIOR SECTION IS NOT A TRIGGER. The surface read it as one (`family ?? 'trigger'`),
+ * so every live Label, Image, Shape, Background, Meter and Progress bar was `role="button"` with a
+ * Tab stop and a hand cursor: a screen reader announced each legend as a button, and Tab stopped on
+ * each one on its way to the next real control, the stop a display is refused for the same reason
+ * (`mouseBehavior.js isFocusableFor`). These six have no behaviour and nothing a click or a key
+ * changes, so they get no role. '' leaves `needsImageRole` above to make one an `img` when its author
+ * wrote it a screen-reader name, which is the case that function was written for and never reached:
+ * the button role came first.
+ *
+ * A Group and a Container hold controls, so they are a 'group'. Their Mouse section already kept
+ * them off the Tab order; it was the announcement that was wrong.
+ *
+ * NOT HERE, ON PURPOSE: the LCD and the Pixel display, whose edit zones the keys drive; the Tab
+ * container and the Scroll area, which switch and scroll; and the performance controls, which have
+ * no Behavior section either and take the pointer and the keys. They keep the role and the stop they
+ * had. One of the six that has grown a Behavior section is decided by it, like any other control.
+ */
+const NOTHING_TO_OPERATE = new Set(['Background', 'Label', 'Image', 'Shape', 'Meter', 'ProgressBar']);
+const HOLDS_CONTROLS = new Set(['Group', 'Container']);
+
+/**
+ * What a screen reader calls a performance control, or '' for any other control.
+ *
+ * The performance controls have no Behavior section, so Preview read each as a trigger and announced
+ * it as a button: "Lead keys, button", "Filter XY, button". None is one. Each is a surface the pointer
+ * plays (some take keys too: the Arp's patterns, the Step Sequencer's, the Envelope's points), so each
+ * keeps its Tab stop and becomes a `group`, with `aria-roledescription` saying what kind: "Lead keys,
+ * piano keyboard". A group may be focusable, and the description replaces the word a reader says for
+ * the role. The names are the ones the Animation Designer's library gives the components.
+ *
+ * NOT HERE: the Panic, which is a button and is announced as one; and the wheels, the strip and the
+ * Crossfader, which hold one value each and would be sliders if Preview gave them a value to read.
+ * They are described as what they are meanwhile ("pitch wheel"), not as sliders without a value.
+ */
+const PERFORMANCE_KINDS = Object.freeze({
+  Keyboard: 'piano keyboard', VectorJoystick: 'XY pad', DrumPads: 'drum pads', StepSequencer: 'step sequencer',
+  Envelope: 'envelope', PitchWheel: 'pitch wheel', ModWheel: 'mod wheel', Ribbon: 'touch strip',
+  Crossfader: 'crossfader', ChordPad: 'chord pad', Arp: 'arpeggiator', NoteRibbon: 'note ribbon',
+  Transport: 'transport', Matrix: 'mod matrix', Looper: 'looper', Macro: 'macro knob', Turing: 'Turing machine',
+  Recorder: 'recorder', Orbit: 'orbit', Kinetic: 'kinetic pad', Constellation: 'constellation', Timbre: 'timbre pad',
+  Router: 'router', Phrase: 'phrase', Setlist: 'setlist', Harmoniser: 'harmoniser', SplitZone: 'split zone',
+  Constraint: 'constraint', Numpad: 'number pad',
+});
+
+export function performanceKindOf(control = null) {
+  const children = control?._children;
+  if (!children || children.Behavior) return '';
+  return PERFORMANCE_KINDS[String(children.Core?.controlType ?? '')] ?? '';
+}
+
+export function roleWithNothingToOperate(control = null) {
+  const children = control?._children;
+  if (!children || children.Behavior) return undefined;
+  const type = String(children.Core?.controlType ?? '');
+  if (NOTHING_TO_OPERATE.has(type)) return '';
+  if (HOLDS_CONTROLS.has(type)) return 'group';
+  return undefined;
+}

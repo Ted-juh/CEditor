@@ -15,6 +15,9 @@
   import Piano from 'lucide-svelte/icons/piano';
   import SquareDashed from 'lucide-svelte/icons/square-dashed';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { SPLIT_ZONE_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -303,6 +306,11 @@
         claimed the most recent note-on; <b>While sounding</b> = every zone currently holding a note.
       </div>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a note sent (utils/splitZoneMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={SPLIT_ZONE_MOTION_FIELDS} values={s} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

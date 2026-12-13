@@ -21,8 +21,12 @@
   import SquareDashed from 'lucide-svelte/icons/square-dashed';
   import Table from 'lucide-svelte/icons/table';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
 
   import { PERFORMANCE_FORMS } from '../utils/performanceShapes.js';
+  import FieldList from '../properties/FieldList.svelte';
+  import { DRUM_PAD_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
+
   let { control = null } = $props();
 
   let core = $derived(getSection(control, 'Core'));
@@ -32,6 +36,7 @@
     if (!core?.id) return;
     updateControlProperty(core.id, `DrumPads.${prop}`, value);
   }
+  function toggle(prop) { set(prop, !(d?.[prop] === true)); }
   function num(v, f = 0) { const n = Number(v); return Number.isFinite(n) ? n : f; }
   function clampInt(v, lo, hi, f) { const n = Math.round(num(v, f)); return n < lo ? lo : n > hi ? hi : n; }
 
@@ -248,6 +253,11 @@
         <button class="btn" type="button" onclick={() => set('pads', [])}>Reset all {overridden} customised pad{overridden === 1 ? '' : 's'}</button>
       </PropertyCell>
     {/if}
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/drumPadMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={DRUM_PAD_MOTION_FIELDS} values={d} {set} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

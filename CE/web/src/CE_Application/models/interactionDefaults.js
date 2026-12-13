@@ -673,6 +673,52 @@ export function createBehaviorDefaults(type) {
   };
 }
 
+/**
+ * The quiet states, in the order their patches would be laid down (later wins), as RANGE_PRIORITY.
+ *
+ * A quiet state changes nothing on its own: its patches are empty. It is there so an animation has
+ * something to play on — a Group's hover, a Label's press, a Keyboard switched off — and so an author
+ * who wants a look for it has a state to give one to. Adding one to a type therefore cannot change
+ * how any panel looks, and a still control carrying them still folds (utils/quietStates.js).
+ */
+const QUIET_STATES = {
+  hover: ['Hover', 'interaction', 'While the pointer is over it.', { hover: true }],
+  focused: ['Focused', 'interaction', 'While it has the keyboard.', { focused: true }],
+  dragging: ['Dragging', 'interaction', 'While a drag on it is under way.', { dragging: true }],
+  pressed: ['Pressed', 'interaction', 'While a press on it is held.', { pressed: true }],
+  disabled: ['Disabled', 'system', 'While it is switched off (Core: Enabled).', { disabled: true }],
+};
+export const QUIET_STATE_ORDER = Object.keys(QUIET_STATES);
+// How they are listed, as a Knob lists its own: the pointer's states, then the keys', then off.
+const QUIET_STATE_LISTING = ['hover', 'pressed', 'dragging', 'focused', 'disabled'];
+
+/**
+ * A States section of quiet states, by name: `createQuietStates(['hover', 'pressed', 'disabled'])`.
+ * Each says what it answers to and changes nothing; the section's priority lists only those given.
+ */
+export function createQuietStates(names = []) {
+  const wanted = new Set(names.map((name) => String(name).toLowerCase()));
+  const unknown = [...wanted].filter((name) => !QUIET_STATES[name]);
+  if (unknown.length) throw new Error(`createQuietStates: no quiet state called ${unknown.join(', ')}`);
+  const order = QUIET_STATE_ORDER.filter((name) => wanted.has(name));
+  const children = {};
+  for (const key of QUIET_STATE_LISTING.filter((name) => wanted.has(name))) {
+    const [name, group, description, when] = QUIET_STATES[key];
+    children[name] = createStateNode(name, {
+      group,
+      description: `${description} Changes nothing on its own: an animation can play on it.`,
+      when: { ...when },
+    });
+  }
+  return {
+    _type: 'States',
+    enabled: true,
+    debug: false,
+    priority: order,
+    _children: children,
+  };
+}
+
 export function createStatesDefaults(type) {
   if (type === 'ToggleButton') {
     return {

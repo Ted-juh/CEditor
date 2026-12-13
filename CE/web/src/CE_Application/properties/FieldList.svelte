@@ -7,8 +7,10 @@
   import PropertyCell from './PropertyCell.svelte';
   import PropertyToggle from './PropertyToggle.svelte';
   import NumberCell from './NumberCell.svelte';
+  import PropertyScrub from './PropertyScrub.svelte';
+  import Segmented from './Segmented.svelte';
   import {
-    fieldShown, numberValue, numberWrite, rangeView, rangeWrite, selectOptions, toggleOn,
+    fieldShown, numberShown, numberStored, numberValue, numberWrite, rangeView, rangeWrite, selectOptions, toggleOn,
   } from '../utils/inspectorFields.js';
 
   let {
@@ -36,15 +38,25 @@
   {:else if field.kind === 'number'}
     {#if field.bare}
       <NumberCell label={field.numberLabel ?? field.label} min={field.min} max={field.max} step={field.step}
-        value={numberValue(field, values?.[field.key])} defaultValue={field.reset === false ? undefined : field.default}
-        onchange={(v) => set(field.key, numberWrite(field, v))} />
+        value={numberShown(field, values?.[field.key])} defaultValue={field.reset === false ? undefined : field.default}
+        onchange={(v) => set(field.key, numberStored(field, v))} />
     {:else}
       <PropertyCell label={field.label} span={field.span ?? 1} compact={field.compact === true} hint={field.hint}>
         <NumberCell label={field.numberLabel ?? field.label} min={field.min} max={field.max} step={field.step}
-          value={numberValue(field, values?.[field.key])} defaultValue={field.reset === false ? undefined : field.default}
-          onchange={(v) => set(field.key, numberWrite(field, v))} />
+          value={numberShown(field, values?.[field.key])} defaultValue={field.reset === false ? undefined : field.default}
+          onchange={(v) => set(field.key, numberStored(field, v))} />
       </PropertyCell>
     {/if}
+  {:else if field.kind === 'scrub'}
+    <PropertyCell label={field.label} span={field.span ?? 2} hint={field.hint}>
+      <PropertyScrub value={numberValue(field, values?.[field.key])} step={field.step} min={field.min} max={field.max}
+        defaultValue={field.default} onchange={(v) => set(field.key, numberWrite(field, v))} />
+    </PropertyCell>
+  {:else if field.kind === 'segmented'}
+    <PropertyCell label={field.label} span={field.span ?? 2} hint={field.hint}>
+      <Segmented ariaLabel={field.ariaLabel ?? field.label} value={values?.[field.key] ?? field.default}
+        options={selectOptions(field).map(([value, label]) => ({ value, label }))} onchange={(v) => set(field.key, v)} />
+    </PropertyCell>
   {:else if field.kind === 'select'}
     <PropertyCell label={field.label} span={field.span ?? 2} hint={field.hint}>
       <select class="val" value={values?.[field.key] ?? field.default} onchange={(e) => set(field.key, e.target.value)}>

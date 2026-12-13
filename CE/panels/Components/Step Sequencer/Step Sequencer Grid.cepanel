@@ -1,0 +1,518 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a7cb023f-c0b5-4e1a-9f3d-a7cb023fa7cb",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Step Sequencer Grid",
+  "scriptId": "component_stepseq-grid",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1000,
+  "height": 574,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF303437",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "BeatFlash.bpm",
+      "label": "BeatFlash Tempo",
+      "controlName": "BeatFlash",
+      "path": "BeatFlash.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BeatFlash.run",
+      "label": "BeatFlash Run",
+      "controlName": "BeatFlash",
+      "path": "BeatFlash.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Downbeat.bpm",
+      "label": "Downbeat Tempo",
+      "controlName": "Downbeat",
+      "path": "Downbeat.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Downbeat.run",
+      "label": "Downbeat Run",
+      "controlName": "Downbeat",
+      "path": "Downbeat.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CycleSweep.bpm",
+      "label": "CycleSweep Tempo",
+      "controlName": "CycleSweep",
+      "path": "CycleSweep.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CycleSweep.run",
+      "label": "CycleSweep Run",
+      "controlName": "CycleSweep",
+      "path": "CycleSweep.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "VelocityHeight.bpm",
+      "label": "VelocityHeight Tempo",
+      "controlName": "VelocityHeight",
+      "path": "VelocityHeight.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "VelocityHeight.run",
+      "label": "VelocityHeight Run",
+      "controlName": "VelocityHeight",
+      "path": "VelocityHeight.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "turret-stack"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1725099455000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":700,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step Sequencer · Grid","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1725099455001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":940,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the beats, the cycle and how hard each step is. Each walks its pattern in Preview.","_children":{"Fill":{"colour":"FFC8CCCD"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatFlash","id":"ctrl_1725099455002","description":"Beat flash: the beat lines flash as the playhead reaches them.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":96,"width":440},
+        "StepSequencer": {"bpm":108,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"beatFlash":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:beat-flash":{"revision":1,"fields":{"StepSequencer.beatFlash":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatFlashCaption","id":"ctrl_1725099455003","controlType":"Label"},
+        "Transform": {"x":40,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Beat flash","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatFlashHow","id":"ctrl_1725099455004","controlType":"Label"},
+        "Transform": {"x":40,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A BEAT COMES","_children":{"Fill":{"colour":"FFD5B67A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BeatFlashWhat","id":"ctrl_1725099455005","controlType":"Label"},
+        "Transform": {"x":44,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the beat lines flash as the playhead reaches them","_children":{"Fill":{"colour":"FFC8CCCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Downbeat","id":"ctrl_1725099455006","description":"Downbeat: step one is marked, and glows as the pattern comes round.","controlType":"StepSequencer"},
+        "Transform": {"x":515,"y":96,"width":440},
+        "StepSequencer": {"bpm":108,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"downbeat":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:downbeat":{"revision":1,"fields":{"StepSequencer.downbeat":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DownbeatCaption","id":"ctrl_1725099455007","controlType":"Label"},
+        "Transform": {"x":510,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Downbeat","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DownbeatHow","id":"ctrl_1725099455008","controlType":"Label"},
+        "Transform": {"x":510,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IT COMES ROUND","_children":{"Fill":{"colour":"FFD5B67A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DownbeatWhat","id":"ctrl_1725099455009","controlType":"Label"},
+        "Transform": {"x":514,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"step one is marked, and glows as the pattern comes round","_children":{"Fill":{"colour":"FFC8CCCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CycleSweep","id":"ctrl_1725099455010","description":"Cycle sweep: a wash sweeps across the grid as the pattern starts again.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":330,"width":440},
+        "StepSequencer": {"bpm":132,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:4":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:12":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":104},"t1:12":{"on":true,"velocity":104},"t1:14":{"on":true,"velocity":60},"t2:0":{"on":true,"velocity":92},"t2:2":{"on":true,"velocity":52},"t2:4":{"on":true,"velocity":92},"t2:6":{"on":true,"velocity":52},"t2:8":{"on":true,"velocity":92},"t2:10":{"on":true,"velocity":52},"t2:12":{"on":true,"velocity":92},"t2:14":{"on":true,"velocity":52},"t2:15":{"on":true,"velocity":40}},"cycleSweep":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:cycle-sweep":{"revision":1,"fields":{"StepSequencer.cycleSweep":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CycleSweepCaption","id":"ctrl_1725099455011","controlType":"Label"},
+        "Transform": {"x":40,"y":472,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Cycle sweep","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CycleSweepHow","id":"ctrl_1725099455012","controlType":"Label"},
+        "Transform": {"x":40,"y":494,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"IT COMES ROUND","_children":{"Fill":{"colour":"FFD5B67A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CycleSweepWhat","id":"ctrl_1725099455013","controlType":"Label"},
+        "Transform": {"x":44,"y":512,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a wash sweeps across the grid as the pattern starts again","_children":{"Fill":{"colour":"FFC8CCCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityHeight","id":"ctrl_1725099455014","description":"Velocity as height: each lit cell is as tall as it is hard, not fainter.","setOverrides":["StepSequencer.cellForm"],"controlType":"StepSequencer"},
+        "Transform": {"x":515,"y":330,"width":440},
+        "StepSequencer": {"bpm":108,"pattern":{"t0:0":{"on":true,"velocity":120},"t0:6":{"on":true,"velocity":120},"t0:8":{"on":true,"velocity":120},"t0:14":{"on":true,"velocity":120},"t1:4":{"on":true,"velocity":96},"t1:12":{"on":true,"velocity":96},"t2:0":{"on":true,"velocity":24},"t2:1":{"on":true,"velocity":44},"t2:2":{"on":true,"velocity":62},"t2:3":{"on":true,"velocity":80},"t2:4":{"on":true,"velocity":95},"t2:5":{"on":true,"velocity":107},"t2:6":{"on":true,"velocity":116},"t2:7":{"on":true,"velocity":122},"t2:8":{"on":true,"velocity":124},"t2:9":{"on":true,"velocity":122},"t2:10":{"on":true,"velocity":116},"t2:11":{"on":true,"velocity":107},"t2:12":{"on":true,"velocity":95},"t2:13":{"on":true,"velocity":80},"t2:14":{"on":true,"velocity":62},"t2:15":{"on":true,"velocity":44}},"velocityHeight":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:velocity-height":{"revision":1,"fields":{"StepSequencer.velocityHeight":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityHeightCaption","id":"ctrl_1725099455015","controlType":"Label"},
+        "Transform": {"x":510,"y":472,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Velocity as height","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityHeightHow","id":"ctrl_1725099455016","controlType":"Label"},
+        "Transform": {"x":510,"y":494,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFD5B67A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VelocityHeightWhat","id":"ctrl_1725099455017","controlType":"Label"},
+        "Transform": {"x":514,"y":512,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each lit cell is as tall as it is hard, not fainter","_children":{"Fill":{"colour":"FFC8CCCD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:beat-flash",
+      "name": "Beat flash",
+      "category": "Step Sequencer",
+      "tags": [
+        "Grid",
+        "a beat comes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.beatFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:downbeat",
+      "name": "Downbeat",
+      "category": "Step Sequencer",
+      "tags": [
+        "Grid",
+        "it comes round"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.downbeat": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:cycle-sweep",
+      "name": "Cycle sweep",
+      "category": "Step Sequencer",
+      "tags": [
+        "Grid",
+        "it comes round"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.cycleSweep": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:velocity-height",
+      "name": "Velocity as height",
+      "category": "Step Sequencer",
+      "tags": [
+        "Grid",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.velocityHeight": true
+      }
+    }
+  ]
+}

@@ -470,7 +470,8 @@ test('a meter part coloured by the zones comes in as layers: by position each ce
     .filter((part) => /indicator\d+lit$/.test(part.name)).map((part) => part._children.Background._children.Fill.colour));
   for (const zone of zones) assert.ok(litColours.has(zone.colour), `a lit cell in ${zone.colour}`);
   // A fill by position: the box in the zones' gradient, shown through a mask as wide as the reading.
-  const fill = withZones('graphite-studio', 'indicator', 'position');
+  // Soft's bar, a fill on a groove (the designed Graphite's meter is drawn plain now).
+  const fill = withZones('soft', 'indicator', 'position');
   assert.ok(fill.ok, JSON.stringify(fill.refused));
   const fillLayer = Object.values(fill.component._children.Parts._children).find((part) => part.mask);
   assert.ok(fillLayer?._children.Background._children.Fill.gradientEnabled);
@@ -538,7 +539,7 @@ test('a zone-coloured fill in any shape, outlined, and a bar on a see-through tr
   const indicator = control._children.Parts._children.indicator;
   Object.assign(indicator, { zoneColours: 'position', shape: 'hexagon', pattern: 'columns' });
   indicator._children = { ...(indicator._children ?? {}), Background: { _children: { Border: { enabled: true, thickness: 1.5, colour: 'FFFFFFFF' } } } };
-  const shaped = plan([control], 'graphite-studio');
+  const shaped = plan([control], 'soft');
   assert.ok(shaped.ok, JSON.stringify(shaped.refused));
   const parts = Object.values(shaped.component._children.Parts._children);
   assert.ok(parts.some((part) => part.mask && decodeURIComponent(part.mask.src).includes('<path')), 'masked by the hexagon');

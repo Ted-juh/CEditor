@@ -1,10 +1,11 @@
 // meterParts.js — what a meter's part draws at a reading (models/meterDeviceParts.js).
 //
-// Pure: a part and the reading in, SVG instructions out, in the meter's 160 by 100 frame. The
+// Pure: a part and the reading in, SVG instructions out, in the meter's 160 by 100 frame (or the
+// frame a bar meter is laid out in its box with, utils/meterBoxLayout.js). The
 // renderer (editor/MeterDeviceParts.svelte) only paints them, so what a part does with the value is
 // tested here rather than in a browser.
 //
-// Returns { box, transform, paths, zoneFill, texts, labels }:
+// Returns { box, transform, paths, zoneFill, texts, labels, cells? }:
 //   transform   the part's own turn and move: its rotation, and a swing or a slide with the value
 //   paths       [{ d, role, colour? }], role 'base' (the part's own paint), 'lit' (a cell lit by the
 //               value, or a clip lamp lit, in the active colour, moved by the part's travel) or
@@ -15,13 +16,13 @@
 //   texts       [{ x, y, text, size }]: a legend's words or figures, baseline at y, centred on x
 //   labels      [{ x, y, text, size, anchor }]: a scale's numerals, centred on (x, y), upright and
 //               already where the part's rotation puts them (drawn outside its transform)
+//   cells       a part that lights cells: each alone, [{ d, lit, colour?, index, count }], its place
+//               along the row counted from the edge it lights from, for an animation on every lamp
 
 import { deviceShapeOptions, deviceShapePath, devicePatternCells } from './deviceShapes.js';
 import { meterFillColourAt, meterZones } from './meterLayout.js';
 import { METER_FRAME } from '../models/meterDeviceParts.js';
 
-const W = METER_FRAME.width;
-const H = METER_FRAME.height;
 const f = (value) => Number(Number(value).toFixed(2));
 const num = (value, fallback = 0) => {
   const n = Number(value);
@@ -31,14 +32,17 @@ const clamp01 = (value) => Math.max(0, Math.min(1, num(value, 0)));
 // A cell lit "at or below the value", as the forms lit them, with float noise forgiven.
 const litAt = (fraction, p) => fraction <= p + 1e-9;
 
-/** The part's box in the frame's units. */
-export function meterPartBox(part) {
+/**
+ * The part's box in the frame's units. `frame` is the 160 by 100 the parts are designed in, or the
+ * frame a bar meter is laid out in its box with (utils/meterBoxLayout.js).
+ */
+export function meterPartBox(part, frame = METER_FRAME) {
   const layout = part?._children?.Layout ?? {};
   return {
-    x: (num(layout.x, 0) / 100) * W,
-    y: (num(layout.y, 0) / 100) * H,
-    w: Math.max(0, (num(layout.width, 0) / 100) * W),
-    h: Math.max(0, (num(layout.height, 0) / 100) * H),
+    x: (num(layout.x, 0) / 100) * frame.width,
+    y: (num(layout.y, 0) / 100) * frame.height,
+    w: Math.max(0, (num(layout.width, 0) / 100) * frame.width),
+    h: Math.max(0, (num(layout.height, 0) / 100) * frame.height),
   };
 }
 
@@ -207,10 +211,10 @@ function legendText(part, p, figures) {
 /**
  * What `part` (named `name`) draws when the meter reads `p` (0 to 1 along its scale) and holds
  * `peak`, `figures` being the reading as a counter shows it (meterFigures) and `meter` the meter's
- * own settings (its colour zones and scale).
+ * own settings (its colour zones and scale), in `frame` (meterPartBox).
  */
-export function meterPartDrawing(name, part, { p = 0, peak = null, figures = '0', meter = {} } = {}) {
-  const box = meterPartBox(part);
+export function meterPartDrawing(name, part, { p = 0, peak = null, figures = '0', meter = {}, frame = METER_FRAME } = {}) {
+  const box = meterPartBox(part, frame);
   const held = clamp01(peak == null ? p : Math.max(num(peak, 0), num(p, 0)));
   const reading = String(part?.source ?? 'reading') === 'peak' ? held : clamp01(p);
   const motion = String(part?.motion ?? 'none');
@@ -220,8 +224,8 @@ export function meterPartDrawing(name, part, { p = 0, peak = null, figures = '0'
   const pivot = { x: box.x + (num(part?.pivotX, 50) / 100) * box.w, y: box.y + (num(part?.pivotY, 50) / 100) * box.h };
   const rest = num(layout.rotation, 0);
   const turn = rest + (motion === 'swing' ? num(part?.swing, 0) * reading : 0);
-  const dx = motion === 'slide' ? (num(part?.travelX, 0) / 100) * W * reading : 0;
-  const dy = motion === 'slide' ? (num(part?.travelY, 0) / 100) * H * reading : 0;
+  const dx = motion === 'slide' ? (num(part?.travelX, 0) / 100) * frame.width * reading : 0;
+  const dy = motion === 'slide' ? (num(part?.travelY, 0) / 100) * frame.height * reading : 0;
   const transform = [
     dx || dy ? `translate(${f(dx)} ${f(dy)})` : '',
     turn ? `rotate(${f(turn)} ${f(pivot.x)} ${f(pivot.y)})` : '',
@@ -289,17 +293,24 @@ export function meterPartDrawing(name, part, { p = 0, peak = null, figures = '0'
     const bottom = String(part?.lightFrom ?? 'left') === 'bottom';
     const base = [];
     const lit = [];
+    // Each lamp alone as well, for an animation on every lamp (`Parts.cell`, models/meterDeviceParts.js
+    // METER_CELL_PART): its place along the row from the edge it lights from, and the row's length.
+    const each = [];
     for (const cell of cells) {
       const index = bottom ? cell.rows - 1 - cell.row : cell.col;
       const count = bottom ? cell.rows : cell.cols;
       const d = shape(cell.x, cell.y, cell.w, cell.h);
       if (litAt(index / count, reading)) {
-        lit.push({ d, colour: zones === 'position' ? meterZoneColour((index + 0.5) / count, meter) : (levelColour ?? undefined) });
+        const colour = zones === 'position' ? meterZoneColour((index + 0.5) / count, meter) : (levelColour ?? undefined);
+        lit.push({ d, colour });
+        each.push({ d, lit: true, colour, index, count });
       } else {
         base.push({ d });
+        each.push({ d, lit: false, index, count });
       }
     }
     result.paths = [...byColour(base, 'base'), ...byColour(lit, 'lit')];
+    result.cells = each;
   } else if (motion === 'clip') {
     // The lamp lights at its level and holds with the meter's peak.
     const d = cells.map((cell) => shape(cell.x, cell.y, cell.w, cell.h)).filter(Boolean).join(' ');
@@ -313,7 +324,7 @@ export function meterPartDrawing(name, part, { p = 0, peak = null, figures = '0'
 }
 
 /** How far lit cells move: the part's travel, in the frame's units. */
-export function meterLitOffset(part) {
+export function meterLitOffset(part, frame = METER_FRAME) {
   if (String(part?.motion ?? 'none') !== 'light') return { x: 0, y: 0 };
-  return { x: f((num(part?.travelX, 0) / 100) * W), y: f((num(part?.travelY, 0) / 100) * H) };
+  return { x: f((num(part?.travelX, 0) / 100) * frame.width), y: f((num(part?.travelY, 0) / 100) * frame.height) };
 }

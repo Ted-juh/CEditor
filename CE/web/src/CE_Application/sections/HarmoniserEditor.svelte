@@ -20,6 +20,9 @@
   import Hash from 'lucide-svelte/icons/hash';
   import Monitor from 'lucide-svelte/icons/monitor';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { HARMONISER_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -229,6 +232,11 @@
     <PropertyCell label="Span" span={1} compact hint="How many semitones it shows at rest.">
       <NumberCell label="Span" min={12} max={60} step={1} value={num(p.displaySpan, 24)} defaultValue={24} onchange={(v) => set('displaySpan', clampInt(v, 12, 60, 24))} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a note sent (utils/harmoniserMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={HARMONISER_MOTION_FIELDS} values={p} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

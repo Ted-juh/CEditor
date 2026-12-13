@@ -1,0 +1,431 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "a249a0da-c0b5-4e1a-9f3d-a249a0daa249",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Step Sequencer Words",
+  "scriptId": "component_stepseq-words",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1000,
+  "height": 574,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF25272A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "StepCount.bpm",
+      "label": "StepCount Tempo",
+      "controlName": "StepCount",
+      "path": "StepCount.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepCount.run",
+      "label": "StepCount Run",
+      "controlName": "StepCount",
+      "path": "StepCount.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NotesThrown.bpm",
+      "label": "NotesThrown Tempo",
+      "controlName": "NotesThrown",
+      "path": "NotesThrown.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "NotesThrown.run",
+      "label": "NotesThrown Run",
+      "controlName": "NotesThrown",
+      "path": "NotesThrown.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BarAndBeat.bpm",
+      "label": "BarAndBeat Tempo",
+      "controlName": "BarAndBeat",
+      "path": "BarAndBeat.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "BarAndBeat.run",
+      "label": "BarAndBeat Run",
+      "controlName": "BarAndBeat",
+      "path": "BarAndBeat.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "pinstripe"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1722734298000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":700,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step Sequencer · Words","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1722734298001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":940,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what it plays, to read. Each walks a bass line by itself in Preview, drawn and never sent.","_children":{"Fill":{"colour":"FFC9C9C6"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepCount","id":"ctrl_1722734298002","description":"Step count: the step it is on, of how many, above the names.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":96,"width":440},
+        "StepSequencer": {"bpm":108,"channel":1,"tracks":[{"id":"t0","label":"Root","note":36,"channel":1,"colour":"FF5B9BD5","muted":false},{"id":"t1","label":"Fifth","note":43,"channel":1,"colour":"FFF2C94C","muted":false},{"id":"t2","label":"Octave","note":48,"channel":1,"colour":"FF39D98A","muted":false}],"pattern":{"t0:0":{"on":true,"velocity":110},"t0:3":{"on":true,"velocity":90},"t1:6":{"on":true,"velocity":100},"t0:8":{"on":true,"velocity":110},"t2:10":{"on":true,"velocity":95},"t1:12":{"on":true,"velocity":100},"t2:14":{"on":true,"velocity":90},"t1:15":{"on":true,"velocity":70}},"stepCount":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:step-count":{"revision":1,"fields":{"StepSequencer.stepCount":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepCountCaption","id":"ctrl_1722734298003","controlType":"Label"},
+        "Transform": {"x":40,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step count","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepCountHow","id":"ctrl_1722734298004","controlType":"Label"},
+        "Transform": {"x":40,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFD2B888"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepCountWhat","id":"ctrl_1722734298005","controlType":"Label"},
+        "Transform": {"x":44,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the step it is on, of how many, above the names","_children":{"Fill":{"colour":"FFC9C9C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NotesThrown","id":"ctrl_1722734298006","description":"Notes thrown: the notes it plays thrown up from their cells.","controlType":"StepSequencer"},
+        "Transform": {"x":515,"y":96,"width":440},
+        "StepSequencer": {"bpm":96,"channel":1,"tracks":[{"id":"t0","label":"Root","note":36,"channel":1,"colour":"FF5B9BD5","muted":false},{"id":"t1","label":"Fifth","note":43,"channel":1,"colour":"FFF2C94C","muted":false},{"id":"t2","label":"Octave","note":48,"channel":1,"colour":"FF39D98A","muted":false}],"pattern":{"t0:0":{"on":true,"velocity":110},"t0:3":{"on":true,"velocity":90},"t1:6":{"on":true,"velocity":100},"t0:8":{"on":true,"velocity":110},"t2:10":{"on":true,"velocity":95},"t1:12":{"on":true,"velocity":100},"t2:14":{"on":true,"velocity":90},"t1:15":{"on":true,"velocity":70}},"notesThrown":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:notes-thrown":{"revision":1,"fields":{"StepSequencer.notesThrown":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NotesThrownCaption","id":"ctrl_1722734298007","controlType":"Label"},
+        "Transform": {"x":510,"y":238,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Notes thrown","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NotesThrownHow","id":"ctrl_1722734298008","controlType":"Label"},
+        "Transform": {"x":510,"y":260,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A STEP PLAYS","_children":{"Fill":{"colour":"FFD2B888"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NotesThrownWhat","id":"ctrl_1722734298009","controlType":"Label"},
+        "Transform": {"x":514,"y":278,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the notes it plays thrown up from their cells","_children":{"Fill":{"colour":"FFC9C9C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarAndBeat","id":"ctrl_1722734298010","description":"Bar and beat: bar, beat and step, as a DAW counts them.","controlType":"StepSequencer"},
+        "Transform": {"x":45,"y":330,"width":440},
+        "StepSequencer": {"bpm":108,"channel":1,"tracks":[{"id":"t0","label":"Root","note":36,"channel":1,"colour":"FF5B9BD5","muted":false},{"id":"t1","label":"Fifth","note":43,"channel":1,"colour":"FFF2C94C","muted":false},{"id":"t2","label":"Octave","note":48,"channel":1,"colour":"FF39D98A","muted":false}],"pattern":{"t0:0":{"on":true,"velocity":110},"t0:3":{"on":true,"velocity":90},"t1:6":{"on":true,"velocity":100},"t0:8":{"on":true,"velocity":110},"t2:10":{"on":true,"velocity":95},"t1:12":{"on":true,"velocity":100},"t2:14":{"on":true,"velocity":90},"t1:15":{"on":true,"velocity":70}},"barBeat":true,"demo":true},
+        "Animations": {"presetSettings":{"ce:stepseq:bar-and-beat":{"revision":1,"fields":{"StepSequencer.barBeat":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarAndBeatCaption","id":"ctrl_1722734298011","controlType":"Label"},
+        "Transform": {"x":40,"y":472,"width":450,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Bar and beat","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarAndBeatHow","id":"ctrl_1722734298012","controlType":"Label"},
+        "Transform": {"x":40,"y":494,"width":450,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT PLAYS","_children":{"Fill":{"colour":"FFD2B888"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BarAndBeatWhat","id":"ctrl_1722734298013","controlType":"Label"},
+        "Transform": {"x":44,"y":512,"width":442,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"bar, beat and step, as a DAW counts them","_children":{"Fill":{"colour":"FFC9C9C6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:step-count",
+      "name": "Step count",
+      "category": "Step Sequencer",
+      "tags": [
+        "Words",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.stepCount": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:notes-thrown",
+      "name": "Notes thrown",
+      "category": "Step Sequencer",
+      "tags": [
+        "Words",
+        "a step plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.notesThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:stepseq:bar-and-beat",
+      "name": "Bar and beat",
+      "category": "Step Sequencer",
+      "tags": [
+        "Words",
+        "as it plays"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "StepSequencer.barBeat": true
+      }
+    }
+  ]
+}

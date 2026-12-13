@@ -239,7 +239,33 @@ export default defineConfig(({ command }) => ({
     // strip, and parsed at every start. The runtimes load when an address is first asked of one
     // now, and `main` is 3.2 MB. That test only sees a build, and CI's web-tests job does not
     // build, so it is a local gate: `npm run build` before `npm test`.
-    chunkSizeWarningLimit: 4000,
+    //
+    // Raised to 4500 on 2026-11-30, the owner's call, after it was investigated rather than met.
+    // The chunk over the line was not `main` (3.95 MB) but the one the editor and the player share,
+    // `sharedWriteDiagnostics`, at 4.06 MB: the panel runtime (655 kB), the script API (571 kB),
+    // the preview surface (489 kB), the control renderer (305 kB) and the component verbs (246 kB),
+    // grown a component at a time by the Components showcase (the XY pad took it over the line at
+    // 4.04 MB, the Step Sequencer added 17 kB). No one module ran away. The trim worth having is the
+    // script API's documentation text, most of panelApi.js, which the runtime never reads: raised
+    // as its own task, to bring this chunk back down rather than to meet this number.
+    //
+    // Done on 2026-12-09, once the merge of main had taken the shared chunk to 4.59 MB, over the
+    // line again. The runtime now reads panelApiRuntime.js and a generated, word-free index of the
+    // API (panelApiIndex.generated.js); panelApi.js keeps the words and puts them back onto the same
+    // entries when the editor loads it. The script verbs read their ranges from a generated table
+    // (scriptFieldRanges.generated.js) instead of the inspector's field sets. Both are written by
+    // `npm run gen:runtime-tables`, and test/runtimeTables.test.js holds them fresh and holds the
+    // player and host entries clear of panelApi.js and inspectorFieldSets.js. The shared chunk
+    // came to 4.30 MB. The words then landed in `main`, at 4.69 MB, so the Script and Animation
+    // Designers load on first open (EditorCanvas.svelte) and take the words with them: `main` is
+    // 3.33 MB.
+    //
+    // And on 2026-12-10 the script engines: the C++, C# and Java interpreters (95 kB) and the
+    // sandbox, SES and QuickJS (136 kB), are imported when a panel's first script needs one
+    // (scripting/scriptSandbox.js, panelRuntime.js getHandlers), as Lua's always was. The shared
+    // chunk went from 4.30 MB to 4.07 MB. The player still carries them: dist-embed/ follows
+    // dynamic imports, 99 files where it was 94, the same 6.8 MB compressed.
+    chunkSizeWarningLimit: 4500,
     rollupOptions: {
       // Tree-shaking off: profiling showed Rollup's `include` pass (includeCallArguments alone
       // was ~49% of build time) accounted for 93% of a 4m22s build. Disabling it takes the build

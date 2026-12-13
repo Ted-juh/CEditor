@@ -36,6 +36,7 @@ import {
   MATRIX_CELL_STYLES, LCD_SCROLL_MODES, PIXEL_LAYOUT_TRANSITIONS,
 } from '../src/CE_Application/scripting/componentTables.js';
 import { MEMBER_BY_ID } from '../src/CE_Application/scripting/panelApi.js';
+import { LCD_MOTION_GROUPS, PIXEL_MOTION_GROUPS } from '../src/CE_Application/models/componentMotion.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sections = join(here, '..', 'src', 'CE_Application', 'sections');
@@ -128,34 +129,21 @@ function fieldOptions(section, key) {
   return selectOptions(field).map(([value]) => value);
 }
 
-/**
- * The option values of the picker bound to `field` in an editor — either a
- * `<select>` (options follow the anchoring `set('field'` in its onchange) or a
- * flat `<Segmented>` (its options array precedes the anchoring onchange prop).
- */
-function editorOptions(file, field) {
-  const source = readFileSync(join(sections, file), 'utf8');
-  const at = source.indexOf(`set('${field}'`);
-  assert.notEqual(at, -1, `${file} has no picker writing ${field}`);
-  const segOpen = source.lastIndexOf('<Segmented', at);
-  const selOpen = source.lastIndexOf('<select', at);
-  if (segOpen > selOpen) {
-    const close = source.indexOf('/>', at);
-    assert.notEqual(close, -1, `${file}'s ${field} Segmented picker never closes`);
-    return [...source.slice(segOpen, close).matchAll(/value: '([^']*)'/g)].map((m) => m[1]);
-  }
-  const close = source.indexOf('</select>', at);
-  assert.notEqual(close, -1, `${file}'s ${field} picker is not a <select>`);
-  return [...source.slice(at, close).matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+
+/** The option values, in order, of a picker the LCD's or the Pixel Display's editor draws from its motion groups. */
+function motionOptions(groups, key) {
+  const field = groups.flatMap((group) => group.fields).find((entry) => entry.key === key);
+  assert.ok(field, `no motion field ${key}`);
+  return selectOptions(field).map(([value]) => value);
 }
 
 test('the LCD and Pixel tables match the picker the editor renders', () => {
   // These two components have no layout module, so their values cannot be imported from the code
-  // that consumes them. Derived by test instead of by import: the editor's own `<select>` is the
-  // list of what the component understands, and this reads it out of the .svelte source.
-  assert.deepEqual(LCD_SCROLLS, editorOptions('DisplayEditor.svelte', 'scroll'));
-  assert.deepEqual(LCD_CURSORS, editorOptions('DisplayEditor.svelte', 'cursor'));
-  assert.deepEqual(PIXEL_ANIM_MODES, editorOptions('PixelDisplayEditor.svelte', 'animMode'));
+  // that consumes them. The editor's own picker is the list of what the component understands; their
+  // motion's pickers are data now (models/componentMotion.js, which the editors draw), read from there.
+  assert.deepEqual(LCD_SCROLLS, motionOptions(LCD_MOTION_GROUPS, 'scroll'));
+  assert.deepEqual(LCD_CURSORS, motionOptions(LCD_MOTION_GROUPS, 'cursor'));
+  assert.deepEqual(PIXEL_ANIM_MODES, motionOptions(PIXEL_MOTION_GROUPS, 'animMode'));
 
   // The coverage audit's crop. Each is consumed by a renderer conditional rather than by a table
   // any module exports, so the inspector's own picker is the source of truth. These sections' pickers
@@ -170,11 +158,10 @@ test('the LCD and Pixel tables match the picker the editor renders', () => {
   assert.deepEqual(CROSSFADER_ORIENTATIONS, fieldOptions('Crossfader', 'orientation'));
   assert.deepEqual(METER_ORIENTATIONS, fieldOptions('Meter', 'orientation'));
   assert.deepEqual(MATRIX_CELL_STYLES, fieldOptions('Matrix', 'cellStyle'));
-  // The LCD and Pixel editors are still hand-written, and still parsed.
-  assert.deepEqual(LCD_SCROLL_MODES, editorOptions('DisplayEditor.svelte', 'scrollMode'));
-  assert.deepEqual(PIXEL_ANIM_MODES, editorOptions('DisplayEditor.svelte', 'animMode'),
+  assert.deepEqual(LCD_SCROLL_MODES, motionOptions(LCD_MOTION_GROUPS, 'scrollMode'));
+  assert.deepEqual(PIXEL_ANIM_MODES, motionOptions(LCD_MOTION_GROUPS, 'animMode'),
     'the LCD and the Pixel display offer one animation vocabulary, so they share one table');
-  assert.deepEqual(PIXEL_LAYOUT_TRANSITIONS, editorOptions('PixelDisplayEditor.svelte', 'layoutTransition'));
+  assert.deepEqual(PIXEL_LAYOUT_TRANSITIONS, motionOptions(PIXEL_MOTION_GROUPS, 'layoutTransition'));
 });
 
 /* ------------------------------------------- the five hand-written families' documentation */

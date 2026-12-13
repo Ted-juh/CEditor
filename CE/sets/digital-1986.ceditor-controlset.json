@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "3d2b6ca7",
+  "fingerprint": "9e06bf3f",
   "set": {
     "id": "switchboard",
     "name": "Digital 1986",
@@ -71,6 +71,7 @@
       "display.screen": "FF050705",
       "display.backlight": "FF232523",
       "panel.surface": "FF232932",
+      "control.readout": "{text.label}",
       "section.surface": "FF1B2027"
     },
     "lamp": {
@@ -1050,6 +1051,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -1075,6 +1077,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "JetBrains Mono",
           "Background.Fill.gradientEnabled": false,
@@ -1137,6 +1140,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

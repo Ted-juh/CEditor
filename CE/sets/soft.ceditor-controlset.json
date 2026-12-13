@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "260335e9",
+  "fingerprint": "fceca9af",
   "set": {
     "id": "soft",
     "name": "Soft",
@@ -71,6 +71,7 @@
       "display.screen": "FF262A33",
       "display.backlight": "FF40444B",
       "panel.surface": "FFE8EAEE",
+      "control.readout": "{text.label}",
       "section.surface": "FFF0F1F4"
     },
     "lamp": {
@@ -1291,6 +1292,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,
@@ -1316,6 +1318,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Nunito Sans",
           "Background.Fill.gradientEnabled": false,
@@ -1378,6 +1381,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

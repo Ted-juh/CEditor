@@ -21,8 +21,12 @@
   import Grid3x3 from 'lucide-svelte/icons/grid-3x3';
   import Rows3 from 'lucide-svelte/icons/rows-3';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
 
   import { PERFORMANCE_FORMS } from '../utils/performanceShapes.js';
+  import FieldList from '../properties/FieldList.svelte';
+  import { STEP_SEQUENCER_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
+
   let { control = null } = $props();
 
   let core = $derived(getSection(control, 'Core'));
@@ -33,6 +37,7 @@
     if (!core?.id) return;
     updateControlProperty(core.id, `StepSequencer.${prop}`, value);
   }
+  function toggle(prop) { set(prop, !(q?.[prop] === true)); }
   function setTracks(next) { set('tracks', next); }
   function addTrack() { setTracks(componentListWithElement('StepSequencer', 'tracks', tracks, q)); }
   function updateTrack(index, key, value) {
@@ -81,6 +86,9 @@
     <NumberCell label="Beat line every" min={1} max={16} step={1} value={q.beatEvery ?? 4} onchange={(v) => set('beatEvery', v)} />
     <PropertyCell label="Running" span={2} hint="Starts the playhead in preview and in the exported plugin.">
       <PropertyToggle value={q.running === true} onchange={(next) => set('running', next)} />
+    </PropertyCell>
+    <PropertyCell label="Editable" span={2} hint="In Preview and the player, a click switches a step and a drag paints a run of them. Off: the pattern is changed only here and in the Designer.">
+      <PropertyToggle value={q.editable !== false} onchange={(next) => set('editable', next)} />
     </PropertyCell>
     {#if q.syncToTransport !== true}
       <PropertyCell label="" span={4} compact>
@@ -135,9 +143,18 @@
       ]} />
     </PropertyCell>
   </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/stepSequencerMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={STEP_SEQUENCER_MOTION_FIELDS} values={q} {set} />
+  </PropertySection>
 {/if}
 
 <style>
+  /* The inspector's field skin, as every section editor spells it. Its selects had none and drew as the
+     browser's own until its Motion block came from FieldList, which has it. */
+  .val { box-sizing: border-box; width: 100%; min-width: 0; height: var(--pp-field-height, 26px); padding: var(--pp-field-padding, 0 6px); background: var(--pp-field-bg, #1A1A1A); border: 1px solid var(--pp-field-border, #333); border-radius: var(--pp-field-radius, 3px); color: var(--pp-field-fg, #DDD); font-size: var(--pp-field-font, 11px); font-family: inherit; outline: none; }
+  .val:focus { border-color: var(--pp-field-focus, #5B9BD5); }
   .tempo-note { color: #F2C94C; font-size: 10.5px; line-height: 1.5; margin: 0; }
   .tracks { display: flex; flex-direction: column; gap: 4px; }
   .track-row { display: flex; align-items: center; gap: 4px; }

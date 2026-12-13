@@ -42,7 +42,7 @@ import {
   MODULE_EXT_ROOT, RUNTIME_ANY, RUNTIME_WEBVIEW, RUNTIME_PLAYER,
   isExtensionModule, moduleById, memberModule, allModules,
   registerExtension, unregisterExtension, registeredExtensions, clearExtensions,
-} from './panelApi.js';
+} from './panelApiRuntime.js';
 
 /** The languages a module may carry a prelude for. `webview` falls back to `javascript`. */
 export const EXTENSION_LANGUAGES = ['lua', 'javascript', 'python', 'webview'];

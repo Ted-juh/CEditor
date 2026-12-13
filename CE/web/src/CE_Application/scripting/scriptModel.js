@@ -14,11 +14,11 @@ import {
   SCRIPT_SCOPES,
   TIER1_LANGUAGES,
   RUNNABLE_LANGUAGES,
-  LIFECYCLE_HOOKS,
+  ALL_MEMBERS,
   ALL_EVENTS,
-} from './panelApi.js';
+} from './panelApiRuntime.js';
 
-const LIFECYCLE_BY_ID = Object.fromEntries(LIFECYCLE_HOOKS.map((h) => [h.id, h]));
+const LIFECYCLE_BY_ID = Object.fromEntries(ALL_MEMBERS.filter((m) => m.kind === 'lifecycle').map((h) => [h.id, h]));
 const EVENT_BY_FN = Object.fromEntries(ALL_EVENTS.map((e) => [e.fn, e]));
 
 function stableId(prefix = 'script') {

@@ -62,6 +62,14 @@ test('names as a screen reader says them, and the ones that say nothing', () => 
   for (const name of ['Cutoff', 'Filter cutoff', 'LFO Rate', 'Save patch', 'CUTOFF', 'tone1_lfo_shape', 'Osc 2 pitch', 'FADER']) {
     assert.equal(sayslittle(name), false, name);
   }
+  // The types counted since 2026-12-10: the ones a panel has several of say little by their word
+  // alone; those it mostly has one of ("Panic") only with a number after it.
+  for (const name of ['Keyboard', 'Keyboard_2', 'XY pad 3', 'Drum Pads 2', 'StepSequencer_1', 'Transport 2', 'Pitch wheel 2', 'Panic_1']) {
+    assert.equal(sayslittle(name), true, name);
+  }
+  for (const name of ['Panic', 'Transport', 'Pitch wheel', 'Lead keys', 'Filter XY', 'Setlist']) {
+    assert.equal(sayslittle(name), false, name);
+  }
 });
 
 function knob(id, name, extra = {}) {
@@ -92,6 +100,27 @@ test('which controls a screen reader stops on', () => {
   assert.equal(isOperable(createControl('Label')), false);
   const display = createControl('Knob', { Behavior: { valueFlow: 'display' } });
   assert.equal(isOperable(display), false, 'a display-only knob shows a value and takes none');
+  // With no Behavior section: the still ones and the containers are passed over, and the rest are
+  // stops in the player as in Preview. These were all left out until 2026-12-10, so a Keyboard
+  // still called "Keyboard 2" was never reported.
+  for (const type of ['Label', 'Image', 'Shape', 'Meter', 'ProgressBar', 'Background', 'Group', 'Container']) {
+    assert.equal(isOperable(createControl(type)), false, type);
+  }
+  for (const type of ['Keyboard', 'VectorJoystick', 'DrumPads', 'PitchWheel', 'Crossfader', 'Panic', 'LcdDisplay', 'MenuBar']) {
+    assert.equal(isOperable(createControl(type)), true, type);
+  }
+});
+
+test('a performance control is checked by name like any other', () => {
+  const keys = (id, name, extra = {}) => createControl('Keyboard', { Core: { id, name, ...extra } });
+  const found = nameFindings([
+    keys('bare', 'Keyboard_2'),
+    keys('lead', 'Lead keys'), keys('lead2', 'Lead keys'),
+    keys('bass', 'Keyboard_3', { screenReaderText: 'Bass keys' }),
+    createControl('Meter', { Core: { id: 'meter', name: 'Meter_1' } }),
+  ]);
+  assert.deepEqual(found.map((entry) => `${entry.id}:${entry.reason}`), ['bare:says little', 'lead:shared', 'lead2:shared'],
+    'a meter is not a stop, and a keyboard given its own name drops out');
 });
 
 test('the Access tool lists the operable controls whose spoken name says nothing', () => {

@@ -80,7 +80,8 @@ The CEditor window has these parts:
   your changes go to (**State**), and two buttons: **Device**, what the control is bound to, and
   **Scripts**, how many scripts it has. It is one row; on a narrow window it wraps onto a second or
   third, and only the open section keeps its name — the others show their icon, and their name when
-  you point at them.
+  you point at them. The panel stays where it is when the bar gets taller: the canvas takes the room
+  from the space above the panel, or scrolls by it when the panel is bigger than the canvas.
 - **The tabs**, in the menu bar's row after **Help**. Every open document has a tab: panels,
   device profiles, custom components, script workspaces, the Settings page and the HoSTage host.
   **+ New** and **Open** at the right end of the row start or open documents.
@@ -247,7 +248,8 @@ move it; right-click it to remove it. Guides are saved with the panel. The butto
 show or hide the rulers, the guides and the distance labels.
 
 **View → Grid** shows the grid and **View → Snap to Grid** makes controls snap to it; the panel's
-**Grid** tab sets its size and look.
+**Grid** tab sets its size and look. The grid is an aid to editing: it is drawn on the canvas only,
+never in Preview, on the Animation Designer's stage or in an exported plug-in.
 
 Zoom with **Ctrl++** and **Ctrl+-**, or **Ctrl+scroll wheel** to zoom where the pointer is. **Ctrl+0**
 fits the whole panel in the window. The scroll wheel scrolls; **Shift+wheel** scrolls sideways. Hold
@@ -294,7 +296,13 @@ tree lists them under it. Selected with the knob for **Create Component from Sel
 in too, the value as a layer that follows the knob's value.
 
 The labels that ride a knob's or slider's handles as they move are still its own: **Handle Labels**
-on its Labels tab.
+on its Labels tab. On a knob, **Sits** puts the value's label **At the tip** of its pointer, riding
+it round, or **In the cap**, still, in the middle of the dial; there a line or bar pointer becomes a
+tick at the rim, so the number is not struck through. On a vertical slider the label starts just past
+its cap, or past its scale where the ticks and their numbers reach further, and reads away from it.
+A slider's or a knob's value label is drawn in its set's **Fader and knob readout** colour, which reads
+on the set's panel (Settings → Control Sets, among the controls' colours). A knob's label that sits in
+the cap is lettered to read on the knob instead. A colour you give the label yourself is kept.
 
 A meter works the same way. It draws no reading and no caption of its own; the **Labels** section
 at the top of its **Meter** tab adds **+ Value** (the reading, printed with the meter's precision,
@@ -437,7 +445,15 @@ yourself stays yours, as on any control.
 
 From the keyboard, Tab reaches the bar; Left and Right choose a title, Home and End the first and
 the last; Enter, Space or Down opens its menu with the first row lit. With a menu open, Left and
-Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar.
+Right go to the next title's menu, and Escape closes the menu and leaves the keyboard on the bar. However
+the menu was opened, a bar worked from the keys is **Focused** in Preview, with the keyboard's ring.
+
+Its **Motion** section moves the titles: a line sliding to the title lit, a flash and a ring as a menu
+opens, and a Demo that lights them in turn (see Menu Bar motion).
+
+Like every control, a Menu Bar starts with quiet states — **Hover**, **Pressed**, **Focused** and
+**Disabled** — that change nothing until you give them a look or an animation (see States). Hover
+ends when the pointer moves into an open menu: the menu is drawn over the panel, not inside the bar.
 
 A script hears every pick as `onMenuPick` on the bar: `info.id` is the row, `info.menu` the title
 it is under, and `info.path` the ids from the title down. A script can also keep the bar true
@@ -588,6 +604,29 @@ so, and keeps its rendered fields for when they are off.
 While
 the parts draw the meter, the plain meter's own fill, arc and tick settings are hidden.
 
+How the parts fit the meter's box depends on what they draw. A **bar** (a part that fills, a cursor
+that slides along, a row of lamps lit in turn) runs the length of the box and fills it across: only
+the stretch of the reading grows, so a cursor still ends where its scale ends, and a cap, a lamp or
+the legend keeps its size. Round lamps in a row stay round, with more of them along a longer bar.
+**Orientation** on the **Meter** tab then offers **Horizontal** and **Vertical**: Vertical stands the
+bar up, filling from its foot, and a column drawn standing lies down under Horizontal. A box too
+short for the drawing shows it whole instead of squeezing it. A **picture** (a needle, an arc, a
+counter's figures) keeps its shape and is fitted whole, cut to what it draws, and Orientation is not
+offered for it. A new meter or progress bar whose set draws it as a picture is placed in a box of the
+picture's shape: a console's VU meter lands about 149 by 75.
+
+Two things move a meter by itself, under **Motion** on its **Meter** tab. **Rise** and **Fall** say
+how long its drawing takes to reach a new level going up and coming back, and **Overshoot** how far
+past it the needle swings first: a VU meter's 300 ms with a little overshoot, a PPM's quick rise
+and slow fall. Both at 0, it jumps to each level, as before. Only the drawing waits: its reading,
+a Label showing it, and what its animations hear are the level as it arrives. A **Needle** effect
+moves through the same ballistics: a self-test on a lazy needle never quite catches its sweep, and
+hands back to the level without a jump. **Test signal** moves
+a meter in Preview while nothing else gives it a level: **Programme** (a beat and a phrase that
+reaches the top), **Sweep** (up and down in six seconds) or **Bursts** (quiet, with a burst to the
+top every 2.4 seconds). Every meter on one signal moves as one. An exported plug-in never plays it:
+there a meter shows what it is sent.
+
 The **context bar** above the canvas holds the settings you change most often — text, fill, border,
 size and position, effects and icon — so you can often work without the properties panel.
 
@@ -595,7 +634,9 @@ size and position, effects and icon — so you can often work without the proper
 
 A **control set** is a complete visual style for the ready-made controls: the colours and, for many
 sets, the shape of the knobs and the finish of the buttons and the panel. Every new panel starts with
-**Graphite**. Choose another on the panel's **Background** tab under **Control set**; every control that
+**Graphite**, whose meters and progress bars are drawn plain, with every orientation and colour
+setting of their own; **Control design** on a meter's **Core** tab gives one the bar's parts
+instead. Choose another on the panel's **Background** tab under **Control set**; every control that
 has not been given its own look follows the change. On a control's **Core** tab, **Control design**
 pins that one control to a different design, form and size.
 
@@ -645,8 +686,10 @@ changed: the window names a copy of it, the change goes into the copy, and the p
 The control then inherits the applied values from the set again. It is one undo step.
 
 **Edit on Panel**, in Settings → Control Sets, starts from the set instead: it places one of the family's
-controls on the open panel, selected, with a banner above the status bar. Style it, then press **Apply
-to Set** in the banner, or **Cancel** to take it away.
+controls on the open panel, selected, with a card in the bottom-left corner of the canvas (under the
+"Scripts are paused" card when that shows too). Style it, then press **Apply to Set** on the card, or
+**Cancel** to take it away. The card's **×** folds it to an **Editing <family>** chip, which opens it
+again.
 
 A family can also use a **library component** instead of a design. In Settings → Control Sets, the
 family's design list has a **Library components** group with the components in your library that can
@@ -800,6 +843,43 @@ puts the images inside.
 The dock's **Assets** tool manages the images of custom components, including **filmstrips**: one
 image holding every frame of a knob or switch, one after another.
 
+### Patterns
+
+A pattern is one small picture — a wave, dots, lines — repeated across a control and painted in a
+colour you choose, behind the control's text or in front of it. A control can have several. On the
+control's **Background** tab, press **Add a pattern** under **Patterns**; each pattern then has its
+own section:
+
+- **Tile** — the picture: a sine, triangle, saw or square wave, dots, stripes, a grid, checks,
+  chevrons or scan lines; or **Your image**, which reads a picture into the panel, so it travels with
+  it. Its opaque pixels are painted in the tint, so a one-colour PNG works best.
+- **Tint** and **Opacity** — its colour (with its own see-through amount) and how strongly it shows.
+- **Size** — 1 is the tile as drawn, 2 twice as large.
+- **Repeat** — everywhere, along **One row** or down **One column**; **Sits** puts a row at the top,
+  middle or bottom (a column at the left, centre or right), and **Offset** moves it from there.
+- **Place** — **Behind the content**, over the fill, or **In front of the content**, over the text.
+  A part's pattern goes in front of the part's own words and picture the same way, clipped to the
+  part's shape.
+- A state can change a pattern (its tint, **Opacity**, **Size** or **Speed**, on its **States** tab),
+  and with a colour animation on the control the change eases on its timing: the pattern fades,
+  grows and speeds up or slows down, keeping its place as it moves.
+- **Speed** and **Direction** — set a speed, in pixels a second, and the pattern moves on its own:
+  right, left, up, down or at any angle. A row moves only left or right, and a column only up or
+  down. A moving pattern plays in Preview, on the Animation tool's stage and in the exported plugin;
+  on the design canvas it is drawn still, and it stops when the computer is set to reduce motion.
+- **Blend**, **Flip** and **Show** — how it mixes with what is under it, mirrored, or switched off.
+
+A pattern's tint can be animated like a fill colour: in the **Animation** tool it is
+**Background › Pattern 1 tint**.
+
+A moving pattern costs the computer a little every frame, and so does every animation that loops. A
+panel can keep up to ten things moving (a gradient that turns or sweeps counts as two, and a looping
+scene counts each of its clips); over that,
+the status bar shows the count in amber, the **Animation** tool shows **Panel: … loops**, and the
+**Export** tab says so above **Export Plugin** — the plugin still builds. Click any of them to go to
+the loops one by one. In the **Export** tab, **Patterns at 30 fps** makes moving patterns in the
+exported plugin step thirty times a second: about 40% lighter, and most look the same.
+
 ### Shapes
 
 A **Shape** draws a rectangle, ellipse, line, triangle, star, arrow and more; choose the **Kind** on its
@@ -812,6 +892,630 @@ An **LCD Display** looks like the character display of a synth — or a segment 
 one — and a **Pixel Display** is a dot-matrix screen. Edit them in the dock's **Screen** tool. A display
 holds no values of its own: each line or element shows the value of another control, as text, a
 number, a bar, a needle or a small graph.
+
+An LCD's **Screen effects**, in the Screen tool, play in the screen itself, as a display on a synth
+does, and only in its cells, in its own colour: **Power**, as the panel opens (the backlight fading
+up and the rows coming on, a row of solid blocks as a self-test, a VFD warming, or a splash of its
+own typed in and held, a `|` between its rows); **Change**, as its words change, in only the cells
+that changed (they roll, flash, are typed again, leave a fading ghost, or flicker through other
+glyphs, and a value turned without stopping only rolls); **Page**, as its page changes (a wipe, a
+slide, a blank or a dissolve); and the backlight, which dims after so many seconds with nothing new
+and flashes as a message, an overlay page, comes up. They play in Preview and the exported plug-in,
+never on the canvas while you edit, and not at all when the computer asks for reduced motion.
+
+A Pixel Display has **Screen effects** of its own, in the dots: **Power** (the backlight and then the
+rows, every dot lit a moment as a self-test, a VFD warming, a tube's line opening out to the screen,
+or a splash of words typed and held); **Change**, as an element's words change, in only the
+characters that changed (they roll up a dot at a time, flash, are typed again, leave a fading ghost,
+scramble, or dissolve); **Page** (a wipe, a blank, a dissolve dot by dot, a pixelation coarse to
+fine, or a **Cascade**, its elements coming on one after another); **Arrive**, its elements sliding
+or dropping in as a page shows; the backlight's dim and flash, as on an LCD; and its phosphor:
+**Afterglow**, a dot fading as it goes out so what moves leaves a trail, **Refresh Roll**, a brighter
+band rolling down the glass, and **Burn-in**, what was lit a few seconds staying faintly when it goes
+out, and healing. Under **Every element**, **Marquee**, **Blink**, **Smooth** and **Peak Hold** reach
+every element at once, and **Test Signal** moves the bars, needles, scopes and readings that have
+nothing behind them, in Preview only and never in an exported plug-in. The same rules hold as for the
+LCD: in Preview and the plug-in, never on the canvas, not at all under reduced motion.
+
+### The keyboard
+
+A **Keyboard** is a piano's keys: a click plays a note, a drag across the keys a glissando, and
+**Latch** holds a chord with one pointer. Under **Action & light** a key can go down as a real one
+does (**Travel: Dip**, its front lip closing up and a shadow falling from the keys behind, with
+**Press**, **Release** and **Spring** times), glow, light in the held colour or paler the softer it
+was played or in a colour of its own note, fade over an **Afterglow** once let go, and light a lamp
+above itself (**Light guide**). None of that changes what a key sends. Under **Notes in**, **Echo**
+lights the keys for notes arriving on MIDI in (it shows them and sends nothing; off unless you turn
+it on, as a synth that echoes what you play back would light every key twice), and **Demo** plays a
+phrase or chords on the keys in Preview, so a keyboard moves with nothing plugged in. The demo sends
+nothing and never plays in an exported plug-in. A click on the keyboard's edge, off the keys, plays
+nothing.
+
+### The envelope
+
+An **Envelope** draws a shape of points you drag, and its playhead moved only as another control's
+value moved it. Under **Motion** it can run itself. **Play: On notes** runs it as notes are played on
+the panel's keyboards and arrive on MIDI in: through its attack and decay at its own times (its width
+stands for a second unless a script's `timeMax()` says otherwise), waiting at the sustain point while
+a note is held, or going round a stretch of the curve with **Hold: Loop**, and through its release as
+the note ends; with **Legato**, a note played while another is held carries on rather than starting
+again. **Demo** plays notes of its own, in Preview only. It shows the notes and sends nothing: an
+envelope running is a drawing, and off unless you turn it on. Then how its playhead looks as it runs
+(**Trace**: a dot, a comet's tail or a glow; **Level Lines** to both axes with its level; **Sweep
+Fill**); the stage it is in (**Light Stage**, **Point Pulse** as a point is passed, **Sustain
+Breath** while held, **Stage Names** thrown as they begin, which a script's `onStage` hears too); a
+new shape eased into over **Morph** milliseconds, or the old one left faintly (**Ghost**); the curve
+drawn on (**Draw On**) and its points popping in (**Points In**) as the panel opens; and under the
+hand, a point that grows (**Grow**), its time and level beside it (**Readout**) and **Guides** to the
+axes as it is dragged. All of it plays in Preview and the exported plug-in, never on the canvas
+while you edit; under reduced motion only the playhead moves.
+
+### The XY pad
+
+An **XY pad** (a **Vector Joystick**) sends X and Y as you drag its puck, and how much of each corner
+the puck stands for, each a port a binding can take; it can spring back to rest when let go. Under
+**Motion** it can show more of what it is doing. Under the hand, the puck can grow (**Grow**), send a
+ring from where it is touched (**Ripple**), glow while held (**Glow**), stretch along a fast move
+(**Stretch**) and bounce as it comes to rest (**Settle**). Behind it, under **Trail style**, it can
+leave a **Comet**, a **Ribbon**, **Dots**, **Echo**es of itself or **Ink** that stays a while; the
+old **Line** keeps its count of points. The pad itself can light the grid lines near the puck (**Lit
+grid**), ripple across the grid from a touch (**Grid ripple**), tint the quarter the puck is in
+(**Quadrant**) and draw itself in as the panel opens (**Draw on**). Its corners can grow with their
+share of the blend (**Weights**), light the nearest and throw its name as it changes (**Nearest**),
+and show their shares in per cent (**Shares**). It can show X and Y beside the puck
+(**Coordinates**), where the crosshair meets the edges (**Rulers**), or thrown up as the hand lets go
+(**Throw**), and name its axes along the edges (**Axis names**): **X name** and **Y name**, or, left
+empty, what X and Y are bound to. **Demo** moves the puck by itself (a circle, a figure eight, or a
+wander that never repeats) in Preview only: it moves what is drawn and sends nothing, a hand takes the
+puck over, and a moment after you let go the demo takes it back. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
+motion nothing moves but what your hand moves, and the readouts still show.
+
+### The step sequencer
+
+A **Step Sequencer** plays a pattern of steps, tracks down and steps across, while **Running**, at its
+own tempo or the transport's. In Preview and the exported plug-in a click switches a step on or off
+and a drag paints a run of them (a drag begun on a lit step rubs them out); turn off **Editable** to
+leave the pattern to the editor. Under **Motion** it can show more of what it plays: the playhead as a
+**Line** or **Rings** round the cells instead of the column, sliding to the next step (**Glide**) and
+leaving a **Comet** of the steps just played; a step as it plays, its lit cells flashing, popping,
+sending a ring out or lighting and fading over the note (**As a step plays**), and the names of its
+rows lit (**Row light**); the beat lines flashing as they are reached (**Beat flash**), step one marked
+and glowing as the pattern comes round (**Downbeat**), a wash across as it starts again (**Sweep**), and
+each lit cell as tall as it is hard (**Tall**, square cells only); the step it is on (**Step**), the
+notes it plays thrown up by name (**Notes**), and bar, beat and step as a DAW counts them (**Bar &
+beat**); and under your hand, a step that pops as you switch it (**Step pop**) and a run that stays
+outlined as you paint it (**Trail**). **Demo** walks the pattern by itself in Preview while it is not
+Running: it draws the walk and plays no note, and never in an exported plug-in. All of it plays in
+Preview and the plug-in, never on the canvas while you edit; under reduced motion nothing walks by
+itself, and the step, bar and beat still show.
+
+### The pitch and mod wheels
+
+A **Pitch Wheel** bends both ways and springs back to the centre when you let go; a **Mod Wheel** stays
+where you leave it. Both are the touch strip (**Ribbon**) drawn as a wheel, flat or realistic, and the
+strip takes most of what follows too. Under **Motion** a wheel can show more of what it is doing: its
+surface turning as it moves (**Ridges**, on a flat wheel; the realistic one turns already), a shudder as
+it springs back to rest (**Settle**), rising under your hand (**Lift**), and a tick of light as it passes
+its rest (**Detent**); a light that grows the further it is moved (**Bend light**), a rail beside it
+filled to the value (**Rail**), a lamp lit while it rests (**Rest lamp**) and a ladder of LEDs (**LEDs**);
+the value thrown up as you let go (**Throw**); an arc beside it from rest to where it is (**Arc**), ghosts
+of where it just was (**Echo**) and ticks along the slot with the nearest lit (**Ticks**). Under
+**Display**, **Readout in** says the readout's value **as set**, in **Semitones** of the **Bend range**,
+or as a **MIDI value** (0–127, or a bend of ±8192). **Demo** moves the wheel by itself in Preview (a
+**Vibrato**, a **Swell** or a **Sweep**): it moves what is drawn and sends nothing, your hand takes it
+over, and a moment after you let go the demo takes it back. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and what shows the value still does.
+
+### Drum Pads motion
+
+Under **Motion** a **Drum Pads** grid can show more of what you play on it. As a pad is struck, it can
+light white and fade (**Flash**), send a ring out from where it was struck (**Ripple**), sink under the
+hit and spring back (**Press**) and spill its light onto the pads around it (**Splash**). A held pad can
+be lit as brightly as it was struck (**Velocity light**), stay warm a moment after you let go
+(**Afterglow**), warm up the more often it is struck and cool again, with a bar at its foot
+(**Heat**), and be pinched out when its choke group cuts it (**Choke snuff**). Each restrike of a roll
+can strobe the pad (**Roll strobe**), and a flam's grace note can show as a ghost of the pad just before
+the hit (**Flam**). The drum's name (**Name thrown**) or how hard it was struck (**Velocity thrown**) can
+be thrown up off the pad, and the last hit can slide into the header (**Header ticker**). **Demo** strikes
+a groove on the pads by itself in Preview (**Rock**, **Breakbeat** or **Four on the floor**, with rolls,
+flams and open hats a closed one cuts): it draws the strikes and sends no note, your first strike takes
+it over, and two seconds after your last it plays again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and a held pad still shows how hard it was struck.
+
+### Crossfader motion
+
+Under **Motion** a **Crossfader** can show more of what its handle is doing: growing a little while you
+hold it (**Lift**), a tick of light as it passes the centre detent (**Snap**), a shudder as its spring
+brings it back to rest (**Settle**), and ghosts where it just was, a fast move left as a streak
+(**Trail**). Each end can be lit by how much of its side is heard (**Side glow**), the two sides' colours
+washed across it as they mix (**Wash**), and a flash can mark the moment the handle reaches an end
+(**Cut flash**), with that side's name thrown up (**Throw**). **Readout** says the blend between the two
+names, as **Percent** (how much of each, out of a hundred) or **Decibels** (each side's gain under the
+fader's curve). **Demo** moves the handle by itself in Preview (a **Sweep** from end to end, **Cuts** in
+time between the ends, or a slow **Drift** about the centre): it moves what is drawn and sends nothing,
+your hand takes it over, and a moment after you let go the demo takes it back. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing moves, and the readout still says the blend.
+
+### Chord Pad and Arp motion
+
+Under **Motion** a **Chord Pad** can show more of the chord you take: its pad blooming out (**Bloom**),
+its keys on the piano strip lighting one by one, low to high, at the pad's strum (**Strum light**), a
+needle in the wheel's hub turning to it (**Needle**, the wheel only) and lines from its pad to each of
+its keys (**Voice lines**); its name (**Chord thrown**) or its numeral in the key (**Roman thrown**) can
+be thrown up off the pad. **Demo** plays a **Progression** on the pads by itself in Preview, four chords
+a bar each (I–V–vi–IV in a major key, i–♭VI–♭III–♭VII in a minor one): it draws the chords and sends no
+note, your hand takes it over, and two seconds after you let go it plays again. An **Arpeggiator** can
+show more of its walk: the head sliding to the next step (**Glide**), the steps just played fading
+behind it (**Comet**), each step's cell popping (**Step pop**), the note lit for as long as its gate
+holds (**Gate light**) and each note's name thrown up (**Note thrown**). Its **Demo**, **Walk**, walks its
+notes by itself in Preview while it is not running, drawn and never sent; **Running** plays for real.
+All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demos
+never in a plug-in; under reduced motion nothing plays by itself.
+
+### Note Ribbon motion
+
+Under **Motion** a **Ribbon Keyboard** can show more of the finger on it: the zone under the finger lit
+(**Zone glow**), a trail of where it slid (**Trail**), a ring where it lands (**Ripple**) and the touch
+growing while the finger is down (**Lift**). Each note's name can be thrown up off its zone (**Note
+thrown**), the scale's degrees written on its zones, the one played lit (**Degrees**), the step from the
+note before named as a musician writes it, "M3 ↑" (**Interval**), and the zones just played left glowing
+as they fade (**Afterglow**). **Pitch bubble** puts the note on the touch, with how many cents off it the
+finger is while gliding; **Snap pull** draws the touch pulling to the centre of its zone (not on a
+gliding strip). **Demo** puts a finger on the strip by itself in Preview (a **Melody** or an
+**Arpeggio** in its key, or a **Glide** up the strip, a vibrato and back): it draws the touch and sends
+no note, your finger takes it over, and two seconds after you let go it plays again. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing plays by itself, and the degrees still show.
+
+### Transport motion
+
+Under **Motion** a **Transport** can show its beat without your reading it: the face flashing on each
+beat, harder on the first of the bar (**Beat flash**), a lamp for each beat of the bar with the one it is
+on lit (**Beat lamps**), a metronome's needle beside the tempo swinging beat to beat (**Pendulum**) and a
+ring from the play button as each bar begins (**Bar ring**). The readout can roll over as each bar begins
+(**Odometer**), a line along the bottom fill through each bar (**Progress**), a marker along the top show
+where it is in its loop (**Loop sweep**, its own loop only), and the count-in's numbers be thrown up over
+the face (**Count thrown**). The tempo's numbers can pulse on the beat (**Tempo pulse**), and the bar's
+eighths be drawn along the top with the off-beats as late as the swing plays them (**Swing lean**).
+**Demo** draws a clock running by itself in Preview, at the transport's tempo and through its loop
+(**Run**), or counting in first (**Count-in and run**): it is drawn only, never the panel's real clock,
+and pressing **Play** runs the real one in its place; two seconds after you stop it the demo runs
+again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion nothing moves, and the lamps, the line and the loop still
+say where it is.
+
+### Matrix motion
+
+Under **Motion** a **Matrix** can show what goes where without your reading the numbers: a light
+travelling each route, along its source's row to the cell and up to its destination, faster the deeper
+the route (**Route pulse**); each cell glowing as deep as its route (**Cell glow**); a lamp beside each
+source's name, pulsing at a rate of its own (**Source pulse**); and under each destination's name a line
+as long as all that reaches it (**Sums**). Under your hand, the amount can be thrown up as you let go of a
+cell (**Value thrown**), the cell you hold lit with its row and its column (**Halo**), and a cell set from
+outside, by a script or the synth, flash as it changes (**Change flash**). **Demo** moves the amounts by
+themselves in Preview: each route breathing (**Sweep**), or routes patched in one at a time by a hand
+drawn as one, which lights its halo and throws its value as yours would (**Patch**). The Demo is drawn
+only and sends nothing; take a cell and it waits for you, two seconds after you let go it moves them
+again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion nothing moves, and the glow and the sums still show how
+much goes where.
+
+### Looper motion
+
+Under **Motion** a **Looper** can show its loop going round: the lanes flashing as it comes round
+(**Lap flash**), a wash fading behind the playhead (**Trail**), the part of each take played this lap lit
+(**Played lit**) and four lamps along its foot counting the laps (**Lap lamps**). Each take can show what
+it is doing as it plays: the dot on it glowing as high as it is (**Bead glow**), its value as a number at
+the lane's top right (**Readout**), a spark where it turns as the playhead passes (**Peaks**) and a level
+at the lane's end, what the lane sends (**Level**). While you record, the lane can be rimmed in red
+(**Rec glow**), the pen's tip and its last stroke glow (**Pen**), and as you let go the take you replaced
+fade out behind the new one (**Take swap**). **Demo** draws takes by itself in Preview: a hand drawn as
+one records a take on each lane in turn (**Draw**), or each take turns into the next shape (**Shapes**).
+The Demo's takes are drawn only, never stored and never sent; press in a lane to record and it waits for
+you, two seconds after you let go it draws again. All of it plays in Preview and the exported plug-in,
+never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves
+but the playhead, and the part played, the numbers, the levels and the lamps still show where it is.
+
+### Macro motion
+
+Under **Motion** a **Macro** can show its turn round the ring: a glow along it, brighter the further it is
+turned (**Ring glow**), ticks round it lit as the turn passes them (**Ring ticks**), a trail fading behind
+the pointer (**Trail**) and the value thrown up over the knob as you let go (**Value thrown**). Its lanes
+can show how they follow: light running along each bar the way it moves (**Flow**), each lane following a
+moment after the one above (**Cascade**: drawn only, the numbers say where each really is), all each lane
+can reach outlined on its track (**Reach**) and the curve each follows drawn across its track with a dot
+riding it (**Curve**). And what joins them: a wire from the knob to each lane, lit while it moves
+(**Wires**), a lane flashing as it reaches either end of its reach (**End flash**) and chevrons running
+back along a lane that goes the other way (**Reverse marks**). **Demo** turns the knob by itself in
+Preview: end to end and back (**Sweep**), to one place after another by a hand drawn as one, which
+throws the value it lets go of as yours would (**Recall**), or drifting (**Wander**); a set's knob turns
+with it. The Demo is drawn only, its numbers included, and nothing is sent; turn the knob and it waits
+for you, two seconds after you let go it turns it again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and the ring, the reach, the curves and the wires still show what goes where.
+
+### Turing machine motion
+
+Under **Motion** a **Turing machine** can show its head walking the register: a glow round the step
+playing (**Head glow**), each step flashing as the head reaches it (**Step flash**), the steps just
+played lit behind it (**Trail**) and each value thrown up as it plays (**Value thrown**). It can show
+what chance does: a step that changes as it plays flashing (**Change flash**), its old height left
+outlined and fading (**Ghost**), a padlock, shut when the loop is locked, and a meter of how locked it is
+(**Lock**), and the field flashing as the head comes round (**Loop seam**). And the gate: its light
+flashing as a step opens it (**Gate flash**), the threshold drawn across the bars (**Threshold**) and a
+ring spreading from the gate as it opens (**Gate ring**). **Demo** draws the register by itself in
+Preview: a hand drawn as one draws a new shape across the steps, one after another (**Seed**), or the
+register evolves as chance goes from locked to wild and back (**Drift**). The Demo is drawn only and
+nothing is sent; paint the bars and it waits for you, two seconds after you let go it draws again. All
+of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never
+in a plug-in; under reduced motion nothing moves but the head, and the lock and the threshold still
+show how it plays.
+
+### Recorder motion
+
+Under **Motion** a **Recorder** can show its take as it plays: each note lit as the playhead plays it
+(**Note flash**), a glow along the playhead (**Head glow**), each note's name thrown up as it starts
+(**Note thrown**) and the row of what sounds lit, its name in the gutter too (**Row light**). As you
+record, the face can be rimmed in red, blinking while armed (**Rec pulse**), a note being played in get
+a bright tip (**Ink**), older passes fade back under the newest as you overdub (**Layers**), and the
+count-in's beats show large across the roll (**Count-in**). And the take at a glance: a stalk under each
+note as hard as it was played (**Velocity**), the melody's line through its notes (**Contour**) and the
+roll flashing as the playhead comes round (**Loop seam**). **Demo** plays a take of its own by itself in
+Preview (**Play**), or counts in, records a pass, plays it, overdubs another and plays both
+(**Record**). The Demo's take is drawn only and no note is sent; arm the recorder and it waits for you,
+two seconds after you stop it plays again. All of it plays in Preview and the exported plug-in, never on
+the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the
+stalks and the contour still show what was played.
+
+### Orbit motion
+
+Under **Motion** an **Orbit** can show its satellites going round: each ring lit for a stretch behind its
+satellite (**Path arc**), a ring flashing as its satellite comes round (**Lap flash**), the hub pulsing as
+each cycle begins (**Hub pulse**) and ticks round the edge lit as satellites pass (**Edge ticks**). It can
+show what each sends: a meter for each along the left edge (**Meters**), a spark at the top of each swing
+(**Peak spark**), each satellite's shadow on the axis its output is read from (**Shadow**) and each output
+traced over the last second and a half (**Scope**). And how they stand to one another: lines between
+them, brighter the closer (**Links**), and a flash from the hub where two line up (**Line-up**). **Demo**
+moves the orbit by itself in Preview: a hand drawn as one carries a satellite to a new orbit at a time
+(**Drag**), or the whole orbit speeds up and slows down (**Speed**). The Demo is drawn only and nothing is
+sent; press on the orbit and it waits for you, two seconds after you let go it moves it again. All of it
+plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a
+plug-in; under reduced motion nothing moves but the orbit itself, and the meters, the shadows and the
+links still show what it sends.
+
+### Kinetic motion
+
+Under **Motion** a **Kinetic** can show its ball in flight: stretched along its flight and squashed
+against the wall it hits (**Squash**), glowing hotter the faster it goes (**Heat**), with ghosts of it
+left behind (**Ghosts**) and an arrow the way it flies (**Arrow**). It can show the walls it meets: the
+wall flashing where it was hit (**Wall flash**), a ring spreading from the impact (**Impact ring**) and
+the bounces counted in the corner (**Bounces**). And what it sends: lines from the ball to the left edge
+and the foot, where its y and x are read (**Crosshair**), a meter of its speed (**Speed meter**) and a lamp
+lit as the bounce gate fires (**Gate lamp**). **Demo** moves a ball of its own by itself in Preview: flung
+by a hand drawn as one (**Fling**), or falling as the box tips from side to side (**Tilt**). The Demo's
+ball is drawn only and nothing is sent; fling the ball and it waits for you, two seconds after you let go
+it moves its own again. All of it plays in Preview and the exported plug-in, never on the canvas while
+you edit, and the Demo never in a plug-in; under reduced motion nothing moves but the ball, and the
+crosshair and the meter still show what it sends.
+
+### Constellation motion
+
+Under **Motion** a **Constellation** can show its probe as it travels: its path left behind it, fading
+(**Trail**), ripples from it as it goes (**Ripple**), a line from it to every star as heavy as that star
+weighs in the blend (**Weights**), and the star it recalls flashing as the recall changes (**Recall
+flash**). It can show its stars: twinkling, each at a pace of its own (**Twinkle**), each with a halo as
+big as its share of the blend (**Halo**), and the recalled star's name thrown up as it is picked (**Name
+thrown**). And what it sends: a bar for each target along the foot (**Target bars**), and light travelling
+the links between stars (**Link pulse**). **Demo** moves the probe by itself in Preview: drifting over
+the map (**Drift**), or carried from star to star by a hand drawn as one (**Tour**). The Demo's probe is
+drawn only and nothing is sent; drag the probe or a star and it waits for you, two seconds after you let
+go it moves again. All of it plays in Preview and the exported plug-in, never on the canvas while you
+edit, and the Demo never in a plug-in; under reduced motion nothing moves but the probe, and the weights,
+the halos and the bars still show the blend and what it sends.
+
+### Timbre motion
+
+Under **Motion** a **Timbre** pad can show its puck as it moves: its path left behind it, fading
+(**Trail**), ripples from it as it goes (**Ripple**), its glow in the anchors' colours as it blends them
+(**Tint**), and lines from it to the left edge and the foot with where it reads on each axis
+(**Crosshair**). It can show its anchors: a line from the puck to each, as heavy as that anchor weighs in
+the blend (**Weights**), each anchor swelling with its share (**Swell**), and the leading anchor's name
+thrown up as it takes the lead (**Name thrown**). And what it sends: a bar for each target along the top
+(**Target bars**), and a ring round the puck divided between the anchors by their weights (**Blend
+ring**). **Demo** moves the puck by itself in Preview: wandering over the pad from where it sits
+(**Wander**), or carried from anchor to anchor by a hand drawn as one (**Visit**). The Demo's puck is drawn
+only and nothing is sent; drag the puck or an anchor and it waits for you, two seconds after you let go
+it moves again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit,
+and the Demo never in a plug-in; under reduced motion nothing moves but the puck, and the tint, the
+weights, the swells, the bars and the ring still show the blend and what it sends.
+
+### Router motion
+
+Under **Motion** a **Router** can show what comes in: the input's last two seconds drawn across its bar
+(**History**), the source's lamp flaring as the input moves (**Lamp**), and the input as the controller
+sends it, 0 to 127, in its bar (**Value**). It can show the curve at work: the output's path along the
+curve, fading (**Trace**), the curve lit up to where the input is (**Curve light**), and a node flashing
+as the input passes it (**Node flash**). And what each destination is sent: wires from the curve's output
+to each lane, lit as the value flows (**Wires**), each lane's peak held a moment and then falling (**Peak
+hold**), and each lane glowing with what it sends (**Lane glow**). **Demo** moves the input by itself in
+Preview: a hand rolling the wheel up and down (**Sweep**), or a breath swelling and letting go
+(**Breath**). The Demo's input is drawn only and nothing is sent; drag a curve node, or play the real
+controller, and it waits for you, two seconds after you let go it moves again. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing moves but the input, and the value and the lanes' glow still show what it
+sends.
+
+### Phrase motion
+
+Under **Motion** a **Phrase** sequencer can show its head at work: the playing column lit and outlined
+(**Column glow**), each note flashing as it plays (**Note flash**), the columns just played lit behind the
+head (**Trail**), and each note's name thrown up from its cell as it plays (**Note thrown**). It can show
+the pattern as a melody: a line through the highest note of each step, in time (**Contour**), the gutter's
+label lit for each row sounding (**Row light**), the bar line flashing as the head crosses it (**Bar
+flash**), and each note's velocity as a bar in its cell (**Velocity**). **Demo** draws a pattern by itself
+in Preview: a melody painted cell by cell by a hand drawn as one, then played (**Compose**), or the
+pattern moved up and down the scale a degree at a time (**Transpose**); on a stopped phrase it walks a head
+of its own. The Demo's notes are drawn only and nothing is played; paint a cell and it waits for you, two
+seconds after you let go it draws again. All of it plays in Preview and the exported plug-in, never on
+the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves but the
+head, and the contour and the velocities still show the pattern.
+
+### Setlist motion
+
+Under **Motion** a **Setlist** can show the moment one scene gives way to the next: the highlight sliding
+from the old scene to the new one (**Slide**), the new scene flashing as it is called (**Flash**), its
+name thrown up across the list (**Name thrown**), and the header's lamp flaring (**Lamp**). It can show
+where the set is: the scene after this one outlined, pulsing (**Up next**), a bar under the header of how
+far through the set (**Progress**), and a dot on the current scene beating at its tempo (**Tempo
+pulse**). **Demo** moves the setlist by itself in Preview: stepped a song at a time by a foot on the pedal
+(**Step**), or scenes picked here and there by a hand drawn as one (**Jump**). The Demo's scene is drawn
+only and nothing is recalled or sent; click a row and it waits for you, two seconds after you let go it
+moves again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and
+the Demo never in a plug-in; under reduced motion nothing moves, and up next and the progress still show
+where the set is.
+
+### Harmoniser motion
+
+Under **Motion** a **Harmoniser** can show how its harmony is built: the added notes blooming out from
+the one you played, nearest first (**Bloom**), arcs from the played key to each added one (**Arcs**), the
+chord's name thrown up as it changes (**Name thrown**), and each added key marked with its interval from
+the played note (**Intervals**). It can show its keys: the sounding keys glowing (**Glow**), a chord let
+go fading out rather than snapping off (**Release**), and each sounding key's note name at its foot
+(**Note names**). **Demo** plays by itself in Preview: a tune played by a hand drawn as one, harmonised
+(**Melody**), or the scale walked up and down a degree at a time, each degree's chord shown (**Scale**).
+The Demo's notes are drawn only and nothing is sent; press a key, with the mouse or a keyboard, and it
+waits for you, two seconds after you let go it plays again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves, and the arcs, the intervals and the names still show the chord.
+
+### Split Zone motion
+
+Under **Motion** a **Split Zone** can show where each note goes: a line from each key held up to the zone
+that takes it (**Lines**), the zone's band flashing as it takes a note (**Band flash**), its channel and
+transposition thrown up ("ch1 −12", **Channel thrown**), and the key a transposed note lands on, ringed
+in its zone's colour (**Landing**). It can show the zones themselves: the split points marked in the band
+strip, ready to drag (**Edges**), each zone's keys tinted its colour (**Tint**), and each band counting the
+notes it is playing (**Counts**). **Demo** moves it by itself in Preview: notes played across the zones by
+a hand drawn as one (**Play**), or the split point between two zones dragged back and forth
+(**Split**). The Demo's notes and splits are drawn only and nothing is sent; press a key, or grab a split
+point, and it waits for you, two seconds after you let go it moves again. All of it plays in Preview and
+the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
+motion nothing moves, and the edges, the tint and the lines still show the split.
+
+### Constraint motion
+
+Under **Motion** a **Constraint** can show its rule at work: an arrow on each bar the rule pushed, the way
+it went (**Push**), a sum's members stacked to their total along the foot (**Stack**), light along the
+chain from the bar that moved to the others (**Chain pulse**), and the rule's badge flashing as it acts
+(**Badge flash**). It can show the bars: each bar's height before a move left as a line, fading
+(**Ghosts**), the bar a hand drives glowing (**Glow**), and each bar's change written over it, in
+hundredths (**Deltas**). **Demo** drags the bars by itself in Preview: the first bar swung up and down by a
+hand drawn as one, the others answering by the rule (**Drag**), or each bar taken in turn (**Cycle**). The
+Demo's bars are drawn only and nothing is sent; drag a bar and it waits for you, two seconds after you let
+go it moves them again. All of it plays in Preview and the exported plug-in, never on the canvas while
+you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the stack still shows
+the shares.
+
+### Numpad motion
+
+Under **Motion** a **Numpad** can show its keys being pressed: a key flashing (**Press flash**), a ring
+spreading from it (**Ripple**), and the digit typed flying up to the readout (**Digit flight**). It can show
+its readout at work: a cursor blinking after the entry while you type (**Cursor**), the readout flashing as
+Enter commits, and shaking when a value is refused (**Commit flash**), the committed value rolling in a
+digit at a time (**Roll**), and a bar under the readout of where the value sits between Min and Max
+(**Range**). **Demo** types by itself in Preview: values and Enter, typed by a hand drawn as one
+(**Type**), or a value out of range, refused, cleared and typed again (**Mistype**). Every press goes
+through the pad's own rules, so the Demo shows what the pad would do; but it is drawn only and nothing is
+sent. Press a key and it waits for you, two seconds after you let go it types again. All of it plays in
+Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in;
+under reduced motion nothing moves, and the range still shows where the value sits.
+
+### Panic motion
+
+Under **Motion** a **Panic** button can show itself armed: hazard stripes running round its border
+(**Hazard**), a beacon glowing slowly round it (**Beacon**), and a tick for each of the sixteen channels,
+lit for those it will silence (**Scope ticks**). It can show itself firing, since the silence it makes is
+invisible: a shockwave spreading from it (**Shockwave**), the channels lit one after another as it sends
+to each (**Sweep**), and a tick and "sent" after, fading (**Sent tick**). **Demo** runs a fire drill in
+Preview: the button pressed now and then by a hand drawn as one (**Drill**), drawn only, nothing sent.
+Press it for real (that is sent) and it waits for you, two seconds after it drills again. All of it plays
+in Preview and the exported plug-in, never on the canvas while you edit, and the Drill never in a plug-in;
+under reduced motion nothing moves, and the scope ticks still show what it reaches.
+
+### Touch strip motion
+
+A **Ribbon** in its flat style is a touch strip, and a finger on a strip lands at a place rather than
+turning something. Under **Motion** it can show where: rings spreading from where a finger lands (**Touch
+rings**), the finger's trail as it slides, fading (**Trail**), and a glow under the finger while it touches
+(**Glow**). The wheels' lights and readouts that fit a strip fit it too: **Bend light**, **Rail**, **LEDs**
+in a row beside it, the value as a **MIDI value**, and the value thrown up as the finger lifts (**Throw**).
+**Demo** touches it by itself in Preview: a finger landing at one place after another (**Tap**), or
+sliding all the way up and back (**Sweep**). It moves what is drawn and sends nothing; touch the strip and
+it waits for you, two seconds after you let go it plays again. All of it plays in Preview and the exported
+plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing
+moves, and what shows the value still does.
+
+### Label motion
+
+A **Label**'s words already take the text effects of the **Animation** tab: typed in, exploded in, rolled
+through a reel as the panel opens, or swapped as they change (a script writing them, or a control they
+show). Under **Motion**, on its **Label** tab, a Label can also draw on its words: an underline drawn on as they arrive and each
+time they change (**Underline**), a highlighter swept on behind them (**Marker**, its colour your own), a
+caret blinking after the last letter (**Caret**), and words too long for the label scrolled across and
+back, resting at each end (**Marquee**: the words stay on one line). **Demo** changes its words by itself
+in Preview, one after another (**Words**, from **Demo words**, or a few of its own) or typed a letter at a
+time and taken back (**Type**), so what plays as they change plays. A Label takes no hand, so what takes
+the Demo over is words written to it by a script; two seconds after the last, it carries on. All of it
+plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never in a
+plug-in; under reduced motion nothing moves: the underline and the marker are drawn whole, the caret stays
+lit, and a marquee rests at the start of its words.
+
+### Combobox motion
+
+A **Combobox**'s shown option takes the text effects of the **Animation** tab as the choice changes:
+rolled, pushed, crossfaded or decoded in. Under **Motion**, on its **Combobox** tab, it can show its list opening: the arrow turned
+over while the list is open (**Arrow turn**), the list dropping open from the box, its rows one after
+another (**Drop**), the highlight one block gliding from row to row under the pointer and the keys
+(**Glide**), and the box flashing as a choice lands (**Pick flash**). It can show where the choice is: a
+dot for each option along its foot, the chosen one lit (**Dots**, up to twelve options), or its place
+counted on the corner, 3/8 (**Count**). **Demo** chooses by itself in Preview now and then, the next option
+in turn (**Step**) or any other (**Jump**): drawn only, nothing sent. Open the list and it waits for you,
+two seconds after it closes it chooses again. All of it plays in Preview and the exported plug-in, never on
+the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the dots
+and the count still say where the choice is.
+
+### Listbox motion
+
+A **Listbox** already has motion of its own: under **Interaction**, **Hover anim** plays on the row under the
+pointer (**Glow**, **Slide**, **Scale**, or each row's icon shown only there, **Icon reveal**); under
+**Selection**, **Animate** glides the bar to the new pick; under **Scroll & navigation**, a **Smooth**
+**Scroll** glides to the pick rather than jumping; and the **Fade edges** flag under **Rows** fades the rows
+where the list goes on. Under **Motion** it can also flash the picked row as the pick lands (**Pick flash**), keep the
+picked row breathing while it is picked (**Pick pulse**), and bring its rows in one after another as the
+panel opens (**Cascade**). **Demo** browses it by itself in Preview: the highlight walked down the list, a
+row picked now and then, the list scrolled with it (**Browse**), or any other row picked now and then
+(**Jump**): drawn only, nothing sent. Point at the list and it waits for you, two seconds after the pointer
+leaves it browses again. All of it plays in Preview and the exported plug-in, never on the canvas while you
+edit, and the Demo never in a plug-in; under reduced motion nothing moves, and the pick still shows.
+
+### Text input motion
+
+A **Text input** is a field the browser draws, so its motion is drawn round it. Under **Motion**, on its
+**Text Input** tab, it can show that it has the keys: a ring round it (**Focus ring**) and a line drawn on under it (**Focus line**),
+and its name (the placeholder, which hides once there are words in the field) floated above it while there
+are (**Float name**). It can show the typing: its edge flashing at each key (**Key flash**), the count of
+letters at its right end (**Count**), and the field flashing as Enter commits it (**Commit flash**).
+**Demo** types into it by itself in Preview, a letter at a time and taken back (**Type**), or sets one name
+after another (**Words**), from **Demo words** or a few patch names: drawn only, nothing sent, since only a
+commit sends. Click into the field and it waits for you, two seconds after you leave it it types again.
+All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the Demo never
+in a plug-in; under reduced motion nothing flashes or moves, and the ring, the line, the name and the count
+show at once.
+
+### Number and Range motion
+
+A **Number** (a value between a − and a +) and a **Range** (two of them, low and high) share one **Motion**
+section, on the tab called **Number** or **Range**. As the value changes the field can flash (**Field flash**), the old number float away the way the
+value went, up as it rises and down as it falls (**Old value**), and the field's edge on that side glow
+(**Edge glow**): all drawn round the field, which in Preview is a field you can type a number into. A step
+can flash the − or + it went by (**Step flash**) and throw the change up from the field, +1 or −3
+(**Throw**); a bar along the foot shows where the value sits between Min and Max, or the span from low to
+high (**Bar**). **Demo** moves it by itself in Preview, counting a few steps up and back (**Count**: a
+Range's ends spread and close) or wandering a step or three either way (**Wander**): its numbers are drawn
+in the fields and nothing is sent. Press it and it waits for you, two seconds after you let go it moves
+again. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion nothing moves, and the bar still shows where the value is.
+
+### Progress bar motion
+
+A **Progress bar** in its **Original parts** (Core, Form) has a **Motion** section of its own, on its
+**Progress** tab: stripes
+running along the fill (**Stripes**), a light sweeping along it now and then (**Shimmer**), the bar
+flashing as it fills (**Done flash**), a mark at each quarter lit as the fill passes it (**Marks**), and the
+percentage riding at the fill's end on a chip of its own (**Percent**). They draw on the bar's own fill, a
+track or a row of segments, so a set that draws the bar as a device refuses them. **Demo** fills the bar by
+itself in Preview, loading unevenly, holding full and starting again (**Load**), or a quarter at a time
+(**Stages**): it is the bar's level, as a meter's **Test signal** is, so any drawing shows it, and a value
+given to the bar takes it over. All of it plays in Preview and the exported plug-in, never on the canvas
+while you edit, and the Demo never in a plug-in; under reduced motion the stripes stand still and nothing
+flashes or sweeps, and the marks and the percentage still say how far it has got.
+
+### Shape motion
+
+A **Shape**'s **Motion** section moves it by itself: its outline drawn on as the panel opens (**Draw
+on**), dashes marching round it (**March**), a bright trace running along it (**Trace**), turning slowly
+about its centre (**Spin**), rings of its outline spreading from it (**Ripple**), and a glow breathing
+about it (**Glow**). **Demo** takes it through other kinds in Preview, a circle, a triangle, a hexagon and
+a star, and back to its own (**Morph**); a change written to the shape takes it over. A Shape with any of it
+on is drawn live rather than folded into the panel's still background. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing moves and the outline is whole.
+
+### Tab container motion
+
+A **Tab container**'s **Motion** section moves it as its page changes: a bar sliding along the strip to
+the tab showing (**Slide**), the new tab flashing (**Flash**), a ring spreading from it (**Ring**), the
+page sliding in from the side it went (**Slide in**) or fading in (**Fade in**), and its name thrown up
+over it (**Name**); **Dots** puts a dot per page along the page's foot, the one showing drawn long. The bar,
+the flash and the dots take the **Accent** colour. **Demo** pages through it by itself in Preview (**Tour**):
+the pages are drawn, never sent, and a hand on the container takes it over. A container with one page
+refuses all of it, and one whose strip is hidden refuses what plays on the strip. All of it plays in Preview
+and the exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced
+motion nothing slides, flashes or comes in, and the bar and the dots still say which page shows.
+
+### Scroll area motion
+
+A **Scroll area**'s **Motion** section moves it as it scrolls: the content gliding to where the wheel or
+the bar takes it (**Glide**), giving a little past an end the wheel pushes on and springing back
+(**Spring**), and fading out at an edge with more past it (**Fade**); the thumb lit while it moves
+(**Light**), how far it has got as a percentage in the corner (**Readout**), and a chevron at the far edge
+saying there is more until it is first scrolled (**Hint**). The light and the chevron take the **Accent**
+colour. **Demo** moves the content by itself in Preview, a view at a time and back as a page key would
+(**Browse**), or slowly end to end (**Drift**): where it is drawn, never sent, and the wheel or a hand on
+it takes it over. An area whose content all fits refuses all of it. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+nothing glides or springs and the chevron stands still, and the fade, the readout and the chevron still say
+where it is.
+
+### Image motion
+
+An **Image** has a **Motion** section of its own, on its **Image** tab: the picture slowly zooming and panning across
+(**Drift**), developing from grey, soft and pale to itself as the panel opens (**Develop**), wiped on from
+its left edge (**Reveal**), a sheen sweeping across it now and then (**Sheen**), and the picture tilting
+toward the pointer with a glare where it is (**Tilt**). **Demo** shows the tilt by itself in Preview, a hand
+going round over the picture (**Look around**); moving the pointer over it takes over. An Image with no
+picture refuses all of it, and one with any of it on is drawn live rather than folded into the panel's still
+background. All of it plays in Preview and the exported plug-in, never on the canvas while you edit, and the
+Demo never in a plug-in; under reduced motion the picture is as it is, whole and flat.
+
+### Group and Container motion
+
+A **Group** and a **Container** share a **Frame** section of motion, on the tab of that name: a light running round the border
+(**Trace**), brackets drawn in at the corners as the panel opens (**Brackets**), the border glowing and
+breathing (**Glow**), the frame lit while a hand is on something inside it (**Lit**), and what it holds
+arriving one after another as the panel opens (**Cascade**), in reading order. They take the section's
+**Accent** colour, which follows the control set's accent until you choose one. **Demo** moves a light from
+one control inside to the next by itself in Preview (**Spotlight**); a hand on anything inside takes over.
+One that holds nothing refuses Cascade and the Demo. All of it plays in Preview and the exported plug-in,
+never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion nothing moves, the
+brackets are whole, and the frame is still lit while a hand is inside it.
+
+### Menu Bar motion
+
+A **Menu Bar**'s **Motion** section, on its **Menu bar** tab, moves its titles: a line sliding along the
+bar to the title that is lit, the one under the pointer, the one the keyboard is on or the one whose menu
+is open, and fading when none is (**Slide**); the title whose menu opens flashing (**Flash**); and a ring
+spreading from it (**Ring**). They take the bar's **Accent**, or its **Lit** colour while Accent is empty.
+**Demo** lights the titles in turn by itself in Preview, as if each were opened (**Tour**): drawn, never
+opened, nothing run; pointing at the bar, or a hand or a key on it, takes it over. A bar with no title that
+can be picked refuses all of it, one with only one refuses the Tour, and one whose **Lit title** is
+**underline** refuses Slide, since the lit title is underlined already. All of it plays in Preview and the
+exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
+the line jumps to the title rather than sliding, and nothing flashes or spreads.
 
 ### Importing artwork
 
@@ -1304,6 +2008,17 @@ the field beside each, which becomes its Screen-reader text — and the names se
 grouped ("FADER" on nine buttons), which a listener cannot tell apart. Click a name to select it on the
 canvas.
 
+A control with nothing to operate (a Label, an Image, a Shape, a Background, a Meter, a Progress bar) is
+not announced as something to press, and Tab passes over it. Give one Screen-reader text and it is read
+as a picture of that name: a Meter named "Input level" is read "Input level, image". A Group or a
+Container is announced as a group of the controls in it.
+
+A performance control is announced by what kind of thing it is: "Lead keys, piano keyboard", "Filter
+XY, XY pad", "Beat, drum pads", "Bend, pitch wheel". Each is one Tab stop, and the keys it takes work
+there as they always have. The Panic is a button and is announced as one. The tool checks their names
+as it checks a knob's: a Keyboard still called "Keyboard 2", or two XY pads named alike, is listed. A
+name like "Panic" or "Transport", for the one a panel has, says what it is for; "Transport 2" does not.
+
 **Text contrast.** Press **Check** and every text on the panel is measured against what is drawn behind
 it — the control's plate, a gradient, the panel's picture — as the canvas draws it. Text that reaches
 less than the WCAG AA standard is listed with its contrast and what it needs: 4.5:1, or 3:1 for large
@@ -1316,8 +2031,20 @@ with a gradient or a picture has no single colour, so it is listed to check by e
 ### States
 
 A **state** is a situation a control can be in — hovered, pressed, switched on, disabled — together
-with how it looks in that situation. Buttons, sliders, knobs and most other controls you can touch
-have states. Edit them on the **States** tab of the properties panel (one control at a time):
+with how it looks in that situation. Every control has states. Buttons, sliders, knobs and the other
+controls you set a value with start with states that change how they look. The rest — a group, a
+label, a picture, a meter, a keyboard, an XY pad and so on — start with quiet ones: **Hover**,
+**Pressed** and **Disabled**, with **Focused** where the control takes the keys and **Dragging** on the
+Envelope, the Macro and the Looper. A quiet state changes nothing until you give it a look, or put an
+animation on it (see Animations, below). A group stays hovered while the pointer is over a control
+inside it; a press on that control presses the control, not the group. A Custom component's states
+are the ones made in its Designer.
+
+A label or a picture with a state that changes it, or an animation, takes the pointer in Preview like
+any other control, so one lying over a knob takes the knob's hover. One without is usually drawn
+into the still picture Preview makes of the panel's lettering, and the pointer passes through it.
+
+Edit states on the **States** tab of the properties panel (one control at a time):
 
 1. The **States** row shows **Base** — the normal look — and a chip for each state. A dot on a chip
    means that state changes something.
@@ -1343,19 +2070,375 @@ you hover over it, a light that pulses with the beat. Animations are edited in t
 **Animation** tool. Select a control and press **Edit the selected control's animations**; the tool
 stays on that control until you choose another.
 
-There are three kinds:
+There are four kinds, and two more for what a value draws:
 
 - **Transition** — eases from one state to another, for example from normal to hover. Choose
-  **From** and **To**, the **Duration**, and under **What it eases** which property changes: scale,
-  rotation, position, size, opacity, or a fill, text or border colour.
+  **From** and **To**, the **Duration**, and what it eases: scale, rotation, position, size,
+  opacity, a fill, text or border colour, a pattern's tint, or the fill's **Gradient** — its angle,
+  centre and stops glide from one state's gradient to the next, as long as it keeps its type and has
+  no more than twelve stops.
 - **Keyframes** — a little loop of poses, played all the time, in a state, when the value changes,
-  on the beat, or when a script asks for it.
+  on each step of the value, on the beat, on a gesture, or when a script asks for it; on a timed
+  button, also **While held to confirm**, which plays once over exactly as long as the button must be
+  held and stops if it is let go early: a lamp that fills as you hold; on a choice group, also
+  **When its options change**, for a group whose options follow another group's choice: it plays
+  over the new ones; on a meter, also **When it clips**, as its level reaches the level its clip
+  lamp lights at (else where its top colour zone starts, else full scale), and **When it crosses a
+  level**, a line of your own, going up, down or either way. A meter's level is the value its
+  animations hear, so **When the value changes** and **On each step of the value** play on it too;
+  it is only heard, and nothing is ever sent. On a meter that lights lamps, **Every lamp** plays on
+  each of them, and **Each lamp** sets them off one after another: along the row, from the top
+  down, out from the level, or **Scattered**. A plain meter's LED segments are lamps too (give it
+  **Segments** on its **Meter** tab); one drawn as a single bar has none. A text effect plays on the
+  words a meter draws itself: its legend ("LEVEL", "VU", or its reading in figures), a letter, a
+  word or a figure at a time, and its scale's numbers, a number at a time. A key's legend plays a
+  letter or a word at a time too. Those words keep their part's colour, its colour frames included,
+  while an effect plays, and a **Reel** spins each letter in a window of its own. **On each step
+  of the value** plays once each time the value comes to another step, while it is turned too: as
+  many steps as the control has (a knob of five choices, four), one every 5% on a knob with none,
+  or the number under **Steps**. A detent felt as you turn. With **Step back** set to
+  **Mirrored**, a step back plays it mirrored side for side: a choice group leaning toward the
+  option chosen, whichever side it is. Besides the poses, a frame can **turn**
+  the fill's gradient (degrees) and **shift** its stops (percent), so a sheen sweeps across or a
+  conic gradient spins while the control stays put. Where the fill has an image, a frame can also
+  **pan** it across or down (percent of the box), **zoom** it and **spin** it, inside its clip: a
+  slow push into a photograph, or a dial face turning behind the knob. **Image drift** and **Image
+  spin** in the Animation Designer's **Paint** effects are ready-made ones.
+  A control drawn with its parts (a meter or a button from most sets, and every knob and slider)
+  has no face of its own for a colour frame on the whole control to paint, so its fill colours the
+  part that stands for it: a meter's housing (else its face, its track, its indicator), a button's
+  key (else its housing), a knob's cap (else its housing), a slider's track. The Animation tab names
+  that part under the frames. A form drawn whole (the Iris and Satellite sets, and the forms under
+  **Control design**) colours its body. To colour another part, play the animation on that part.
 - **Sequence** — a timeline of keyframes on several tracks, which you can scrub with a playhead.
+- **Text** — an effect on the control's words themselves: **Typewriter**, **Explode**, **Roll**,
+  **Push**, **Wipe**, **Crossfade**, **Shimmer**, **Part**, **Reel**, **Odometer**, **Fly** and
+  **Fan**, each **In** or **Out**. An **Odometer** rolls only the letters that changed since the
+  words before, as a counter's digits do (0.44 to 0.45 rolls the last one). **Fly** brings each piece
+  in from where it starts: on a knob's scale, from the dial's centre out along its own line, and out
+  along it, away; on a Label, up from just below. **Fan** turns a knob's ticks into place round the
+  dial from the first one, as a fan opens. On a step trigger, **Direction** can be **The way it
+  turned**: a push or a wipe brings the next word in from the right as the value rises and from the
+  left as it falls, a roll or an odometer rolls up or down. **Part**
+  opens the words down their middle like a pair of doors, each half into the edge of the box (in,
+  they close). **Reel** rolls each letter up through a column of other glyphs to the letter, like a
+  slot machine or a code breaking; its **Spins** say how many glyphs it passes, and **Through**
+  gives it glyphs of its own. Each is cut into letters, words
+  or lines that start one after another (**ms apart**), forwards, backwards, from the centre or in
+  a random order. It can wait for the words to change: to the value, or to the name. A knob or a
+  slider has no words of its own (its name and value are Labels beside it), so on one it plays on
+  what it draws itself, picked under **Plays on**: the **Numbers** round its scale, its **Ticks**, or
+  the labels on its handles. On a scale each number or tick is one piece, round the dial in order:
+  a typewriter writes 0 2 4 6 8 10 one after another, and **Whole** plays them together. Ticks
+  drawn as lines or dots take it too, so a scale can light a tick at a time. A text effect dropped
+  on a knob in the Animation Designer goes to its numbers, else its numeral ticks, its handle
+  labels or its ticks, whichever it shows. A knob drawn as a form (picked under its form, not
+  converted to parts) prints no numbers: there a text effect plays on its readout, whole, and on
+  the ring of ticks the pointer, halo, skirt, vernier and scalloped forms have, a tick at a time.
+  A knob carried in a component's part takes an effect on that part on its own words, as above.
+  Two effects on the same marks at once (the ticks flying away, and back) take turns, each in its
+  own time.
+- **Value** (knobs, sliders, the Macro and meters) — moves what the value draws, its arc, ring, pointer, needle or bar, then hands
+  back to the value: a new one is a ring sweep, round to full and back. It plays on the same
+  triggers as **Keyframes** except **all the time**, and with **Loop** it repeats while its state
+  holds (a wiggle while the pointer is over the knob). Each frame is the value itself, a point of
+  the range, or so far from the value. Only the drawing moves: the value, its readout and what it
+  sends stay as they are, and while you turn the knob it shows where you turned it to. A looping
+  one counts two against the panel's ten loops.
+- **Words** (knobs, sliders and buttons) — throws words out each time it plays, which fly and
+  fade, several in the air at once: **The value**, as the readout prints it, **How far it moved**
+  since the last word, signed ("+2.4"), **Words** of your own ("+1", "SENT"), or **A count** of how
+  many times it has played. From **The pointer's tip** or **The centre**, **Along the pointer** or
+  **Up**, so many px, at a **Size**. On each step of the value it is a stream of numbers as the knob
+  turns; when the knob is let go, how far it was turned. The words fly within the knob's own box,
+  as its readout does: give it room round the dial. A button has no value to throw, so it throws
+  words or a count, rising from **The key** or from **Above it**, past its box.
+
+Two questions under **Runs when** say what an animation does when things come quickly, asked only
+of the animations they apply to:
+
+- **Set off again** — anything that plays once each time (keyframes, a text effect, a value's
+  motion, words thrown), or a sequence a state starts, set off again while it still plays: **Start
+  over** (back to its first frame), **Let it finish** (the second time is ignored; words are not
+  thrown while the last are in the air), **Carry on from here** (keyframes and sequences: it starts
+  again from the pose it has reached, so nothing jumps: a pop clicked twice grows on from where it
+  was), or **Finish, then once more** (it plays to its end, then once more if it was set off
+  meanwhile, however often). A value change lets it finish unless told otherwise, so a knob turned
+  by MIDI does not restart its pulse every frame; anything else starts over.
+- **State ends** — a keyframe animation, a text effect or a value's motion that loops while in a
+  state, or a sequence a state starts, when the state ends: **Stop at once** (the control is its
+  own self that moment, as it always was), **Finish the round** (the cycle it is in plays out; one
+  that goes back and forth ends back where it began; a text effect's last letter finishes too; a
+  sequence that does not loop plays to its end), **Glide back** (keyframes and sequences: from
+  wherever it is to the control at rest, over the **Glide** time; a sequence glides to what the
+  states the control is still in say, so out of Pressed while still hovered it lands on Hover's
+  look), or, for a sequence, **Play backwards** (it runs back from where it is to its start). A
+  hover pulse that should not snap off when the pointer leaves finishes its round. Back in the
+  state before the round is over, it simply goes on. A colour on its way to or from the control's
+  own colour, which only the control knows, plays on from where it was rather than starting again,
+  so it never jumps.
+
+A transition needs neither: interrupted, it carries on from wherever it has got to.
+
+What an animation changes is picked as a path — **Knob01 › Body › Cap › Scale** — by stepping through
+the levels, typing (`text col`), or **Browse**, which shows them side by side.
+
+A choice group's options are places of their own: **Thumb**, the mark of the choice (a strip's
+thumb, the chosen key's face, the radio's dot, the lit lamp, the tab's underline); **Chosen
+option** and **Chosen label**, the option just chosen and its word; and **Every option** and
+**Every label**. Anything played on the **Thumb** draws it apart, so a new choice sends it across to
+the option chosen instead of moving it at once. A transition on its **x** eases the edge ahead as
+it travels and one on its **width** the edge behind: give the width the longer time and the thumb
+stretches toward the new option, then draws in after it. On **Every option** or **Every label**,
+**Each option** starts each one so many ms after the last, **In order**, **Last first** or **Out from
+the chosen**, each waiting unseen until its turn: options that cascade in as the panel opens, or
+words typed one label after another. A state can move one option: in its options patch, a
+**scale** and an **opacity** for the option and a **scale** for its word, eased by a transition on
+**Every option** or **Every label**. Hover moves the option under the pointer; a state with **Other
+hovered** switched on (a choice group's own toggle in the **States** tab) moves every other one, so
+the rest can dim.
 
 Below the editor, **Easing** sets the feel of the movement (linear, smooth in and out, overshooting
 "back" curves, a custom curve, or a spring), and **Presets** add ready-made animations: **Hover
-lift**, **Press squish**, **Fade when disabled**, **Blink while on**, **Beat pulse** and **Value
-glide**. Shift+click a preset to add it to every selected control at once.
+lift**, **Press squish**, **Fade when disabled**, **Blink while on**, **Beat pulse**, **Value
+glide** and **Gradient sheen**. Shift+click a preset to add it to every selected control at once.
+**Name ↔ value** goes on a knob's name label: it shows the knob's name, and its value while the knob
+is touched, the value pushed in and the name typed back when you let go.
+
+Your own **animation presets**: **Save as preset…** (beside **Debug**) saves the selected animation,
+or all of the control's as a recipe, with a name, a category and tags, in **My library** or in
+**This panel only**, keeping its colours or leaving colour to the control it goes on. It takes the
+state changes the animation eases with it, and says before you save what it needs (a state, a part)
+and which kinds of control it goes on. **Library…** at the end of the presets lists **Mine** and
+**This panel**, each with **Apply**, **Export…** and **Remove**, and **Import…** for a `.ceanim`
+file; a preset with a keyframe, text or value animation previews it while you point at it. A preset is applied linked: the animation follows it. Change a setting on the animation and it
+is an override, marked with a blue bar in the card above **Kind**, with **Revert**; **Apply to
+preset** makes your change the preset's, for every animation that follows it; **Clear overrides**
+and **Detach** work as they do for a control set. A panel carries the presets it uses, so it plays
+on another computer and in the exported plugin; open one that carries presets you do not have, and
+the library offers to add them to yours.
+
+Many of the presets below are settings, not animations: a Tab container's **Slide** switches on the
+**Slide** of its own **Pages** tab. They are applied linked too: the control remembers which preset
+set what, and the panel carries the preset. A control with motion of its own shows it under
+**Motion**, above its animations: what of it is on, in the words its tab uses, and its settings to
+change there as on its tab (**Also on its Pages tab** goes there). Under them, a card for each preset
+whose settings it follows: **From Tab container › Slide**, what it set, a setting changed since
+marked with **Revert**, and **Apply to preset**, **Clear overrides**, **Detach** and **Remove**, which
+puts back each setting the preset set that you have not changed since, and stops following it. The
+count at the top of the tab says how many of its own settings are on as well as how many animations
+it has ("0 animations, 2 motion settings"), as the properties panel's **Animations** summary does, and
+**This panel** counts a control that follows a preset's settings as it counts an animation.
+
+There are 964 built-in presets, described below, so the library opens on the kind the tab's
+control is, first and open, the others closed under their names; the search above them
+finds a preset in every kind by its name, how it plays or what it does ("glide", "demo"). A preset that
+will not go on the control, as its set draws it, is dimmed with the reason, and its **Apply** is off:
+a Tab container with one page refuses what plays as the page changes until it has another. A preset
+that only sets the control's own settings has a ▶ where the others have their preview: it shows the
+control itself under the row, the preset laid on a copy of it, moving as it would in Preview.
+
+Below them are the presets each kind of control comes with, under its name: **Knob**, by group —
+**Numbers**, **Ticks**, **Touch**, **Turning**, **Attention**, **Gestures** and **Words** — and
+**Slider**, the same groups read for a fader (**Moving** for **Turning**), with a few of its own:
+**Unfold** slides the ticks up out of the bottom one, **Throw** sends the cap past where a flick
+left it and back, **Lift** and **Grip** lift and squeeze the fader cap. **Choice group** has
+**Attention** and **Choosing**, which move the whole group (**Lean** leans the way the choice went),
+and **Thumb**, **The chosen**, **Appear**, **Hover** and **New options**, which play on its options.
+**Meter** has **Attention**; **Needle**, which moves what the level draws (a sweep, a kick, a shiver)
+and hands it back to the level, the reading never changing; **Readout**, which goes on the Label
+that shows the meter's reading and plays on each new one; **Parts**, on its own parts (a clip lamp
+that flares, a face that warms, a needle that burns bright, a glint on its cover, a scale that lights
+up); **Level**, as the level clips or crosses a line (a flash, a shudder, a red wash, "OVER" thrown);
+**Ballistics**, how its needle moves (VU, PPM, Bouncy, Lazy, Sticky peak), which are settings and
+not animations, followed as settings are (above); **Segments**, on every lamp of a row, one
+after another; and **Words**, on the words it draws itself (Type on, Shimmer, Shatter, Roll call, and
+Numbers in turn, which turns its scale's numbers on). A meter's states are quiet ones (Hover, Pressed, Disabled): a hand's preset plays on a click or a double-click, and an animation of your own can wait for the pointer over it.
+**LCD** has its own **Motion** (Marquee, Ping-pong and Ticker once scroll a long line; Blink;
+Cursor) and **Screens**, a graphic panel's own layer (Wave, Scanner, Rain, Starfield, Spinner,
+Plasma), which turn the graphic panel on; then its Screen effects, above: **Power**, **Change**,
+**Pages** and **Backlight**. All of them are settings, as Ballistics are. A page effect is refused on
+a display with no pages, a message flash on one with no overlay page, and the backlight's presets on
+a display whose glass has none, each with the reason.
+**Keyboard** has **Attention**, the whole keyboard; **Playing** (Latch chords, Scale guide, Snap to
+key, Only in key), **Travel** (Dip, Spring back, Heavy action, Feather), **Light** (Held glow,
+Velocity colour, Afterglow, Light guide, Rainbow) and **Notes in** (Echo MIDI in, Demo phrase, Demo
+chords), all settings; **Words**, a note's name thrown from its key or a chord's over the keys; and
+**Together**, on its keys one after another (Power-on sweep, Scale reveal, Glissando trail, and a
+Ripple out from the key pressed). A keyboard's keys are parts an animation can play on (**Every
+key**, **Keys held**, **Keys in the key**), one after another along it, and **When a key goes
+down**, **When a key is let go** and **When a chord is held** play animations as notes are played,
+echoed or demoed.
+**Pixel Display** has **Attention**, the whole display; **Screens**, its own layer (Wave, Scanner,
+Rain, Starfield, Spinner, Plasma, Colour plasma); then its Screen effects, above: **Power**,
+**Change**, **Pages** (with the Fade and Slide it already had), **Every element**, **Phosphor** and
+**Backlight**, all settings. Besides the LCD's three refusals, a change effect is refused on a
+display with no words, Smooth bars and Peak hold on one with no bars, Marquee on one with no text
+element given a width, and the test signal on one whose every element has a source.
+**Envelope** has **Attention**, the whole envelope; **Play** (Run on notes, Demo, Loop while held,
+Legato), **Trace** (Comet, Glow dot, Level lines, Sweep fill), **Stages** (Light the stage, Point
+pulse, Sustain breath, Stage names), **Shape** (Morph, Ghost, Draw on, Points in) and **Edit** (Grow
+under hand, Drag readout, Guides), all settings. A trace is refused on an envelope that draws no
+playhead, a stage on one that does not run, Sustain breath and Loop while held on one with no sustain
+point, and the edit aids on one whose points cannot be dragged.
+**XY pad** has **Attention**, the whole pad; **Puck** (Grow under hand, Touch ripple, Held glow,
+Stretch, Settle), **Trail** (Comet, Ribbon, Dots, Echo, Ink), **Field** (Lit grid, Grid ripple,
+Quadrant tint, Draw on), **Corners** (Corner weights, Nearest corner, Blend readout), **Readout**
+(Coordinates, Rulers, Values thrown, Axis names) and **Demo** (Circle, Figure eight, Scribble), all
+settings. A corner preset is refused on a pad that hides its corners, Lit grid and Grid ripple on one
+with no grid, what a hand starts on one that cannot be moved, and Stretch on one that nothing moves.
+**Step Sequencer** has **Attention**, the whole sequencer; **Playhead** (Line, Glide, Comet, Ring),
+**Trigger** (Flash, Pop, Ripple, Decay, Row light), **Grid** (Beat flash, Downbeat, Cycle sweep, Velocity
+as height), **Words** (Step count, Notes thrown, Bar and beat), **Edit** (Step pop, Paint trail) and
+**Demo** (Run), all settings. Step pop and Paint trail are refused on a sequencer that is not Editable,
+Velocity as height on shaped cells, and Beat flash on one with no beat lines.
+**Pitch and mod wheels** has **Attention**, the whole wheel; **Wheel** (Rolling ridges, Settle, Lift,
+Detent tick), **Light** (Bend light, Fill rail, Centre lamp, LED ladder), **Readout** (Semitones, MIDI
+value, Values thrown), **Trace** (Bend arc, Echo, Ticks) and **Demo** (Vibrato, Swell, Sweep), all
+settings, which fit the touch strip too. Settle, Centre lamp and Detent tick are refused on a wheel that
+does not spring back, Semitones on one that does not bend both ways, Rolling ridges and Lift on a flat
+strip (and Rolling ridges on the realistic wheel, which rolls already).
+**Drum Pads** has **Attention**, the whole grid; **Strike** (Flash, Ripple, Press, Splash), **Light**
+(Velocity light, Afterglow, Heat, Choke snuff), **Roll** (Roll strobe, Flam), **Words** (Name thrown,
+Velocity thrown, Header ticker) and **Demo** (Rock, Breakbeat, Four on the floor), all settings. What a
+strike shows is refused on a grid no hand may play and no Demo strikes; without a Demo, Roll strobe wants
+a pad or a corner that rolls, Flam a corner that flams, Choke snuff two pads in one choke group and
+Velocity light a velocity that varies; Header ticker is refused where the header is hidden.
+**Crossfader** has **Attention**, the whole fader; **Handle** (Lift, Detent snap, Settle, Scratch trail),
+**Blend** (Side glow, Gain meters, Blend wash, Cut flash), **Words** (Percent, Decibels, Side thrown) and
+**Demo** (Sweep, Cuts, Drift), all settings. Detent snap is refused on a fader with no detent, Settle on
+one with no spring, and Lift and Settle on one no hand may move.
+**Chord Pad and Arp** has **Attention**, the whole control, either one; **Chord** (Bloom, Strum light,
+Needle, Voice lines) for the Chord Pad; **Walk** (Glide, Comet, Step pop, Gate light) for the Arp;
+**Words** (Chord thrown and Roman thrown for the Chord Pad, Note thrown for the Arp) and **Demo**
+(Progression, Walk), all settings. Needle is refused on a grid, Strum light and Voice lines on a pad
+that hides its piano strip, Roman thrown on a pad that plays single notes, what a chord shows on a pad
+no hand may play and no Demo plays, and what a step shows on an Arp that neither runs nor walks by its
+Demo.
+**Note Ribbon** has **Attention**, the whole strip; **Touch** (Zone glow, Trail, Ripple, Lift), **Notes**
+(Note thrown, Scale degrees, Interval, Afterglow), **Glide** (Pitch bubble, Snap pull) and **Demo**
+(Melody, Glide, Arpeggio), all settings. Snap pull is refused on a strip that glides, and what the touch
+shows on a strip no hand may play and no Demo plays.
+**Transport** has **Attention**, the whole transport; **Beat** (Beat flash, Beat lamps, Pendulum,
+Downbeat ring), **Position** (Bar odometer, Bar progress, Loop sweep, Count-in thrown), **Tempo** (Tempo
+pulse, Swing lean) and **Demo** (Run, Count-in and run), all settings. Loop sweep is refused on a
+transport with no loop of its own (or one following another clock), Count-in thrown on one that counts
+none in (unless its Demo does), Swing lean on one that plays straight, and Bar odometer where the
+readout is hidden.
+**Matrix** has **Attention**, the whole matrix; **Routes** (Route pulse, Cell glow, Source pulse,
+Destination sum), **Hand** (Value thrown, Active halo, Change flash) and **Demo** (Sweep, Patch), all
+settings. Value thrown and Active halo are refused on a matrix no hand may change, and Destination sum and
+Source pulse on one that hides its labels.
+**Looper** has **Attention**, the whole looper; **Loop** (Lap flash, Trail, Played lit, Lap lamps),
+**Curve** (Bead glow, Readout, Peaks, Level), **Record** (Rec glow, Pen, Take swap) and **Demo** (Draw,
+Shapes), all settings. What plays as the loop goes round is refused on a looper whose loop is stopped,
+Trail on one that hides its playhead, and what plays as a take is recorded on one no hand may record on.
+**Macro** has **Attention**, the whole macro; **Knob** (Ring glow, Ring ticks, Trail, Value thrown),
+**Lanes** (Flow, Cascade, Reach, Curve), **Links** (Wires, End flash, Reverse marks) and **Demo** (Sweep,
+Recall, Wander), all settings. Value thrown is refused on a macro no hand may turn, what plays on the
+lanes on one that shows none, and Reverse marks on one whose lanes all go with the knob.
+**Turing machine** has **Attention**, the whole machine; **Step** (Head glow, Step flash, Trail, Value
+thrown), **Chance** (Change flash, Ghost, Lock, Loop seam), **Gate** (Gate flash, Threshold, Gate ring)
+and **Demo** (Seed, Drift), all settings. What plays as the head steps is refused on a machine whose
+clock is stopped, what plays as a step changes on a locked loop (unless its Demo drifts), and the gate's
+light and ring where the gate is hidden.
+**Recorder** has **Attention**, the whole recorder; **Playback** (Note flash, Head glow, Note thrown, Row
+light), **Record** (Rec pulse, Ink, Layers, Count-in), **Take** (Velocity, Contour, Loop seam) and
+**Demo** (Play, Record), all settings. What plays back is refused on a recorder that does not play
+(unless its Demo does), what plays as it records on one no hand may arm (unless its Demo records), Row
+light where the gutter is hidden, and Count-in on one that counts none in (unless its Demo does).
+**Orbit** has **Attention**, the whole orbit; **Paths** (Path arc, Lap flash, Hub pulse, Edge ticks),
+**Output** (Meters, Peak spark, Shadow, Scope), **Links** (Links, Line-up) and **Demo** (Drag, Speed), all
+settings. What plays as the satellites go round is refused on a stopped orbit (unless its Demo speeds
+it), what lights a ring where the rings are hidden, and what joins satellites where fewer than two are on.
+**Kinetic** has **Attention**, the whole box; **Ball** (Squash, Heat, Ghosts, Arrow), **Walls** (Wall
+flash, Impact ring, Bounce count), **Output** (Crosshair, Speed meter, Gate lamp) and **Demo** (Fling,
+Tilt), all settings. What plays as the ball flies is refused on a stopped box (unless its Demo flies a
+ball of its own), and Wall flash where the walls are hidden.
+**Constellation** has **Attention**, the whole map; **Probe** (Trail, Ripple, Weights, Recall flash),
+**Stars** (Twinkle, Halo, Name thrown), **Output** (Target bars, Link pulse) and **Demo** (Drift, Tour),
+all settings. What plays as the probe moves is refused on a map nothing moves (not wandering, not
+editable, no Demo), Weights and Halo on a map that recalls the nearest star rather than morphing, and Link
+pulse where the links are hidden.
+**Timbre** has **Attention**, the whole pad; **Puck** (Trail, Ripple, Tint, Crosshair), **Anchors**
+(Weights, Swell, Name thrown), **Output** (Target bars, Blend ring) and **Demo** (Wander, Visit), all
+settings. What plays as the puck moves is refused on a pad nothing moves (not editable, no Demo), what
+draws on the anchors where they are hidden, Target bars on a pad with no target, and Blend ring on one
+with fewer than two anchors.
+**Router** has **Attention**, the whole router; **Input** (History, Lamp, Value), **Curve** (Trace,
+Light, Node flash), **Lanes** (Wires, Peak hold, Glow) and **Demo** (Sweep, Breath), all settings. Light
+is refused on a router with no curve, Node flash on a curve with no node between its ends, and what draws
+on the lanes where no destination is enabled.
+**Phrase** has **Attention**, the whole grid; **Play** (Column glow, Note flash, Trail, Note thrown),
+**Shape** (Contour, Row light, Bar flash, Velocity) and **Demo** (Compose, Transpose), all settings. What
+plays as the head steps is refused on a stopped phrase (unless its Demo walks a head of its own), Row
+light where the gutter is hidden, Bar flash on a phrase one bar long, and Contour on a pattern of fewer
+than two notes.
+**Setlist** has **Attention**, the whole list; **Change** (Slide, Flash, Name thrown, Lamp), **Ahead** (Up
+next, Progress, Tempo pulse) and **Demo** (Step, Jump), all settings. What plays as the scene changes is
+refused on a list of one scene, or one nothing changes (not editable, no footswitch, no Demo); Lamp and
+Progress where the header is hidden; and Tempo pulse where no scene has a tempo.
+**Harmoniser** has **Attention**, the whole keyboard; **Chord** (Bloom, Arcs, Name thrown, Intervals),
+**Keys** (Glow, Release, Note names) and **Demo** (Melody, Scale), all settings. What draws the added
+notes is refused on a memory shape of one note, which adds none.
+**Split Zone** has **Attention**, the whole splitter; **Route** (Lines, Band flash, Channel thrown,
+Landing), **Zones** (Edges, Tint, Counts) and **Demo** (Play, Split), all settings. What shows the zones at
+work is refused where no zone is on, Landing where no zone transposes, and Edges and Split where no two
+zones meet.
+**Constraint** has **Attention**, the whole cell; **Rule** (Push, Stack, Chain pulse, Badge flash),
+**Bars** (Ghosts, Glow, Deltas) and **Demo** (Drag, Cycle), all settings. What shows the rule moving the
+others is refused on a Free cell or one of a single member, and Stack on any rule but a sum.
+**Numpad** has **Attention**, the whole pad; **Keys** (Press flash, Ripple, Digit flight), **Display**
+(Cursor, Commit flash, Roll, Range) and **Demo** (Type, Mistype), all settings. What plays as keys are
+pressed is refused on a pad that takes no presses (not editable, no Demo), what is drawn in the readout
+where the Display is hidden, and Roll where the readout goes blank after Enter.
+**Panic** has **Attention**, the whole button; **Alarm** (Hazard, Beacon, Scope ticks), **Fire**
+(Shockwave, Sweep, Sent tick) and **Demo** (Drill), all settings. None is refused: every Panic button fires
+on Esc, editable or not.
+**Touch strip** has **Attention**, the whole strip; **Touch** (Touch rings, Trail, Glow), **Light** (Bend
+light, Fill rail, LED ladder), **Readout** (MIDI value, Values thrown) and **Demo** (Tap, Sweep), all
+settings of the Ribbon. What plays where a finger lands (Touch, and the Tap demo) is refused on a Ribbon
+drawn as a wheel, which is turned, not touched at a place.
+**Label** has **Attention**, the whole label; **Arrive** (Typewriter, Explode, Reel, Part, Wipe, Shimmer),
+the words brought in as the panel opens; **Change** (Roll, Push, Crossfade, Decode), the words swapped as
+they change; **Ink** (Underline, Marker, Caret, Marquee) and **Demo** (Words, Type), settings. What is drawn
+along the words is refused on words that follow a curve (Text, Position, Flow), and a Demo on a label that
+shows a control's words.
+**Combobox** has **Attention**, the whole box; **Choose** (Roll, Push, Crossfade, Decode), the shown option
+swapped as the choice changes; **Open** (Arrow turn, Drop, Glide, Pick flash), **Place** (Dots, Count) and
+**Demo** (Step, Jump), settings. The dots are refused on more than twelve options, and a Demo on fewer than
+two.
+**Listbox** has **Attention**, the whole list; **Hover** (Glow, Slide, Scale, Icon), **Select** (Glide,
+Smooth scroll, Pick flash, Pick pulse), **Rows** (Cascade, Fade edges) and **Demo** (Browse, Jump), all
+settings, most of them its own older ones. What plays under the pointer is refused on a list with **Hover**
+off, the Icon on rows with no icons, and the Glide and a Demo on a list that picks several.
+**Text input** has **Attention**, the whole field; **Focus** (Focus ring, Focus line, Float name), **Type**
+(Key flash, Count, Commit flash) and **Demo** (Type, Words), settings. What plays as a hand types is refused
+on a field no hand can type in (with no Demo), and Float name on a field with no placeholder.
+**Number** and **Range** each have **Attention**, the whole spinner; **Count** (Field flash, Old value, Edge
+glow), **Step** (Step flash, Throw, Bar) and **Demo** (Count, Wander), settings. A Demo and the Bar are
+refused on a spinner with no room between Min and Max.
+**Progress bar** has **Attention**, the whole bar; **Fill** (Stripes, Shimmer), **Done** (Done flash, Marks,
+Percent) and **Demo** (Load, Stages), settings. What draws on the fill is refused where a set draws the bar
+as a device (choose Original parts), Percent on a bar that stands up, and a Demo on a bar that shows a
+control's value.
+**Shape** has **Attention**, the whole shape; **Line** (Draw on, March, Trace), **Body** (Spin, Ripple, Glow)
+and **Demo** (Morph), settings. Ripple, Glow and Morph are refused on a line, which has no outline.
+Each row
+says what plays it (hover, let go, panel opens, a flick) and what it does, and **Apply** puts it on
+the selected controls, linked, as one of yours. A few need something the control may not show: a
+preset on the scale's numbers is refused on a knob whose numbers are off, and one on a key's lamp
+on a button whose set draws no lamp, each with the reason. **Glide**,
+**Snap** and **Spring** take the place of the knob's own glide rather than adding a second one.
+**Name ↔ value** and **Decode** go on the control's name Label, not on the control. The
+**Components** showcase (below) shows every one of them on a knob, a fader, a button, a choice
+group, a meter, an LCD or a keyboard. They come with
+CEditor, so a panel that uses one never asks you to add it to your library.
+
+The **States** tab has a **Motion** section for the state you are editing: **Entering** (mouse over,
+for Hover), **While in** and **Leaving** (mouse exit), each showing the animations that fill it and
+**New** to make one. Under it, **Events** plays an animation on a click, a double-click, a long
+press, a flick or a turn of the wheel: keyframes, a text effect, a value effect, or words thrown.
 
 The **Preview** side of the tool is a small stage where you can hover, press and drag the control
 and watch the animation, with **0.25×** slow motion. Animations also play in Preview mode and in the
@@ -1363,6 +2446,413 @@ exported plugin. The tool warns when an animation changes something that is not 
 nothing"), or when two animations fight over the same property ("clashes").
 
 A new transition changes nothing until you add something under **What it eases**.
+
+### The Animation Designer
+
+The dock's **Animation** tool edits one control. The **Animation Designer** shows the whole panel:
+a **scene** is several controls' animations on one timeline, such as the panel's name typing itself
+in while the knobs fade up one after another. It opens in a tab of its own, "Animation · <panel>", in
+three ways:
+
+- **File › Animation Designer**, for the panel in front;
+- **+** at the end of the tabs › **Animation Designer**;
+- the **⤢** button at the top of the dock's **Animation** tool.
+
+There is one Designer per panel, and it closes with its panel.
+
+- **Library** (left). Effects by kind (**Text**, **Swap**, **Move**, **Paint**, **Pattern**,
+  **Value**) and **Mine**, your own presets. Drag one onto a control on the stage or onto a track,
+  or pick a control and click the effect. Each card shows the effect on a small stand-in while you
+  point at it: a box that moves or is painted, the word "Text", a framed pattern, a knob's ring. A
+  scene preset's card plays on one stand-in for each control it uses, or on three for one that
+  repeats over every knob. With reduced motion turned on, they stay still.
+
+  **Pattern** effects (fades in or out, rises in, a pulse, a flicker) play on one of the control's
+  patterns, the first unless you drop one on another pattern's track. The pattern moves and fades
+  as a whole while its own scroll goes on underneath. A pattern takes moves and fades only; a control
+  with no pattern says so. Any move or fade from **Move** can go on a pattern too: choose it under
+  **Plays on**. A part's patterns are there as well, named by the part (**band › Pattern › Pattern 1**),
+  so a component's stripe can pulse while the component stays still; a Pattern effect goes on a
+  part's first pattern when the control has none of its own. A knob's, a button's or a meter's own
+  parts are not offered: the control draws those itself, and a clip cannot reach them.
+
+  **Value** effects move what a knob's or a slider's value draws (its arc, ring, pointer or fill)
+  for a moment, then hand back to the value: **Ring sweep** runs round to full and settles on the
+  value, and there are also **Rise to value**, **Fall to value**, **Reach full and back** and
+  **Wiggle**. Only the drawing moves: the value, its readout and what it sends stay as they are.
+  A clip always ends on the value, wherever the value went meanwhile, and while you turn the
+  knob it shows where you turned it to. Each frame of a value clip is the value itself, a point
+  of the range, or so far from the value. They play on knobs, on sliders with one value, on the
+  Macro (its ring, its knob and its lanes' bars; its numbers keep reading the Macro's value), and
+  on meters and progress bars (the needle or the bar: a power-up sweep). A
+  knob's own **Value** animations (the Animation tool's fifth kind) show under **Controls' own**,
+  and **Save as preset** keeps a value clip in your library, to drop on any knob, slider, Macro or meter.
+
+  **Components** lists every component's built-in presets, as the Animation tab's **Library…** does:
+  pick a control on the stage and its own kind opens first, each preset saying whether it goes on it,
+  and the search finds the rest. **Apply** puts one on the control picked, linked, as the Animation
+  tab does, and one undo takes it off again.
+- **Stage** (middle). The panel as it looks, posed at the playhead. Click a control to pick it.
+  Nothing on the stage reaches the synth. **Try a trigger** holds **Hover** or **Press** for a
+  moment, so you can see a control's state animations.
+- **Clip** (right). The picked clip's settings:
+  - where it plays (the whole control, its text, or one of its parts);
+  - **Start** and **Length**;
+  - **Each piece**, for text effects;
+  - **Easing**;
+  - **Turns about**, for a clip that moves the whole control: the point it scales and turns about,
+    **Its middle** (the default), an edge or a corner. A tree bending in the wind turns about
+    **Its foot**. When several clips move the same control at once, it turns about the point the
+    last of them names;
+  - the effect itself, in the same editors the Animation tool uses.
+
+  **Save as preset** keeps the effect in your library.
+- **Scenes** (bottom left). **+ Scene** makes one. Give it a name, choose what starts it, and tick
+  **Loop** to repeat it:
+  - **Panel opens**: when the plugin's window opens, and each time you start Preview;
+  - **A control enters a state**: pick the control and the state, such as **Hover** (the pointer
+    over it), **Pressed**, a state of its own, or **Back to Base** (when no state holds any more);
+  - **A gesture on a control**: a click, double-click, long press, flick or wheel turn;
+  - **The beat**: every so many beats while the transport runs;
+  - **MIDI in**: a note (one, or any), a note let go, a controller going past a point (a sustain
+    pedal pressed: once as it goes down, not again while it is held), or a program change, on one
+    channel or any. A note and its letting go make a pair: one scene lights a key, the other puts
+    it out, so it stays lit as long as the key is held. It hears what the panel's MIDI input
+    brings, in Preview and in the plugin;
+  - **A script asks**: `ce.anim.play("Intro")` from a script.
+
+  A scene that does not loop says what it does when its trigger comes again while it still plays,
+  in the list beside **Loop**: **Start over** (from the top, as it always did), **Let it finish**,
+  or **Finish, then once more**. A script's `ce.anim.play` always starts it.
+
+  **Driven by** can hand the scene's playhead to a control instead of time. The scene then sits
+  at its start until the control moves it, and never starts or loops by itself:
+  - **A control's value**: the scene is as far along as the value is, so a knob at half way holds
+    it half way;
+  - **A drag on a control**: dragging the given number of pixels (up to 20,000), in the given
+    direction, plays the whole scene. Let go, it **stays**, **goes back** to the start, or **carries on** with the drag's
+    speed. Dragging a knob still turns it, and the scene follows along;
+  - **The wheel on a control**: the given number of notches (up to 4,000) plays the whole scene;
+  - **The pointer across** or **down a control**: the scene follows the pointer over it. When the
+    pointer leaves, the scene stays or goes back.
+
+  A driven scene keeps the length you give it, since the control is mapped onto that length: a
+  clip that would run past its end is cut there, and the Designer says so. Make the scene longer to
+  keep all of it. A scene that plays by itself grows instead to the end of its last clip, and the
+  Designer says that too.
+
+  **Heard on** narrows a drag, the wheel or the pointer to one part of the control, such as a
+  button's key: a press on its margin then moves nothing, and the pointer is measured across that
+  part alone.
+
+  The wheel reaches the control it is heard on through any control lying over it that uses none of
+  it: a label, a picture, a knob with its **Wheel** off. One that uses it keeps it: a knob with
+  Wheel on turns, a list scrolls, and so does a control with a script, an animation or a scene of
+  its own on the wheel.
+
+  **Follows** says how closely: **Exactly**, **Smoothly** (a little behind), **On a spring**, or
+  **Fluidly**, for a hand that travels through the scene a notch or a flick at a time: the scene
+  keeps a steady speed while the hand does, instead of easing into each notch, and comes to rest
+  about half a second after it. A drag let go glides on longer, a second flick adds to it, and
+  holding the control still brakes it.
+  With "reduce motion" on, a driven scene follows exactly and does not carry on after you let go.
+
+  **Save as preset** keeps the whole scene, to put on other controls or another panel. **Library ›
+  Scenes** has yours and two built in: **Knobs sweep in** and **Labels type in**. Click one, then:
+  - **On one I choose**: pick a control for each part of it; the Designer offers one of the same
+    kind first, and only controls that can play it (a value effect wants a knob or a slider, a text
+    effect a control with words);
+  - **On every … that fits**, for a preset of one control that nothing on a control starts: every
+    control that can take it, left to right, each so many milliseconds after the last. A ring sweep
+    over every knob, 0.15 s apart, is **Knobs sweep in**.
+
+  Either way it becomes a new scene, which you edit like any other.
+
+  A scene preset is also a file of its own, **.cescene**. **Export…** saves the one you clicked, to
+  send to someone or keep; **Import…**, at the top of **Scenes**, brings one into yours. **Carry on
+  this panel** keeps a copy in the panel itself, so it travels with the panel file. Whoever opens
+  that panel sees it under **Scenes** as **This panel**, can use it straight away, and can **Keep in
+  my library** to have it for every panel. A panel needs no copy to play the scenes it already has;
+  carrying one is for handing the preset on.
+
+  Under
+  **Controls' own** is every animation the controls already have, each shown as a scene of one
+  clip. It is the same animation, not a copy: move or stretch it here and the control's animation
+  changes. Below them, **Off the timeline**, is what has no place on a scene's clock: each control's
+  transitions, which ease a state change (a knob's **Lift** or **Grip**), and its own motion (a Tab
+  container's **Slide**). They are listed, not played here; **Animation tab** goes to the panel, its
+  Animation tab on that control, where they are edited.
+- **Timeline** (bottom). A track for each place a scene plays on.
+  - Drag the ruler to scrub.
+  - **+ Marker** (by the scene's name) puts a marker on the ruler at the playhead: a flag at a moment
+    that calls one of your scripts' actions as a play passes it, in Preview and the plug-in. Click its
+    flag to name the action under **Calls** (the actions your scripts register with
+    `ce.core.action` are offered) or to change its time; drag the flag to move it; **Delete** takes
+    it out. A loop calls it every time round, and a scene driven by a control calls it as the hand
+    moves the scene forward past it. On a driven scene, **Going back too** calls it as the hand
+    takes the scene back past it as well; the action is told which way (`direction` is `"forward"`
+    or `"back"`), so a script can say where the hand has got to either way. With reduced motion the
+    scene jumps to its end and calls them all. A grey flag has no action yet.
+  - Drag a clip to move it, Alt+drag to copy it, or drag its right edge to make it longer.
+  - The arrow keys nudge a clip, and Delete removes it.
+  - **Snap** sets the grid.
+
+**Play scene** plays the scene at **1×**, **0.5×** or **0.25×**. The stage only moves under the
+playhead. While you are designing, a scene does not start by itself. Undo (Ctrl+Z) in the Designer
+undoes the Designer's own changes. Scenes are saved in the panel, and Ctrl+S in the Designer saves it.
+
+In Preview and in the exported plugin, a scene plays by itself when what it waits for happens:
+
+- **A scene that ends holds its last frame** until something starts it again.
+- **A trigger that comes again while the scene plays** starts it again from the beginning.
+- **A looping scene** starts again each time its length has passed.
+- **With your system's "reduce motion" setting on**, a scene goes straight to its last frame.
+
+On the design canvas nothing moves by itself, and in the Designer a scene moves only under the
+playhead.
+
+A script can do the same:
+- `ce.anim.play("Intro")` plays a scene by its name.
+- `ce.anim.seek("Cover", 0.5)` holds a scene at a point, which lets a script be its clock. On a
+  driven scene it moves the scene there until the control moves it again.
+- `ce.anim.effect("Lamp", "Pop")` plays one effect from the library, or one of the panel's presets,
+  without a scene. `ce.anim.effect("Cutoff", "Ring sweep")` sweeps a knob's ring.
+- `ce.anim.swap("Readout", "Saw", "roll")` changes a control's words with a transition.
+- `ce.anim.pattern("Wave", { speed = 40 })` changes a pattern while it moves.
+
+The scripting manual has the details.
+
+#### Showcases
+
+CEditor installs seven folders of example panels next to the **Control set starters**, in
+`CE/panels/`. Each panel shows off something the Designer can do. Open one with **File › Open**,
+then choose **Preview** to play it, or open the **Animation Designer** to see how it is made.
+
+- **Film Festival:** title sequences in the manner of well-known films.
+- **Song Book:** panels named after songs, acting out what each is about.
+- **Mechanisms:** gears, a tape machine, a music box, a domino run and a clock.
+- **Gallery:** art movements set moving.
+- **Animated Synths:** working panels for a Moog Subsequent 37, a Roland JU-06A, a Korg minilogue
+  xd and a Yamaha YC61, every control bound to the instrument's profile. They move with what you
+  play and turn: the Moog's signal path glows with its mix and sends each note down it, the JU-06A
+  lights its keys and steps out each note's echoes, the minilogue's screen names what you touched,
+  and the YC61 draws the wave its drawbars make and turns its rotary speaker at the speeds it is set
+  to, ramping between slow and fast.
+- **Showpieces:** four panels that put the whole animation editor to work at once, as instruments.
+  **Reactor** is a fusion console whose core knob drives everything: its rings turn faster and
+  glow hotter as you turn it up, and past 80% it reads CRITICAL. Hold **IGNITE** to fire it, with
+  shockwaves and a shudder through the panel; press **SCRAM** to cool it down. **Night Drive** is a
+  road at sunset that you drive by hand: pull the road toward you and it moves, flick it and let go
+  and it coasts to a stop. As you go the sun sets, night falls and a city rises at the end, while
+  the speedometer, the trip computer and the clock follow your driving. Move the pointer across the
+  sky to look around, switch on the **LIGHTS**, and tune the radio. **Deep Zoom** is a dive of a
+  million times: scroll up and you fall from a galaxy to a star, a planet, a city at night, a room
+  under a skylight, the synth on its desk and, at the bottom, one knob. Turn it, and a light climbs
+  back up through every world; scroll down beside the knob to rise and see each one answer.
+  **Storm** is a coast at night where you are the weather: the **RAIN** fader runs from a clear
+  night to a downpour of 300 drops, sweeping the pointer across the sky raises a wind that leans the
+  rain, bends the pines and drives the clouds and the waves, and a click on the sky strikes
+  lightning there, with thunder as late as the strike is far. A barometer, a rain gauge, a wind
+  meter and a screen read the storm, and it rolls in by itself as the panel opens.
+- **Components:** a folder for each kind of control, with a panel for each group of the presets it
+  comes with. Every control wears one preset, captioned with its name, what plays it and what it
+  does, and each panel is in a control set of its own. **Knob** is the first: **Knob Numbers**,
+  **Ticks**, **Touch**, **Turning**, **Attention**, **Gestures** and **Words**, and **Knob
+  Together**, whose scenes play one effect along a row of knobs. **Slider** is the second, on
+  faders: **Slider Numbers**, **Ticks**, **Touch**, **Moving**, **Attention**, **Gestures** and
+  **Words**, and **Slider Together**, a mixing desk's row. **Button** is the third, each key drawn as
+  its set draws one: **Button Press**, **Attention** and **Gestures**, which move the whole key;
+  **Light**, **Switch**, **Words** and **Signals**, which play on the key's own parts (its lamp,
+  the key, its legend and caption); **Thrown**, words rising from the key; **Hold**, a timed button
+  held to confirm; and **Button Together**, a row of keys that pop in, rise in turn, pass a press
+  along when you click the first, and chase a light along their bars. **Choice group** is the
+  fourth, in its five styles: **Choice group Attention** and **Choosing**, which move the whole
+  group; **Thumb**, the mark of the choice travelling to the next; **The chosen**; **Appear**, the
+  options arriving one after another; **Hover**; **New options**, three groups that take a new list
+  when you choose another section above them; and **Choice group Together**, rows of groups that
+  cascade in, rise in turn, and pass a pulse along when you choose on the first. **Meter** is the
+  fifth, each meter drawn as its set draws one: **Meter Attention**; **Needle**, a valve VU's needle
+  sweeping, kicking and trembling; **Readout**, readings that roll, spin and push as the level moves;
+  and **Meter Together**, rows of lamps that power on in turn, move like an analyser, chase a peak
+  and bounce on the beat; then **Meter Parts**, **Meter Level**, **Meter Ballistics** (five needles
+  on one signal, each moving its own way), **Meter Segments** and **Meter Words**, each meter on a test
+  signal of its own so it moves in Preview with nothing plugged in. **LCD** is the sixth, kept apart
+  from every control set: each screen wears one of the LCD's own palettes (green STN, amber,
+  blue and white, a cyan VFD, a red LED, a white OLED). **LCD Motion** and **LCD Screens**; **LCD
+  Power & Backlight**, the screens powering on as Preview starts, one that dims when nothing new
+  comes and one that flashes when you press SAVE; **LCD Change**, each screen reading the knob under
+  it; and **LCD Pages**, three pages each, a soft key on the screen for the next. **Keyboard** is the
+  seventh, each panel in a set of its own: **Keyboard Attention**, **Playing** (the panel in D
+  minor), **Travel**, **Light**, **Notes in**, **Words** and **Together**, most of their keyboards
+  playing their demo in Preview. **Pixel Display** is the eighth, each panel in a set of its own
+  that dresses its screens (an OLED, a red LED matrix, a VFD, a reflective LCD, green phosphor):
+  **Pixel Display Attention**, **Screens**, **Power & Backlight**, **Change** (each screen reading the
+  knob under it), **Pages**, **Every element** and **Phosphor**. **Envelope** is the ninth, each panel
+  in a set of its own: **Envelope Attention**, **Play** (a keyboard under it to play), **Trace**,
+  **Stages** (two of them a DAHDSR, for its stage names), **Shape** and **Edit**. **XY pad** is the
+  tenth, each panel in a set of its own: **XY pad Attention**, **Puck**, **Trail**, **Field**,
+  **Corners**, **Readout** and **Demo**. **Step Sequencer** is the eleventh, each panel in a set of
+  its own: **Step Sequencer Attention**, **Playhead**, **Trigger**, **Grid**, **Words**, **Edit** and
+  **Demo**. **Pitch and mod wheels** is the twelfth, each tile a pitch wheel and a mod wheel side by
+  side: **Pitch and mod wheels Attention**, **Wheel**, **Light**, **Readout**, **Trace** and **Demo**.
+  **Drum Pads** is the thirteenth, each tile a General MIDI kit: **Drum Pads Attention**, **Strike**,
+  **Light**, **Roll**, **Words** and **Demo**. **Crossfader** is the fourteenth: **Crossfader
+  Attention**, **Handle**, **Blend**, **Words** and **Demo**. **Chord Pad and Arp** is the fifteenth:
+  **Chord Pad and Arp Attention**, **Chord**, **Walk**, **Words** and **Demo**. **Note Ribbon** is the
+  sixteenth: **Note Ribbon Attention**, **Touch**, **Notes**, **Glide** and **Demo**. **Transport** is the
+  seventeenth: **Transport Attention**, **Beat**, **Position**, **Tempo** and **Demo**. **Matrix** is the
+  eighteenth: **Matrix Attention**, **Routes**, **Hand** and **Demo**. **Looper** is the nineteenth:
+  **Looper Attention**, **Loop**, **Curve**, **Record** and **Demo**. **Macro** is the twentieth: **Macro
+  Attention**, **Knob**, **Lanes**, **Links** and **Demo**. **Turing machine** is the twenty-first:
+  **Turing machine Attention**, **Step**, **Chance**, **Gate** and **Demo**. **Recorder** is the
+  twenty-second: **Recorder Attention**, **Playback**, **Record**, **Take** and **Demo**. **Orbit** is the
+  twenty-third: **Orbit Attention**, **Paths**, **Output**, **Links** and **Demo**. **Kinetic** is the
+  twenty-fourth: **Kinetic Attention**, **Ball**, **Walls**, **Output** and **Demo**. **Constellation** is
+  the twenty-fifth: **Constellation Attention**, **Probe**, **Stars**, **Output** and **Demo**. **Timbre**
+  is the twenty-sixth: **Timbre Attention**, **Puck**, **Anchors**, **Output** and **Demo**. **Router** is
+  the twenty-seventh: **Router Attention**, **Input**, **Curve**, **Lanes** and **Demo**. **Phrase** is
+  the twenty-eighth: **Phrase Attention**, **Play**, **Shape** and **Demo**. **Setlist** is the
+  twenty-ninth: **Setlist Attention**, **Change**, **Ahead** and **Demo**. **Harmoniser** is the
+  thirtieth: **Harmoniser Attention**, **Chord**, **Keys** and **Demo**. **Split Zone** is the
+  thirty-first: **Split Zone Attention**, **Route**, **Zones** and **Demo**. **Constraint** is the
+  thirty-second: **Constraint Attention**, **Rule**, **Bars** and **Demo**. **Numpad** is the
+  thirty-third: **Numpad Attention**, **Keys**, **Display** and **Demo**. **Panic** is the thirty-fourth:
+  **Panic Attention**, **Alarm**, **Fire** and **Demo**. **Touch strip** is the thirty-fifth: **Touch strip
+  Attention**, **Touch**, **Light**, **Readout** and **Demo**. **Label** is the thirty-sixth, the first of
+  the layout and text controls: **Label Attention**, **Arrive**, **Change**, **Ink** and **Demo**. **Combobox** is
+  the thirty-seventh: **Combobox Attention**, **Choose**, **Open**, **Place** and **Demo**. **Listbox** is the
+  thirty-eighth: **Listbox Attention**, **Hover**, **Select**, **Rows** and **Demo**. **Text input** is the
+  thirty-ninth: **Text input Attention**, **Focus**, **Type** and **Demo**. **Number** and **Range**
+  are the fortieth and forty-first: **Number Attention**, **Count**, **Step** and **Demo**, and the same four for
+  **Range**. **Progress bar** is the forty-second: **Progress bar Attention**, **Fill**, **Done** and **Demo**. **Shape** is the
+  forty-third: **Shape Attention**, **Line**, **Body** and **Demo**.
+
+Most of them play by themselves. A few wait for you:
+
+- **Blue Monday** and **Tape Machine** follow the transport: press Play.
+- **Every Breath You Take** follows the pointer, and **Gear Train** turns with its knob.
+- **Domino Run**, **Clockwork**, the **minilogue xd** and the **YC61** run scripts of their own. A
+  panel opened from a file runs no script until you trust it, so choose **Enable scripts for this
+  session** in the bar at the foot of the window. Until then, a marker that calls one of the
+  scripts' actions says so in the script console.
+- The **Showpieces** run scripts of their own (trust them as above): the Reactor's script spins the
+  core up and down, and the Night Drive's works out your speed and keeps the trip computer and the
+  radio, and the Deep Zoom's names on the screen under its knob how far up the knob reaches. The
+  Storm's script is its wind, its lightning and its instruments, and rolls the storm in. Without
+  them, Reactor still turns with its knob, the road still moves under your hand, the dive still
+  follows the wheel and the storm still follows the RAIN fader and the WIND knob.
+- The **Animated Synths** answer MIDI from the synth or a keyboard, and the minilogue's step lamps
+  and the JU-06A's beat lamp follow the transport.
+- Most of the **Components** knobs, faders, buttons and choice groups wait for your hand: hover,
+  press, turn or move, let go, flick, a turn of the wheel, a double-click or a long press, or a
+  choice, as each caption says. Nothing is plugged into **Meter Readout**, so a small script moves
+  its meters; trust its scripts for the readings to change. **LCD Change** and **LCD Pages** do the
+  same, turning their knobs and pages; **LCD Power & Backlight** powers on once, as Preview starts,
+  so stop and start Preview to see it again. The **Keyboard** panels play their demos by
+  themselves and under your hand; **Echo MIDI in** waits for a MIDI keyboard played into CEditor,
+  and the power-on sweep and the scale reveal play as Preview starts. **Pixel Display Change**,
+  **Pages**, **Every element** and **Phosphor** run small scripts (turning knobs and pages), so trust
+  them; **Pixel Display Power & Backlight** powers on as Preview starts, and its SAVE is yours to
+  press. The **Envelope Play**, **Trace** and **Stages** envelopes play their own notes in Preview,
+  and **Run on notes**, **Loop while held** and **Legato** follow the keyboard under them too (hold
+  a key and press another). **Envelope Shape** runs a small script that reshapes two of them, so
+  trust it; its other two draw themselves as Preview starts, so stop and start Preview to see that
+  again. **Envelope Edit** waits for your hand: point at a point and drag it. Most of the **XY pad**
+  pads move by themselves in Preview, and each takes your hand when you grab its puck; **XY pad
+  Puck** waits for it but for **Stretch** (point at a puck, press it, hold it, let it go), as do
+  **Grid ripple** (touch it) and **Values thrown** (drag it and let go). **XY pad Attention**'s Look here runs a small script, so
+  trust it; **Draw on** draws itself as Preview starts, so stop and start Preview to see it again.
+  The **Step Sequencer** panels walk their patterns by themselves in Preview and play no note; in
+  **Step Sequencer Edit** click a step or drag across a row to paint, and **Step Sequencer
+  Attention**'s Look here runs a small script, so trust it. Most of the **Pitch and mod wheels** move
+  by themselves in Preview and send nothing; **Settle**, **Lift**, **Values thrown** and the **Centre
+  lamp** wait for your hand (bend a wheel and let go), and **Attention**'s Look here runs a small script.
+  The **Drum Pads** grids strike grooves by themselves in Preview and send no note; strike a pad and the
+  groove waits for you (in **Drum Pads Roll** hold the closed hat to roll it, or strike a pad's lower-left
+  corner to flam), and **Drum Pads Attention**'s Look here runs a small script, so trust it. Most of
+  the **Crossfader** handles move by themselves in Preview and send nothing; **Lift** and **Settle** wait
+  for your hand (drag the handle and let go), and **Crossfader Attention**'s Look here runs a small script.
+  The **Chord Pad and Arp** panels play by themselves in Preview and send nothing: take a chord on a
+  Chord Pad and its progression waits for you (your chord does play); the Arps are stopped and walk
+  their chord by their Demo, so press **Run** in the inspector to hear one. **Chord Pad and Arp
+  Attention**'s Look here runs a small script. The **Note Ribbon** strips play by a finger of their own in
+  Preview and send nothing; put your finger on one and it waits for you (your notes do play), and **Note
+  Ribbon Attention**'s Look here runs a small script. The **Transport** panels run a clock drawn by
+  itself in Preview, never the panel's real one; press **Play** on any of them to run the real clock,
+  which they all show, and **Transport Attention**'s Look here runs a small script. The **Matrix**
+  panels move their amounts by themselves in Preview and send nothing; take a cell and it waits for you.
+  **Matrix Hand**'s Change flash is set by a small script, as a synth would set it, and **Matrix
+  Attention**'s Look here runs one. The **Looper** panels run their loops in Preview, bound to nothing,
+  so nothing is sent; **Looper Record** and **Demo** draw takes by themselves, and pressing in a lane to
+  record makes them wait for you. **Looper Attention**'s Look here runs a small script. The **Macro**
+  panels' knobs are turned by themselves in Preview, and nothing is sent; turn one and it waits for you.
+  **Macro Attention**'s Look here runs a small script. The **Turing machine** panels run their clocks in
+  Preview, bound to nothing, so nothing is sent; **Turing machine Demo**'s draw their registers by
+  themselves, and painting the bars makes them wait for you. **Turing machine Attention**'s Look here
+  runs a small script. The **Recorder** panels' own takes are empty, so they play nothing out; their
+  Demos play and record takes of their own, and clicking one to arm it makes it wait for you.
+  **Recorder Attention**'s Look here runs a small script. The **Orbit** panels run their clocks in
+  Preview, bound to nothing, so nothing is sent; **Orbit Demo**'s move by themselves, and pressing on one
+  makes it wait for you. **Orbit Attention**'s Look here runs a small script. The **Kinetic** panels run
+  their balls in Preview, each launched its own way, bound to nothing, so nothing is sent; **Kinetic
+  Demo**'s move balls of their own, and flinging the ball makes them wait for you. **Kinetic
+  Attention**'s Look here runs a small script. The **Constellation** panels let their probes wander in
+  Preview, each at its own pace, bound to nothing, so nothing is sent; **Constellation Demo**'s move the
+  probe by themselves, and dragging the probe or a star makes them wait for you. **Constellation
+  Attention**'s Look here runs a small script. A **Timbre** pad has no clock of its own, so on the
+  **Puck**, **Anchors** and **Output** panels each puck is moved by a Wander demo, each from a place of its
+  own, bound to nothing, so nothing is sent; **Timbre Demo**'s show both Demos, and dragging a puck makes
+  it wait for you. **Timbre Attention**'s Look here runs a small script. A **Router** moves only as its
+  controller does, so on the **Input**, **Curve** and **Lanes** panels each input is swept by a Demo, each
+  from a value of its own, bound to nothing, so nothing is sent; **Router Demo**'s show both Demos, and
+  dragging a curve node makes them wait for you. **Router Attention**'s Look here runs a small script.
+  The **Phrase** panels run their own clocks in Preview, each at its own pace, and play their patterns on
+  their channel; **Phrase Demo**'s stand stopped, drawing patterns of their own and playing nothing, and
+  painting a cell makes them wait for you. **Phrase Attention**'s Look here runs a small script. A
+  **Setlist** changes only under a hand or a pedal, so on the **Change** and **Ahead** panels each set of
+  seven songs is stepped by a Demo, each from a song of its own, and nothing is recalled; **Setlist Demo**'s
+  show both Demos, and clicking a row makes them wait for you. **Setlist Attention**'s Look here runs a
+  small script. A **Harmoniser** sounds only as a key is played, so on the **Chord** and **Keys** panels
+  each plays a tune by a Demo, each in a key of its own, and nothing is sent; **Harmoniser Demo**'s show
+  both Demos, and pressing a key makes them wait for you. **Harmoniser Attention**'s Look here runs a small
+  script. A **Split Zone** routes only what a keyboard plays, so on the **Route** and **Zones** panels each
+  is played across its zones by a Demo, each split at a note of its own, and nothing is sent; **Split Zone
+  Demo**'s show both Demos, and pressing a key makes them wait for you. **Split Zone Attention**'s Look here
+  runs a small script. A **Constraint** moves only under a hand, so on the **Rule** and **Bars** panels each
+  cell's bars are taken in turn by a Demo, each under a rule of its own, and nothing is sent; **Constraint
+  Demo**'s show both Demos, and dragging a bar makes them wait for you. **Constraint Attention**'s Look here
+  runs a small script. A **Numpad** types only under a hand, so on the **Keys** and **Display** panels each
+  pad types by a Demo, each over a range of its own, and nothing is sent; **Numpad Demo**'s show both
+  Demos, and pressing a key makes them wait for you. **Numpad Attention**'s Look here runs a small script.
+  On the **Panic** panels the **Fire** buttons and **Panic Demo**'s are pressed by a Drill, and nothing is
+  sent; pressing one for real is (it silences what it silences), and makes the Drill wait. **Panic Alarm**'s
+  Scope ticks button silences the drums only, channel 10. **Panic Attention**'s Look here runs a small
+  script. A **Touch strip** moves only under a finger, so on its panels each strip is tapped, or slid
+  along, by a Demo, and nothing is sent; touch one and it waits for you. **Touch strip Attention**'s Look
+  here runs a small script.
+  On the **Label Change** and **Ink** panels the words are changed by a Demo (the Caret's typed), and in
+  **Label Arrive** they come in as the panel opens: stop Preview and start it again to see them come.
+  **Label Attention**'s Look here runs a small script.
+  On the **Combobox** panels each box is chosen by a Demo where something plays as the choice changes, and
+  nothing is sent; in **Combobox Open** click a box to open its list (Arrow turn, Drop, Glide), and opening
+  one makes its Demo wait for you. **Combobox Attention**'s Look here runs a small script.
+  On the **Listbox Hover** and **Select** panels each list is browsed by a Demo, and nothing is sent; point
+  at one and it waits for you. **Listbox Rows**' Cascade plays as the panel opens: stop Preview and start it
+  again to see it. **Listbox Attention**'s Look here runs a small script.
+  A **Text input** moves only as it is typed in, so on its **Focus** and **Type** panels each field is typed
+  into by a Demo, and nothing is sent; click into one to type yourself (Enter commits, and that is sent).
+  **Text input Attention**'s Look here runs a small script.
+  On the **Number** and **Range** panels each spinner but Attention's is moved by a Demo, and nothing is
+  sent; press one and it waits for you (a step you take is sent). Their Attention panels' Look here runs a
+  small script.
+  On the **Progress bar** panels each bar but Attention's is filled by a Demo; **Progress bar Attention**'s
+  Look here runs a small script.
+  The **Shape** panels play by themselves; **Shape Line**'s Draw on plays as Preview starts, and **Shape
+  Attention**'s Look here runs a small script.
+  **Focus nod** nods when Tab reaches it: click the panel, then press Tab. **Numbers** and
+  **Attention** run a small script each (a synth sending new values; a "look here"), as do
+  **Button Light** (a synth switching a toggle) and **Button Signals** (an alert); **Beat pulse**
+  and **Beat blink** follow the transport.
 
 ## 9. Scripts
 
@@ -1393,7 +2883,12 @@ you let go of a handle; and the points of an envelope (`ce.anim.envelope`) have 
 their row, with each point to drag, a double-click to add one and **Remove** to take one out,
 written when you let go. A row that names one of the panel's controls, by its name or in a path,
 has **Select**: the control is selected on the panel when you go back to its tab, and the code is
-left as it is. A stroke's dash is drawn in its row as the line it makes.
+left as it is. A stroke's dash is drawn in its row as the line it makes. An animation effect's name
+(`ce.anim.effect`, and a swap's in `ce.anim.swap`) is shown in its row on a small stand-in, and with
+the caret in it the library's effects and the panel's presets are under the row as cards that play
+while you point at them; a click on one writes its name. Where an effect plays is a dropdown of the
+control's places, named as the Animation Designer's timeline names them, and a scene's name
+(`ce.anim.play`, `ce.anim.seek`) a dropdown of the panel's scenes.
 The lists are in the code as well: with the caret inside a
 value that has one, such as a curve's name, **Ctrl+Space** shows its choices with the one written
 selected, and the one you choose replaces the whole value. A property path is completed one part
@@ -1402,10 +2897,13 @@ you choose replaces only the part the caret is in.
 
 Two things to know from the editor's side:
 
-- **Scripts are paused until you approve them.** When a panel has scripts, a bar appears: "Scripts
-  are paused in <panel>." Press **Enable scripts for this session** to run them. CEditor asks again
-  after every change to the code, and never remembers the approval in the panel file. Scripts in
-  Python, C++, C# or Java need an extra tick, because that code is not sandboxed.
+- **Scripts are paused until you approve them.** When a panel has scripts, a notice says "Scripts
+  are paused in <panel>.": a card in the bottom-left corner of the canvas, or, in the Script tab and
+  the other workspaces, a bar above the status bar. Press **Enable scripts for this session** to run
+  them; the panel stays where it is. The card's **×** folds it to a **Scripts paused** chip, which
+  opens it again, and the scripts stay paused until you enable them. CEditor asks again after every
+  change to the code, and never remembers the approval in the panel file. Scripts in Python, C++, C#
+  or Java need an extra tick, because that code is not sandboxed.
 - **Export needs the approval too.** A panel with scripts cannot be exported until its scripts are
   approved.
 
@@ -1507,7 +3005,7 @@ the **Input** chips beside it on the Interact tab (and under **Interaction** in 
 **Behaviors (flat list)**): **Pointer** (drag and click), **Keyboard** (arrow keys, Home and End),
 **Wheel** and **Snap** (values land on the channel's steps). They apply on the panel, in the designer's Preview and in an exported
 plug-in. A new slider or dial starts with Wheel on, a button, toggle or pad with it off; turn it
-off on a control that should leave the wheel to scrolling the page.
+off on a control that should leave the wheel to scrolling the page, or to what lies under it.
 
 A grab area's **momentaryValue** action holds its channel on while it is pressed, by the pointer or
 by Space or Enter, and turns it off again when it is let go, as a momentary button does;
@@ -1949,6 +3447,7 @@ CEditor is a beta. Things to know before you rely on it:
 | **Discover Device (MIDI-CI)...** | | Starts a new profile by asking a connected MIDI 2.0 device to describe itself. |
 | **New Script Workspace** | | Opens the scripts of the active panel in the Behavior Designer. |
 | **Open Script Workspace** | | Opens a saved script workspace file. |
+| **Animation Designer** | | Opens the panel in front's scenes and animations on one timeline, in a tab of its own; see [The Animation Designer](#the-animation-designer). |
 | **New CTRL49 Screen** | | Opens a new screen in the Screen Builder. |
 | **Open CTRL49 Screen...** | | Opens a saved screen (a `.assignment.json` file). |
 | **Save** | Ctrl+S | Saves the panel (or the script workspace or CTRL49 screen in front); with a component's own tab in front, opens **Export**. |
@@ -2078,7 +3577,7 @@ These are the components you can insert, in the groups the icon rail and the Ins
 | **Momentary Button** | A button that is on only while it is held down. |
 | **Menu Button** | A button that drops a menu of rows you write: see A menu on a control. |
 | **Toggle Button** | A button that switches on with one click and off with the next. |
-| **Radio Button Group** | A row of buttons of which exactly one is on — for choosing one setting out of a few. |
+| **Radio Button Group** | A few settings side by side, one of them chosen (or several, if you allow it): a strip, a row of keys, rings, lamps or tabs. |
 | **Cyclic Button** | A single button that steps through a list of settings each time it is clicked. |
 | **Menu Bar** | A bar of titles such as File, Edit and Help, each dropping a menu of rows you write. |
 | **Combobox** | A drop-down list for choosing one setting out of many. |
@@ -2135,6 +3634,25 @@ These are the components you can insert, in the groups the icon rail and the Ins
 | **Setlist (scenes on a footswitch)** | A list of scenes you step through during a performance, for example with a footswitch. |
 | **Transport (master clock)** | The panel's master clock: tempo, play and stop. |
 | **Panic button** | A button that silences every stuck note on every channel. |
+
+### A Radio Button Group's looks
+
+A **Radio Button Group** has five looks, chosen with **Style** on the Behavior tab:
+
+- **Segmented**: one strip, with the chosen option filled. The strip is the control's Background.
+- **Buttons**: a key for each option, each painted with the Background.
+- **Radio**: a ring beside each label, with a dot in the chosen one.
+- **LED**: the control set's button lamp beside each label, lit for the chosen one.
+- **Tabs**: a line under the chosen option.
+
+Radio, LED and tabs sit on the panel: the Background draws nothing, and the labels take the panel's
+text colour. **Widths** sizes the options: on **auto** they are equal while every label fits, and
+otherwise as wide as their labels need. The pointer lights the option it is over, and the
+**Segments** tab styles each option, and each option in each state, on its own.
+
+In Preview and in the plugin the group is one Tab stop. The arrow keys move the choice (in a group
+that allows several choices they move the focus, and Space or Enter chooses), and a screen reader
+reads each option as a radio button. Scripts hear every change.
 
 ## Keyboard shortcuts and mouse
 

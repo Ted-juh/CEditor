@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "0e12da2f",
+  "fingerprint": "c2739883",
   "set": {
     "id": "atelier",
     "name": "Atelier",
@@ -71,6 +71,7 @@
       "display.screen": "FF1C1C1A",
       "display.backlight": "FF373735",
       "panel.surface": "FFD9D9D4",
+      "control.readout": "{control.cap}",
       "section.surface": "FFE6E6E3"
     },
     "lamp": {
@@ -585,6 +586,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -610,6 +612,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -672,6 +675,7 @@
           "ScrollArea.scrollbarSize": 5,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

@@ -11,6 +11,9 @@
   import Dices from 'lucide-svelte/icons/dices';
   import LogOut from 'lucide-svelte/icons/log-out';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { TURING_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -115,6 +118,11 @@
         <button type="button" class="action-btn" onclick={() => reseed(false)}>Flatten</button>
       </div>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/turingMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={TURING_MOTION_FIELDS} values={tr} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

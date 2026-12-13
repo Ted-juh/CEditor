@@ -6,6 +6,9 @@
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
   import Hash from 'lucide-svelte/icons/hash';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { NUMPAD_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -64,6 +67,11 @@
         { key: 'displayTextColour', label: 'Readout', value: x.displayTextColour, target: { type: 'control', controlId: core?.id, path: 'Numpad.displayTextColour' } },
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/numpadMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={NUMPAD_MOTION_FIELDS} values={x} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 {/if}
 

@@ -11,8 +11,8 @@
   import { setContext, untrack } from 'svelte';
   import CanvasControl from './CanvasControl.svelte';
   import GuideLines from './GuideLines.svelte';
-  import MaterialFilter from '../../CE_Panel/components/MaterialFilter.svelte';
-  import { materialActive } from '../utils/materialFilter.js';
+  import PanelSolidLayer from './PanelSolidLayer.svelte';
+  import { SURFACE_SCALE_CONTEXT_KEY } from '../utils/materialRaster.js';
   import { CONTROL_SET_LAMP_CONTEXT_KEY, controlSetForPanel } from '../models/controlSets.js';
   import SceneryGround from './SceneryGround.svelte';
   import SelectionBoundsOverlay from './SelectionBoundsOverlay.svelte';
@@ -51,15 +51,16 @@
   const DEFAULT_LAYER_ORDER = ['solid', 'gradient', 'image', 'texture'];
 
   // The panel's control set: its lamp lights every material on the panel (context, read by
-  // MaterialFilter), and its own material, if it has one, lights the panel's solid colour.
+  // MaterialFilter), and its own material, if it has one, lights the panel's solid colour
+  // (PanelSolidLayer, which draws it once rather than under every repaint).
   // controlSetForPanel finds a chosen library set in the document, where choosing it put it.
   setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSetForPanel(panel)?.lamp ?? null);
-  const surfaceUid = $props.id();
-  const panelMaterialId = `panel-material-${surfaceUid}`;
+  // The zoom, for the materials beneath that draw their light once (EffectSurfaceActive): a new zoom
+  // asks for it at the new density.
+  setContext(SURFACE_SCALE_CONTEXT_KEY, () => scale);
   let panelControlSet = $derived(controlSetForPanel(panel));
   // The panel's own, when the author kept a material while applying a set (utils/controlSetApply.js).
   let panelMaterial = $derived(panel?.surfaceMaterial ?? panelControlSet?.panel?.material ?? null);
-  let panelLit = $derived(materialActive(panelMaterial));
   // What to paint, in order: controls, plus one image for each locked scenery layer. The decision
   // lives in utils/sceneryRenderPlan.js so the preview surface makes it identically — a panel that
   // changes when you press Preview is worse than one that never compiles at all.
@@ -227,12 +228,20 @@
   ondragover={ondragover}
   ondrop={ondrop}
 >
-  {#if panelLit}
-    <MaterialFilter id={panelMaterialId} material={panelMaterial} lamp={panelControlSet?.lamp ?? null} />
-  {/if}
   {#each panel.bgLayerOrder ?? DEFAULT_LAYER_ORDER as layerId}
     {#if bgLayers[layerId]}
-      <div class="bg-layer" style={`${bgLayers[layerId]}${layerId === 'solid' && panelLit ? ` filter: url(#${panelMaterialId});` : ''}`}></div>
+      {#if layerId === 'solid'}
+        <PanelSolidLayer
+          layerStyle={bgLayers.solid}
+          material={panelMaterial}
+          lamp={panelControlSet?.lamp ?? null}
+          width={panel.width}
+          height={panel.height}
+          {scale}
+        />
+      {:else}
+        <div class="bg-layer" style={bgLayers[layerId]}></div>
+      {/if}
     {/if}
   {/each}
 

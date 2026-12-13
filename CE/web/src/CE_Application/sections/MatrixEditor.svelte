@@ -2,7 +2,8 @@
   import { getSection, updateControlProperty } from '../stores/controls.js';
   import { matrixRows, matrixCols, matrixAmounts, matrixIndex } from '../utils/matrixLayout.js';
   import FieldList from '../properties/FieldList.svelte';
-  import { MATRIX_FIELDS } from '../models/inspectorFieldSets.js';
+  import { MATRIX_FIELDS, MATRIX_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
+  import Activity from 'lucide-svelte/icons/activity';
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
   import SwatchCluster from '../properties/SwatchCluster.svelte';
@@ -136,6 +137,11 @@
         {/each}
       </div>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never an amount sent (utils/matrixMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={MATRIX_MOTION_FIELDS} values={m} {set} />
   </PropertySection>
 
   <PropertySection title="Style" icon={Palette}>

@@ -27,6 +27,9 @@
 // and a picture of the shapes can disagree with itself, needs invalidation, and breaks older builds.
 // The cache is keyed by a digest of exactly what was drawn.
 
+import { MOTION_AT_REST } from './motionSources.js';
+import { animationsPlay } from './sceneryModel.js';
+import { statesChangeSomething } from './quietStates.js';
 import { boxElement, svgToDataUrl, whyBackgroundNotDrawable } from './partsToSvg.js';
 import { anchoredPositions, fitSettings, fitsAnyAxis, fittedSizeDeep } from './containerFit.js';
 import { getChildControls, contentOrigin } from './containment.js';
@@ -54,6 +57,14 @@ const num = (value, fallback = 0) => numberOr(value, fallback);
 // refusing every control that merely has the section would refuse the Background type itself.
 const SCENERY_SECTIONS = new Set(['Core', 'Transform', 'Background', 'Effects', 'Grid', 'Mouse', 'Children']);
 const CHILD_CONTAINER_TYPES = new Set(['Container', 'Group', 'TabContainer', 'ScrollArea']);
+/**
+ * Motion sections that are nothing at all while their motion is off (the Components showcase's, 2026-12-01):
+ * an Image's `Image` and a Group's or a Container's `Frame`. Every Image and every frame carries one, so
+ * refusing them by name would have stopped every Image folding into the ground; one with motion on is not
+ * drawn here, as it moves.
+ */
+// The sections and their tests are utils/motionSources.js's (`drawnStill`), where each component's own
+// motion is said once.
 
 /**
  * Mouse is drawable only in the exact state that preserves the old container behaviour. Anything
@@ -114,6 +125,21 @@ export function whyControlNotScenery(control) {
   }
 
   for (const name of Object.keys(children)) {
+    // Every type an animation can go on starts with an Animations section (2026-12-02): empty, or
+    // holding only animations switched off, it draws nothing and is passed over like Text.
+    if (name === 'Animations') {
+      if (animationsPlay(control)) return 'it has an animation that plays';
+      continue;
+    }
+    // Every type starts with quiet states too (2026-12-08), which change nothing: passed over the same.
+    if (name === 'States') {
+      if (statesChangeSomething(children.States)) return 'a state changes how it looks';
+      continue;
+    }
+    if (MOTION_AT_REST[name]) {
+      if (!MOTION_AT_REST[name](children[name])) return `its ${name} section moves`;
+      continue;
+    }
     if (!SCENERY_SECTIONS.has(name)) {
       // Named individually where the name is the interesting part. A Range on the scenery layer is
       // a mistake worth reading; a Turing section is just "not scenery".

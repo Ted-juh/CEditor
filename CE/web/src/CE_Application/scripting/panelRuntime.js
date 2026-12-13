@@ -75,6 +75,7 @@ import { lcdReadAt, lcdWriteAt, lcdRows, lcdLayoutIndex, lcdShownLayout, lcdZone
 import { layoutShowing, showLayout } from '../stores/displayLayouts.js';
 import { phaseNow, seekPhase } from '../stores/componentPhases.js';
 import { contextForControl } from '../utils/panelKey.js';
+import { measuringContext } from '../utils/measuringContext.js';
 import { recallNoProfileWords } from './presetWords.js';
 import { addScriptTrace } from '../stores/scriptConsole.js';
 import { envelopeRefusal, envelopePointParts } from './animEnvelope.js';
@@ -126,8 +127,8 @@ import {
   MODULES, MODULE_BY_ID, moduleMemberMap, MEMBER_MODULE, isValueMember, MEMBER_BY_ID,
   CE_API_VERSION, RUNTIME_ANY, panelModules, moduleGateMessage, modulesUsedBy, resolveModules,
   allModules, moduleById, memberMapFor, registeredExtensions, EVENT_BY_ID, optionChecks, memberPath,
-  andList, unknownOptionsMessage,
-} from './panelApi.js';
+  andList, unknownOptionsMessage, ALL_EVENTS,
+} from './panelApiRuntime.js';
 // Each section type's template: what get() checks a path against, and create's `<section>` keys.
 import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
 // The entries the app makes for a control's lists: what ce.panel.define holds a spec against.
@@ -148,9 +149,6 @@ import {
 import { syncDeviceRuntimeStateToPanelPreview } from '../utils/deviceBindingSync.js';
 import { scriptDocuments } from '../stores/scriptWorkspace.js';
 import { isSourceScript } from './scriptModel.js';
-import { compileCpp, invokeCpp } from './cppPreview.js';
-import { compileCsharp, invokeCsharp } from './csharpPreview.js';
-import { compileJava, invokeJava } from './javaPreview.js';
 import { ensureTs, transpileTs } from './tsService.js';
 // The wasm binary URL — resolved by Vite so wasmoon finds its runtime in dev and in the bundle.
 import luaWasmUrl from 'wasmoon/dist/glue.wasm?url';
@@ -213,6 +211,13 @@ import {
 } from '../stores/scriptUi.js';
 import { barTitles } from '../utils/menuBarModel.js';
 import { requestAnimationPlay } from '../stores/animationActivity.js';
+import { sceneRunFor } from '../stores/sceneStage.js';
+import { patternEntries } from '../utils/patternLayers.js';
+import { findEffect, effectNames, resolvePlace, textSpanFor, oneOffScene, swapFamily } from '../utils/sceneScript.js';
+import { patternPlacesOf } from '../utils/sceneModel.js';
+import { patternPlace } from '../utils/sceneFormat.js';
+import { isSliderFamily, sliderMarkCount, sliderWordsPlace, sliderWordsRefusal } from '../utils/anatomyWords.js';
+import { controlDrawsValue } from '../utils/valueDrawn.js';
 import {
   flatControls, findControlById, findParentOfControl, isContainerControl,
   insertControlIntoTree, mapControlsTree, removeControlFromTree, remintControlIds, controlPanelOffset,
@@ -477,6 +482,73 @@ function channelizePath(control, path) {
   return path;
 }
 
+// SHORT PATHS (docs/design/animation-designer.md, decided by the owner on 2026-11-24): a step that
+// can only be one thing may be left out — "Text.colour" is "Text.Fill.colour", "bodyCap.scale" is
+// "Parts.bodyCap.Layout.scale". Tried only where the path as written leads nowhere, so no path that
+// resolves today changes. The written steps must appear in order in one full path to a property:
+// the first on its section (or, with the section left out, on the step after it) and the last on
+// its last, capitals ignored. Two fits or more are refused with both named, never guessed:
+// "Background.colour" could be the fill or the border. Mirrored in CE/src/Player/PanelValueModel.h;
+// the two must agree, which PanelValueModelTests.cpp and scriptShortPaths.test.js hold.
+const SHORT_PATH_DEPTH = 8;
+
+function collectLeafPaths(node, prefix, out, depth) {
+  if (depth > SHORT_PATH_DEPTH || !node || typeof node !== 'object' || Array.isArray(node)) return;
+  for (const key of Object.keys(node._children ?? {})) collectLeafPaths(node._children[key], [...prefix, key], out, depth + 1);
+  for (const key of Object.keys(node)) {
+    if (key === '_children' || key === '_type') continue;
+    const value = node[key];
+    if (value && typeof value === 'object' && !Array.isArray(value)) collectLeafPaths(value, [...prefix, key], out, depth + 1);
+    else out.push([...prefix, key]);
+  }
+}
+
+function stepsFit(written, full, offset) {
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  if (written.length < 2 || full.length - offset < written.length) return false;
+  if (!same(written[0], full[offset]) || !same(written.at(-1), full.at(-1))) return false;
+  let at = offset + 1;
+  for (let i = 1; i < written.length - 1; i += 1) {
+    while (at < full.length - 1 && !same(written[i], full[at])) at += 1;
+    if (at >= full.length - 1) return false;
+    at += 1;
+  }
+  return true;
+}
+
+/** Every full property path a short path fits on this control, as dotted strings. */
+function shortPathFits(control, segments) {
+  if (!control?._children || segments.length < 2) return [];
+  const first = String(segments[0]).toLowerCase();
+  const section = Object.keys(control._children).find((key) => key.toLowerCase() === first);
+  const leaves = [];
+  if (section) collectLeafPaths(control._children[section], [section], leaves, 1);
+  else for (const key of Object.keys(control._children)) collectLeafPaths(control._children[key], [key], leaves, 1);
+  const offset = section ? 0 : 1;
+  return [...new Set(leaves.filter((full) => stepsFit(segments, full, offset)).map((full) => full.join('.')))];
+}
+
+/** The one path a short path names, or null: none fits, or more than one does. */
+function shortPathFor(control, segments) {
+  const fits = shortPathFits(control, segments);
+  return fits.length === 1 ? fits[0] : null;
+}
+
+/** A short path that could be more than one thing, said once, with every candidate. */
+function reportAmbiguousPath(call, path, control, segments) {
+  // Only a path that leads nowhere as written is a short path: an exact one is never ambiguous.
+  const first = String(segments[0] ?? '').toLowerCase();
+  const section = Object.keys(control?._children ?? {}).find((key) => key.toLowerCase() === first);
+  const exact = section
+    ? walkCaseInsensitive(control, segments)
+    : Object.keys(control?._children ?? {}).some((key) => walkCaseInsensitive(control._children[key], segments));
+  if (exact) return false;
+  const fits = shortPathFits(control, segments);
+  if (fits.length < 2) return false;
+  addScriptTrace('error', '', `${call}("${path}"): "${segments.join('.')}" could be ${fits.length} things on "${control?._children?.Core?.name ?? ''}": ${fits.join(', ')}. Write more of the path.`);
+  return true;
+}
+
 /** Map a script path's segments to the model's real-case section path. */
 function resolveModelPath(control, segments) {
   // A bare control name means its value — `.value` is documented as the default representation, so
@@ -490,7 +562,7 @@ function resolveModelPath(control, segments) {
     path = SHORTHANDS[first];
   // Explicit section path (e.g. "background.fill.colour") — walk from the control.
   } else if (control?._children && Object.keys(control._children).some((k) => k.toLowerCase() === first)) {
-    path = walkCaseInsensitive(control, segments) ?? segments.join('.');
+    path = walkCaseInsensitive(control, segments) ?? shortPathFor(control, segments) ?? segments.join('.');
   } else {
     // Otherwise search each section for the property (e.g. a bare "fill.colour" or a channel name).
     path = null;
@@ -500,7 +572,7 @@ function resolveModelPath(control, segments) {
         if (sub) { path = `${secKey}.${sub}`; break; }
       }
     }
-    if (path == null) path = SHORTHANDS[first] ?? segments.join('.');
+    if (path == null) path = SHORTHANDS[first] ?? shortPathFor(control, segments) ?? segments.join('.');
   }
   return channelizePath(control, path);
 }
@@ -824,6 +896,8 @@ function setValue(path, value, formOrOpts = '') {
   }
 
   const modelPath = resolveModelPath(control, segs);
+  // A short path that fits two properties is refused rather than written as a new one of neither.
+  if (modelPath === segs.join('.') && reportAmbiguousPath('set', path, control, segs)) return;
   // A script renaming a control follows the same rule as the editor: no dots in a name.
   if (modelPath === 'Core.name') value = sanitizeControlName(value);
 
@@ -1049,6 +1123,7 @@ function getValue(path, form = '', report = false) {
   if (report && raw === undefined && !readsLiveValue(control, modelPath) && customChannelOfPath(control, modelPath) == null) {
     const explicitSection = segs.length > 1
       && Object.keys(control._children ?? {}).some((k) => k.toLowerCase() === String(segs[0]).toLowerCase());
+    if (reportAmbiguousPath('get', addressed.path, control, segs)) return undefined;
     if (pathReadsNothing(control, segs)) {
       getFoundNothing(addressed.path, segs.join('.'), name);
       return undefined;
@@ -4511,9 +4586,20 @@ function hookRefused(scriptId, verb, what, name, fn) {
   return Boolean(why);
 }
 
+/** What is done to a control on screen: a click, the pointer, the wheel. Only a live control hears it. */
+const CONTROL_EVENT_HANDLERS = new Set(ALL_EVENTS.filter((event) => event.group === 'control').map((event) => event.fn));
+
 function addListener(scriptId, target, event, fn) {
   if (hookRefused(scriptId, 'ce.core.on', 'event', event, fn)) return;
-  listeners.push({ scriptId, target: String(target ?? '*'), event: listenerEventName(event), fn });
+  const name = listenerEventName(event);
+  listeners.push({ scriptId, target: String(target ?? '*'), event: name, fn });
+  // A control listened to by name for something done to it keeps an element to be done to: folded
+  // into the still ground (stores/scriptTouchedControls.js) a Label has none, and the pointer over it,
+  // a click on it, never reach the script. Storm's sky heard nothing, 2026-12-03.
+  if (CONTROL_EVENT_HANDLERS.has(name) && String(target ?? '*') !== '*') {
+    const id = findControlByName(target)?._children?.Core?.id;
+    if (id != null) noteScriptTouchedControl(id);
+  }
 }
 
 /** off(target, event) — drop THIS script's listeners for that pair. Scoped to the caller so one
@@ -4764,6 +4850,43 @@ function runAction(ref, args) {
   addScriptTrace('error', '', `run("${text}") found no loaded script defining ${action}()`
     + (defined.length ? `. Registered actions: ${defined.join(', ')}` : ''));
   return undefined;
+}
+
+/** The markers already told that the panel's scripts are paused (runMarkerAction), until they run. */
+const pausedMarkersSaid = new Set();
+
+/**
+ * A scene's timeline marker (utils/sceneRuntime.js) calls its action as the scene passes it, as run()
+ * calls one: an action a script registered with ce.core.action, or a function a script defines by
+ * that name. One no script defines is said in the console in the scene's words, not run()'s.
+ */
+/**
+ * A scene's marker calling its action as a play passes it. The action is handed `{ scene, direction }`:
+ * the scene's name, and 'forward', or 'back' for a marker set to go back too that a clock moved back
+ * past (sceneRuntime.js crossMarkers).
+ */
+export function runMarkerAction(action, { scene = '', direction = 'forward' } = {}) {
+  const name = String(action ?? '').trim();
+  if (!name) return undefined;
+  const defined = actions.has(name.toLowerCase())
+    || activeScripts().some((s) => s.enabled !== false && typeof handlerCache.get(s.id)?.handlers?.[name] === 'function');
+  // A panel opened from a file runs no code until it is trusted (the trust banner), so its actions
+  // are not defined yet: that is not a missing action, and saying "no script defines" sent people
+  // looking for a script that was there. Said once for each marker until the scripts are enabled.
+  if (!defined && !ensurePanelExecutionApproved()) {
+    const key = `${scene}\u0000${name}`;
+    if (!pausedMarkersSaid.has(key)) {
+      pausedMarkersSaid.add(key);
+      addScriptTrace('warn', '', `Scene "${scene}": a marker calls "${name}", and this panel's scripts are paused. Choose "Enable scripts for this session" and the marker will call it.`);
+    }
+    return undefined;
+  }
+  if (!defined) {
+    const names = [...actions.values()].map((a) => a.name);
+    addScriptTrace('error', '', `Scene "${scene}": a marker calls "${name}", and no script defines that action${names.length ? `. The actions: ${names.join(', ')}` : ''}. Register one with ce.core.action("${name}", function).`);
+    return undefined;
+  }
+  return runAction(name, { scene, direction: direction === 'back' ? 'back' : 'forward' });
 }
 
 /** The actions scripts have registered, for the editor's binding UI. Names as declared. */
@@ -5448,27 +5571,203 @@ function animationFinishImpl(path) {
  * a transition has no shape of its own, only a change to ease — and the refusal says which keyframe
  * animations the control does have, so a typo is one message away from fixed.
  */
-function animatePlayImpl(controlName, animationName) {
+function animatePlayImpl(controlName, animationName, opts, scriptId = '') {
+  // One argument, or a table for the second: a panel scene (step 5c). Two names: a control's own.
+  // A control's name alone is still the old call missing its animation, and says so as it did.
+  const oneName = animationName === undefined || animationName === null || (typeof animationName === 'object' && !Array.isArray(animationName));
+  const named = controlName !== undefined && controlName !== null && String(controlName).trim() !== '';
+  if (oneName && named && (findSceneQuietly(controlName) || !controlNamed(controlName))) {
+    return playSceneImpl(controlName, animationName ?? opts ?? null, scriptId);
+  }
   // A name left out was looked up as the text "undefined", and said so.
   const given = (v) => v !== undefined && v !== null && String(v).trim() !== '';
   if (!given(controlName)) { addScriptTrace('error', '', 'ce.anim.play: no control name was given.'); return false; }
   const control = controlNamed(controlName);
   if (!control) { addScriptTrace('error', '', `ce.anim.play: no control named "${controlName}".`); return false; }
   const all = control?._children?.Animations?._children ?? {};
-  const playable = Object.entries(all).filter(([, a]) => String(a?.kind ?? '') === 'keyframes').map(([k]) => k);
+  // Keyframe animations, text effects and value animations play on request; a transition plays when
+  // its trigger does.
+  const canPlay = (a) => ['keyframes', 'text', 'value'].includes(String(a?.kind ?? ''));
+  const playable = Object.entries(all).filter(([, a]) => canPlay(a)).map(([k]) => k);
   const have = playable.length
-    ? `Its keyframe animations: ${playable.join(', ')}.`
-    : 'It has no keyframe animations — make one in the Animation tab.';
+    ? `The animations it can play: ${playable.join(', ')}.`
+    : 'It has no keyframe animations, text effects or value animations — make one in the Animation tab.';
   if (!given(animationName)) { addScriptTrace('error', '', `ce.anim.play: no animation name was given. ${have}`); return false; }
   const wanted = String(animationName).toLowerCase();
   const key = Object.keys(all).find((k) => k.toLowerCase() === wanted);
   const node = key == null ? null : all[key];
-  if (!node || String(node.kind ?? '') !== 'keyframes') {
+  if (!node || !canPlay(node)) {
     const why = node ? `"${key}" is a transition, which plays when its trigger does` : `"${controlName}" has no animation called "${animationName}"`;
     addScriptTrace('error', '', `ce.anim.play: ${why}. ${have}`);
     return false;
   }
   return requestAnimationPlay(control._children?.Core?.id, String(node.name ?? key));
+}
+
+// --- Scenes, from a script (step 5c; docs/design/animation-designer.md) -----------------------------
+// A panel scene played, held at a point, or a one-off effect: drawn, not computed, so the panel's
+// window only, as ce.anim.play always was. The surface showing the panel owns the playing
+// (utils/sceneRuntime.js) and is found by the panel (stores/sceneStage.js): with no window there is
+// none, and the call returns false and waits for nothing.
+
+function panelScenes() { return Array.isArray(activePanel()?.animationScenes) ? activePanel().animationScenes : []; }
+function liveSceneRun() { return sceneRunFor(activePanel()?.id ?? null); }
+function sceneNamedForScript(verb, name) {
+  const wanted = String(name ?? '').trim().toLowerCase();
+  const scenes = panelScenes();
+  const scene = scenes.find((entry) => String(entry.name).toLowerCase() === wanted || entry.id === name) ?? null;
+  if (!scene) {
+    const have = scenes.length ? `The panel's scenes: ${scenes.map((entry) => entry.name).join(', ')}.` : 'The panel has no scenes — make one in the Animation Designer.';
+    addScriptTrace('error', '', `${verb}: no scene called "${name ?? ''}". ${have}`);
+  }
+  return scene;
+}
+/** A script's done(completed), run as its other callbacks are. */
+function sceneDone(verb, opts, scriptId) {
+  const fn = animDone(verb, opts);
+  return fn ? (completed) => runScriptCallback(scriptId, 'done', () => fn(completed === true)) : null;
+}
+
+function findSceneQuietly(name) {
+  const wanted = String(name ?? '').trim().toLowerCase();
+  return panelScenes().find((entry) => String(entry.name).toLowerCase() === wanted || entry.id === name) ?? null;
+}
+
+function playSceneImpl(sceneName, opts, scriptId = '') {
+  const scene = sceneNamedForScript('ce.anim.play', sceneName);
+  if (!scene) return false;
+  const run = liveSceneRun();
+  if (!run) return false;
+  return run.start(scene.id, { done: sceneDone('ce.anim.play', opts, scriptId) });
+}
+
+function animateSeekImpl(sceneName, position) {
+  const scene = sceneNamedForScript('ce.anim.seek', sceneName);
+  if (!scene) return false;
+  const where = realNumber(position);
+  if (where === undefined) { addScriptTrace('error', '', `ce.anim.seek: ${shownValue(position)} is not a position; give 0 (its start) to 1 (its end).`); return false; }
+  const run = liveSceneRun();
+  return run ? run.seek(scene.id, where) : false;
+}
+
+/** `Control[.Text|.part]` read: `{ control, controlName, place }`, or null with the reason said. */
+function sceneTarget(verb, target) {
+  const steps = String(target ?? '').split('.').map((step) => step.trim()).filter(Boolean);
+  if (!steps.length) { addScriptTrace('error', '', `${verb}: no target was given; name a control, its Text, or one of its parts.`); return null; }
+  const control = controlNamed(steps[0]);
+  if (!control) { addScriptTrace('error', '', `${verb}: no control named "${steps[0]}".`); return null; }
+  const place = resolvePlace(control, steps.slice(1));
+  if (!place) {
+    const parts = Object.keys(control?._children?.Parts?._children ?? {});
+    addScriptTrace('error', '', `${verb}: "${steps.slice(1).join('.')}" is not on ${steps[0]}. ${control?._children?.Text ? 'It has Text' : 'It has no Text'}${parts.length ? `, and the parts ${parts.join(', ')}` : ''}.`);
+    return null;
+  }
+  return { control, controlName: String(control._children?.Core?.name ?? steps[0]), place };
+}
+const panelPresetsForScripts = () => (Array.isArray(activePanel()?.animationPresets) ? activePanel().animationPresets : []);
+
+function animateEffectImpl(target, effectName, opts, scriptId = '') {
+  const verb = 'ce.anim.effect';
+  const entry = findEffect(effectName, { panelPresets: panelPresetsForScripts() });
+  if (!entry) {
+    addScriptTrace('error', '', `${verb}: no effect or preset called "${effectName ?? ''}". The effects: ${effectNames({ panelPresets: panelPresetsForScripts() }).join(', ')}.`);
+    return false;
+  }
+  const isText = entry.effect?.kind === 'text';
+  const isValue = entry.effect?.kind === 'value';
+  // The control alone takes a text effect on its words, the library's own place for one, and a
+  // value effect on what its value draws (step 6).
+  const named = sceneTarget(verb, target);
+  if (!named) return false;
+  // A Pattern effect on the control alone goes on its first pattern, or a part's when it has none.
+  const firstPattern = patternPlacesOf(named.control)[0];
+  if (entry.target === 'Patterns' && named.place === 'Transform' && !firstPattern) {
+    addScriptTrace('error', '', `${verb}: "${entry.label}" plays on a pattern, and ${named.controlName} has none, nor do its parts.`);
+    return false;
+  }
+  // A knob has no words of its own: a text effect on it alone plays on those it draws, its scale's
+  // numbers, its ticks or its handle labels (utils/anatomyWords.js), as in the Designer.
+  const wordsHome = () => (isSliderFamily(named.control) ? sliderWordsPlace(named.control) ?? 'Text' : 'Text');
+  const place = isText && named.place === 'Transform' ? wordsHome()
+    : isValue && named.place === 'Transform' ? 'Value'
+      : entry.target === 'Patterns' && named.place === 'Transform' ? firstPattern
+        : named.place;
+  if (isValue && (place !== 'Value' || !controlDrawsValue(named.control))) {
+    addScriptTrace('error', '', `${verb}: "${entry.label}" moves what a value draws — on a knob, a slider, a Macro or a meter; ${named.controlName} draws none there.`);
+    return false;
+  }
+  if (!isValue && place === 'Value') { addScriptTrace('error', '', `${verb}: "${entry.label}" does not play on what a value draws; give ${named.controlName} or one of its parts.`); return false; }
+  if (patternPlace(place) && entry.effect?.kind !== 'keyframes') { addScriptTrace('error', '', `${verb}: "${entry.label}" does not play on a pattern; a pattern takes a move or a fade.`); return false; }
+  // Words are the control's own (Text) or a part's; a pattern has none.
+  const wordsPart = place.startsWith('Parts.') && !patternPlace(place) ? place.slice('Parts.'.length) : null;
+  if (isText && place !== 'Text' && wordsPart === null) { addScriptTrace('error', '', `${verb}: "${entry.label}" plays on words; give ${named.controlName}, ${named.controlName}.Text or one of its parts.`); return false; }
+  const noWords = isText ? sliderWordsRefusal(named.control, wordsPart ?? '') : '';
+  if (noWords) { addScriptTrace('error', '', `${verb}: ${noWords}`); return false; }
+  if (isText && place === 'Text' && !named.control._children?.Text) { addScriptTrace('error', '', `${verb}: ${named.controlName} has no words of its own for "${entry.label}".`); return false; }
+  const words = wordsPart === null ? named.control._children?.Text?.content : named.control._children?.Parts?._children?.[wordsPart]?._children?.Text?.content;
+  const marks = wordsPart === null ? null : sliderMarkCount(named.control, wordsPart);
+  const length = animTiming(verb, opts, 'duration', isText ? textSpanFor(entry.effect, words, { pieces: marks }) : entry.length);
+  const delay = Math.max(0, animTiming(verb, opts, 'delay', 0));
+  const run = liveSceneRun();
+  if (!run) return false;
+  const controlId = named.control._children.Core.id;
+  const scene = oneOffScene({ controlId, target: place, effect: entry.effect, length, start: delay, label: entry.label });
+  return run.effect(`${controlId}|${place}`, scene, { done: sceneDone(verb, opts, scriptId) });
+}
+
+function animateSwapImpl(target, text, effectName, opts, scriptId = '') {
+  const verb = 'ce.anim.swap';
+  const named = sceneTarget(verb, target);
+  if (!named) return false;
+  if (!named.control._children?.Text || (named.place !== 'Transform' && named.place !== 'Text')) {
+    addScriptTrace('error', '', `${verb}: ${named.controlName} has no words of its own to swap.`);
+    return false;
+  }
+  if (text === undefined || text === null) { addScriptTrace('error', '', `${verb}: no new words were given.`); return false; }
+  const family = effectName === undefined || effectName === null || effectName === '' ? 'crossfade' : swapFamily(effectName);
+  if (!family) { addScriptTrace('error', '', `${verb}: "${effectName}" is not a text effect; try roll, push, wipe or crossfade.`); return false; }
+  const run = liveSceneRun();
+  if (!run) return false;
+  const controlId = named.control._children.Core.id;
+  const key = `${controlId}|Text`;
+  const leave = { kind: 'text', effect: family, way: 'out', iterations: 1 };
+  const arrive = { kind: 'text', effect: family, way: 'in', iterations: 1 };
+  const done = sceneDone(verb, opts, scriptId);
+  // The old words leave; then the new ones are written and arrive. Cut short by another effect on
+  // the same words, the swap reports done(false) and the new words are not written.
+  const out = oneOffScene({ controlId, target: 'Text', effect: leave, length: textSpanFor(leave, named.control._children.Text.content), label: `${family} out` });
+  return run.effect(key, out, {
+    done: (completed) => {
+      if (!completed) { done?.(false); return; }
+      setValue(`${named.controlName}.Text.content`, String(text));
+      const inScene = oneOffScene({ controlId, target: 'Text', effect: arrive, length: textSpanFor(arrive, String(text)), label: `${family} in` });
+      run.effect(key, inScene, { done });
+    },
+  });
+}
+
+function animatePatternImpl(target, opts) {
+  const verb = 'ce.anim.pattern';
+  const steps = String(target ?? '').split('.').map((step) => step.trim()).filter(Boolean);
+  const control = steps.length ? controlNamed(steps[0]) : null;
+  if (!control) { addScriptTrace('error', '', `${verb}: no control named "${steps[0] ?? ''}".`); return false; }
+  const name = String(control._children?.Core?.name ?? steps[0]);
+  // Control[.part][.pattern]: a part's background when the next step names a part.
+  const parts = control._children?.Parts?._children ?? {};
+  const partKey = steps[1] ? Object.keys(parts).find((part) => part.toLowerCase() === steps[1].toLowerCase()) : null;
+  const background = partKey ? parts[partKey]?._children?.Background : control._children?.Background;
+  const base = partKey ? `${name}.Parts.${partKey}.Background.Patterns` : `${name}.Background.Patterns`;
+  const wanted = steps[partKey ? 2 : 1] ?? null;
+  const layers = patternEntries(background).map(([key]) => key);
+  const chosen = wanted ? layers.filter((key) => key.toLowerCase() === wanted.toLowerCase()) : layers;
+  if (!chosen.length) {
+    addScriptTrace('error', '', `${verb}: ${wanted ? `no pattern "${wanted}" on` : 'no patterns on'} ${partKey ? `${name}'s ${partKey}` : name}.${layers.length ? ` Its patterns: ${layers.join(', ')}.` : ' Add one on its Background tab.'}`);
+    return false;
+  }
+  const keys = ['tint', 'opacity', 'speed', 'direction'].filter((key) => opts?.[key] !== undefined && opts?.[key] !== null);
+  if (!keys.length) { addScriptTrace('error', '', `${verb}: nothing to change; give tint, opacity, speed or direction.`); return false; }
+  for (const layer of chosen) for (const key of keys) setValue(`${base}.${layer}.${key}`, opts[key]);
+  return true;
 }
 
 /** Advance every animation to `nowMs` and write the values. Exported so tests drive time directly
@@ -6036,6 +6335,11 @@ function pushCommand(explicit, ownerName, command, memberId = null) {
     const outside = outsideWords(memberId, commandBounds(command), { w: Number(t.width), h: Number(t.height) }, drawState.strokeWidth);
     drawSaid(`${id}\u0000${memberId}`, outside);
   }
+  // Out of the scenery ground, as a control a script writes to is (stores/scriptTouchedControls.js).
+  // The ground is a picture baked from the document, and a drawing is not in the document: drawn on
+  // a folded Label or Background, the drawing was recorded and published and never shown, so the
+  // scope trace this API was made for (over a Background) never appeared in Preview.
+  noteScriptTouchedControl(id);
   const list = drawCommands.get(id) ?? [];
   list.push({
     ...command,
@@ -6241,15 +6545,14 @@ function drawMeasureImpl(text, opts) {
     return { width: str.length ? str.length * PIXEL_ADVANCE * scale - scale : 0,
              height: PIXEL_FONT_H * scale, exact: true };
   }
-  const canvas = typeof document !== 'undefined' && typeof document.createElement === 'function'
-    ? document.createElement('canvas') : null;
-  const ctx = canvas?.getContext?.('2d');
+  // A context kept for the font, so a script measuring every frame does not work out the page's
+  // style at each call (utils/measuringContext.js).
+  const ctx = measuringContext(`${size}px ${opts?.family || 'sans-serif'}`);
   if (!ctx) {
     // 0.6em per character is the usual rule of thumb for a proportional face. Said to be an
     // estimate rather than returned as though it were a measurement.
     return { width: str.length * size * 0.6, height: size, exact: false };
   }
-  ctx.font = `${size}px ${opts?.family || 'sans-serif'}`;
   return { width: ctx.measureText(str).width, height: size, exact: true };
 }
 
@@ -7662,7 +7965,21 @@ const DEFINE_SPECS = {
     // A keyframe animation's playing (utils/keyframeAnimation.js readKeyframes, keyframePlayer.js),
     // and the curve of the "custom" easing and the feel of "spring" (utils/easing.js readEasing).
     // The Animation tab writes all six.
-    extra: ['iterations', 'direction', 'loop', 'hold', 'bezier', 'spring'],
+    // A text effect's own settings (utils/textEffects.js readTextEffect), which the Animation tab
+    // writes for the Text kind; and the preset an animation follows (utils/animationPresetModel.js
+    // LINK_KEY), which Apply writes. The Components showcase's knobs carry all of them.
+    extra: ['iterations', 'direction', 'loop', 'hold', 'bezier', 'spring',
+      'effect', 'way', 'split', 'order', 'stagger', 'scatter', 'scale', 'spins', 'glyphs', 'colour', 'preset',
+      // Words thrown from a knob's pointer or a button's key (utils/keyframeAnimation.js readEmit):
+      // what they show, and a button's words of its own.
+      'shows', 'from', 'travel', 'size', 'words',
+      // A keyframe animation on Each step mirrored on a step back (keyframeAnimation.js mirroredEntry);
+      // on a choice group's every option, each a little after the last (optionStagger.js).
+      'followTurn', 'optionStagger', 'optionOrder',
+      // What it does when set off again while it plays, and when its state ends, with the glide's
+      // length (utils/animationFollowUps.js followUpsOf). The Animation tab writes them when chosen;
+      // the Showpieces' Reactor carries two.
+      'again', 'release', 'releaseMs'],
   },
   Bindings: {
     templates: [ENTRY_BASELINES.Bindings],
@@ -7684,6 +8001,8 @@ const DEFINE_SPECS = {
       'shadowOffset', 'shadowColour', 'shadowBlur', 'taper', 'aspect', 'shiftY',
       // A plate's grooves and a bar pointer's second bar (models/directionKnobParts.js).
       'grooves', 'grooveLength', 'grooveWidth', 'markFrom', 'markTo', 'markWidth', 'markColour',
+      // Where a knob's readout sits: at the pointer's tip, or in the cap (`centre`).
+      'anchor',
       // A plate's, a fader cap's or a button part's rendered look (utils/renderedLookCore.js).
       'look', 'renderProfile', 'renderCount', 'renderDepth', 'renderTaper', 'renderHeight', 'renderTop',
       'renderMaterial', 'renderTopMaterial', 'renderTopColour', 'renderCorner',
@@ -9876,7 +10195,11 @@ function buildApi(ownerName, scriptId = '', guardExecution = false) {
     animateResume: (path) => animationResumeImpl(path),
     animateReverse: (path) => animationReverseImpl(path),
     animateFinish: (path) => animationFinishImpl(path),
-    animatePlay: (control, animation) => animatePlayImpl(control, animation),
+    animatePlay: (control, animation, opts) => animatePlayImpl(control, animation, opts, scriptId),
+    animateSeek: (scene, position) => animateSeekImpl(scene, position),
+    animateEffect: (target, effect, opts) => animateEffectImpl(target, effect, opts, scriptId),
+    animateSwap: (target, text, effect, opts) => animateSwapImpl(target, text, effect, opts, scriptId),
+    animatePattern: (target, opts) => animatePatternImpl(target, opts),
     // ce.ui — a message for whoever is using the panel
     uiNotify: (message, opts) => uiNotifyImpl(message, opts),
     uiDismiss: (id) => uiDismissImpl(id),
@@ -10667,6 +10990,8 @@ function samplePayload(event) {
   if (event === 'onValueChange' || event === 'onValueChanged') return 64;
   if (event === 'onActiveHandleChanged') return { activeHandle: 'current', previousActiveHandle: 'start' };
   if (event && event.startsWith('on') && (event.includes('Pointer') || event.includes('Click'))) return { x: 0, y: 0 };
+  if (event === 'onLongPress') return { x: 0, y: 0, held: 500 };
+  if (event === 'onFlick') return { x: 0, y: 0, direction: 'up', speed: 900 };
   return undefined;
 }
 
@@ -11018,7 +11343,7 @@ export function previewEventFor(language, payload) {
     : { value: payload, Value: payload };
 }
 
-function loadHandlersCpp(script) {
+function loadHandlersCpp(script, { compileCpp, invokeCpp }) {
   const api = buildApi(ownerOf(script), script.id, true);
   const ctx = previewContextFor('cpp', api);
   const print = (s) => addScriptTrace('log', script.id, String(s).replace(/\n$/, ''));
@@ -11041,7 +11366,7 @@ function loadHandlersCpp(script) {
 // Interpreted preview of the C# behavior-handler subset (csharpPreview.js). `ctx` exposes the
 // panel API in both C# (PascalCase) and lower-case spellings; handler names match camelCase
 // (the skeleton) or PascalCase (idiomatic C#).
-function loadHandlersCsharp(script) {
+function loadHandlersCsharp(script, { compileCsharp, invokeCsharp }) {
   const api = buildApi(ownerOf(script), script.id, true);
   const ctx = previewContextFor('csharp', api);
   const print = (s) => addScriptTrace('log', script.id, String(s).replace(/\n$/, ''));
@@ -11065,7 +11390,7 @@ function loadHandlersCsharp(script) {
 
 /* ----------------------------------------------------------------------- Java executor */
 // Interpreted preview of the Java behavior-handler subset (javaPreview.js).
-function loadHandlersJava(script) {
+function loadHandlersJava(script, { compileJava, invokeJava }) {
   const api = buildApi(ownerOf(script), script.id, true);
   const ctx = previewContextFor('java', api);
   const print = (s) => addScriptTrace('log', script.id, String(s).replace(/\n$/, ''));
@@ -11086,16 +11411,22 @@ function loadHandlersJava(script) {
 
 /* ---------------------------------------------------------------- unified run / load */
 
-/** Execute a script's source and return its declared handlers (JS/C++/C#/Java sync; Lua/Python async). */
+/**
+ * Execute a script's source and return its declared handlers (JS/C++/C#/Java sync; Lua/Python async).
+ *
+ * The C++, C# and Java interpreters are imported here, by the first script in their language, not
+ * with the runtime: together 95 kB the player parsed at every start for panels with no such script,
+ * which is most of them. Lua's engine has always come this way (wasmoon, loadHandlersLua).
+ */
 async function getHandlers(script) {
   const lang = script?.language ?? 'lua';
   if (lang === 'javascript' || lang === 'js') return loadHandlersJs(script);
   if (lang === 'typescript' || lang === 'ts') return loadHandlersTs(script);
   if (lang === 'lua') return loadHandlersLua(script);
   if (lang === 'python' || lang === 'py') return loadHandlersPython(script);
-  if (lang === 'cpp' || lang === 'c++') return loadHandlersCpp(script);
-  if (lang === 'csharp' || lang === 'cs' || lang === 'c#') return loadHandlersCsharp(script);
-  if (lang === 'java') return loadHandlersJava(script);
+  if (lang === 'cpp' || lang === 'c++') return loadHandlersCpp(script, await import('./cppPreview.js'));
+  if (lang === 'csharp' || lang === 'cs' || lang === 'c#') return loadHandlersCsharp(script, await import('./csharpPreview.js'));
+  if (lang === 'java') return loadHandlersJava(script, await import('./javaPreview.js'));
   addScriptTrace('error', script?.id ?? '',
     `Language "${lang}" isn't supported in the web runtime (Lua, JavaScript, TypeScript, Python, C++, C#, and Java run here).`);
   return null;
@@ -11527,6 +11858,7 @@ export function approveCurrentPanelScripts(extraScript = pendingApprovalScript, 
   const request = executionRequest(extraScript);
   approveExecution(request.key, request.fingerprint, allowNative);
   pendingApprovalScript = null;
+  pausedMarkersSaid.clear();
   if (!ensurePanelExecutionApproved(extraScript)) return;
   if (live.inited && get(previewModeEnabled) === true) {
     live.prevPreviewOn = false;
@@ -12921,6 +13253,19 @@ setShortcutRunner((shortcut, fields) => {
 setKeysPanelResolver(() => {
   try { return String(livePanel()?.id ?? live.activePanelId ?? ''); } catch { return ''; }
 });
+
+/**
+ * Whether a loaded script hears `eventName` ('onWheel') on this control: a handler for the event that
+ * names the control or any, or an on(…) listener that does, and the control raising it at all. The
+ * Preview hands a wheel nothing on a control uses on to the control under it.
+ */
+export function scriptsHearOn(eventName, controlId) {
+  if (!live.enabledGlobal) return false;
+  if (!behaviorEmits(controlByRuntimeId(controlId), eventName)) return false;
+  const name = controlNameById(controlId);
+  return activeScripts().some((s) => s.enabled !== false && s.event === eventName && scriptMatchesControl(s, name))
+    || listeners.some((l) => l.event === eventName && listenerMatches(l, name));
+}
 
 /** Whether any loaded script hears `eventName` ('onKeyDown'): only then is a key held back for it. */
 export function scriptsHear(eventName) {

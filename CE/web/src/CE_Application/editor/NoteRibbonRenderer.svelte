@@ -5,13 +5,30 @@
   // Visual only; the playing (note-on/off, pitch bend, the expression CC) lives
   // in the preview surface, which shares noteRibbonLayout geometry (pad = 8).
   // The live touch arrives via NoteRibbon.__touch.
+  //
+  // Its motion (utils/noteRibbonMotion.js; the Components showcase's Note Ribbon), drawn here and never
+  // sent: the zone under the touch lit, a trail of where it slid, a ring where it landed, the bubble
+  // rising while held; each note's name thrown up, the scale's degrees under its zones, the interval
+  // from the note before, the zones just played glowing as they fade; a bubble with the note riding on
+  // the touch, and in snap mode the touch pulling to its zone's centre; and a Demo finger that plays by
+  // itself in Preview (`__testSignals`: never in a plug-in), a hand taking it over. Only in Preview and
+  // the player (`live`), never on the editor's canvas; under reduced motion nothing plays by itself, and
+  // the degrees still show. The checks read this drawing: behaviourNotes.mjs finds the zones as its
+  // rect[rx="3"] (so no overlay here has rx 3), and behaviourColours.mjs counts the touch-coloured lines
+  // (so none is drawn until a finger lands).
+  import { onDestroy, untrack } from 'svelte';
   import {
     ribbonConfig, ribbonMode, ribbonKey, ribbonScaleName, ribbonZones, ribbonHorizontal,
-    ribbonGeometry, zoneRect, touchLabel, RIBBON_MODE_LABELS,
+    ribbonGeometry, zoneRect, touchLabel, ribbonRange, RIBBON_MODE_LABELS,
   } from '../utils/noteRibbonLayout.js';
-  import { noteName, useFlats, SCALE_LABELS } from '../utils/chordPadLayout.js';
+  import { noteName, useFlats, SCALE_LABELS, SCALES } from '../utils/chordPadLayout.js';
+  import {
+    ribbonMotionOf, ribbonMoves, demoTouchAt, demoPlays, glowFadeAt, trailOf, rippleAt, liftScale, thrownAt, intervalAt,
+    afterglowAt, pullAt, intervalText, scaleDegreeOf, GLOW_FADE_MS, TRAIL_MS, RIPPLE_MS, LIFT_MS, THROW_MS, INTERVAL_MS,
+    AFTERGLOW_MS, PULL_MS,
+  } from '../utils/noteRibbonMotion.js';
 
-  let { control = null, width = 0, height = 0, tone = (colour) => colour } = $props();
+  let { control = null, width = 0, height = 0, tone = (colour) => colour, live = false } = $props();
 
   const PAD = 8;
   function css(hex, fallback = 'rgba(255,255,255,0.9)') {
@@ -32,7 +49,48 @@
   let flats = $derived(useFlats(keyPc, scaleName));
   let horizontal = $derived(ribbonHorizontal(control));
   let zones = $derived(ribbonZones(control));
-  let touch = $derived(cfg.__touch ?? null);
+  let realTouch = $derived(cfg.__touch ?? null);
+
+  // --- Motion ------------------------------------------------------------------------------------------
+  function prefersReducedMotion() {
+    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
+  let motion = $derived(ribbonMotionOf(cfg));
+  let shows = $derived(live);                                   // information: the scale's degrees
+  let fxLive = $derived(live && !prefersReducedMotion());       // motion
+  let demoOn = $derived(fxLive && motion.demo !== 'off' && cfg.__testSignals !== false);
+
+  // A clock of its own, while the Demo plays or something fades.
+  let now = $state(nowMs());
+  let frame = 0;
+  let until = 0;
+  const runsOn = () => demoOn;
+  function kick(ms) {
+    until = Math.max(until, nowMs() + ms);
+    if (frame || typeof requestAnimationFrame !== 'function') return;
+    frame = requestAnimationFrame(tick);
+  }
+  function tick() {
+    frame = 0;
+    now = nowMs();
+    if (now < until || untrack(runsOn)) frame = requestAnimationFrame(tick);
+  }
+  onDestroy(() => { if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame); });
+  $effect(() => { if (runsOn()) untrack(() => kick(16)); });
+
+  // The touch drawn: a hand's, or the Demo's finger, which a hand takes over and gives back after a pause.
+  const demoSince = nowMs();
+  let releasedAt = $state(-1);
+  let hadRealTouch = false;
+  $effect(() => {
+    const t = !!realTouch;
+    untrack(() => { if (hadRealTouch && !t) { releasedAt = nowMs(); kick(16); } hadRealTouch = t; });
+  });
+  let demoPlaying = $derived(demoOn && demoPlays(now, releasedAt, !!realTouch));
+  let demoTouch = $derived(demoPlaying
+    ? demoTouchAt(motion.demo, now - demoSince, zones, { glide: mode === 'glide', range: ribbonRange(control) }) : null);
+  let touch = $derived(realTouch ?? demoTouch);
   // Notes arriving on the MIDI input (note input echo) — drawn as an outline on
   // the matching zone, so external play never looks like your own touch.
   let echoSet = $derived(new Set(Array.isArray(cfg.__echo) ? cfg.__echo : []));
@@ -63,6 +121,51 @@
   let geom = $derived(ribbonGeometry(width, height, PAD, headerH, horizontal ? 'horizontal' : 'vertical'));
 
   let cells = $derived(zones.map((z) => ({ z, r: zoneRect(geom, z.index, zones.length), echo: echoSet.has(z.note) })));
+  // What the touch did, remembered by when.
+  let landedAt = $state(-1);
+  let liftAt = $state(-1);
+  let isDown = $state(false);
+  let ripples = $state.raw([]);             // { t, at }
+  let thrown = $state.raw([]);              // { key, text, t, at }
+  let interval = $state.raw(null);          // { text, at }
+  let played = $state.raw(new Map());       // note -> when the touch left its zone
+  let samples = $state.raw([]);             // { t, at }: where it slid, for its trail
+  let zoneSince = $state(-1);
+  let lastNote = null;
+  let lastHeldNote = null;
+  let lastT = null;
+  $effect(() => {
+    const tch = touch;
+    untrack(() => {
+      const t = nowMs();
+      const note = tch ? Math.round(Number(tch.note)) : null;
+      if (!fxLive) { lastHeldNote = note; lastT = tch?.t ?? null; isDown = !!tch; return; }
+      const landed = !!tch && !isDown;
+      if (!!tch !== isDown) { liftAt = t; isDown = !!tch; kick(LIFT_MS); }
+      if (landed && motion.ripple) { ripples = [...ripples.filter((r) => t - r.at < RIPPLE_MS), { t: tch.t, at: t }].slice(-6); kick(RIPPLE_MS); }
+      if (lastHeldNote !== null && note !== lastHeldNote) {
+        played = new Map(played).set(lastHeldNote, t);
+        kick(Math.max(AFTERGLOW_MS, GLOW_FADE_MS));
+      }
+      if (note !== null && note !== lastHeldNote) {
+        zoneSince = t;
+        if (motion.noteThrown) {
+          const zone = zones.find((z) => z.note === note);
+          thrown = [...thrown.filter((w) => t - w.at < THROW_MS), { key: `${note}:${t}`, text: zone ? zone.name : `${note}`, t: tch.t, at: t }].slice(-6);
+        }
+        if (motion.interval && lastNote !== null && lastNote !== note) interval = { text: intervalText(lastNote, note), at: t };
+        lastNote = note;
+        kick(Math.max(THROW_MS, INTERVAL_MS, PULL_MS));
+      }
+      if (motion.trail && tch && tch.t !== lastT) {
+        samples = [...samples.filter((s) => t - s.at < TRAIL_MS + 100), { t: tch.t, at: t }];
+        kick(TRAIL_MS);
+      }
+      lastHeldNote = note;
+      lastT = tch?.t ?? null;
+    });
+  });
+
   // Names only fit when the zone is wide (or tall) enough for them.
   let nameFits = $derived.by(() => {
     if (cfg.showNames === false || !cells.length) return false;
@@ -90,9 +193,39 @@
   let keyLabel = $derived(veryNarrow
     ? noteName(keyPc, flats)
     : `${noteName(keyPc, flats)} ${SCALE_LABELS[scaleName] ?? scaleName}`);
+
+  // Where a position along the strip is drawn, and the middle across it.
+  const alongPx = (t) => (horizontal ? geom.x0 + Math.max(0, Math.min(1, t)) * geom.w : geom.y0 + (1 - Math.max(0, Math.min(1, t))) * geom.h);
+  let mid = $derived(horizontal ? geom.y0 + geom.h / 2 : geom.x0 + geom.w / 2);
+  const at = (along, across) => (horizontal ? { x: along, y: across } : { x: across, y: along });
+  // The touch's zone, and in snap mode the bubble pulled from the finger to the zone's centre.
+  let touchZone = $derived(touch ? cells.find((c) => c.z.note === Math.round(Number(touch.note))) ?? null : null);
+  let bubblePos = $derived.by(() => {
+    if (markPos === null) return null;
+    if (!(fxLive && motion.snapPull && mode !== 'glide' && touchZone)) return markPos;
+    const centre = horizontal ? touchZone.r.x + touchZone.r.w / 2 : touchZone.r.y + touchZone.r.h / 2;
+    return markPos + (centre - markPos) * pullAt(now - zoneSince);
+  });
+  let lift = $derived(fxLive && motion.lift && liftAt >= 0 ? liftScale(now - liftAt, isDown) : 1);
+  let glowOf = (c) => {
+    if (!fxLive) return 0;
+    let g = 0;
+    if (motion.zoneGlow) {
+      if (touchZone && touchZone.z.note === c.z.note) g = 0.34;
+      else if (played.has(c.z.note)) g = Math.max(g, 0.34 * glowFadeAt(now - played.get(c.z.note)));
+    }
+    if (motion.afterglow && !(touchZone && touchZone.z.note === c.z.note) && played.has(c.z.note)) g = Math.max(g, afterglowAt(now - played.get(c.z.note)));
+    return g;
+  };
+  let trail = $derived(fxLive && motion.trail ? trailOf(samples, now) : []);
+  let rings = $derived(fxLive ? ripples.map((r) => ({ ...r, ring: rippleAt(now - r.at) })).filter((r) => r.ring) : []);
+  let words = $derived(fxLive ? thrown.map((w) => ({ ...w, t2: thrownAt(now - w.at) })).filter((w) => w.t2) : []);
+  let intervalShown = $derived(fxLive && interval ? intervalAt(now - interval.at) : 0);
+  let degrees = $derived(shows && motion.scaleDegrees ? cells.map((c) => ({ c, d: scaleDegreeOf(c.z.note, keyPc, SCALES[scaleName]) })).filter((x) => x.d > 0) : []);
 </script>
 
-<svg class="ribbon" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}>
+<!-- data-nr-*: whether the Demo plays and which note the touch is on, for the checks to read. -->
+<svg data-nr-demo={demoPlaying ? '1' : '0'} data-nr-note={touch ? Math.round(Number(touch.note)) : ''} class="ribbon" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}>
   {#if showHeader}
     <rect x={PAD} y={PAD - 4} width={Math.max(10, width - PAD * 2)} height={headerH - 4} rx="6" fill={tone('rgba(20,20,32,1)')} stroke={tone('rgba(42,42,54,1)')} />
     <text x={PAD + 9} y={PAD + 9} font-size="10" fill={tone('rgba(232,232,238,1)')} style="font-weight:600">{keyLabel}</text>
@@ -123,6 +256,12 @@
       <rect x={c.r.x + 0.5} y={c.r.y + 0.5} width={Math.max(1, c.r.w - 1)} height={Math.max(1, c.r.h - 1)} rx="3"
             fill={echoCss} fill-opacity={0.18 * a} stroke={echoCss} stroke-width="2" stroke-opacity={a} />
     {/if}
+    {@const glow = glowOf(c)}
+    {#if glow > 0.01}
+      <!-- Zone glow and afterglow: rx 2, never 3, which is how the checks find the zones themselves. -->
+      <rect class="nr-zone-glow" x={c.r.x + 0.5} y={c.r.y + 0.5} width={Math.max(1, c.r.w - 1)} height={Math.max(1, c.r.h - 1)} rx="2"
+            fill={touchCss} opacity={glow.toFixed(3)} />
+    {/if}
     <!-- an accent stripe along the far edge marks in-key zones at a glance -->
     {#if c.z.inScale}
       {#if horizontal}
@@ -141,17 +280,57 @@
   {/each}
 
   <!-- the touch: a bright rail across the strip plus a bubble with the note -->
+  {#each degrees as dg (dg.c.z.note)}
+    {@const lit = touchZone && touchZone.z.note === dg.c.z.note}
+    {@const p = at(alongPx((dg.c.z.index + 0.5) / Math.max(1, cells.length)), horizontal ? dg.c.r.y + 17 : dg.c.r.x + dg.c.r.w - 10)}
+    <text class="nr-degree" x={p.x} y={p.y} font-size="9" fill={lit ? touchCss : labelCss} text-anchor="middle"
+      style={lit ? 'font-weight:700' : 'font-weight:500'} opacity={lit ? 1 : 0.7}>{dg.d}</text>
+  {/each}
+  {#each trail as dot, i (i)}
+    {@const p = at(alongPx(dot.t), mid)}
+    <circle class="nr-trail" cx={p.x.toFixed(2)} cy={p.y.toFixed(2)} r="3" fill={touchCss} opacity={dot.a.toFixed(3)} />
+  {/each}
+  {#each rings as rg (rg.at)}
+    {@const p = at(alongPx(rg.t), mid)}
+    <circle class="nr-ripple" cx={p.x.toFixed(2)} cy={p.y.toFixed(2)} r={(6 + rg.ring.reach * 30).toFixed(2)} fill="none" stroke={touchCss} stroke-width="2" opacity={rg.ring.alpha.toFixed(3)} />
+  {/each}
+  <!-- the touch: a bright rail across the strip plus a bubble with the note -->
   {#if markPos !== null}
+    {@const b = at(bubblePos, mid)}
+    {@const grow = lift === 1 ? undefined : `translate(${b.x.toFixed(2)} ${b.y.toFixed(2)}) scale(${lift.toFixed(4)}) translate(${(-b.x).toFixed(2)} ${(-b.y).toFixed(2)})`}
     {#if horizontal}
       <line x1={markPos} y1={geom.y0 - 2} x2={markPos} y2={geom.y0 + geom.h + 2} stroke={touchCss} stroke-width="2" />
-      <circle cx={markPos} cy={geom.y0 + geom.h / 2} r="5" fill={touchCss} opacity="0.9" />
-      <circle cx={markPos} cy={geom.y0 + geom.h / 2} r="11" fill={touchCss} opacity="0.18" />
     {:else}
       <line x1={geom.x0 - 2} y1={markPos} x2={geom.x0 + geom.w + 2} y2={markPos} stroke={touchCss} stroke-width="2" />
-      <circle cx={geom.x0 + geom.w / 2} cy={markPos} r="5" fill={touchCss} opacity="0.9" />
-      <circle cx={geom.x0 + geom.w / 2} cy={markPos} r="11" fill={touchCss} opacity="0.18" />
+    {/if}
+    {#if bubblePos !== markPos}
+      <!-- Snap pull: the bubble drawn at its zone's centre, a thread back to the finger. -->
+      {@const f = at(markPos, mid)}
+      <line class="nr-pull" x1={f.x} y1={f.y} x2={b.x} y2={b.y} stroke={touchCss} stroke-width="1" opacity="0.5" stroke-dasharray="2 2" />
+    {/if}
+    <g class="nr-bubble" data-nr-lift={lift === 1 ? undefined : lift.toFixed(3)} transform={grow}>
+      <circle cx={b.x} cy={b.y} r="5" fill={touchCss} opacity="0.9" />
+      <circle cx={b.x} cy={b.y} r="11" fill={touchCss} opacity="0.18" />
+    </g>
+    {#if fxLive && motion.pitchBubble && label}
+      {@const w = Math.max(26, label.length * 6 + 10)}
+      {@const top = horizontal ? { x: b.x, y: geom.y0 + 4 } : { x: geom.x0 + geom.w / 2, y: b.y - 22 }}
+      <g class="nr-pitch-bubble">
+        <rect x={top.x - w / 2} y={top.y} width={w} height="15" rx="7" fill="rgba(0,0,0,0.7)" stroke={touchCss} stroke-width="1" />
+        <text x={top.x} y={top.y + 11} font-size="10" fill={touchCss} text-anchor="middle" style="font-weight:700">{label}</text>
+      </g>
     {/if}
   {/if}
+  {#if intervalShown > 0.01 && markPos !== null}
+    {@const p = horizontal ? { x: markPos + 14, y: mid - 14 } : { x: mid + 14, y: markPos - 14 }}
+    <text class="nr-interval" x={p.x} y={p.y} font-size="11" fill={touchCss} style="font-weight:700" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke"
+      opacity={intervalShown.toFixed(3)}>{interval.text}</text>
+  {/if}
+  {#each words as w (w.key)}
+    {@const p = at(alongPx(w.t), horizontal ? geom.y0 + 14 : geom.x0 + geom.w / 2)}
+    <text class="nr-note-thrown" x={p.x} y={p.y + w.t2.dy} font-size="12" fill={touchCss} text-anchor="middle" style="font-weight:700"
+      stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" opacity={w.t2.a.toFixed(3)}>{w.text}</text>
+  {/each}
 
   <!-- the expression axis bead, when the cross axis is sending a CC -->
   {#if markPos !== null && acrossPos !== null}

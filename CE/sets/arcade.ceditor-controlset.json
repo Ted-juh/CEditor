@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "b7d35d3e",
+  "fingerprint": "ab55dc22",
   "set": {
     "id": "arcade",
     "name": "Arcade",
@@ -71,6 +71,7 @@
       "display.screen": "FF1B1B1B",
       "display.backlight": "FF363636",
       "panel.surface": "FF202039",
+      "control.readout": "{control.cap}",
       "section.surface": "FF19192C"
     },
     "lamp": {
@@ -439,6 +440,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Rubik",
           "Background.Fill.gradientEnabled": false,
@@ -464,6 +466,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Rubik",
           "Background.Fill.gradientEnabled": false,
@@ -526,6 +529,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": false,

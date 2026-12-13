@@ -1,0 +1,646 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "97f09313-c0b5-4e1a-9f3d-97f0931397f0",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Turing machine Step",
+  "scriptId": "component_turing-step",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 346,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1B1D20",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "HeadGlow.rate",
+      "label": "HeadGlow Rate",
+      "controlName": "HeadGlow",
+      "path": "HeadGlow.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "HeadGlow.randomness",
+      "label": "HeadGlow Randomness",
+      "controlName": "HeadGlow",
+      "path": "HeadGlow.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.15,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "HeadGlow.gateThreshold",
+      "label": "HeadGlow Gate threshold",
+      "controlName": "HeadGlow",
+      "path": "HeadGlow.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "HeadGlow.length",
+      "label": "HeadGlow Length",
+      "controlName": "HeadGlow",
+      "path": "HeadGlow.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepFlash.rate",
+      "label": "StepFlash Rate",
+      "controlName": "StepFlash",
+      "path": "StepFlash.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepFlash.randomness",
+      "label": "StepFlash Randomness",
+      "controlName": "StepFlash",
+      "path": "StepFlash.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.15,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepFlash.gateThreshold",
+      "label": "StepFlash Gate threshold",
+      "controlName": "StepFlash",
+      "path": "StepFlash.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepFlash.length",
+      "label": "StepFlash Length",
+      "controlName": "StepFlash",
+      "path": "StepFlash.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.rate",
+      "label": "Trail Rate",
+      "controlName": "Trail",
+      "path": "Trail.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.randomness",
+      "label": "Trail Randomness",
+      "controlName": "Trail",
+      "path": "Trail.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.15,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.gateThreshold",
+      "label": "Trail Gate threshold",
+      "controlName": "Trail",
+      "path": "Trail.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Trail.length",
+      "label": "Trail Length",
+      "controlName": "Trail",
+      "path": "Trail.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValueThrown.rate",
+      "label": "ValueThrown Rate",
+      "controlName": "ValueThrown",
+      "path": "ValueThrown.rate",
+      "min": 0.1,
+      "max": 32,
+      "defaultValue": 3,
+      "unit": "st/s",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValueThrown.randomness",
+      "label": "ValueThrown Randomness",
+      "controlName": "ValueThrown",
+      "path": "ValueThrown.randomness",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.15,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "randomness",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValueThrown.gateThreshold",
+      "label": "ValueThrown Gate threshold",
+      "controlName": "ValueThrown",
+      "path": "ValueThrown.gateThreshold",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "gateThreshold",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ValueThrown.length",
+      "label": "ValueThrown Length",
+      "controlName": "ValueThrown",
+      "path": "ValueThrown.length",
+      "min": 1,
+      "max": 64,
+      "defaultValue": 8,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Turing",
+      "field": "length",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "broadcast"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1729125907000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Turing machine · Step","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1729125907001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the head walking the register. Each runs its clock in Preview, three steps a second.","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeadGlow","id":"ctrl_1729125907002","description":"Head glow: a glow round the step playing.","controlType":"Turing"},
+        "Transform": {"x":43,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.15,"headGlow":true},
+        "Animations": {"presetSettings":{"ce:turing:head-glow":{"revision":1,"fields":{"Turing.headGlow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeadGlowCaption","id":"ctrl_1729125907003","controlType":"Label"},
+        "Transform": {"x":40,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Head glow","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeadGlowHow","id":"ctrl_1729125907004","controlType":"Label"},
+        "Transform": {"x":40,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH STEP","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeadGlowWhat","id":"ctrl_1729125907005","controlType":"Label"},
+        "Transform": {"x":42,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a glow round the step playing","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepFlash","id":"ctrl_1729125907006","description":"Step flash: each step flashes as the head reaches it.","controlType":"Turing"},
+        "Transform": {"x":305,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.15,"stepFlash":true},
+        "Animations": {"presetSettings":{"ce:turing:step-flash":{"revision":1,"fields":{"Turing.stepFlash":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepFlashCaption","id":"ctrl_1729125907007","controlType":"Label"},
+        "Transform": {"x":302,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Step flash","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepFlashHow","id":"ctrl_1729125907008","controlType":"Label"},
+        "Transform": {"x":302,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH STEP","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepFlashWhat","id":"ctrl_1729125907009","controlType":"Label"},
+        "Transform": {"x":304,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each step flashes as the head reaches it","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Trail","id":"ctrl_1729125907010","description":"Trail: the steps just played lit behind the head.","controlType":"Turing"},
+        "Transform": {"x":567,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.15,"headTrail":true},
+        "Animations": {"presetSettings":{"ce:turing:trail":{"revision":1,"fields":{"Turing.headTrail":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailCaption","id":"ctrl_1729125907011","controlType":"Label"},
+        "Transform": {"x":564,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Trail","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailHow","id":"ctrl_1729125907012","controlType":"Label"},
+        "Transform": {"x":564,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH STEP","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TrailWhat","id":"ctrl_1729125907013","controlType":"Label"},
+        "Transform": {"x":566,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the steps just played lit behind the head","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrown","id":"ctrl_1729125907014","description":"Value thrown: each step's value thrown up as it plays.","controlType":"Turing"},
+        "Transform": {"x":829,"y":120,"width":236,"height":112},
+        "Turing": {"rate":3,"randomness":0.15,"valueThrown":true},
+        "Animations": {"presetSettings":{"ce:turing:value-thrown":{"revision":1,"fields":{"Turing.valueThrown":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownCaption","id":"ctrl_1729125907015","controlType":"Label"},
+        "Transform": {"x":826,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Value thrown","_children":{"Fill":{"colour":"FFEDEFF2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownHow","id":"ctrl_1729125907016","controlType":"Label"},
+        "Transform": {"x":826,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"EACH STEP","_children":{"Fill":{"colour":"FF7FD1C7"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ValueThrownWhat","id":"ctrl_1729125907017","controlType":"Label"},
+        "Transform": {"x":828,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each step's value thrown up as it plays","_children":{"Fill":{"colour":"FFA0A8B0"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:head-glow",
+      "name": "Head glow",
+      "category": "Turing machine",
+      "tags": [
+        "Step",
+        "each step"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.headGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:step-flash",
+      "name": "Step flash",
+      "category": "Turing machine",
+      "tags": [
+        "Step",
+        "each step"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.stepFlash": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:trail",
+      "name": "Trail",
+      "category": "Turing machine",
+      "tags": [
+        "Step",
+        "each step"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.headTrail": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:turing:value-thrown",
+      "name": "Value thrown",
+      "category": "Turing machine",
+      "tags": [
+        "Step",
+        "each step"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Turing.valueThrown": true
+      }
+    }
+  ]
+}

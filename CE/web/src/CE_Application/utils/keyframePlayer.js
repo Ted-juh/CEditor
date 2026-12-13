@@ -13,6 +13,12 @@
  *   - a `valueChange` trigger does not play at all: the timeline's position FOLLOWS the value, so
  *     a knob at 0.3 shows the pose at 30% of the axis. A sequence scrubbed by a value.
  *
+ * Fired again while it plays, a sequence starts over, lets the run finish, carries on from the pose
+ * it has reached, or plays once more when it ends: its `again`. When the state that started it ends
+ * it stops at once, plays to the end of the round it is in, plays backwards to its start, or glides
+ * back to the control's own values: its `release` (utils/animationFollowUps.js). A release is driven
+ * here a frame at a time (`drive`), seeking the timeline, so it can run either way from wherever it is.
+ *
  * Every frame anime.js updates the tweened object, the overlays of all running animations on the
  * control are merged (later-defined wins), and the merge is written to `stores/keyframeOverlays.js`,
  * from which the resolver applies it. Nothing here touches the document.
@@ -23,7 +29,10 @@
  */
 import { setKeyframeOverlay } from '../stores/keyframeOverlays.js';
 import { noteAnimationsFired } from '../stores/animationActivity.js';
-import { buildKeyframeTimeline, keyframeAnimations, keyframesDuration, triggerFires, triggerHeld } from './keyframeModel.js';
+import { buildKeyframeTimeline, keyframeAnimations, keyframesDuration, normalizeKeyframes, triggerFires, triggerHeld } from './keyframeModel.js';
+import { baseValueAt } from './animationModel.js';
+import { statesInPrecedence } from './interactionRuntime.js';
+import { GLIDE_EASING, readAgain, readRelease, readReleaseMs } from './animationFollowUps.js';
 
 let animeModule = null;
 let animePromise = null;
@@ -39,6 +48,38 @@ export function loadAnime() {
 export function useAnime(mod) {
   animeModule = mod;
   animePromise = mod ? Promise.resolve(mod) : null;
+}
+
+// The clock a release is driven by: a frame at a time. Tests hand their own (useFrames).
+const DEFAULT_FRAMES = {
+  request: (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16)),
+  cancel: (handle) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(handle) : clearTimeout(handle)),
+  now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+};
+let frames = DEFAULT_FRAMES;
+
+/** Drive releases from another clock (tests), or from the frame clock again with null. */
+export function useFrames(clock) {
+  frames = clock ?? DEFAULT_FRAMES;
+}
+
+/** Run `step(k)` from k = 0 to 1 over `ms`, a frame at a time, then `done()`. Returns a stop function. */
+function drive(ms, step, done) {
+  const start = frames.now();
+  let live = true;
+  let handle = null;
+  const tick = () => {
+    if (!live) return;
+    const k = ms > 0 ? Math.min(1, (frames.now() - start) / ms) : 1;
+    step(k);
+    if (k >= 1) { live = false; done(); return; }
+    handle = frames.request(tick);
+  };
+  tick();
+  return () => {
+    live = false;
+    if (handle !== null) frames.cancel(handle);
+  };
 }
 
 const players = new Map(); // controlId → player
@@ -72,23 +113,46 @@ function stopRun(player, name) {
   const run = player.runs.get(name);
   if (!run) return;
   run.built?.timeline?.pause();
+  run.releasing?.();
   player.runs.delete(name);
 }
 
-function startRun(player, name, animation) {
+/**
+ * The sequence carried on from `from` (a pose, as the overlay holds it): each track it has a value for
+ * starts there and goes on to its keyframes after the first, as they were.
+ */
+function carriedSequence(animation, from) {
+  return {
+    ...animation,
+    targets: (animation.targets ?? []).map((target) => {
+      const path = String(target?.path ?? '').trim();
+      if (!path || from?.[path] === undefined) return target;
+      const rest = normalizeKeyframes(target).filter((keyframe) => keyframe.time > 0);
+      return { ...target, keyframes: [{ time: 0, value: from[path] }, ...rest] };
+    }),
+  };
+}
+
+function startRun(player, name, animation, { from = null } = {}) {
   stopRun(player, name);
   // The Animation tab's lamp: a sequence that caught a change says so, as a transition does.
   noteAnimationsFired(player.controlId, [name]);
-  const run = { name, key: defKey(animation), built: null, overlay: null, pending: true };
+  // `done`: through, and holding its last frame. `queued`: fired again while it played, to play once
+  // more at the end. `releasing`: its state has ended and a release is driving it (stops it).
+  const run = { name, key: defKey(animation), built: null, overlay: null, pending: true, done: false, queued: false, releasing: null };
   player.runs.set(name, run);
+  const played = from ? carriedSequence(animation, from) : animation;
   loadAnime().then((anime) => {
     if (player.disposed || player.runs.get(name) !== run) return;
-    run.built = buildKeyframeTimeline(anime, animation, {
+    run.built = buildKeyframeTimeline(anime, played, {
       loop: animation.loop === true,
-      onUpdate: () => { run.overlay = run.built.overlay(); run.at = ++moves; publish(player); },
+      onUpdate: () => { if (!run.releasing) { run.overlay = run.built.overlay(); run.at = ++moves; publish(player); } },
       onComplete: () => {
+        if (run.releasing || player.runs.get(name) !== run) return;
+        // Fired again while it played: once more, from the top.
+        if (run.queued) { startRun(player, name, animation); return; }
         // Through, and either held on its last frame or gone.
-        if (animation.hold !== false && triggerHeld(animation, player.states)) return;
+        if (animation.hold !== false && triggerHeld(animation, player.states)) { run.done = true; return; }
         run.overlay = null;
         player.runs.delete(name);
         publish(player);
@@ -97,6 +161,97 @@ function startRun(player, name, animation) {
     run.pending = false;
     run.built.timeline.restart();
   });
+}
+
+/** Its trigger fired: started, or not, by its `again`. */
+function fireRun(player, name, animation) {
+  const run = player.runs.get(name);
+  const again = readAgain(animation);
+  // A release is not the sequence playing: fired again, it starts, from the pose the release has
+  // reached when it carries on, so going back into the state never jumps.
+  const playing = run && !run.follow && !run.done && !run.releasing;
+  if (!playing || again === 'restart') {
+    startRun(player, name, animation, again === 'carry' && run?.releasing && run.overlay ? { from: run.overlay } : {});
+    return;
+  }
+  if (again === 'finish') return;
+  if (again === 'queue') { run.queued = true; return; }
+  startRun(player, name, animation, run.overlay ? { from: run.overlay } : {});
+}
+
+/**
+ * Where a track rests once the overlay lets go of it: the control's own value, with the patches of
+ * the states it is still in laid over it, in the order the runtime lays them (statesInPrecedence), so
+ * a glide out of Pressed while still hovered lands on Hover's value, not under it.
+ */
+function restValueAt(control, path, activeStates) {
+  let value = baseValueAt(control, path);
+  const active = new Set((activeStates ?? []).map((state) => String(state).trim().toLowerCase()).filter(Boolean));
+  if (!active.size) return value;
+  const [head, part, ...inner] = path.split('.');
+  const onPart = head === 'Parts' && part;
+  const key = onPart ? inner.join('.') : path;
+  for (const [stateName, state] of statesInPrecedence(control?._children?.States)) {
+    if (!active.has(String(stateName).trim().toLowerCase())) continue;
+    const patches = onPart ? state?.patches?.parts?.[part] : state?.patches?.component;
+    const patched = patches?.[key];
+    if (patched !== undefined && patched !== null && typeof patched !== 'object') value = patched;
+  }
+  return value;
+}
+
+/** Its state has ended: stopped, or played out to the end, back to the start, or glided to rest, by its `release`. */
+function releaseRun(player, name, animation, control) {
+  const run = player.runs.get(name);
+  const release = readRelease(animation);
+  const built = run?.built;
+  if (release === 'stop' || !built || run.releasing || !animeModule) {
+    stopRun(player, name);
+    publish(player);
+    return;
+  }
+  run.queued = false;
+  const finish = () => {
+    if (player.runs.get(name) === run) player.runs.delete(name);
+    publish(player);
+  };
+  const at = Math.max(0, Math.min(built.duration, Number(built.values._t) || 0));
+  built.timeline.pause();
+  if (release === 'round' || release === 'reverse') {
+    // On along its own timeline to the end, or back along it to the start, at the speed it plays.
+    const to = release === 'round' ? built.duration : 0;
+    const span = Math.abs(to - at);
+    if (span < 1) { stopRun(player, name); publish(player); return; }
+    run.releasing = drive(span, (k) => {
+      built.timeline.seek(at + (to - at) * k, true);
+      run.overlay = built.overlay();
+      run.at = ++moves;
+      publish(player);
+    }, finish);
+    return;
+  }
+  // Glide back: each track from where it is to the control's own value. One with no value of its own
+  // to rest at keeps its pose and lets go at the end.
+  const ms = readReleaseMs(animation);
+  const from = run.overlay ?? built.overlay();
+  const targets = [];
+  for (const track of built.tracks) {
+    const value = from[track.path];
+    if (value === undefined) continue;
+    const target = (animation.targets ?? []).find((candidate) => String(candidate?.path ?? '').trim() === track.path) ?? { path: track.path };
+    const rest = restValueAt(control, track.path, player.states);
+    targets.push({
+      ...target,
+      keyframes: rest === undefined ? [{ time: 0, value }] : [{ time: 0, value }, { time: ms, value: rest, easing: GLIDE_EASING }],
+    });
+  }
+  const glide = buildKeyframeTimeline(animeModule, { kind: 'sequence', duration: ms, targets });
+  run.releasing = drive(ms, (k) => {
+    glide.timeline.seek(ms * k, true);
+    run.overlay = glide.overlay();
+    run.at = ++moves;
+    publish(player);
+  }, finish);
 }
 
 function followValue(player, name, animation, value) {
@@ -184,14 +339,13 @@ export function syncKeyframePlayer(controlId, control, { activeStates = [], valu
       publish(player);
     }
     if (!sameList(prevStates, activeStates) && triggerFires(animation, prevStates, activeStates)) {
-      startRun(player, name, animation);
+      fireRun(player, name, animation);
       continue;
     }
     const held = player.runs.get(name);
     if (held && !held.follow && triggerHeld(animation, prevStates) && !triggerHeld(animation, activeStates)) {
-      // The state that fired it has left: the pose goes with it.
-      stopRun(player, name);
-      publish(player);
+      // The state that fired it has left: the pose goes with it, at once or by its release.
+      releaseRun(player, name, animation, control);
     }
   }
 }

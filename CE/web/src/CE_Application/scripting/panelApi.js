@@ -1,8 +1,16 @@
 // panelApi.js — single source of truth for the CEditor panel scripting API.
 //
-// The ONE thing it does not hold itself: what a module costs. That is measured from the preludes
-// by tools/scripts/gen-script-modules.mjs and imported below — asserting a size here would just be
-// a number nobody recomputes.
+// What it does not hold itself, and re-exports:
+//   • what a module costs, measured from the preludes by tools/scripts/gen-script-modules.mjs
+//     (asserting a size here would just be a number nobody recomputes), reported by
+//     panelModuleCost.js;
+//   • what a running panel asks of the contract, panelApiRuntime.js: the module registry, gating,
+//     the option checks, the handler names, and the constants the contract is written in. It reads
+//     the contract from panelApiIndex.generated.js, which is this file's modules, members and events
+//     without their words, so that the exported player and the instrument host never import this
+//     file and never parse the reference's text. After any change to a module, member or event
+//     here: `npm run gen:runtime-tables` (test/runtimeTables.test.js fails until you do). Near the
+//     end of the file the words go back onto the runtime's own entries, so the editor sees one set.
 //
 // This module DESCRIBES the API surface that scripts call. It drives, from one place:
 //   • the tree-picker ("This panel" + "Commands"),
@@ -25,7 +33,6 @@
 // cursor / $1.. for tab stops. Each member that differs by language carries a per-language
 // snippet; otherwise the call looks identical in Lua and JS.
 
-import { MODULE_COST, MODULE_COST_LANGUAGES } from './moduleCost.generated.js';
 import {
   COMPONENT_FAMILIES, COMPONENT_VERBS, moduleIdFor, verbSignature, verbSummary, verbArgs, verbExample, verbNotes, verbParamSummary,
   verbArgKinds, verbArgOptional, verbIndexArgs, verbNameArgs,
@@ -56,100 +63,44 @@ import { controlsInTree } from './scriptPanelExport.js';
  *  "skip" and got nothing — the documentation was the bug. */
 const oneOf = (values) => values.map((x) => `"${x}"`).join(', ');
 
-export { MODULE_COST, MODULE_COST_LANGUAGES };
+export {
+  MODULE_COST, MODULE_COST_LANGUAGES, extensionCost, costKeyFor, costKeysFor, panelModuleCost, COST_SHARED_KEY,
+} from './panelModuleCost.js';
 
-/* ------------------------------------------------------------------ languages */
+// The half of the contract a running panel needs, which lives in panelApiRuntime.js so that the
+// player and the host can import it without this file. Every name is re-exported, so whatever
+// imports the API from here keeps doing so.
+import {
+  SCRIPT_LANGUAGES, TIER1_LANGUAGES, RUNNABLE_LANGUAGES, SCRIPT_SCOPES, PANEL_TARGET,
+  PANEL_READONLY_PROPERTIES, VALUE_ACCESSOR_IDS, RUNTIME_ANY, RUNTIME_WEBVIEW, RUNTIME_PLAYER,
+  MODULE_ROOT, MODULE_EXT_ROOT, CE_API_VERSION, MODULES, ALL_MEMBERS, MEMBER_BY_ID, ALL_EVENTS,
+  EVENT_BY_ID, MODULE_BY_ID, moduleMemberMap, MEMBER_MODULE, memberPath, modulesForRuntime,
+  isExtensionModule, registerExtension, unregisterExtension, registeredExtensions, clearExtensions,
+  allModules, moduleById, memberMapFor, memberModule, extensionMembers, MODULE_CORE, MODULE_MODE_AUTO,
+  resolveModules, modulesUsedBy, panelModules, MODULE_GATE_MESSAGE, moduleGateMessage,
+  MEMBERS_CHECKING_OWN_OPTIONS, REFUSAL_ANSWERS, refusalOf, optionChecks, andList,
+  unknownOptionsMessage, memberRuntime, membersForRuntime, requiresDeviceHost, handlerNamesForRuntime,
+  WEBVIEW_ONLY_MEMBERS, isValueMember, memberNames, ALL_HANDLER_NAMES, escapeForRe,
+} from './panelApiRuntime.js';
 
-export const SCRIPT_LANGUAGES = [
-  {
-    id: 'lua',
-    label: 'Lua',
-    version: '5.4',
-    host: 'Sol3',
-    live: true, // runs live in the editor (Model 2 — in the C++ host)
-    block: 'function(${e})\n  $0\nend', // anonymous function body
-    method: ':', // handle method call separator  ->  handle:set(...)
-    comment: '--',
-  },
-  {
-    id: 'javascript',
-    label: 'JavaScript',
-    version: 'ES2023',
-    host: 'juce_javascript (QuickJS)',
-    live: true,
-    block: '(${e}) => {\n  $0\n}',
-    method: '.', // handle.set(...)
-    comment: '//',
-  },
-  {
-    id: 'typescript',
-    label: 'TypeScript',
-    version: '5.x',
-    host: 'transpiled to JS (QuickJS)',
-    live: true, // transpiles to JS, which runs everywhere JS does
-    block: '(${e}) => {\n  $0\n}',
-    method: '.',
-    comment: '//',
-  },
-  {
-    id: 'python',
-    label: 'Python',
-    version: '3.x',
-    host: 'Pyodide (WASM)',
-    live: false, // Tier 2 — live in the WebView (editor preview + plugin window); in the native C++ runtime only when CPython is embedded at export (embedPython auto/on), not in the always-on Lua+JS core
-    block: 'def ${e}:\n  $0',
-    method: '.',
-    comment: '#',
-  },
-  {
-    id: 'cpp',
-    label: 'C++',
-    version: '17',
-    host: 'CeScript interpreter — preview only (compile-at-export planned)',
-    live: true,    // runs live in the editor via the interpreted handler subset (cppPreview.js)
-    subset: true,  // …a subset; does NOT yet run in the shipped plugin (see native-handlers-design.md)
-    block: '[](CeContext& ctx, const CeEvent& event) {\n  $0\n}',
-    method: '.',
-    comment: '//',
-  },
-  {
-    id: 'csharp',
-    label: 'C#',
-    version: '12',
-    host: 'CeScript interpreter — preview only (compile-at-export planned)',
-    live: true,
-    subset: true,
-    block: '(${e}) => {\n  $0\n}',
-    method: '.',
-    comment: '//',
-  },
-  {
-    id: 'java',
-    label: 'Java',
-    version: '21',
-    host: 'CeScript interpreter — preview only (compile-at-export planned)',
-    live: true,
-    subset: true,
-    block: '(${e}) -> {\n  $0\n}',
-    method: '.',
-    comment: '//',
-  },
-];
+export {
+  SCRIPT_LANGUAGES, TIER1_LANGUAGES, RUNNABLE_LANGUAGES, SCRIPT_SCOPES, PANEL_TARGET,
+  PANEL_READONLY_PROPERTIES, VALUE_ACCESSOR_IDS, RUNTIME_ANY, RUNTIME_WEBVIEW, RUNTIME_PLAYER,
+  MODULE_ROOT, MODULE_EXT_ROOT, CE_API_VERSION, MODULES, ALL_MEMBERS, MEMBER_BY_ID, ALL_EVENTS,
+  EVENT_BY_ID, MODULE_BY_ID, moduleMemberMap, MEMBER_MODULE, memberPath, modulesForRuntime,
+  isExtensionModule, registerExtension, unregisterExtension, registeredExtensions, clearExtensions,
+  allModules, moduleById, memberMapFor, memberModule, extensionMembers, MODULE_CORE, MODULE_MODE_AUTO,
+  resolveModules, modulesUsedBy, panelModules, MODULE_GATE_MESSAGE, moduleGateMessage,
+  MEMBERS_CHECKING_OWN_OPTIONS, REFUSAL_ANSWERS, refusalOf, optionChecks, andList,
+  unknownOptionsMessage, memberRuntime, membersForRuntime, requiresDeviceHost, handlerNamesForRuntime,
+  WEBVIEW_ONLY_MEMBERS, isValueMember, memberNames, ALL_HANDLER_NAMES,
+};
 
-// Tier-1 = always built into every export incl. the C++ window-closed runtime (Lua + JS). Python is
-// Tier-2: live in the WebView, and in the native runtime only when CPython is embedded at export (the
-// embedPython auto/on setting). RUNNABLE_LANGUAGES is every language the WebView runtime can execute
-// (C++ via the interpreted preview subset).
-export const TIER1_LANGUAGES = ['lua', 'javascript', 'typescript'];
-export const RUNNABLE_LANGUAGES = ['lua', 'javascript', 'typescript', 'python', 'cpp', 'csharp', 'java'];
+// The languages, and which of them every export carries: panelApiRuntime.js.
 
 /* ----------------------------------------------------------- scopes / context */
-// Where a member is valid. 'any' = all scopes. Scope-relative resolution (Q7):
-// names resolve within the script's own container; a custom-component script sees
-// only its own parts. `self` = the element the script is attached to (injected,
-// same word in both languages).
-
-export const SCRIPT_SCOPES = ['component', 'panel', 'device', 'project'];
+// SCRIPT_SCOPES, the scopes a member can be valid in, is in panelApiRuntime.js. `self` is the
+// element the script is attached to (injected, the same word in every language).
 
 export const SELF = {
   id: 'self',
@@ -159,22 +110,8 @@ export const SELF = {
 };
 
 /* ------------------------------------------------------------- the panel itself */
-// `panel` is a RESERVED first path segment: it addresses the panel document rather than a control,
-// so get("panel.width") and set("panel.bgColour", …) reach the thing the script lives inside.
-//
-// Before this existed the first segment was always a control name, so the panel — its size, its
-// name, its background, its panic key — was invisible to scripts, and asking for it produced
-// "control 'panel' not found", which is a misleading answer to a reasonable question.
-//
-// A control actually NAMED "panel" loses to the document and is reported, because behaviour that
-// depends on whether someone happened to name a knob "panel" is worse than a reserved word.
-
-export const PANEL_TARGET = 'panel';
-
-// Identity and structure. Writing these would corrupt the document or silently detach it from its
-// file, so they read but do not write. Everything else on the panel is writable, exactly as every
-// control property is.
-export const PANEL_READONLY_PROPERTIES = ['id', 'panelGuid', 'scriptId', 'filePath', 'controls', 'scripts'];
+// `panel` is a reserved first path segment; PANEL_TARGET and the properties a script reads but
+// may not write, PANEL_READONLY_PROPERTIES, are in panelApiRuntime.js, which refuses the writes.
 
 // The properties worth surfacing in the picker. Not a whitelist — any panel property resolves —
 // just the ones a script is likely to want, with a description.
@@ -215,20 +152,13 @@ export const VALUE_ACCESSORS = [
   { id: 'midiValue', label: '.midiValue', requiresDeviceHost: true, summary: 'The value as it is sent over MIDI — 101, say — encoded the way the device profile encodes it. Only available for a control that is bound to a synth parameter.' },
 ];
 
-export const VALUE_ACCESSOR_IDS = VALUE_ACCESSORS.map((a) => a.id);
+// The accessors' names, for the contract (get's `form` lists them). The runtime has the same list
+// from the index as VALUE_ACCESSOR_IDS, re-exported below.
+const CONTRACT_ACCESSOR_IDS = VALUE_ACCESSORS.map((a) => a.id);
 
 /* ------------------------------------------------------------------- runtimes */
-// Where a member actually runs. Most of the API is 'any' — implemented identically by the
-// WebView runtime and by the C++ engines, so a script behaves the same window-open and
-// window-closed. A few members are 'webview': they drive panel components (Zone Splitter,
-// Phrase Sequencer, Recorder, Harmoniser, Setlist) that exist ONLY in the panel view — there
-// is no C++ implementation of those components to talk to. The C++ engines still DEFINE
-// those names, so calling one window-closed logs a clear explanation instead of dying with
-// "attempt to call a nil value"; scriptValidate warns if a window-closed script uses one.
-
-export const RUNTIME_ANY = 'any';         // WebView + every C++ engine
-export const RUNTIME_WEBVIEW = 'webview'; // panel view only; C++ engines stub it with a notice
-export const RUNTIME_PLAYER = 'player';   // the exported plugin only; the editor has no DAW to raise it
+// Where a member runs, RUNTIME_ANY, RUNTIME_WEBVIEW or RUNTIME_PLAYER: panelApiRuntime.js says
+// what each one means.
 
 // Some members need the DEVICE HOST — the C++ side that owns the DPD codec and the MIDI ports.
 // They are cross-runtime (every engine binds them) but they cannot produce an answer in a plain
@@ -633,8 +563,10 @@ export const CONTROL_EVENTS = [
   { id: 'activeHandleChanged', fn: 'onActiveHandleChanged', payload: 'info', summary: 'A slider with more than one handle moved to another handle. `info.activeHandle` and `info.previousActiveHandle` are each "start", "current" or "end".' },
   { id: 'click', fn: 'onClick', payload: 'mouse', summary: 'The control was clicked. `mouse.x` and `mouse.y` say where, inside the control.' },
   { id: 'doubleClick', fn: 'onDoubleClick', payload: 'mouse', summary: 'The control was double-clicked. `mouse.x` and `mouse.y` say where.' },
+  { id: 'longPress', fn: 'onLongPress', payload: 'mouse', summary: 'The control was pressed and held without moving, for half a second. `mouse.x` and `mouse.y` say where, `mouse.held` how long in ms. Only while the panel is open.' },
+  { id: 'flick', fn: 'onFlick', payload: 'flick', summary: 'The mouse was let go while moving fast across the control, as when flicking a card away. `flick.direction` is "left", "right", "up" or "down", `flick.speed` how fast in pixels a second, and `flick.x` and `flick.y` where it was let go. A drag that turns the control and ends fast is a flick too. Only while the panel is open.' },
   { id: 'pointerDown', fn: 'onPointerDown', payload: 'mouse', summary: 'A mouse button was pressed on the control. `mouse.x` and `mouse.y` say where, `mouse.button` which button, and `mouse.modifiers` the keys held.' },
-  { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position.' },
+  { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved over the control, a button held or not, up to about 30 times a second. `mouse.x` and `mouse.y` give the new position.' },
   { id: 'pointerUp', fn: 'onPointerUp', payload: 'mouse', summary: 'The mouse button was released.' },
   { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. On a control with a menu of its own, return true to keep that menu shut; it also stays shut when the handler opens one.' },
   { id: 'menuPick', fn: 'onMenuPick', payload: 'info', summary: 'A row of the control\'s own menu was picked, the menu set up in its Core tab, or a row of a Menu Bar. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. On a Menu Bar `info.menu` is the id of the title the row is under, and `info.path` starts with it.' },
@@ -757,7 +689,7 @@ export const COMPONENT_EVENTS = [
   { id: 'scene', fn: 'onScene', payload: 'scene', runtime: RUNTIME_WEBVIEW,
     summary: 'The Setlist moved to a scene, however it was chosen. `scene.target` is its name, `scene.index` the scene, counted from 1, and `scene.name` its name.' },
   { id: 'stage', fn: 'onStage', payload: 'stage', runtime: RUNTIME_WEBVIEW,
-    summary: 'A Recorder or an Envelope moved to a new stage. `stage.target` is its name, `stage.stage` the new stage and `stage.previous` the old one: the Recorder\'s "idle", "armed", "recording" and "overdub", the Envelope\'s "sustain", "release" and "end". Not onStateChanged, which is hover and press.' },
+    summary: 'A Recorder or an Envelope moved to a new stage. `stage.target` is its name, `stage.stage` the new stage and `stage.previous` the old one: the Recorder\'s "idle", "armed", "recording" and "overdub"; an Envelope\'s, as it runs itself on notes or its Demo, "delay", "attack", "hold", "decay", "sustain", "release" and "end", and, as another control moves its playhead, "start", "attack", "release" and "end". Not onStateChanged, which is hover and press.' },
   { id: 'settled', fn: 'onSettled', payload: 'settled', runtime: RUNTIME_WEBVIEW,
     summary: 'A Ribbon, Crossfader or Vector Joystick finished going back to its rest. `settled.target` is its name and `settled.value` where it came to rest.' },
   { id: 'bounce', fn: 'onBounce', payload: 'bounce', runtime: RUNTIME_WEBVIEW,
@@ -817,7 +749,7 @@ export const COMMANDS = [
 
     params: [
       { name: 'path', type: 'path', required: true, summary: 'A control\'s name, then a dot and the property: "Cutoff.value", "Cutoff.Transform.x". The name alone: its value. Names in any case.\n"panel." and a property: the panel\'s own, such as "panel.width".\nNot a control on the panel, or a property it does not have: no result, with a console error.\nA property with no value yet: no result, without a word.' },
-      { name: 'form', type: 'string', required: false, summary: '"value": the control\'s value.\n"normalizedValue": its position, 0 to 1.\n"midiValue": the number the synth is sent; only where the synth\'s profile is attached.\nCase-insensitive.\nLeft out: "value", or the form the path ends with.\nAny other: no result, with a console error naming the forms.', values: VALUE_ACCESSOR_IDS },
+      { name: 'form', type: 'string', required: false, summary: '"value": the control\'s value.\n"normalizedValue": its position, 0 to 1.\n"midiValue": the number the synth is sent; only where the synth\'s profile is attached.\nCase-insensitive.\nLeft out: "value", or the form the path ends with.\nAny other: no result, with a console error naming the forms.', values: CONTRACT_ACCESSOR_IDS },
     ],
     scopes: 'any',
     snippet: { lua: 'get("${1:path}")$0', javascript: 'get("${1:path}")$0' },
@@ -961,7 +893,7 @@ export const COMMANDS = [
     id: 'defineAction', category: 'Events & Flow', signature: 'defineAction(name, fn)',
     summary: 'Name a function, so other scripts and the panel can call it.',
     notes: [
-      'The panel offers it wherever a control can trigger an action.',
+      'The panel offers it wherever a control can trigger an action, and an Animation Designer scene\'s marker calls it as the scene passes the marker, with `{ scene, direction }`: the scene\'s name, and "forward", or "back" for a marker set to fire going back too as a hand moves a driven scene back past it.',
       'A name this script defined: replaced. One another script defined: this one is ignored, with a console error.',
       'Returns nothing. A name or a function left out: nothing is defined, without a word.',
     ],
@@ -1487,17 +1419,106 @@ export const COMMANDS = [
      would. It is drawn, not computed, so it is panel view only: with the window shut there is
      nothing to play it on, and the C++ preludes carry a no-op stub for it like every visual verb. */
   {
-    id: 'animatePlay', category: 'Animation', signature: 'animatePlay(control, animation)',
-    summary: 'Play one of a control\'s keyframe animations from its first frame.',
-    example: '`animatePlay("Lamp", "flash")` plays Lamp\'s flash animation.',
+    id: 'animatePlay', category: 'Animation', signature: 'animatePlay(control, animation) | animatePlay(scene [, opts])',
+    refusal: 'false',
+    summary: 'Play one of a control\'s keyframe animations, text effects or value animations from its start; or, given one name, a panel scene.',
+    example: '`animatePlay("Lamp", "flash")` plays Lamp\'s flash animation; `animatePlay("Intro")` plays the panel\'s Intro scene.',
     notes: [
-      'Returns true if the control has a keyframe animation of that name. Already playing: restarts.',
-      'A transition cannot be played this way: rejected with a console error listing the keyframe animations.',
+      'Returns true if the control has a keyframe animation, a text effect or a value animation (a knob\'s ring sweep) of that name. Already playing: restarts.',
+      'A transition cannot be played this way: rejected with a console error listing the animations it can play.',
+      'One name is a scene from the Animation Designer, whatever starts it there. Already playing: starts again from the beginning, and the run it cut short reports done(false).',
+      'A scene that ends holds its last frame. With the panel\'s window closed: returns false, and nothing waits.',
     ],
     runtime: RUNTIME_WEBVIEW,
     params: [
-      { name: 'control', type: 'string', required: true, kind: 'control', summary: 'The control\'s name.' },
-      { name: 'animation', type: 'string', required: true, kind: 'animation', summary: 'The animation\'s name, as in the Animation tab. Not case-sensitive.' },
+      { name: 'control', type: 'string', required: true, kind: 'controlOrScene', summary: 'The control\'s name; or, alone, the scene\'s name, as in the Animation Designer. Not case-sensitive.' },
+      { name: 'animation', type: 'string', required: false, kind: 'animation', summary: 'The animation\'s name, as in the Animation tab. Not case-sensitive.\nLeft out: the first argument is a scene.' },
+      { name: 'opts', type: 'object', required: false, summary: 'For a scene: the options below.',
+        fields: optionFields(['done']) },
+    ],
+    scopes: 'any',
+  },
+  /* A panel scene held at a point of its length, a one-off effect, a text swapped with a transition,
+     and a pattern changed live (step 5c; docs/design/animation-designer.md). Drawn, so the panel's
+     window only: the C++ preludes carry stubs for them as for every visual verb. */
+  {
+    id: 'animateSeek', category: 'Animation', signature: 'animateSeek(scene, position)',
+    refusal: 'false',
+    summary: 'Hold a panel scene at a point of its length, still: a script that is the scene\'s clock.',
+    example: '`animateSeek("Cover", 0.5)` holds the Cover scene halfway.',
+    notes: [
+      'Returns true if the panel has the scene. It stays there, paused, until it is played or sought again; a run it interrupts reports done(false).',
+      'With the panel\'s window closed: returns false.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'scene', type: 'string', required: true, kind: 'scene', summary: 'The scene\'s name, as in the Animation Designer. Not case-sensitive.' },
+      { name: 'position', type: 'number', required: true, summary: 'Where: 0 its start, 1 its end.\nOutside 0 ↔ 1: clamped.' },
+    ],
+    scopes: 'any',
+  },
+  {
+    id: 'animateEffect', category: 'Animation', signature: 'animateEffect(target, effect [, opts])',
+    refusal: 'false',
+    summary: 'Play a library effect or one of the panel\'s animation presets on a control, its words or a part, without a scene.',
+    example: '`animateEffect("Lamp", "Pop")` pops the Lamp; `animateEffect("Title.Text", "Typewriter in")` types its words in.',
+    notes: [
+      'The effects are the Animation Designer\'s library ("Fade in", "Pop", "Typewriter in", "Gradient sheen"…) and the presets the panel carries, by name, any case.',
+      'A target is a control\'s name, then .Text for its words, a part\'s name, or .Patterns.<name> for one of its patterns (.<part>.Patterns.<name> for one of a part\'s); the control alone is its whole box, or its words for a text effect (a knob\'s are the numbers round its scale, else its ticks or its handle labels), or its first pattern for a Pattern effect ("Pattern pulse"), a part\'s first when it has none of its own.',
+      'A value effect ("Ring sweep", "Rise to value", "Wiggle"…) moves what a value draws — a knob\'s or a slider\'s, the Macro\'s ring, a meter\'s needle or bar — then hands back to the value: the control alone is that, or name it as .Value. It moves the drawing only; the value, and what it sends, stay as they are.',
+      'A new effect on the same place replaces the last, which reports done(false). An effect that ends holds its last frame; a value effect ends on the value.',
+      'With the panel\'s window closed: returns false.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, kind: 'animTarget', summary: 'Where: "Lamp", "Title.Text", "Knob01.bodyCap", "Cutoff.Value", "Wave.Patterns.pattern1", "Strip.band.Patterns.pattern1".' },
+      { name: 'effect', type: 'string', required: true, kind: 'animEffect', summary: 'The effect or preset\'s name.\nNot found: rejected with a console error listing them.\nA value effect on a control that draws no value: rejected with a console error.' },
+      { name: 'opts', type: 'object', required: false, summary: 'The options below.',
+        fields: optionFields([
+          { name: 'duration', type: 'number', default: 'the effect\'s own', kind: 'number', summary: 'How long the effect takes, in milliseconds.\nLeft out: the effect\'s own; a text effect\'s, for its words, each a little after the last.' },
+          'delay', 'done',
+        ]) },
+    ],
+    scopes: 'any',
+  },
+  {
+    id: 'animateSwap', category: 'Animation', signature: 'animateSwap(target, text [, effect [, opts]])',
+    refusal: 'false',
+    summary: 'Change a control\'s words with a transition: the old ones leave, the new ones arrive.',
+    example: '`animateSwap("Readout", "Saw", "roll")` rolls the old words out and "Saw" in.',
+    notes: [
+      'The effect is a text effect\'s name: roll, push, wipe, crossfade, typewriter, explode, shimmer, part, reel, odometer, fly, fan. Its "out" plays on the old words, its "in" on the new.',
+      'The new words are written when the old ones have left. Cut short by another effect on the same words: done(false), and they are not written.',
+      'With the panel\'s window closed: returns false and the words are not changed; set them with set().',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, kind: 'control', summary: 'The control whose words change.' },
+      { name: 'text', type: 'string', required: true, summary: 'The new words.' },
+      { name: 'effect', type: 'string', required: false, kind: 'swapEffect', summary: 'The transition.\nLeft out: crossfade.' },
+      { name: 'opts', type: 'object', required: false, summary: 'The options below.', fields: optionFields(['done']) },
+    ],
+    scopes: 'any',
+  },
+  {
+    id: 'animatePattern', category: 'Animation', signature: 'animatePattern(target, opts)',
+    refusal: 'false',
+    summary: 'Change a pattern layer\'s tint, opacity, speed or direction while it plays.',
+    example: '`animatePattern("Wave", { speed = 40, direction = 90 })` sends Wave\'s pattern down, faster.',
+    notes: [
+      'A target is a control, then a part, then a pattern\'s name: "Wave", "Wave.Pattern 1", "Knob01.bodyCap.Pattern 1". Without a pattern\'s name: all of them there.',
+      'Returns true if it changed a pattern. The change is the control\'s, as set() would make it.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, summary: 'The pattern, or the control or part whose patterns.' },
+      { name: 'opts', type: 'object', required: true, summary: 'What changes: any of the fields below.',
+        fields: [
+          { name: 'tint', type: 'colour', default: 'unchanged', kind: 'colour', summary: 'The colour the pattern is drawn in.\nLeft out: unchanged.' },
+          { name: 'opacity', type: 'number', default: 'unchanged', kind: 'number', summary: 'How strongly it is drawn, as on the Background tab.\nLeft out: unchanged.' },
+          { name: 'speed', type: 'number', default: 'unchanged', kind: 'number', summary: 'How fast it moves, in pixels a second; 0 stands it still.\nLeft out: unchanged.' },
+          { name: 'direction', type: 'number', default: 'unchanged', kind: 'number', summary: 'Which way it moves, in degrees: 0 to the right, 90 down.\nLeft out: unchanged.' },
+        ] },
     ],
     scopes: 'any',
   },
@@ -7256,13 +7277,7 @@ export const HELPERS = [
 // provenance is visible and `ce.<module>` stays first-party. The manifest carries id/version/
 // requires/integrity from day one so an installed module fits the same shape as a built-in one.
 
-export const MODULE_ROOT = 'ce';
-export const MODULE_EXT_ROOT = 'ce.ext';   // reserved for installed third-party modules
-
-// The API version a panel is written against. Bumped when a module's members change incompatibly;
-// panels record it so a runtime can tell "written for an older API" from "broken". Lives here
-// rather than in a runtime so every runtime reports the same number.
-export const CE_API_VERSION = '1.0';
+// MODULE_ROOT, MODULE_EXT_ROOT and CE_API_VERSION: panelApiRuntime.js.
 
 /* ------------------------------------------------------------------ module groups */
 // The reference used to be 41 modules in one flat run, 28 of them ce.components.*, with a single
@@ -7318,7 +7333,7 @@ export const COMPONENT_GROUPS = [
     modules: ['transport', 'panic', 'setlist'] },
 ];
 
-export const MODULES = [
+const CONTRACT_MODULES = [
   { id: 'ce.core', version: '1.1', requires: [], runtime: RUNTIME_ANY, global: true,
     summary: 'Read and change values, listen for events, and print to the console: the commands every script uses.' },
   // requires ce.music because sendNote/sendAftertouch accept a note NAME, and resolving it is
@@ -7431,7 +7446,7 @@ const GROUPED_MODULE_IDS = MODULE_GROUPS.flatMap((group) => (group.componentGrou
   : group.modules));
 
 {
-  const known = new Set(MODULES.map((m) => m.id));
+  const known = new Set(CONTRACT_MODULES.map((m) => m.id));
   const unfiled = [...known].filter((id) => !GROUPED_MODULE_IDS.includes(id));
   const phantom = GROUPED_MODULE_IDS.filter((id) => !known.has(id));
   const twice = GROUPED_MODULE_IDS.filter((id, i) => GROUPED_MODULE_IDS.indexOf(id) !== i);
@@ -7566,6 +7581,7 @@ const MODULE_MEMBERS = {
     envelope: 'animateEnvelope', value: 'animateValue', list: 'animateList',
     pause: 'animatePause', resume: 'animateResume', reverse: 'animateReverse',
     finish: 'animateFinish', play: 'animatePlay',
+    seek: 'animateSeek', effect: 'animateEffect', swap: 'animateSwap', pattern: 'animatePattern',
   },
   'ce.ui': {
     notify: 'uiNotify', status: 'uiStatus', dialog: 'uiDialog',
@@ -7716,406 +7732,22 @@ const MODULE_MEMBERS = {
   },
 };
 
-export const MODULE_BY_ID = Object.fromEntries(MODULES.map((m) => [m.id, m]));
+// The module registry and everything that reads it, installed extensions, gating and the scan of
+// a panel's scripts for the modules they use: panelApiRuntime.js, which a running panel imports.
 
-/** { shortName: memberId } for a module, whichever form its entry was written in. */
-export function moduleMemberMap(moduleId) {
-  const entry = MODULE_MEMBERS[moduleId] ?? {};
-  return Array.isArray(entry) ? Object.fromEntries(entry.map((id) => [id, id])) : { ...entry };
-}
+// What a module costs, and a panel's surface in total: panelModuleCost.js, re-exported above.
 
-/** The module a member belongs to, and the name it answers to inside it. */
-export const MEMBER_MODULE = (() => {
-  const out = {};
-  for (const moduleId of Object.keys(MODULE_MEMBERS)) {
-    for (const [shortName, memberId] of Object.entries(moduleMemberMap(moduleId))) {
-      out[memberId] = { module: moduleId, name: shortName };
-    }
-  }
-  return out;
-})();
-
-/** Where a member lives: "set" for ce.core (global), "ce.midi.sendCC" otherwise. */
-export function memberPath(memberId) {
-  const at = memberModule()[memberId];
-  if (!at) return memberId;
-  // A global module's members ARE globals, so their path is the bare name — unless the short name
-  // differs from the flat one, which is exactly the defensive case (ce.core.error is the readable
-  // spelling; the global is logError, because `error` would shadow Lua's builtin). There the
-  // namespaced path is the only place the short name exists, so it has to be spelled out.
-  if (moduleById(at.module)?.global) return at.name === memberId ? at.name : `${at.module}.${at.name}`;
-  return `${at.module}.${at.name}`;
-}
-
-/** Modules whose members a runtime must bind. Built-in only — this drives the parity suite, and
-    an installed extension is not something the five runtimes are held to. */
-export function modulesForRuntime(runtime) {
-  return MODULES.filter((m) => m.runtime === RUNTIME_ANY || m.runtime === runtime);
-}
-
-/** Is `id` a well-formed third-party module id? Installed modules live under ce.ext.* so that
-    provenance is visible and the first-party namespace stays ours. */
-export function isExtensionModule(id) {
-  return String(id ?? '').startsWith(`${MODULE_EXT_ROOT}.`);
-}
-
-/* ------------------------------------------------------- installed extensions (ce.ext.*) */
-// Everything above is the FIRST-PARTY contract and stays a set of constants: the parity suite
-// holds five runtimes to exactly that, and an installed module must not be able to weaken it.
-// Extensions live in a registry beside it, and the resolution helpers below read
-// `allModules()` / `memberModule()` rather than the constants directly, so an installed module
-// is a first-class module everywhere it matters without ever editing the built-in list.
-//
-// Installing is validated in extensionModules.js — the format, the collision rules, disk I/O.
-// This file only holds the registration, because the resolution helpers are here.
-
-const EXTENSIONS = new Map();   // id -> { id, version, requires, runtime, summary, members: [...] }
-
-/** Add (or replace) an installed extension. Assumes an already-validated manifest. */
-export function registerExtension(ext) {
-  if (!ext?.id) return;
-  EXTENSIONS.set(ext.id, ext);
-  invalidateModuleScan();
-}
-
-export function unregisterExtension(id) { EXTENSIONS.delete(id); invalidateModuleScan(); }
-export function registeredExtensions() { return [...EXTENSIONS.values()]; }
-export function clearExtensions() { EXTENSIONS.clear(); invalidateModuleScan(); }
-
-/** Built-in modules plus every installed extension, in that order. */
-export function allModules() {
-  return [...MODULES, ...EXTENSIONS.values()];
-}
-
-/** allModules() as a lookup. */
-export function moduleById(id) {
-  return MODULE_BY_ID[id] ?? EXTENSIONS.get(id) ?? null;
-}
-
-/** { shortName: memberId } for any module, built-in or installed. */
-export function memberMapFor(moduleId) {
-  const ext = EXTENSIONS.get(moduleId);
-  if (ext) return Object.fromEntries((ext.members ?? []).map((m) => [m.name ?? m.id, m.id]));
-  return moduleMemberMap(moduleId);
-}
-
-/** MEMBER_MODULE including installed extensions. */
-export function memberModule() {
-  const out = { ...MEMBER_MODULE };
-  for (const ext of EXTENSIONS.values()) {
-    for (const [shortName, memberId] of Object.entries(memberMapFor(ext.id))) {
-      out[memberId] = { module: ext.id, name: shortName };
-    }
-  }
-  return out;
-}
-
-/** Every member descriptor an extension contributes, shaped like a built-in one. */
-export function extensionMembers() {
-  const out = [];
-  for (const ext of EXTENSIONS.values()) {
-    for (const m of ext.members ?? []) {
-      out.push({ ...m, kind: 'command', runtime: ext.runtime ?? RUNTIME_ANY, extension: ext.id });
-    }
-  }
-  return out;
-}
-
-/* --------------------------------------------------------------- module opt-in (slice 3) */
-// A panel declares the modules it uses. Everything not declared is gated: the member is still
-// bound, but as a stub that names the module and says how to turn it on. Gating by REMOVAL was
-// the obvious alternative and is the wrong one — `attempt to call a nil value` is precisely the
-// class of unexplained failure the previous two rounds were spent deleting.
-//
-// Absent declaration means AUTO, not "none": every panel written before this existed keeps
-// working, and a beginner never has to know the concept. Narrowing is opt-in on top.
-
-export const MODULE_CORE = 'ce.core';        // never gated — the verbs used on every line
-export const MODULE_MODE_AUTO = 'auto';      // derive the set from what the scripts actually touch
-
-/** ce.core plus anything that is not addressable through the namespace, so gating can't strand it. */
-const ALWAYS_ENABLED = [MODULE_CORE];
-
-/**
- * Close a declared list over `requires` and pin the always-on modules.
- * Returns { enabled, added, unknown } — `added` is what `requires` pulled in (so the UI can say
- * why a module the user did not tick is on), `unknown` is ids we have never heard of, reported
- * rather than dropped: silently ignoring one is how a typo becomes a mystery.
- */
-export function resolveModules(declared) {
-  const known = allModules();
-  const byId = new Map(known.map((m) => [m.id, m]));
-  const enabled = new Set(ALWAYS_ENABLED);
-  const added = new Set();
-  const unknown = [];
-  const missing = [];
-  const queue = [];
-
-  const classify = (id, into) => {
-    if (byId.has(id)) { queue.push(id); return; }
-    // An unresolved ce.ext.* id is MISSING, not unknown: the panel names a real third-party
-    // module that this install does not have. That is a different problem with a different fix
-    // (install it) and a different message, so it gets its own bucket rather than being lumped
-    // in with a typo.
-    (isExtensionModule(id) ? missing : unknown).push(id);
-    if (into) into.push(id);
-  };
-
-  for (const raw of Array.isArray(declared) ? declared : []) {
-    const id = String(raw ?? '').trim();
-    if (id) classify(id);
-  }
-
-  while (queue.length) {
-    const id = queue.shift();
-    if (enabled.has(id)) continue;
-    enabled.add(id);
-    for (const need of byId.get(id)?.requires ?? []) {
-      if (enabled.has(need)) continue;
-      if (byId.has(need)) { added.add(need); queue.push(need); }
-      else if (isExtensionModule(need)) { if (!missing.includes(need)) missing.push(need); }
-      else if (!unknown.includes(need)) unknown.push(need);
-    }
-  }
-
-  // Keep manifest order rather than insertion order, so two panels with the same set produce the
-  // same list and a diff of the panel document stays readable.
-  return {
-    enabled: known.map((m) => m.id).filter((id) => enabled.has(id)),
-    added: [...added].filter((id) => !ALWAYS_ENABLED.includes(id)),
-    unknown,
-    missing,
-  };
-}
-
-// What a reference to a member looks like in the languages a panel can be written in. Both
-// spellings count: the flat alias (`sendCC(`) and the namespaced path (`ce.midi.sendCC`).
-// Value members have no call parens, so they are matched as bare words.
-function memberReferenceRe(memberId, shortName, isModuleName = false) {
-  const flat = escapeForRe(memberId);
-  const short = escapeForRe(shortName);
-  // A member whose short name is also a module's (ce.format.time beside ce.time) would otherwise be
-  // found in every script that reaches for that module, so `ce.time` itself does not count for it.
-  const before = isModuleName ? '(?<!\\bce\\s*)' : '';
-  return new RegExp(`\\b${flat}\\b|${before}\\.\\s*${short}\\b`);
-}
-
-function escapeForRe(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// Building each handler's API asks which modules ALL panel scripts use. A panel
-// with hundreds of handlers used to rescan every source and rebuild every regex
-// hundreds of times on preview entry. Sources and the module registry are the
-// complete inputs; visual edits and MIDI values cannot change this result.
-let moduleScanMatchers = null;
-const sourceModuleCache = new Map();
-const MODULE_SCAN_CACHE_LIMIT = 512;
-const MODULE_SCAN_CACHE_CHARS = 2_000_000;
-let sourceModuleCacheChars = 0;
-
-function invalidateModuleScan() {
-  moduleScanMatchers = null;
-  sourceModuleCache.clear();
-  sourceModuleCacheChars = 0;
-}
-
-function scanMatchers() {
-  if (moduleScanMatchers) return moduleScanMatchers;
-  const known = allModules();
-  const members = Object.entries(memberModule())
-    .filter(([, at]) => !moduleById(at.module)?.global)
-    .map(([id, at]) => ({
-      module: at.module,
-      re: memberReferenceRe(id, at.name, known.some((m) => m.id === `ce.${at.name}`)),
-    }));
-  const paths = known.filter((module) => !module.global)
-    .map((module) => ({ module: module.id, re: new RegExp(`\\b${escapeForRe(module.id)}\\b`) }));
-  return moduleScanMatchers = { known, members, paths };
-}
-
-/**
- * Which modules a piece of script source actually reaches for. A scan, not a parse — same
- * standing caveat as scriptValidate.js: it can over-report from a comment or a string, and
- * over-reporting is the safe direction here (a module gets enabled that did not need to be).
- */
-export function modulesUsedBy(source) {
-  const src = typeof source === 'string' ? source : '';
-  if (!src) return [];
-  const cached = sourceModuleCache.get(src);
-  if (cached) return [...cached];
-  const { known, members, paths } = scanMatchers();
-  const hit = new Set();
-  for (const { module, re } of members) {
-    if (!hit.has(module) && re.test(src)) hit.add(module);
-  }
-  // A script may also address a module wholesale — `local midi = ce.midi`, `ce.has("ce.time")`.
-  for (const { module, re } of paths) {
-    if (!hit.has(module) && re.test(src)) hit.add(module);
-  }
-  const result = known.map((m) => m.id).filter((id) => hit.has(id));
-  if (src.length <= MODULE_SCAN_CACHE_CHARS) {
-    while (sourceModuleCache.size >= MODULE_SCAN_CACHE_LIMIT
-      || sourceModuleCacheChars + src.length > MODULE_SCAN_CACHE_CHARS) {
-      const oldest = sourceModuleCache.keys().next().value;
-      sourceModuleCacheChars -= oldest.length;
-      sourceModuleCache.delete(oldest);
-    }
-    sourceModuleCache.set(src, result);
-    sourceModuleCacheChars += src.length;
-  }
-  return [...result];
-}
-
-/** The scripts a panel ships, flattened — panel-level plus per-control, a container's children
- *  included (controlsInTree). Sources only. */
-function panelScriptSources(panel) {
-  const out = [];
-  for (const s of panel?.scripts ?? []) if (typeof s?.source === 'string') out.push(s.source);
-  for (const control of controlsInTree(panel?.controls)) {
-    for (const s of control?._children?.Scripts?.scripts ?? []) {
-      if (typeof s?.source === 'string') out.push(s.source);
-    }
-  }
-  return out;
-}
-
-/**
- * What this panel's scripting surface resolves to.
- *
- *   scripting.modules absent, or "auto"  -> derived from the sources (the default)
- *   scripting.modules: [...]             -> exactly that, closed over `requires`
- *
- * `mode` is reported back so the Export tab can say which of the two it is showing.
- */
-export function panelModules(panel) {
-  const declared = panel?.scripting?.modules;
-  const isExplicit = Array.isArray(declared);
-  const source = isExplicit
-    ? declared
-    : [...new Set(panelScriptSources(panel).flatMap((src) => modulesUsedBy(src)))];
-  return { mode: isExplicit ? 'manual' : MODULE_MODE_AUTO, declared: [...source], ...resolveModules(source) };
-}
-
-// The notice a gated member reports instead of acting. Kept as a TEMPLATE because the C++ preludes
-// need the same sentence and cannot import this file — gen-script-modules.mjs copies the template
-// into each one, so all five runtimes explain a gated call in exactly the same words.
-export const MODULE_GATE_MESSAGE =
-  '{member}() needs the {module} module, which this panel has not enabled. '
-  + 'Add "{module}" to the panel\'s Scripting Modules (Export tab) — or clear the list to let it '
-  + 'follow the scripts automatically.';
-
-/** The notice a gated member reports instead of acting. Names the module, and what to do. */
-export function moduleGateMessage(memberId, moduleId = memberModule()[memberId]?.module ?? '?') {
-  return MODULE_GATE_MESSAGE.split('{member}').join(memberId).split('{module}').join(moduleId);
-}
-
-/* -------------------------------------------------------------------- what a module costs */
-// MODULE_COST is MEASURED from the preludes by tools/scripts/gen-script-modules.mjs, not asserted
-// here — design doc §3. A cost key is a module id, the shared bucket "-", or a GROUP: the five
-// component families share one indivisible stub block in the C++ preludes, so `ce.components`
-// is billed once rather than split five ways.
-
-/** What one installed extension's prelude weighs, summed over the languages it ships. */
-export function extensionCost(ext, languages = MODULE_COST_LANGUAGES) {
-  const prelude = ext?.prelude ?? {};
-  let bytes = 0;
-  for (const language of languages) {
-    const src = prelude[language] ?? (language === 'webview' ? prelude.javascript : null);
-    if (typeof src === 'string') bytes += src.length;
-  }
-  return bytes;
-}
-
-/** The cost key a module is billed under — itself, or the group that owns its bytes. */
-export function costKeyFor(moduleId) {
-  return costKeysFor(moduleId)[0] ?? null;
-}
-
-/**
- * EVERY cost key a module is charged against: its own, plus each ancestor group that carries
- * shared bytes.
- *
- * Before phase 7 a module had exactly one key, because the five component families shared one
- * indivisible stub block and were billed as the `ce.components` group. Generating the stub lists
- * split those bytes per family — so each family now has its own key AND still leans on a shared
- * `ce.components` region (the generic verb machinery every family goes through). Billing only the
- * most specific key would silently drop that region from every panel's total.
- *
- * A group is charged ONCE however many of its modules are enabled — that is what makes it a group.
- */
-export function costKeysFor(moduleId) {
-  const keys = [];
-  if (MODULE_COST[moduleId]) keys.push(moduleId);
-  // An extension carries its own prelude, so it is billed under its own id rather than looked up
-  // in the generated table — which only knows about modules compiled into the app.
-  else if (moduleById(moduleId) && isExtensionModule(moduleId)) return [moduleId];
-  const parts = String(moduleId ?? '').split('.');
-  for (let i = parts.length - 1; i >= 2; i--) {
-    const group = parts.slice(0, i).join('.');
-    if (MODULE_COST[group]) keys.push(group);
-  }
-  return keys;
-}
-
-/**
- * What this panel's scripting surface weighs, per module and in total.
- *
- * These are SOURCE bytes across the runtimes that carry a prelude, not a binary delta: Lua and
- * JavaScript are compiled into the player whether a panel uses them or not. The number is honest
- * about what the surface costs and is the figure the Export tab shows — beside the Python runtime,
- * which is the one that moves megabytes.
- */
-export function panelModuleCost(panel, languages = MODULE_COST_LANGUAGES) {
-  const { enabled } = panelModules(panel);
-  const sum = (key) => languages.reduce((n, l) => n + (MODULE_COST[key]?.[l] ?? 0), 0);
-
-  const billed = new Map();          // cost key -> the modules charged to it
-  for (const id of enabled) {
-    for (const key of costKeysFor(id)) {
-      if (!billed.has(key)) billed.set(key, []);
-      billed.get(key).push(id);
-    }
-  }
-
-  const bytesFor = (key) => (isExtensionModule(key)
-    ? extensionCost(moduleById(key), languages)
-    : sum(key));
-
-  const modules = [...billed.entries()]
-    .map(([key, ids]) => ({ key, ids, bytes: bytesFor(key), extension: isExtensionModule(key) }))
-    .sort((a, b) => b.bytes - a.bytes);
-
-  return {
-    languages: [...languages],
-    modules,
-    total: modules.reduce((n, m) => n + m.bytes, 0),
-    shared: sum(COST_SHARED_KEY),
-    // What declaring fewer modules would save: everything not enabled, billed the same way.
-    unused: allModules()
-      .map((m) => m.id)
-      .filter((id) => !enabled.includes(id))
-      .reduce((keys, id) => {
-        for (const k of costKeysFor(id)) if (!billed.has(k)) keys.add(k);
-        return keys;
-      }, new Set()),
-  };
-}
-
-/** The shared baseline every panel pays: host bindings, the event registry, the namespace block. */
-export const COST_SHARED_KEY = '-';
-
-/* ----------------------------------------------------------- derived indexes */
-// Convenience lookups for the picker, validation, and docs.
-
-export const ALL_MEMBERS = [
+/* ----------------------------------------------------------- the contract, member by member */
+// Every member as written above, its kind stamped on. scripts/generate-panel-api-index.mjs writes
+// the runtime's index from this (and from CONTRACT_MODULES and CONTRACT_EVENTS), with the words
+// taken out; ALL_MEMBERS and MEMBER_BY_ID are the runtime's, re-exported above, with the words put
+// back at the end of this file.
+const CONTRACT_MEMBERS = [
   ...LIFECYCLE_HOOKS.map((m) => ({ ...m, kind: 'lifecycle' })),
   ...COMMANDS.map((m) => ({ ...m, kind: 'command' })),
   ...PANEL_COMMANDS.map((m) => ({ ...m, kind: 'command' })),
   ...HELPERS.map((m) => ({ ...m, kind: 'helper' })),
 ];
-
-export const MEMBER_BY_ID = Object.fromEntries(ALL_MEMBERS.map((m) => [m.id, m]));
 
 /* ------------------------------------------------------------ a parameter's type, in words
  * The reference, the hover card and the Values tab show each parameter's type and whether it is
@@ -8151,166 +7783,13 @@ export function paramTypeLine(param, member = null) {
   return type ? `${type}, ${need}` : need;
 }
 
-/* ------------------------------------------------------------ option keys a call does not take
- * An options table is the one argument where a mistake cannot show: `{ easing = "outBack" }` on
- * ce.anim.to moved in a straight line, and the call succeeded. So a key a member's options do not
- * list REFUSES the call, in every runtime that implements the member: the WebView runtime checks
- * each call against what is listed here (panelRuntime.js, applyOptionChecks), and
- * tools/scripts/gen-script-modules.mjs writes the same lists, and the same check, into each C++
- * engine's prelude. A panel cannot then work in the exported plug-in and refuse in the editor, or
- * the other way round.
- *
- * What is not a mistake, and is not checked: a key that is a number (a Lua list arrives as a table of
- * numbered keys, and a list is not an options table); anything inside an option's value, unless
- * the option lists fields of its own (a NRPN's msb and lsb); a section name where `<section>` is
- * listed; and every key of a member whose options list no fields, since nothing says what such a
- * member does not take. */
+// The option keys a call does not take, and what a refused call answers: panelApiRuntime.js, where
+// the WebView runtime reads them (optionChecks, refusalOf, unknownOptionsMessage).
 
-/** Members that check their own option keys: ce.text.style and ce.image.set (whose keys image.set
- *  reads in any case), which refuse the whole call for an unknown one in the common words
- *  (panelRuntime's refusedForUnknownOptions), ce.panel.find for its filters, and the storage calls,
- *  where a misspelled `scope` key would share a private setting. ce.panel.define checks its spec,
- *  whose keys depend on the section it defines in, in the common words with the call before them
- *  (panelRuntime's DEFINE_SPECS); its spec lists no fields, so the common check would pass it by in
- *  any case. The common check leaves them to it rather than saying it twice. */
-export const MEMBERS_CHECKING_OWN_OPTIONS = new Set([
-  'textStyle', 'imageSet', 'panelFind', 'panelDefine',
-  'saveSetting', 'loadSetting', 'listSettings', 'forgetSetting', 'allSettings', 'clearSettings',
-  'storageInfo',
-]);
+// Where a member runs, the handler names a runtime probes for, and the rest of what a runtime asks
+// of a member: panelApiRuntime.js.
 
-/** What a refused call answers. A call refused before it does anything, as an unknown option key
- *  refuses it, answers what the member answers when it refuses anything else:
- *    'nothing'     nil, undefined or None, as most members do;
- *    'false'       a member that answers whether it did what was asked;
- *    'zero'        a count of what it changed, as ce.panel's arranging verbs answer;
- *    'empty list'  a member that answers a list, so a loop over the answer still runs;
- *    'result'      a result table, { ok = false, error = <what the console says> }, recallPreset's;
- *    'unanswered'  false, with the callback already called with nothing, which is what false
- *                  always means from ce.ui.dialog, prompt and choose.
- *  A member names its own with `refusal`; without one, a signature that ends `-> boolean` answers
- *  'false', one that ends `-> list` 'empty list', and anything else 'nothing'. */
-export const REFUSAL_ANSWERS = ['nothing', 'false', 'zero', 'empty list', 'result', 'unanswered'];
-
-export function refusalOf(member) {
-  if (member?.refusal) return member.refusal;
-  const returns = /->\s*(\w+)\s*$/.exec(String(member?.signature ?? ''))?.[1];
-  if (returns === 'boolean') return 'false';
-  if (returns === 'list') return 'empty list';
-  return 'nothing';
-}
-
-/** A field list as the check reads it: the names in the contract's order (which is the order a
- *  refusal lists them in), the fields of any option that lists its own, and whether a section name
- *  is an option too. */
-function optionShape(fields) {
-  const names = [];
-  const nested = {};
-  let sections = false;
-  for (const field of fields) {
-    if (field.name === '<section>') { sections = true; continue; }
-    names.push(field.name);
-    if (Array.isArray(field.fields) && field.fields.length) nested[field.name] = optionShape(field.fields);
-  }
-  return { names, nested, sections };
-}
-
-/** Every member whose calls have their option keys checked, with what is checked:
- *  [{ id, path, refusal, params: [{ index, name, shape }] }], one entry per member whose options
- *  list fields, except the members that check their own. Built-in members only. */
-export function optionChecks() {
-  const out = [];
-  for (const member of ALL_MEMBERS) {
-    if (member.kind === 'lifecycle' || MEMBERS_CHECKING_OWN_OPTIONS.has(member.id)) continue;
-    const params = [];
-    (member.params ?? []).forEach((param, index) => {
-      if (Array.isArray(param.fields) && param.fields.length) {
-        params.push({ index, name: param.name, shape: optionShape(param.fields) });
-      }
-    });
-    if (params.length) out.push({ id: member.id, path: memberPath(member.id), refusal: refusalOf(member), params });
-  }
-  return out;
-}
-
-/** "a", "a and b", "a, b and c": several things named in one sentence. */
-export const andList = (items) => (items.length < 2 ? items.join('')
-  : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
-
-/** `ce.anim.to: "easing" is not one of its options, so nothing was done. Its options are: …`, in
- *  the words the storage calls, the first to refuse an unknown key, already used in every runtime.
- *  `keys` are the unknown keys of one group (sorted), `parent` the option they sit in ('' for the
- *  call's own), and `shape` what optionChecks gives for it. The WebView runtime refuses a call in
- *  these words (panelRuntime.js, applyOptionChecks), and the script editor's Values sidebar shows
- *  them on the key's row. */
-export function unknownOptionsMessage(path, { parent, keys, shape }) {
-  const quoted = keys.map((key) => `"${parent ? `${parent}.` : ''}${key}"`);
-  const what = keys.length === 1
-    ? `${quoted[0]} is not one of its options, so nothing was done.`
-    : `${andList(quoted)} are not among its options, so nothing was done.`;
-  const names = shape.sections
-    ? [...shape.names, 'and the name of any section, such as Behavior']
-    : shape.names;
-  const listed = names.length === 1
-    ? `${parent ? `The only option of ${parent}` : 'Its only option'} is ${names[0]}.`
-    : `${parent ? `The options of ${parent}` : 'Its options'} are: ${names.join(', ')}.`;
-  return `${path}: ${what} ${listed}`;
-}
-
-/** Where a member runs — 'any' unless it explicitly declares otherwise. */
-export function memberRuntime(member) {
-  return member?.runtime ?? RUNTIME_ANY;
-}
-
-/** Members a given runtime must implement. 'webview' gets everything; a C++ engine gets the
-    'any' members as working calls (the 'webview' ones it stubs — see WEBVIEW_ONLY_MEMBERS). */
-export function membersForRuntime(runtime) {
-  return runtime === RUNTIME_WEBVIEW
-    ? ALL_MEMBERS.filter((m) => m.kind !== 'lifecycle')
-    : ALL_MEMBERS.filter((m) => m.kind !== 'lifecycle' && memberRuntime(m) === RUNTIME_ANY);
-}
-
-/** Does this member need the device host to produce an answer? Cross-runtime either way — the
-    runtimes all bind it — but in a plain browser tab it must report, not return a quiet nothing. */
-export function requiresDeviceHost(member) {
-  return member?.requiresDeviceHost === true;
-}
-
-/** Handler names an event source in `runtime` is expected to raise. Lifecycle hooks marked
-    RUNTIME_PLAYER (onDaw*) are excluded from the WebView's list: the editor has no DAW. */
-export function handlerNamesForRuntime(runtime) {
-  const reaches = (x) => memberRuntime(x) === RUNTIME_ANY || memberRuntime(x) === runtime;
-  const hooks = LIFECYCLE_HOOKS.filter(reaches).map((h) => h.id);
-  // Events are filtered the same way now that some of them have a runtime. The component events
-  // are raised by the preview surface, and the exported player has no component engine at all — so
-  // probing a player script for onStep would be probing for a handler nothing there can ever call.
-  return [...hooks, ...ALL_EVENTS.filter(reaches).map((e) => e.fn)];
-}
-
-/** The names the C++ engines define as "needs the panel window" stubs.
- *
- *  COMMANDS only. A lifecycle hook is a function the script DEFINES, not a global the engine
- *  binds, so stubbing one would define a handler that shadows the user's — and `onPanelBuild` is
- *  already kept out of the player's probe list by handlerNamesForRuntime, which is the right
- *  mechanism for a hook. (This only surfaced with onPanelBuild: the other runtime-limited hooks
- *  are player-only, which never reached this path.) */
-export const WEBVIEW_ONLY_MEMBERS = ALL_MEMBERS
-  .filter((m) => m.kind !== 'lifecycle' && memberRuntime(m) === RUNTIME_WEBVIEW)
-  .map((m) => m.id);
-
-/** Is this member a VALUE rather than a callable? `state` is a table you read and write, not a
-    function you call, and the signature already says so — it carries no parentheses. Tests and the
-    picker both need to tell the two apart. */
-export function isValueMember(member) {
-  return typeof member?.signature === 'string' && !member.signature.includes('(');
-}
-
-/** Every name a member answers to — its id plus any back-compat aliases. */
-export function memberNames(member) {
-  return [member.id, ...(member.aliases ?? [])];
-}
-
-export const ALL_EVENTS = [
+const CONTRACT_EVENTS = [
   ...CONTROL_EVENTS.map((e) => ({ ...e, group: 'control' })),
   ...PANEL_EVENTS.map((e) => ({ ...e, group: 'panel' })),
   ...TIME_EVENTS.map((e) => ({ ...e, group: 'time' })),
@@ -8318,15 +7797,35 @@ export const ALL_EVENTS = [
   ...COMPONENT_EVENTS.map((e) => ({ ...e, group: 'component' })),
 ];
 
-export const EVENT_BY_ID = Object.fromEntries(ALL_EVENTS.map((e) => [e.id, e]));
+/* ------------------------------------------------- the words, back on the runtime's entries */
+// A running panel reads the contract from panelApiIndex.generated.js, through panelApiRuntime.js:
+// these same entries with their words taken out, so that the exported player and the instrument
+// host, which import the runtime and never this file, do not carry the reference's text. The editor
+// shows it. So here, once, each entry's words go back onto the runtime's own object, and everything
+// that imports this file sees one set of entries with all of it on them, while the runtime's
+// lookups, caches and installed extensions stay the ones it built. Nothing is taken away from an
+// entry: if the index is stale, an entry it lacks stays out of the runtime's tables, and
+// test/panelApiIndex.test.js says so.
 
-/** Every function name a script may define and have called: the lifecycle hooks plus the
-    handler name of every event. Runtimes collect handlers by probing for these, so a name
-    missing here can never fire — drive the probe list from this, never from a local copy. */
-export const ALL_HANDLER_NAMES = [
-  ...LIFECYCLE_HOOKS.map((h) => h.id),
-  ...ALL_EVENTS.map((e) => e.fn),
-];
+/** The contract as written: what scripts/generate-panel-api-index.mjs writes the index from. */
+export const API_CONTRACT = {
+  modules: CONTRACT_MODULES,
+  moduleMembers: MODULE_MEMBERS,
+  members: CONTRACT_MEMBERS,
+  events: CONTRACT_EVENTS,
+  valueAccessorIds: CONTRACT_ACCESSOR_IDS,
+};
+
+function putWordsBack(entries, written) {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  for (const entry of written) {
+    const into = byId.get(entry.id);
+    if (into) Object.assign(into, entry);
+  }
+}
+putWordsBack(MODULES, CONTRACT_MODULES);
+putWordsBack(ALL_MEMBERS, CONTRACT_MEMBERS);
+putWordsBack(ALL_EVENTS, CONTRACT_EVENTS);
 
 // `category` on a member is now a descriptive tag only. It used to be the picker's grouping
 // (membersByCategory), which is exactly the grouping design doc §1 says does not scale: 47 panel

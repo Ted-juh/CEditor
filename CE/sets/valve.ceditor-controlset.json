@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "42b7130a",
+  "fingerprint": "325904ae",
   "set": {
     "id": "valve",
     "name": "Valve",
@@ -71,6 +71,7 @@
       "display.screen": "FF120B06",
       "display.backlight": "FF2E2824",
       "panel.surface": "FF6B4A2E",
+      "control.readout": "{control.cap}",
       "section.surface": "FF533A24"
     },
     "lamp": {
@@ -1103,6 +1104,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1132,6 +1134,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1202,6 +1205,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

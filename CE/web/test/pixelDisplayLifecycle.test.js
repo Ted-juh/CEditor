@@ -42,7 +42,10 @@ test('drag and resize listeners share blur, destroy, and SSR-safe cleanup paths'
 });
 
 test('discrete display changes do not redraw the dot canvas at refresh rate', () => {
-  assert.match(source, /let continuousMotion = \$derived\(animActive \|\| widgetMotion\)/);
+  // Elements arriving as a page shows (the Pixel Display's Arrive and Cascade) are motion too, for as
+  // long as they arrive and no longer: `arriving` is set for the arrival and cleared by a timer.
+  assert.match(source, /let continuousMotion = \$derived\(animActive \|\| widgetMotion \|\| arriving\)/);
+  assert.match(source, /arrivalTimer = setTimeout\(\(\) => \{ arriving = false; \}/);
   assert.match(source, /const runDiscrete = clockActive \|\| \(!reduced && discreteMotion\)/);
   assert.match(source, /const timer = setInterval\(\(\) => \{ if \(hostShown\) frameTime = Date\.now\(\) - origin; \}, 100\)/);
   assert.match(source, /return \(\) => clearInterval\(timer\)/);
@@ -50,7 +53,8 @@ test('discrete display changes do not redraw the dot canvas at refresh rate', ()
 
 test('blink-off keeps animation caches and continuous widget motion alive', () => {
   const animBlock = source.slice(source.indexOf('let animElements'), source.indexOf('// Layout transition'));
-  assert.match(animBlock, /visibleNow: el\?\.blink !== true \|\| blinkPhase/);
+  // Its own blink or the display's Blink (every element), and an element not yet arrived: hidden, kept.
+  assert.match(animBlock, /visibleNow: \(!blinks\(el\) \|\| blinkPhase\) && !come\?\.hidden/);
   assert.doesNotMatch(animBlock, /blink.*continue/);
 
   const motionBlock = source.slice(source.indexOf('let widgetMotion'), source.indexOf('let editActive'));

@@ -1,0 +1,454 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "ff9cfa4f-c0b5-4e1a-9f3d-ff9cfa4fff9c",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Orbit Output",
+  "scriptId": "component_orbit-output",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF121416",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Meters.rate",
+      "label": "Meters Rate",
+      "controlName": "Meters",
+      "path": "Meters.rate",
+      "min": 0.01,
+      "max": 8,
+      "defaultValue": 0.3,
+      "unit": "Hz",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Orbit",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "PeakSpark.rate",
+      "label": "PeakSpark Rate",
+      "controlName": "PeakSpark",
+      "path": "PeakSpark.rate",
+      "min": 0.01,
+      "max": 8,
+      "defaultValue": 0.3,
+      "unit": "Hz",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Orbit",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Shadow.rate",
+      "label": "Shadow Rate",
+      "controlName": "Shadow",
+      "path": "Shadow.rate",
+      "min": 0.01,
+      "max": 8,
+      "defaultValue": 0.3,
+      "unit": "Hz",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Orbit",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Scope.rate",
+      "label": "Scope Rate",
+      "controlName": "Scope",
+      "path": "Scope.rate",
+      "min": 0.01,
+      "max": 8,
+      "defaultValue": 0.3,
+      "unit": "Hz",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Orbit",
+      "field": "rate",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "dual-scale"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1758477775000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Orbit · Output","_children":{"Fill":{"colour":"FFEDEDE8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1758477775001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"what each satellite sends, and where it comes from. Each runs its clock in Preview.","_children":{"Fill":{"colour":"FFA2A7AD"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Meters","id":"ctrl_1758477775002","description":"Meters: a meter for each satellite: what it sends.","controlType":"Orbit"},
+        "Transform": {"x":43,"y":112,"width":236,"height":150},
+        "Orbit": {"rate":0.3,"meters":true},
+        "Animations": {"presetSettings":{"ce:orbit:meters":{"revision":1,"fields":{"Orbit.meters":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MetersCaption","id":"ctrl_1758477775003","controlType":"Label"},
+        "Transform": {"x":40,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Meters","_children":{"Fill":{"colour":"FFEDEDE8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MetersHow","id":"ctrl_1758477775004","controlType":"Label"},
+        "Transform": {"x":40,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FFFFC857"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MetersWhat","id":"ctrl_1758477775005","controlType":"Label"},
+        "Transform": {"x":42,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a meter for each satellite: what it sends","_children":{"Fill":{"colour":"FFA2A7AD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PeakSpark","id":"ctrl_1758477775006","description":"Peak spark: a spark at the top of each satellite's swing.","controlType":"Orbit"},
+        "Transform": {"x":305,"y":112,"width":236,"height":150},
+        "Orbit": {"rate":0.3,"peakSpark":true},
+        "Animations": {"presetSettings":{"ce:orbit:peak-spark":{"revision":1,"fields":{"Orbit.peakSpark":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PeakSparkCaption","id":"ctrl_1758477775007","controlType":"Label"},
+        "Transform": {"x":302,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Peak spark","_children":{"Fill":{"colour":"FFEDEDE8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PeakSparkHow","id":"ctrl_1758477775008","controlType":"Label"},
+        "Transform": {"x":302,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AT A PEAK","_children":{"Fill":{"colour":"FFFFC857"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PeakSparkWhat","id":"ctrl_1758477775009","controlType":"Label"},
+        "Transform": {"x":304,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a spark at the top of each satellite's swing","_children":{"Fill":{"colour":"FFA2A7AD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Shadow","id":"ctrl_1758477775010","description":"Shadow: each satellite's shadow on the axis it is read on.","controlType":"Orbit"},
+        "Transform": {"x":567,"y":112,"width":236,"height":150},
+        "Orbit": {"rate":0.3,"shadow":true},
+        "Animations": {"presetSettings":{"ce:orbit:shadow":{"revision":1,"fields":{"Orbit.shadow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ShadowCaption","id":"ctrl_1758477775011","controlType":"Label"},
+        "Transform": {"x":564,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Shadow","_children":{"Fill":{"colour":"FFEDEDE8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ShadowHow","id":"ctrl_1758477775012","controlType":"Label"},
+        "Transform": {"x":564,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FFFFC857"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ShadowWhat","id":"ctrl_1758477775013","controlType":"Label"},
+        "Transform": {"x":566,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each satellite's shadow on the axis it is read on","_children":{"Fill":{"colour":"FFA2A7AD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Scope","id":"ctrl_1758477775014","description":"Scope: each output traced over the last while.","controlType":"Orbit"},
+        "Transform": {"x":829,"y":112,"width":236,"height":150},
+        "Orbit": {"rate":0.3,"scope":true},
+        "Animations": {"presetSettings":{"ce:orbit:scope":{"revision":1,"fields":{"Orbit.scope":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScopeCaption","id":"ctrl_1758477775015","controlType":"Label"},
+        "Transform": {"x":826,"y":274,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scope","_children":{"Fill":{"colour":"FFEDEDE8"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScopeHow","id":"ctrl_1758477775016","controlType":"Label"},
+        "Transform": {"x":826,"y":296,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT TURNS","_children":{"Fill":{"colour":"FFFFC857"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScopeWhat","id":"ctrl_1758477775017","controlType":"Label"},
+        "Transform": {"x":828,"y":314,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each output traced over the last while","_children":{"Fill":{"colour":"FFA2A7AD"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:meters",
+      "name": "Meters",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.meters": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:peak-spark",
+      "name": "Peak spark",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "at a peak"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.peakSpark": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:shadow",
+      "name": "Shadow",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.shadow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:orbit:scope",
+      "name": "Scope",
+      "category": "Orbit",
+      "tags": [
+        "Output",
+        "as it turns"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Orbit.scope": true
+      }
+    }
+  ]
+}

@@ -50,7 +50,7 @@ export const COMPONENT_NOTES = {
   MenuBar: 'A bar of titles such as File, Edit and Help, each dropping a menu of rows you write.',
   'MomentaryButton:menuButton': 'A button that drops a menu of rows you write: see A menu on a control.',
   ToggleButton: 'A button that switches on with one click and off with the next.',
-  RadioButtonGroup: 'A row of buttons of which exactly one is on — for choosing one setting out of a few.',
+  RadioButtonGroup: 'A few settings side by side, one of them chosen (or several, if you allow it): a strip, a row of keys, rings, lamps or tabs.',
   CyclicButton: 'A single button that steps through a list of settings each time it is clicked.',
   Combobox: 'A drop-down list for choosing one setting out of many.',
   Listbox: 'A list that shows several settings at once, one of which is chosen.',

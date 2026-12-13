@@ -23,6 +23,12 @@
  *     elsewhere in the page;
  *   - live state that is not in the markup: a canvas's pixels, a field's value.
  *
+ * And what the screen draws from a cache is drawn from scratch: an element with `data-picture-style`
+ * (a panel finish drawn once into a bitmap, PanelSolidLayer.svelte; a background lit by light maps,
+ * EffectSurfaceActive.svelte) is copied with that style, and one with `data-picture-skip` (those
+ * maps) is left out, so the picture renders the filter at its own scale rather than enlarging the
+ * screen's bitmaps.
+ *
  * Only as a `data:` URL: Chromium marks a canvas that drew an SVG with a foreignObject from a `blob:`
  * URL as tainted, and a tainted canvas cannot be read back (measured in Chromium; it is the case
  * the browser check `pictureExport` runs).
@@ -199,6 +205,9 @@ function copyTree(live, skip, pairs, report, adjust = null) {
   if (live.nodeType === 3) return document.createTextNode(live.nodeValue ?? '');
   if (live.nodeType !== 1) return null;
   if (skip?.(live)) return null;
+  // Drawn only for the screen (a material's light maps, EffectSurfaceActive.svelte): the element
+  // that holds it says, in data-picture-style, how the picture draws it from scratch.
+  if (live.hasAttribute?.('data-picture-skip')) return null;
   const tag = live.localName;
   if (tag === 'script' || tag === 'iframe' || tag === 'noscript' || tag === 'template') return null;
   if (tag === 'canvas') {
@@ -207,6 +216,13 @@ function copyTree(live, skip, pairs, report, adjust = null) {
     return img;
   }
   const copy = live.cloneNode(false);
+  // An element drawn on screen from a bitmap made for the screen (PanelSolidLayer's finish) says
+  // how it is drawn from scratch, and a picture, at its own scale, draws it that way.
+  const pictureStyle = live.getAttribute?.('data-picture-style');
+  if (pictureStyle != null) {
+    copy.setAttribute('style', pictureStyle);
+    copy.removeAttribute('data-picture-style');
+  }
   if (tag === 'input' || tag === 'textarea' || tag === 'select') copyFormState(live, copy);
   adjust?.(copy, live);
   pairs.push([live, copy]);

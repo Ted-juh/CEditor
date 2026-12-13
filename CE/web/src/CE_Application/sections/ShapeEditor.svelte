@@ -13,6 +13,9 @@
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import Pentagon from 'lucide-svelte/icons/pentagon';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { SHAPE_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -77,5 +80,10 @@
         { key: 'strokeColour', label: 'Stroke', value: sh.strokeColour ?? 'FF3A3A44', target: { type: 'control', controlId: core?.id, path: 'Shape.strokeColour' } },
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only (utils/shapeMotion.js). A Shape sends nothing. -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={SHAPE_MOTION_FIELDS} values={sh} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 {/if}

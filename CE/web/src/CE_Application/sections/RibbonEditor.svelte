@@ -3,11 +3,12 @@
   import PropertyCell from '../properties/PropertyCell.svelte';
   import PropertySection from '../properties/PropertySection.svelte';
   import FieldList from '../properties/FieldList.svelte';
-  import { RIBBON_DISPLAY_FIELDS, RIBBON_FIELDS, RIBBON_RETURN_FIELDS } from '../models/inspectorFieldSets.js';
+  import { RIBBON_DISPLAY_FIELDS, RIBBON_FIELDS, RIBBON_MOTION_FIELDS, RIBBON_RETURN_FIELDS } from '../models/inspectorFieldSets.js';
   import SwatchCluster from '../properties/SwatchCluster.svelte';
   import Ribbon from 'lucide-svelte/icons/ribbon';
   import IterationCcw from 'lucide-svelte/icons/iteration-ccw';
   import Monitor from 'lucide-svelte/icons/monitor';
+  import Activity from 'lucide-svelte/icons/activity';
 
   let { control = null } = $props();
 
@@ -67,6 +68,11 @@
         { key: 'wheelColour', label: 'Wheel', value: r.wheelColour, target: { type: 'control', controlId: core?.id, path: 'Ribbon.wheelColour' } },
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/wheelMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={RIBBON_MOTION_FIELDS} values={r} {set} />
   </PropertySection>
 {/if}
 

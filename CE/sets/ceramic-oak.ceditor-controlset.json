@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "f5ed0b50",
+  "fingerprint": "3bd117c6",
   "set": {
     "id": "ceramic",
     "name": "Ceramic & Oak",
@@ -71,6 +71,7 @@
       "display.screen": "FFE9E6DC",
       "display.backlight": "FFECE9E0",
       "panel.surface": "FFF2EFE7",
+      "control.readout": "{text.label}",
       "section.surface": "FFF7F5EF"
     },
     "lamp": {
@@ -811,6 +812,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -840,6 +842,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -910,6 +913,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

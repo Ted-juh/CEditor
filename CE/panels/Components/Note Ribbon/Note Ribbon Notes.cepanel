@@ -1,0 +1,389 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "af9d5f7b-c0b5-4e1a-9f3d-af9d5f7baf9d",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Note Ribbon Notes",
+  "scriptId": "component_noteribbon-notes",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 320,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF1A1C1F",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "carbon"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1766326395000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Note Ribbon · Notes","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1766326395001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the notes it plays and where they sit in the scale. Each plays by itself in Preview.","_children":{"Fill":{"colour":"FFC4C6C9"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrown","id":"ctrl_1766326395002","description":"Note thrown: each note's name thrown up off its zone.","controlType":"NoteRibbon"},
+        "Transform": {"x":43,"y":96,"width":236,"height":110},
+        "NoteRibbon": {"noteThrown":true,"demo":"melody"},
+        "Animations": {"presetSettings":{"ce:noteribbon:note-thrown":{"revision":1,"fields":{"NoteRibbon.noteThrown":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrownCaption","id":"ctrl_1766326395003","controlType":"Label"},
+        "Transform": {"x":40,"y":218,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Note thrown","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrownHow","id":"ctrl_1766326395004","controlType":"Label"},
+        "Transform": {"x":40,"y":240,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW NOTE","_children":{"Fill":{"colour":"FFFFB27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"NoteThrownWhat","id":"ctrl_1766326395005","controlType":"Label"},
+        "Transform": {"x":42,"y":258,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"each note's name thrown up off its zone","_children":{"Fill":{"colour":"FFC4C6C9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleDegrees","id":"ctrl_1766326395006","description":"Scale degrees: the scale's degrees on its zones, the one played lit.","controlType":"NoteRibbon"},
+        "Transform": {"x":305,"y":96,"width":236,"height":110},
+        "NoteRibbon": {"scaleDegrees":true,"demo":"arpeggio"},
+        "Animations": {"presetSettings":{"ce:noteribbon:scale-degrees":{"revision":1,"fields":{"NoteRibbon.scaleDegrees":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleDegreesCaption","id":"ctrl_1766326395007","controlType":"Label"},
+        "Transform": {"x":302,"y":218,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Scale degrees","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleDegreesHow","id":"ctrl_1766326395008","controlType":"Label"},
+        "Transform": {"x":302,"y":240,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FFFFB27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScaleDegreesWhat","id":"ctrl_1766326395009","controlType":"Label"},
+        "Transform": {"x":304,"y":258,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the scale's degrees on its zones, the one played lit","_children":{"Fill":{"colour":"FFC4C6C9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Interval","id":"ctrl_1766326395010","description":"Interval: the step from the note before, as \"M3 ↑\".","controlType":"NoteRibbon"},
+        "Transform": {"x":567,"y":96,"width":236,"height":110},
+        "NoteRibbon": {"interval":true,"demo":"melody"},
+        "Animations": {"presetSettings":{"ce:noteribbon:interval":{"revision":1,"fields":{"NoteRibbon.interval":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"IntervalCaption","id":"ctrl_1766326395011","controlType":"Label"},
+        "Transform": {"x":564,"y":218,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Interval","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"IntervalHow","id":"ctrl_1766326395012","controlType":"Label"},
+        "Transform": {"x":564,"y":240,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A NEW NOTE","_children":{"Fill":{"colour":"FFFFB27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"IntervalWhat","id":"ctrl_1766326395013","controlType":"Label"},
+        "Transform": {"x":566,"y":258,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the step from the note before, as \"M3 ↑\"","_children":{"Fill":{"colour":"FFC4C6C9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Afterglow","id":"ctrl_1766326395014","description":"Afterglow: the zones just played glow, fading.","controlType":"NoteRibbon"},
+        "Transform": {"x":829,"y":96,"width":236,"height":110},
+        "NoteRibbon": {"afterglow":true,"demo":"arpeggio"},
+        "Animations": {"presetSettings":{"ce:noteribbon:afterglow":{"revision":1,"fields":{"NoteRibbon.afterglow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowCaption","id":"ctrl_1766326395015","controlType":"Label"},
+        "Transform": {"x":826,"y":218,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Afterglow","_children":{"Fill":{"colour":"FFF2F0EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowHow","id":"ctrl_1766326395016","controlType":"Label"},
+        "Transform": {"x":826,"y":240,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FFFFB27A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"AfterglowWhat","id":"ctrl_1766326395017","controlType":"Label"},
+        "Transform": {"x":828,"y":258,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the zones just played glow, fading","_children":{"Fill":{"colour":"FFC4C6C9"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:note-thrown",
+      "name": "Note thrown",
+      "category": "Note Ribbon",
+      "tags": [
+        "Notes",
+        "a new note"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.noteThrown": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:scale-degrees",
+      "name": "Scale degrees",
+      "category": "Note Ribbon",
+      "tags": [
+        "Notes",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.scaleDegrees": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:interval",
+      "name": "Interval",
+      "category": "Note Ribbon",
+      "tags": [
+        "Notes",
+        "a new note"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.interval": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:noteribbon:afterglow",
+      "name": "Afterglow",
+      "category": "Note Ribbon",
+      "tags": [
+        "Notes",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "NoteRibbon.afterglow": true
+      }
+    }
+  ]
+}

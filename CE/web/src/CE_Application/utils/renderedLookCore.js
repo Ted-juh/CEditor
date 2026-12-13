@@ -465,11 +465,12 @@ export function renderedDevicePartSpec(part, { colour, topColour = null, lamp = 
 }
 
 /**
- * A meter's housing or clip lamp, from its box in the meter's frame: a housing is a low block (a
- * bezel, its face and scale drawn over it), a round lamp a turned body.
+ * A meter's housing or clip lamp, from its box in the meter's frame (`frame`: the 160 by 100 it is
+ * designed in, or a bar meter's laid out in its box, utils/meterBoxLayout.js): a housing is a low
+ * block (a bezel, its face and scale drawn over it), a round lamp a turned body.
  */
-export function renderedMeterPartSpec(part, { colour, topColour = null, lamp = null, name = 'housing' } = {}) {
-  return renderedDevicePartSpec(part, { colour, topColour, lamp, frame: RENDERED_METER_FRAME, height: name === 'housing' ? 12 : 30 });
+export function renderedMeterPartSpec(part, { colour, topColour = null, lamp = null, name = 'housing', frame = RENDERED_METER_FRAME } = {}) {
+  return renderedDevicePartSpec(part, { colour, topColour, lamp, frame, height: name === 'housing' ? 12 : 30 });
 }
 
 /** The image's size in the shader's units (the part's larger side is 1), its shadow's room included. */
@@ -511,9 +512,11 @@ const METER_PARTS = ['housing', 'lamp'];
  * Every image a control's rendered parts need, as `[{ spec, angle }]`: the control as it is DRAWN
  * (its set's family applied and its colour roles resolved, models/controlSetFamilies.js
  * resolveControlForSet), so the specs are the ones its renderer asks for and a baked image is found.
- * A key that lights up when on needs its lit colour too.
+ * A key that lights up when on needs its lit colour too. `layMeter` lays a meter's parts out in its
+ * box as the panel does (utils/meterBoxLayout.js meterLaidOut, passed in since this file imports
+ * nothing): a housing stretched along a bar is a longer block than the one it was designed as.
  */
-export function renderedLookJobs(control, { lamp = null, resolveColour = (value) => value } = {}) {
+export function renderedLookJobs(control, { lamp = null, resolveColour = (value) => value, layMeter = null } = {}) {
   const children = control?._children ?? {};
   // A component's parts are its layers: each draws its own (layerRenderedJobs), a state's colour too.
   if (String(children.Core?.controlType ?? '') === 'CustomComponent') return layerRenderedJobs(control, { lamp, resolveColour });
@@ -522,6 +525,7 @@ export function renderedLookJobs(control, { lamp = null, resolveColour = (value)
   const vertical = String(children.Behavior?.orientation ?? 'vertical') === 'vertical';
   const jobs = [];
   const fillOf = (part) => part?._children?.Background?._children?.Fill?.colour;
+  let meterLaid;
   for (const [name, part] of Object.entries(parts)) {
     if (String(part?.look ?? '') !== 'rendered' || part?.visible === false) continue;
     const topColour = part?.renderTopColour || null;
@@ -535,8 +539,11 @@ export function renderedLookJobs(control, { lamp = null, resolveColour = (value)
       // A meter's housing and clip lamp; a lamp that lights needs its lit colour too. One the meter's
       // zones colour draws as it always did (editor/MeterDeviceParts.svelte), so it needs none.
       if (String(part?.zoneColours ?? 'off') !== 'off') continue;
+      if (meterLaid === undefined) meterLaid = layMeter?.(control) ?? null;
+      const laid = meterLaid?.parts?.[name] ?? part;
+      const frame = meterLaid?.frame ?? RENDERED_METER_FRAME;
       for (const colour of [fillOf(part), name === 'lamp' ? String(part?.activeColour ?? '').trim() || null : null].filter(Boolean)) {
-        const spec = renderedMeterPartSpec(part, { colour, topColour, lamp, name });
+        const spec = renderedMeterPartSpec(laid, { colour, topColour, lamp, name, frame });
         if (spec) jobs.push({ spec, angle: 0 });
       }
     } else if (DEVICE_PARTS.includes(name)) {

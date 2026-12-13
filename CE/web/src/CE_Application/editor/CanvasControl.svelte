@@ -1,12 +1,16 @@
 <script>
   import BackgroundRenderer from '../../CE_Panel/components/BackgroundRenderer.svelte';
+  import PatternLayers from '../../CE_Panel/components/PatternLayers.svelte';
+  import { hasPatterns } from '../utils/patternLayers.js';
   import CanvasControlSelectionOverlay from './CanvasControlSelectionOverlay.svelte';
   import CanvasControlNested from './CanvasControl.svelte';
   import { getChildControls, computeFlowLayout, controlPanelRect, panelToLocalPoint, selectionRoots, collectSubtreeIds, findControlById, buildControlIndex, getAncestorIds, flatControlsWithPanelRects } from '../utils/containment.js';
   import { containerDropTargetId } from '../stores/containerDrag.js';
   import { sortControlsForRender } from '../utils/controlOrder.js';
   import { anchoredPositions, axisIsDerived, fitSettings, fitsAnyAxis, fittedSizeDeep } from '../utils/containerFit.js';
-  import { plainFillCSS } from '../utils/plainFillCSS.js';
+  import { plainFillCSS, fillShapeCSS } from '../utils/plainFillCSS.js';
+  import { shadowCastShape } from '../utils/shadowCast.js';
+  import { joystickSilhouette } from '../utils/joystickLayout.js';
   import { observeElementMetrics } from '../utils/batchedElementMetrics.js';
   import InteractivePartRenderer from './InteractivePartRenderer.svelte';
   import { drawnPartEntries } from '../utils/booleanGroups.js';
@@ -17,6 +21,8 @@
   import { anatomyForm } from '../models/controlAnatomy.js';
   import { BUTTON_DEVICE_TYPES, buttonDeviceDrawn, isButtonDevicePart } from '../models/buttonDeviceParts.js';
   import { METER_DEVICE_TYPES, meterDeviceDrawn, isMeterDevicePart } from '../models/meterDeviceParts.js';
+  import { meterLevelSignals } from '../utils/meterLayout.js';
+  import { effectNeedleStep, meterBallistics } from '../utils/meterMotion.js';
   import LcdDisplayRenderer from './LcdDisplayRenderer.svelte';
   import ParameterStatusEditor from './ParameterStatusEditor.svelte';
   import { parameterStatusDesignModel } from '../utils/parameterStatus.js';
@@ -26,10 +32,20 @@
   import ShapeRenderer from './ShapeRenderer.svelte';
   import { ownRendererKind } from '../models/componentFamilies.js';
   import KeyboardRenderer from './KeyboardRenderer.svelte';
+  import { keyboardKeys } from '../utils/keyboardLayout.js';
+  import { chordName, noteLabel } from '../utils/chordNames.js';
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
   import MenuBarRenderer from './MenuBarRenderer.svelte';
-  import { isChildOnActivePage, tabGeometry } from '../utils/tabContainerLayout.js';
+  import { isChildOnActivePage, tabGeometry, tabPages, activePageIndex } from '../utils/tabContainerLayout.js';
+  import TabMotion from './TabMotion.svelte';
+  import MenuBarMotion from './MenuBarMotion.svelte';
+  import { barTitles } from '../utils/menuBarModel.js';
+  import { withRowState } from '../utils/menuModel.js';
+  import ScrollMotion from './ScrollMotion.svelte';
+  import ImageMotion from './ImageMotion.svelte';
+  import FrameMotion from './FrameMotion.svelte';
+  import { motionDrawn } from '../utils/motionSources.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
   import { clampScroll, scrollGeometry } from '../utils/scrollAreaLayout.js';
   import EnvelopeRenderer from './EnvelopeRenderer.svelte';
@@ -60,6 +76,11 @@
   import SetlistRenderer from './SetlistRenderer.svelte';
   import TransportRenderer from './TransportRenderer.svelte';
   import ListboxRenderer from './ListboxRenderer.svelte';
+  import LabelMotion from './LabelMotion.svelte';
+  import ComboboxMotion from './ComboboxMotion.svelte';
+  import TextInputMotion from './TextInputMotion.svelte';
+  import SpinnerMotion from './SpinnerMotion.svelte';
+  import { getCurrentRangeValue, getRangeStartValue, getRangeEndValue, getRangeMin, getRangeMax, getRangeStep } from '../utils/rangeBehavior.js';
   import { listboxDefaultSelectedValues } from '../utils/listboxLayout.js';
   import { activePanel, selectedComponentIds, selectComponent, multiDragDelta, keyObjectId, updatePanel } from '../stores/panels.js';
   import { selectionScopeIds } from '../stores/selectionScope.js';
@@ -87,17 +108,19 @@
   import { framedGuides, hasSelectedAncestor, multiDragPatches, toPanelDistances, toPanelGuides } from '../utils/canvasDragFrame.js';
   import { attachedFollowers, textShownOwners, withAttached } from '../utils/attachedLabels.js';
   import { setActivePanelSnapGuides, clearActivePanelSnapGuides } from '../stores/panelSnapGuides.js';
-  import { buildBlendCSS, buildFilterCSS } from '../utils/effectsCSS.js';
+  import { blendsThroughControl, buildBlendCSS, buildFilterCSS } from '../utils/effectsCSS.js';
   import { hasBackgroundEffects } from '../utils/surfaceEffects.js';
   import EffectSurface from '../../CE_Panel/components/EffectSurface.svelte';
   import { gradientToCSS } from '../utils/gradientCSS.js';
   import { resolveInteractiveControl, resolveInteractionContext } from '../utils/interactionRuntime.js';
   import { authoredShownText } from '../utils/labelText.js';
   import { createTransitionTracker } from '../utils/transitionSelection.js';
-  import { rootTransitionDeclaration, colourTransitionVar } from '../utils/transitionCss.js';
+  import { rootTransitionDeclaration, colourTransitionVar, transitionDeclaration } from '../utils/transitionCss.js';
   import { systemReducedMotion } from '../stores/reducedMotion.js';
-  import { noteAnimationsFired, animationPlays } from '../stores/animationActivity.js';
-  import { createKeyframePlayer, animationDeclaration, colourVariables } from '../utils/keyframeAnimation.js';
+  import { noteAnimationsFired, animationPlays, requestAnimationPlay } from '../stores/animationActivity.js';
+  import { splitText, textEffectSpan, textPieceStyles, reelColumns, REEL_WINDOW, odometerChanged, wordsHistory } from '../utils/textEffects.js';
+  import { createKeyframePlayer, animationDeclaration, colourVariables, controlColoursOnBody } from '../utils/keyframeAnimation.js';
+  import { bodyPartOf } from '../utils/partsBody.js';
   import { transport } from '../stores/transport.js';
   import {
     getMouseSection,
@@ -115,7 +138,6 @@
   import { flatControls } from '../utils/containment.js';
   import { applyPanelDependentChoices } from '../stores/interactionPreview.js';
   import { measurePerfDebug } from '../utils/perfDebug.js';
-  import { resolveRadioGroupLayout } from '../utils/radioGroupLayout.js';
   import { segmentEditScope } from '../stores/segmentEditScope.js';
   import { normalizeSegmentTargetIds } from '../utils/segmentTargets.js';
   import { getBindingCompatibility } from '../models/componentPorts.js';
@@ -133,7 +155,7 @@
     buildFontVariationSettings, buildIconTintStyle, buildTextFillLayerStyle,
     cssColor, customHitZoneStyle, getEnabledValueRows, lineCanvasFont,
     lineGeometry, lineLayerFor, normalizeFillMode, normalizeKey,
-    normalizeTextCaseMode, safeSvgId, svgTextAnchorFor, textAlignFor,
+    normalizeTextCaseMode, parseHexColor, rgbaColor, safeSvgId, svgTextAnchorFor, textAlignFor,
     textCaseVariantCaps, usesIconTint, withFilter,
   } from './canvasControlStyles.js';
   import { resolveTextEffects } from './canvasControlTextEffects.js';
@@ -145,11 +167,15 @@
     measureGlyphAdvance,
   } from './canvasControlTextLayout.js';
   import {
-    buildRadioWholeBackground,
-    resolveRadioSegmentStyle,
-    resolveRadioSelectedKeys,
-    resolveRadioShapeRadius,
-  } from '../utils/radioSegmentStyle.js';
+    choiceGroupLayout, choiceKey, choiceOrientation, choiceRows, choiceSelectionMode, choiceStyleDrawsFrame,
+    choiceStyleOf, choiceStyleOnPanel, isChoiceGroupBehavior, measureChoiceLabel, selectedChoiceKeys,
+  } from '../utils/choiceGroupLayout.js';
+  import { resolveChoiceOption, standsOutFrom } from '../utils/choiceGroupStyle.js';
+  import { lampCss, lampFaceCss } from '../utils/lampFace.js';
+  import ChoiceGroup from './ChoiceGroup.svelte';
+  import { animatedParts, thumbBox, thumbDirection, thumbEdges, thumbTransition } from '../utils/choiceGroupMotion.js';
+  import { optionRankVars } from '../utils/optionStagger.js';
+  const NO_CHOICE_PARTS = new Set();
   import {
     computeResizedRect, computeRotatedResizedRect, snapRectToGrid, snapToGridAxis,
     clientToPanelPoint, angleFromCenter, computeRotation, normalizeRotation,
@@ -157,10 +183,14 @@
   } from '../utils/transformMath.js';
   import { sortControlsForHitTest } from '../utils/controlOrder.js';
   import { getContext, setContext, untrack } from 'svelte';
+  import { SCENE_STAGE } from '../stores/sceneStage.js';
+  import { sceneControlOutput, mergeKeyframeOutputs, textSwitchTimes, sceneTouchesControl } from '../utils/sceneModel.js';
+  import { drawnValueFor, ownValuePlay, liveDrawnValue } from '../utils/valueDrawn.js';
+  import { VALUE_TARGET, sceneControlIds, sceneMoveReach } from '../utils/sceneFormat.js';
   import { PANEL_SURFACE_CONTEXT_KEY, colourUnderControl, hasLinearEdges, linearEdgeSources, withEdgeSources } from '../utils/linearEdges.js';
   import { pictureColour, pictureColourSources, withColourFollows, withPictureColourSources } from '../utils/pictureRecolour.js';
   import { activeControlSet, controlSetSources, CONTROL_SET_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY } from '../stores/controlSets.js';
-  import { CONTROL_SET_LAMP_CONTEXT_KEY, resolveToken } from '../models/controlSets.js';
+  import { CONTROL_SET_LAMP_CONTEXT_KEY, resolveColourValue, resolveToken } from '../models/controlSets.js';
   import { SERIES_ROLES, chromeTone } from '../models/instrumentDesigns.js';
   import { macroGeometry, macroValue } from '../utils/macroLayout.js';
   import { macroKnobBaseRuntime, macroKnobBox, macroKnobControl, macroKnobHalo, macroKnobRuntime, macroKnobSignature, macroUsesSetKnob } from '../utils/macroKnob.js';
@@ -190,6 +220,8 @@
     onDragStart = null,
     onDragEnd = null,
     previewRole = '',
+    // What a reader calls a performance control ("piano keyboard"), said in place of its role.
+    previewRoleDescription = undefined,
     previewTabIndex = undefined,
     previewTooltip = '',
     previewImageRole = false,
@@ -272,7 +304,23 @@
   // The set's family patch first (a knob gets its cap, a button its finish), then the tokens —
   // models/controlSetFamilies.js. The set's lamp goes into context for every material filter
   // drawn under this control, so all of them are lit from the panel's one light.
-  let control = $derived(resolveControlForSet(documentControl, controlSet));
+  // The same control under the same set comes out as the same object it did last time. This
+  // component reads its props through the surface's spread (`{...previewPropsFor(control)}`), so
+  // every derived here that reads one runs again whenever anything that spread reads changes, which
+  // is the panel, which a write to any control replaces. The set's family patch copies the control,
+  // so each of those runs made a new one and everything drawn from it was worked out again: every
+  // control on the panel, for one meter's value (Storm's 380, 3 frames a second, 2026-12-03). Kept
+  // per source object, so a control that changed is resolved afresh.
+  const resolvedForSet = new WeakMap();
+  function forSet(source, set) {
+    if (!source || typeof source !== 'object') return resolveControlForSet(source, set);
+    const kept = resolvedForSet.get(source);
+    if (kept && kept.set === set) return kept.out;
+    const out = resolveControlForSet(source, set);
+    resolvedForSet.set(source, { set, out });
+    return out;
+  }
+  let control = $derived(forSet(documentControl, controlSet));
   setContext(CONTROL_SET_LAMP_CONTEXT_KEY, () => controlSet?.lamp ?? null);
 
   // Editable value fields resolve per part role. `previewEditableFields` is a
@@ -282,9 +330,18 @@
   function editableInputForPart(part) {
     if (!previewInteractive) return null;
     const role = part?.role;
-    if (previewEditableFields && previewEditableFields[role]) return previewEditableFields[role];
-    if (role === 'valueField') return previewValueField;
-    return null;
+    const field = (previewEditableFields && previewEditableFields[role]) ? previewEditableFields[role] : (role === 'valueField' ? previewValueField : null);
+    // A Number's or a Range's Demo (utils/spinnerMotion.js) shows its numbers in the field, drawn only.
+    if (field && spinnerLive && spinnerDemoValues) {
+      const shown = role === 'lowField' ? spinnerDemoValues.start : role === 'highField' ? spinnerDemoValues.end : spinnerDemoValues.value;
+      if (shown !== undefined) return { ...field, value: spinnerFieldText(shown) };
+    }
+    return field;
+  }
+  /** A spinner's number as its field writes it: the step's decimals. */
+  function spinnerFieldText(v) {
+    const places = Math.min(4, Math.max(0, (String(getRangeStep(control?._children?.Behavior)).split('.')[1] ?? '').length));
+    return Number(v).toFixed(places);
   }
 
   function editableHandlerForPart(part, kind) {
@@ -321,6 +378,8 @@
   // their sections alone. One value for all thirty-three branches below; see ownRendererKind.
   let ownRenderer = $derived(ownRendererKind(core?.controlType));
   let isTextInput = $derived(String(core?.controlType ?? '') === 'TextInput');
+  // Drawn in Preview or the plug-in, where a component's own motion plays (utils/motionSources.js motionDrawn).
+  let onPreviewSurface = $derived(previewSessionOverride != null);
   // TextInput: an editable <input> styled from the Text/Font/ContentLayout
   // sections. Value + placeholder come from the preview surface.
   function argbCss(hex, fallback) {
@@ -334,6 +393,15 @@
     return fallback;
   }
   let tiValue = $derived(String(previewTextField?.value ?? control?._children?.Behavior?.defaultValue ?? ''));
+  // The Text input's motion (utils/textInputMotion.js; editor/TextInputMotion.svelte), in Preview and the
+  // plug-in only. Its Demo types into the field in place of the value (drawn: only a commit sends, and it
+  // commits nothing), in Preview only (`__testSignals`); a hand in the field takes it over.
+  let tiSection = $derived(isTextInput ? (renderControl?._children?.TextInput ?? null) : null);
+  let { motion: tiMotion, live: tiLive } = $derived(motionDrawn('TextInput', tiSection, onPreviewSurface));
+  let tiDemoText = $state(null);
+  let tiFocused = $state(false);
+  let tiTyped = $state(null);
+  let tiKeys = $state(0);
   let tiPlaceholder = $derived(String(previewTextField?.placeholder ?? control?._children?.Text?.content ?? ''));
   let tiStyle = $derived.by(() => {
     const font = control?._children?.Text?._children?.Font ?? null;
@@ -377,12 +445,49 @@
   // shareUnchanged: what the resolution left as it was is the control's own shared objects again,
   // not a copy each (interactionRuntime.js, reshareUnchanged); nothing here writes into it.
   let resolvedInteractive = $derived(shouldResolveInteractive ? resolveInteractiveControl(control, appliedPreviewSession, { shareUnchanged: true }) : null);
-  let renderControl = $derived(
-    (resolvedControlOverride ? resolveControlForSet(resolvedControlOverride, controlSet) : null)
+  // --- The Number's and the Range's motion (utils/spinnerMotion.js; editor/SpinnerMotion.svelte) -------
+  // In Preview and the plug-in only. Its Demo's values are drawn from a COPY of the session holding them,
+  // resolved here, so the fields, the states and the text engine's effects follow while the session itself
+  // is never written and nothing is sent; in Preview only (`__testSignals`). The section is read from the
+  // control as the surface gives it, not as drawn, so the Demo cannot feed itself.
+  let spinnerRange = $derived(String(core?.controlType ?? '') === 'Range');
+  let spinnerSection = $derived(['Number', 'Range'].includes(String(core?.controlType ?? '')) ? ((resolvedControlOverride ?? control)?._children?.Spinner ?? null) : null);
+  let { motion: spinnerMotion, live: spinnerLive } = $derived(motionDrawn('Spinner', spinnerSection, onPreviewSurface));
+  let spinnerDemoValues = $state(null);
+  let spinnerDemoSession = $derived(spinnerLive && spinnerDemoValues ? {
+    ...(appliedPreviewSession ?? {}),
+    ...(spinnerRange
+      ? { startValueOverrideEnabled: true, startValueOverride: spinnerDemoValues.start, endValueOverrideEnabled: true, endValueOverride: spinnerDemoValues.end }
+      : { valueOverrideEnabled: true, valueOverride: spinnerDemoValues.value }),
+  } : null);
+  let spinnerResolved = $derived(spinnerDemoSession ? resolveInteractiveControl(control, spinnerDemoSession, { shareUnchanged: true }) : null);
+  let renderControlBase = $derived(
+    (spinnerResolved ? forSet(spinnerResolved.control, controlSet) : null)
+      ?? (resolvedControlOverride ? forSet(resolvedControlOverride, controlSet) : null)
       ?? resolveLinkedEnvelope(interactiveRenderingEnabled ? (resolvedInteractive?.control ?? control) : control, allControls)
   );
+  // --- The Tab container's motion (utils/tabMotion.js; editor/TabMotion.svelte) ---------------------------
+  // In Preview and the plug-in only. Its Demo's page is drawn from a COPY of the container on that page (the
+  // tab lit, and the children on it shown), so the session is never written and nothing is sent; in Preview
+  // only (`__testSignals`). The section is read from the control as the surface gives it, not as drawn.
+  let tabSection = $derived(String(core?.controlType ?? '') === 'TabContainer' ? ((resolvedControlOverride ?? control)?._children?.TabContainer ?? null) : null);
+  let { motion: tabMotion, live: tabLive } = $derived(motionDrawn('TabContainer', tabSection, onPreviewSurface));
+  // --- The Menu Bar's motion (utils/menuBarMotion.js; editor/MenuBarMotion.svelte) --------------------------
+  // In Preview and the plug-in only. Its Demo's title is drawn lit, as if its menu had opened (the renderer's
+  // `lit`), and nothing opens or runs; in Preview only (`__testSignals`). Read as the surface gives it.
+  let menuBarSection = $derived(String(core?.controlType ?? '') === 'MenuBar' ? ((resolvedControlOverride ?? control)?._children?.MenuBar ?? null) : null);
+  let { motion: menuBarMotion, live: menuBarLive } = $derived(motionDrawn('MenuBar', menuBarSection, onPreviewSurface));
+  let menuBarDemoLit = $state(null);
+  let menuBarTitleIds = $derived(menuBarLive && menuBarMotion?.demo !== 'off'
+    ? barTitles(withRowState(menuBarSection?.rows ?? [], previewMenuBar?.states ?? null)).filter((title) => !title.separator && title.enabled).map((title) => title.id)
+    : []);
+  let tabDemoIndex = $state(null);
+  let renderControl = $derived(tabLive && tabDemoIndex != null && renderControlBase?._children?.TabContainer
+    ? { ...renderControlBase, _children: { ...renderControlBase._children, TabContainer: { ...renderControlBase._children.TabContainer, pageIndex: tabDemoIndex } } }
+    : renderControlBase);
   let interactionRuntime = $derived(
-    interactionRuntimeOverride
+    spinnerResolved?.runtime
+      ?? interactionRuntimeOverride
       ?? (interactiveRenderingEnabled ? (resolvedInteractive?.runtime ?? null) : null)
   );
   // The keyframe player (utils/keyframePlayer.js) wants to know when the states or the value
@@ -428,8 +533,13 @@
     return `left:${t.x}px; top:${t.y}px; width:${t.width}px; height:${t.height}px; background:radial-gradient(circle closest-side, rgba(${r},${g},${b},0) 62%, rgba(${r},${g},${b},0.5) 74%, rgba(${r},${g},${b},0.16) 88%, rgba(${r},${g},${b},0) 100%);`;
   });
   let macroKnobBase = $derived(macroKnobBaseRuntime(macroKnob));
+  // Where the Macro's Demo has its knob (MacroRenderer, utils/macroMotion.js), handed up so the set's
+  // knob turns with it: drawn only, never the Macro's value. It moves every frame, as a hand does, so
+  // the knob takes it as a hand's: with its transitions off, which a new value each frame would
+  // otherwise restart before they moved it.
+  let macroDemoValue = $state(null);
   let macroKnobState = $derived(macroKnob
-    ? macroKnobRuntime(macroKnobBase, renderControl?._children?.Macro?.__value ?? macroValue(renderControl), previewSession?.dragging === true)
+    ? macroKnobRuntime(macroKnobBase, Number.isFinite(drawnValue) ? drawnValue : Number.isFinite(macroDemoValue) ? macroDemoValue : (renderControl?._children?.Macro?.__value ?? macroValue(renderControl)), previewSession?.dragging === true || Number.isFinite(macroDemoValue))
     : null);
   let svgIdSeed = $derived.by(() => {
     const baseId = safeSvgId(core?.id);
@@ -437,15 +547,27 @@
     return namespace ? `${namespace}-${baseId}` : baseId;
   });
   let renderTransform = $derived(getSection(renderControl, 'Transform') ?? transform);
-  let background = $derived(getSection(renderControl, 'Background'));
+  // A choice group draws its Background as a frame in the segmented style only; the others draw
+  // their options on the panel, or each on a key of its own (ChoiceGroup.svelte).
+  let background = $derived(
+    isChoiceGroupBehavior(getSection(renderControl, 'Behavior')) && !choiceStyleDrawsFrame(choiceStyleOf(getSection(renderControl, 'Behavior')))
+      ? null
+      : getSection(renderControl, 'Background')
+  );
   let text = $derived(getSection(renderControl, 'Text'));
   // Radio items need the authored base/state tree, with the same set tokens resolved
   // as the main control. Raw tokens are not valid renderer colours.
-  let resolvedSourceControl = $derived(resolveControlForSet(sourceControl, controlSet));
+  let resolvedSourceControl = $derived(forSet(sourceControl, controlSet));
   let sourceBackground = $derived(getSection(resolvedSourceControl, 'Background') ?? background);
   let sourceText = $derived(getSection(resolvedSourceControl, 'Text') ?? text);
   let icon = $derived(getSection(renderControl, 'Icon'));
-  let effects = $derived(getSection(renderControl, 'Effects'));
+  // A choice group whose options sit on the panel (radio, LED, tabs) draws no face, so the face's
+  // effects (a set's drop shadow) would fall on its bare labels and rings; a row of keys keeps them.
+  let effects = $derived(
+    isChoiceGroupBehavior(getSection(renderControl, 'Behavior')) && choiceStyleOnPanel(choiceStyleOf(getSection(renderControl, 'Behavior')))
+      ? null
+      : getSection(renderControl, 'Effects')
+  );
   let contentLayout = $derived(getSection(renderControl, 'ContentLayout'));
   let behavior = $derived(getSection(renderControl, 'Behavior'));
   let valueSection = $derived(getSection(renderControl, 'Value'));
@@ -887,9 +1009,31 @@
   // A Tab Container clips its pages by default. `clip: false` opts out, for a page that puts its own
   // controls on the tab strip beside the tabs (TabContainer.tabWidth leaves the room for them).
   let childrenClip = $derived((ownRenderer === 'TabContainer' && childrenSection?.clip !== false) || ownRenderer === 'ScrollArea' || childrenSection?.clip === true);
-  let childScroll = $derived(ownRenderer === 'ScrollArea' ? clampScroll(
+  let childScrollReal = $derived(ownRenderer === 'ScrollArea' ? clampScroll(
     previewSession?.scrollOffset ?? { x: control?._children?.ScrollArea?.scrollX ?? 0, y: control?._children?.ScrollArea?.scrollY ?? 0 },
     displayW, displayH, control) : { x: 0, y: 0 });
+  // --- The Image's motion (utils/imageMotion.js; editor/ImageMotion.svelte) ------------------------------
+  // In Preview and the plug-in only. The overlay draws a copy of the picture it can drift, develop and wipe,
+  // so this one stops drawing its own under it (`.img-own`); the tilt is the box's, handed up. The Demo in
+  // Preview only (`__testSignals`). An Image sends nothing.
+  let imageSection = $derived(String(core?.controlType ?? '') === 'Image' ? ((resolvedControlOverride ?? control)?._children?.Image ?? null) : null);
+  let { motion: imageMotion, live: imageLive } = $derived(motionDrawn('Image', imageSection, onPreviewSurface));
+  let imageTilt = $state('');
+  // --- The Group's and the Container's motion (utils/frameMotion.js; editor/FrameMotion.svelte) ------------
+  // In Preview and the plug-in only; drawn over the frame and what it holds, never sent. The Demo in Preview
+  // only (`__testSignals`).
+  let frameSection = $derived(['Group', 'Container'].includes(String(core?.controlType ?? '')) ? ((resolvedControlOverride ?? control)?._children?.Frame ?? null) : null);
+  let { motion: frameMotion, live: frameLive } = $derived(motionDrawn('Frame', frameSection, onPreviewSurface));
+  // --- The Scroll area's motion (utils/scrollMotion.js; editor/ScrollMotion.svelte) ----------------------
+  // In Preview and the plug-in only. Where the content is DRAWN while it glides, springs back or a Demo
+  // browses it is handed up from the overlay (`scrollDrawn`) and the children and the thumb are placed there;
+  // the session's position, the hand's or a binding's, is never written by it, so nothing is sent. The fade at
+  // an edge with more past it is a mask on the clip (`scrollFade`). The Demo in Preview only (`__testSignals`).
+  let scrollSection = $derived(ownRenderer === 'ScrollArea' ? ((resolvedControlOverride ?? control)?._children?.ScrollArea ?? null) : null);
+  let { motion: scrollMotion, live: scrollLive } = $derived(motionDrawn('ScrollArea', scrollSection, onPreviewSurface));
+  let scrollDrawn = $state(null);
+  let scrollFade = $state('');
+  let childScroll = $derived(scrollLive && scrollDrawn ? scrollDrawn : childScrollReal);
   let scrollViewport = $derived(ownRenderer === 'ScrollArea' ? scrollGeometry(displayW, displayH, control).viewport : null);
   // The container's own corner radius, so a clip follows the curve rather than the border box.
   // Clamped to half the shorter side exactly as boxElement clamps it, so the two never disagree.
@@ -941,7 +1085,12 @@
       const id = child?._children?.Core?.id;
       if (id != null && childPositions?.get(id)) stayLive.add(String(id));
     }
-    const plan = planSceneryFold(childControls, stayLive);
+    // And anything a scene moves or listens to, which covers everywhere the scene takes it, as at the
+    // top level (PanelPreviewSurface's neverFold): folded, a child a scene moved never moved, and a
+    // container's rain stood still in the sky (Storm, 2026-12-03).
+    const scenes = (typeof contextPanel === 'function' ? contextPanel() : null)?.animationScenes;
+    for (const id of sceneControlIds(scenes)) stayLive.add(id);
+    const plan = planSceneryFold(childControls, stayLive, sceneMoveReach(scenes));
     return plan.ground.length ? plan : null;
   });
   // A selected folded child is drawn live over its own ground — handles and a drag need a real
@@ -1814,24 +1963,345 @@
     if (!keyframeEntries.length || !id) return undefined;
     return animationPlays.subscribe((all) => { playsNow = all?.[id] ?? {}; });
   });
-  let activeKeyframes = $derived(keyframePlayer.next(previewSessionOverride != null ? interactionRuntime : null,
-    { reducedMotion: $systemReducedMotion, beats: beatsNow, plays: playsNow }));
+  // A choice group whose options changed (it depends on another's choice) plays what waits for that:
+  // asked for here, as a script asks for a play, once each time the list is different.
+  let choiceListSeen = null;
+  let choiceListChanges = 0;
+  let choiceListPlays = $derived.by(() => {
+    if (!isRadioGroupControl || !keyframeEntries.some((entry) => entry.trigger?.type === 'optionsChange')) return null;
+    const list = choiceRows(valueRows).map((row, index) => `${choiceKey(row, index)}\u0001${row?.displayText ?? ''}`).join('\u0002');
+    if (choiceListSeen !== null && list !== choiceListSeen) choiceListChanges += 1;
+    choiceListSeen = list;
+    if (!choiceListChanges) return null;
+    return Object.fromEntries(keyframeEntries.filter((entry) => entry.trigger?.type === 'optionsChange').map((entry) => [entry.name, `options:${choiceListChanges}`]));
+  });
+  // A meter's level is the value its animations hear (the Meter, phase 2): On change, Each step, When
+  // it clips and When it crosses a level all listen to it. It has no Behavior for the runtime to read
+  // a value from, so its level, as it arrives, takes the value's place in what the player is given.
+  // Heard, never sent.
+  // A keyboard's keys are what its note triggers hear (the Keyboard showcase): the keys it shows down,
+  // played, echoed from MIDI in or its demo's, as the surface gives them. Heard, never sent.
+  let keyframeRuntime = $derived.by(() => {
+    if (!interactionRuntime) return interactionRuntime;
+    const type = String(core?.controlType ?? '');
+    if (type === 'Keyboard') {
+      const held = renderControl?._children?.Keyboard?.__held ?? previewSessionOverride?.keyboardHeld ?? [];
+      return { ...interactionRuntime, signals: { ...(interactionRuntime.signals ?? {}), keysHeld: [...held].map(Number).sort((a, b) => a - b) } };
+    }
+    if (!METER_DEVICE_TYPES.has(type)) return interactionRuntime;
+    return { ...interactionRuntime, signals: { ...(interactionRuntime.signals ?? {}), ...meterLevelSignals(renderControl) } };
+  });
+  // A run set off again while it played, to play once more when it ends (an animation's `again:
+  // 'queue'`, utils/animationFollowUps.js): the player says when, and is asked again then, since
+  // nothing else need draw this control at that moment.
+  let keyframeWake = $state(0);
+  let playerKeyframes = $derived(keyframePlayer.next(previewSessionOverride != null ? keyframeRuntime : null,
+    { reducedMotion: $systemReducedMotion, beats: beatsNow, plays: choiceListPlays ? { ...playsNow, ...choiceListPlays } : playsNow, wake: keyframeWake }));
+  $effect(() => {
+    const at = playerKeyframes?.wakeAt;
+    if (!Number.isFinite(at)) return;
+    const timer = setTimeout(() => { keyframeWake += 1; }, Math.max(1, at - performance.now()));
+    return () => clearTimeout(timer);
+  });
+  // The Animation Designer's stage (stores/sceneStage.js): the scene it shows, posed at its playhead
+  // or playing, joins this control's own animations. Anywhere else there is no stage, and nothing.
+  // In Preview and the plug-in (step 5b) the surface's scene runtime gives every scene playing, each
+  // running or held at its end: they all draw here, one on top of the next.
+  const sceneStage = getContext(SCENE_STAGE) ?? null;
+  let stageFrame = $derived(sceneStage ? $sceneStage : null);
+  let stagePlaysAll = $derived(stageFrame?.plays
+    ?? (stageFrame?.scene ? [{ scene: stageFrame.scene, at: stageFrame.playing ? null : stageFrame.at, phase: stageFrame.phase ?? 'a' }] : []));
+  // Only the plays of scenes with a clip on this control, and the same list while they are as they
+  // were: the runtime gives every play afresh each frame a hand or a value moves any scene, and
+  // every control on the panel worked its scenes out again for it (Storm's 380, for its weather).
+  let lastStagePlays = [];
+  let stagePlays = $derived.by(() => {
+    const id = core?.id;
+    const own = id == null ? [] : stagePlaysAll.filter((play) => sceneTouchesControl(play.scene, id));
+    const same = own.length === lastStagePlays.length && own.every((play, i) => {
+      const was = lastStagePlays[i];
+      return play.scene === was.scene && play.phase === was.phase && play.run === was.run && play.at === was.at && play.driven === was.driven;
+    });
+    if (!same) lastStagePlays = own;
+    return lastStagePlays;
+  });
+  // Words with more than one text clip in a running scene draw the one that started last
+  // (sceneModel.js): as each later clip starts, this control moves the words on to it, counted from
+  // then. Its clock starts when it first sees the play, as the play's CSS animations do; a posed play
+  // (the playhead, a seek, a hand) says its moment itself.
+  const textStarts = new Map();
+  const textSwitched = new Map();
+  let textElapsed = $state({});
+  const textPlayKey = (play) => `${play.scene?.id}:${play.phase ?? 'a'}`;
+  $effect(() => {
+    const plays = stagePlays;
+    const id = core?.id;
+    const timers = [];
+    untrack(() => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const passed = {};
+      const seen = new Set();
+      for (const play of plays) {
+        if (Number.isFinite(play.at)) continue;
+        const times = textSwitchTimes(play.scene, id);
+        if (!times.length) continue;
+        const key = textPlayKey(play);
+        seen.add(key);
+        if (!textStarts.has(key)) textStarts.set(key, now);
+        const since = now - textStarts.get(key);
+        const due = times.filter((ms) => ms <= since).at(-1);
+        if (due !== undefined && textSwitched.get(key)?.[0] !== due) textSwitched.set(key, [due, since]);
+        passed[key] = due === undefined ? 0 : textSwitched.get(key)[1];
+        for (const ms of times) {
+          if (ms <= since) continue;
+          timers.push(setTimeout(() => {
+            const at = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - (textStarts.get(key) ?? 0);
+            textSwitched.set(key, [ms, at]);
+            textElapsed = { ...textElapsed, [key]: at };
+          }, ms - since));
+        }
+      }
+      for (const key of [...textStarts.keys()]) if (!seen.has(key)) { textStarts.delete(key); textSwitched.delete(key); }
+      textElapsed = passed;
+    });
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  });
+  let sceneKeyframes = $derived(core?.id && stagePlays.length
+    ? stagePlays.reduce((drawn, play) => {
+      const elapsed = Number.isFinite(play.at) ? null : (textElapsed[textPlayKey(play)] ?? 0);
+      const output = sceneControlOutput(play.scene, core.id, { at: play.at, phase: play.phase, run: play.run, elapsed });
+      return output ? mergeKeyframeOutputs(drawn, output) : drawn;
+    }, null)
+    : null);
+  // What the value draws, moved by a scene's value clips (step 6, utils/valueDrawn.js): an arc's
+  // `d` and a pointer's angle are attributes CSS cannot animate, so a running clip is worked out here
+  // a frame at a time. A running play's clock starts when this control first sees it — when its CSS
+  // animations start too — and a play started again (its phase flipped) starts it again. Posed plays
+  // (the Designer's playhead, a seek, a scene a hand drives) say their moment themselves. The
+  // control's own value animations come from its keyframe player, each with the moment its run began;
+  // a scene's are drawn over them, as a scene's animations are.
+  let ownValuePlays = $derived(core?.id && playerKeyframes?.values?.length
+    ? playerKeyframes.values.map((run) => ownValuePlay(core.id, run))
+    : []);
+  let sceneValuePlays = $derived(core?.id && stagePlays.length
+    ? stagePlays.filter((play) => play.scene?.clips?.some?.((clip) => clip.controlId === core.id && clip.target === VALUE_TARGET))
+    : []);
+  let valuePlays = $derived(ownValuePlays.length ? [...ownValuePlays, ...sceneValuePlays] : sceneValuePlays);
+  const valueStarts = new Map();
+  let valueNow = $state(0);
+  let valueFrame = 0;
+  const valuePlayKey = (play) => `${play.scene?.id}:${play.phase ?? 'a'}`;
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // What it draws now, which an effect starts from and hands back to: a knob's signals, the Macro's
+  // own position, a meter's place on its scale.
+  let liveNormalized = $derived(liveDrawnValue(renderControl ?? control, interactionRuntime?.signals));
+  let drawnValueState = $derived(valuePlays.length
+    ? drawnValueFor(valuePlays, core.id, liveNormalized, {
+      elapsedOf: (play) => Math.max(0, valueNow - (Number.isFinite(play.startedAt) ? play.startedAt : (valueStarts.get(valuePlayKey(play)) ?? valueNow))),
+      dragging: previewSession?.dragging === true || interactionRuntime?.signals?.dragging === true,
+    })
+    : { value: null, running: false });
+  let effectValue = $derived(drawnValueState.value);
+  // A meter's ballistics (utils/meterMotion.js) move what a value effect draws too: the effect says
+  // where the needle is going, the spring how it gets there, so a Self-test on a Lazy needle sweeps
+  // lazily and a PPM's leaps. As it ends, the needle follows the meter's own drawn place (its
+  // ballistics already) till it catches it and hands back, so nothing jumps. A meter that jumps, as
+  // every meter did before phase 2, draws the effect as it says.
+  let effectBallistics = $derived(METER_DEVICE_TYPES.has(String(core?.controlType ?? '')) ? meterBallistics(renderControl?._children?.Meter ?? {}) : null);
+  let effectNeedle = $state(null);
+  let needleFrame = 0;
+  $effect(() => {
+    const ballistics = effectBallistics;
+    const going = Number.isFinite(effectValue);
+    const needle = effectNeedle;
+    if (!ballistics) { if (needle) effectNeedle = null; return; }
+    if (!going && !needle) return;
+    if (needleFrame || typeof requestAnimationFrame !== 'function') return;
+    needleFrame = requestAnimationFrame(() => {
+      needleFrame = 0;
+      effectNeedle = effectNeedleStep(effectNeedle, { effect: effectValue, live: liveNormalized, now: nowMs(), ballistics: effectBallistics });
+    });
+  });
+  onDestroy(() => { if (needleFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(needleFrame); needleFrame = 0; });
+  // Till the spring's first step, the needle is where it was drawn.
+  let drawnValue = $derived(effectNeedle ? effectNeedle.pos : effectBallistics && Number.isFinite(effectValue) ? liveNormalized : effectValue);
+  $effect.pre(() => {
+    const plays = valuePlays;
+    untrack(() => {
+      const seen = new Set();
+      const now = nowMs();
+      let fresh = false;
+      for (const play of plays) {
+        if (Number.isFinite(play.at)) continue;
+        if (Number.isFinite(play.startedAt)) { fresh = true; continue; }
+        const key = valuePlayKey(play);
+        seen.add(key);
+        if (!valueStarts.has(key)) valueStarts.set(key, now);
+      }
+      for (const key of [...valueStarts.keys()]) if (!seen.has(key)) valueStarts.delete(key);
+      if (seen.size || fresh) valueNow = now;
+    });
+  });
+  // A frame at a time while an effect runs: each step moves the clock on, and the clock moving is
+  // what asks for the next. So it must always move. It reads performance.now(), the clock the runs'
+  // starts are on, not the frame's timestamp, which can be behind a start set this frame; and
+  // Chromium has been seen to hand two callbacks the same frame time, which left the clock where it
+  // was, asked for nothing more, and held a knob on the first frame of its effect (2026-11-26: Ring
+  // sweep drawn at 0 instead of its value, one panel open in three).
+  $effect(() => {
+    if (!drawnValueState.running || valueFrame || typeof requestAnimationFrame !== 'function') return;
+    const step = () => { valueFrame = 0; valueNow = Math.max(nowMs(), valueNow + 0.001); };
+    valueFrame = requestAnimationFrame(step);
+  });
+  onDestroy(() => { if (valueFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(valueFrame); valueFrame = 0; });
+  // A control some scene waits on tells the runtime which states it enters (sceneRuntime.js): each
+  // state that starts to hold, and `default` when the last one stops. Not on the first look, as the
+  // keyframe player does not: a toggle that opens switched on does not set off its scene.
+  let statesBefore = null;
+  let reportsStates = $derived(!!(sceneStage?.fire && core?.id && stageFrame?.listeners?.state?.has?.(core.id)));
+  $effect(() => {
+    if (!reportsStates) { statesBefore = null; return; }
+    const now = new Set((interactionRuntime?.activeStates ?? []).map((state) => String(state).trim().toLowerCase()).filter(Boolean));
+    const before = statesBefore;
+    statesBefore = now;
+    if (!before) return;
+    const id = core.id;
+    untrack(() => {
+      for (const state of now) if (!before.has(state)) sceneStage.fire({ type: 'state', controlId: id, to: state });
+      if (now.size === 0 && before.size > 0) sceneStage.fire({ type: 'state', controlId: id, to: 'default' });
+    });
+  });
+  // A control whose value drives a scene (a value clock, utils/sceneClock.js) reports its value as
+  // it changes, the first look included: that is where the scene starts.
+  let reportsValue = $derived(!!(sceneStage?.input && core?.id && stageFrame?.listeners?.value?.has?.(core.id)));
+  $effect(() => {
+    if (!reportsValue || keyframeValueKey == null) return;
+    const normalized = Number(keyframeValueKey);
+    if (!Number.isFinite(normalized)) return;
+    const id = core.id;
+    untrack(() => sceneStage.input(id, 'value', { normalized }));
+  });
+  let activeKeyframes = $derived(mergeKeyframeOutputs(playerKeyframes, sceneKeyframes));
   $effect(() => {
     const fired = activeKeyframes?.fired;
     if (fired?.length) noteAnimationsFired(core?.id, fired);
   });
-  let rootKeyframeCSS = $derived(animationDeclaration(activeKeyframes?.parts?.get('') ?? null));
+  // What the control's animations turn and scale it about, when one says (keyframeAnimation.js
+  // readOrigin); the middle otherwise.
+  let rootOrigin = $derived(activeKeyframes?.parts?.get('')?.length ? activeKeyframes?.origins?.get('') ?? null : null);
+  let rootKeyframeCSS = $derived(animationDeclaration(activeKeyframes?.parts?.get('') ?? null, { origin: rootOrigin }));
+
+  // --- Text effects (utils/textEffects.js) -------------------------------------------------------
+  // While a text effect plays on the control's own text, the text is drawn as pieces (letters,
+  // words, lines or the whole), each with its own animation, a stagger after the last. A text SWAP
+  // (trigger `textChange`) plays when the words change — a Label that shows a knob's name and, while
+  // it is touched, its value: the words that left play their "out" effect on a ghost of the old text
+  // while the new words play "in". Text drawn as SVG (an outline, a glow, a gradient fill) has no
+  // pieces to cut; it plays the effect whole.
+  const isSwapOut = (item) => item?.trigger?.type === 'textChange' && item.effect?.way === 'out';
+  let ownTextEffects = $derived(activeKeyframes?.texts?.get('') ?? []);
+  let liveTextEffect = $derived(ownTextEffects.filter((item) => !isSwapOut(item)).at(-1) ?? null);
+  let ghostTextEffect = $derived(ownTextEffects.filter(isSwapOut).at(-1) ?? null);
+
+  // What the words said before they last changed, line by line, for an odometer: only the letters
+  // that differ roll (textEffects.js odometerChanged, wordsHistory).
+  const linesBefore = wordsHistory((lines) => lines.join('\n'));
+
+  /** Lines of text cut into pieces for one effect, each piece with its inline style; per line. */
+  function textPiecesFor(lines, item) {
+    const all = [];
+    const odometer = item.effect.effect === 'odometer' && item.effect.split === 'letter';
+    const before = odometer ? linesBefore(lines) : null;
+    lines.forEach((line, index) => {
+      const changed = odometer ? odometerChanged(line, before?.[index] ?? null) : null;
+      splitText(line === '' ? '\u200B' : line, item.effect.split).forEach((piece, k) => {
+        all.push({ ...piece, animated: piece.animated && changed?.[k] !== false, line: index });
+      });
+    });
+    const seedText = `${core?.id ?? ''}:${item.name}`;
+    // A reel's letters are windows on their columns (textEffects.js reelColumns).
+    const styles = textPieceStyles(item.effect, all, { phase: item.phase, seedText, at: item.at ?? null, columns: true });
+    const columns = reelColumns(item.effect, all, { seedText });
+    const pieces = all.map((piece, index) => ({ ...piece, style: styles[index], column: columns[index] }));
+    return lines.map((_, index) => pieces.filter((piece) => piece.line === index));
+  }
+
+  /**
+   * Which text a swap waits for: `to` names 'value', 'name', or any change ('*' or none). Waiting for
+   * the value means the words BECOMING the value: on a Label that swaps the two, a turn that changes
+   * the value it already shows is the value following the knob, not a swap, and pushing every new
+   * number in over the last drew two at once. A Label that shows only the value plays on each.
+   */
+  function swapMatches(trigger, shownAs, wasShownAs) {
+    const to = trigger?.to ?? [];
+    if (!to.length || to.includes('*')) return true;
+    const now = String(shownAs ?? '').toLowerCase();
+    if (!to.includes(now)) return false;
+    return !(wasShownAs && String(wasShownAs).toLowerCase() === now && text?.shows === 'nameValue');
+  }
+
+  // The words as they were last drawn, so a change can leave a ghost of them; and the ghost.
+  let shownTextFrame = { text: null, shownAs: '', lines: [], lineStyles: [], anchor: '', span: '', glyph: '' };
+  let ghostText = $state(null);
+  let ghostTimer = null;
+  onDestroy(() => clearTimeout(ghostTimer));
+  $effect(() => {
+    const frame = {
+      text: renderedTextContent,
+      shownAs: String(text?.shownAs ?? ''),
+      lines: svgTextLines,
+      // Each line's alignment and spacing, as the live words carry it: a centred caption's ghost is
+      // centred too, where its words were, not set flush left beside the new ones.
+      lineStyles: textSet.usesCustomFlow ? [] : svgTextLines.map((_, index) => blockLinePaintStyles(index).join('; ')),
+      anchor: textAnchorStyle,
+      span: textSpanStyle,
+      glyph: textGlyphStyle,
+    };
+    const live = previewSessionOverride != null;
+    untrack(() => {
+      const before = shownTextFrame;
+      shownTextFrame = frame;
+      if (!live || before.text === null || before.text === frame.text || !core?.id) return;
+      const swaps = keyframeEntries.filter((entry) => entry.text && entry.trigger?.type === 'textChange'
+        && swapMatches(entry.trigger, frame.shownAs, before.shownAs));
+      if (!swaps.length) return;
+      const out = swaps.find((entry) => entry.text.way === 'out');
+      if (out && before.text) {
+        clearTimeout(ghostTimer);
+        ghostText = { ...before, seq: (ghostText?.seq ?? 0) + 1 };
+        const count = splitText(before.text, out.text.split).filter((piece) => piece.animated).length;
+        ghostTimer = setTimeout(() => { ghostText = null; }, textEffectSpan(out.text, count) + 80);
+      }
+      for (const entry of swaps) requestAnimationPlay(core.id, entry.name);
+    });
+  });
   // Colour frames reach the layers that paint as inherited custom properties. Only a control that
   // has any sets them; then it and every part set all four, so a pulse stays where it was put.
   let keyframeColours = $derived(activeKeyframes?.colours?.size ? activeKeyframes.colours : null);
   let rootColourCSS = $derived(keyframeColours ? colourVariables(keyframeColours.get('') ?? null) : '');
+  // A meter or button drawn with its parts has no face of its own: the control's fill frames paint the
+  // part that stands for it, its case or its key (utils/partsBody.js).
+  // The control's own fill frames on the part that stands for it, where it has no face of its own:
+  // a meter or button drawn with its parts, a knob's cap, a slider's track (utils/partsBody.js). A
+  // knob or slider draws its parts in SliderFamilyRenderer, or in InteractivePartRenderer, as an SVG
+  // shape, an HTML box or a line, so it takes whichever channel a frame aimed at the part would.
+  let bodyPart = $derived(keyframeColours ? bodyPartOf(renderControl) : '');
+  let anatomyColours = $derived(keyframeColours && hasAnatomy ? controlColoursOnBody(keyframeColours, bodyPart) : keyframeColours);
+  let bodyColours = $derived(keyframeColours && !hasAnatomy ? controlColoursOnBody(keyframeColours, bodyPart, ['paint', 'shape', 'stroke']) : keyframeColours);
   let canvasTransformCSS = $derived.by(() => {
     const transforms = [];
     if (Math.abs(displayRotation) > 0.001) transforms.push(`rotate(${displayRotation}deg)`);
     if (Math.abs(renderScale - 1) > 0.001) transforms.push(`scale(${renderScale})`);
-    return transforms.length
-      ? `transform:${transforms.join(' ')}; transform-origin:center center;`
-      : '';
+    if (!transforms.length) return '';
+    // An animation turning the control about a point of its own (rootOrigin) sets the element's
+    // transform-origin there, which the control's own rotation and scale share. Written about the
+    // middle explicitly, they stay where they were: translate to the middle, turn, translate back.
+    if (rootOrigin) {
+      const dx = +((0.5 - rootOrigin.x) * 100).toFixed(3);
+      const dy = +((0.5 - rootOrigin.y) * 100).toFixed(3);
+      return `transform:translate(${dx}%, ${dy}%) ${transforms.join(' ')} translate(${-dx}%, ${-dy}%);`;
+    }
+    return `transform:${transforms.join(' ')}; transform-origin:center center;`;
   });
 
   // Resize handle definitions: [id, cursor, css-position]
@@ -1866,7 +2336,26 @@
 
   // --- Effects CSS (applied to .canvas-control and .control-content) ---
   let separateBackground = $derived(hasBackgroundEffects(background));
+  // A knob's readout at its pointer's tip stands 22 px past the dial, and a knob drawn in a tight fit
+  // fills its box: on a 100 px knob it stood up to 28 px past the box in every built-in set, and the
+  // box cut it off. It is meant to hang outside (sliderGeometry.resolveCircularTrackMetrics), so a
+  // knob's or slider's box lets its readout and thrown words hang, and the renderer cuts its drawing
+  // to the box as the box did. Not where the control paints a fill of its own here, whose rounded
+  // corners the box's clip cuts the drawing to.
+  let labelsHang = $derived(isSliderControl && !hasAnatomy && !absorbedFillCSS);
+  // Patterns (utils/patternLayers.js): the ones behind are drawn by BackgroundRenderer, the ones in
+  // front here, after the text. They move in Preview, the player and the Animation tab's stage, and
+  // are drawn still on the design canvas, which never moves on its own (the owner's decision,
+  // docs/design/animation-designer.md) — and still under the Preview's Reduced motion switch as
+  // under the OS one.
+  let frontPatterns = $derived(!hasAnatomy && hasPatterns(background));
+  // A fill absorbed onto .control-content is a colour or a gradient, and plays that channel's frames.
+  let absorbedGradient = $derived(/gradient\(/.test(absorbedFillCSS ?? ''));
+  let frontPatternClip = $derived(frontPatterns ? fillShapeCSS(background?._children?.Corners, displayW, displayH) : '');
+  let patternsStill = $derived(editorInteractionEnabled !== false || interactionRuntime?.keyframes?.reducedMotion === true);
   let blendCSS  = $derived(buildBlendCSS(effects));
+  // A stacking context of its own, unless a layer inside blends with what is behind (effectsCSS.js).
+  let stacksAlone = $derived(!blendsThroughControl(control));
   let filterCSS = $derived(buildFilterCSS(effects));
 
   // A flat colour or a single gradient paints on `.control-content` itself instead of on a child
@@ -1877,7 +2366,10 @@
   // The one thing this does move: `.control-content` carries `overflow: hidden`, so a rounded fill
   // now rounds the clip as well as the paint. Content in the corner of a rounded control used to
   // be drawn outside its own visible shape; it is cut to it instead.
-  let absorbedFillCSS = $derived(background ? plainFillCSS(background, displayW, displayH) : null);
+  // A fill whose image a keyframe animation moves (keyframeAnimation.js, AND AN IMAGE) is drawn as
+  // a layer: absorbed onto .control-content, moving the picture would move the content with it.
+  let imageMoves = $derived(!!keyframeColours?.get?.('')?.image?.length);
+  let absorbedFillCSS = $derived(background && !imageMoves ? plainFillCSS(background, displayW, displayH) : null);
 
   function textShapeMaskId(kind = 'block') {
     return `text-shape-mask-${svgIdSeed}-${kind}`;
@@ -2166,6 +2658,41 @@
 
   let textFill = $derived(text?._children?.Fill ?? null);
   let textFont = $derived(text?._children?.Font ?? null);
+  // Words a button or a meter throws (utils/keyframeAnimation.js EMIT): words of its own or a count,
+  // rising from the key or the meter (`centre`) or its top edge (`tip`), in its caption's colour and
+  // face. Drawn here, beside the control's content and not in it, so the box does not cut them off as
+  // they rise; each fades as it goes, and the player forgets it once it has flown. A knob's and a
+  // slider's are the slider renderer's. The Components showcase's Button, and the Meter's "OVER".
+  // A keyboard throws a note's name from the top of its key ("C4"), and a chord's from the middle of
+  // its top edge ("Am7"), each in its own words.
+  let keyWords = $derived.by(() => {
+    const type = String(core?.controlType ?? '');
+    const keyboard = type === 'Keyboard';
+    if (!(BUTTON_DEVICE_TYPES.has(type) || METER_DEVICE_TYPES.has(type) || keyboard) || !activeKeyframes?.emits?.length) return [];
+    const keyRects = keyboard ? new Map(keyboardKeys(renderControl, displayW, displayH).map((key) => [key.note, key.rect])) : null;
+    return activeKeyframes.emits.map((word) => {
+      const emit = word.emit;
+      const said = emit.shows === 'count' ? String(word.count ?? 1)
+        : emit.shows === 'note' ? noteLabel(Number(word.value))
+          : emit.shows === 'chord' ? chordName(word.value)
+            : (emit.words || '+1');
+      const rect = emit.shows === 'note' ? keyRects?.get(Number(word.value)) : null;
+      const left = rect ? rect.x + rect.w / 2 : displayW / 2;
+      const top = rect ? rect.y : emit.from === 'tip' ? 0 : displayH / 2;
+      const colour = emit.colour ? cssColor(emit.colour) : cssColor(textFill?.colour ?? 'FFFFFFFF');
+      const family = textFont?.family ? `font-family:'${String(textFont.family).replace(/'/g, '')}', sans-serif` : '';
+      return {
+        id: word.id,
+        text: said,
+        style: [
+          `left:${left.toFixed(1)}px`, `top:${top.toFixed(1)}px`, `color:${colour}`, `font-size:${emit.size}px`, family,
+          `--ce-emit-y:${(-emit.travel).toFixed(1)}px`,
+          `animation-duration:${Math.round(emit.duration)}ms`, `animation-delay:${Math.round(emit.delay)}ms`,
+          `animation-timing-function:${emit.easing}, cubic-bezier(0.7, 0, 0.9, 0.45)`,
+        ].filter(Boolean).join(';'),
+      };
+    });
+  });
   let textMultiline = $derived(text?._children?.Multiline ?? null);
   let textEffects = $derived(text?._children?.Effects ?? null);
   let textPosition = $derived(text?._children?.Position ?? null);
@@ -2185,17 +2712,8 @@
   // below it, so a bat is as tall as three bezels.
   let lampHeight = $derived(lampKind === 'bat' ? lampSize * 3 : lampSize);
   let lampLit = $derived(interactionRuntime?.signals?.checked === true || interactionRuntime?.signals?.selectionActive === true);
-  function lampCss(value, fallback) {
-    const raw = String(value ?? '').replace(/^#/, '').trim();
-    if (!/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(raw)) return fallback;
-    if (raw.length === 6) return `#${raw}`;
-    return `rgba(${parseInt(raw.slice(2, 4), 16)}, ${parseInt(raw.slice(4, 6), 16)}, ${parseInt(raw.slice(6, 8), 16)}, ${(parseInt(raw.slice(0, 2), 16) / 255).toFixed(3)})`;
-  }
   let lampStyle = $derived.by(() => {
     if (!hasLamp) return '';
-    const lit = lampCss(contentLayout?.lampColour, '#5B9BD5');
-    const off = lampCss(contentLayout?.lampOffColour, '#2C2C2C');
-    const bezel = lampCss(contentLayout?.lampBezelColour, 'rgba(255,255,255,0.4)');
     const inset = numberOr(contentLayout?.[lampOnRight ? 'paddingRight' : 'paddingLeft'], 8);
     const left = lampOnRight ? displayW - inset - lampWidth : inset;
     const top = (displayH - lampHeight) / 2;
@@ -2203,15 +2721,9 @@
       // The lever is inline SVG (below); the box only places it.
       return [`left:${left}px`, `top:${top}px`, `width:${lampWidth}px`, `height:${lampHeight}px`].join('; ');
     }
-    const colour = lampLit ? lit : off;
-    const face = lampKind === 'jewel'
-      ? `radial-gradient(circle at 35% 30%, rgba(255,255,255,${lampLit ? 0.75 : 0.35}) 0%, rgba(255,255,255,0) 45%), ${colour}`
-      : colour;
-    const glow = lampLit ? `0 0 ${Math.max(4, lampSize * 0.8)}px ${lit}, 0 0 ${Math.max(2, lampSize * 0.25)}px ${lit}` : 'inset 0 1px 2px rgba(0,0,0,0.6)';
     return [
       `left:${left}px`, `top:${top}px`, `width:${lampWidth}px`, `height:${lampSize}px`,
-      `background:${face}`, `border:1px solid ${bezel}`, `box-shadow:${glow}`,
-      `border-radius:${lampKind === 'window' ? '2px' : '50%'}`,
+      lampFaceCss({ kind: lampKind, lit: lampLit, colour: contentLayout?.lampColour, offColour: contentLayout?.lampOffColour, bezelColour: contentLayout?.lampBezelColour, size: lampSize }),
     ].join('; ');
   });
   // The bat's inks: the bezel is the set's bezel colour, the lever the lamp colour when thrown up
@@ -2237,7 +2749,27 @@
   // control prints none, on its face or beside its key, so a set that draws it the other way never
   // doubles or loses it.
   let captionShownByLabel = $derived(String(core?.controlType ?? '') !== 'Label' && textShownOwners(panelControls).has(core?.id));
+  // --- The Label's motion (utils/labelMotion.js; editor/LabelMotion.svelte) ------------------------------
+  // In Preview and the plug-in only. Its Demo says words in place of the label's own (`labelDemoText`), so
+  // the text engine's swaps play on each change; in Preview only (`__testSignals`), and never on a label
+  // whose words are something it shows.
+  let labelSection = $derived(String(core?.controlType ?? '') === 'Label' ? (renderControl?._children?.Label ?? null) : null);
+  let { motion: labelMotion, live: labelLive } = $derived(motionDrawn('Label', labelSection, onPreviewSurface));
+  let labelFx = $derived(labelLive && !$systemReducedMotion);
+  let labelDemoAllowed = $derived(labelSection?.__testSignals !== false && !text?.shows);
+  let labelDemoText = $state(null);
+
+  // --- The Combobox's motion (utils/comboboxMotion.js; editor/ComboboxMotion.svelte) ----------------------
+  // In Preview and the plug-in only. Its Demo shows an option in place of the chosen one (drawn, never
+  // sent), so the text engine's swaps play; in Preview only (`__testSignals`). The arrow turns over while
+  // the list is open; the list itself is the Preview surface's.
+  let comboboxSection = $derived(isComboboxControl ? (renderControl?._children?.Combobox ?? null) : null);
+  let { motion: comboboxMotion, live: comboboxLive } = $derived(motionDrawn('Combobox', comboboxSection, onPreviewSurface));
+  let comboboxDemoText = $state(null);
+
   let rawTextContent = $derived.by(() => {
+    if (labelLive && labelDemoText != null) return labelDemoText;
+    if (comboboxLive && comboboxDemoText != null) return comboboxDemoText;
     if (captionShownByLabel) return '';
     const isSelectorFace = buttonType === 'cyclic' || buttonType === 'combobox';
     if (isSelectorFace && interactionRuntime?.signals?.valueDisplay !== undefined) {
@@ -2901,7 +3433,16 @@
    * pair. Both of those are invisible in the server-rendered string a golden baseline reads; only
    * the browser's parse shows the loss.
    */
-  let textGlyphAndLineStyle = $derived([textGlyphStyle, soleLineStyle].filter(Boolean).join('; '));
+  // How far a Part effect's halves travel to leave the box: its width (textEffects.js).
+  let textGlyphAndLineStyle = $derived([textGlyphStyle, soleLineStyle, `--ce-part-reach:${Math.round(displayW || 0)}px`].filter(Boolean).join('; '));
+  // The live words as pieces while a text effect plays on them, per line; null when none does.
+  let livePieces = $derived(liveTextEffect && !showBlockTextVisual ? textPiecesFor(svgTextLines, liveTextEffect) : null);
+  let ghostPieces = $derived(ghostText && ghostTextEffect && !showBlockTextVisual ? textPiecesFor(ghostText.lines, ghostTextEffect) : null);
+  // Text drawn as SVG plays the effect whole, on the drawing.
+  let textVisualEffectStyle = $derived(liveTextEffect && (showBlockTextVisual || textSet.usesCustomFlow)
+    ? (textPieceStyles({ ...liveTextEffect.effect, stagger: 0 }, [{ text: renderedTextContent, animated: true }],
+      { phase: liveTextEffect.phase, seedText: `${core?.id ?? ''}:${liveTextEffect.name}` })[0] ?? '').replace(/display:inline-block;white-space:pre;/, '')
+    : '');
   let hasLineDecorations = $derived(
     textFont?.underline === true || textFont?.strikethrough === true || textFont?.overline === true
   );
@@ -3071,157 +3612,268 @@
   // The library first, then the icons the open panel carries with it (utils/documentIcons.js) — a
   // shared panel or the exported player has the picture even where the library does not.
   let resolvedStoredIcon = $derived(resolveIcon(icon, $storedIcons, $documentIcons));
-  let radioGroupPreviewStateName = $derived(String(valueSection?.__segmentPreviewState ?? '').trim());
-  let radioGroupPreviewSegmentIds = $derived(
-    radioGroupPreviewStateName
-      ? normalizeSegmentTargetIds(
-        sourceValueSection,
-        $segmentEditScope?.mode === 'segments'
-          ? $segmentEditScope.segmentIds ?? []
-          : []
-      )
-      : []
-  );
-  let radioGroupEditTargetSegmentIds = $derived(
-    $segmentEditScope?.mode === 'segments'
+  // --- The choice group (RadioButtonGroup). utils/choiceGroupLayout.js places its options,
+  // utils/choiceGroupStyle.js resolves each one in its own states, ChoiceGroup.svelte draws them
+  // (docs/design/choice-group.md). Hover, press and keyboard focus are an option's, named in the
+  // session by Preview (choiceHover, choicePressed, choiceFocus); the Segments tab can preview a
+  // state on the options it targets.
+  let choiceStyle = $derived(isRadioGroupControl ? choiceStyleOf(sourceBehavior) : '');
+  let choiceMulti = $derived(choiceSelectionMode(sourceBehavior) === 'multi');
+  let sourceContentLayout = $derived(getSection(resolvedSourceControl, 'ContentLayout') ?? contentLayout);
+  let choicePreviewState = $derived(String(valueSection?.__segmentPreviewState ?? '').trim());
+  let choiceEditTargets = $derived(
+    isRadioGroupControl && $segmentEditScope?.mode === 'segments'
       ? normalizeSegmentTargetIds(sourceValueSection, $segmentEditScope.segmentIds ?? [])
       : []
   );
-  let radioGroupActiveStateNames = $derived.by(() => {
-    if (!isRadioGroupControl) return [];
-    if (Array.isArray(interactionRuntime?.activeStates) && interactionRuntime.activeStates.length > 0) {
-      return interactionRuntime.activeStates;
-    }
-    return radioGroupPreviewStateName ? [radioGroupPreviewStateName] : [];
-  });
-  let radioGroupSelectionMode = $derived(String(sourceBehavior?.selectionMode ?? 'single').trim().toLowerCase() === 'multi' ? 'multi' : 'single');
-  let radioGroupVisualStyle = $derived(String(sourceBehavior?.visualStyle ?? sourceBehavior?.subtype ?? 'radio'));
-  let radioGroupLayout = $derived.by(() => resolveRadioGroupLayout({
-    behavior: sourceBehavior,
-    valueRows,
-    width: displayW,
-    height: displayH,
-    paddingLeft: contentBox.paddingLeft,
-    paddingRight: contentBox.paddingRight,
-    paddingTop: contentBox.paddingTop,
-    paddingBottom: contentBox.paddingBottom,
-    gap: contentBox.gap,
-  }));
-  let radioGroupSelectedKeys = $derived.by(() => {
+  let choicePreviewsChoice = $derived(!!choicePreviewState && (
+    ['selected', 'checked'].includes(choicePreviewState.toLowerCase())
+    || sourceStatesSection?._children?.[choicePreviewState]?.when?.checked === true
+  ));
+  let choiceSelected = $derived.by(() => {
     if (!isRadioGroupControl) return new Set();
-
-    const forcedSelectedRowIds = radioGroupPreviewStateName
-      && (
-        normalizeKey(radioGroupPreviewStateName) === 'selected'
-        || normalizeKey(radioGroupPreviewStateName) === 'checked'
-        || sourceStatesSection?._children?.[radioGroupPreviewStateName]?.when?.checked === true
-      )
-      && radioGroupPreviewSegmentIds.length > 0
-      ? radioGroupPreviewSegmentIds
-      : [];
-
-    if (forcedSelectedRowIds.length > 0) {
-      return resolveRadioSelectedKeys(valueRows, sourceBehavior, { forceSelectedRowIds: forcedSelectedRowIds });
+    if (choicePreviewsChoice && choiceEditTargets.length > 0) {
+      return selectedChoiceKeys(valueRows, sourceBehavior, { forceRowIds: choiceEditTargets });
     }
-
-    const selected = new Set();
-    const runtimeValue = interactionRuntime?.signals?.valueRaw;
-    if (Array.isArray(runtimeValue)) {
-      for (const entry of runtimeValue) {
-        selected.add(String(entry));
-      }
-    } else if (runtimeValue !== undefined && runtimeValue !== null && runtimeValue !== '') {
-      selected.add(String(runtimeValue));
-    }
-
+    const raw = interactionRuntime?.signals?.valueRaw;
+    const values = Array.isArray(raw) ? raw : (raw === undefined || raw === null || raw === '' ? [] : [raw]);
+    const selected = new Set(values.map((value) => String(value).trim()));
     if (selected.size > 0 || previewSession?.valueOverrideEnabled === true) {
-      if (radioGroupSelectionMode !== 'multi' && selected.size > 1) {
-        return new Set([selected.values().next().value]);
-      }
-      return selected;
+      return choiceMulti || selected.size <= 1 ? selected : new Set([selected.values().next().value]);
     }
-
-    return resolveRadioSelectedKeys(valueRows, sourceBehavior);
+    return selectedChoiceKeys(valueRows, sourceBehavior);
   });
-  let radioGroupItems = $derived.by(() => {
+  let choiceHoverKey = $derived(previewSession?.hover === true ? String(previewSession?.choiceHover ?? '') : '');
+  let choicePressedKey = $derived(previewSession?.pressed === true ? String(previewSession?.choicePressed ?? '') : '');
+  let choiceFocusKey = $derived(previewSession?.focused === true && previewSession?.inputModality === 'keyboard'
+    ? String(previewSession?.choiceFocus ?? '') : '');
+  let choicePalette = $derived.by(() => {
+    if (!isRadioGroupControl) return null;
+    const colour = (token) => resolveColourValue(token, controlSet ?? undefined);
+    // The thumb: the set's "on" body, unless that is the face's own colour, as in a fifth of the
+    // built-in sets; then its accent, its fill, its focus colour, whichever stands out.
+    const thumb = standsOutFrom(sourceBackground?._children?.Fill?.colour,
+      ['{surface.checked}', '{accent}', '{control.fill}', '{accent.hot}'].map(colour));
+    return { panelText: colour('{text.primary}'), mutedText: colour('{text.muted}'), accent: colour('{accent}'), thumb, focus: colour('{accent.hot}'), panel: colour('{panel.surface}') };
+  });
+  /** One option resolved in its own states (utils/choiceGroupStyle.js), with these flags. */
+  function resolveChoice(row, flags, previewed = false) {
+    return resolveChoiceOption({
+      style: choiceStyle, row, flags, inset: numberOr(sourceContentLayout?.paddingTop, 2),
+      background: sourceBackground, text: sourceText, contentLayout: sourceContentLayout,
+      valueSection: sourceValueSection, statesSection: sourceStatesSection,
+      signals: interactionRuntime?.signals ?? {}, palette: choicePalette,
+      previewState: previewed ? choicePreviewState : '',
+    });
+  }
+  let choiceOptions = $derived.by(() => {
     if (!isRadioGroupControl) return [];
-
-    return radioGroupLayout.items.map((entry, index) => {
-      const row = entry.row;
-      const rowId = String(row?.id ?? `row_${index + 1}`);
-      const internalKey = String(row?.internalValue ?? row?.id ?? `item_${index + 1}`);
-      const selected = radioGroupSelectedKeys.has(internalKey) || radioGroupSelectedKeys.has(rowId);
-      const editTarget = radioGroupEditTargetSegmentIds.includes(rowId);
-      const resolvedStyle = resolveRadioSegmentStyle({
-        row,
-        behavior: sourceBehavior,
-        background: sourceBackground,
-        text: sourceText,
-        valueSection: sourceValueSection,
-        statesSection: sourceStatesSection,
-        selected,
-        activeStateNames: radioGroupActiveStateNames,
-      });
-      const outerShape = String(resolvedStyle?.indicatorOuter?.shape ?? '').trim().toLowerCase();
-      const innerShape = String(resolvedStyle?.indicatorInner?.shape ?? '').trim().toLowerCase();
-      const outerVisible = resolvedStyle?.indicatorOuter?.visible !== false;
-      const innerVisible = resolvedStyle?.indicatorInner?.visible !== false
-        && (resolvedStyle?.indicatorInner?.selectedOnly !== true || selected);
-
+    return choiceRows(valueRows).map((row, index) => {
+      const key = choiceKey(row, index);
+      const rowId = String(row?.id ?? '');
+      const flags = {
+        selected: choiceSelected.has(key) || choiceSelected.has(rowId),
+        hover: choiceHoverKey === key,
+        pressed: choicePressedKey === key,
+        focused: choiceFocusKey === key,
+        // Another option is under the pointer (a state about it dims the rest: Spotlight).
+        peerHover: choiceHoverKey !== '' && choiceHoverKey !== key,
+      };
+      const previewed = choicePreviewState && !choicePreviewsChoice
+        && (choiceEditTargets.length === 0 || choiceEditTargets.includes(rowId));
       return {
-        id: rowId,
+        key,
+        rowId,
+        row,
+        flags,
         label: String(row?.displayText ?? row?.internalValue ?? row?.id ?? `Option ${index + 1}`),
-        selected,
-        editTarget,
-        shellBackground: buildRadioWholeBackground(resolvedStyle?.whole),
-        shellWidth: Math.max(0, numberOr(entry?.width, 0)),
-        shellHeight: Math.max(0, numberOr(entry?.height, 0)),
-        contentStyle: [
-          `padding:${Math.max(0, numberOr(resolvedStyle?.whole?.paddingY, 0))}px ${Math.max(0, numberOr(resolvedStyle?.whole?.paddingX, 0))}px`,
-          `gap:${Math.max(0, numberOr(resolvedStyle?.whole?.indicatorGap, 0))}px`,
-        ].join('; '),
-        indicatorOuterVisible: outerVisible,
-        indicatorOuterStyle: [
-          `width:${Math.max(0, numberOr(resolvedStyle?.indicatorOuter?.width, 0))}px`,
-          `height:${Math.max(0, numberOr(resolvedStyle?.indicatorOuter?.height, 0))}px`,
-          `border-width:${Math.max(0, numberOr(resolvedStyle?.indicatorOuter?.borderWidth, 0))}px`,
-          `border-radius:${resolveRadioShapeRadius(outerShape, resolvedStyle?.indicatorOuter?.radius)}`,
-          `background:${cssColor(resolvedStyle?.indicatorOuter?.fillColour)}`,
-          `border-color:${cssColor(resolvedStyle?.indicatorOuter?.borderColour)}`,
-        ].join('; '),
-        indicatorInnerVisible: innerVisible,
-        indicatorInnerStandalone: !outerVisible && innerVisible,
-        indicatorInnerStyle: [
-          `width:${Math.max(0, numberOr(resolvedStyle?.indicatorInner?.width, 0))}px`,
-          `height:${Math.max(0, numberOr(resolvedStyle?.indicatorInner?.height, 0))}px`,
-          `border-width:${Math.max(0, numberOr(resolvedStyle?.indicatorInner?.borderWidth, 0))}px`,
-          `border-radius:${resolveRadioShapeRadius(innerShape, resolvedStyle?.indicatorInner?.radius)}`,
-          `background:${cssColor(resolvedStyle?.indicatorInner?.fillColour)}`,
-          `border-color:${cssColor(resolvedStyle?.indicatorInner?.borderColour)}`,
-          innerVisible ? 'opacity:1; transform:scale(1)' : 'opacity:0; transform:scale(0.7)',
-        ].join('; '),
-        labelStyle: [
-          `color:${cssColor(resolvedStyle?.label?.colour)}`,
-          `font-size:${Math.max(1, numberOr(resolvedStyle?.label?.fontSize, 11))}px`,
-          `font-weight:${resolvedStyle?.label?.fontWeight ?? 600}`,
-          `letter-spacing:${numberOr(resolvedStyle?.label?.letterSpacing, 0)}px`,
-          resolvedStyle?.label?.fontFamily ? `font-family:${JSON.stringify(resolvedStyle.label.fontFamily)}` : '',
-          resolvedStyle?.label?.fontStyle ? `font-style:${String(resolvedStyle.label.fontStyle).trim().toLowerCase()}` : '',
-          resolvedStyle?.label?.textTransform ? `text-transform:${resolvedStyle.label.textTransform}` : '',
-        ].filter(Boolean).join('; '),
+        resolved: resolveChoice(row, flags, previewed),
       };
     });
   });
-  let radioGroupStyle = $derived.by(() => {
-    if (!isRadioGroupControl) return '';
-    return [
-      `padding:${contentBox.paddingTop}px ${contentBox.paddingRight}px ${contentBox.paddingBottom}px ${contentBox.paddingLeft}px`,
-      `gap:${contentBox.gap}px`,
-      `--radio-columns:${Math.max(1, radioGroupLayout.columns)}`,
-      `--radio-rows:${Math.max(1, radioGroupLayout.rowCount)}`,
-    ].join('; ');
+  let choiceLayout = $derived.by(() => {
+    if (!isRadioGroupControl) return null;
+    const first = choiceOptions[0]?.resolved;
+    const indicator = first?.indicatorOuter?.visible
+      ? first.indicatorOuter.width
+      : (choiceStyle !== 'tab' && first?.indicatorInner?.visible ? first.indicatorInner.width : 0);
+    return choiceGroupLayout({
+      style: choiceStyle,
+      behavior: sourceBehavior,
+      valueRows,
+      width: displayW,
+      height: displayH,
+      padding: {
+        top: sourceContentLayout?.paddingTop, right: sourceContentLayout?.paddingRight,
+        bottom: sourceContentLayout?.paddingBottom, left: sourceContentLayout?.paddingLeft,
+      },
+      gap: sourceContentLayout?.gap,
+      labelWidths: choiceOptions.map((option) => measureChoiceLabel(option.label, option.resolved.label)),
+      indicator,
+      indicatorGap: first?.whole?.indicatorGap ?? 6,
+    });
   });
+  // --- Its options as parts (choiceGroupLayout.js CHOICE_PARTS, utils/choiceGroupMotion.js) ------
+  // Which parts anything COULD play on: a part with something on it is drawn ready to move, the
+  // thumb on a layer of its own. Outside Preview nothing plays, and the group draws as it always did.
+  let choiceAnimated = $derived(isRadioGroupControl && keyframeEntries.length + (interactionRuntime?.transitions?.partTransitions?.size ?? 0) > 0
+    ? animatedParts({ partTransitions: interactionRuntime?.transitions?.partTransitions, keyframeEntries })
+    : NO_CHOICE_PARTS);
+  let choiceChosenIndex = $derived(choiceOptions.findIndex((option) => option.flags.selected));
+  // The options' and the thumb's timings: what COULD play on them, not what changed this frame. The
+  // pointer going from one option to the next changes no state of the control's, and a move of the
+  // thumb is a new choice whatever made it (the hand, a script, the synth).
+  let choiceTimings = $derived(isRadioGroupControl ? (interactionRuntime?.transitions?.partTransitions ?? null) : null);
+  let choiceThumbOn = $derived(!choiceMulti && choiceAnimated.has('thumb') && choiceChosenIndex >= 0);
+
+  /** The colour frames on several parts at once, channel by channel; null when there are none. */
+  function joinedChannels(...all) {
+    const present = all.filter(Boolean);
+    if (!present.length) return null;
+    return Object.fromEntries(['paint', 'shape', 'stroke', 'text', 'gradient', 'image'].map((channel) => [channel, present.flatMap((lists) => lists[channel] ?? [])]));
+  }
+  /**
+   * What moves one option, its face and its words together: where it stands among the options (a
+   * staggered animation reads it, utils/optionStagger.js), its own scale and opacity as its states
+   * set them, eased on `Parts.option`'s transition, and what plays on every option and on the chosen
+   * one. Its colour frames are set only where some are played, so the control's own still reach it.
+   */
+  function choiceMotionCss(index, option, count) {
+    const chosen = option.flags.selected;
+    const moves = [...(activeKeyframes?.parts?.get?.('option') ?? []), ...(chosen ? (activeKeyframes?.parts?.get?.('chosen') ?? []) : [])];
+    const colours = joinedChannels(keyframeColours?.get?.('option'), chosen ? keyframeColours?.get?.('chosen') : null);
+    const bucket = choiceTimings?.get?.('option') ?? null;
+    const motion = option.resolved.motion;
+    return [
+      optionRankVars(index, count, choiceChosenIndex),
+      motion.scale !== 1 || motion.opacity !== 1 ? `scale:${motion.scale};opacity:${motion.opacity};` : '',
+      bucket ? transitionDeclaration({ transform: bucket.transform ?? null, opacity: bucket.opacity ?? null, size: null, colour: null }, { target: 'root' }) : '',
+      animationDeclaration(moves),
+      colours ? colourVariables(colours) : '',
+    ].join('');
+  }
+  /** One option's words: their scale and motion, their colour frames, and a text effect's pieces. */
+  function choiceLabelPlay(option) {
+    const chosen = option.flags.selected;
+    const moves = [...(activeKeyframes?.parts?.get?.('optionLabel') ?? []), ...(chosen ? (activeKeyframes?.parts?.get?.('chosenLabel') ?? []) : [])];
+    const colours = joinedChannels(keyframeColours?.get?.('optionLabel'), chosen ? keyframeColours?.get?.('chosenLabel') : null);
+    const bucket = choiceTimings?.get?.('optionLabel') ?? null;
+    const scale = option.resolved.motion.labelScale;
+    const words = (chosen ? activeKeyframes?.texts?.get?.('chosenLabel')?.at(-1) : null) ?? activeKeyframes?.texts?.get?.('optionLabel')?.at(-1) ?? null;
+    const outer = [
+      scale !== 1 ? `scale:${scale};` : '',
+      bucket ? transitionDeclaration({ transform: bucket.transform ?? null, opacity: bucket.opacity ?? null, size: null, colour: null }, { target: 'root' }) : '',
+      animationDeclaration(moves),
+      colours ? colourVariables(colours) : '',
+    ].join('');
+    let pieces = null;
+    if (words) {
+      const cut = splitText(option.label, words.effect.split);
+      const styles = textPieceStyles(words.effect, cut, { phase: words.phase, seedText: `${core?.id ?? ''}:${option.key}:${words.name}`, at: words.at ?? null });
+      pieces = cut.map((piece, k) => ({ text: piece.text, style: styles[k] }));
+    }
+    return { outer, colours: !!colours, pieces };
+  }
+
+  let choiceItems = $derived((choiceLayout?.items ?? []).map((item, index, all) => {
+    const option = choiceOptions[index];
+    return {
+      key: item.key,
+      id: `${svgIdSeed}-choice-${index}`,
+      label: option.label,
+      left: item.left,
+      top: item.top,
+      width: item.width,
+      height: item.height,
+      padX: option.resolved.whole.paddingX ?? item.padX,
+      selected: option.flags.selected,
+      focused: option.flags.focused,
+      editTarget: choiceEditTargets.includes(option.rowId),
+      resolved: option.resolved,
+      // Its mark is the thumb's, drawn apart where it can travel.
+      thumbbed: choiceThumbOn && option.flags.selected,
+      // And under the thumb it keeps its face as it is when not chosen, so a key stays a key while
+      // the colour travels to it (a strip's options have none: there the thumb is all there is).
+      restingBody: choiceThumbOn && option.flags.selected ? (resolveChoice(option.row, { ...option.flags, selected: false }).body ?? null) : null,
+      motion: choiceMotionCss(index, option, all.length),
+      words: choiceLabelPlay(option),
+    };
+  }));
+
+  // The thumb: the chosen option's mark in its chosen look alone (the pointer over it is the
+  // option's business), where it stands now, the way it last went, and its timing.
+  let lastThumbBox = null;
+  let lastThumbDirection = 1;
+  let choiceThumb = $derived.by(() => {
+    if (!choiceThumbOn) return null;
+    const item = choiceItems[choiceChosenIndex];
+    const option = choiceOptions[choiceChosenIndex];
+    if (!item || !option) return null;
+    const orientation = choiceOrientation(sourceBehavior);
+    const resolved = resolveChoice(option.row, { selected: true });
+    const box = thumbBox(choiceStyle, orientation, item, resolved);
+    if (!box) return null;
+    const direction = thumbDirection(lastThumbBox, box, orientation);
+    if (direction !== 0) lastThumbDirection = direction;
+    lastThumbBox = box;
+    const bucket = choiceTimings?.get?.('thumb') ?? null;
+    const colours = keyframeColours?.get?.('thumb') ?? null;
+    return {
+      box,
+      resolved,
+      edges: thumbEdges(box, displayW, displayH),
+      timing: thumbTransition(bucket, lastThumbDirection, orientation),
+      moves: animationDeclaration(activeKeyframes?.parts?.get?.('thumb') ?? null),
+      colours: colours ? colourVariables(colours) : '',
+    };
+  });
+  // A divider is hidden beside an option drawing a body of its own (the thumb, a hover): it would
+  // cut into it. Hairlines are the label's ink, faint, so they read on whatever the frame is.
+  let choiceDividers = $derived.by(() => {
+    const painted = new Set(choiceItems.filter((item) => item.resolved.body).map((item) => item.key));
+    return (choiceLayout?.dividers ?? []).map((divider) => ({ ...divider, hidden: divider.between.some((key) => painted.has(key)) }));
+  });
+  let choiceInk = $derived(choiceOptions.find((option) => !option.flags.selected)?.resolved.label.colour ?? 'FFFFFFFF');
+  let choiceBaseline = $derived.by(() => {
+    if (choiceStyle !== 'tab' || !choiceLayout?.items.length) return null;
+    const left = numberOr(sourceContentLayout?.paddingLeft, 0);
+    const vertical = choiceOrientation(sourceBehavior) === 'vertical';
+    const right = displayW - numberOr(sourceContentLayout?.paddingRight, 0);
+    const bottom = displayH - numberOr(sourceContentLayout?.paddingBottom, 0);
+    const top = numberOr(sourceContentLayout?.paddingTop, 0);
+    return vertical
+      ? { left, top, width: 1, height: Math.max(0, bottom - top), colour: fadedCss(choicePalette?.mutedText ?? choiceInk, 0.45) }
+      : { left, top: bottom - 1, width: Math.max(0, right - left), height: 1, colour: fadedCss(choicePalette?.mutedText ?? choiceInk, 0.45) };
+  });
+  let choiceActiveId = $derived(
+    (choiceItems.find((item) => item.focused) ?? choiceItems.find((item) => item.selected))?.id
+  );
+  function fadedCss(hex, alpha) {
+    const { r, g, b, a } = parseHexColor(hex);
+    return rgbaColor({ r, g, b, a: a * alpha });
+  }
   let hasIcon = $derived(!hasAnatomy && !isRadioGroupControl && !!resolvedStoredIcon?.dataUrl && icon?.source !== 'none' && contentLayoutMode !== 'text_only');
+  // An XY pad redraws itself every frame while it moves, and WebKitGTK re-ran its set's shadows and
+  // bevel over all of it each time (13 frames a second for three of them). What it draws is its pad,
+  // on its background if it has one, and no text, so the shadows are cast from a still silhouette of
+  // those instead (utils/shadowCast.js; null keeps the filter: a translucent pad, an icon, a blur).
+  let castShape = $derived(ownRenderer === 'VectorJoystick' && !hasAnatomy && !hasIcon
+    ? shadowCastShape({ background, own: joystickSilhouette(renderControl, displayW, displayH), width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
+    // A step sequencer redraws itself as it plays, a pitch or mod wheel (or a touch strip) as it
+    // moves, drum pads as they are struck, a crossfader as its handle moves, a chord pad, an
+    // arpeggiator and a note ribbon as they play, a transport as its clock runs, a matrix as its
+    // routes pulse, a looper as its loop goes round, a macro as its knob turns, and a Turing machine as
+    // its head steps, a recorder as its playhead plays, an orbit as it turns, a kinetic as its ball
+    // flies, a constellation as its probe moves, a timbre pad as its puck moves, a router as its input
+    // moves, a phrase as its head plays, a setlist as its scene changes, a harmoniser as its chords
+    // sound, a splitter as its notes route, a constraint as its bars move, a numpad as its keys are
+    // pressed, and a panic button as it waits and fires, the same way. Their own drawing is no one shape (cells and names; a
+    // wheel, and its rail, lamp and LEDs beside it; pads; a groove, a handle and its words), so only an
+    // opaque background gives them a silhouette: the wheel panels drew 6 frames a second in WebKitGTK
+    // with their sets' shadows filtered live, 52 without.
+    : ['StepSequencer', 'Ribbon', 'DrumPads', 'Crossfader', 'ChordPad', 'Arp', 'NoteRibbon', 'Transport', 'Matrix', 'Looper', 'Macro', 'Turing', 'Recorder', 'Orbit', 'Kinetic', 'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad', 'Panic'].includes(ownRenderer) && !hasAnatomy && !hasIcon
+      ? shadowCastShape({ background, own: null, width: displayW, height: displayH, filtered: /blur\(/.test(filterCSS) })
+      : null);
   let iconIsTinted = $derived(usesIconTint(icon?.tint));
   // Where the icon sits and how it is drawn: editor/iconLook.js, which a component's icon layer
   // draws with too.
@@ -3259,6 +3911,7 @@
 <div
   bind:this={rootElement}
   class="canvas-control"
+  class:stacks-alone={stacksAlone}
   class:embedded
   data-control-id={embedded ? undefined : core?.id}
   class:selected={editorInteractionEnabled && isSelected && !panelLocked}
@@ -3299,11 +3952,14 @@
   role={previewInteractive && previewRole ? previewRole
     : (inPreview && previewImageRole ? 'img' : undefined)}
   data-preview-role={previewInteractive ? (previewRole || '') : undefined}
+  aria-roledescription={previewInteractive && previewRole ? previewRoleDescription : undefined}
   data-editing={previewInteractive && previewEditing ? '' : undefined}
   tabindex={previewInteractive && !isListboxControl ? effectiveTabIndex : undefined}
   aria-label={previewInteractive || (inPreview && previewImageRole) ? previewAriaLabel : undefined}
   aria-disabled={previewInteractive ? previewAriaDisabled : undefined}
   aria-checked={previewInteractive ? previewAriaChecked : undefined}
+  aria-activedescendant={previewInteractive && isRadioGroupControl ? choiceActiveId : undefined}
+  aria-orientation={previewInteractive && isRadioGroupControl ? choiceOrientation(sourceBehavior) : undefined}
   aria-expanded={previewInteractive ? previewAriaExpanded : undefined}
   aria-haspopup={previewInteractive ? previewAriaHasPopup : undefined}
   aria-valuenow={previewInteractive ? previewAriaValueNow : undefined}
@@ -3316,42 +3972,55 @@
          (utils/keyframeAnimation.js), never from text in the document, so there is nothing to escape. -->
     {@html `<style>${activeKeyframes.rules}</style>`}
   {/if}
-  <EffectSurface effects={hasAnatomy ? null : effects} width={displayW} height={displayH} shadowsOnly target="component">
+  <EffectSurface effects={hasAnatomy ? null : effects} width={displayW} height={displayH} shadowsOnly target="component" {castShape}>
   {#if separateBackground && !hasAnatomy}
     <div class="control-background" style={filterCSS}>
-      <BackgroundRenderer {background} width={displayW} height={displayH} />
+      <BackgroundRenderer {background} width={displayW} height={displayH} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />
     </div>
   {/if}
-  <div bind:this={controlContentElement} class="control-content" class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}">
+  <div bind:this={controlContentElement} class="control-content" class:labels-hang={labelsHang || (tiLive && (tiMotion.focusRing || tiMotion.floatLabel)) || (spinnerLive && spinnerMotion.deltaThrown)} class:absorbs-fill={!hasAnatomy && !!absorbedFillCSS} class:absorbs-gradient={!hasAnatomy && absorbedGradient} class:img-own={imageLive} style="{filterCSS} {hasAnatomy ? '' : (absorbedFillCSS ?? '')}{imageLive && imageTilt ? ` transform: ${imageTilt};` : ''}">
+    {#if imageLive}
+      <ImageMotion
+        motion={imageMotion}
+        fillCSS={background ? plainFillCSS(background, displayW, displayH) : ''}
+        fxLive={!$systemReducedMotion}
+        demoAllowed={imageSection?.__testSignals !== false}
+        bind:tilt={imageTilt}
+      />
+    {/if}
     {#if hasAnatomy}
-      <ControlAnatomy control={renderControl} runtime={interactionRuntime} width={displayW} height={displayH} checked={interactionRuntime ? lampLit : behavior?.defaultValue === true} label={rawTextContent} captionShown={captionShownByLabel} />
+      <ControlAnatomy control={renderControl} runtime={interactionRuntime} {drawnValue} width={displayW} height={displayH} checked={interactionRuntime ? lampLit : behavior?.defaultValue === true} label={rawTextContent} captionShown={captionShownByLabel} partTexts={activeKeyframes?.texts ?? null}
+        partAnimations={activeKeyframes?.parts ?? null} partColours={anatomyColours} partTransitions={activeTransitions?.partTransitions ?? null} />
     {/if}
     {#if background && !separateBackground && !hasAnatomy}
-      <BackgroundRenderer {background} width={displayW} height={displayH} absorbFill={!!absorbedFillCSS} />
+      <BackgroundRenderer {background} width={displayW} height={displayH} absorbFill={!!absorbedFillCSS} reducedMotion={patternsStill} patternAnimations={activeKeyframes?.patterns ?? null} patternTiming={activeTransitions?.rootTransitions?.get?.('colour') ?? null} {imageMoves} />
     {/if}
 
     {#if ownRenderer === 'LcdDisplay'}
       {#if renderControl?._children?.Display?.parameterEditor}
       <ParameterStatusEditor model={previewParameterEditor ?? parameterStatusDesignModel(allControls)} control={renderControl} {allControls} width={displayW} height={displayH} />
       {:else}
-      <LcdDisplayRenderer control={renderControl} allControls={allControls} width={displayW} height={displayH} />
+      <LcdDisplayRenderer control={renderControl} allControls={allControls} width={displayW} height={displayH} live={previewSessionOverride != null} />
       {/if}
     {:else if ownRenderer === 'Meter' && !hasAnatomy}
-      <MeterRenderer control={renderControl} width={displayW} height={displayH} />
+      <MeterRenderer control={renderControl} width={displayW} height={displayH} {drawnValue}
+        partAnimations={activeKeyframes?.parts ?? null} partColours={keyframeColours} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Shape'}
-      <ShapeRenderer control={renderControl} width={displayW} height={displayH} />
+      <ShapeRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Keyboard'}
       <KeyboardRenderer
         control={renderControl}
         width={displayW}
         height={displayH}
         held={previewSession?.keyboardHeld ?? []}
+        partAnimations={activeKeyframes?.parts ?? null}
+        partColours={keyframeColours}
       />
     {:else if ownRenderer === 'StepSequencer'}
-      <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} />
+      <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'MenuBar'}
       <MenuBarRenderer control={renderControl} width={displayW} height={displayH}
-        open={previewMenuBar?.open ?? ''} lit={previewMenuBar?.lit ?? ''} states={previewMenuBar?.states ?? null} />
+        open={previewMenuBar?.open ?? ''} lit={(menuBarLive && menuBarDemoLit) || (previewMenuBar?.lit ?? '')} states={previewMenuBar?.states ?? null} />
     {:else if ownRenderer === 'TabContainer'}
       <TabContainerRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'ScrollArea'}
@@ -3359,20 +4028,20 @@
         control={renderControl}
         width={displayW}
         height={displayH}
-        offset={previewSession?.scrollOffset ?? null}
+        offset={scrollLive && scrollDrawn ? scrollDrawn : (previewSession?.scrollOffset ?? null)}
       />
     {:else if ownRenderer === 'Envelope'}
-      <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} />
+      <EnvelopeRenderer control={renderControl} width={displayW} height={displayH} activeIndex={previewSession?.envActiveIndex ?? -1} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Matrix'}
-      <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} />
+      <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'VectorJoystick'}
-      <JoystickRenderer control={renderControl} width={displayW} height={displayH} />
+      <JoystickRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Numpad'}
-      <NumpadRenderer control={renderControl} width={displayW} height={displayH} />
+      <NumpadRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Crossfader'}
-      <CrossfaderRenderer control={renderControl} width={displayW} height={displayH} />
+      <CrossfaderRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Ribbon'}
-      <RibbonRenderer control={renderControl} width={displayW} height={displayH} />
+      <RibbonRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Macro'}
       {#if macroKnobRing}
         <div class="macro-knob-ring" style={macroKnobRing} aria-hidden="true"></div>
@@ -3390,45 +4059,45 @@
           renderIdNamespace={`${svgIdSeed}-knob`}
         />
       {/if}
-      <MacroRenderer control={renderControl} width={displayW} height={displayH} dragging={previewSession?.dragging === true} idPrefix={svgIdSeed} series={seriesPalette} tone={instrumentTone} ownKnob={!macroKnob} />
+      <MacroRenderer control={renderControl} width={displayW} height={displayH} dragging={previewSession?.dragging === true} idPrefix={svgIdSeed} series={seriesPalette} tone={instrumentTone} ownKnob={!macroKnob} {drawnValue} live={previewSessionOverride != null} bind:demoValue={macroDemoValue} />
     {:else if ownRenderer === 'Orbit'}
-      <OrbitRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} />
+      <OrbitRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Looper'}
-      <LooperRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <LooperRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Router'}
-      <RouterRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <RouterRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Timbre'}
-      <TimbreRenderer control={renderControl} width={displayW} height={displayH} idSeed={svgIdSeed} series={seriesPalette} tone={instrumentTone} />
+      <TimbreRenderer control={renderControl} width={displayW} height={displayH} idSeed={svgIdSeed} series={seriesPalette} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Turing'}
-      <TuringRenderer control={renderControl} width={displayW} height={displayH} />
+      <TuringRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Kinetic'}
-      <KineticRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <KineticRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Constellation'}
-      <ConstellationRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <ConstellationRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Constraint'}
-      <ConstraintRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} tone={instrumentTone} />
+      <ConstraintRenderer control={renderControl} width={displayW} height={displayH} series={seriesPalette} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'ChordPad'}
-      <ChordPadRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <ChordPadRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Arp'}
-      <ArpRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <ArpRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'NoteRibbon'}
-      <NoteRibbonRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <NoteRibbonRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'DrumPads'}
-      <DrumPadsRenderer control={renderControl} width={displayW} height={displayH} />
+      <DrumPadsRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Panic'}
-      <PanicRenderer control={renderControl} width={displayW} height={displayH} />
+      <PanicRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'SplitZone'}
-      <SplitZoneRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <SplitZoneRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Phrase'}
-      <PhraseRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <PhraseRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Recorder'}
-      <RecorderRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <RecorderRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Harmoniser'}
-      <HarmoniserRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <HarmoniserRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Setlist'}
-      <SetlistRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <SetlistRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Transport'}
-      <TransportRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} />
+      <TransportRenderer control={renderControl} width={displayW} height={displayH} tone={instrumentTone} live={previewSessionOverride != null} />
     {/if}
 
     <!-- ce.draw: whatever a script has drawn on THIS control, painted over its normal content.
@@ -3444,6 +4113,7 @@
         height={displayH}
         editable={editorInteractionEnabled && isSelected && !isEditorLocked}
         {scale}
+        live={previewSessionOverride != null}
       />
     {/if}
 
@@ -3466,6 +4136,7 @@
         scrollTop={previewSession?.listboxScrollTop ?? 0}
         hoveredIndex={previewSession?.listboxHoverIndex ?? -1}
         filterText={previewListboxFilter?.value ?? ''}
+        live={previewSessionOverride != null}
       />
       {#if previewListboxFilter?.visible && previewInteractive}
         <input
@@ -3487,28 +4158,47 @@
         class="canvas-text-input"
         type="text"
         style={tiStyle}
-        value={tiValue}
+        value={tiLive && tiDemoText != null ? tiDemoText : tiValue}
         placeholder={tiPlaceholder}
         disabled={previewTextField?.disabled === true}
         readonly={!previewInteractive || previewTextField?.readOnly === true}
         tabindex={previewInteractive ? (previewTextField?.tabIndex ?? 0) : -1}
-        oninput={previewInteractive ? onpreviewtextinput : undefined}
+        oninput={previewInteractive ? (event) => { tiTyped = event.currentTarget.value; tiKeys += 1; onpreviewtextinput?.(event); } : undefined}
         onkeydown={previewInteractive ? onpreviewtextkeydown : undefined}
-        onfocus={previewInteractive ? onpreviewtextfocus : undefined}
-        onblur={previewInteractive ? onpreviewtextblur : undefined}
+        onfocus={previewInteractive ? (event) => { tiFocused = true; onpreviewtextfocus?.(event); } : undefined}
+        onblur={previewInteractive ? (event) => { tiFocused = false; tiTyped = null; onpreviewtextblur?.(event); } : undefined}
         onpointerdown={previewInteractive ? (event) => event.stopPropagation() : undefined}
       />
+      {#if tiLive}
+        <TextInputMotion
+          motion={tiMotion}
+          value={tiValue}
+          typed={tiTyped}
+          keys={tiKeys}
+          focused={tiFocused}
+          placeholder={tiPlaceholder}
+          fxLive={!$systemReducedMotion}
+          demoAllowed={tiSection?.__testSignals !== false}
+          ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+          accent={cssColor(renderControl?._children?.Background?._children?.Border?.colour ?? 'FF5B9BD5')}
+          bind:demoText={tiDemoText}
+        />
+      {/if}
     {/if}
 
     {#if isSliderControl && !hasAnatomy}
       <SliderFamilyRenderer
         control={renderControl}
         runtime={interactionRuntime}
+        clipDrawing={labelsHang}
+        {drawnValue}
         width={displayW}
         height={displayH}
         partTransitions={activeTransitions?.partTransitions ?? null}
         partAnimations={activeKeyframes?.parts ?? null}
-        partColours={keyframeColours}
+        partColours={bodyColours}
+        partTexts={activeKeyframes?.texts ?? null}
+        emits={activeKeyframes?.emits?.length ? activeKeyframes.emits : null}
         debug={interactionDebugEnabled}
       />
     {/if}
@@ -3524,7 +4214,9 @@
             ?? activeTransitions?.partTransitions?.get?.(part?.meta?.booleanInputs?.paintFrom)
             ?? null}
           animationList={activeKeyframes?.parts?.get?.(partName) ?? null}
-          colourChannels={keyframeColours ? (keyframeColours.get(partName) ?? {}) : null}
+          textEffect={activeKeyframes?.texts?.get?.(partName)?.at(-1) ?? null}
+          patternAnimations={activeKeyframes?.partPatterns?.get?.(partName) ?? null}
+          colourChannels={bodyColours ? (bodyColours.get(partName) ?? {}) : null}
           fadeHidden={fadeableParts.has(partName)}
           debug={interactionDebugEnabled}
           editableInput={editableInputForPart(part)}
@@ -3534,6 +4226,28 @@
           oneditableblur={editableHandlerForPart(part, 'blur')}
         />
       {/each}
+    {/if}
+    {#if spinnerLive}
+      {@const sb = control?._children?.Behavior}
+      <SpinnerMotion
+        motion={spinnerMotion}
+        range={spinnerRange}
+        value={spinnerDemoValues?.value ?? getCurrentRangeValue(sb, previewSession)}
+        start={spinnerDemoValues?.start ?? getRangeStartValue(sb, previewSession)}
+        end={spinnerDemoValues?.end ?? getRangeEndValue(sb, previewSession)}
+        realValue={getCurrentRangeValue(sb, previewSession)}
+        realStart={getRangeStartValue(sb, previewSession)}
+        realEnd={getRangeEndValue(sb, previewSession)}
+        min={getRangeMin(sb)}
+        max={getRangeMax(sb)}
+        step={getRangeStep(sb)}
+        held={previewSession?.pressed === true || previewSession?.dragging === true}
+        fxLive={!$systemReducedMotion}
+        demoAllowed={spinnerSection?.__testSignals !== false}
+        ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+        accent={cssColor(renderControl?._children?.Background?._children?.Border?.colour ?? 'FF5B9BD5')}
+        bind:demoValues={spinnerDemoValues}
+      />
     {/if}
 
     {#if interactionDebugEnabled && interactionDebugSummary}
@@ -3553,41 +4267,35 @@
       </div>
     {/if}
 
-    {#if isRadioGroupControl && radioGroupItems.length}
-      <div class="radio-group-content" style={radioGroupStyle}>
-        {#each radioGroupItems as item (item.id)}
-          <div
-            class="radio-group-item"
-            class:selected={item.selected}
-            class:edit-target={item.editTarget}
-            class:segmented={radioGroupVisualStyle === 'segmented'}
-            class:tab={radioGroupVisualStyle === 'tab'}
-          >
-            <div class="radio-group-item-shell">
-              <BackgroundRenderer background={item.shellBackground} width={item.shellWidth} height={item.shellHeight} />
-            </div>
-            <div class="radio-group-item-content" style={item.contentStyle}>
-              {#if item.indicatorOuterVisible}
-                <span class="radio-indicator-outer" style={item.indicatorOuterStyle}>
-                  {#if item.indicatorInnerVisible}
-                    <span class="radio-indicator-inner" style={item.indicatorInnerStyle}></span>
-                  {/if}
-                </span>
-              {:else if item.indicatorInnerStandalone}
-                <span class="radio-indicator-inner standalone" style={item.indicatorInnerStyle}></span>
-              {/if}
-              <span class="radio-group-label" style={item.labelStyle}>{item.label}</span>
-            </div>
-            {#if item.editTarget}
-              <div class="radio-edit-target-badge">Editing</div>
-            {/if}
-          </div>
-        {/each}
-      </div>
+    {#if isRadioGroupControl && choiceItems.length}
+      <ChoiceGroup
+        style={choiceStyle}
+        orientation={choiceOrientation(sourceBehavior)}
+        items={choiceItems}
+        dividers={choiceDividers}
+        dividerColour={fadedCss(choiceInk, 0.3)}
+        baseline={choiceBaseline}
+        focusColour={cssColor(choicePalette?.focus ?? 'FF5B9BD5')}
+        optionRole={choiceMulti ? 'checkbox' : 'radio'}
+        interactive={previewInteractive}
+        thumb={choiceThumb}
+      />
     {/if}
 
     {#if isComboboxControl}
-      <div class="combobox-arrow" aria-hidden="true"></div>
+      <div class="combobox-arrow" class:cb-turned={comboboxLive && comboboxMotion.arrowTurn && previewAriaExpanded === true} class:cb-turns={comboboxLive && comboboxMotion.arrowTurn && !$systemReducedMotion} aria-hidden="true"></div>
+      {#if comboboxLive}
+        <ComboboxMotion
+          motion={comboboxMotion}
+          rows={valueRows}
+          shown={String(interactionRuntime?.signals?.valueDisplay ?? '')}
+          expanded={previewAriaExpanded === true}
+          fxLive={!$systemReducedMotion}
+          demoAllowed={comboboxSection?.__testSignals !== false}
+          ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+          bind:demoText={comboboxDemoText}
+        />
+      {/if}
     {/if}
 
     {#if hasLamp && !hasAnatomy}
@@ -3871,6 +4579,8 @@
       <img class="native-text-preview" style={nativePreviewStyle} src={nativePreviewData} alt="" />
     {/if}
 
+    <!-- A piece of words with a text effect on it; a reel's letter is a window on its column. -->
+    {#snippet wordPiece(piece)}{#if piece.column}<span style={REEL_WINDOW}><span style={piece.style}>{piece.column}</span></span>{:else}<span style={piece.style}>{piece.text}</span>{/if}{/snippet}
     {#if hasText && !textSet.usesCustomFlow && (!shouldUseNativeTextPreview || !nativePreviewData || showBlockTextVisual)}
       <div class="text-content" style={textStyle}>
         <!--
@@ -3885,7 +4595,19 @@
           styles are alignment and spacing, and on a single line they say the same thing one level
           up — 225 labels on the GAIA panel is 225 elements saved.
         -->
-        <span class="text-span ce-colour-anim" style="{textAnchorStyle}; {textSpanStyle}">
+        {#if ghostPieces}
+          <!-- The words a swap replaced, leaving with their "out" effect (see Text effects above). -->
+          {#key ghostText.seq}
+            <span class="text-span text-ghost" aria-hidden="true" style="{ghostText.anchor}; {ghostText.span}">
+              <span class="text-glyphs" style={ghostText.glyph}>
+                {#each ghostPieces as linePieces, index}
+                  <span class="text-line ghost-line" style={ghostText.lineStyles?.[index] ?? ''}>{#each linePieces as piece}{@render wordPiece(piece)}{/each}</span>
+                {/each}
+              </span>
+            </span>
+          {/key}
+        {/if}
+        <span class="text-span ce-colour-anim" style="{textAnchorStyle}; {textSpanStyle}{labelLive && labelMotion.marker ? '; isolation:isolate' : ''}">
           <span
             bind:this={textGlyphElement}
             class="text-glyphs"
@@ -3893,13 +4615,30 @@
             style={textGlyphAndLineStyle}
           >
             {#if foldsSoleLine}
-              {blockLineDomText(svgTextLines[0])}
+              {#if livePieces}
+                {#each livePieces[0] as piece}{@render wordPiece(piece)}{/each}
+              {:else}
+                {blockLineDomText(svgTextLines[0])}
+              {/if}
             {:else}
               {#each svgTextLines as line, index}
-                <span class="text-line" style={blockLineDomStyleFor(index)}>{blockLineDomText(line)}</span>
+                <span class="text-line" style={blockLineDomStyleFor(index)}>{#if livePieces}{#each livePieces[index] as piece}{@render wordPiece(piece)}{/each}{:else}{blockLineDomText(line)}{/if}</span>
               {/each}
             {/if}
           </span>
+          {#if labelLive}
+            <LabelMotion
+              motion={labelMotion}
+              words={renderedTextContent}
+              ownWords={String(text?.content ?? '')}
+              fxLive={labelFx}
+              demoAllowed={labelDemoAllowed}
+              padLeft={contentBox.textPaddingLeft}
+              padRight={contentBox.textPaddingRight}
+              markerColour={labelSection?.markerColour ?? 'FFFFD54A'}
+              bind:demoText={labelDemoText}
+            />
+          {/if}
         </span>
       </div>
     {/if}
@@ -3916,7 +4655,7 @@
       namespaces the <defs> ids so both can coexist in one document.
     -->
     {#snippet textVisual(ns, fillGate, drawText)}
-        <svg class="text-visual-svg" viewBox={`0 0 ${displayW} ${displayH}`} width={displayW} height={displayH} aria-hidden="true">
+        <svg class="text-visual-svg" viewBox={`0 0 ${displayW} ${displayH}`} width={displayW} height={displayH} aria-hidden="true" style={textVisualEffectStyle || undefined}>
           {#if customTextureFill}
             <defs>
               <filter id={`${textShapeMaskId(ns)}-texture-tint`} x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
@@ -4092,8 +4831,21 @@
     {#if hasText && showBlockLineDecorations}
       {@render blockLineDecorations('front')}
     {/if}
+
+    {#if frontPatterns}
+      <!-- Patterns in front of the content: over the text, clipped to the control's shape. -->
+      <PatternLayers {background} place="front" width={displayW} height={displayH} clip={frontPatternClip} reducedMotion={patternsStill} animations={activeKeyframes?.patterns ?? null} timing={activeTransitions?.rootTransitions?.get?.('colour') ?? null} />
+    {/if}
   </div>
   </EffectSurface>
+
+  {#if keyWords.length}
+    <div class="key-words" aria-hidden="true">
+      {#each keyWords as word (word.id)}
+        <div class="key-word" data-emitted-word style={word.style}>{word.text}</div>
+      {/each}
+    </div>
+  {/if}
 
   {#if showCustomHitZones && customHitZoneEntries.length}
     <div class="custom-hit-zone-label-tray" aria-hidden="true">
@@ -4114,7 +4866,7 @@
          still goes down unchanged and still means the panel's top-level list: the LCD and pixel
          displays resolve a data source out of it by name, which is a lookup, not geometry. -->
     <div class="children-clip" class:clipped={childrenClip} class:children-interactive={mouseChildrenTakePointer}
-      style={`${childrenClip && childrenClipRadius ? `border-radius:${childrenClipRadius}px;` : ''}${scrollViewport ? `width:${scrollViewport.w}px;height:${scrollViewport.h}px;` : ''}${tabPageRect ? `left:${tabPageRect.x}px;top:${tabPageRect.y}px;width:${tabPageRect.w}px;height:${tabPageRect.h}px;` : ''}`}>
+      style={`${childrenClip && childrenClipRadius ? `border-radius:${childrenClipRadius}px;` : ''}${scrollViewport ? `width:${scrollViewport.w}px;height:${scrollViewport.h}px;` : ''}${tabPageRect ? `left:${tabPageRect.x}px;top:${tabPageRect.y}px;width:${tabPageRect.w}px;height:${tabPageRect.h}px;` : ''}${scrollLive && scrollFade ? `-webkit-mask-image:${scrollFade};mask-image:${scrollFade};` : ''}`}>
       <div class="children-origin" class:scope-open={childScopeOpen} style="left:{childrenPad.left - childScroll.x - (tabPageRect?.x ?? 0)}px; top:{childrenPad.top - childScroll.y - (tabPageRect?.y ?? 0)}px;">
         {#if childFold}
           <SceneryGround
@@ -4158,6 +4910,64 @@
     </div>
   {/if}
 
+  {#if tabLive}
+    <TabMotion
+      motion={tabMotion}
+      control={renderControl}
+      width={displayW}
+      height={displayH}
+      pages={tabPages(renderControl)}
+      realIndex={activePageIndex(renderControlBase)}
+      drawnIndex={activePageIndex(renderControl)}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={tabSection?.__testSignals !== false}
+      accent={cssColor(renderControl?._children?.TabContainer?.accentColour ?? 'FFE2A52C')}
+      ink={cssColor(renderControl?._children?.TabContainer?.activeLabelColour ?? 'FFFFFFFF')}
+      chip={cssColor(renderControl?._children?.TabContainer?.activeTabColour ?? 'FF3A5A80')}
+      bind:demoIndex={tabDemoIndex}
+    />
+  {/if}
+  {#if menuBarLive}
+    <MenuBarMotion
+      motion={menuBarMotion}
+      width={displayW}
+      height={displayH}
+      open={previewMenuBar?.open ?? ''}
+      lit={previewMenuBar?.lit ?? ''}
+      titleIds={menuBarTitleIds}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={menuBarSection?.__testSignals !== false}
+      accent={cssColor(menuBarSection?.accent || menuBarSection?.litColour || 'FF3A5A80')}
+      bind:demoLit={menuBarDemoLit}
+    />
+  {/if}
+  {#if scrollLive}
+    <ScrollMotion
+      motion={scrollMotion}
+      control={renderControl}
+      width={displayW}
+      height={displayH}
+      real={childScrollReal}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={scrollSection?.__testSignals !== false}
+      accent={cssColor(renderControl?._children?.ScrollArea?.accentColour ?? 'FF5B9BD5')}
+      ink={cssColor(textFill?.colour ?? 'FFFFFFFF')}
+      bind:drawnOffset={scrollDrawn}
+      bind:fade={scrollFade}
+    />
+  {/if}
+  {#if frameLive}
+    <FrameMotion
+      motion={frameMotion}
+      width={displayW}
+      height={displayH}
+      radius={childrenClipRadius}
+      fxLive={!$systemReducedMotion}
+      demoAllowed={frameSection?.__testSignals !== false}
+      accent={cssColor(renderControl?._children?.Frame?.accentColour ?? 'FF5B9BD5')}
+    />
+  {/if}
+
   {#if inlineTextEditing}
     <!-- svelte-ignore a11y_autofocus -->
     <textarea
@@ -4193,6 +5003,17 @@
     position: absolute;
     box-sizing: border-box;
     cursor: default;
+  }
+  /* `isolation` makes a control a stacking context of its own, still in the document-order band (no
+     z-index: SceneryGround says why there is none). Without it the layers inside a control — its
+     words at z-index 2, a part's frames — join the SURFACE's stacking and paint over every later
+     control drawn above them: a Label's words showed through the panel laid over it, and the Film
+     Festival's Inception cut to black and kept its title. A control's own blend mode sits on this
+     element, so it still blends with what is behind it. Not for a control with a layer inside that
+     blends (blendsThroughControl): that layer has to reach what is behind the control, and in a
+     context of its own it would blend with nothing — a Photoshop knob's dodge layers went white. */
+  .canvas-control.stacks-alone {
+    isolation: isolate;
   }
   .canvas-control.embedded { pointer-events: none; }
   .macro-knob-ring { position: absolute; border-radius: 50%; pointer-events: none; }
@@ -4362,6 +5183,33 @@
     overflow: hidden;
     pointer-events: none;
   }
+  /* A knob's or slider's readout and thrown words hang past its box (SliderFamilyRenderer clips its
+     drawing to the box itself instead); so do a Text input's focus ring and floated name
+     (TextInputMotion.svelte). */
+  .control-content.labels-hang { overflow: visible; }
+
+  /* Words a button threw: up from the key by --ce-emit-y, growing a little, and fading after they
+     have been read (the slider renderer's thrown words, on a key). From/to only: a percentage stop
+     in a component's keyframes puts its class on every element it draws (Svelte 5). */
+  .key-words { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .key-word {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    line-height: 1;
+    font-weight: 700;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    animation-name: ce-key-word-move, ce-key-word-fade;
+    animation-fill-mode: both;
+  }
+  @keyframes ce-key-word-move {
+    from { translate: 0 0; scale: 0.85; }
+    to { translate: 0 var(--ce-emit-y, -36px); scale: 1.12; }
+  }
+  @keyframes ce-key-word-fade {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
 
   /* A plain fill paints on .control-content and text on .text-span; both glide with the control's
      colour timing, which arrives as an inherited custom property (utils/transitionCss.js). */
@@ -4373,8 +5221,12 @@
      and a container draws the controls inside it inside its own element, so every control starts
      from none; a control with colour frames sets its own inline, which wins. Then the fill where
      it is absorbed onto this element, and the control's text. */
-  .canvas-control { --ce-kf-paint: none; --ce-kf-shape: none; --ce-kf-stroke: none; --ce-kf-text: none; }
+  .canvas-control { --ce-kf-paint: none; --ce-kf-shape: none; --ce-kf-stroke: none; --ce-kf-text: none; --ce-kf-gradient: none; }
   .control-content.absorbs-fill { animation: var(--ce-kf-paint, none); }
+  /* An Image with motion: ImageMotion draws the picture, so the box draws only its colour under it. */
+  .control-content.img-own { background-image: none !important; }
+  /* An absorbed gradient plays its turn and shift frames instead (utils/gradientPaint.js). */
+  .control-content.absorbs-fill.absorbs-gradient { animation: var(--ce-kf-gradient, none); }
   .text-span { animation: var(--ce-kf-text, none); }
   .control-background { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 
@@ -4474,104 +5326,6 @@
     line-height: 1;
   }
 
-  .radio-group-content {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    grid-template-columns: repeat(var(--radio-columns, 1), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--radio-rows, 1), minmax(0, 1fr));
-    box-sizing: border-box;
-    pointer-events: none;
-    z-index: 3;
-  }
-
-  .radio-group-item {
-    min-width: 0;
-    min-height: 0;
-    position: relative;
-    box-sizing: border-box;
-    overflow: hidden;
-  }
-
-  .radio-group-item.edit-target::after {
-    content: '';
-    position: absolute;
-    inset: 2px;
-    border: 2px solid rgba(46, 139, 87, 0.95);
-    border-radius: 8px;
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.55),
-      0 0 10px rgba(46, 139, 87, 0.45);
-    pointer-events: none;
-    z-index: 6;
-  }
-
-  .radio-group-item-shell {
-    position: absolute;
-    inset: 0;
-  }
-
-  .radio-group-item-content {
-    position: absolute;
-    inset: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    min-height: 0;
-    box-sizing: border-box;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.1px;
-  }
-
-  .radio-indicator-outer,
-  .radio-indicator-inner {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    box-sizing: border-box;
-  }
-
-  .radio-indicator-outer {
-    border-style: solid;
-  }
-
-  .radio-indicator-inner {
-    border-style: solid;
-    transition: transform 0.14s ease, opacity 0.14s ease;
-  }
-
-  .radio-indicator-inner.standalone {
-    align-self: center;
-  }
-
-  .radio-group-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    line-height: 1.1;
-  }
-
-  .radio-edit-target-badge {
-    position: absolute;
-    right: 5px;
-    top: 5px;
-    z-index: 7;
-    border-radius: 999px;
-    padding: 2px 5px;
-    background: rgba(14, 63, 42, 0.92);
-    border: 1px solid rgba(46, 139, 87, 0.95);
-    color: #FFF;
-    font-size: 8px;
-    font-weight: 700;
-    line-height: 1;
-    text-transform: uppercase;
-    pointer-events: none;
-  }
-
   .combobox-arrow {
     position: absolute;
     right: 10px;
@@ -4585,6 +5339,9 @@
     pointer-events: none;
     z-index: 14;
   }
+  /* The Combobox's Arrow turn (utils/comboboxMotion.js): over while the list is open. */
+  .combobox-arrow.cb-turned { transform: translateY(-65%) rotate(180deg); }
+  .combobox-arrow.cb-turns { transition: transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
 
   .icon-content {
     position: absolute;
@@ -4640,6 +5397,15 @@
   .text-line {
     display: block;
     min-width: 0;
+  }
+
+  /* A swap's outgoing words: on top of nothing and under the live text, never in the way. */
+  .text-ghost {
+    pointer-events: none;
+  }
+
+  .ghost-line {
+    white-space: pre;
   }
 
   .text-glyphs.hidden-glyphs {

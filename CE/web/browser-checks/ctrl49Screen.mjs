@@ -97,7 +97,9 @@ try {
   const host = await browser.newPage({ viewport: { width: 1500, height: 1300 } });
   host.setDefaultTimeout(20000);
   host.on('pageerror', (e) => errors.push(e.message));
-  await host.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`);
+  // host.html is a second entry this dev server compiles from cold, as ctrl49.html was: it gets the same
+  // time. On the default 20 s it timed out on a slow CI runner (2026-12-10).
+  await host.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`, { timeout: DEV_SERVER_FIRST_LOAD_MS });
   await host.getByRole('button', { name: 'Controller', exact: true }).click();
   const card = host.getByTestId('ctrl49-screen-card');
   await card.scrollIntoViewIfNeeded();

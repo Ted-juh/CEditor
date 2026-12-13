@@ -71,6 +71,7 @@
   import { collectDocumentColours } from '../utils/documentColours.js';
   import { applyTextColourAtOffsets, sanitizeNotepadHtml } from '../utils/richTextEditing.js';
   import { recentColours, recordRecentColour } from '../stores/recentColours.js';
+  import { previewModeEnabled } from '../stores/interactionPreview.js';
 
   let props = $props();
   let onTabChange = $derived(props.onTabChange);
@@ -630,6 +631,9 @@
   // harvesting walks every control, so doing that synchronously for unrelated
   // x/y changes made the Colors tab add a full document traversal per frame.
   // Scan immediately when opening a panel, then coalesce later mutations.
+  // In Preview the panel's scripts write to it, a meter's value four times a second, and each
+  // write walked the whole document again (a quarter of the script time under Storm, 2026-12-03):
+  // there it waits for a second's quiet.
   $effect(() => {
     const panel = $activePanel;
     if (activeTab !== 'colors' || !panel) {
@@ -643,7 +647,7 @@
       scannedColourPanelId = panel.id;
     };
     if (scannedColourPanelId !== panel.id) scan();
-    else documentColourTimer = setTimeout(scan, 80);
+    else documentColourTimer = setTimeout(scan, $previewModeEnabled ? 1000 : 80);
     return () => {
       if (documentColourTimer) clearTimeout(documentColourTimer);
       documentColourTimer = null;

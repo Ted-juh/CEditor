@@ -24,6 +24,9 @@
 
 import { COMPONENT_TYPES } from '../models/componentTypes.js';
 import { getControlCore } from './controlOrder.js';
+import { hasPatterns } from './patternLayers.js';
+import { movesByItself } from './motionSources.js';
+import { statesChangeSomething } from './quietStates.js';
 
 /**
  * Sections whose presence means a control can change, be driven, or be touched.
@@ -35,8 +38,12 @@ import { getControlCore } from './controlOrder.js';
  * to inert, which is the wrong direction, so it is asserted against the real registry in
  * sceneryModel.test.js — a type that gains behaviour must gain it here too.
  */
+// Not 'Animations' (2026-12-02): every control type an animation can go on now starts with the section,
+// empty, so a Label or a Background carries it as it carries Text. An empty section is as inert as Text;
+// one holding an animation that plays keeps its control out of the fold, per control (isScenery).
+// Nor 'States' (2026-12-08), for the same reason: every type starts with quiet states that change
+// nothing (utils/quietStates.js), and one whose states change how it looks is kept out per control.
 const DYNAMIC_SECTIONS = new Set([
-  'Animations',
   'Assets',
   'Behavior',
   'Behaviors',
@@ -52,7 +59,6 @@ const DYNAMIC_SECTIONS = new Set([
   'Parts',
   'PublishedProperties',
   'Scripts',
-  'States',
   'Value',
   'ValueChannels',
   'Variants',
@@ -70,6 +76,13 @@ export function isSceneryType(controlType) {
   const sections = type.sections;
   if (!Array.isArray(sections)) return false;
   return !sections.some((name) => DYNAMIC_SECTIONS.has(name));
+}
+
+/** Whether a control's Animations section holds an animation that can play. */
+export function animationsPlay(control) {
+  const section = control?._children?.Animations;
+  if (!section || section.enabled === false) return false;
+  return Object.values(section._children ?? {}).some((node) => node && typeof node === 'object' && node.enabled !== false);
 }
 
 /** Every type in the registry that qualifies, for tests and for reporting. */
@@ -91,9 +104,22 @@ export function isScenery(control) {
   for (const name of Object.keys(control?._children ?? {})) {
     if (DYNAMIC_SECTIONS.has(name)) return false;
   }
+  // An animation of its own that plays (any kind, on any trigger): never folded. The section empty,
+  // switched off, or holding only animations switched off, it is as still as Text.
+  if (animationsPlay(control)) return false;
+  // A state that changes how it looks (a hover colour, a pressed scale): never folded. Quiet states,
+  // which every type starts with, change nothing and are as still as Text.
+  if (statesChangeSomething(control?._children?.States)) return false;
   // A Label that shows something of a control (utils/labelShows.js) reads that control's value as
   // it moves: never folded into the still picture.
   if (String(control?._children?.Text?.shows ?? '')) return false;
+  // A control moving by its own motion (utils/motionSources.js, `stillWhenOff`: a Label's underline or
+  // marquee, a Shape's spin, an Image's drift) moves in Preview and the player: never folded either. Each
+  // such section at its defaults is as inert as Text, which is why none is a dynamic section. 2026-12-01.
+  if (movesByItself(control)) return false;
+  // A pattern (utils/patternLayers.js) moves on its own, and the ground is a still picture; one that
+  // does not move is rare enough to keep live rather than teach the ground to draw it. 2026-11-24.
+  if (hasPatterns(control?._children?.Background)) return false;
   return true;
 }
 
@@ -112,9 +138,10 @@ export function isScenery(control) {
  * player host and the live-value/channel path, and the live path requires a `Value` or
  * `ValueChannels` section, which is a dynamic section, which means the control was never scenery.
  * Nor can a script make a foldable control dynamic behind the ground's back: a control's sections
- * come from its type, and both doors that could add one refuse — ce.panel.define answers "has no
- * States section" and set() answers "not a section this control has". sceneryScripts.test.js pins
- * all of it.
+ * come from its type, and set() answers "not a section this control has". ce.panel.define used to
+ * answer "has no States section" for a Label too; since 2026-12-08 every type but the TestBox starts
+ * with quiet states, and a state a script defines is a document write like any other, so the plan,
+ * read off the document, takes that control out of the ground. sceneryScripts.test.js pins all of it.
  *
  * What remains is a rate problem rather than a correctness one — an animation writing a folded
  * label sixty times a second would re-bake the ground sixty times a second — and that is handled
@@ -130,6 +157,24 @@ function boxOf(control) {
     y: Number(t.y) || 0,
     w: Number(t.width) || 0,
     h: Number(t.height) || 0,
+  };
+}
+
+/**
+ * A box as far as a scene's moves take it (sceneFormat.js sceneMoveReach): out by its travel each
+ * way, grown by its largest scale about its centre, and, if it turns, to its diagonal.
+ */
+function reachedBox(box, reach) {
+  if (!reach) return box;
+  const scale = Math.max(1, Number(reach.scale) || 1);
+  const across = reach.turns ? Math.hypot(box.w, box.h) * scale : 0;
+  const growX = Math.max((box.w * (scale - 1)) / 2, (across - box.w) / 2, 0);
+  const growY = Math.max((box.h * (scale - 1)) / 2, (across - box.h) / 2, 0);
+  return {
+    x: box.x - reach.left - growX,
+    y: box.y - reach.up - growY,
+    w: box.w + reach.left + reach.right + 2 * growX,
+    h: box.h + reach.up + reach.down + 2 * growY,
   };
 }
 
@@ -156,7 +201,7 @@ function overlaps(a, b) {
  * milliseconds, on every hover. The ground is a function of the panel alone. Holding a control live
  * is sceneryHoldSet's job, and it works by drawing over the ground rather than by changing it.
  */
-export function planSceneryFold(orderedControls, neverFold = null) {
+export function planSceneryFold(orderedControls, neverFold = null, moves = null) {
   const controls = orderedControls ?? [];
   // A control a script has written to is treated exactly as a dynamic one: it stays live, and it
   // blocks anything it covers, so the overlap invariant below holds unchanged.
@@ -165,7 +210,8 @@ export function planSceneryFold(orderedControls, neverFold = null) {
     const id = getControlCore(control)?.id;
     return !(id != null && neverFold?.has(String(id)));
   });
-  const boxes = controls.map(boxOf);
+  // A control a scene moves covers everywhere it goes, not only its box (sceneMoveReach).
+  const boxes = controls.map((control) => reachedBox(boxOf(control), moves?.get?.(String(getControlCore(control)?.id ?? '')) ?? null));
 
   const ground = [];
   const live = [];

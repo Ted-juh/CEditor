@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "7fa0106c",
+  "fingerprint": "f691e6e6",
   "set": {
     "id": "walnut",
     "name": "Walnut",
@@ -71,6 +71,7 @@
       "display.screen": "FF161009",
       "display.backlight": "FF322D27",
       "panel.surface": "FF4A3226",
+      "control.readout": "{text.label}",
       "section.surface": "FF3A271E"
     },
     "lamp": {
@@ -1096,6 +1097,7 @@
       },
       "Group": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1125,6 +1127,7 @@
       },
       "Container": {
         "component": {
+          "Frame.accentColour": "{accent}",
           "Text.Fill.colour": "{text.primary}",
           "Text.Font.family": "Libre Franklin",
           "Background.Fill.gradientEnabled": false,
@@ -1195,6 +1198,7 @@
           "ScrollArea.scrollbarSize": 10,
           "ScrollArea.trackColour": "{control.track}",
           "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
           "Background.Fill.gradientEnabled": false,
           "Effects.Bevel.enabled": false,
           "Background.Effects.Material.enabled": true,

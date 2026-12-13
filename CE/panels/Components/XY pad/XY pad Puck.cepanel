@@ -1,0 +1,605 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "efafcd85-c0b5-4e1a-9f3d-efafcd85efaf",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "XY pad Puck",
+  "scriptId": "component_joystick-puck",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1020,
+  "height": 654,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FFB3873A",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "GrowUnderHand.x",
+      "label": "GrowUnderHand X",
+      "controlName": "GrowUnderHand",
+      "path": "GrowUnderHand.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "GrowUnderHand.y",
+      "label": "GrowUnderHand Y",
+      "controlName": "GrowUnderHand",
+      "path": "GrowUnderHand.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TouchRipple.x",
+      "label": "TouchRipple X",
+      "controlName": "TouchRipple",
+      "path": "TouchRipple.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TouchRipple.y",
+      "label": "TouchRipple Y",
+      "controlName": "TouchRipple",
+      "path": "TouchRipple.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "HeldGlow.x",
+      "label": "HeldGlow X",
+      "controlName": "HeldGlow",
+      "path": "HeldGlow.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "HeldGlow.y",
+      "label": "HeldGlow Y",
+      "controlName": "HeldGlow",
+      "path": "HeldGlow.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Stretch.x",
+      "label": "Stretch X",
+      "controlName": "Stretch",
+      "path": "Stretch.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Stretch.y",
+      "label": "Stretch Y",
+      "controlName": "Stretch",
+      "path": "Stretch.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Settle.x",
+      "label": "Settle X",
+      "controlName": "Settle",
+      "path": "Settle.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Settle.y",
+      "label": "Settle Y",
+      "controlName": "Settle",
+      "path": "Settle.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "saddle"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1761276037000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":620,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"XY pad · Puck","_children":{"Fill":{"colour":"FF1E140A"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1761276037001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":960,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"under the hand: point at a pad, press it, drag the puck and let it go. Stretch moves by itself in Preview too.","_children":{"Fill":{"colour":"FF22170A"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHand","id":"ctrl_1761276037002","description":"Grow under hand: the puck grows under the pointer, and stays grown while it is dragged.","controlType":"VectorJoystick"},
+        "Transform": {"x":90,"y":96,"width":200,"height":170},
+        "Joystick": {"growHand":true},
+        "Animations": {"presetSettings":{"ce:joystick:grow-under-hand":{"revision":1,"fields":{"Joystick.growHand":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHandCaption","id":"ctrl_1761276037003","controlType":"Label"},
+        "Transform": {"x":40,"y":278,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Grow under hand","_children":{"Fill":{"colour":"FF1E140A"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHandHow","id":"ctrl_1761276037004","controlType":"Label"},
+        "Transform": {"x":40,"y":300,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"THE POINTER OVER IT","_children":{"Fill":{"colour":"FF2C0A02"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GrowUnderHandWhat","id":"ctrl_1761276037005","controlType":"Label"},
+        "Transform": {"x":44,"y":318,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the puck grows under the pointer, and stays grown while it is dragged","_children":{"Fill":{"colour":"FF22170A"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TouchRipple","id":"ctrl_1761276037006","description":"Touch ripple: a ring spreads from where the pad is touched.","controlType":"VectorJoystick"},
+        "Transform": {"x":410,"y":96,"width":200,"height":170},
+        "Joystick": {"touchRipple":true},
+        "Animations": {"presetSettings":{"ce:joystick:touch-ripple":{"revision":1,"fields":{"Joystick.touchRipple":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TouchRippleCaption","id":"ctrl_1761276037007","controlType":"Label"},
+        "Transform": {"x":360,"y":278,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Touch ripple","_children":{"Fill":{"colour":"FF1E140A"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TouchRippleHow","id":"ctrl_1761276037008","controlType":"Label"},
+        "Transform": {"x":360,"y":300,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A TOUCH","_children":{"Fill":{"colour":"FF2C0A02"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TouchRippleWhat","id":"ctrl_1761276037009","controlType":"Label"},
+        "Transform": {"x":364,"y":318,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a ring spreads from where the pad is touched","_children":{"Fill":{"colour":"FF22170A"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlow","id":"ctrl_1761276037010","description":"Held glow: the puck glows, breathing slowly, for as long as it is held.","controlType":"VectorJoystick"},
+        "Transform": {"x":730,"y":96,"width":200,"height":170},
+        "Joystick": {"heldGlow":true},
+        "Animations": {"presetSettings":{"ce:joystick:held-glow":{"revision":1,"fields":{"Joystick.heldGlow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlowCaption","id":"ctrl_1761276037011","controlType":"Label"},
+        "Transform": {"x":680,"y":278,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Held glow","_children":{"Fill":{"colour":"FF1E140A"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlowHow","id":"ctrl_1761276037012","controlType":"Label"},
+        "Transform": {"x":680,"y":300,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"WHILE HELD","_children":{"Fill":{"colour":"FF2C0A02"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"HeldGlowWhat","id":"ctrl_1761276037013","controlType":"Label"},
+        "Transform": {"x":684,"y":318,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the puck glows, breathing slowly, for as long as it is held","_children":{"Fill":{"colour":"FF22170A"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Stretch","id":"ctrl_1761276037014","description":"Stretch: the puck stretches along its way as it moves fast, round again when it stops.","controlType":"VectorJoystick"},
+        "Transform": {"x":90,"y":370,"width":200,"height":170},
+        "Joystick": {"stretch":true,"demo":"scribble"},
+        "Animations": {"presetSettings":{"ce:joystick:stretch":{"revision":1,"fields":{"Joystick.stretch":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StretchCaption","id":"ctrl_1761276037015","controlType":"Label"},
+        "Transform": {"x":40,"y":552,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Stretch","_children":{"Fill":{"colour":"FF1E140A"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StretchHow","id":"ctrl_1761276037016","controlType":"Label"},
+        "Transform": {"x":40,"y":574,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"A FAST MOVE","_children":{"Fill":{"colour":"FF2C0A02"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StretchWhat","id":"ctrl_1761276037017","controlType":"Label"},
+        "Transform": {"x":44,"y":592,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the puck stretches along its way as it moves fast, round again when it stops","_children":{"Fill":{"colour":"FF22170A"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Settle","id":"ctrl_1761276037018","description":"Settle: a small bounce as the puck comes to rest.","controlType":"VectorJoystick"},
+        "Transform": {"x":410,"y":370,"width":200,"height":170},
+        "Joystick": {"returnMode":"center","returnTime":450,"returnCurve":"exp","settle":true},
+        "Animations": {"presetSettings":{"ce:joystick:settle":{"revision":1,"fields":{"Joystick.settle":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleCaption","id":"ctrl_1761276037019","controlType":"Label"},
+        "Transform": {"x":360,"y":552,"width":300,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Settle","_children":{"Fill":{"colour":"FF1E140A"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleHow","id":"ctrl_1761276037020","controlType":"Label"},
+        "Transform": {"x":360,"y":574,"width":300,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FF2C0A02"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleWhat","id":"ctrl_1761276037021","controlType":"Label"},
+        "Transform": {"x":364,"y":592,"width":292,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a small bounce as the puck comes to rest","_children":{"Fill":{"colour":"FF22170A"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:grow-under-hand",
+      "name": "Grow under hand",
+      "category": "XY pad",
+      "tags": [
+        "Puck",
+        "the pointer over it"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.growHand": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:touch-ripple",
+      "name": "Touch ripple",
+      "category": "XY pad",
+      "tags": [
+        "Puck",
+        "a touch"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.touchRipple": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:held-glow",
+      "name": "Held glow",
+      "category": "XY pad",
+      "tags": [
+        "Puck",
+        "while held"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.heldGlow": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:stretch",
+      "name": "Stretch",
+      "category": "XY pad",
+      "tags": [
+        "Puck",
+        "a fast move"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.stretch": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:joystick:settle",
+      "name": "Settle",
+      "category": "XY pad",
+      "tags": [
+        "Puck",
+        "let go"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Joystick.settle": true
+      }
+    }
+  ]
+}

@@ -21,7 +21,7 @@
 
 import { COMPONENT_TYPES } from '../models/componentTypes.js';
 import { COMPONENT_FAMILIES } from './componentVerbs.js';
-import { memberModule } from './panelApi.js';
+import { memberModule } from './panelApiRuntime.js';
 
 /**
  * The five hand-written families predate the phase-7 spec, so their section is not declared

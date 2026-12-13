@@ -1,0 +1,383 @@
+{
+  "formatVersion": 4,
+  "panelGuid": "dcef697b-c0b5-4e1a-9f3d-dcef697bdcef",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Setlist Ahead",
+  "scriptId": "component_setlist-ahead",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1124,
+  "height": 376,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF141A22",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "UpNext.index",
+      "label": "UpNext Scene",
+      "controlName": "UpNext",
+      "path": "UpNext.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Progress.index",
+      "label": "Progress Scene",
+      "controlName": "Progress",
+      "path": "Progress.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 2,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "TempoPulse.index",
+      "label": "TempoPulse Scene",
+      "controlName": "TempoPulse",
+      "path": "TempoPulse.index",
+      "min": 0,
+      "max": 127,
+      "defaultValue": 4,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Setlist",
+      "field": "index",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "blueprint"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1716677627000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Setlist · Ahead","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1716677627001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1064,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"where the set is, and what comes next. Each set is stepped by a Demo in Preview.","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UpNext","id":"ctrl_1716677627002","description":"Up next: the scene after this one lit, pulsing.","controlType":"Setlist"},
+        "Transform": {"x":176,"y":112,"width":240},
+        "Setlist": {"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"upNext":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:setlist:up-next":{"revision":1,"fields":{"Setlist.upNext":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UpNextCaption","id":"ctrl_1716677627003","controlType":"Label"},
+        "Transform": {"x":173,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Up next","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UpNextHow","id":"ctrl_1716677627004","controlType":"Label"},
+        "Transform": {"x":173,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"UpNextWhat","id":"ctrl_1716677627005","controlType":"Label"},
+        "Transform": {"x":175,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the scene after this one lit, pulsing","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Progress","id":"ctrl_1716677627006","description":"Progress: a bar of how far through the set.","controlType":"Setlist"},
+        "Transform": {"x":442,"y":112,"width":240},
+        "Setlist": {"index":2,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"progress":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:setlist:progress":{"revision":1,"fields":{"Setlist.progress":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressCaption","id":"ctrl_1716677627007","controlType":"Label"},
+        "Transform": {"x":439,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Progress","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressHow","id":"ctrl_1716677627008","controlType":"Label"},
+        "Transform": {"x":439,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ProgressWhat","id":"ctrl_1716677627009","controlType":"Label"},
+        "Transform": {"x":441,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a bar of how far through the set","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TempoPulse","id":"ctrl_1716677627010","description":"Tempo pulse: a dot beating at the scene's tempo.","controlType":"Setlist"},
+        "Transform": {"x":708,"y":112,"width":240},
+        "Setlist": {"index":4,"scenes":[{"id":"scene_1","name":"Opener","note":"","values":{},"program":1,"bankMsb":null,"bankLsb":null,"bpm":120,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_2","name":"Drive","note":"","values":{},"program":4,"bankMsb":null,"bankLsb":null,"bpm":132,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_3","name":"Ballad","note":"","values":{},"program":12,"bankMsb":null,"bankLsb":null,"bpm":72,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_4","name":"Hold On","note":"","values":{},"program":7,"bankMsb":null,"bankLsb":null,"bpm":96,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_5","name":"Breakdown","note":"","values":{},"program":null,"bankMsb":null,"bankLsb":null,"bpm":110,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_6","name":"Anthem","note":"","values":{},"program":20,"bankMsb":null,"bankLsb":null,"bpm":128,"enabled":true,"colour":"","ccs":[],"sysex":[]},{"id":"scene_7","name":"Closer","note":"","values":{},"program":2,"bankMsb":null,"bankLsb":null,"bpm":84,"enabled":true,"colour":"","ccs":[],"sysex":[]}],"tempoPulse":true,"demo":"step"},
+        "Animations": {"presetSettings":{"ce:setlist:tempo-pulse":{"revision":1,"fields":{"Setlist.tempoPulse":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TempoPulseCaption","id":"ctrl_1716677627011","controlType":"Label"},
+        "Transform": {"x":705,"y":274,"width":246,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Tempo pulse","_children":{"Fill":{"colour":"FFE6EEF6"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TempoPulseHow","id":"ctrl_1716677627012","controlType":"Label"},
+        "Transform": {"x":705,"y":296,"width":246,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ALWAYS","_children":{"Fill":{"colour":"FF8EC5FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TempoPulseWhat","id":"ctrl_1716677627013","controlType":"Label"},
+        "Transform": {"x":707,"y":314,"width":242,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a dot beating at the scene's tempo","_children":{"Fill":{"colour":"FF9FB0C2"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:up-next",
+      "name": "Up next",
+      "category": "Setlist",
+      "tags": [
+        "Ahead",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.upNext": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:progress",
+      "name": "Progress",
+      "category": "Setlist",
+      "tags": [
+        "Ahead",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.progress": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:setlist:tempo-pulse",
+      "name": "Tempo pulse",
+      "category": "Setlist",
+      "tags": [
+        "Ahead",
+        "always"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Setlist.tempoPulse": true
+      }
+    }
+  ]
+}

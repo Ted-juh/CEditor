@@ -15,6 +15,7 @@
   import { deserializePanel } from './CE_Application/stores/panelModel.js';
   import { loadBakedRenderedLooks } from './CE_Application/utils/renderedLook.js';
   import { registerDocumentFonts } from './CE_Application/utils/documentFonts.js';
+  import { patternFrameCap, frameCapFor } from './CE_Application/stores/patternFrameCap.js';
   import { setDocumentIcons } from './CE_Application/utils/documentIcons.js';
   import { updatePanelPreviewSession, updatePanelPreviewSessions, panelPreviewSessions, setPreviewModeEnabled, setInteractionPreviewPanelProvider } from './CE_Application/stores/interactionPreview.js';
   import { hostWindowShown } from './CE_Application/stores/hostWindow.js';
@@ -25,7 +26,6 @@
     setDawInfo, setDawCommandSink, setDawParamSink, noteHostValue, raiseAutomationIn, raiseDawProgramIn, dawSpareMoved } from './CE_Application/scripting/panelRuntime.js';
   import { createInstanceStorage, createPlayerHost } from './CE_Application/scripting/playerScriptHost.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from './CE_Application/utils/backgroundCSS.js';
-  import { buildGridStyle } from './CE_Application/utils/gridCSS.js';
   import { choiceValueAt } from './CE_Application/utils/exportParameters.js';
   import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf } from './CE_Application/utils/playerParameterSession.js';
   import { fileCache, loadFile } from './CE_Application/stores/fileCache.js';
@@ -516,6 +516,8 @@
     // The imported fonts the author's panel carries (utils/documentFonts.js): the only ones the
     // player has. Registered before the controls draw, so text lands in its face, not a fallback.
     registerDocumentFonts(next.fonts);
+    // Moving patterns step 30 times a second where the author exported it so (Export tab).
+    patternFrameCap.set(frameCapFor(next.exportSettings));
     // The same for the icons it uses (utils/documentIcons.js): the player has no icon library.
     setDocumentIcons(next.icons);
     // A queued frame or partial NRPN belongs to the document that received it. Panel ids and
@@ -621,15 +623,6 @@
         texture: buildLayerStyle(panel, 'Texture', panel?.bgTexture ? $fileCache[panel.bgTexture] : null),
       }
     : {});
-
-  let gridStyle = $derived(panel
-    ? buildGridStyle(panel, {
-        gridEnabled: panel?.gridEnabled ?? false,
-        gridSize: panel?.gridSize ?? 10,
-        gridColour: panel?.gridColour ?? '33FFFFFF',
-        gridLineWidth: panel?.gridLineWidth ?? 1,
-      })
-    : '');
 
   onMount(() => {
     initPanelRuntime();   // start the panel script runtime (Lua/JS) so the loaded panel's scripts run
@@ -781,7 +774,7 @@
     {#if panel}
       <div class="player-stage" style="width: {panel.width * scale}px; height: {panel.height * scale}px;">
         {#key panelLoadGeneration}
-          <PanelPreviewSurface {panel} {scale} {bgLayers} {gridStyle} />
+          <PanelPreviewSurface {panel} {scale} {bgLayers} testSignals={false} />
         {/key}
       </div>
     {:else}

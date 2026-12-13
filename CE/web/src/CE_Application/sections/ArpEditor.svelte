@@ -18,6 +18,9 @@
   import Clock from 'lucide-svelte/icons/clock';
   import VolumeX from 'lucide-svelte/icons/volume-x';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { ARP_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -215,6 +218,11 @@
     <PropertyCell label="" span={4} hint="Notes are sent as raw MIDI on the 'mainSynth' device role — pick a hardware output there for them to reach the synth." compact>
       <div class="note">Plays MIDI notes · ch {num(a.channel, 1)} · vel {num(a.velocity, 96)}</div>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/chordArpMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={ARP_MOTION_FIELDS} values={a} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>

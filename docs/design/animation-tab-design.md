@@ -245,6 +245,22 @@ shape), and Kind is a real choice between two kinds that both play. Finding 2's 
    inline styles a keyframe on the control cannot reach.
 6. A third kind, `sequence`, came in from main (2026-10-04) — see below.
 
+### Still open (2026-12-01), after the Components showcase
+
+Reviewed in the running editor once all 47 components had their motion; the findings, the evidence and
+the proposed work are in `docs/design/animation-editor-handoff.md`. In short:
+
+- eight components' motion sections (Label, Combobox, Text input, Number, Range, Progress bar, Image,
+  Group and Container) have no inspector tab, so their Motion settings can only be set by a preset (a bug);
+- 515 of the 955 built-in presets only set a component's own settings, and once applied they show nowhere
+  this tab lists animations: a control that moves says "No animations yet";
+- those presets leave no link, so This panel cannot count them and nothing can update or remove them;
+- the library lists 955 presets in one order with no search, and does not open on the selected control's
+  component; settings presets have no preview;
+- the Animation Designer reaches none of the component presets, and its Controls' own list leaves out
+  transitions and component motion;
+- each new component is wired by hand in a dozen places; a registry would make it one.
+
 ## Two kinds with keyframes in them
 
 Two branches each added an animation kind called `keyframes` in the same week. They are not two

@@ -8,6 +8,9 @@
   import NumberCell from '../properties/NumberCell.svelte';
   import Link from 'lucide-svelte/icons/link';
   import Palette from 'lucide-svelte/icons/palette';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { CONSTRAINT_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
 
   import { componentListWithElement } from '../utils/componentElements.js';
@@ -68,6 +71,11 @@
     <PropertyCell label="" span={3} hint="Bind each member's port in Device Bindings to drive a real parameter." compact>
       <div class="rule">{constraintModeLabel(cs.mode ?? 'sum')} · {members.length} members</div>
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never a value sent (utils/constraintMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={CONSTRAINT_MOTION_FIELDS} values={cs} set={(prop, value) => set(prop, value)} />
   </PropertySection>
 
   <PropertySection title="Appearance" icon={Palette}>
