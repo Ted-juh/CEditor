@@ -233,6 +233,18 @@ its audio comes back on).
 - **On session open** decides what happens to the captured patch when you open the rack again:
   **Ask first**, **Send it** or **Do nothing**. With **Ask first** HoSTage asks "Restore a captured
   patch to your hardware?" in a card at the top right of the workspace — **Send it** or **Not now**.
+- **Synth answers** is for synths that reply to the patch messages they receive. With a reply to wait
+  for, HoSTage sends each message only after the synth has answered the one before, and stops if the
+  synth refuses one. **Auto** recognises an AMYboard by its port name and otherwise sends without
+  waiting, as before. **AMYboard**, **Korg (data load completed / error)** and **Universal ACK / NAK /
+  WAIT** can be chosen by hand, and **Custom…** takes the synth's own reply bytes from its manual
+  (`??` is any byte, `*` any number of bytes). After a send, HoSTage says how many messages were
+  answered, refused or left unanswered. If the first two messages get no answer at all, HoSTage sends
+  the rest without waiting. Replies are left out when a patch is captured.
+- For an AMYboard, **Capture patch…** asks the board for its sound, so you do not need to send
+  anything from the board. When the whole sound has arrived, the panel says so. **Send patch** then
+  resets the board and loads that sound. In **Custom…**, **Ask for patch** takes the synth's own
+  request message from its manual (`F0` … `F7`) and sends it when you press **Capture patch…**.
 - **Make software part** turns the part back into a plugin part.
 
 ### Saving and presets

@@ -4913,6 +4913,62 @@ function normalizePluginClass(i) {
   };
 }
 
+/** A hardware part's handshake setting (SysexHandshake.h): 'auto', 'none', a preset id, or
+ *  'custom' with its own patterns. */
+export function normalizeHandshakeSetting(value) {
+  const v = value && typeof value === 'object' ? value : {};
+  const list = (items) => (Array.isArray(items) ? items : [])
+    .map((item) => String(item ?? '').trim()).filter(Boolean);
+  return {
+    mode: String(v.mode ?? '').trim() || 'auto',
+    ack: list(v.ack),
+    refuse: list(v.refuse),
+    wait: list(v.wait),
+    timeoutMs: clampInt(v.timeoutMs, 10, 60000, 1000),
+    onTimeout: v.onTimeout === 'stop' ? 'stop' : 'continue',
+    onRefuse: v.onRefuse === 'continue' ? 'continue' : 'stop',
+    retries: clampInt(v.retries, 0, 10, 0),
+    // Hex bytes that ask the synth for its patch when a capture is armed; custom only.
+    dumpRequest: String(v.dumpRequest ?? '').trim(),
+  };
+}
+
+/** What a part's setting comes to on its port: source is auto, chosen, custom or none. */
+export function normalizeHandshakeResolved(value) {
+  const v = value && typeof value === 'object' ? value : {};
+  return {
+    active: v.active === true,
+    id: String(v.id ?? ''),
+    name: String(v.name ?? ''),
+    source: ['auto', 'chosen', 'custom'].includes(v.source) ? v.source : 'none',
+    asksForPatch: v.asksForPatch === true,
+    converts: v.converts === true,
+  };
+}
+
+/** One progress or result event of a hardware patch send. A finished send leaves nothing
+ *  behind unless there is something to say about it: an error, or a handshake that went
+ *  unanswered or refused. */
+export function normalizePatchSend(payload) {
+  return {
+    sent: Number(payload?.sent ?? 0),
+    total: Number(payload?.total ?? 0),
+    done: payload?.done === true,
+    handshake: String(payload?.handshake ?? ''),
+    waiting: payload?.waiting === true,
+    acknowledged: Number(payload?.acknowledged ?? 0),
+    unanswered: Number(payload?.unanswered ?? 0),
+    refusals: Number(payload?.refusals ?? 0),
+    stoppedWaiting: payload?.stoppedWaiting === true,
+    error: String(payload?.error ?? ''),
+    converted: payload?.converted === true,
+  };
+}
+
+export function patchSendWorthReporting(send) {
+  return send.error !== '' || send.stoppedWaiting || send.unanswered > 0 || send.refusals > 0;
+}
+
 export function normalizeHostState(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
   const rack = p.rack && typeof p.rack === 'object' ? p.rack : {};
@@ -4972,6 +5028,11 @@ export function normalizeHostState(payload) {
     responseProfiles: (Array.isArray(p.responseProfiles) ? p.responseProfiles : []).map(normalizeResponseProfile)
       .filter((profile) => profile.name),
     responseProfileForPorts: String(p.responseProfileForPorts ?? ''),
+    // The named handshakes a hardware part can choose; the native side owns the list.
+    hardwareHandshakes: (Array.isArray(p.hardwareHandshakes) ? p.hardwareHandshakes : [])
+      .map((h) => ({ id: String(h?.id ?? ''), name: String(h?.name ?? ''), note: String(h?.note ?? ''),
+                     recognised: h?.recognised === true, asksForPatch: h?.asksForPatch === true }))
+      .filter((h) => h.id && h.name),
     modulePresets: (Array.isArray(p.modulePresets) ? p.modulePresets : [])
       .map((preset) => ({ type: canonicalSlotType(String(preset?.type ?? '')), name: String(preset?.name ?? '').slice(0, 80),
                           settings: preset?.settings && typeof preset.settings === 'object' ? preset.settings : {} }))
@@ -5394,6 +5455,9 @@ export function normalizeHostState(payload) {
         hardwarePatchBytes: Number(part?.hardwarePatchBytes ?? 0),
         hardwareRestore: ['ask', 'always', 'never'].includes(part?.hardwareRestore)
           ? part.hardwareRestore : 'ask',
+        // How the synth answers what it is sent, and what that comes to on this port.
+        hardwareHandshake: normalizeHandshakeSetting(part?.hardwareHandshake),
+        hardwareHandshakeResolved: normalizeHandshakeResolved(part?.hardwareHandshakeResolved),
         // Where this synth's patches are filed in the library (hw:<profile or port>).
         hardwarePatchTarget: String(part?.hardwarePatchTarget
           ?? (part?.hardware === true ? `hw:${String(part?.midiOutputName ?? '').trim().toLowerCase()}` : '')),
@@ -5448,6 +5512,12 @@ function mockPatternSeed(patternId) {
 
 export function mockHostState() {
   return normalizeHostState({
+    // The native list, mirrored so the browser preview's picker has something in it.
+    hardwareHandshakes: [
+      { id: 'amyboard', name: 'AMYboard', note: 'Asks for the patch on capture, waits for AK after every frame, reports a sketch error (X).', recognised: true, asksForPatch: true },
+      { id: 'korg', name: 'Korg (data load completed / error)', note: 'Waits for DATA LOAD COMPLETED or WRITE COMPLETED; stops on an error.' },
+      { id: 'universal', name: 'Universal ACK / NAK / WAIT', note: 'MIDI Sample Dump and File Dump handshake; a NAK resends the message.' },
+    ],
     instruments: [
       { ceId: 'mock-analog', name: 'Analog One', vendor: 'Mock Audio', version: '1.4' },
       { ceId: 'mock-keys', name: 'Stage Keys', vendor: 'Mock Audio', version: '2.0' },
@@ -6840,6 +6910,27 @@ function applyMockEdit(state, payload) {
     const target = part(payload.partId);
     if (target && ['ask', 'always', 'never'].includes(payload.policy))
       target.hardwareRestore = payload.policy;
+    return next;
+  }
+  if (cmd === 'setHardwareHandshake') {
+    const target = part(payload.partId);
+    if (!target?.hardware) return next;
+    const setting = normalizeHandshakeSetting(payload);
+    target.hardwareHandshake = setting;
+    // The preview cannot hear a synth; it resolves the way the native side does, by name.
+    const preset = (id) => next.hardwareHandshakes.find((h) => h.id === id);
+    const portName = String(target.midiOutputName ?? '').toLowerCase();
+    let resolved = { active: false, id: '', name: '', source: 'none' };
+    if (setting.mode === 'custom' && (setting.ack.length || setting.refuse.length))
+      resolved = { active: true, id: 'custom', name: 'Custom', source: 'custom' };
+    else if (setting.mode === 'auto' && portName.includes('amyboard') && preset('amyboard'))
+      resolved = { active: true, id: 'amyboard', name: preset('amyboard').name, source: 'auto' };
+    else if (preset(setting.mode))
+      resolved = { active: true, id: setting.mode, name: preset(setting.mode).name, source: 'chosen' };
+    const amy = resolved.id === 'amyboard';
+    resolved.asksForPatch = amy || (setting.mode === 'custom' && setting.dumpRequest !== '');
+    resolved.converts = amy;
+    target.hardwareHandshakeResolved = resolved;
     return next;
   }
   if (cmd === 'captureHardwarePatch' || cmd === 'cancelHardwarePatchCapture'
@@ -9220,15 +9311,20 @@ export function initInstrumentHostBridge() {
     partId: String(payload?.partId ?? ''),
     messages: Number(payload?.messages ?? 0),
     bytes: Number(payload?.bytes ?? 0),
+    // HoSTage asked the synth for its patch, and the synth has said it is all there.
+    requested: payload?.requested === true,
+    complete: payload?.complete === true,
   }));
   onInstrumentHostHardwarePatchSend((payload) => hostPatchSends.update((sends) => {
     const partId = String(payload?.partId ?? '');
     if (!partId) return sends;
     const rest = { ...sends };
+    const next = normalizePatchSend(payload);
     // A finished send leaves the map rather than sitting in it at 100%: "nothing here" is
-    // how the UI knows nothing is going out.
-    if (payload?.done === true) { delete rest[partId]; return rest; }
-    return { ...rest, [partId]: { sent: Number(payload?.sent ?? 0), total: Number(payload?.total ?? 0) } };
+    // how the UI knows nothing is going out. One the synth refused, or did not answer, stays
+    // as its result until the next send, because that is the thing somebody needs to read.
+    if (next.done && !patchSendWorthReporting(next)) { delete rest[partId]; return rest; }
+    return { ...rest, [partId]: next };
   }));
   onInstrumentHostPatchCompare((payload) => hostPatchCompare.set(normalizePatchCompare(payload)));
   onInstrumentHostHardwarePatchPrompt((payload) => hostPatchPrompt.set(
@@ -10752,6 +10848,10 @@ export const clearHardwarePatch = (partId) => send({ cmd: 'clearHardwarePatch', 
 export const sendHardwarePatch = (partId) => send({ cmd: 'sendHardwarePatch', partId });
 export const setHardwareRestorePolicy = (partId, policy) =>
   send({ cmd: 'setHardwareRestorePolicy', partId, policy });
+/** 'auto', 'none', a preset id, or 'custom' with { ack, refuse, wait, timeoutMs, onTimeout,
+ *  onRefuse, retries }. */
+export const setHardwareHandshake = (partId, setting) =>
+  send({ cmd: 'setHardwareHandshake', partId, ...normalizeHandshakeSetting(setting) });
 /** Where the part's captured patch and a library patch differ. */
 export const compareHardwarePatch = (partId, recordId) => {
   if (!isJuceAvailable()) {

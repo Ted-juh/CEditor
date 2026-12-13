@@ -265,6 +265,88 @@ with a plug-in it refuses, because turning that into a hardware part would unloa
 instrument for bytes it could never play. `testHardwarePatchesInTheLibrary` covers all of it
 across a restart, bytes compared exactly.
 
+### Synths that answer — built, 2026-12-10
+
+"Sending is paced, not blasted" assumed the synth listens and says nothing. Some answer every message
+and want the next one held until they have: the AMYboard sends `AK` (`F0 00 03 45 41 4B F7`) after
+each control frame, fully processed, and its web editor waits up to 5 s for it. Korg answers a dump
+with DATA LOAD COMPLETED or DATA LOAD ERROR. The MIDI Sample Dump and File Dump standards have ACK,
+NAK and WAIT. Sent one message per tick, a slow one drops the tail, a refusal looks like success, and
+a capture records the synth's own `AK`s as part of the patch, which restore then sends back to it.
+
+`SysexHandshake.h` is the answer, and it keeps the bet: the patch is still not read. A handshake is
+three lists of patterns (ack, refusal, wait) and three rules (how long to wait, whether silence or a
+refusal stops the send, how often a refused message is retried). A pattern is hex bytes with `??` for
+any byte, `3?` for any low digit, and `*` for any run, which covers a channel in a status nibble,
+model ids of varying length and an AMYboard traceback of any size. The whole message must match.
+
+- **Which synth needs which.** A part's `hardwareHandshake` is `auto` (absent in older sessions),
+  `none`, a preset's id, or `custom`. Auto chooses only a preset that the port name identifies, and
+  only the AMYboard has port hints. Korg is offered and never guessed, because plenty of Korg gear
+  never answers. The state carries both what was asked for and what it comes to on this port
+  (`hardwareHandshakeResolved`).
+- **Sending.** With a handshake, a message counts as done only when it is acknowledged, refused, or
+  passed over by the timeout. The next message goes out on the same tick as the acknowledgement, so
+  a synth that answers quickly still gets about 30 messages a second. The MIDI thread queues
+  system-exclusive for the send only while one is waiting (`patchSendAwaitingReply`), and that gate
+  opens before the message goes out, because a reply can come back within 3 ms. An acknowledgement
+  is checked before a refusal, so a hand-written refusal pattern that also covers the ack does not
+  turn an ack into a refusal.
+- **A synth that never answers.** If the first two messages both time out without a word, the rest
+  goes out paced, and the result says so (`stoppedWaiting`). A wrong guess costs two timeouts, not
+  one per message.
+- **What the AMYboard's `X` means.** It is a sketch's traceback and can come from the running sketch
+  rather than the frame just sent, so the AMYboard preset counts it and carries on. Korg's errors stop
+  the send and name the message.
+- **Capture.** Messages that match the part's handshake are left out of the patch.
+- **What a person sees.** A finished send that went cleanly leaves nothing behind, as before. One that
+  was refused, timed out, or stopped waiting stays on the part until the next send and says how many
+  messages were acknowledged, refused and unanswered.
+
+The replies arrive on whichever input the synth is connected to, and nothing maps a part's output to an
+input. That is why the patterns, and not the port, decide what counts as an answer.
+
+Covered by `testHardwarePatchHandshake` in `CE/tests/InstrumentHostServiceTests.cpp`, which uses an
+injected clock (`Options::clockMs`) so that five-second timeouts take no time.
+
+### Asking for the patch, and loading a dump that is not its load format — built, 2026-12-10
+
+Two things the handshake work left undone, both added to the same handshake setting rather than
+to a new one, because both belong to the synth and not to the patch.
+
+**The request.** A handshake can carry `dumpRequest`: literal system-exclusive bytes, sent when
+a capture is armed, so the player does not have to find the synth's own Send button. They are
+sent after the capture window opens, so the first reply cannot arrive before anything is listening.
+`dumpEnd` patterns recognise the reply that finishes the dump, and the capture event reports
+`requested` and `complete` so the panel can say "Asked the synth for its patch…" and then "Got the
+whole patch". The AMYboard preset asks with `zDZ`. A custom handshake can carry any request (a
+Roland RQ1, a Korg dump request with the model id filled in), and it is checked when set: F0 …
+F7, with data bytes below 80 inside, because these bytes go to the synth as written.
+
+**The load format.** Only the AMYboard needs this so far. Its dump comes back as base64 in `0`,
+or `C` … `E`, reply frames. The text inside is newline-separated AMY wire commands, and the board
+loads a wire command sent as a frame's whole payload. Sending the reply frames back loads nothing.
+`handshake::toLoadMessages` converts one into the other, following the board's own host client
+(`tools/amyboardctl` in tulipcc):
+
+- Each frame's base64 is decoded on its own, and the pieces are joined in order. A `0` starts over.
+- The result is one `F0 00 03 45 <line> F7` per line, with a `Z` added to any line that lacks one.
+- It is preceded by `zPimport amy; amy.reset()Z`, the way the board's own loader starts. The dump
+  is the whole state, and replaying it over another state would layer the two.
+
+The conversion happens when the patch is sent, not when it is captured. The stored bytes stay
+what the synth sent, so compare and the library see the board's own dump, and a patch captured
+before this existed converts the same way. A capture with no dump frames in it goes back as it
+came.
+
+Covered by `testHardwarePatchDumpRequest`: `zDZ` on arming, a `C`/`E` dump split mid-line with
+the request's AK left out, a one-frame `0` dump, a synth with no request, and a custom request
+refused and then accepted.
+
+Not verified on a board: whether every line of a real dump is a single wire command the board
+takes in one frame. A very long line (a `patch_string`) may be more than its SysEx buffer holds.
+The protocol says nothing about that, and the board's own client has never replayed a dump.
+
 ### Patch compare — built, 2026-09-01
 
 The one thing that can be said about the bytes without reading them is where two dumps of the same
