@@ -1052,15 +1052,20 @@ function lcdChange() {
     const knobName = `${pascal(entry.slug)}Knob`;
     const knob = drivingKnob(f, knobName, x + (LCD_TILE_W - knobSize) / 2, y + LCD_SIZE[1] + 6, knobSize, screen.range);
     Object.assign(lcd._children.Display, { lines: screen.lines, valueSourceId: knob._children.Core.id });
-    knobs.push([knobName, screen.range.min, screen.range.max]);
+    knobs.push([knobName, screen.range.min, screen.range.max, screen.range.value]);
   }, { extra: 50 });
   f.script('Signal', `// Turns each knob to a new value now and then, one after another, as a hand would: each LCD
 // reads its knob, so its words change and its preset plays in the cells that changed.
 const knobs = ${JSON.stringify(knobs)};
 let turn = 0;
 function next() {
-  const [name, min, max] = knobs[turn % knobs.length];
-  set(name, Math.round(min + Math.random() * (max - min)));
+  const knob = knobs[turn % knobs.length];
+  const [name, min, max, now] = knob;
+  // Never the value it has: a turn that changes nothing plays nothing.
+  let value = Math.round(min + Math.random() * (max - min));
+  if (value === now) value = value < max ? value + 1 : value - 1;
+  knob[3] = value;
+  set(name, value);
   turn += 1;
   after(700, next);
 }
@@ -1374,14 +1379,19 @@ function pixelChange() {
       px(tile, 2, 'value', 4, 20, 0, 24, { sourceId: id, prefix: screen.prefix ?? '', suffix: screen.suffix ?? '', name: 'reading' }),
       px(tile, 3, 'hbar', 4, 52, 120, 6, { sourceId: id, frame: true, name: 'bar' }),
     ];
-    knobs.push([knobName, screen.range.min, screen.range.max]);
+    knobs.push([knobName, screen.range.min, screen.range.max, screen.range.value]);
   }, { extra: 50, script: () => ({ name: 'Signal', source: `// Turns each knob to a new value now and then, one after another, as a hand would: each display
 // reads its knob, so its words change and its preset plays in the characters that changed.
 const knobs = ${JSON.stringify(knobs)};
 let turn = 0;
 function next() {
-  const [name, min, max] = knobs[turn % knobs.length];
-  set(name, Math.round(min + Math.random() * (max - min)));
+  const knob = knobs[turn % knobs.length];
+  const [name, min, max, now] = knob;
+  // Never the value it has: a turn that changes nothing plays nothing.
+  let value = Math.round(min + Math.random() * (max - min));
+  if (value === now) value = value < max ? value + 1 : value - 1;
+  knob[3] = value;
+  set(name, value);
   turn += 1;
   after(700, next);
 }

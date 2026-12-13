@@ -200,7 +200,12 @@ try {
   ids = await open('Change');
   await trustScripts();
   await kit.preview(true);
-  await page.waitForTimeout(300);
+  // The panel's script turns the five knobs in turn, one every 700 ms from 1.5 s after it starts, and
+  // it starts once its language has loaded: late, on a busy machine, so that a watch begun at a fixed
+  // 300 ms ended before Ghosting's turn. The watch begins at the first change the script plays, as
+  // the Pixel Display's does.
+  await page.waitForFunction((sels) => sels.some((sel) => document.querySelector(sel)?.querySelector('[data-lcd-fx]')),
+    [ids.RollDigits, ids.FlashField, ids.TypeOver, ids.Ghosting, ids.Decode].map((id) => inPreview(id)), { timeout: 15000, polling: 16 });
   const change = await sample([ids.RollDigits, ids.FlashField, ids.TypeOver, ids.Ghosting, ids.Decode], 6500, 20);
   await shot('lcd-change');
   const kinds = (run) => new Set(run.flatMap((s) => s.fx));
@@ -212,13 +217,19 @@ try {
   });
   check('Change: Flash field lights what changed inverse a moment; Ghosting fades the old characters', () => {
     assert.ok(kinds(change[1]).has('flash'), [...kinds(change[1])].join(' '));
-    assert.ok(kinds(change[3]).has('ghost'), [...kinds(change[3])].join(' '));
+    const gaps = change[3].slice(1).map((s, i) => s.t - change[3][i].t);
+    assert.ok(kinds(change[3]).has('ghost'), `saw "${[...kinds(change[3])].join(' ')}" in ${change[3].length} samples over ${change[3].at(-1)?.t ?? 0} ms, `
+      + `longest gap ${Math.max(0, ...gaps)} ms, ${new Set(change[3].map((s) => s.rows.join('|'))).size} different screens`);
   });
   check('Change: Type over retypes what changed; Decode flickers through other glyphs and settles', () => {
     assert.ok(kinds(change[2]).has('glyph'), `Type over: ${[...kinds(change[2])].join(' ')}`);
     const decoded = change[4].map((s) => s.rows[1].trim());
     assert.ok(decoded.some((row) => /[A-Z#%&*+=<>?]/.test(row)), `glyphs: ${[...new Set(decoded)].slice(0, 8).join(' ')}`);
-    assert.ok(/^\d{4}$/.test(decoded.at(-1)), `settles on a number: ${decoded.at(-1)}`);
+    // Settled: the screen once a decode is over. The watch may end inside the next one, so it is the
+    // last moment nothing was playing that is read, not the last moment watched.
+    assert.ok(change[4].some((s) => s.fx.length), 'Decode played');
+    const settled = change[4].findLast((s, i) => !s.fx.length && change[4].slice(0, i).some((b) => b.fx.length))?.rows[1].trim();
+    assert.ok(/^\d{4}$/.test(settled ?? ''), `settles on a number: ${settled}`);
   });
 
   // --- A value turned by hand: a retype or a decode waits for it to settle, then plays once --------

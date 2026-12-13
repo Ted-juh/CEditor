@@ -81,6 +81,13 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
   snap();
 }), { sels: ids.map(where), ms, every });
 
+/** What a run saw, for a failure's message: how often it looked, its longest gap, and how the register moved. */
+const told = (run, lit) => {
+  const gaps = run.slice(1).map((s, i) => s.t - run[i].t);
+  return `${run.length} samples over ${run.at(-1)?.t ?? 0} ms, longest gap ${Math.max(0, ...gaps)} ms; lit in ${run.filter(lit).length}; `
+    + `${new Set(run.map((s) => s.bars.join(','))).size} registers seen, demo "${run[0]?.demo}", held ${run.some((s) => s.held)}`;
+};
+
 /** Press on a machine's third bar in Preview and paint across two more, hold, and let go (or not). */
 async function paint(id, { release = true } = {}) {
   const b = await page.locator(`${inPreview(id)} svg.turing`).first().boundingBox();
@@ -154,7 +161,10 @@ try {
     await shot('turing-3-chance');
     check('Chance: a step that changes as it plays flashes; its old height left as a ghost, fading', () => {
       assert.ok(run[0].some((s) => s.change) && run[0].some((s) => !s.change));
-      assert.ok(run[1].some((s) => s.ghost) && run[1].some((s) => !s.ghost));
+      // Fading: a ghost that was there is gone. A register that changes by chance may change again
+      // before its last ghost is out, so a moment with none at all is not promised; one fewer is.
+      const fewer = run[1].some((s, i) => i > 0 && s.ghost < run[1][i - 1].ghost);
+      assert.ok(run[1].some((s) => s.ghost) && (fewer || run[1].some((s) => !s.ghost)), told(run[1], (s) => s.ghost));
     });
     check('Chance: the lock loosening as the Drift demo goes wild', () => {
       assert.ok(run[2].every((s) => s.locked.length === 1 && s.padlock === 1));

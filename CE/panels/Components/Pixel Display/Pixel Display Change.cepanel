@@ -216,7 +216,7 @@
       "id": "component_pixel-change_1",
       "name": "Signal",
       "language": "javascript",
-      "source": "// Turns each knob to a new value now and then, one after another, as a hand would: each display\n// reads its knob, so its words change and its preset plays in the characters that changed.\nconst knobs = [[\"RollKnob\",60,180],[\"FlashKnob\",0,127],[\"TypeOverKnob\",1,64],[\"GhostingKnob\",0,100],[\"DecodeKnob\",1000,9999],[\"DissolveKnob\",0,100]];\nlet turn = 0;\nfunction next() {\n  const [name, min, max] = knobs[turn % knobs.length];\n  set(name, Math.round(min + Math.random() * (max - min)));\n  turn += 1;\n  after(700, next);\n}\nafter(1500, next);\n"
+      "source": "// Turns each knob to a new value now and then, one after another, as a hand would: each display\n// reads its knob, so its words change and its preset plays in the characters that changed.\nconst knobs = [[\"RollKnob\",60,180,120],[\"FlashKnob\",0,127,64],[\"TypeOverKnob\",1,64,7],[\"GhostingKnob\",0,100,35],[\"DecodeKnob\",1000,9999,4821],[\"DissolveKnob\",0,100,72]];\nlet turn = 0;\nfunction next() {\n  const knob = knobs[turn % knobs.length];\n  const [name, min, max, now] = knob;\n  // Never the value it has: a turn that changes nothing plays nothing.\n  let value = Math.round(min + Math.random() * (max - min));\n  if (value === now) value = value < max ? value + 1 : value - 1;\n  knob[3] = value;\n  set(name, value);\n  turn += 1;\n  after(700, next);\n}\nafter(1500, next);\n"
     }
   ],
   "scripting": {
