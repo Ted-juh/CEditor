@@ -42,6 +42,17 @@ the player had not. A run now starts WebKitGTK's processes when the editor opens
 closes each editor within seconds, long before a software-rendered page paints. A passing GUI test
 on Linux therefore shows that the editor opens and closes cleanly, not that the panel draws.
 
+## A panel with a Menu Bar
+
+On 2026-12-06 a panel made for the purpose went through all three: a Menu Bar (titles, a submenu,
+row shortcuts, a font), a knob its rows set, and a script that calls `ce.ui.menuRow` from
+`onPanelReady`. pluginval passed the VST3 and the LV2 with the editor tests on, clap-validator
+passed the CLAP (34 passed, 9 not applicable, the denormals warning the GAIA panel also gets). The
+player log held no refused write and no script error. It did hold, twice, the notice a panel-view
+member gives when a script calls it with the window closed, which is what `ce.ui.menuRow` is
+meant to say there: a bar's rows are the panel view's, and a script that sets them in
+`onPanelReady` sets them again each time the window opens.
+
 ## What it found the first time it ran
 
 The first run was against the Roland GAIA panel exported as VST3, CLAP and LV2 on Linux. It
@@ -87,6 +98,16 @@ patch listed in `CE/thirdparty/clap-juce-extensions/VENDORED.md`).
 The VST3 passed pluginval at strictness 10 throughout. pluginval restores state into the same
 instance, and clap-validator into a fresh one; only the fresh-instance case exposed the missing
 re-read.
+
+From 14 November 2026 every CLAP run on CI failed: 35 clap-validator tests, every one that creates
+the plug-in, "Timed out after 45 seconds". The device-profile library had grown that day from 95
+profiles to 363, some 400 MB of JSON, and every plug-in instance read all of it, though a panel
+uses one or two: ten seconds an instance on a 32-thread machine, past 45 on CI's runner. The
+exporter copied all of it beside every plug-in, too. A player's service now reads only the profiles
+its panel names, two fallbacks and any other a role is mapped to (`DeviceProfileService`'s
+panel-document constructor), and the exporter copies only those (`copyPanelProfiles` in
+`tools/scripts/export-panel-template.mjs`). The same `descriptor-consistency` test went from 9.6 s
+to 0.17 s, and the three formats validate in 41 s. pluginval's longer timeout had hidden it for the VST3 and the LV2.
 
 ## What it does not cover
 

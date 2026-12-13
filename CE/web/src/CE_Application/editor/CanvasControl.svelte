@@ -28,6 +28,7 @@
   import KeyboardRenderer from './KeyboardRenderer.svelte';
   import StepSequencerRenderer from './StepSequencerRenderer.svelte';
   import TabContainerRenderer from './TabContainerRenderer.svelte';
+  import MenuBarRenderer from './MenuBarRenderer.svelte';
   import { isChildOnActivePage, tabGeometry } from '../utils/tabContainerLayout.js';
   import ScrollAreaRenderer from './ScrollAreaRenderer.svelte';
   import { clampScroll, scrollGeometry } from '../utils/scrollAreaLayout.js';
@@ -156,6 +157,8 @@
   } from '../utils/transformMath.js';
   import { sortControlsForHitTest } from '../utils/controlOrder.js';
   import { getContext, setContext, untrack } from 'svelte';
+  import { PANEL_SURFACE_CONTEXT_KEY, colourUnderControl, hasLinearEdges, linearEdgeSources, withEdgeSources } from '../utils/linearEdges.js';
+  import { pictureColour, pictureColourSources, withColourFollows, withPictureColourSources } from '../utils/pictureRecolour.js';
   import { activeControlSet, controlSetSources, CONTROL_SET_CONTEXT_KEY, CONTROL_SET_SOURCES_CONTEXT_KEY } from '../stores/controlSets.js';
   import { CONTROL_SET_LAMP_CONTEXT_KEY, resolveToken } from '../models/controlSets.js';
   import { SERIES_ROLES, chromeTone } from '../models/instrumentDesigns.js';
@@ -194,6 +197,8 @@
     previewAriaDisabled = undefined,
     previewAriaChecked = undefined,
     previewAriaExpanded = undefined,
+    previewAriaHasPopup = undefined,
+    previewMenuBar = null,
     previewAriaValueNow = undefined,
     previewAriaValueMin = undefined,
     previewAriaValueMax = undefined,
@@ -382,6 +387,9 @@
   );
   // The keyframe player (utils/keyframePlayer.js) wants to know when the states or the value
   // change — not every frame the overlay changes — so it is fed strings that only change then.
+  // This drawing of the control, to the player: the tab's stage draws the same control under the
+  // same id, and its leaving must not take the canvas's player with it.
+  const keyframeOwner = {};
   let keyframeStatesKey = $derived((interactionRuntime?.activeStates ?? []).join('|'));
   let keyframeValueKey = $derived(interactionRuntime?.signals?.valueNormalized ?? null);
   let keyframesEnabled = $derived(previewSession?.animationsEnabled !== false && getSection(control, 'Animations')?.enabled !== false);
@@ -392,9 +400,10 @@
       activeStates: keyframeStatesKey ? keyframeStatesKey.split('|') : [],
       valueNormalized: keyframeValueKey,
       enabled: keyframesEnabled,
+      owner: keyframeOwner,
     });
   });
-  onDestroy(() => { if (core?.id) disposeKeyframePlayer(core.id); });
+  onDestroy(() => { if (core?.id) disposeKeyframePlayer(core.id, keyframeOwner); });
   // A Macro whose knob follows the set hosts the set's Knob, drawn by this same component
   // (utils/macroKnob.js). The knob is rebuilt only when its box or what it takes from the set
   // changes, never as the Macro turns: the key is a string, so an unchanged key notifies nothing,
@@ -523,8 +532,52 @@
   // directly rather than through CanvasControl, so authoring always sees real, separate layers.
   // That is not an accident of this code, but it is load-bearing, and componentCreatorParts.test.js
   // is what stops it becoming one.
+  // A picture in a colour of its own (utils/pictureRecolour.js): drawn recoloured once its pixels are
+  // worked out, before the outline is mixed and before the parts that never change are baked, so both
+  // see the colour; until then the part recolours itself.
+  let followedPartEntries = $derived(withColourFollows(visiblePartEntries, new Map(Object.entries(renderParts?._children ?? {}))));
+  let colourSources = $state(null);
+  $effect(() => {
+    const entries = followedPartEntries;
+    if (!entries.some(([, part]) => pictureColour(part))) {
+      colourSources = null;
+      return undefined;
+    }
+    let live = true;
+    pictureColourSources(entries).then((sources) => { if (live) colourSources = sources.size ? sources : null; });
+    return () => { live = false; };
+  });
+  let colouredPartEntries = $derived(withPictureColourSources(followedPartEntries, colourSources));
+  // A picture marked to have its edge mixed in linear light (utils/linearEdges.js, the Blender add-on's
+  // parts that stay put): drawn with that edge worked out for the colour under this control, once
+  // its pictures are read; until then, and wherever nothing is marked, as it is.
+  const contextPanel = getContext(PANEL_SURFACE_CONTEXT_KEY) ?? null;
+  let edgeParts = $derived.by(() => {
+    const parts = Object.values(documentControl?._children?.Parts?._children ?? {});
+    return parts.some(hasLinearEdges) ? parts.sort((left, right) => numberOr(left?.zIndex, 0) - numberOr(right?.zIndex, 0)) : null;
+  });
+  let edgeBackdrop = $derived(edgeParts
+    ? colourUnderControl(typeof contextPanel === 'function' ? contextPanel() : $activePanel, documentControl)
+    : null);
+  let edgeSources = $state(null);
+  $effect(() => {
+    const parts = edgeParts;
+    const backdrop = edgeBackdrop;
+    if (!parts || !backdrop) {
+      edgeSources = null;
+      return undefined;
+    }
+    let live = true;
+    (async () => {
+      // In their colours first: the edge is mixed for the colour it is drawn in.
+      const entries = withColourFollows(parts.map((part) => [part.name, part]));
+      const coloured = withPictureColourSources(entries, await pictureColourSources(entries)).map(([, part]) => part);
+      return linearEdgeSources(coloured, backdrop);
+    })().then((sources) => { if (live) edgeSources = sources.size ? sources : null; });
+    return () => { live = false; };
+  });
   let renderedPartEntries = $derived.by(() =>
-    bakeStaticPartEntries(renderControl, visiblePartEntries, displayW, displayH));
+    bakeStaticPartEntries(renderControl, withEdgeSources(colouredPartEntries, edgeSources), displayW, displayH));
   let isSelected = $derived(core?.id != null && $selectedComponentIds.has(core.id));
   // The layer's colour code, if it has one. This is where colour coding actually earns its keep:
   // in the dock you already know which layer you are looking at, on the canvas you do not, and
@@ -3252,6 +3305,7 @@
   aria-disabled={previewInteractive ? previewAriaDisabled : undefined}
   aria-checked={previewInteractive ? previewAriaChecked : undefined}
   aria-expanded={previewInteractive ? previewAriaExpanded : undefined}
+  aria-haspopup={previewInteractive ? previewAriaHasPopup : undefined}
   aria-valuenow={previewInteractive ? previewAriaValueNow : undefined}
   aria-valuemin={previewInteractive ? previewAriaValueMin : undefined}
   aria-valuemax={previewInteractive ? previewAriaValueMax : undefined}
@@ -3295,6 +3349,9 @@
       />
     {:else if ownRenderer === 'StepSequencer'}
       <StepSequencerRenderer control={renderControl} width={displayW} height={displayH} />
+    {:else if ownRenderer === 'MenuBar'}
+      <MenuBarRenderer control={renderControl} width={displayW} height={displayH}
+        open={previewMenuBar?.open ?? ''} lit={previewMenuBar?.lit ?? ''} states={previewMenuBar?.states ?? null} />
     {:else if ownRenderer === 'TabContainer'}
       <TabContainerRenderer control={renderControl} width={displayW} height={displayH} />
     {:else if ownRenderer === 'ScrollArea'}

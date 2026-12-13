@@ -454,6 +454,7 @@ export const EDITOR_PATHS = [
   /^DrumPads\.(padForm|padLayout|padAppearance|padRadius|fieldColour|padColour|accentColour|hitColour|labelColour)$/,
   /^StepSequencer\.(cellForm|cellColour|cellOnColour|labelColour|gridColour|playheadColour)$/,
   /^Numpad\.(gap|keyColour|keyDownColour|keyLabelColour|actionColour|displayColour|displayTextColour|borderColour)$/,
+  /^MenuBar\.(titleStyle|titleRadius|itemPadding|gap|bold|density|fontFamily|textColour|litColour|litTextColour|accent)$/,
   /^Matrix\.(cellStyle|cellBg|rowHeaderW|gridColour|posColour|negColour|labelColour|activeColour)$/,
   /^Envelope\.(fillUnder|lineWidth|nodeRadius|lineColour|fillColour|nodeColour|gridColour|sustainColour|playheadColour)$/,
   /^Joystick\.(puckRadius|showGrid|gridDiv|padColour|gridColour|crosshairColour|puckColour|cornerColour|labelColour)$/,

@@ -71,6 +71,24 @@ export function panelIconReferences(panel) {
     }
   };
   walk(panel?.controls ?? []);
+  // A menu row's icon (utils/menuModel.js): the same two fields under other names, on a control's
+  // own menu and on the panel's.
+  const menuRows = (menu) => {
+    for (const row of Array.isArray(menu?.rows) ? menu.rows : []) {
+      const ref = referenceFrom('', row?.icon, row?.iconName);
+      if (ref) refs.push(ref);
+    }
+  };
+  const menus = (node, key = '') => {
+    if (Array.isArray(node)) { node.forEach((item) => menus(item)); return; }
+    if (!node || typeof node !== 'object') return;
+    if (isSection(node, key, 'Core')) { menuRows(node.menu); return; }
+    for (const [childKey, value] of Object.entries(node)) {
+      if (value && typeof value === 'object') menus(value, childKey);
+    }
+  };
+  menus(panel?.controls ?? []);
+  menuRows(panel?.menu);
   return refs;
 }
 

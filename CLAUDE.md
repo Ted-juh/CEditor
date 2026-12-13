@@ -79,13 +79,19 @@ Dropped outright: the old rules 3 and 4 (never push WIP to a branch with an open
 last). Both existed only to avoid paying for runs. Push work in progress and open a draft PR
 whenever it is useful — a draft still runs CI in full, and that is now a feature.
 
-**Release checks are run by hand.** `.github/workflows/release-checks.yml` holds the two checks too
-slow for every PR: a plug-in with C++, C# and Java handlers exported the way an installed CEditor
-exports one (its provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for every
-handler having run; and the installer packaged end to end, uploaded as an artifact. It has no push or
-PR trigger and must not get one (rule 6); start it from the Actions tab before a release, or after a
-change to the exporter, the native-handler loader or the packaging. The handler half runs locally
-too: `tools/scripts/nativeHandlers/probe-panel.mjs` says how.
+**Release checks are run by hand.** `.github/workflows/release-checks.yml` holds the three checks
+too slow for every PR: a plug-in with C++, C# and Java handlers exported the way an installed
+CEditor exports one (its provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for
+every handler having run; the installer packaged end to end, uploaded as an artifact; and the
+Blender add-on (`tools/blender/ceditor_layers.py`) held to Blender's own renders of a knob and a
+fader by `tools/blender/test_ceditor_layers.py`, on Linux with Ubuntu's Blender 4.0.2. It has no
+push or PR trigger and must not get one (rule 6); start it from the Actions tab before a release, or
+after a change to the exporter, the native-handler loader, the packaging or the add-on. The handler
+half runs locally too: `tools/scripts/nativeHandlers/probe-panel.mjs` says how. So does the Blender
+one, in two or three minutes: `apt-get install blender`, then
+`blender -b --factory-startup --python tools/blender/test_ceditor_layers.py -- <out-dir>`; add
+`--fixture` to regenerate the web suite's `CE/web/test/fixtures/blender-knob.psd` and its
+references after changing what the add-on writes.
 
 **Do check the premise if something feels off.** `visibility` on the repo API and
 `billable.*.total_ms` on a run's timing endpoint are the two facts this section rests on. They take
@@ -139,20 +145,28 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 39 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 49 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
+
+**Both browser runs go side by side** (`browser-checks/parallelSlots.mjs` says how): half the logical
+processors as workers, at most eight, each with a dev-server port and a Vite cache of its own, so
+eight here and two on CI's four cores. On 2026-11-23, on a 32-thread machine: the 46 browser checks
+in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDITOR_TEST_JOBS=1`
+runs either one at a time, as before; any other number sets the workers. A worker's port is
+5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.
 
 `npm run test:everything` runs `test:all`, `test:browser` and `test:component-behavior` one after
 the other, each whatever the one before did, and ends on a summary; on Windows the browser checks
 find Chrome or Edge themselves when `CHROMIUM_PATH` is not set.
 
 `npm run test:component-behavior` runs the component acceptance harness, `componentBehavior.mjs`:
-95 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
-and reopened. About seventeen minutes here, and CI's longest job, `component-behavior`. Run it when
-you touch a control's renderer, the inspector or the preview's input handling;
-`CEDITOR_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either.
+98 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
+and reopened. It splits itself into workers (above): about two minutes here, and CI's job of the
+same name. Run it when you touch a control's renderer, the inspector or the preview's input
+handling; `CEDITOR_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either, in
+one process.
 
 ### C++ *on* Windows: use a Developer shell, or you will get MinGW
 
@@ -183,14 +197,21 @@ cmake -S . -B build/native -G "Visual Studio 17 2022" -A x64 -DCEDITOR_SCRIPTING
 ```bash
 cmake --preset native
 cmake --build --preset native-release -- -k 0
-ctest --test-dir build/native -C Release --output-on-failure
+ctest --test-dir build/native -C Release --output-on-failure -j 8
 ```
 
 `CEDITOR_BUILD_APP` defaults to **OFF** on non-Windows, so a bare `--preset native` configures the
 test executables and nothing else — no WebView2, no `juceaide`, no plugin bundles. Most of the test
 targets are plain executables over `juce_core` with `JUCE_USE_CURL=0` and `JUCE_WEB_BROWSER=0`,
 which is why they need no GTK or WebKit development packages. From cold this is roughly six minutes
-of build and a fraction of a second of tests.
+of build.
+
+`-j 8` runs the test programs side by side, and the run takes as long as its longest test: the
+device-profile engine's, about 40 seconds, since it loads the whole profile library (some 400 MB of
+JSON) three times. On Windows with the app on, all 46 tests took 45 s that way and 103 s one after
+another (2026-11-23), and pass both ways. The same command is the Windows one, in the Developer
+shell above. If `DeviceProfileEngine` ever takes minutes again, look for a linear search in the
+engine before anything else: one that compared every parameter with every recipe made it 13.
 
 **The `-- -k 0` matters.** Two targets pull JUCE modules that need system development headers:
 
@@ -225,7 +246,7 @@ in this file, and is not: it is a stale configure. `rm -rf` the build directory 
 If you genuinely cannot install them, exclude the two by name and know what you gave up:
 
 ```bash
-ctest --test-dir build/native -C Release --output-on-failure -E "DeviceProfileEngine|PanelParameters"
+ctest --test-dir build/native -C Release --output-on-failure -j 8 -E "DeviceProfileEngine|PanelParameters"
 ```
 
 That leaves the device-profile engine and the panel-parameter model unverified. If your change
@@ -266,6 +287,14 @@ cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCEDITOR_BUILD_APP=ON \
 cmake --build build/app --target CEditor CEditorPluginScanner
 ln -sfn "$PWD/build/app/CEditorPluginScanner" build/app/CEditor_artefacts/Release/   # the app looks beside itself
 ```
+
+**If the first thing the build prints is `free(): invalid pointer`**, that is Wine and not the
+repo. Ubuntu's Wine 9.0 keeps its server's socket under `/run/user/<uid>`, and where that directory
+does not exist (a container with no login session; root's is `/run/user/0`) it falls back to a
+path it then frees wrongly, so `wine`, `wineserver` and with them `juceaide.exe` abort before
+running anything, and the prefix is left holding one file named `wineserver`. `mkdir -p
+/run/user/$(id -u) && chmod 700 /run/user/$(id -u)`, delete the half-made prefix, and it runs.
+Found on 2026-12-06 with `strace`: the last thing before the abort is `/run/user/0` not being there.
 
 Three things in that configure are not decoration:
 
@@ -322,6 +351,11 @@ cmake build/app -DCE_VST_PANEL_PATH=/tmp/gaia-export.cepanel "-DCE_VST_PRODUCT_N
 cmake --build build/app --target CEditorPlayerVST_VST3 CEditorPlayerVST_CLAP CEditorPlayerVST_LV2
 node tools/scripts/validate-plugins.mjs build/app/CEditorPlayerVST_artefacts/Release/{VST3,CLAP,LV2}/GAIA\ Validate.*
 ```
+
+The LV2 target needs a display to *build*: its last step runs `juce_lv2_helper`, which loads the
+plug-in to write its `.ttl` files, and with no `DISPLAY` that stops the build on `Gtk-WARNING:
+cannot open display` after 189 of 190 steps. Start Xvfb first and export `DISPLAY` for the build
+as well as for the validators.
 
 **Never point `CE_VST_PANEL_PATH` at a saved `.cepanel`.** A saved file stores each control as a
 difference from its type's defaults, and each entry of its lists (bindings, grab areas, channels,

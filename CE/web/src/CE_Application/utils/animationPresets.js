@@ -145,7 +145,7 @@ export function presetPatch(control, presetId) {
     const component = { ...(current?.patches?.component ?? {}) };
     if (preset.state.path && !(preset.state.path in component)) component[preset.state.path] = preset.state.value;
     // A state the control already has keeps its condition, group and part patches as they were.
-    patch[`States.${key ?? preset.state.key}`] = current
+    const state = current
       ? { ...current, patches: { ...(current.patches ?? {}), component } }
       : {
         _type: 'State',
@@ -156,6 +156,10 @@ export function presetPatch(control, presetId) {
         when: { ...preset.state.when },
         patches: { component, parts: {} },
       };
+    // A control with no States section at all gets one. A write to States.Hover there led
+    // nowhere, so the animation went on alone: something that plays and moves nothing.
+    if (control._children.States) patch[`States.${key ?? preset.state.key}`] = state;
+    else patch.States = { _type: 'States', enabled: true, priority: [], _children: { [preset.state.key]: state } };
   }
   return { patch, name };
 }

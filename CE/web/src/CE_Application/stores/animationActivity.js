@@ -14,6 +14,8 @@ import { writable } from 'svelte/store';
 export const animationActivity = writable({});
 
 let seq = 0;
+/** Notes for one control nearer than this are the same change, seen by two players. */
+const SAME_CHANGE_MS = 50;
 
 export function noteAnimationsFired(controlId, names) {
   const id = String(controlId ?? '');
@@ -21,7 +23,14 @@ export function noteAnimationsFired(controlId, names) {
   if (!id || !list.length) return;
   seq += 1;
   const at = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  animationActivity.update((current) => ({ ...current, [id]: { names: list, at, seq } }));
+  // One change can be caught by two players at once: the transition tracker and the sequence
+  // player each note what they fired, a moment apart. Notes that close together are one firing,
+  // or the second would put out the first one's lamp before it was ever drawn.
+  animationActivity.update((current) => {
+    const before = current[id];
+    const names = before && at - before.at < SAME_CHANGE_MS ? [...new Set([...before.names, ...list])] : list;
+    return { ...current, [id]: { names, at, seq } };
+  });
 }
 
 export function clearAnimationActivity() {

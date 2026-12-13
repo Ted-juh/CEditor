@@ -196,6 +196,11 @@ disputes, and to run the commands in [The recipe](#the-recipe) before answering.
 
 ## Things that will bite you (all of them did)
 
+- **`free(): invalid pointer` from `juceaide.exe`, before anything compiles** → Wine, not the
+  repo. Ubuntu's Wine 9.0 keeps its server's socket under `/run/user/<uid>`; in a container with
+  no login session that directory is missing and Wine aborts on the fallback, leaving a prefix
+  that holds one file named `wineserver`. `mkdir -p /run/user/$(id -u) && chmod 700
+  /run/user/$(id -u)`, delete the prefix, run again.
 - **Curl.** 45 `undefined reference to curl_*` at the link → the lazy-symbols flag above.
 - **"scanner worker not found"** on every scan → `-DCEDITOR_SCANNER_WORKER=ON` and the symlink.
 - **White window** → wait ninety seconds. Then check with `ps` that `WebKitWebProcess` and a

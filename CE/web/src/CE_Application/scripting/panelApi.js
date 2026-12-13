@@ -636,6 +636,8 @@ export const CONTROL_EVENTS = [
   { id: 'pointerDown', fn: 'onPointerDown', payload: 'mouse', summary: 'A mouse button was pressed on the control. `mouse.x` and `mouse.y` say where, `mouse.button` which button, and `mouse.modifiers` the keys held.' },
   { id: 'pointerMove', fn: 'onPointerMove', payload: 'mouse', summary: 'The mouse moved while a button was held down on the control. `mouse.x` and `mouse.y` give the new position.' },
   { id: 'pointerUp', fn: 'onPointerUp', payload: 'mouse', summary: 'The mouse button was released.' },
+  { id: 'contextMenu', fn: 'onContextMenu', payload: 'mouse', summary: 'The control was right-clicked, or the menu key was pressed with it focused: the moment for `ce.ui.menu()`. `mouse.x` and `mouse.y` say where, inside the control, `mouse.modifiers` the keys held, and `mouse.keyboard` is true when it came from the keyboard. On a control with a menu of its own, return true to keep that menu shut; it also stays shut when the handler opens one.' },
+  { id: 'menuPick', fn: 'onMenuPick', payload: 'info', summary: 'A row of the control\'s own menu was picked, the menu set up in its Core tab, or a row of a Menu Bar. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu. On a Menu Bar `info.menu` is the id of the title the row is under, and `info.path` starts with it.' },
   { id: 'hoverStart', fn: 'onHoverStart', payload: null, summary: 'The mouse pointer moved onto the control.' },
   { id: 'hoverEnd', fn: 'onHoverEnd', payload: null, summary: 'The mouse pointer left the control.' },
   { id: 'wheel', fn: 'onWheel', payload: 'wheel', summary: 'The mouse wheel was turned over the control. `wheel.delta` says how far, and in which direction.' },
@@ -649,6 +651,8 @@ export const CONTROL_EVENTS = [
 export const PANEL_EVENTS = [
   { id: 'controlChanged', fn: 'onControlChanged', payload: 'info', summary: 'A control on the panel changed. `info.target` is its name and `info.value` its new value: one handler for many controls.' },
   { id: 'timer', fn: 'onTimer', payload: 'info', summary: 'A timer you started is due. `info.id` is the name you gave it in `ce.time.startTimer()` or `ce.time.syncTimer()`.' },
+  { id: 'panelMenuPick', fn: 'onPanelMenuPick', payload: 'info', runtime: RUNTIME_WEBVIEW,
+    summary: 'A row of the panel\'s own menu was picked, the menu set up in the panel\'s Core tab. `info.id` is the row\'s id, `info.label` its text, and `info.path` the ids from the top for a row in a submenu.' },
   // ce.keys. Panel view only: with the window shut there is no keyboard.
   { id: 'keyDown', fn: 'onKeyDown', payload: 'key', runtime: RUNTIME_WEBVIEW,
     summary: 'A key went down that nothing else on the panel kept: not while typing, and not the panic key, a shortcut, a piano key or a key the focused control used. `key.key` is its name as printed ("R", "7", "Space", "Up", "F2"), `key.code` its place, the same on every layout ("KeyR"), `key.ctrl`, `key.shift`, `key.alt` and `key.meta` the modifiers, `key.repeat` true while the system repeats a held key, and `key.control` the control that has the keyboard. Return true to keep the key: it then goes no further, not to the DAW and not to the editor.' },
@@ -1532,6 +1536,7 @@ export const COMMANDS = [
     notes: [
       'For a state that lasts, such as "Synced"; `ce.ui.notify()` is for an event.',
       '`ce.ui.state()` reads it back.',
+      'In an exported plug-in, which has no status bar, it lies along the foot of the window while it is set.',
       'Returns true.',
     ],
     runtime: RUNTIME_WEBVIEW,
@@ -1646,6 +1651,107 @@ export const COMMANDS = [
       javascript: 'ce.ui.choose({ title: "${1:Load which preset?}", items: names }, (pick) => {\n  if (pick !== undefined) { $0 }\n});',
     },
   },
+  /* --- A menu at the pointer ---
+     dialog, prompt and choose are modal and sit in the middle of the window: right for a question
+     that stops the work, wrong for "reset this knob". A menu opens where the hand already is and
+     goes away when it is ignored. It is drawn by the panel, not by the operating system, so it is
+     the same in the editor's preview and in every plug-in format, at the cost of not reaching past
+     the plug-in's window. */
+  {
+    id: 'uiMenu', category: 'User feedback', signature: 'uiMenu(opts [, onPick]) -> boolean',
+    refusal: 'unanswered',
+    summary: 'Open a menu at the pointer, or under a control.',
+    example: '`uiMenu({ items = { "Reset", "Copy value" } }, fn)` opens a menu at the pointer, and calls fn with the row picked.',
+    notes: [
+      '`onPick` is given { id, label, path }: `path` is the ids from the top, such as { "curve", "exp" } for a row in a submenu.',
+      'Closed without a pick, by a click elsewhere or Escape: `onPick` called with nothing.',
+      'Returns true if it opened. A menu already open is closed first, and its `onPick` called with nothing.',
+      'A row is text, or a table of the fields below. A row with `items` opens a submenu, three levels at most.',
+      'No rows, a row without a label, more than 500 rows or a submenu too deep: false, with a console error, and `onPick` called with nothing.',
+      'The arrow keys move, Right opens a submenu and Left closes it, Enter picks, and a letter goes to the next row that starts with it.',
+      'It is drawn inside the panel: a long menu scrolls, and one near an edge opens the other way.',
+      'An `icon` the icon library does not have: the row is shown without one, with a console warning.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'opts', type: 'object', required: true, summary: 'Options, below.\nAn option it does not have: nothing is done, with a console error.',
+        fields: optionFields([
+          { name: 'items', type: 'list', required: true, sample: '{ "Reset", { id = "lock", label = "Locked", checked = true } }',
+            summary: 'The rows, top to bottom. Each is text, or a table: `label`, `id` (what `onPick` is given; the label when left out), '
+              + '`checked` (a tick), `enabled` (false greys it), `hint` (dim text at the right, for a shortcut or a value), '
+              + '`icon` (the name of an icon in the icon library, drawn where the tick goes), '
+              + '`kind` ("danger" draws it as a warning), `items` (a submenu), '
+              + 'or `separator = true` for a dividing line.' },
+          { name: 'at', type: 'text or table', default: 'the pointer', sample: '"self"',
+            summary: 'Where it opens: "pointer", a control\'s name or "self" to drop down under that control, or { x, y } on the panel.' },
+          { name: 'title', type: 'text', sample: '"Presets"',
+            summary: 'A small heading above the rows. It cannot be picked.' },
+          { name: 'width', type: 'number', unit: 'pixels', default: 'fits the text', sample: '160',
+            summary: 'The narrowest it may be, for a menu that should be as wide as the button above it.' },
+          { name: 'density', type: 'text', default: '"normal"', sample: '"compact"',
+            summary: 'How tall the rows are: "compact" for a small panel, "normal", or "roomy" for a touch screen.' },
+          { name: 'accent', type: 'colour', default: 'the menu\'s own blue', sample: '"FFE0A030"',
+            summary: 'The colour of the lit row and of a tick, to match the panel.' },
+        ]) },
+      { name: 'onPick', type: 'function', required: false, summary: 'Called later with the row picked, as { id, label, path }; nothing when the menu was closed without one.' },
+    ],
+    scopes: 'any',
+    snippet: {
+      lua: 'ce.ui.menu({ items = { "${1:Reset}", "${2:Copy value}" } }, function(pick)\n  if pick ~= nil then $0 end\nend)',
+      javascript: 'ce.ui.menu({ items: ["${1:Reset}", "${2:Copy value}"] }, (pick) => {\n  if (pick !== undefined) { $0 }\n});',
+    },
+  },
+  /* A menu the AUTHOR wrote (a Menu Bar, or a control's own menu in its Core tab) is data in the
+     panel; these two are how a script keeps it true while the panel runs: tick the row that is on,
+     grey the one that cannot be used now, rename "Connect" to "Disconnect", and open a menu from a
+     shortcut. What a script changes is kept while the panel is open and never written to it. */
+  {
+    id: 'uiMenuRow', category: 'User feedback', signature: 'uiMenuRow(target, row, changes) -> boolean',
+    summary: 'Change a row of a Menu Bar, or of a control\'s own menu: its tick, its text, or whether it can be picked.',
+    example: '`uiMenuRow("Bar", "sync", { checked = true })` ticks the row whose id is "sync".',
+    notes: [
+      'Returns true; false, with a console error, when there is no such control or it has no row of that id.',
+      'Kept while the panel is open. The panel itself is not changed, and a reopened panel shows its rows as written.',
+      'A title of a Menu Bar is a row too: `enabled = false` greys the title, and `label` renames it.',
+      'A row that sets a value ticks itself; `checked` is for a row a script answers.',
+      'A `shortcut` the panel cannot have (the panic key, one of the editor\'s own, one a DAW takes first) is refused with the reason, and nothing is changed.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, summary: 'The name of a Menu Bar, or of a control with a menu of its own. Case-insensitive.' },
+      { name: 'row', type: 'string', required: true, summary: 'The row\'s id, as written on its card in the inspector.' },
+      { name: 'changes', type: 'object', required: true, summary: 'What to change, below. A field left out keeps what it has.',
+        fields: optionFields([
+          { name: 'checked', type: 'boolean', sample: 'true', summary: 'A tick on the row: true draws one, false removes one a script put there.' },
+          { name: 'enabled', type: 'boolean', sample: 'false', summary: 'Whether the row can be picked. false greys it.' },
+          { name: 'label', type: 'text', sample: '"Disconnect"', summary: 'The row\'s text.' },
+          { name: 'hint', type: 'text', sample: '"Ctrl+D"', summary: 'The dim text at the right of the row.' },
+          { name: 'shortcut', type: 'text', sample: '"Alt+D"', summary: 'The row\'s own key, as a key and its modifiers joined by +. "" takes the key away.' },
+        ]) },
+    ],
+    scopes: 'any',
+    snippet: {
+      lua: 'ce.ui.menuRow("${1:Bar}", "${2:row}", { ${3:checked = true} })$0',
+      javascript: 'ce.ui.menuRow("${1:Bar}", "${2:row}", { ${3:checked: true} });$0',
+    },
+  },
+  {
+    id: 'uiMenuOpen', category: 'User feedback', signature: 'uiMenuOpen(target [, title]) -> boolean',
+    summary: 'Open a Menu Bar\'s menu, or a control\'s own menu, as a click on it would.',
+    example: '`uiMenuOpen("Bar", "file")` drops the File menu of the Menu Bar named Bar.',
+    notes: [
+      'Returns true; false, with a console error, when there is no such control, it has no menu, or the bar has no such title.',
+      'For a shortcut: `ce.keys.shortcut("Alt+F", function() ce.ui.menuOpen("Bar", "file") end)`.',
+      'The menu opens with its first row lit, as one opened from the keyboard does.',
+    ],
+    runtime: RUNTIME_WEBVIEW,
+    params: [
+      { name: 'target', type: 'string', required: true, summary: 'The name of a Menu Bar, or of a control with a menu of its own. Case-insensitive.' },
+      { name: 'title', type: 'string', required: false, summary: 'For a Menu Bar: the id of the title to open.\nLeft out: its first title.\nFor any other control: not used.' },
+    ],
+    scopes: 'any',
+    snippet: { lua: 'ce.ui.menuOpen("${1:Bar}", "${2:file}")$0', javascript: 'ce.ui.menuOpen("${1:Bar}", "${2:file}");$0' },
+  },
   {
     id: 'uiDismiss', category: 'User feedback', signature: 'uiDismiss([id]) -> number',
     summary: 'Remove a message `ce.ui.notify()` showed, or every one.',
@@ -1689,7 +1795,8 @@ export const COMMANDS = [
     summary: 'Give what is on screen: the status bar, the messages and whether a dialog is open.',
     example: '`uiState().dialog` gives true while a dialog is open.',
     notes: [
-      'Returns { status, statusKind, notifications, dialog }; each notification { id, message, kind, sticky }.',
+      'Returns { status, statusKind, notifications, dialog, menu }; each notification { id, message, kind, sticky }.',
+      '`menu` true: a `ce.ui.menu()` menu is open.',
       '`dialog` true: why `ce.ui.dialog()` gave false, rather than there being no panel window.',
     ],
     runtime: RUNTIME_WEBVIEW,
@@ -7464,7 +7571,8 @@ const MODULE_MEMBERS = {
     notify: 'uiNotify', status: 'uiStatus', dialog: 'uiDialog',
     // `prompt`, `choose`, `copy`, `state`, `update` and `dismiss` are all §1 collisions as bare
     // globals — prompt and copy especially — so the flat spellings keep the ui prefix.
-    prompt: 'uiPrompt', choose: 'uiChoose', dismiss: 'uiDismiss',
+    prompt: 'uiPrompt', choose: 'uiChoose', dismiss: 'uiDismiss', menu: 'uiMenu',
+    menuRow: 'uiMenuRow', menuOpen: 'uiMenuOpen',
     update: 'uiUpdate', state: 'uiState', copy: 'uiCopy',
   },
   'ce.draw': {

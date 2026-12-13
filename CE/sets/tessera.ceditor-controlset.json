@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "6d1c5e8d",
+  "fingerprint": "75580262",
   "set": {
     "id": "tessera",
     "name": "Tessera",
@@ -527,6 +527,25 @@
           "DrumPads.labelColour": "FFF2F2F2",
           "DrumPads.padForm": "hex",
           "DrumPads.padLayout": "stagger"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 4,
+          "Background.Border.thickness": 1,
+          "Background.Fill.gradientEnabled": false,
+          "Background.Fill.colour": "{control.field}",
+          "MenuBar.titleStyle": "fill",
+          "MenuBar.titleRadius": 4,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "DM Sans",
+          "MenuBar.textColour": "FF202020",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FFF2F2F2",
+          "MenuBar.accent": "FFBC592C"
         }
       },
       "Numpad": {

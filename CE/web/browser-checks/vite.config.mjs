@@ -13,6 +13,8 @@ export default defineConfig({
   define: { __APP_BUILD__: JSON.stringify({ sha: 'check', branch: 'check', time: '', version: '0.0.0' }) },
   // As in the main config: the font worker splits its bundle, which only an ES module worker can do.
   worker: { format: 'es' },
+  // A worker of the checks run side by side gets a dependency cache of its own (parallelSlots.mjs).
+  ...(process.env.CEDITOR_VITE_CACHE_DIR ? { cacheDir: process.env.CEDITOR_VITE_CACHE_DIR } : {}),
   build: {
     outDir: '../dist-scenery',
     emptyOutDir: true,
@@ -22,7 +24,7 @@ export default defineConfig({
       // 93% of a 4m22s build there. It bit here the moment a harness imported Player.svelte and so
       // pulled in the whole app graph — the build went from 8s to not finishing inside 400s.
       treeshake: false,
-      input: ['sceneryGround', 'textPlacement', 'midi', 'monitor', 'strip', 'playerInbound', 'learnChips', 'panelShot', 'effectsTab', 'assetsTab', 'screenTab', 'apiTab', 'libraryTab', 'sourceLink', 'fromSelection', 'fromSelectionQa', 'animationTab', 'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'releaseWorkflow', 'controlSetShot', 'previewPreparation', 'gaiaPages', 'numberCellSelection', 'panelMotion', 'googleIcons', 'playerIcons', 'setSwatches'].map(page),
+      input: ['sceneryGround', 'textPlacement', 'midi', 'monitor', 'strip', 'playerInbound', 'learnChips', 'panelShot', 'effectsTab', 'assetsTab', 'screenTab', 'apiTab', 'libraryTab', 'sourceLink', 'fromSelection', 'fromSelectionQa', 'animationTab', 'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'releaseWorkflow', 'controlSetShot', 'previewPreparation', 'gaiaPages', 'numberCellSelection', 'panelMotion', 'googleIcons', 'playerIcons', 'setSwatches', 'pictureExport', 'accessCheck'].map(page),
     },
   },
 });

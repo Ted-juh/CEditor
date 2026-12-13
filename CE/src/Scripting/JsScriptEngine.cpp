@@ -6274,7 +6274,8 @@ var __WEBVIEW_ONLY = [
 // @module ce.anim
   "animatePlay",
 // @module ce.ui
-  "uiNotify","uiStatus","uiDialog","uiPrompt","uiChoose","uiDismiss","uiUpdate","uiState","uiCopy",
+  "uiNotify","uiStatus","uiDialog","uiPrompt","uiChoose","uiMenu","uiMenuRow","uiMenuOpen",
+  "uiDismiss","uiUpdate","uiState","uiCopy",
 // @module ce.draw
   "drawClear","drawFill","drawStroke","drawRect","drawCircle","drawLine","drawPath","drawArc",
   "drawGradient","drawOpacity","drawTransform","drawEllipse","drawPixelText","drawMeasure",
@@ -6456,6 +6457,26 @@ for (var __i = 0; __i < __WEBVIEW_ONLY.length; __i++) {
 __global.uiDialog = function (opts, onChoice) {
   log("[panel] dialog() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.");
   if (typeof onChoice === 'function') onChoice(undefined);
+  return false;
+};
+// menu() owes its caller the same: a callback that waits for a pick. With the window closed there
+// is no pointer to open it at and nobody to pick, so it counts as closed without one. Assigned,
+// for the reason dialog's is.
+__global.uiMenu = function (opts, onPick) {
+  log("[panel] menu() needs the panel window open — there is nobody to pick from it with the window closed, so it counts as closed without a pick.");
+  if (typeof onPick === 'function') onPick(undefined);
+  return false;
+};
+// prompt() and choose() are questions as dialog() is, and were left to the general stub, which
+// answers nobody: a script that asked for a name with the window closed waited on it for good.
+__global.uiPrompt = function (opts, onAnswer) {
+  log("[panel] prompt() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.");
+  if (typeof onAnswer === 'function') onAnswer(undefined);
+  return false;
+};
+__global.uiChoose = function (opts, onAnswer) {
+  log("[panel] choose() needs the panel window open — there is nobody to ask with the window closed, so it counts as dismissed.");
+  if (typeof onAnswer === 'function') onAnswer(undefined);
   return false;
 };
 
@@ -7771,7 +7792,7 @@ var __CE_MODULES = {
   "ce.music": { "arp": "arpOrder", "chord": "chordNotes", "degree": "scaleDegree", "degreeChord": "degreeChord", "inScale": "inScale", "lead": "voiceLead", "name": "noteName", "number": "noteNumber", "octaves": "expandOctaves", "quality": "chordQuality", "quantize": "quantizeNote", "scale": "scaleNotes", "spelling": "noteSpelling" },
   "ce.time": { "after": "after", "afterBeats": "afterBeats", "beatsToMs": "beatsToMs", "clockTempo": "clockTempo", "cycle": "cycleAt", "division": "beatsPerDivision", "divisions": "divisionNames", "looped": "loopedBeats", "msToBeats": "msToBeats", "now": "nowMs", "playing": "isPlaying", "position": "barBeatAt", "startTimer": "startTimer", "step": "stepAt", "steps": "stepsBetween", "stopTimer": "stopTimer", "swing": "swingOffset", "syncTimer": "syncTimer", "tap": "tapTempo", "tempo": "tempo", "timers": "runningTimers", "transport": "transportInfo" },
   "ce.anim": { "envelope": "animateEnvelope", "finish": "animateFinish", "list": "animateList", "pause": "animatePause", "play": "animatePlay", "resume": "animateResume", "reverse": "animateReverse", "running": "animateRunning", "spring": "animateSpring", "stop": "animateStop", "to": "animateTo", "value": "animateValue" },
-  "ce.ui": { "choose": "uiChoose", "copy": "uiCopy", "dialog": "uiDialog", "dismiss": "uiDismiss", "notify": "uiNotify", "prompt": "uiPrompt", "state": "uiState", "status": "uiStatus", "update": "uiUpdate" },
+  "ce.ui": { "choose": "uiChoose", "copy": "uiCopy", "dialog": "uiDialog", "dismiss": "uiDismiss", "menu": "uiMenu", "menuOpen": "uiMenuOpen", "menuRow": "uiMenuRow", "notify": "uiNotify", "prompt": "uiPrompt", "state": "uiState", "status": "uiStatus", "update": "uiUpdate" },
   "ce.draw": { "arc": "drawArc", "batch": "drawBatch", "blend": "drawBlend", "circle": "drawCircle", "clear": "drawClear", "clip": "drawClip", "curve": "drawCurve", "ellipse": "drawEllipse", "fill": "drawFill", "gradient": "drawGradient", "grid": "drawGrid", "image": "drawImage", "line": "drawLine", "lines": "drawLines", "measure": "drawMeasure", "opacity": "drawOpacity", "path": "drawPath", "pixelText": "drawPixelText", "points": "drawPoints", "polygon": "drawPolygon", "rect": "drawRect", "redraw": "drawRedraw", "restore": "drawRestore", "save": "drawSave", "stroke": "drawStroke", "text": "drawText", "transform": "drawTransform" },
   "ce.panel": { "align": "panelAlign", "batch": "panelBatch", "circle": "panelCircle", "clone": "panelClone", "create": "panelCreate", "define": "panelDefine", "destroy": "panelDestroy", "distribute": "panelDistribute", "each": "panelEach", "entries": "panelEntries", "entry": "panelEntry", "find": "panelFind", "flip": "panelFlip", "grid": "panelGrid", "info": "panelInfo", "keep": "panelKeep", "match": "panelMatch", "order": "panelOrder", "parent": "panelParent", "patch": "panelPatch", "rect": "panelRect", "restore": "panelRestore", "snapshot": "panelSnapshot", "types": "panelTypes", "undefine": "panelUndefine" },
   "ce.storage": { "all": "allSettings", "clear": "clearSettings", "decode": "decodeJson", "encode": "encodeJson", "forget": "forgetSetting", "info": "storageInfo", "loadSetting": "loadSetting", "saveSetting": "saveSetting", "settings": "listSettings", "state": "state" },

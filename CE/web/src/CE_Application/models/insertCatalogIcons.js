@@ -37,6 +37,8 @@ import LayoutGrid from 'lucide-svelte/icons/layout-grid';
 import LayoutTemplate from 'lucide-svelte/icons/layout-template';
 import Link2 from 'lucide-svelte/icons/link-2';
 import List from 'lucide-svelte/icons/list';
+import SquareMenu from 'lucide-svelte/icons/square-menu';
+import PanelTop from 'lucide-svelte/icons/panel-top';
 import ListCollapse from 'lucide-svelte/icons/list-collapse';
 import ListMusic from 'lucide-svelte/icons/list-music';
 import ListOrdered from 'lucide-svelte/icons/list-ordered';
@@ -106,6 +108,9 @@ export const TYPE_ICONS = {
   Shape: Shapes,
   // Buttons & Choices
   MomentaryButton: PushButtonIcon,
+  // A preset of a type is keyed as insertKey() names it.
+  'MomentaryButton:menuButton': SquareMenu,
+  MenuBar: PanelTop,
   ToggleButton: ToggleLeft,
   RadioButtonGroup: CircleDot,
   CyclicButton: RefreshCw,

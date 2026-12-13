@@ -5,6 +5,13 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import PanelPreviewSurface from './CE_Application/editor/PanelPreviewSurface.svelte';
+  // What a script says to and asks of the person at the panel. In the editor these belong to the
+  // shell (App.svelte) and its status bar, neither of which the plug-in has: without them here a
+  // ce.ui.prompt() opened where nobody could see it, never answered, and held every later
+  // question off for good.
+  import ScriptNotifications from './CE_Application/layout/ScriptNotifications.svelte';
+  import ScriptDialog from './CE_Application/layout/ScriptDialog.svelte';
+  import { scriptStatus } from './CE_Application/stores/scriptUi.js';
   import { deserializePanel } from './CE_Application/stores/panelModel.js';
   import { loadBakedRenderedLooks } from './CE_Application/utils/renderedLook.js';
   import { registerDocumentFonts } from './CE_Application/utils/documentFonts.js';
@@ -24,7 +31,7 @@
   import { fileCache, loadFile } from './CE_Application/stores/fileCache.js';
   import { midiDestinations, midiInputs, mapDeviceRole, initDeviceProfileBridge, commitDeviceParameter, deviceSessionState, requestProfileSource, startDeviceSync } from './CE_Application/stores/deviceProfiles.js';
   import { playerDeviceTarget, startupReadPlan, createHostSeedTracker, sendFromBoundControls } from './CE_Application/utils/playerStartup.js';
-  import { profileSources, latestPresetListScan } from './CE_Application/stores/deviceProfileStores.js';
+  import { profileSources, latestPresetListScan, deviceRoleMappings } from './CE_Application/stores/deviceProfileStores.js';
   import { injectPresetRowsIntoPanel } from './CE_Application/utils/presetChoiceRows.js';
   import { decodeInbound, inboundReadTargets } from './CE_Application/utils/inboundParameterIndex.js';
   import { inboundIndexFor } from './CE_Application/stores/inboundIndexCache.js';
@@ -332,13 +339,15 @@
 
   // Both paths, once the index is up: it recognises the message and decodes the value with the
   // parameter's own encoder, which is what makes a nibbled parameter read as its whole value rather
-  // than as its top nibble. An unknown or ambiguous message returns null and is ignored.
+  // than as its top nibble. An unknown or ambiguous message returns null and is ignored. The role's
+  // variables go with it: two parameters on one controller (the JP-08's Upper and Lower parts) are
+  // told apart by channel, and the channels are this session's, not the profile's defaults.
   //
   // What arrived last for each parameter, so the fine half of a 14-bit CC pair can be put together
   // with the coarse half the instrument sent just before it.
   const inboundValues = {};
   function applyDecoded(hex) {
-    const hit = decodeInbound(inboundIndex, hex, inboundValues);
+    const hit = decodeInbound(inboundIndex, hex, inboundValues, get(deviceRoleMappings)?.[deviceRole]?.variables ?? {});
     if (!hit) return;
     inboundValues[hit.parameterId] = hit.value;
     queueControlValue(hit.parameterId, hit.value);
@@ -587,8 +596,8 @@
   });
 
   // The inbound index for this profile, from the shared cache — built once per profile because it
-  // compiles every parameter five times, measured at ~87ms for the GAIA's 793, which would be
-  // absurd on a CC stream (a matched message costs ~4us, a wholly unrecognised one ~9us). The MIDI
+  // compiles every parameter six times, about 65ms for the GAIA's 882, which would be absurd on a
+  // CC stream (a matched message costs a few microseconds, an unrecognised one less). The MIDI
   // tab reads the same cache, so the two cannot disagree about what a message means. Deliberately
   // independent of `panel`: the index describes the instrument, not the layout.
   $effect(() => {
@@ -779,6 +788,13 @@
       <div class="placeholder">No panel loaded.</div>
     {/if}
   </div>
+  {#if $scriptStatus.message}
+    <!-- ce.ui.status(): the plug-in has no status bar, so the line lies along the foot of the
+         window while a script has one set. It takes no clicks: what is under it still works. -->
+    <div class={['script-status', `script-status-${$scriptStatus.kind}`]} role="status">{$scriptStatus.message}</div>
+  {/if}
+  <ScriptNotifications />
+  <ScriptDialog />
 </div>
 
 <style>
@@ -797,6 +813,26 @@
     overflow: auto;
   }
   .player-stage { position: relative; }
+
+  .script-status {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 800;
+    padding: 3px 10px;
+    background: rgba(22, 24, 27, 0.88);
+    border-top: 1px solid #33383E;
+    color: #C9D1D9;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .script-status-warn { color: #E0C070; }
+  .script-status-error { color: #E08080; }
   .placeholder { color: #777; font-size: 13px; }
 
   .restore-bar {

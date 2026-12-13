@@ -16,6 +16,70 @@ namespace
         const Bytes encoded = encodeBase128 (value, digits);
         out.insert (out.end(), encoded.begin(), encoded.end());
     }
+
+    // A setting value on the wire: four base-128 digits, offset by 2^27 so negatives travel.
+    constexpr std::int64_t kSettingValueOffset = 0x08000000;
+
+    // The payload of a complete CTRL49 frame of this type and command, or nullopt.
+    std::optional<Bytes> framePayload (const Bytes& f, std::uint8_t type, std::uint8_t command)
+    {
+        constexpr std::size_t kOverhead = sizeof (kHeader) + 4 + 1;
+        if (f.size() < kOverhead || f.back() != kSysExEnd)
+            return std::nullopt;
+        for (std::size_t i = 0; i < sizeof (kHeader); ++i)
+            if (f[i] != kHeader[i])
+                return std::nullopt;
+        if (f[sizeof (kHeader)] != type || f[sizeof (kHeader) + 1] != command)
+            return std::nullopt;
+        for (std::size_t i = 1; i + 1 < f.size(); ++i)
+            if (f[i] >= 0x80)
+                return std::nullopt;
+        if (decodeBase128 (f.data() + sizeof (kHeader) + 2, 2) != f.size() - kOverhead)
+            return std::nullopt;
+        return Bytes (f.begin() + static_cast<std::ptrdiff_t> (sizeof (kHeader) + 4), f.end() - 1);
+    }
+
+    std::string commandLabel (std::uint8_t type, std::uint8_t command)
+    {
+        static const char* hex = "0123456789ABCDEF";
+        return std::string { hex[type >> 4], hex[type & 0x0F], '/', hex[command >> 4], hex[command & 0x0F] };
+    }
+
+    // 04/01 is [id: 1 byte][value: 4 base-128 digits], the value offset by 2^27 so negatives
+    // travel. The firmware clamps a value to the setting's range; what it does not do is check
+    // the id, or stop a write that switches modes, writes flash or resets the keyboard.
+    std::optional<std::string> settingWriteRefusal (const Bytes& payload)
+    {
+        if (payload.size() != 5)
+            return std::string ("a setting write is an id and four value digits");
+
+        const std::uint8_t id = payload[0];
+        const auto value = static_cast<std::int64_t> (decodeBase128 (payload.data() + 1, 4)) - kSettingValueOffset;
+        const auto name = "setting " + std::to_string (id);
+
+        if (id > kLastSettingId)
+            return name + " is past the firmware's settings table";
+
+        switch (id)
+        {
+            case 9:  return name + " has no name in the firmware and is left alone";
+            case setting::kFirmwareMode: return name + " is the firmware mode";
+            case setting::kRequestedMode:
+                if (value == 1 || value == 2)
+                    return std::nullopt;  // leave VIP mode / VIP mode: what VIP and HoSTage send
+                return name + " (requested firmware mode) may only be 1 or 2; 3 leads toward update mode";
+            case setting::kRequestedMode2:
+                if (value == 0)
+                    return std::nullopt;  // VIP writes 0 at every start
+                return name + " (requested firmware mode) may only be 0";
+            case 33: return name + " saves the global settings to flash";
+            case setting::kFirmwareVersion: return name + " is the firmware version, read only";
+            case setting::kBootRomVersion:  return name + " is the boot ROM version, read only";
+            case 36: return name + " is a factory reset";
+            case 37: return name + " sends a program";
+            default: return std::nullopt;
+        }
+    }
 } // namespace
 
 //==================================================================================================
@@ -114,6 +178,8 @@ Bytes buildFrame (std::uint8_t type, std::uint8_t command, const Bytes& payload)
     for (const std::uint8_t b : payload)
         if (b >= 0x80)
             throw std::invalid_argument ("payload byte has high bit set");
+    if (const auto why = refusalReason (type, command, payload))
+        throw std::invalid_argument ("refused to build " + *why);
 
     Bytes out;
     out.reserve (sizeof (kHeader) + 4 + payload.size() + 1);
@@ -124,6 +190,95 @@ Bytes buildFrame (std::uint8_t type, std::uint8_t command, const Bytes& payload)
     out.insert (out.end(), payload.begin(), payload.end());
     out.push_back (kSysExEnd);
     return out;
+}
+
+//==================================================================================================
+// Refusals
+
+std::optional<std::string> refusalReason (std::uint8_t type, std::uint8_t command, const Bytes& payload)
+{
+    const auto refuse = [&] (const std::string& why) -> std::optional<std::string>
+    {
+        return commandLabel (type, command) + ": " + why;
+    };
+
+    switch (type)
+    {
+        case 0x03:
+            if (command == 0x02) return refuse ("restarts the keyboard");
+            if (command == 0x06) return refuse ("asks for update mode");
+            if (command == 0x07) return refuse ("writes the requested firmware mode back from what 03/06 kept");
+            break;
+
+        case 0x04:
+            switch (command)
+            {
+                case 0x00: return refuse ("acts as if a panel control were pressed");
+                case 0x01:
+                    if (const auto why = settingWriteRefusal (payload))
+                        return refuse (*why);
+                    break;
+                case 0x02:
+                    if (payload.size() != 1)
+                        return refuse ("a setting read is one id");
+                    if (payload[0] > kLastSettingId)
+                        return refuse ("setting " + std::to_string (payload[0]) + " is past the firmware's settings table");
+                    break;
+                case 0x04: return refuse ("copies an uploaded object into the active preset");
+                case 0x07: return refuse ("edits the keyboard's stored presets");
+                case 0x08: return refuse ("stores the edited preset name");
+                default: break;
+            }
+            break;
+
+        case 0x05:
+            switch (command)
+            {
+                case 0x00:
+                    if (payload.size() != 9)
+                        return refuse ("an object begin is a key, a size and a storage state");
+                    if (payload[8] != kObjectStateRam)
+                        return refuse ("storage state " + std::to_string (payload[8])
+                                       + " would put the object in flash; only 4 (RAM) may be sent");
+                    break;
+                case 0x02: return refuse ("writes an object into the keyboard's flash");
+                case 0x04: return refuse ("erases a storage area of the keyboard's flash");
+                case 0x06: return refuse ("marks the keyboard's asset flash valid");
+                default: break;
+            }
+            break;
+
+        case 0x06:
+            if (command == 0x00 || command == 0x01)
+                return refuse ("marks the firmware for renewal and restarts the keyboard");
+            break;
+
+        default:
+            break;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> refusalReason (const Bytes& frame)
+{
+    // F0 [header 5] TT CC L0 L1 [payload] F7
+    constexpr std::size_t kOverhead = sizeof (kHeader) + 4 + 1;
+    if (frame.size() < kOverhead || frame.back() != kSysExEnd)
+        return std::string ("not a complete CTRL49 frame");
+    for (std::size_t i = 0; i < sizeof (kHeader); ++i)
+        if (frame[i] != kHeader[i])
+            return std::string ("not a CTRL49 frame (another device's header)");
+    for (std::size_t i = 1; i + 1 < frame.size(); ++i)
+        if (frame[i] >= 0x80)
+            return std::string ("a CTRL49 frame byte has its high bit set");
+
+    const std::size_t declared = decodeBase128 (frame.data() + sizeof (kHeader) + 2, 2);
+    if (declared != frame.size() - kOverhead)
+        return std::string ("the frame's length field does not match its payload");
+
+    const auto first = frame.begin() + static_cast<std::ptrdiff_t> (sizeof (kHeader) + 4);
+    const Bytes payload (first, frame.end() - 1);
+    return refusalReason (frame[sizeof (kHeader)], frame[sizeof (kHeader) + 1], payload);
 }
 
 //==================================================================================================
@@ -287,6 +442,33 @@ Bytes buildPadRgb (std::uint8_t padId, std::uint8_t red, std::uint8_t green, std
 }
 
 //==================================================================================================
+// Device settings
+
+Bytes buildSetSetting (std::uint8_t id, std::int32_t value)
+{
+    const std::int64_t wire = static_cast<std::int64_t> (value) + kSettingValueOffset;
+    if (wire < 0 || wire >= (std::int64_t (1) << 28))
+        throw std::invalid_argument ("setting value does not fit the wire's 28 bits");
+
+    Bytes payload { id };
+    appendBase128 (payload, static_cast<std::uint32_t> (wire), 4);
+    return buildFrame (0x04, 0x01, payload);  // refuses what must not be written
+}
+
+Bytes buildReadSetting (std::uint8_t id)
+{
+    return buildFrame (0x04, 0x02, { id });   // refuses an id past the table
+}
+
+//==================================================================================================
+// Liveness
+
+Bytes buildPing()
+{
+    return buildFrame (0x06, 0x02, {});
+}
+
+//==================================================================================================
 // Replies
 
 std::optional<Ctrl49Ack> parseAck (const Bytes& f)
@@ -300,6 +482,21 @@ std::optional<Ctrl49Ack> parseAck (const Bytes& f)
     if (decodeBase128 (f.data() + 8, 2) < 4)
         return std::nullopt;
     return Ctrl49Ack { f[12], f[13] };
+}
+
+std::optional<Ctrl49SettingValue> parseSettingReply (const Bytes& frame)
+{
+    const auto payload = framePayload (frame, 0x04, 0x02);
+    if (! payload || payload->size() != 5)
+        return std::nullopt;
+    const auto value = static_cast<std::int64_t> (decodeBase128 (payload->data() + 1, 4)) - kSettingValueOffset;
+    return Ctrl49SettingValue { (*payload)[0], static_cast<std::int32_t> (value) };
+}
+
+bool isPingReply (const Bytes& frame)
+{
+    const auto payload = framePayload (frame, 0x06, 0x03);
+    return payload && payload->size() == 1 && (*payload)[0] == 0x00;
 }
 
 std::string ackStatusName (std::uint8_t status)

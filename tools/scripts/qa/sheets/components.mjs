@@ -36,7 +36,7 @@ export const GROUPS = [
   },
   {
     title: 'Selection',
-    types: ['Combobox', 'Listbox', 'Numpad'],
+    types: ['Combobox', 'Listbox', 'Numpad', 'MenuBar'],
   },
   {
     title: 'Continuous controls',

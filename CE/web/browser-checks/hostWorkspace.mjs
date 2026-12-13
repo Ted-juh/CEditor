@@ -264,7 +264,18 @@ try {
   await depth.waitFor({state: 'detached'});
   await velocityDepth.dblclick();
   await velocityDepth.waitFor({state: 'detached'});
-  const cbox = await cutoff.boundingBox();
+  // The bar is measured and then pressed where it was measured. The dock has just changed tab and
+  // may still be laying out, and a press aimed at where the bar was a moment ago lands on nothing:
+  // the value then never moves, which is how this failed in two full runs out of three and never on
+  // its own. So wait until two looks a moment apart find it in the same place.
+  let cbox = await cutoff.boundingBox();
+  for (let i = 0; i < 20; i += 1) {
+    await page.waitForTimeout(100);
+    const again = await cutoff.boundingBox();
+    const still = again.x === cbox.x && again.y === cbox.y && again.width === cbox.width;
+    cbox = again;
+    if (still) break;
+  }
   await page.mouse.move(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2);
   await page.mouse.down();
   await page.mouse.move(cbox.x + cbox.width / 2 + cbox.width * 0.3, cbox.y + cbox.height / 2, { steps: 6 });

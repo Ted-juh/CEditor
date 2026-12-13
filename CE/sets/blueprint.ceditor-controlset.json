@@ -11,7 +11,7 @@
     "license": "MIT",
     "homepage": ""
   },
-  "fingerprint": "8d2202a1",
+  "fingerprint": "1735ee69",
   "set": {
     "id": "blueprint",
     "name": "Blueprint",
@@ -947,6 +947,26 @@
           "DrumPads.accentColour": "{accent}",
           "DrumPads.hitColour": "{accent.hot}",
           "DrumPads.labelColour": "FFF2F2F2"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 0,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "FFDCE8F5",
+          "Background.Fill.gradientEnabled": false,
+          "MenuBar.titleStyle": "outline",
+          "MenuBar.titleRadius": 0,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 0,
+          "MenuBar.bold": false,
+          "MenuBar.density": "compact",
+          "MenuBar.fontFamily": "JetBrains Mono",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FFDCE8F5"
         }
       },
       "Numpad": {

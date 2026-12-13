@@ -227,7 +227,7 @@ export function describeAnimation(name, animation) {
     part: keyframePart(animation),
     iterations: animation?.iterations === 'infinite' || animation?.iterations === Infinity
       ? 'infinite'
-      : (Number(animation?.iterations) >= 1 ? Math.round(Number(animation.iterations)) : defaultIterations(trigger.type)),
+      : (Number(animation?.iterations) >= 1 ? Math.min(1000, Math.round(Number(animation.iterations))) : defaultIterations(trigger.type)),
     direction: animation?.direction === 'alternate' ? 'alternate' : 'normal',
     frames: kind === 'keyframes' ? cleanFrames(animation?.frames) : [],
     animation,
@@ -370,6 +370,62 @@ export function baseValueAt(control, path) {
   return value === undefined || value === null || typeof value === 'object' ? undefined : value;
 }
 
+/**
+ * The part names a target is checked against. A sequence also reaches the parts a generator
+ * makes (a filmstrip's frame lives on one), which the document never holds; everything that
+ * counts dead targets has to ask with the same list the track rows do.
+ */
+export function partNamesKnownTo(control, { sequence = false } = {}) {
+  const own = Object.keys(control?._children?.Parts?._children ?? {});
+  return sequence ? [...new Set([...own, ...Object.keys(resolvedPartsOf(control))])] : own;
+}
+
+/** How many targets across a control's animations do nothing. */
+export function deadTargetTotal(control, rows) {
+  const own = partNamesKnownTo(control);
+  let all = null;
+  return (rows ?? []).reduce((sum, row) => {
+    const names = row?.kind === SEQUENCE_KIND ? (all ??= partNamesKnownTo(control, { sequence: true })) : own;
+    return sum + deadTargetCount(row, names);
+  }, 0);
+}
+
+/**
+ * The value a first keyframe takes when the control has nothing stored at the path: the one that
+ * changes nothing. Zero is that for a rotation or a position and the opposite of it for a scale or
+ * an opacity, where it made the part vanish.
+ */
+export function neutralValueAt(path) {
+  const leaf = String(path ?? '').split('.').pop();
+  return leaf === 'scale' || leaf === 'opacity' || leaf === 'visible' ? 1 : 0;
+}
+
+/** Whether a sequence already has a track on this path. Two would both pose it, and the later won. */
+export function trackIndexOf(targets, path) {
+  const wanted = String(path ?? '').trim();
+  return wanted ? (Array.isArray(targets) ? targets : []).findIndex((target) => String(target?.path ?? '').trim() === wanted) : -1;
+}
+
+/**
+ * The scripts that play an animation by name: `ce.anim.play("Control", "name")` in any of the
+ * languages (a dot or a colon before play, either quote). A rename cannot follow the name into a
+ * script safely, so the tab says which scripts still use the old one. `scripts` is the panel's
+ * list; every string in a script is searched, whatever field holds its source.
+ */
+export function scriptsPlayingAnimation(scripts, animationName) {
+  const name = String(animationName ?? '');
+  if (!name) return [];
+  const call = new RegExp(`anim\\s*[.:]\\s*play\\s*\\(\\s*(["'])[^"'\\n]*\\1\\s*,\\s*(["'])${name.replace(/[^A-Za-z0-9_]/g, '\\$&')}\\2`);
+  const mentions = (value, depth = 0) => {
+    if (typeof value === 'string') return call.test(value);
+    if (!value || typeof value !== 'object' || depth > 6) return false;
+    return Object.values(value).some((entry) => mentions(entry, depth + 1));
+  };
+  return (Array.isArray(scripts) ? scripts : [])
+    .filter((script) => mentions(script))
+    .map((script, index) => String(script?.name || script?.title || script?.id || `script ${index + 1}`));
+}
+
 /** Each target with its status attached, ready to list. */
 export function describeTargets(row, partNames = []) {
   const keyframes = row?.kind === 'keyframes';
@@ -423,7 +479,10 @@ export function unknownTriggerStates(row, stateNames = []) {
   const known = new Set([ANY_STATE, DEFAULT_STATE, ...stateNames]);
   const seen = new Set();
   const out = [];
-  for (const written of [...(row?.from ?? []), ...(row?.to ?? [])]) {
+  // A looping keyframe animation plays WHILE a To state holds and never reads From (the tab hides
+  // its chips), so a name there is not a trigger that fails to match — and had no chip to remove.
+  const fromRead = !(row?.kind === 'keyframes' && row?.iterations === 'infinite');
+  for (const written of [...(fromRead ? (row?.from ?? []) : []), ...(row?.to ?? [])]) {
     const name = String(written ?? '').trim();
     const key = name.toLowerCase();
     if (!key || known.has(key) || seen.has(key)) continue;
@@ -886,7 +945,16 @@ export function cleanAnimationName(wanted) {
   return String(wanted ?? '').trim().replace(/[^A-Za-z0-9_]+/g, '');
 }
 
-const RESERVED_ANIMATION_NAMES = new Set(['enabled']);
+// `enabled` is the section's own switch. `__proto__` is not a key an object can hold: writing it
+// set the children's prototype and made nothing, so Add cleared its box and did nothing.
+const RESERVED_ANIMATION_NAMES = new Set(['enabled', '__proto__']);
+
+/**
+ * A name of digits only. JavaScript lists such keys before every other, whatever order they were
+ * written in, so an animation called "7" jumped to the top of the list — and the list's order is
+ * who wins a clash.
+ */
+const isDigitsOnly = (name) => /^\d+$/.test(name);
 
 /**
  * A name not already taken, or '' when there is nothing usable in what was typed.
@@ -895,8 +963,9 @@ const RESERVED_ANIMATION_NAMES = new Set(['enabled']);
  * return;` — which looks like a broken button. This suffixes instead.
  */
 export function uniqueAnimationName(existingNames, wanted) {
-  const base = cleanAnimationName(wanted);
+  let base = cleanAnimationName(wanted);
   if (!base) return '';
+  if (isDigitsOnly(base)) base = `anim${base}`;
   const taken = new Set((existingNames ?? []).map(String));
   if (!taken.has(base) && !RESERVED_ANIMATION_NAMES.has(base)) return base;
   for (let n = 2; ; n += 1) {
@@ -910,9 +979,80 @@ export function renameBlockedBecause(existingNames, from, to) {
   const clean = cleanAnimationName(to);
   if (!clean) return 'A name needs letters, digits or underscores.';
   if (clean === from) return '';
+  if (isDigitsOnly(clean)) return 'A name needs a letter or an underscore, not digits alone.';
   if (RESERVED_ANIMATION_NAMES.has(clean)) return `${clean} is reserved by the Animations section.`;
   if ((existingNames ?? []).map(String).includes(clean)) return `There is already an animation called ${clean}.`;
   return '';
+}
+
+// --- Order, and copies ------------------------------------------------------------------------
+// The order of an Animations section's children is the order of the list, and the list's order is
+// who wins a clash: the later one. So order is something an author has to be able to set, and a
+// copy has to land where it is expected. All of these return a new children object and leave the
+// one they were given alone; the tab writes it back as one edit.
+
+/**
+ * The children with one animation moved to `toIndex` among them. The same object comes back when
+ * nothing moves, so a caller can tell there is nothing to write.
+ */
+export function moveAnimation(children, name, toIndex) {
+  const entries = Object.entries(children ?? {});
+  const from = entries.findIndex(([key]) => key === name);
+  if (from < 0) return children;
+  const to = Math.max(0, Math.min(entries.length - 1, Math.round(Number(toIndex) || 0)));
+  if (to === from) return children;
+  const [moved] = entries.splice(from, 1);
+  entries.splice(to, 0, moved);
+  const next = Object.fromEntries(entries);
+  // An object lists keys that are whole numbers first, in number order, wherever they were put.
+  // New names of digits alone are refused, but an older panel can hold one, and such a name cannot
+  // be moved or moved past: the object comes back in the old order. Say nothing moved, so the
+  // caller can tell the author why, instead of writing the same order back as an edit.
+  return Object.keys(next).every((key, index) => key === entries[index][0]) ? next : children;
+}
+
+/** Can this name be given a place in the list? Not if it is digits alone: see moveAnimation. */
+export function orderIsFixedFor(children) {
+  return Object.keys(children ?? {}).filter((key) => isDigitsOnly(key));
+}
+
+/** An animation node copied whole, under another name. Shares nothing with the one it came from. */
+export function cloneAnimation(animation, name) {
+  return { ...JSON.parse(JSON.stringify(animation ?? {})), name: String(name ?? '') };
+}
+
+/**
+ * A copy of one animation, placed right after it — so it is the copy that plays where the two
+ * clash, and the two sit together in the list. Returns `{ children, name }`; `name` is '' and the
+ * children unchanged when there is no such animation.
+ */
+export function duplicateAnimation(children, name) {
+  const entries = Object.entries(children ?? {});
+  const at = entries.findIndex(([key]) => key === name);
+  if (at < 0 || !entries[at][1] || typeof entries[at][1] !== 'object') return { children, name: '' };
+  const copyName = uniqueAnimationName(entries.map(([key]) => key), `${name}Copy`);
+  entries.splice(at + 1, 0, [copyName, cloneAnimation(entries[at][1], copyName)]);
+  return { children: Object.fromEntries(entries), name: copyName };
+}
+
+/**
+ * The patch that puts a copy of an animation on a control, under a name it does not already use
+ * (the animation's own name where that is free). Returns `{ patch, name }`, or
+ * `{ patch: null, reason }` when the control cannot take one.
+ *
+ * `unlessSame`: when the control already holds this very animation under this name, add nothing
+ * (`reason: 'already has it'`). Copying to a selection is something done twice without meaning
+ * two copies, and it used to leave `fade`, `fade2`, `fade3` behind.
+ */
+export function pasteAnimationPatch(control, animation, { unlessSame = false } = {}) {
+  if (!animation || typeof animation !== 'object') return { patch: null, reason: 'nothing to paste' };
+  if (!control?._children?.Animations) return { patch: null, reason: 'no Animations section' };
+  const held = control._children.Animations._children ?? {};
+  if (unlessSame && animation.name && held[animation.name]
+    && JSON.stringify(held[animation.name]) === JSON.stringify(animation)) return { patch: null, reason: 'already has it' };
+  const existing = Object.keys(held);
+  const name = uniqueAnimationName(existing, animation.name || 'animation') || uniqueAnimationName(existing, 'animation');
+  return { patch: { [`Animations.${name}`]: cloneAnimation(animation, name) }, name };
 }
 
 /**
@@ -929,5 +1069,6 @@ export function allAnimationFieldLabels() {
     'Frames', 'Repeat', 'Times', 'Direction', 'Plays on', 'Every',
     'Tracks', 'Length', 'Loop', 'Hold',
     'Presets', 'Stage', 'Play', 'Slow motion',
+    'Duplicate', 'Copy', 'Paste', 'Copy to selected controls', 'Reorder',
   ];
 }

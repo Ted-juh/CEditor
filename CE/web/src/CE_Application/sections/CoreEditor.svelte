@@ -9,7 +9,10 @@
    * the pairs that belong together (Type/Layer, State/Z-Index) sharing a row.
    */
   import { getSection, renameControl, updateControlProperty, updateSelectedProperty } from '../stores/controls.js';
-  import { selectedComponentIds } from '../stores/panels.js';
+  import { selectedComponentIds, activePanel } from '../stores/panels.js';
+  import { flatControls } from '../utils/containment.js';
+  import { registeredActions } from '../scripting/panelRuntime.js';
+  import MenuEditor from './MenuEditor.svelte';
   import { controlTypeLabel } from '../utils/authorWords.js';
   import { controlSetOptionLabel, offeredAnatomyOptions, offeredControlSetsWith } from '../models/controlSets.js';
   import { anatomyOptions } from '../models/controlAnatomy.js';
@@ -60,6 +63,17 @@
   //     A multi-selection shows the key object here, so the key object is what gets renamed.
   let nameNotice = $state('');
 
+  // The control's own menu. One value, written whole: its rows refer to each other by id, and a
+  // multi-selection gets the same menu on every control or none of it.
+  let menuTargets = $derived(flatControls($activePanel?.controls ?? [])
+    .map((other) => String(other?._children?.Core?.name ?? ''))
+    .filter((name) => name && name !== core?.name));
+  function writeMenu(next) {
+    if (!core?.id) return;
+    if ($selectedComponentIds.size > 1) updateSelectedProperty('Core.menu', next);
+    else updateControlProperty(core.id, 'Core.menu', next);
+  }
+
   function handleNameChange(value, event) {
     if (!core?.id) return;
     const typed = String(value ?? '').trim();
@@ -75,6 +89,7 @@
   function selectAll(event) {
     event.currentTarget.select();
   }
+
 </script>
 
 {#if core}
@@ -180,6 +195,7 @@
       {/each}
     {/if}
   </PropertySection>
+  <MenuEditor menu={core.menu} onwrite={writeMenu} controlNames={menuTargets} actionNames={registeredActions()} />
 {/if}
 
 <style>

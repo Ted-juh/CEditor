@@ -180,25 +180,62 @@ export function removeKeyframe(target, index) {
 /**
  * Change one keyframe. Moving it in time re-sorts the track, so the index it ends up at comes
  * back with the target; a caller that keeps a selection follows it.
+ *
+ * A move onto a time another keyframe already has is refused: the keyframe keeps its own time
+ * (anything else in the patch still applies). It used to replace the one it landed on, which with
+ * times snapping to 10 ms meant one arrow key next to a neighbour deleted the neighbour and said
+ * nothing. Putting a NEW keyframe on a taken time still replaces (addKeyframe): that is asked for.
  */
 export function updateKeyframe(target, index, patch) {
   const frames = normalizeKeyframes(target);
   if (index < 0 || index >= frames.length) return { target: { ...target, keyframes: frames }, index: -1 };
   const current = frames[index];
   const next = {
-    time: patch?.time != null ? clampTime(patch.time) : current.time,
+    time: patch?.time != null && !frames.some((k, i) => i !== index && k.time === clampTime(patch.time)) ? clampTime(patch.time) : current.time,
     value: patch?.value != null ? coerceKeyframeValue(target, patch.value) : current.value,
     easing: patch?.easing != null && EASING_NAMES.includes(String(patch.easing)) ? String(patch.easing) : current.easing,
   };
-  const rest = frames.filter((k, i) => i !== index && k.time !== next.time);
+  const rest = frames.filter((k, i) => i !== index);
   rest.push(next);
   rest.sort((a, b) => a.time - b.time);
   return { target: { ...target, keyframes: rest }, index: rest.indexOf(next) };
 }
 
+/**
+ * Several keyframes of one track moved by the same amount, together or not at all.
+ *
+ * `indexes` are positions in the track as normalizeKeyframes gives it. The move is refused whole
+ * (`moved: false`, the track as it was) when any of them would go before 0 or land on a keyframe
+ * that is staying put: a group keeps its shape, so one of them stopping while the rest go on is
+ * not a move anyone asked for. `indexes` comes back as where each one is afterwards, in the
+ * order given, since the track is sorted again.
+ */
+export function shiftKeyframes(target, indexes, delta) {
+  const frames = normalizeKeyframes(target);
+  const chosen = [...new Set((indexes ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < frames.length))];
+  const by = Math.round(Number(delta) || 0);
+  const same = { target: { ...target, keyframes: frames }, indexes: chosen, moved: false };
+  if (!chosen.length || !by) return same;
+  const staying = new Set(frames.filter((k, i) => !chosen.includes(i)).map((k) => k.time));
+  const movedFrames = chosen.map((i) => ({ ...frames[i], time: frames[i].time + by }));
+  if (movedFrames.some((k) => k.time < 0 || staying.has(k.time))) return same;
+  const rest = [...frames.filter((k, i) => !chosen.includes(i)), ...movedFrames].sort((a, b) => a.time - b.time);
+  return { target: { ...target, keyframes: rest }, indexes: movedFrames.map((k) => rest.indexOf(k)), moved: true };
+}
+
+/** A track without the keyframes at `indexes`. */
+export function removeKeyframes(target, indexes) {
+  const gone = new Set(indexes ?? []);
+  return { ...target, keyframes: normalizeKeyframes(target).filter((k, i) => !gone.has(i)) };
+}
+
 // --- Triggers -----------------------------------------------------------------------------------
 
-const names = (list) => (Array.isArray(list) ? list.map((v) => String(v ?? '').trim()).filter(Boolean) : []);
+// State names are compared the way a transition's are (readTrigger, utils/interactionRuntime.js):
+// lower-cased. The runtime reports the active states as the States keys are written ("Hover") and
+// the tab's chips write them lower-cased ("hover"); compared as written, a sequence on any state
+// with a capital in its key never fired.
+const names = (list) => (Array.isArray(list) ? list.map((v) => String(v ?? '').trim().toLowerCase()).filter(Boolean) : []);
 const any = (list) => list.length === 0 || list.includes('*');
 
 /**
@@ -207,12 +244,18 @@ const any = (list) => list.length === 0 || list.includes('*');
  */
 export function triggerFires(animation, prevStates = [], nextStates = []) {
   if (String(animation?.trigger?.type ?? 'stateChange') !== 'stateChange') return false;
+  prevStates = names(prevStates);
+  nextStates = names(nextStates);
   const to = names(animation?.trigger?.to);
   const from = names(animation?.trigger?.from);
   const entered = nextStates.filter((s) => !prevStates.includes(s));
   const left = prevStates.filter((s) => !nextStates.includes(s));
-  const toOk = any(to) ? entered.length > 0 || left.length > 0 : entered.some((s) => to.includes(s));
-  const fromOk = any(from) || prevStates.some((s) => from.includes(s));
+  // "default" is no state at all — the control at rest — which the chips offer beside the names.
+  const rest = (list, states) => list.includes('default') && states.length === 0;
+  const toOk = any(to)
+    ? entered.length > 0 || left.length > 0
+    : entered.some((s) => to.includes(s)) || (rest(to, nextStates) && prevStates.length > 0);
+  const fromOk = any(from) || prevStates.some((s) => from.includes(s)) || rest(from, prevStates);
   return toOk && fromOk;
 }
 
@@ -220,7 +263,8 @@ export function triggerFires(animation, prevStates = [], nextStates = []) {
 export function triggerHeld(animation, states = []) {
   const to = names(animation?.trigger?.to);
   if (any(to)) return false;
-  return states.some((s) => to.includes(s));
+  const active = names(states);
+  return active.some((s) => to.includes(s)) || (to.includes('default') && active.length === 0);
 }
 
 // --- The timeline -------------------------------------------------------------------------------
@@ -269,7 +313,9 @@ export function buildKeyframeTimeline(anime, animation, { onUpdate = null, onCom
     const key = `k${index}`;
     const first = frames[0];
     values[key] = colour ? argbToRgba(first.value) : first.value;
-    tracks.push({ key, path, colour });
+    // Show / hide is true or false in the document. Its keyframes are 1 and 0, and the pose is
+    // whichever the track is nearer: a number written there was neither shown nor hidden.
+    tracks.push({ key, path, colour, flag: /(^|\.)visible$/.test(path) });
     if (frames.length < 2) return;
     const segments = [];
     for (let i = 1; i < frames.length; i += 1) {
@@ -288,7 +334,7 @@ export function buildKeyframeTimeline(anime, animation, { onUpdate = null, onCom
     const out = {};
     for (const track of tracks) {
       const raw = values[track.key];
-      out[track.path] = track.colour ? rgbaToArgb(raw) : Number(raw);
+      out[track.path] = track.colour ? rgbaToArgb(raw) : track.flag ? Number(raw) >= 0.5 : Number(raw);
     }
     return out;
   };

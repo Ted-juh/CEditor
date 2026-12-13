@@ -1691,6 +1691,39 @@ int main()
         check (errors.isEmpty(), "…and leaving it out raises nothing");
     }
 
+    // 23b) ce.ui.prompt, choose and menu -----------------------------------------------------------
+    // Questions as dialog() is, each with a callback somebody waits in. prompt() and choose() were
+    // left to the general webview stub, which explains itself and answers nobody.
+    {
+        juce::Array<juce::var> askScripts;
+        askScripts.add (makeScript ("askmore", "lua", "panel", "onAskMore", "*",
+            "function onAskMore()\n"
+            "  log(\"PROMPT \" .. tostring(ce.ui.prompt({ title = \"Name\" }, function(a) log(\"NAMED \" .. tostring(a)) end)))\n"
+            "  log(\"CHOOSE \" .. tostring(ce.ui.choose({ title = \"Bank\", items = { \"A\", \"B\" } }, function(a) log(\"CHOSE \" .. tostring(a)) end)))\n"
+            "  log(\"MENU \" .. tostring(ce.ui.menu({ items = { \"A\", \"B\" } }, function(a) log(\"PICKED \" .. tostring(a)) end)))\n"
+            "  log(\"BARE \" .. tostring(ce.ui.prompt({ title = \"Name\" })) .. \" \" .. tostring(ce.ui.choose({ title = \"Bank\", items = { \"A\" } })))\n"
+            "end\n"));
+        askScripts.add (makeScript ("askmorejs", "javascript", "panel", "onAskMoreJs", "*",
+            "function onAskMoreJs() {\n"
+            "  log('JS PROMPT ' + ce.ui.prompt({ title: 'Name' }, function (a) { log('JS NAMED ' + (a === undefined ? 'nil' : a)); }));\n"
+            "  log('JS CHOOSE ' + ce.ui.choose({ title: 'Bank', items: ['A', 'B'] }, function (a) { log('JS CHOSE ' + (a === undefined ? 'nil' : a)); }));\n"
+            "  log('JS MENU ' + ce.ui.menu({ items: ['A', 'B'] }, function (a) { log('JS PICKED ' + (a === undefined ? 'nil' : a)); }));\n"
+            "}"));
+        runtime.loadScripts (juce::var (askScripts));
+
+        host.logs.clear(); errors.clear();
+        runtime.runAction ("onAskMore", juce::var());
+        for (const auto* line : { "NAMED nil", "PROMPT false", "CHOSE nil", "CHOOSE false", "PICKED nil", "MENU false", "BARE false false" })
+            check (host.logs.contains (line), juce::String ("window-closed, a question is answered with nothing and returns false: ") + line);
+        check (errors.isEmpty(), "…and none of them raises");
+
+        host.logs.clear(); errors.clear();
+        runtime.runAction ("onAskMoreJs", juce::var());
+        for (const auto* line : { "JS NAMED nil", "JS PROMPT false", "JS CHOSE nil", "JS CHOOSE false", "JS PICKED nil", "JS MENU false" })
+            check (host.logs.contains (line), juce::String ("the JavaScript engine answers the same way: ") + line);
+        check (errors.isEmpty(), "…and raises nothing either");
+    }
+
     // 24) phase 7 — the other twenty-three component families (design doc §19) -------------------
     // 182 verbs, generated into every prelude from one spec. Window-closed they are stubs, like
     // every other component verb, and what matters here is that they EXIST and explain themselves:

@@ -24,7 +24,7 @@
    */
   import Search from 'lucide-svelte/icons/search';
   import Package from 'lucide-svelte/icons/package';
-  import { INSERT_CATEGORIES } from '../models/insertCatalog.js';
+  import { INSERT_CATEGORIES, insertKey, insertOverrides } from '../models/insertCatalog.js';
   import { TYPE_ICONS, CATEGORY_ICONS, FALLBACK_TYPE_ICON } from '../models/insertCatalogIcons.js';
   import { addControl, addCustomComponentPackage } from '../stores/controls.js';
   import { customComponentLibrary } from '../stores/customComponentLibrary.js';
@@ -55,7 +55,8 @@
   const ALL_ITEMS = INSERT_CATEGORIES.flatMap((entry) =>
     entry.items.map((item) => ({ ...item, categoryId: entry.id, categoryLabel: entry.label }))
   );
-  const ITEM_BY_TYPE = new Map(ALL_ITEMS.map((item) => [item.type, item]));
+  // By type, for the recents, which remember types: a preset is found under its type.
+  const ITEM_BY_TYPE = new Map(ALL_ITEMS.filter((item) => !item.preset).map((item) => [item.type, item]));
 
   // The same rule the drawer searched by: name, type id, or the category's name.
   let hits = $derived.by(() => {
@@ -89,7 +90,7 @@
 
   function insert(item) {
     if (!hasActivePanel) return;
-    addControl(item.type);
+    addControl(item.type, insertOverrides(item));
     onclose();
   }
 
@@ -105,7 +106,7 @@
   function dragType(item, event) {
     if (!hasActivePanel) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('application/x-ceditor-insert', JSON.stringify({ kind: 'type', type: item.type }));
+    event.dataTransfer.setData('application/x-ceditor-insert', JSON.stringify({ kind: 'type', type: item.type, ...(item.preset ? { preset: item.preset } : {}) }));
   }
 
   function dragPackage(entry, event) {
@@ -171,8 +172,8 @@
       {/if}
 
       <div class="fly-items">
-        {#each items as item (item.type)}
-          {@const Icon = TYPE_ICONS[item.type] ?? FALLBACK_TYPE_ICON}
+        {#each items as item (insertKey(item))}
+          {@const Icon = TYPE_ICONS[insertKey(item)] ?? FALLBACK_TYPE_ICON}
           {@const Badge = CATEGORY_ICONS[item.categoryId] ?? null}
           <button
             type="button"

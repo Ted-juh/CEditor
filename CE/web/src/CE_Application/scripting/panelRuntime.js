@@ -27,6 +27,7 @@ import {
   isDown as keysIsDownRead, heldKeys as keysHeldRead, setPiano as keysSetPiano, pianoInfo as keysPianoInfoRead,
   focusControl as keysFocusControl, focusedControl as keysFocusedControl, resetKeys, setShortcutRunner,
   setKeysPanelResolver,
+  menuShortcutText,
 } from './scriptKeys.js';
 import { patchCommands } from './patchCore.js';
 import { verifyCommands } from './verifyCore.js';
@@ -78,7 +79,7 @@ import { recallNoProfileWords } from './presetWords.js';
 import { addScriptTrace } from '../stores/scriptConsole.js';
 import { envelopeRefusal, envelopePointParts } from './animEnvelope.js';
 import { availableFonts, storedIcons } from '../stores/appSettings.js';
-import { documentIcons } from '../utils/documentIcons.js';
+import { documentIcons, resolveIcon } from '../utils/documentIcons.js';
 import { layoutModeForIcon } from '../utils/iconLayout.js';
 import { currentDocumentFonts } from '../utils/fontSources.js';
 // ce.image (§50). The file cache is how a path source becomes something renderable, which is also
@@ -206,9 +207,11 @@ import {
 } from '../utils/transportLayout.js';
 import {
   notify as uiNotifyStore, setStatus as uiStatusStore, openDialog as uiDialogStore, clearScriptUi,
+  openMenu as uiMenuStore,
   dismissNotification as uiDismissStore, updateNotification as uiUpdateStore,
-  uiSnapshot as uiSnapshotStore,
+  uiSnapshot as uiSnapshotStore, setMenuRowState, requestMenuOpen,
 } from '../stores/scriptUi.js';
+import { barTitles } from '../utils/menuBarModel.js';
 import { requestAnimationPlay } from '../stores/animationActivity.js';
 import {
   flatControls, findControlById, findParentOfControl, isContainerControl,
@@ -5647,6 +5650,134 @@ function uiDialogImpl(scriptId, opts, onChoice) {
   return true;
 }
 
+// menu() is a question as dialog() is, answered through its callback exactly once, and false
+// always means the callback has already run with nothing. What differs is that a menu is not
+// modal: a second one replaces the first (the store answers the first with nothing).
+function uiMenuImpl(scriptId, opts, onPick, ownerName) {
+  const answer = (pick) => {
+    try { if (typeof onPick === 'function') onPick(pick); }
+    catch (e) { reportScriptError(scriptId, e); }
+  };
+  const refuse = (why) => {
+    addScriptTrace('error', scriptId ?? '', `ce.ui.menu: ${why}, so no menu was opened.`);
+    answer(undefined);
+    return false;
+  };
+  const o = isOptionsTable(opts) ? opts : null;
+  if (!o) return refuse('no options were given');
+  // Where: the pointer when nothing is said; a control to drop down under; or a place on the panel.
+  let at;
+  const where = o.at;
+  if (where != null && !(typeof where === 'string' && where.trim().toLowerCase() === 'pointer')) {
+    if (typeof where === 'string') {
+      const name = where.trim().toLowerCase() === 'self' ? ownerName : where;
+      const control = name ? controlNamed(name) : null;
+      if (!control) {
+        return refuse(where.trim().toLowerCase() === 'self'
+          ? '`at` is "self" and this script is not on a control'
+          : `no control is named "${where}" for \`at\``);
+      }
+      at = { controlId: String(control._children.Core.id) };
+    } else {
+      const x = realNumber(where?.x);
+      const y = realNumber(where?.y);
+      if (x === undefined || y === undefined) {
+        return refuse(`\`at\` is ${shownValue(where)}, not "pointer", a control's name or { x, y }`);
+      }
+      at = { x, y };
+    }
+  }
+  if (o.width != null && !(realNumber(o.width) > 0)) {
+    uiSaid(`ce.ui.menu: the width ${shownValue(o.width)} is not a number of pixels above 0, so the menu is as wide as its text.`);
+  }
+  let density;
+  if (o.density != null) {
+    const word = typeof o.density === 'string' ? o.density.trim().toLowerCase() : '';
+    if (['compact', 'normal', 'roomy'].includes(word)) density = word;
+    else uiSaid(`ce.ui.menu: the density ${shownValue(o.density)} is not "compact", "normal" or "roomy", so the rows are the usual height.`);
+  }
+  let accent = '';
+  if (o.accent != null) {
+    const read = drawColour(o.accent);
+    if (typeof read.css === 'string') accent = read.css;
+    // Empty and "none" ask for the menu's own colour; anything else that is not one colour is said.
+    else if (read.css !== null) uiSaid(`ce.ui.menu: ${read.why ?? 'the accent given is a gradient, not a colour'}, so the menu keeps its own colour. ${COLOUR_FORMS}.`);
+  }
+  const opened = uiMenuStore({ items: o.items, title: o.title, width: realNumber(o.width), density, accent, at }, answer);
+  if (opened.problem) return refuse(opened.problem);
+  // A row's icon is one of the icon library's, by name. One that is not there costs the row its
+  // picture and nothing else, so the menu opens and the name is said once.
+  const missing = new Set();
+  const look = (items) => {
+    for (const item of Array.isArray(items) ? items : []) {
+      if (!item || typeof item !== 'object') continue;
+      const icon = typeof item.icon === 'string' ? item.icon.trim() : '';
+      if (icon && !resolveIcon({ assetId: icon, name: icon }, get(storedIcons), get(documentIcons))) missing.add(icon);
+      look(item.items);
+    }
+  };
+  look(o.items);
+  for (const icon of missing) uiSaid(`ce.ui.menu: no icon is named "${icon}" in the icon library, so its row is shown without one.`);
+  return true;
+}
+
+/** The rows a control's authored menu has: a Menu Bar's, or its own menu's. null with neither. */
+function authoredMenuRows(control) {
+  const bar = control?._children?.MenuBar;
+  if (bar) return Array.isArray(bar.rows) ? bar.rows : [];
+  const own = control?._children?.Core?.menu;
+  return own && Array.isArray(own.rows) && own.rows.length ? own.rows : null;
+}
+
+function uiMenuRowImpl(scriptId, target, row, changes) {
+  const refuse = (why) => { addScriptTrace('error', scriptId ?? '', `ce.ui.menuRow: ${why}, so nothing was changed.`); return false; };
+  const control = typeof target === 'string' && target.trim() ? controlNamed(target.trim()) : null;
+  if (!control) return refuse(typeof target === 'string' && target.trim() ? `no control is named "${target}"` : 'no control was named');
+  const rows = authoredMenuRows(control);
+  if (!rows) return refuse(`"${target}" has no menu`);
+  const id = row == null ? '' : String(row).trim();
+  if (!id || !rows.some((entry) => String(entry?.id ?? '').trim() === id)) return refuse(id ? `"${target}" has no row with the id "${id}"` : 'no row was named');
+  if (!isOptionsTable(changes)) return refuse('no changes were given');
+  const patch = {};
+  if (changes.checked != null) patch.checked = changes.checked === true;
+  if (changes.enabled != null) patch.enabled = changes.enabled !== false;
+  if (changes.label != null) patch.label = String(changes.label);
+  if (changes.hint != null) patch.hint = String(changes.hint);
+  if (changes.shortcut != null) {
+    const { keys, problem } = menuShortcutText(changes.shortcut);
+    if (problem) return refuse(`the shortcut cannot be used: ${problem.replace(/\.$/, '')}`);
+    patch.shortcut = keys;
+  }
+  if (!Object.keys(patch).length) return refuse('the changes name none of `checked`, `enabled`, `label`, `hint` and `shortcut`');
+  return setMenuRowState(String(control._children.Core.name ?? ''), id, patch);
+}
+
+function uiMenuOpenImpl(scriptId, target, title) {
+  const refuse = (why) => { addScriptTrace('error', scriptId ?? '', `ce.ui.menuOpen: ${why}, so no menu was opened.`); return false; };
+  const control = typeof target === 'string' && target.trim() ? controlNamed(target.trim()) : null;
+  if (!control) return refuse(typeof target === 'string' && target.trim() ? `no control is named "${target}"` : 'no control was named');
+  const rows = authoredMenuRows(control);
+  if (!rows) return refuse(`"${target}" has no menu`);
+  let part = '';
+  if (control._children.MenuBar) {
+    const titles = barTitles(rows).filter((entry) => !entry.separator);
+    part = title == null || String(title).trim() === '' ? (titles[0]?.id ?? '') : String(title).trim();
+    if (!titles.some((entry) => entry.id === part)) return refuse(part ? `"${target}" has no title with the id "${part}"` : `"${target}" has no titles`);
+  }
+  requestMenuOpen(String(control._children.Core.id), part);
+  return true;
+}
+
+/* A control's own menu (utils/menuModel.js) is authored, not scripted, and has to work on a panel
+ * with no script at all. Its rows still change values and run actions, and these are the doors a
+ * script's own set(), get() and run() go through: the value is live state in the editor and the
+ * player alike, and a bound control's write reaches the device as the script's would. */
+export function menuReadValue(name) { return getValue(`${name}.value`); }
+export function menuWriteValue(name, value) {
+  return withDocumentWriteBatch(() => setValue(`${name}.value`, value));
+}
+export function menuRunAction(ref, pick) { return runAction(ref, pick); }
+
 // @module ce.draw
 /* -------------------------------------------------------------------------------- ce.draw */
 // Oscilloscopes, envelope editors, XY pads, readouts. Immediate mode: each verb appends a command
@@ -9761,6 +9892,9 @@ function buildApi(ownerName, scriptId = '', guardExecution = false) {
       isOptionsTable(opts) ? { ...opts, ask: 'choice' } : opts, onChoice),
     uiPrompt: (opts, onAnswer) => uiDialogImpl(scriptId, { ...(opts ?? {}), ask: 'text' }, onAnswer),
     uiChoose: (opts, onAnswer) => uiDialogImpl(scriptId, { ...(opts ?? {}), ask: 'list' }, onAnswer),
+    uiMenu: (opts, onPick) => uiMenuImpl(scriptId, opts, onPick, ownerName),
+    uiMenuRow: (target, row, changes) => uiMenuRowImpl(scriptId, target, row, changes),
+    uiMenuOpen: (target, title) => uiMenuOpenImpl(scriptId, target, title),
     // ce.draw — immediate-mode drawing on top of a control
     drawClear: (target) => drawClearImpl(target, ownerName),
     // A gradient is an OBJECT, so fill/stroke pass it through rather than stringifying it — the
@@ -12742,18 +12876,24 @@ export function setLiveScripts(scripts, panelId = null) {
  * coordinate payload. Used by the preview surface for events that aren't persistent session state
  * (so they can't be detected from a panelPreviewSessions diff). Works in the editor and the player.
  */
-export function dispatchInteraction(controlId, eventName, payload) {
+export function dispatchInteraction(controlId, eventName, payload, { answer = false } = {}) {
   if (!live.enabledGlobal) return undefined;
   if (!behaviorEmits(controlByRuntimeId(controlId), eventName)) return undefined;
   const event = { event: eventName, controlName: controlNameById(controlId), payload };
   if (live.dispatching) {
     return new Promise((resolve, reject) => {
-      live.interactions.push({ event, panelId: String(livePanel()?.id ?? live.activePanelId), resolve, reject });
+      live.interactions.push({ event, panelId: String(livePanel()?.id ?? live.activePanelId), resolve, reject, answer });
     });
   }
   // The promise is returned rather than dropped. Callers in the UI ignore it — an interaction is
   // fire-and-forget — but returning it is what lets anything else wait for the handlers to finish.
-  return dispatchEvents([event]).then(() => undefined);
+  // With `answer`, it resolves true when a handler returned true (onContextMenu keeping the click).
+  return dispatchEvents([event]).then((answers) => (answer ? answers[0] === true : undefined));
+}
+
+/** Raise an event of the panel's own, one no control owns ('onPanelMenuPick'). */
+export function dispatchPanelEvent(eventName, payload) {
+  return dispatchKeyEvent(eventName, payload);
 }
 
 /**

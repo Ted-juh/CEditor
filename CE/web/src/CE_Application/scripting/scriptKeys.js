@@ -250,6 +250,39 @@ export function addShortcut(scriptId, keys, fn, opts, say) {
   return id;
 }
 
+/* A row of an authored menu can have a key (utils/menuModel.js, `shortcut`). Those are the
+ * panel's, not a script's: the surface showing the panel lists them (`menuShortcuts()` on its
+ * host, each `{ keys, label, run }`), and they are read when a key comes rather than registered,
+ * so a row added, greyed or removed is right at the next key. A script's shortcut on the same key
+ * wins: a script is how an author overrides what the panel does by itself. */
+
+/**
+ * A row's key as written: `{ keys }`, spelled the way the panel shows it ("ctrl+n" is "Ctrl+N"),
+ * or `{ problem }` saying why it cannot be one. '' is no key, and no problem.
+ */
+export function menuShortcutText(written) {
+  const raw = String(written ?? '').trim();
+  if (!raw) return { keys: '' };
+  const binding = parseShortcut(raw);
+  if (binding) binding.key = writtenKeyName(binding.key);
+  if (!binding || !binding.key || MODIFIER_NAMES.has(binding.key)) return { problem: `"${raw}" is not a key. Write a key and its modifiers joined by +, such as Ctrl+N or F2.` };
+  const keys = formatShortcut(binding);
+  if (sameBinding(binding, panicBinding())) return { problem: `${keys} is the panel's panic key.` };
+  if (editorHas(binding)) return { problem: `${keys} is one of the editor's own keys.` };
+  if (isHostClaimedShortcut(binding)) return { problem: `${keys} is a key DAWs and the system take before the panel sees it.` };
+  return { keys, binding };
+}
+
+function menuShortcuts() {
+  const out = [];
+  for (const entry of currentHost()?.menuShortcuts?.() ?? []) {
+    const { binding, keys } = menuShortcutText(entry?.keys);
+    if (!binding || typeof entry.run !== 'function') continue;
+    out.push({ menu: true, binding, keys, run: entry.run, description: String(entry.label ?? ''), repeat: false });
+  }
+  return out;
+}
+
 export function removeShortcut(id) {
   const at = shortcuts.findIndex((s) => s.id === Number(id));
   if (at < 0) return false;
@@ -267,16 +300,22 @@ export function listShortcuts() {
     if (s.description) entry.description = s.description;
     out.push(entry);
   }
+  for (const s of menuShortcuts()) {
+    if (shortcuts.some((mine) => sameBinding(mine.binding, s.binding))) continue;
+    out.push({ id: 'menu', keys: s.keys, ...(s.description ? { description: s.description } : {}) });
+  }
   if (piano.on) out.push({ id: 'piano', keys: 'Piano', description: 'Notes from the letter keys' });
   return out;
 }
 
 function shortcutFor(event) {
-  return shortcuts.find((s) => eventMatches(event, s.binding)) ?? null;
+  return shortcuts.find((s) => eventMatches(event, s.binding))
+    ?? menuShortcuts().find((s) => eventMatches(event, s.binding)) ?? null;
 }
 
 function runShortcut(shortcut, event, control) {
   if (event?.repeat === true && !shortcut.repeat) return;
+  if (shortcut.menu) { shortcut.run(); return; }
   runner(shortcut, keyFields(event, control));
 }
 

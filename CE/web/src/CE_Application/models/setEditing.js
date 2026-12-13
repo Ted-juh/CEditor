@@ -65,7 +65,7 @@ export const FAMILY_GROUPS = [
   { id: 'rotary', label: 'Knobs and sliders', types: ['Knob', 'Slider', 'Range', 'Crossfader', 'Ribbon', 'PitchWheel', 'ModWheel', 'Macro'] },
   { id: 'buttons', label: 'Buttons and switches', types: ['Button', 'MomentaryButton', 'TimedButton', 'OneShotButton', 'ToggleButton', 'CyclicButton', 'RadioButtonGroup', 'Panic'] },
   { id: 'meters', label: 'Meters', types: ['Meter', 'ProgressBar'] },
-  { id: 'fields', label: 'Fields and lists', types: ['Combobox', 'TextInput', 'Listbox', 'Numpad'] },
+  { id: 'fields', label: 'Fields and lists', types: ['Combobox', 'TextInput', 'Listbox', 'Numpad', 'MenuBar'] },
   { id: 'pads', label: 'Pads and sequencers', types: ['DrumPads', 'StepSequencer', 'Matrix', 'Keyboard', 'ChordPad', 'Arp', 'NoteRibbon', 'Phrase', 'SplitZone'] },
   { id: 'displays', label: 'Displays', types: ['LcdDisplay', 'PixelDisplay', 'Envelope', 'VectorJoystick'] },
   { id: 'layout', label: 'Labels and containers', types: ['Label', 'Group', 'Container', 'TabContainer', 'ScrollArea', 'Background', 'Shape'] },

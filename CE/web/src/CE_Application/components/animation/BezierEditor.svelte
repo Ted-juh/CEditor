@@ -65,9 +65,11 @@
   function release() {
     if (!held) return;
     const next = draft;
+    const before = cleanBezier(points) ?? [...CUSTOM_DEFAULT];
     held = 0;
     draft = null;
-    if (next) onchange(next);
+    // A press that moved nothing is not an edit, and should not be an undo step.
+    if (next && next.some((value, index) => value !== before[index])) onchange(next);
   }
 
   function setCell(index, value) {
