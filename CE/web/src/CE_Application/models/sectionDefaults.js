@@ -2295,7 +2295,8 @@ export const SECTION_DEFAULTS = {
     returnCurve: 'linear',   // linear | exp | ease
     snap: 0,                      // value snap step (0 = continuous)
     showGlow: true,               // touch glow while held
-    showValue: false,
+    // It draws no text. Its caption and its value are Labels attached to it (utils/labelText.js):
+    // the caption's words are `label`, which scripts set; a value Label prints `valuePrecision` places.
     valuePrecision: 2,
     label: '',
     indicatorSize: 3,
@@ -2305,7 +2306,6 @@ export const SECTION_DEFAULTS = {
     indicatorColour: 'FFFFFFFF',
     glowColour: '885B9BD5',
     wheelColour: 'FF2A2A2A',
-    labelColour: 'FFB9B9B9',
     // Motion (utils/wheelMotion.js; docs/design/component-presets.md, The pitch and mod wheels): how
     // the wheel or strip draws what it is doing, in Preview and the player only (the readout's unit
     // and bend range everywhere, as the readout itself is), never a value sent. All off, so a wheel
@@ -2413,9 +2413,10 @@ export const SECTION_DEFAULTS = {
     returnValue: 0.5,
     returnTime: 250,
     returnCurve: 'linear',
+    // The words its two ends are named by. It draws none: Labels attached to it show them
+    // (utils/labelShows.js 'start' and 'end'), and scripts set them (labelA, labelB).
     labelA: 'A',
     labelB: 'B',
-    showLabels: true,
     showGains: false,             // draw per-side gain bars
     handleSize: 14,
     handleStyle: 'default',
@@ -2426,7 +2427,6 @@ export const SECTION_DEFAULTS = {
     fillBColour: 'FFF2994A',
     handleColour: 'FFF2F2F2',
     detentColour: '55FFFFFF',
-    labelColour: 'FFB9B9B9',
     // MOTION (utils/crossfaderMotion.js; the Components showcase's Crossfader). Drawn in Preview and the
     // player only, never on the canvas and never sent. The handle: rising under the hand, a tick of
     // light snapping into the centre detent, a shudder arriving at its spring's rest, ghosts of where it

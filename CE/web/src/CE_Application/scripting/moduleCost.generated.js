@@ -12,7 +12,7 @@
 // today; the number is what the panel's scripting surface weighs, and it is the figure the Export
 // tab shows beside the (far larger) Python runtime cost.
 export const MODULE_COST = {
-  "-": { "javascript": 63470, "lua": 52026, "python": 56932, "webview": 253900 },
+  "-": { "javascript": 63400, "lua": 51958, "python": 56862, "webview": 253900 },
   "ce.anim": { "javascript": 8954, "lua": 8587, "python": 8722, "webview": 47640 },
   "ce.ci": { "javascript": 8997, "lua": 9469, "python": 8294, "webview": 0 },
   "ce.components": { "javascript": 0, "lua": 0, "python": 0, "webview": 64050 },
@@ -20,7 +20,7 @@ export const MODULE_COST = {
   "ce.components.chordpad": { "javascript": 417, "lua": 417, "python": 417, "webview": 0 },
   "ce.components.constellation": { "javascript": 294, "lua": 294, "python": 294, "webview": 0 },
   "ce.components.constraint": { "javascript": 216, "lua": 216, "python": 216, "webview": 0 },
-  "ce.components.crossfader": { "javascript": 322, "lua": 322, "python": 322, "webview": 0 },
+  "ce.components.crossfader": { "javascript": 296, "lua": 296, "python": 296, "webview": 0 },
   "ce.components.curvedisplay": { "javascript": 833, "lua": 833, "python": 833, "webview": 0 },
   "ce.components.drumpads": { "javascript": 719, "lua": 719, "python": 719, "webview": 0 },
   "ce.components.envelope": { "javascript": 514, "lua": 514, "python": 514, "webview": 0 },
@@ -42,7 +42,7 @@ export const MODULE_COST = {
   "ce.components.phrase": { "javascript": 133, "lua": 133, "python": 133, "webview": 0 },
   "ce.components.pixel": { "javascript": 485, "lua": 485, "python": 485, "webview": 0 },
   "ce.components.recorder": { "javascript": 254, "lua": 254, "python": 254, "webview": 0 },
-  "ce.components.ribbon": { "javascript": 266, "lua": 266, "python": 266, "webview": 0 },
+  "ce.components.ribbon": { "javascript": 248, "lua": 248, "python": 248, "webview": 0 },
   "ce.components.router": { "javascript": 340, "lua": 340, "python": 340, "webview": 0 },
   "ce.components.scrollarea": { "javascript": 106, "lua": 106, "python": 106, "webview": 0 },
   "ce.components.setlist": { "javascript": 111, "lua": 111, "python": 111, "webview": 0 },
@@ -66,7 +66,7 @@ export const MODULE_COST = {
   "ce.mpe": { "javascript": 11422, "lua": 11831, "python": 11016, "webview": 0 },
   "ce.music": { "javascript": 23375, "lua": 23457, "python": 22153, "webview": 18519 },
   "ce.osc": { "javascript": 13156, "lua": 13878, "python": 11947, "webview": 0 },
-  "ce.panel": { "javascript": 1980, "lua": 1776, "python": 1772, "webview": 62580 },
+  "ce.panel": { "javascript": 1980, "lua": 1776, "python": 1772, "webview": 62951 },
   "ce.patch": { "javascript": 47644, "lua": 44902, "python": 43245, "webview": 0 },
   "ce.storage": { "javascript": 12089, "lua": 19734, "python": 15611, "webview": 24365 },
   "ce.text": { "javascript": 84, "lua": 84, "python": 84, "webview": 0 },

@@ -5,6 +5,11 @@
   // ribbonLayout geometry (pad = 8). Live value/touch arrive via
   // Ribbon.__value / Ribbon.__touch.
   //
+  // With any of its own parts on (models/ribbonDeviceParts.js) those draw it instead of the style and
+  // the colour fields: editor/RibbonDeviceParts.svelte. It draws no text of its own: its caption and
+  // its value are Labels attached to it (utils/labelText.js), the value in the unit its Readout names.
+  // What its motion letters is the motion's: the value thrown up as a hand lets go, as its Text tab says.
+  //
   // Its motion (utils/wheelMotion.js; the Components showcase's pitch and mod wheels), drawn here and
   // never sent: the surface rolling with the value, a shudder as a sprung wheel arrives at rest, a lift
   // under the hand, a tick of light passing rest; a light by how far it is bent, a rail filled to the
@@ -12,18 +17,25 @@
   // as a hand lets go; an arc from rest to the value, echoes where it was, ticks along the slot; and a
   // Demo that moves the drawn wheel in Preview (`__testSignals`: never in a plug-in) until a hand takes
   // it. The rail, the lamp, the LEDs, the arc and the ticks are drawn in the 8 px either side of the
-  // wheel. Only in Preview and the player (`live`), but for the readout's unit, which the readout
-  // carries wherever it shows; under reduced motion what shows the value still does, and nothing moves.
+  // wheel. Only in Preview and the player (`live`), but for the readout's unit, which a Label showing
+  // its value carries wherever it shows; under reduced motion what shows the value still does, and
+  // nothing moves. Drawn with parts it all plays the same: the lift on the whole wheel, the shudder on
+  // what follows the value, the echoes as its indicator part; the parts' own grip lines roll already.
+  // While the Demo moves it, it says so (stores/demoShown.js), so its Labels show what is drawn.
   import { onDestroy, untrack } from 'svelte';
   import {
     ribbonConfig, ribbonValue, ribbonVertical, ribbonGeometry, ribbonIndicator, wheelRidges,
   } from '../utils/ribbonLayout.js';
   import {
-    wheelMotionOf, wheelMoves, wheelRest, demoShown, readoutText, settleOffset, crossedRest, detentAt, liftScale,
+    wheelMotionOf, wheelMoves, wheelRest, demoShown, settleOffset, crossedRest, detentAt, liftScale,
     bendLightAt, ticksFor, nearestTick, ledCount, ledLit, echoesOf, thrownAt, bendOf,
     SETTLE_MS, DETENT_MS, THROW_MS, ECHO_MS, LIFT_MS,
     tapTouching, touchRingAt, pushTrail, TOUCH_RING_MS, TRAIL_MS,
   } from '../utils/wheelMotion.js';
+  import RibbonDeviceParts from './RibbonDeviceParts.svelte';
+  import { ribbonDeviceDrawn } from '../models/ribbonDeviceParts.js';
+  import { ribbonValueText } from '../utils/labelText.js';
+  import { setDemoShown } from '../stores/demoShown.js';
 
   let { control = null, width = 0, height = 0, live = false } = $props();
 
@@ -106,7 +118,7 @@
       if (!down && trail.length && motion.fingerTrail) kick(TRAIL_MS);
       if (landed) trail = [{ t, v }];
       // A tap lifted is a finger let go: its value thrown up, as a real finger's is.
-      if (wasDown && !down && !touched && motion.throwValues) { thrown = { text: readoutText(motion.readoutUnit, v, { bipolar, bendRange: motion.bendRange, precision: cfg.valuePrecision }), v, at: t }; kick(THROW_MS); }
+      if (wasDown && !down && !touched && motion.throwValues) { thrown = { text: ribbonValueText(cfg, v), v, at: t }; kick(THROW_MS); }
       wasDown = down;
       lastTapPlace = tapping ? v : null;
     });
@@ -139,7 +151,7 @@
           liftAt = t;
           kick(Math.max(LIFT_MS, THROW_MS));
           pendingSettle = motion.settle && rest !== null;
-          if (motion.throwValues) thrown = { text: readoutText(motion.readoutUnit, v, { bipolar, bendRange: motion.bendRange, precision: cfg.valuePrecision }), v, at: t };
+          if (motion.throwValues) thrown = { text: ribbonValueText(cfg, v), v, at: t };
         }
       }
       if (pendingSettle && !held && rest !== null && Math.abs(v - rest) < 0.004) {
@@ -161,7 +173,8 @@
   let indCss = $derived(css(cfg.indicatorColour, 'rgba(255,255,255,1)'));
   let glowCss = $derived(css(cfg.glowColour, 'rgba(91,155,213,0.55)'));
   let wheelCss = $derived(css(cfg.wheelColour, 'rgba(42,42,42,1)'));
-  let labelCss = $derived(css(cfg.labelColour, 'rgba(185,185,185,1)'));
+  // What the motion letters and marks (the thrown value, the ticks): in the colour of its own Text tab.
+  let wordsCss = $derived(css(control?._children?.Text?._children?.Fill?.colour, 'rgba(185,185,185,1)'));
   let indSize = $derived(Math.max(1, n(cfg.indicatorSize, 3)));
 
   let font = $derived(control?._children?.Text?._children?.Font ?? null);
@@ -170,10 +183,6 @@
 
   let centerAxis = $derived(vertical ? geom.y0 + geom.h / 2 : geom.x0 + geom.w / 2);
   let originAxis = $derived(bipolar ? centerAxis : (vertical ? geom.y0 + geom.h : geom.x0)); // fill origin
-  let readout = $derived.by(() => {
-    if (cfg.showValue !== true) return '';
-    return readoutText(motion.readoutUnit, value, { bipolar, bendRange: motion.bendRange, precision: cfg.valuePrecision });
-  });
 
   // Along the travel and across it: the rail, the lamp, the LEDs, the arc and the ticks sit in the
   // pads either side of the wheel (`after`: right of a vertical one, below a horizontal one).
@@ -198,13 +207,47 @@
   let tickLit = $derived(tickList.length ? nearestTick(tickList, value) : -1);
   let leds = $derived(shows && motion.ledLadder ? ledCount(length) : 0);
   let throwShown = $derived(fxLive && thrown ? thrownAt(now - thrown.at) : null);
-  let rollRidges = $derived(shows && motion.rollRidges && wheel && !realistic
+  let partsDrawn = $derived(ribbonDeviceDrawn(control));
+  // A wheel drawn with parts rolls its own grip lines where it has them (its `ridges` part).
+  let ownRidges = $derived(partsDrawn && control?._children?.Parts?._children?.ridges?.visible === true);
+  let rollRidges = $derived(shows && motion.rollRidges && wheel && !realistic && !ownRidges
     ? wheelRidges(value, Math.max(6, Math.round(length / 7))) : []);
   const instanceId = $props.id();
   let gid = $derived(`rib-${instanceId}-${String(control?._children?.Core?.id ?? 'x')}`);
   let wheelRx = $derived(Math.min(geom.w, geom.h) * 0.28);
   let ridges = $derived(realistic ? wheelRidges(value, Math.max(6, Math.round((vertical ? geom.h : geom.w) / 6))) : []);
+
+  // Drawn with its own parts: what follows the value takes the shudder too, as a value.
+  let partsValue = $derived(Math.max(0, Math.min(1, value + (vertical ? -settleOff : settleOff) / Math.max(1, length))));
+
+  // What the Demo is drawing, for the Labels that show something of this wheel.
+  let controlId = $derived(String(control?._children?.Core?.id ?? ''));
+  let demoValue = $derived(demoOn && value !== realValue ? Math.round(value * 1000) / 1000 : null);
+  $effect(() => {
+    const id = controlId;
+    setDemoShown(id, demoValue);
+    return () => setDemoShown(id, null);
+  });
 </script>
+
+<!-- The wheel's surface turning with the value (the Ridges motion): on the flat wheel, and on a wheel
+     drawn with parts that has no grip lines of its own. -->
+{#snippet rolling()}
+  {#if rollRidges.length}
+    <g class="wheel-ridges" clip-path={`url(#${gid}-clip)`}>
+      {#each rollRidges as ridge (ridge.pos)}
+        {#if ridge.pos > 0.03 && ridge.pos < 0.97}
+          {@const p = (vertical ? geom.y0 : geom.x0) + ridge.pos * length}
+          {@const a = at(p, before)}
+          {@const b = at(p, after)}
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={`rgba(0,0,0,${(0.12 + 0.35 * ridge.shade).toFixed(3)})`} stroke-width="1" />
+          <line x1={a.x + (vertical ? 0 : 0.9)} y1={a.y + (vertical ? 0.9 : 0)} x2={b.x + (vertical ? 0 : 0.9)} y2={b.y + (vertical ? 0.9 : 0)}
+            stroke={`rgba(255,255,255,${(0.03 + 0.16 * ridge.shade).toFixed(3)})`} stroke-width="1" />
+        {/if}
+      {/each}
+    </g>
+  {/if}
+{/snippet}
 
 <svg class="ribbon" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}>
   <defs>
@@ -236,7 +279,10 @@
 
   <!-- data-wheel-*: the value drawn and whether a hand holds it, for the checks to read. -->
   <g class="wheel-body" transform={liftTransform} data-wheel-value={value.toFixed(3)} data-wheel-held={touched ? '1' : '0'} data-wheel-finger={fingerDown ? '1' : '0'}>
-  {#if realistic}
+  {#if partsDrawn}
+    <RibbonDeviceParts parts={control?._children?.Parts?._children ?? {}} {control} {width} {height} {vertical} value={partsValue} {bipolar} {touched}
+      glow={cfg.showGlow !== false} uid={gid} underIndicator={rolling} />
+  {:else if realistic}
     <!-- Recessed slot bezel -->
     <rect x={geom.x0 - 2} y={geom.y0 - 2} width={geom.w + 4} height={geom.h + 4} rx={wheelRx + 2} fill="rgba(0,0,0,0.55)" />
     <!-- Wheel body + gloss -->
@@ -276,20 +322,7 @@
   {:else if wheel}
     <rect x={geom.x0} y={geom.y0} width={geom.w} height={geom.h} rx={Math.min(geom.w, geom.h) * 0.28} fill={wheelCss} />
     <rect x={geom.x0} y={geom.y0} width={geom.w} height={geom.h} rx={Math.min(geom.w, geom.h) * 0.28} fill={`url(#${gid}-wheel)`} />
-    {#if rollRidges.length}
-      <g class="wheel-ridges" clip-path={`url(#${gid}-clip)`}>
-        {#each rollRidges as ridge (ridge.pos)}
-          {#if ridge.pos > 0.03 && ridge.pos < 0.97}
-            {@const p = (vertical ? geom.y0 : geom.x0) + ridge.pos * length}
-            {@const a = at(p, before)}
-            {@const b = at(p, after)}
-            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={`rgba(0,0,0,${(0.12 + 0.35 * ridge.shade).toFixed(3)})`} stroke-width="1" />
-            <line x1={a.x + (vertical ? 0 : 0.9)} y1={a.y + (vertical ? 0.9 : 0)} x2={b.x + (vertical ? 0 : 0.9)} y2={b.y + (vertical ? 0.9 : 0)}
-              stroke={`rgba(255,255,255,${(0.03 + 0.16 * ridge.shade).toFixed(3)})`} stroke-width="1" />
-          {/if}
-        {/each}
-      </g>
-    {/if}
+    {@render rolling()}
     {#if bipolar}
       <line x1={vertical ? geom.x0 : centerAxis} y1={vertical ? centerAxis : geom.y0} x2={vertical ? geom.x0 + geom.w : centerAxis} y2={vertical ? centerAxis : geom.y0 + geom.h} stroke="rgba(255,255,255,0.2)" stroke-width="1" />
     {/if}
@@ -335,7 +368,13 @@
   {/if}
   {#each echoes as echo, i (i)}
     {@const e = axisAt(echo.v)}
-    {#if vertical}
+    {#if partsDrawn}
+      <!-- Where it just was, as the part that marks the value. -->
+      <g class="wheel-echo" opacity={(0.45 * echo.a).toFixed(3)}>
+        <RibbonDeviceParts parts={control?._children?.Parts?._children ?? {}} {control} {width} {height} {vertical} value={echo.v} {bipolar} touched={false}
+          glow={false} uid={`${gid}-e${i}`} only={['indicator']} />
+      </g>
+    {:else if vertical}
       <rect class="wheel-echo" x={geom.x0 + 1} y={e - indSize} width={geom.w - 2} height={indSize * 2} rx={indSize} fill={indCss} opacity={(0.45 * echo.a).toFixed(3)} />
     {:else}
       <rect class="wheel-echo" x={e - indSize} y={geom.y0 + 1} width={indSize * 2} height={geom.h - 2} rx={indSize} fill={indCss} opacity={(0.45 * echo.a).toFixed(3)} />
@@ -376,19 +415,13 @@
     {@const lit = i === tickLit}
     {@const a = at(axisAt(tick), before - (lit ? 6 : 4))}
     {@const b = at(axisAt(tick), before - 1)}
-    <line class="wheel-tick" x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={lit ? indCss : labelCss} stroke-width={lit ? 1.5 : 1} opacity={lit ? 1 : 0.45} data-lit={lit ? '1' : '0'} />
+    <line class="wheel-tick" x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={lit ? indCss : wordsCss} stroke-width={lit ? 1.5 : 1} opacity={lit ? 1 : 0.45} data-lit={lit ? '1' : '0'} />
   {/each}
   {#if throwShown}
     {@const p = at(axisAt(thrown.v), (before + after) / 2)}
-    <text class="wheel-thrown" x={p.x} y={p.y - indSize - 4 + throwShown.dy} font-size={labelSize} font-weight="700" fill={labelCss} text-anchor="middle" opacity={throwShown.a.toFixed(3)}>{thrown.text}</text>
+    <text class="wheel-thrown" x={p.x} y={p.y - indSize - 4 + throwShown.dy} font-size={labelSize} font-weight="700" fill={wordsCss} text-anchor="middle" opacity={throwShown.a.toFixed(3)}>{thrown.text}</text>
   {/if}
 
-  {#if cfg.label}
-    <text x={geom.x0 + geom.w / 2} y={height - 2} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="text-after-edge" opacity="0.85">{cfg.label}</text>
-  {/if}
-  {#if readout}
-    <text x={geom.x0 + geom.w / 2} y="2" font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="text-before-edge" opacity="0.9">{readout}</text>
-  {/if}
   <!-- A finger on a strip (the Touch strip's motion): its glow, its trail, rings where it lands, the Tap
        demo's finger. Never on a wheel, which is turned, not touched at a place. -->
   {#if shows && !wheel}

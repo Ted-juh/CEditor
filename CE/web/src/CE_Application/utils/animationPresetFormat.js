@@ -151,7 +151,7 @@ const STEP_SEQUENCER_FIELD_SWITCHES = Object.freeze([
   'StepSequencer.demo',
 ]);
 // The pitch and mod wheels' (and the touch strip's) wheel, light, readout, trace and demo
-// (utils/wheelMotion.js). `showValue` is the readout the readout presets turn on.
+// (utils/wheelMotion.js). The readout is a Label's (utils/labelText.js); a readout preset names its unit.
 const WHEEL_FIELD_WORDS = Object.freeze({
   'Ribbon.readoutUnit': ['plain', 'semitones', 'midi'],
   'Ribbon.demo': ['off', 'vibrato', 'swell', 'sweep', 'tap'],
@@ -159,7 +159,7 @@ const WHEEL_FIELD_WORDS = Object.freeze({
 const WHEEL_FIELD_SWITCHES = Object.freeze([
   'Ribbon.rollRidges', 'Ribbon.settle', 'Ribbon.lift', 'Ribbon.detentTick', 'Ribbon.bendLight', 'Ribbon.fillRail',
   'Ribbon.centreLamp', 'Ribbon.ledLadder', 'Ribbon.throwValues', 'Ribbon.bendArc', 'Ribbon.echo', 'Ribbon.ticks',
-  'Ribbon.showValue', 'Ribbon.touchRings', 'Ribbon.fingerTrail', 'Ribbon.touchGlow',
+  'Ribbon.touchRings', 'Ribbon.fingerTrail', 'Ribbon.touchGlow',
 ]);
 // The Drum Pads' strike, light, roll, words and demo (utils/drumPadMotion.js).
 const DRUM_PAD_FIELD_WORDS = Object.freeze({

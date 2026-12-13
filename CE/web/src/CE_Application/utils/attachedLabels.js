@@ -193,6 +193,22 @@ export function attachedLabelRect(owner, shows, { size = 11, width = 0 } = {}) {
   const vertical = meter ? String(meter.orientation ?? '') === 'vertical' : (!circular && getSliderOrientation(behavior) === 'vertical');
   const middle = x + w / 2;
 
+  // A crossfader's A and B: under the two ends of its travel (10 px in, utils/crossfaderLayout.js),
+  // or beside them on an upright one, A at the foot, as a slider's range ends sit.
+  const crossfader = owner?._children?.Crossfader;
+  if (crossfader && ['min', 'max', 'start', 'end'].includes(shows)) {
+    const atA = shows === 'min' || shows === 'start';
+    const pad = 10;
+    const across = fit(24);
+    if (String(crossfader.orientation ?? '') === 'vertical') {
+      return box(x + w + gap, atA ? y + h - pad - line : y + pad, across, 'left');
+    }
+    return atA ? box(x + pad, y + h + gap, across, 'left') : box(x + w - pad - across, y + h + gap, across, 'right');
+  }
+  // A ribbon's value over it, where its readout was drawn, and its name a line above that, so the two
+  // can both be added. Its caption goes under it (the default below), where the caption was drawn.
+  if (owner?._children?.Ribbon && shows === 'value') return centred(middle, y - line - gap, fit(40));
+  if (owner?._children?.Ribbon && shows === 'name') return centred(middle, y - line * 2 - gap * 2, fit(w));
   if (shows === 'name') return centred(middle, y - line - gap, fit(w));
   if (shows === 'value') {
     return String(behavior.valueLabelPlacement ?? '').trim().toLowerCase() === 'center'

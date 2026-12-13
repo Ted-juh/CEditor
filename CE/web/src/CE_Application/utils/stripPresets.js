@@ -72,7 +72,7 @@ const LIGHT = [
 ];
 
 const READOUT = [
-  { id: 'midi-value', name: 'MIDI value', how: 'as it moves', what: 'the value as MIDI says it, 0 to 127', type: STRIP, ...set({ showValue: true, readoutUnit: 'midi' }) },
+  { id: 'midi-value', name: 'MIDI value', how: 'as it moves', what: 'the value as MIDI says it, 0 to 127', type: STRIP, ...set({ readoutUnit: 'midi' }) },
   { id: 'values-thrown', name: 'Values thrown', how: 'let go', what: 'the value thrown up as the finger lifts', type: STRIP, ...set({ throwValues: true }) },
 ];
 

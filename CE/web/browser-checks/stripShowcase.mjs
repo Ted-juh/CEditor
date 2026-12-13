@@ -27,18 +27,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Touch strip/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
 
+/** The Labels attached to the open panel's controls: control id -> { what it shows: the Label's id }. */
+let attached = {};
+
 /** Open a showcase panel as File > Open does; its controls' ids by name. */
 async function open(name) {
   await kit.preview(false);
   const path = new URL(`Touch strip ${name}.cepanel`, PANELS);
   const text = readFileSync(path, 'utf8');
-  const ids = await page.evaluate(async ({ text, path }) => {
+  const opened = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
     const panel = deserializePanel(text, path, null);
     addPanel(panel);
-    return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
+    const shown = {};
+    for (const c of panel.controls) {
+      const t = c._children.Text;
+      if (t?.shows && t?.showsControl) (shown[t.showsControl] ??= {})[t.shows] = c._children.Core.id;
+    }
+    return { ids: Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id])), shown };
   }, { text, path: decodeURIComponent(path.pathname) });
+  attached = opened.shown;
+  const ids = opened.ids;
   await kit.settle(600);
   const trust = page.getByRole('button', { name: 'Enable scripts for this session' });
   if (await trust.count()) { await trust.first().click(); await kit.settle(500); }
@@ -48,7 +58,7 @@ const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named map draws. */
-const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, labels, ms, every }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
   const snap = () => {
@@ -64,7 +74,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         value: body?.dataset.wheelValue ?? '', held: body?.dataset.wheelHeld === '1', finger: body?.dataset.wheelFinger === '1',
         rings: all('.wheel-touch-ring').length, trail: all('.wheel-trail').length, glow: all('.wheel-touch-glow').length, hand: all('.wheel-finger').length,
         bend: svg.querySelector('.wheel-bend-light')?.getAttribute('opacity') ?? '', rail: Math.round(num(svg.querySelector('.wheel-rail') ?? svg, 'width')),
-        leds: all('.wheel-led[data-lit="1"]').length, readout: svg.querySelector('text[dominant-baseline="text-before-edge"]')?.textContent.trim() ?? '',
+        leds: all('.wheel-led[data-lit="1"]').length, readout: (labels[i]?.value ? document.querySelector(labels[i].value)?.textContent.trim() : '') ?? '',
         thrown: all('.wheel-thrown').map((t) => t.textContent.trim()),
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
@@ -73,7 +83,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
     else resolve(out);
   };
   snap();
-}), { sels: ids.map(where), ms, every });
+}), { sels: ids.map(where), labels: ids.map((id) => Object.fromEntries(Object.entries(attached[id] ?? {}).map(([what, labelId]) => [what, where(labelId)]))), ms, every });
 
 /** Press on a strip in Preview, slide a little, and lift (or not). */
 async function drag(id, { release = true } = {}) {

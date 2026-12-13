@@ -837,10 +837,10 @@ export const RIBBON_RETURN_FIELDS = [
 
 export const RIBBON_DISPLAY_FIELDS = [
   { key: 'showGlow', kind: 'toggle', label: 'Touch glow', span: 1, defaultOn: true, hint: 'Glow while held.' },
-  { key: 'showValue', kind: 'toggle', label: 'Readout', span: 1, defaultOn: false, hint: 'Show the numeric value.' },
+  { key: 'valuePrecision', kind: 'number', label: 'Precision', numberLabel: 'Prec', span: 1, compact: true, min: 0, max: 6, default: 2, round: true, clamp: 'min', hint: 'Decimal places a Label showing its value prints.' },
   {
     key: 'readoutUnit', kind: 'select', label: 'Readout in', span: 2, default: 'plain', table: WHEEL_READOUTS,
-    hint: 'As set: the value, −1..1 when bipolar. Semitones: the bend over the bend range. MIDI value: 0–127, or a bend of ±8192.',
+    hint: 'What a Label showing its value prints, and the value it throws. As set: the value, −1..1 when bipolar. Semitones: the bend over the bend range. MIDI value: 0–127, or a bend of ±8192.',
     options: WHEEL_READOUTS.map((unit) => [unit, WHEEL_READOUT_LABELS[unit]]),
   },
   { key: 'bendRange', kind: 'number', label: 'Bend range', numberLabel: 'Range', span: 1, compact: true, min: 1, max: 48, step: 1, default: 2, clamp: true, hint: 'Semitones either way, for the semitone readout and the ticks.' },

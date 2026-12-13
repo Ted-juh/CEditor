@@ -239,14 +239,23 @@
       "_children": {
         "Core": {"name":"SemitonesPitch","id":"ctrl_1704013949002","description":"Semitones: the bend in semitones, over a range of two either way.","controlType":"PitchWheel"},
         "Transform": {"x":117,"y":96,"width":56,"height":200},
-        "Ribbon": {"showValue":true,"readoutUnit":"semitones","demo":"vibrato"},
-        "Animations": {"presetSettings":{"ce:wheel:semitones":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"semitones"}}}}
+        "Ribbon": {"readoutUnit":"semitones","demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:semitones":{"revision":1,"fields":{"Ribbon.readoutUnit":"semitones"}}}}
       },
       "_type": "Control"
     },
     {
       "_children": {
-        "Core": {"name":"SemitonesCaption","id":"ctrl_1704013949003","controlType":"Label"},
+        "Core": {"name":"SemitonesPitchValue","id":"ctrl_1704013949003","attachedTo":"ctrl_1704013949002","controlType":"Label"},
+        "Transform": {"x":103,"y":81,"width":84,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11}},"shows":"value","showsControl":"ctrl_1704013949002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SemitonesCaption","id":"ctrl_1704013949004","controlType":"Label"},
         "Transform": {"x":40,"y":308,"width":210,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Semitones","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -255,7 +264,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SemitonesHow","id":"ctrl_1704013949004","controlType":"Label"},
+        "Core": {"name":"SemitonesHow","id":"ctrl_1704013949005","controlType":"Label"},
         "Transform": {"x":40,"y":330,"width":210,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -264,7 +273,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SemitonesWhat","id":"ctrl_1704013949005","controlType":"Label"},
+        "Core": {"name":"SemitonesWhat","id":"ctrl_1704013949006","controlType":"Label"},
         "Transform": {"x":42,"y":348,"width":206,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"the bend in semitones, over a range of two either way","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -273,25 +282,43 @@
     },
     {
       "_children": {
-        "Core": {"name":"MidiValuePitch","id":"ctrl_1704013949006","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"PitchWheel"},
+        "Core": {"name":"MidiValuePitch","id":"ctrl_1704013949007","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"PitchWheel"},
         "Transform": {"x":309,"y":96,"width":56,"height":200},
-        "Ribbon": {"showValue":true,"readoutUnit":"midi","demo":"vibrato"},
-        "Animations": {"presetSettings":{"ce:wheel:midi-value":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"midi"}}}}
+        "Ribbon": {"readoutUnit":"midi","demo":"vibrato"},
+        "Animations": {"presetSettings":{"ce:wheel:midi-value":{"revision":1,"fields":{"Ribbon.readoutUnit":"midi"}}}}
       },
       "_type": "Control"
     },
     {
       "_children": {
-        "Core": {"name":"MidiValueMod","id":"ctrl_1704013949007","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"ModWheel"},
+        "Core": {"name":"MidiValuePitchValue","id":"ctrl_1704013949008","attachedTo":"ctrl_1704013949007","controlType":"Label"},
+        "Transform": {"x":295,"y":81,"width":84,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11}},"shows":"value","showsControl":"ctrl_1704013949007"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValueMod","id":"ctrl_1704013949009","description":"MIDI value: the value as MIDI says it: 0 to 127, or a bend of ±8192.","controlType":"ModWheel"},
         "Transform": {"x":385,"y":96,"width":56,"height":200},
-        "Ribbon": {"showValue":true,"readoutUnit":"midi","demo":"swell"},
-        "Animations": {"presetSettings":{"ce:wheel:midi-value":{"revision":1,"fields":{"Ribbon.showValue":true,"Ribbon.readoutUnit":"midi"}}}}
+        "Ribbon": {"readoutUnit":"midi","demo":"swell"},
+        "Animations": {"presetSettings":{"ce:wheel:midi-value":{"revision":1,"fields":{"Ribbon.readoutUnit":"midi"}}}}
       },
       "_type": "Control"
     },
     {
       "_children": {
-        "Core": {"name":"MidiValueCaption","id":"ctrl_1704013949008","controlType":"Label"},
+        "Core": {"name":"MidiValueModValue","id":"ctrl_1704013949010","attachedTo":"ctrl_1704013949009","controlType":"Label"},
+        "Transform": {"x":371,"y":81,"width":84,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11}},"shows":"value","showsControl":"ctrl_1704013949009"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MidiValueCaption","id":"ctrl_1704013949011","controlType":"Label"},
         "Transform": {"x":270,"y":308,"width":210,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"MIDI value","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -300,7 +327,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"MidiValueHow","id":"ctrl_1704013949009","controlType":"Label"},
+        "Core": {"name":"MidiValueHow","id":"ctrl_1704013949012","controlType":"Label"},
         "Transform": {"x":270,"y":330,"width":210,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -309,7 +336,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"MidiValueWhat","id":"ctrl_1704013949010","controlType":"Label"},
+        "Core": {"name":"MidiValueWhat","id":"ctrl_1704013949013","controlType":"Label"},
         "Transform": {"x":272,"y":348,"width":206,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"the value as MIDI says it: 0 to 127, or a bend of ±8192","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -318,7 +345,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ValuesThrownPitch","id":"ctrl_1704013949011","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"PitchWheel"},
+        "Core": {"name":"ValuesThrownPitch","id":"ctrl_1704013949014","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"PitchWheel"},
         "Transform": {"x":539,"y":96,"width":56,"height":200},
         "Ribbon": {"throwValues":true},
         "Animations": {"presetSettings":{"ce:wheel:values-thrown":{"revision":1,"fields":{"Ribbon.throwValues":true}}}}
@@ -327,7 +354,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ValuesThrownMod","id":"ctrl_1704013949012","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"ModWheel"},
+        "Core": {"name":"ValuesThrownMod","id":"ctrl_1704013949015","description":"Values thrown: the value thrown up as the hand lets go.","controlType":"ModWheel"},
         "Transform": {"x":615,"y":96,"width":56,"height":200},
         "Ribbon": {"throwValues":true},
         "Animations": {"presetSettings":{"ce:wheel:values-thrown":{"revision":1,"fields":{"Ribbon.throwValues":true}}}}
@@ -336,7 +363,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ValuesThrownCaption","id":"ctrl_1704013949013","controlType":"Label"},
+        "Core": {"name":"ValuesThrownCaption","id":"ctrl_1704013949016","controlType":"Label"},
         "Transform": {"x":500,"y":308,"width":210,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Values thrown","_children":{"Fill":{"colour":"FFF4F2EE"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -345,7 +372,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ValuesThrownHow","id":"ctrl_1704013949014","controlType":"Label"},
+        "Core": {"name":"ValuesThrownHow","id":"ctrl_1704013949017","controlType":"Label"},
         "Transform": {"x":500,"y":330,"width":210,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FFE0A88C"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -354,7 +381,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ValuesThrownWhat","id":"ctrl_1704013949015","controlType":"Label"},
+        "Core": {"name":"ValuesThrownWhat","id":"ctrl_1704013949018","controlType":"Label"},
         "Transform": {"x":502,"y":348,"width":206,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"the value thrown up as the hand lets go","_children":{"Fill":{"colour":"FFCDD0D4"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -388,7 +415,6 @@
       "animations": {},
       "states": {},
       "fields": {
-        "Ribbon.showValue": true,
         "Ribbon.readoutUnit": "semitones"
       }
     },
@@ -408,7 +434,6 @@
       "animations": {},
       "states": {},
       "fields": {
-        "Ribbon.showValue": true,
         "Ribbon.readoutUnit": "midi"
       }
     },

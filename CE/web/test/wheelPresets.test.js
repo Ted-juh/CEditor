@@ -48,7 +48,7 @@ test('all but Attention are settings of the Ribbon section alone, each turning s
     assert.ok(!['value', 'bipolar', 'returnMode', 'style', 'editable'].some((key) => key in fields), `${entry.slug} changes how it draws, not what it is`);
   }
   for (const entry of WHEEL_PRESETS.filter((e) => e.group === 'attention')) assert.ok(Object.keys(entry.preset.animations).length, entry.slug);
-  assert.deepEqual(byId('semitones').preset.fields, { 'Ribbon.showValue': true, 'Ribbon.readoutUnit': 'semitones' });
+  assert.deepEqual(byId('semitones').preset.fields, { 'Ribbon.readoutUnit': 'semitones' });
   assert.deepEqual(byId('vibrato').preset.fields, { 'Ribbon.demo': 'vibrato' });
 });
 
@@ -56,7 +56,7 @@ test('a preset file keeps only the words and switches the wheels know', () => {
   const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Ribbon.demo': 'wobble' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Ribbon.readoutUnit': 'midi', 'Ribbon.echo': 'yes' }).fields, { 'Ribbon.readoutUnit': 'midi' });
-  assert.deepEqual(read({ 'Ribbon.ticks': true, 'Ribbon.showValue': true }).fields, { 'Ribbon.ticks': true, 'Ribbon.showValue': true });
+  assert.deepEqual(read({ 'Ribbon.ticks': true, 'Ribbon.readoutUnit': 'midi' }).fields, { 'Ribbon.ticks': true, 'Ribbon.readoutUnit': 'midi' });
   assert.equal(read({ 'Ribbon.value': 1 }), null, 'its value is not a preset\'s to set');
   assert.equal(read({ 'Ribbon.returnMode': 'none' }), null, 'nor its spring');
   assert.equal(read({ 'Ribbon.bendRange': 12 }), null, 'nor its bend range, which is the synth\'s');

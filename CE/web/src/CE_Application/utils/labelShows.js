@@ -18,11 +18,12 @@
 //
 //   ''       its own text (Text.content)
 //   name     the control's name
-//   text     its own text: a button's caption, which stays the button's (scripts and states set it)
+//   text     its own text: a button's caption, which stays the button's (scripts and states set it);
+//            a ribbon's caption
 //   value    its value as it prints it (a knob's readout: "1.20 kHz", a note name, "+3")
 //   min/max  the ends of its range, printed the same way
 //   unit     its unit
-//   start/end  a range's two handles
+//   start/end  a range's two handles; a crossfader's two ends, by the words it names them
 
 
 /** What a Label can show, in the order the Shows menu offers it, with the menu's words. */

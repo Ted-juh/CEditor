@@ -75,8 +75,8 @@ const LIGHT = [
 ];
 
 const READOUT = [
-  { id: 'semitones', name: 'Semitones', how: 'as it moves', what: 'the bend in semitones, over a range of two either way', type: PITCH, ...set({ showValue: true, readoutUnit: 'semitones' }) },
-  { id: 'midi-value', name: 'MIDI value', how: 'as it moves', what: 'the value as MIDI says it: 0 to 127, or a bend of ±8192', type: MOD, ...set({ showValue: true, readoutUnit: 'midi' }) },
+  { id: 'semitones', name: 'Semitones', how: 'as it moves', what: 'the bend in semitones, over a range of two either way', type: PITCH, ...set({ readoutUnit: 'semitones' }) },
+  { id: 'midi-value', name: 'MIDI value', how: 'as it moves', what: 'the value as MIDI says it: 0 to 127, or a bend of ±8192', type: MOD, ...set({ readoutUnit: 'midi' }) },
   { id: 'values-thrown', name: 'Values thrown', how: 'let go', what: 'the value thrown up as the hand lets go', type: MOD, ...set({ throwValues: true }) },
 ];
 

@@ -1,9 +1,17 @@
 <script>
   // Crossfader — a 1-D A/B blend fader: a groove with an A-side and B-side fill,
-  // a centre detent tick, the draggable handle, A/B end labels and optional
-  // per-side gain bars. Visual only; the drag is driven by the preview surface,
+  // a centre detent tick, the draggable handle and optional per-side gain bars.
+  // Visual only; the drag is driven by the preview surface,
   // which shares crossfaderLayout geometry (pad = 10). Live mix arrives via
   // Crossfader.__mix, and whether a hand holds it via __held.
+  //
+  // With any of its own parts on (models/crossfaderDeviceParts.js) those draw it instead of the
+  // handle style and the colour fields below: editor/CrossfaderDeviceParts.svelte.
+  //
+  // It draws no words of its own. Its A and B words (Crossfader.labelA and labelB) are shown by Labels
+  // attached to it (utils/labelText.js), and those are what its Side glow lights (shownLight there).
+  // What its motion says is the motion's, not a caption: the blend's readout, and a side's name thrown
+  // up at its end, both lettered as its Text tab says.
   //
   // Its motion (utils/crossfaderMotion.js; the Components showcase's Crossfader), drawn here and never
   // sent: the handle rising under the hand, a tick of light as it snaps into the centre, a shudder as
@@ -12,7 +20,9 @@
   // a side's name thrown up at its end; and a Demo that moves the handle by itself in Preview
   // (`__testSignals`: never in a plug-in), a hand taking it over. Only in Preview and the player
   // (`live`), never on the editor's canvas; under reduced motion nothing moves, and the readout still
-  // says the blend.
+  // says the blend. Drawn with parts it all plays the same: the lift and the shudder on the parts that
+  // ride the handle, the ghosts as those parts, the lights and the flash under them, the wash under all.
+  // While the Demo moves it, it says so (stores/demoShown.js), so its Labels show what is drawn.
   import { onDestroy, untrack } from 'svelte';
   import {
     crossfaderConfig, crossfaderMix, crossfaderVertical, crossfaderGains,
@@ -22,6 +32,10 @@
     crossfaderMotionOf, crossfaderMoves, crossfaderRest, demoShown, liftScale, snappedIn, snapAt, settleOffset, trailOf,
     reachedEnd, cutAt, thrownAt, readoutText, LIFT_MS, SNAP_MS, SETTLE_MS, TRAIL_MS, CUT_MS, THROW_MS,
   } from '../utils/crossfaderMotion.js';
+  import CrossfaderDeviceParts from './CrossfaderDeviceParts.svelte';
+  import { crossfaderDeviceDrawn } from '../models/crossfaderDeviceParts.js';
+  import { crossfaderEndWord } from '../utils/labelText.js';
+  import { setDemoShown } from '../stores/demoShown.js';
 
   let { control = null, width = 0, height = 0, live = false } = $props();
 
@@ -103,7 +117,7 @@
       const end = reachedEnd(lastV, v);
       if (end) {
         if (motion.cutFlash) { cut = { side: end, at: t }; kick(CUT_MS); }
-        if (motion.sideThrown) { thrown = { side: end, text: end === 'a' ? (cfg.labelA ?? 'A') : (cfg.labelB ?? 'B'), at: t }; kick(THROW_MS); }
+        if (motion.sideThrown) { thrown = { side: end, text: crossfaderEndWord(cfg, end), at: t }; kick(THROW_MS); }
       }
       if (h !== lastHeld) {
         liftAt = t;
@@ -137,7 +151,8 @@
   let fillBCss = $derived(css(cfg.fillBColour, 'rgba(242,153,74,1)'));
   let handleCss = $derived(css(cfg.handleColour, 'rgba(242,242,242,1)'));
   let detentCss = $derived(css(cfg.detentColour, 'rgba(255,255,255,0.33)'));
-  let labelCss = $derived(css(cfg.labelColour, 'rgba(185,185,185,1)'));
+  // What the motion letters (the readout): in the colour of the crossfader's own Text tab.
+  let wordsCss = $derived(css(control?._children?.Text?._children?.Fill?.colour, 'rgba(185,185,185,1)'));
   let handleSize = $derived(Math.max(6, n(cfg.handleSize, 14)));
 
   let font = $derived(control?._children?.Text?._children?.Font ?? null);
@@ -161,11 +176,25 @@
   let trail = $derived(fxLive && motion.scratchTrail ? trailOf(samples, now) : []);
   let cutGlow = $derived(fxLive && cut ? cutAt(now - cut.at) : 0);
   let throwShown = $derived(fxLive && thrown ? thrownAt(now - thrown.at) : null);
-  let readout = $derived(shows ? readoutText(motion.readout, mix, { law: cfg.law, labelA: cfg.labelA ?? 'A', labelB: cfg.labelB ?? 'B' }) : '');
+  let readout = $derived(shows ? readoutText(motion.readout, mix, { law: cfg.law, labelA: crossfaderEndWord(cfg, 'a'), labelB: crossfaderEndWord(cfg, 'b') }) : '');
   let glowA = $derived(shows && motion.sideGlow ? gains.a : 0);
   let glowB = $derived(shows && motion.sideGlow ? gains.b : 0);
   const uid = $props.id();
   const about = (x, y, k) => (k === 1 ? undefined : `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k.toFixed(4)}) translate(${(-x).toFixed(2)} ${(-y).toFixed(2)})`);
+
+  // Drawn with its own parts: the parts that ride the handle take its lift, and its shudder as a mix.
+  let partsDrawn = $derived(crossfaderDeviceDrawn(control));
+  let partsMix = $derived(Math.max(0, Math.min(1, mix + settleOff / Math.max(1, vertical ? geom.h : geom.w))));
+  let handleLift = $derived(about(handle.px, handle.py, lift));
+
+  // What the Demo is drawing, for the Labels that show something of this fader.
+  let controlId = $derived(String(control?._children?.Core?.id ?? ''));
+  let demoMix = $derived(demoOn && mix !== realMix ? Math.round(mix * 1000) / 1000 : null);
+  $effect(() => {
+    const id = controlId;
+    setDemoShown(id, demoMix);
+    return () => setDemoShown(id, null);
+  });
 </script>
 
 <!-- The handle at (px, py), as its style draws it; `ghost` draws it as a faint outline of itself.
@@ -194,6 +223,38 @@
   {/if}
 {/snippet}
 
+<!-- Under the handle: each end lit by its side's gain, the tick as it snaps into the centre, the flash
+     at an end as the handle reaches it. -->
+{#snippet lights()}
+  {#if glowA > 0.01 || glowB > 0.01}
+    {@const r = Math.max(vertical ? groove.w : groove.h, 8) * 0.9}
+    <circle class="xfade-glow-a" cx={ends.a.x} cy={ends.a.y} {r} fill={fillACss} opacity={(0.7 * glowA).toFixed(3)} />
+    <circle class="xfade-glow-b" cx={ends.b.x} cy={ends.b.y} {r} fill={fillBCss} opacity={(0.7 * glowB).toFixed(3)} />
+  {/if}
+  {#if snapGlow > 0.01}
+    {#if vertical}
+      <line class="xfade-snap" x1={groove.x - 7} y1={centerPx} x2={groove.x + groove.w + 7} y2={centerPx} stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity={snapGlow.toFixed(3)} />
+    {:else}
+      <line class="xfade-snap" x1={centerPx} y1={groove.y - 7} x2={centerPx} y2={groove.y + groove.h + 7} stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity={snapGlow.toFixed(3)} />
+    {/if}
+  {/if}
+  {#if cutGlow > 0.01}
+    {@const end = ends[cut.side]}
+    <circle class="xfade-cut" cx={end.x} cy={end.y} r={(handleSize * 0.5 + 12 * (1 - cutGlow)).toFixed(2)} fill={cut.side === 'a' ? fillACss : fillBCss} opacity={(0.85 * cutGlow).toFixed(3)} />
+  {/if}
+{/snippet}
+
+<!-- Under the handle of a crossfader drawn with parts: the lights, then where it just was, as the parts
+     that ride the handle (CrossfaderDeviceParts renders this before the first of them). -->
+{#snippet underHandle()}
+  {@render lights()}
+  {#each trail as ghost, i (i)}
+    <g class="xfade-trail" opacity={ghost.a.toFixed(3)}>
+      <CrossfaderDeviceParts parts={control?._children?.Parts?._children ?? {}} {width} {height} {vertical} mix={ghost.v} law={cfg.law} uid={`${uid}-t${i}`} only="handle" />
+    </g>
+  {/each}
+{/snippet}
+
 <!-- data-xfade-*: where the handle is drawn, whether a hand holds it and whether the Demo moves it, for the checks to read. -->
 <svg class="xfader" width={width} height={height} viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`} style={`font-family:${fontFamily};`}
   data-xfade-mix={mix.toFixed(4)} data-xfade-held={held ? '1' : '0'} data-xfade-demo={demoOn && !held ? '1' : '0'}>
@@ -210,6 +271,9 @@
     <rect class="xfade-wash" x={geom.x0 - PAD / 2} y={geom.y0 - PAD / 2} width={geom.w + PAD} height={geom.h + PAD} rx="6" fill={`url(#${uid}-wash)`} />
   {/if}
 
+  {#if partsDrawn}
+  <CrossfaderDeviceParts parts={control?._children?.Parts?._children ?? {}} {width} {height} {vertical} mix={partsMix} law={cfg.law} {uid} handleTransform={handleLift} {underHandle} />
+  {:else}
   <rect x={groove.x} y={groove.y} width={groove.w} height={groove.h} rx={Math.min(groove.w, groove.h) / 2} fill={trackCss} />
 
   {#if vertical}
@@ -223,39 +287,7 @@
     <line x1={centerPx} y1={groove.y - 2} x2={centerPx} y2={groove.y + groove.h + 2} stroke={detentCss} stroke-width="1.5" />
   {/if}
 
-  {#if glowA > 0.01 || glowB > 0.01}
-    <!-- Each end lit by its side's gain. -->
-    {@const r = Math.max(vertical ? groove.w : groove.h, 8) * 0.9}
-    <circle class="xfade-glow-a" cx={ends.a.x} cy={ends.a.y} {r} fill={fillACss} opacity={(0.7 * glowA).toFixed(3)} />
-    <circle class="xfade-glow-b" cx={ends.b.x} cy={ends.b.y} {r} fill={fillBCss} opacity={(0.7 * glowB).toFixed(3)} />
-  {/if}
-  {#if snapGlow > 0.01}
-    {#if vertical}
-      <line class="xfade-snap" x1={groove.x - 7} y1={centerPx} x2={groove.x + groove.w + 7} y2={centerPx} stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity={snapGlow.toFixed(3)} />
-    {:else}
-      <line class="xfade-snap" x1={centerPx} y1={groove.y - 7} x2={centerPx} y2={groove.y + groove.h + 7} stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity={snapGlow.toFixed(3)} />
-    {/if}
-  {/if}
-  {#if cutGlow > 0.01}
-    {@const end = ends[cut.side]}
-    <circle class="xfade-cut" cx={end.x} cy={end.y} r={(handleSize * 0.5 + 12 * (1 - cutGlow)).toFixed(2)} fill={cut.side === 'a' ? fillACss : fillBCss} opacity={(0.85 * cutGlow).toFixed(3)} />
-  {/if}
-
-  {#if cfg.showLabels !== false}
-    {#if vertical}
-      <text x={geom.x0 + geom.w / 2} y={geom.y0 + geom.h - 1} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="auto" opacity={glowA > 0.01 ? (0.5 + 0.5 * glowA).toFixed(3) : '0.9'}>{cfg.labelA ?? 'A'}</text>
-      <text x={geom.x0 + geom.w / 2} y={geom.y0 + 1} font-size={labelSize} fill={labelCss} text-anchor="middle" dominant-baseline="hanging" opacity={glowB > 0.01 ? (0.5 + 0.5 * glowB).toFixed(3) : '0.9'}>{cfg.labelB ?? 'B'}</text>
-    {:else}
-      <text x={geom.x0} y={geom.y0 - 1} font-size={labelSize} fill={labelCss} text-anchor="start" dominant-baseline="auto" opacity={glowA > 0.01 ? (0.5 + 0.5 * glowA).toFixed(3) : '0.9'}>{cfg.labelA ?? 'A'}</text>
-      <text x={geom.x0 + geom.w} y={geom.y0 - 1} font-size={labelSize} fill={labelCss} text-anchor="end" dominant-baseline="auto" opacity={glowB > 0.01 ? (0.5 + 0.5 * glowB).toFixed(3) : '0.9'}>{cfg.labelB ?? 'B'}</text>
-    {/if}
-  {/if}
-  {#if readout}
-    <!-- Between the two names, or beside a vertical fader. -->
-    <text class="xfade-readout" x={vertical ? geom.x0 + geom.w + 4 : geom.x0 + geom.w / 2} y={vertical ? geom.y0 + geom.h / 2 : geom.y0 - 1}
-      font-size={Math.max(8, labelSize - 1)} fill={labelCss} text-anchor={vertical ? 'start' : 'middle'} dominant-baseline={vertical ? 'middle' : 'auto'}
-      style="font-weight:600;font-variant-numeric:tabular-nums">{readout}</text>
-  {/if}
+  {@render lights()}
 
   {#if cfg.showGains === true}
     {#if vertical}
@@ -273,7 +305,15 @@
   {/each}
 
   <!-- Handle -->
-  {@render handleShape(handle.px, handle.py, false, about(handle.px, handle.py, lift))}
+  {@render handleShape(handle.px, handle.py, false, handleLift)}
+  {/if}
+
+  {#if readout}
+    <!-- What the motion says of the blend: over the middle of the fader, or beside an upright one. -->
+    <text class="xfade-readout" x={vertical ? geom.x0 + geom.w + 4 : geom.x0 + geom.w / 2} y={vertical ? geom.y0 + geom.h / 2 : geom.y0 - 1}
+      font-size={Math.max(8, labelSize - 1)} fill={wordsCss} text-anchor={vertical ? 'start' : 'middle'} dominant-baseline={vertical ? 'middle' : 'auto'}
+      style="font-weight:600;font-variant-numeric:tabular-nums">{readout}</text>
+  {/if}
 
   {#if throwShown}
     {@const end = ends[thrown.side]}

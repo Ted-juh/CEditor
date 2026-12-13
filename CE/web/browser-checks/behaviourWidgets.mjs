@@ -97,7 +97,7 @@ try {
   await kit.preview(false);
 
   // =============================================================================================
-  // Crossfader — two fills, a handle, a detent and the labels at the ends.
+  // Crossfader — two fills, a handle and a detent. Its A and B words are Labels of their own.
   // =============================================================================================
   await kit.fresh();
   {
@@ -108,7 +108,7 @@ try {
 
     await kit.set(id, { 'Crossfader.fillAColour': 'FFCC3300', 'Crossfader.fillBColour': 'FF00AA55',
       'Crossfader.handleColour': 'FF2244FF', 'Crossfader.detentColour': 'FFFFFF00',
-      'Crossfader.labelColour': 'FFFF00FF', 'Crossfader.showDetent': true });
+      'Crossfader.showDetent': true });
     await kit.settle(650);
     const rects = await kit.shapes(id, 'rect');
     const lines = await kit.shapes(id, 'line');
@@ -118,11 +118,11 @@ try {
       { a: true, b: true, handle: true },
       { a: hasFill(rects, '204,51,0') > 0, b: hasFill(rects, '0,170,85') > 0,
         handle: hasFill(rects, '34,68,255') > 0 });
-    led.check('Crossfader', 'detentColour + labelColour',
-      'the centre detent and the A/B labels have their own colours too — the detent is the tick you feel for, so it is worth being able to see',
-      { detent: true, labels: 2 },
+    led.check('Crossfader', 'detentColour',
+      'the centre detent has its own colour; the detent is the tick you feel for, so it is worth being able to see. The crossfader draws no words: its A and B words are Labels attached to it',
+      { detent: true, words: 0 },
       { detent: hasStroke(lines, '255,255,0') > 0 || hasFill(lines, '255,255,0') > 0,
-        labels: hasFill(texts, '255,0,255') });
+        words: texts.length });
 
     const handleBox = async () => {
       const hit = (await kit.shapes(id, 'rect')).filter((r) => String(r.fill).includes('34,68,255'));

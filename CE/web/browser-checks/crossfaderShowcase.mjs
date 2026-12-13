@@ -29,18 +29,28 @@ const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Crossfader/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
 
+/** The Labels attached to the open panel's controls: control id -> { what it shows: the Label's id }. */
+let attached = {};
+
 /** Open a showcase panel as File > Open does; its controls' ids by name. `bound` binds a fader's mix. */
 async function open(name, { bound = '' } = {}) {
   await kit.preview(false);
   const path = new URL(`Crossfader ${name}.cepanel`, PANELS);
   const text = readFileSync(path, 'utf8');
-  const ids = await page.evaluate(async ({ text, path }) => {
+  const opened = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
     const panel = deserializePanel(text, path, null);
     addPanel(panel);
-    return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
+    const shown = {};
+    for (const c of panel.controls) {
+      const t = c._children.Text;
+      if (t?.shows && t?.showsControl) (shown[t.showsControl] ??= {})[t.shows] = c._children.Core.id;
+    }
+    return { ids: Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id])), shown };
   }, { text, path: decodeURIComponent(path.pathname) });
+  attached = opened.shown;
+  const ids = opened.ids;
   await kit.settle(600);
   if (bound) await kit.set(ids[bound], { 'DeviceBindings.bindings': [{ kind: 'deviceParameter', parameterId: PARAMETER, deviceRole: 'mainSynth', port: 'mix' }] });
   const trust = page.getByRole('button', { name: 'Enable scripts for this session' });
@@ -51,7 +61,7 @@ const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named fader draws. */
-const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, labels, ms, every }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
   const snap = () => {
@@ -61,6 +71,14 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       if (!svg) return;
       const all = (q) => [...svg.querySelectorAll(q)];
       const opacity = (q) => Number(svg.querySelector(q)?.getAttribute('opacity') ?? 0);
+      // The Label attached to it that shows `what` of it (utils/labelShows.js): its words, and how lit it is drawn.
+      const label = (what) => (labels[i]?.[what] ? document.querySelector(labels[i][what]) : null);
+      const wordsOf = (node) => node?.textContent.trim() ?? '';
+      const litOf = (node) => {
+        let lit = 1;
+        for (let at = [...(node?.querySelectorAll('*') ?? [])].findLast((n) => n.childElementCount === 0 && n.textContent.trim()); at && node.contains(at); at = at.parentElement) lit *= Number(getComputedStyle(at).opacity);
+        return node ? lit : 0;
+      };
       out[i].push({
         t: Math.round(performance.now() - t0),
         v: Number(svg.dataset.xfadeMix), held: svg.dataset.xfadeHeld === '1', demo: svg.dataset.xfadeDemo === '1',
@@ -68,7 +86,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         handleX: (() => { const r = svg.querySelector('.xfade-handle')?.getBoundingClientRect(); return r ? r.x + r.width / 2 : null; })(),
         snap: opacity('.xfade-snap'), trail: all('.xfade-trail').length,
         glowA: opacity('.xfade-glow-a'), glowB: opacity('.xfade-glow-b'),
-        meters: all('rect').filter((r) => r.getAttribute('height') === '3').map((r) => Number(r.getAttribute('width'))),
+        meters: all('[data-part="gainA"], [data-part="gainB"]').length
+          ? all('[data-part="gainA"], [data-part="gainB"]').map((g) => { const r = g.getBoundingClientRect(); return Math.max(r.width, r.height); })
+          : all('rect').filter((r) => r.getAttribute('height') === '3').map((r) => Number(r.getAttribute('width'))),
+        // Its A and B words, which are Labels attached to it: what they read and how lit they are drawn.
+        nameA: wordsOf(label('start')), nameB: wordsOf(label('end')), litA: litOf(label('start')), litB: litOf(label('end')),
         wash: !!svg.querySelector('.xfade-wash'), cut: opacity('.xfade-cut'),
         readout: svg.querySelector('.xfade-readout')?.textContent ?? '',
         thrown: svg.querySelector('.xfade-thrown') ? { text: svg.querySelector('.xfade-thrown').textContent, y: Number(svg.querySelector('.xfade-thrown').getAttribute('y')) } : null,
@@ -79,7 +101,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
     else resolve(out);
   };
   snap();
-}), { sels: ids.map(where), ms, every });
+}), { sels: ids.map(where), labels: ids.map((id) => Object.fromEntries(Object.entries(attached[id] ?? {}).map(([what, labelId]) => [what, where(labelId)]))), ms, every });
 const values = (run) => new Set(run.map((s) => s.v.toFixed(2))).size;
 const writes = () => page.evaluate(async (parameter) => {
   const { deviceSyncFeedback } = await window.__ceImport('/src/CE_Application/stores/deviceSyncFeedback.js');
@@ -177,6 +199,10 @@ try {
     check('Blend: each end lit by its gain; the gain meters; the wash; a flash at an end', () => {
       const glows = run[0];
       assert.ok(glows.some((s) => s.glowA > 0.6 && s.glowB < 0.1) && glows.some((s) => s.glowB > 0.6 && s.glowA < 0.1), 'A lit at A, B at B');
+      // Its A and B words are Labels attached to it, and the same gains light them (utils/labelText.js shownLight).
+      assert.ok(glows.every((s) => s.nameA === 'A' && s.nameB === 'B'), `${glows[0].nameA} ${glows[0].nameB}`);
+      assert.ok(glows.some((s) => s.litA > 0.9 && s.litB < 0.65) && glows.some((s) => s.litB > 0.9 && s.litA < 0.65), `the names lit by their gains: ${glows.slice(0, 4).map((s) => `${s.litA.toFixed(2)}/${s.litB.toFixed(2)}`).join(' ')}`);
+      assert.ok(run[1].every((s) => s.litA === 1 && s.litB === 1), 'and not on a fader without Side glow');
       assert.ok(new Set(run[1].map((s) => s.meters.map((w) => Math.round(w)).join())).size > 5, 'the meters move');
       assert.ok(run[2].every((s) => s.wash));
       assert.ok(run[3].some((s) => s.cut > 0.3) && run[3].some((s) => s.cut === 0), 'flashes come and go');

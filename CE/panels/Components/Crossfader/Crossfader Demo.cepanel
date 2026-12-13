@@ -214,7 +214,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"SweepCaption","id":"ctrl_1723395387003","controlType":"Label"},
+        "Core": {"name":"SweepA","id":"ctrl_1723395387003","attachedTo":"ctrl_1723395387002","controlType":"Label"},
+        "Transform": {"x":189,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1723395387002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SweepB","id":"ctrl_1723395387004","attachedTo":"ctrl_1723395387002","controlType":"Label"},
+        "Transform": {"x":325,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1723395387002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SweepCaption","id":"ctrl_1723395387005","controlType":"Label"},
         "Transform": {"x":171,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Sweep","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -223,7 +241,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SweepHow","id":"ctrl_1723395387004","controlType":"Label"},
+        "Core": {"name":"SweepHow","id":"ctrl_1723395387006","controlType":"Label"},
         "Transform": {"x":171,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFFFB07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -232,7 +250,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SweepWhat","id":"ctrl_1723395387005","controlType":"Label"},
+        "Core": {"name":"SweepWhat","id":"ctrl_1723395387007","controlType":"Label"},
         "Transform": {"x":173,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"all the way over and back; never in a plug-in","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -241,7 +259,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Cuts","id":"ctrl_1723395387006","description":"Cuts: cut in time between the ends; never in a plug-in.","controlType":"Crossfader"},
+        "Core": {"name":"Cuts","id":"ctrl_1723395387008","description":"Cuts: cut in time between the ends; never in a plug-in.","controlType":"Crossfader"},
         "Transform": {"x":441,"y":130,"width":226,"height":54},
         "Crossfader": {"demo":"cuts"},
         "Animations": {"presetSettings":{"ce:crossfader:cuts":{"revision":1,"fields":{"Crossfader.demo":"cuts"}}}}
@@ -250,7 +268,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutsCaption","id":"ctrl_1723395387007","controlType":"Label"},
+        "Core": {"name":"CutsA","id":"ctrl_1723395387009","attachedTo":"ctrl_1723395387008","controlType":"Label"},
+        "Transform": {"x":451,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1723395387008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CutsB","id":"ctrl_1723395387010","attachedTo":"ctrl_1723395387008","controlType":"Label"},
+        "Transform": {"x":587,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1723395387008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CutsCaption","id":"ctrl_1723395387011","controlType":"Label"},
         "Transform": {"x":433,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Cuts","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -259,7 +295,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutsHow","id":"ctrl_1723395387008","controlType":"Label"},
+        "Core": {"name":"CutsHow","id":"ctrl_1723395387012","controlType":"Label"},
         "Transform": {"x":433,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFFFB07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -268,7 +304,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutsWhat","id":"ctrl_1723395387009","controlType":"Label"},
+        "Core": {"name":"CutsWhat","id":"ctrl_1723395387013","controlType":"Label"},
         "Transform": {"x":435,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"cut in time between the ends; never in a plug-in","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -277,7 +313,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Drift","id":"ctrl_1723395387010","description":"Drift: a slow wander about the centre; never in a plug-in.","controlType":"Crossfader"},
+        "Core": {"name":"Drift","id":"ctrl_1723395387014","description":"Drift: a slow wander about the centre; never in a plug-in.","controlType":"Crossfader"},
         "Transform": {"x":703,"y":130,"width":226,"height":54},
         "Crossfader": {"demo":"drift"},
         "Animations": {"presetSettings":{"ce:crossfader:drift":{"revision":1,"fields":{"Crossfader.demo":"drift"}}}}
@@ -286,7 +322,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"DriftCaption","id":"ctrl_1723395387011","controlType":"Label"},
+        "Core": {"name":"DriftA","id":"ctrl_1723395387015","attachedTo":"ctrl_1723395387014","controlType":"Label"},
+        "Transform": {"x":713,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1723395387014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftB","id":"ctrl_1723395387016","attachedTo":"ctrl_1723395387014","controlType":"Label"},
+        "Transform": {"x":849,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1723395387014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DriftCaption","id":"ctrl_1723395387017","controlType":"Label"},
         "Transform": {"x":695,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Drift","_children":{"Fill":{"colour":"FFF0F4F4"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -295,7 +349,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DriftHow","id":"ctrl_1723395387012","controlType":"Label"},
+        "Core": {"name":"DriftHow","id":"ctrl_1723395387018","controlType":"Label"},
         "Transform": {"x":695,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"IN PREVIEW","_children":{"Fill":{"colour":"FFFFB07A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -304,7 +358,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DriftWhat","id":"ctrl_1723395387013","controlType":"Label"},
+        "Core": {"name":"DriftWhat","id":"ctrl_1723395387019","controlType":"Label"},
         "Transform": {"x":697,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"a slow wander about the centre; never in a plug-in","_children":{"Fill":{"colour":"FFC4CDCF"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}

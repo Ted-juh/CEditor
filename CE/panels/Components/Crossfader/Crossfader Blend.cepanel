@@ -230,7 +230,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideGlowCaption","id":"ctrl_1735227577003","controlType":"Label"},
+        "Core": {"name":"SideGlowA","id":"ctrl_1735227577003","attachedTo":"ctrl_1735227577002","controlType":"Label"},
+        "Transform": {"x":58,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1735227577002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SideGlowB","id":"ctrl_1735227577004","attachedTo":"ctrl_1735227577002","controlType":"Label"},
+        "Transform": {"x":194,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1735227577002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SideGlowCaption","id":"ctrl_1735227577005","controlType":"Label"},
         "Transform": {"x":40,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Side glow","_children":{"Fill":{"colour":"FFF1F3F5"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -239,7 +257,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideGlowHow","id":"ctrl_1735227577004","controlType":"Label"},
+        "Core": {"name":"SideGlowHow","id":"ctrl_1735227577006","controlType":"Label"},
         "Transform": {"x":40,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFFFA466"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -248,7 +266,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideGlowWhat","id":"ctrl_1735227577005","controlType":"Label"},
+        "Core": {"name":"SideGlowWhat","id":"ctrl_1735227577007","controlType":"Label"},
         "Transform": {"x":42,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"each end lit by how much of its side is heard","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -257,7 +275,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"GainMeters","id":"ctrl_1735227577006","description":"Gain meters: a bar for each side's gain under the curve.","controlType":"Crossfader"},
+        "Core": {"name":"GainMeters","id":"ctrl_1735227577008","description":"Gain meters: a bar for each side's gain under the curve.","controlType":"Crossfader"},
         "Transform": {"x":310,"y":130,"width":226,"height":54},
         "Crossfader": {"showGains":true,"demo":"drift"},
         "Animations": {"presetSettings":{"ce:crossfader:gain-meters":{"revision":1,"fields":{"Crossfader.showGains":true}}}}
@@ -266,7 +284,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"GainMetersCaption","id":"ctrl_1735227577007","controlType":"Label"},
+        "Core": {"name":"GainMetersA","id":"ctrl_1735227577009","attachedTo":"ctrl_1735227577008","controlType":"Label"},
+        "Transform": {"x":320,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1735227577008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GainMetersB","id":"ctrl_1735227577010","attachedTo":"ctrl_1735227577008","controlType":"Label"},
+        "Transform": {"x":456,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1735227577008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GainMetersCaption","id":"ctrl_1735227577011","controlType":"Label"},
         "Transform": {"x":302,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Gain meters","_children":{"Fill":{"colour":"FFF1F3F5"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -275,7 +311,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"GainMetersHow","id":"ctrl_1735227577008","controlType":"Label"},
+        "Core": {"name":"GainMetersHow","id":"ctrl_1735227577012","controlType":"Label"},
         "Transform": {"x":302,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFFFA466"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -284,7 +320,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"GainMetersWhat","id":"ctrl_1735227577009","controlType":"Label"},
+        "Core": {"name":"GainMetersWhat","id":"ctrl_1735227577013","controlType":"Label"},
         "Transform": {"x":304,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"a bar for each side's gain under the curve","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -293,7 +329,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"BlendWash","id":"ctrl_1735227577010","description":"Blend wash: the two sides' colours across it, as they mix.","controlType":"Crossfader"},
+        "Core": {"name":"BlendWash","id":"ctrl_1735227577014","description":"Blend wash: the two sides' colours across it, as they mix.","controlType":"Crossfader"},
         "Transform": {"x":572,"y":130,"width":226,"height":54},
         "Crossfader": {"blendWash":true,"demo":"sweep"},
         "Animations": {"presetSettings":{"ce:crossfader:blend-wash":{"revision":1,"fields":{"Crossfader.blendWash":true}}}}
@@ -302,7 +338,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"BlendWashCaption","id":"ctrl_1735227577011","controlType":"Label"},
+        "Core": {"name":"BlendWashA","id":"ctrl_1735227577015","attachedTo":"ctrl_1735227577014","controlType":"Label"},
+        "Transform": {"x":582,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1735227577014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BlendWashB","id":"ctrl_1735227577016","attachedTo":"ctrl_1735227577014","controlType":"Label"},
+        "Transform": {"x":718,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1735227577014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"BlendWashCaption","id":"ctrl_1735227577017","controlType":"Label"},
         "Transform": {"x":564,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Blend wash","_children":{"Fill":{"colour":"FFF1F3F5"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -311,7 +365,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"BlendWashHow","id":"ctrl_1735227577012","controlType":"Label"},
+        "Core": {"name":"BlendWashHow","id":"ctrl_1735227577018","controlType":"Label"},
         "Transform": {"x":564,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FFFFA466"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -320,7 +374,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"BlendWashWhat","id":"ctrl_1735227577013","controlType":"Label"},
+        "Core": {"name":"BlendWashWhat","id":"ctrl_1735227577019","controlType":"Label"},
         "Transform": {"x":566,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"the two sides' colours across it, as they mix","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -329,7 +383,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutFlash","id":"ctrl_1735227577014","description":"Cut flash: a flash at an end as the handle slams into it.","controlType":"Crossfader"},
+        "Core": {"name":"CutFlash","id":"ctrl_1735227577020","description":"Cut flash: a flash at an end as the handle slams into it.","controlType":"Crossfader"},
         "Transform": {"x":834,"y":130,"width":226,"height":54},
         "Crossfader": {"cutFlash":true,"demo":"cuts"},
         "Animations": {"presetSettings":{"ce:crossfader:cut-flash":{"revision":1,"fields":{"Crossfader.cutFlash":true}}}}
@@ -338,7 +392,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutFlashCaption","id":"ctrl_1735227577015","controlType":"Label"},
+        "Core": {"name":"CutFlashA","id":"ctrl_1735227577021","attachedTo":"ctrl_1735227577020","controlType":"Label"},
+        "Transform": {"x":844,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1735227577020"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CutFlashB","id":"ctrl_1735227577022","attachedTo":"ctrl_1735227577020","controlType":"Label"},
+        "Transform": {"x":980,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1735227577020"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CutFlashCaption","id":"ctrl_1735227577023","controlType":"Label"},
         "Transform": {"x":826,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Cut flash","_children":{"Fill":{"colour":"FFF1F3F5"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -347,7 +419,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutFlashHow","id":"ctrl_1735227577016","controlType":"Label"},
+        "Core": {"name":"CutFlashHow","id":"ctrl_1735227577024","controlType":"Label"},
         "Transform": {"x":826,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AT AN END","_children":{"Fill":{"colour":"FFFFA466"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -356,7 +428,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"CutFlashWhat","id":"ctrl_1735227577017","controlType":"Label"},
+        "Core": {"name":"CutFlashWhat","id":"ctrl_1735227577025","controlType":"Label"},
         "Transform": {"x":828,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"a flash at an end as the handle slams into it","_children":{"Fill":{"colour":"FFC2C8CE"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}

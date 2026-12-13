@@ -72,6 +72,40 @@ Ring's frame in metal, the lens keys' highlight line, the second VU's ticks on S
 the paper meters' curved tick lines (an arc of ticks instead). As layers, every one of them
 converts, the sculpted ones' shadows a layer of their own under each part (see piece D2). The twelve classic
 sets' buttons, switches and meters are illustrations like their knobs and stay drawn by code.
+The crossfader's five handle styles are its own parts too (`models/crossfaderDeviceParts.js`: track,
+the A and B fills, detent, the two gain bars, and the handle with the shine and grip that ride on it;
+recipes in `models/crossfaderFormParts.js`). Unlike a meter's, they are not in a frame scaled to fit:
+a crossfader stretches to its box and is sized in pixels, so each part is laid along its travel,
+in % of it or in px, and across its centre line, in px or % of the width across; an upright one is
+the same parts turned, A at the foot. A fill shows its box from one end as far as the handle, or as
+a side's gain under the curve law. The sets draw their crossfader with them in the direction's handle
+style, groove, handle size and gain bars; Convert to Parts on the Crossfader tab writes a crossfader's
+own, and Turn Parts Off draws it from its fields again. Compared in the browser against the drawing,
+horizontal, at 0, 5, 50, 62 and 100%, every style is within 0.23% of its pixels at the factory's and
+the sets' sizes (the drawing's gain bars stop 4 px short of the middle). Upright, the plain styles
+match; a blade's and a block's highlight and grip line turn with it, where the drawing kept them
+level, and the gain bars are the horizontal ones turned, both on the right, where the drawing ran
+two full-length bars up the left and right edges; the owner kept them turned (Decisions, 10). The A
+and B words are Labels of their own (Decisions, 11, and piece G below).
+The ribbon's, pitch wheel's and mod wheel's three styles are their own parts too
+(`models/ribbonDeviceParts.js`: bezel, body, ridges, shade, centre, fill, glow, indicator, rim;
+recipes in `models/ribbonFormParts.js`), laid along the travel as the crossfader's are. They add what a
+ribbon needs: a box grown or shrunk past its edges, corners in % of the shorter side, a fill from the
+middle when bipolar, parts that show only while touched, only while not, or only when bipolar, an
+opacity while touched, and a realistic wheel's grip lines that scroll round a cylinder as it turns. A
+gradient turns with an upright ribbon. Compared in the browser against the drawing, upright and
+horizontal, at rest, bipolar, at the sets' notch size and touched, at five values, every style is within
+0.03% of its pixels. The sets draw their ribbons with them, with the crossfader's rule for an author's
+change (`partsOnlyWhere`); a set may now write a part's layer, so a wheel's glow lies over its notch.
+Convert to Parts is on the Ribbon tab, and the tab edits the parts as the owner approved them in
+`ribbon-tab-mockups.html` (`sections/RibbonPartsEditor.svelte`), the grip lines and their highlights
+one part (Decisions, 13). The caption and the value readout are Labels of their own (Decisions, 12,
+and piece G below). The Crossfader tab edits the parts as the owner approved them
+in the mock-up (`sections/CrossfaderPartsEditor.svelte`): a row of part chips, then Motion (moves with
+the travel or the handle; fills from the A or B end, up to the handle or a side's gain), Shape,
+Position (Along, Length, Across and Thickness, each in % or px, a change of unit converting the value
+so the part stays where it is; Decisions, 9), Appearance and Drop Shadow. It shows once the
+crossfader is drawn with its parts, and the Crossfader section's Gain Bars toggle then goes.
 SVG and Photoshop
 drawings import as layered components (Bringing designs in, below).
 
@@ -818,6 +852,24 @@ device, and a flat key its face. The text stays the button's, so scripts and sta
 A flat button's face legend stays its own unless the author asks for a Label; illustrated sets and
 the classic forms print theirs as part of the drawing.
 
+**Crossfaders** (decision 11). A crossfader draws no words. Its A and B words stay its own
+(`Crossfader.labelA`, `labelB`), so scripts still set them, and a Label that shows the crossfader's
+start or end shows them (`utils/labelText.js`), lettered as a range's ends and placed under the two
+ends of its travel, or beside them on an upright one. The Crossfader tab's Labels section adds them
+(+ A, + B, + Name); the starters come with both. Its Labels toggle and label colour are out of the
+model, the sets and the starters, and so is the `showLabels` script verb.
+
+**Ribbons** (decision 12). A ribbon, pitch wheel or mod wheel draws no text, and its travel no longer
+keeps room for any. Its caption stays its own (`Ribbon.label`), so scripts still set it, and a Label
+that shows the ribbon's text shows it, in the ribbon's own lettering, under the ribbon where the
+caption was. A Label that shows its value prints it as the readout did, with `valuePrecision` places
+and from -1 to 1 while bipolar, over the ribbon where the readout was, and follows the value while
+the ribbon is held. A name Label goes a line higher on a ribbon, so a name and a value can both be
+added. The Ribbon tab's Labels section adds them (+ Caption, + Value, + Name), and its Display
+section edits the caption and the precision. The readout toggle and the label colour are out of the
+model and the sets, and so is the `showValue` script verb. No shipped panel had a ribbon caption or
+readout.
+
 **What the old text left behind is gone** (the owner: CEditor is in beta, existing panels need not
 carry over). The settings for text a knob or a meter no longer draws are out of the model, the set
 recipes and the shipped sets and starters: a knob's show readout, show min/max and the placement,
@@ -1214,3 +1266,43 @@ Taken by the owner, 2026-11-26:
     - Not reached: Iris's slider, whose parts take no colour frame even when one is aimed at them.
     Held by `test/controlColourBody.test.js` and knobShowcase's Colour case (Ember's knob and
     slider, Iris's knob).
+Taken by the owner, 2026-11-28 (after the mock-up of the Crossfader tab, `crossfader-tab-mockups.html`):
+
+13. **The crossfader tab names a part's position Along, Length, Across and Thickness**, not X, Y,
+   Width and Height. The words stay correct on an upright crossfader.
+14. **The gain bars of an upright crossfader stay turned.** Both bars are on the right side, A from
+    the bottom to the middle and B from the top to the middle. An upright crossfader is the same
+    design, turned.
+15. **The crossfader's A and B words become Labels of their own next**, as the knob's and the
+    meter's text did.
+
+Taken by the owner, 2026-11-28 (after the mock-up of the Ribbon tab, `ribbon-tab-mockups.html`):
+
+16. **The ribbon's caption and value readout become Labels of their own**, as the knob's, the
+    meter's and the crossfader's text did. The caption stays the ribbon's own text, so scripts can
+    still change it.
+17. **A realistic wheel's grip lines and their highlights are one part**, edited together in the
+    tab's Ridges section.
+
+Taken by the owner, 2026-12-13 (merging the parts into main, which had since given the crossfader,
+the wheels and the touch strip their motion, drawn against the words and the styles the parts
+replaced):
+
+18. **Side glow lights the Labels.** The crossfader's A and B words are Labels, so its Side glow,
+    which brightened the names by each side's gain, brightens the Labels that show them
+    (`utils/labelText.js` `shownLight`, applied by the preview surface as the Label's opacity). The
+    fader still draws the light at its ends.
+19. **A ribbon's value Label says what the ribbon shows.** In the unit its Readout names (as set,
+    semitones over its bend range, the MIDI value: `ribbonValueText`), and the Demo's value while a
+    Demo moves it. A Demo is worked out by the renderer on a clock of its own, so while one plays
+    the renderer says what it is drawing (`stores/demoShown.js`) and the surface reads that for the
+    Labels: the crossfader's lit names follow its Demo the same way. `showValue` is gone, so a
+    readout preset names the unit only, and a Label shows it (+ Value on the Ribbon tab).
+20. **All motion plays over parts.** What the motion draws over the control (the trail, the rings,
+    the lights, the wash, the rail, the LEDs, the arc, what is thrown) is drawn over the parts from
+    the geometry they share. What it did to the built-in handle it does to the parts: the lift and
+    the shudder on the parts that ride the handle, the ghosts as those parts, a wheel's lift on the
+    whole of it and its echoes as the indicator part. A wheel drawn with parts rolls its own grip
+    lines; where it has none, the Ridges motion draws them under the indicator. What the motion
+    letters (the blend's readout, a thrown name or value) stays the control's own drawing, in the
+    colour of its Text tab, since `labelColour` went with the words.

@@ -9,11 +9,48 @@
 import { formatSliderNumericValue, getSliderResolvedValues, isSliderBehavior } from './sliderBehavior.js';
 import { resolveInteractionContext } from './interactionRuntime.js';
 import { controlsById, labelShows, labelSourceId } from './labelShows.js';
+import { wheelMotionOf, readoutText as wheelReadoutText } from './wheelMotion.js';
+import { crossfaderMotionOf } from './crossfaderMotion.js';
+import { crossfaderGains } from './crossfaderLayout.js';
 
 const num = (value, fallback = 0) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
 };
+
+/**
+ * A ribbon's, pitch wheel's or mod wheel's value (0..1) as its Label prints it and as the wheel throws
+ * it (editor/RibbonRenderer.svelte): in the unit its Readout names (utils/wheelMotion.js: as set, -1
+ * to 1 while bipolar; semitones over its bend range; the MIDI value), to its Precision.
+ */
+export function ribbonValueText(ribbon, value) {
+  const r = ribbon ?? {};
+  const motion = wheelMotionOf(r);
+  const places = Math.min(6, Math.max(0, Math.round(num(r.valuePrecision, 2))));
+  return wheelReadoutText(motion.readoutUnit, Math.max(0, Math.min(1, num(value, 0.5))), { bipolar: r.bipolar === true, bendRange: motion.bendRange, precision: places });
+}
+
+/** The word a crossfader names an end by ('a' or 'b'): Crossfader.labelA and labelB, which scripts set. */
+export function crossfaderEndWord(crossfader, side) {
+  const x = crossfader ?? {};
+  return side === 'b' ? String(x.labelB ?? 'B') : String(x.labelA ?? 'A');
+}
+
+/**
+ * How lit a Label showing `shows` of `source` is drawn where something runs, 0..1, or null for as it
+ * is: a crossfader's A and B Labels, each by its side's gain, while its Side glow is on
+ * (utils/crossfaderMotion.js). The fader draws the light at its ends; the words are its Labels'.
+ */
+export function shownLight(source, shows) {
+  const kids = source?._children ?? {};
+  if (String(kids.Core?.controlType ?? '') !== 'Crossfader' || (shows !== 'start' && shows !== 'end')) return null;
+  const x = kids.Crossfader ?? {};
+  if (!crossfaderMotionOf(x).sideGlow) return null;
+  const mix = Math.max(0, Math.min(1, num(x.__mix !== undefined ? x.__mix : x.mix, 0.5)));
+  const gains = crossfaderGains(mix, x.law);
+  const gain = shows === 'start' ? gains.a : gains.b;
+  return gain > 0.01 ? 0.5 + 0.5 * Math.max(0, Math.min(1, gain)) : null;
+}
 
 /**
  * The words a Label showing `shows` of `source` reads, `session` being the source's live session
@@ -26,7 +63,25 @@ export function shownText(source, shows, session = null) {
   const behavior = kids.Behavior ?? {};
   const type = String(kids.Core?.controlType ?? '');
   if (shows === 'name') return String(kids.Core?.name ?? '');
+  // A ribbon, pitch wheel or mod wheel: its caption (Ribbon.label, which scripts set) and its value in
+  // the unit its Readout names (ribbonValueText), live where it is touched. It draws neither.
+  if (kids.Ribbon && (type === 'Ribbon' || type === 'PitchWheel' || type === 'ModWheel')) {
+    const r = kids.Ribbon;
+    if (shows === 'text') return String(r.label ?? '');
+    if (shows === 'value') {
+      return ribbonValueText(r, r.__value !== undefined ? r.__value : r.value);
+    }
+    return '';
+  }
   if (shows === 'text') return String(kids.Text?.content ?? '');
+  // A crossfader's two ends: the words it names them by (Crossfader.labelA and labelB), which scripts
+  // set (ce.components.crossfader.labelA). It draws no words of its own.
+  if (type === 'Crossfader') {
+    const x = kids.Crossfader ?? {};
+    if (shows === 'start') return crossfaderEndWord(x, 'a');
+    if (shows === 'end') return crossfaderEndWord(x, 'b');
+    return '';
+  }
   // A meter's value as its readout printed it: prefix, figures, suffix.
   if (kids.Meter && (type === 'Meter' || type === 'ProgressBar')) {
     const meter = kids.Meter;

@@ -304,7 +304,8 @@
   } from '../utils/timedButtonPreview.js';
   import { buttonFiring, createButtonFiring } from '../utils/customButtonFiring.js';
   import { labelShows, labelSourceId } from '../utils/labelShows.js';
-  import { shownAs, shownText } from '../utils/labelText.js';
+  import { shownAs, shownLight, shownText } from '../utils/labelText.js';
+  import { demoShown } from '../stores/demoShown.js';
   import {
     createMomentaryButtonPreviewController,
     isPressToTalkBehavior,
@@ -1491,6 +1492,9 @@
   // one animation re-resolves one control and not the panel.
   const keyframeOverlayView = keyedStoreView(keyframeOverlays);
   onDestroy(keyframeOverlayView.destroy);
+  // What a control's Demo is drawing (stores/demoShown.js), per control, for the Labels that show it.
+  const demoShownView = keyedStoreView(demoShown);
+  onDestroy(demoShownView.destroy);
 
   function sessionFor(control) {
     const controlId = getControlId(control);
@@ -1544,11 +1548,25 @@
     if (!source) return resolved;
     // The source as this surface draws it (a meter's live reading); a Label that itself shows
     // something is read as it stands, so two Labels showing each other cannot go round for ever.
-    const live = !labelShows(source) ? (resolvedPreviewFor(source)?.control ?? source) : source;
+    const drawnSource = !labelShows(source) ? (resolvedPreviewFor(source)?.control ?? source) : source;
+    // While the control's Demo moves it (stores/demoShown.js), its Labels say and show what is drawn.
+    const live = withDemoShown(drawnSource, demoShownView.values.get(getControlId(source)));
     const content = shownText(live, shows, sessionFor(source));
+    // A crossfader's A and B Labels, lit by its gains (utils/labelText.js shownLight).
+    const light = shownLight(live, shows);
+    const transform = base._children?.Transform;
+    const lit = light !== null && transform ? { Transform: { ...transform, opacity: Number(transform.opacity ?? 1) * light } } : null;
     // Which text it is, for a text swap's "when the value arrives" (utils/textEffects.js).
     const as = shownAs(shows, sessionFor(source));
-    return { ...resolved, control: { ...base, _children: { ...base._children, Text: { ...text, content, shownAs: as } } } };
+    return { ...resolved, control: { ...base, _children: { ...base._children, ...lit, Text: { ...text, content, shownAs: as } } } };
+  }
+  // A crossfader or a wheel as its Demo draws it: the Demo's value in place of its own.
+  function withDemoShown(source, shown) {
+    if (typeof shown !== 'number') return source;
+    const kids = source?._children ?? {};
+    if (kids.Crossfader) return { ...source, _children: { ...kids, Crossfader: { ...kids.Crossfader, __mix: shown } } };
+    if (kids.Ribbon) return { ...source, _children: { ...kids, Ribbon: { ...kids.Ribbon, __value: shown } } };
+    return source;
   }
 
   function applyDeviceSyncStatus(control) {

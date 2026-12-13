@@ -5,7 +5,7 @@
 export const SCRIPT_FIELD_RANGES = {
   "Kinetic": {"gravity":{"min":0,"max":4},"restitution":{"min":0,"max":1},"friction":{"min":0,"max":1},"keepAlive":{"min":0,"max":1}},
   "Crossfader": {"trackSize":{"min":2,"max":20},"mix":{"min":0,"max":1},"detent":{"min":0,"max":1},"returnValue":{"min":0,"max":1},"returnTime":{"min":0,"max":5000}},
-  "Ribbon": {"value":{"min":0,"max":1},"returnValue":{"min":0,"max":1},"returnTime":{"min":0,"max":5000},"snap":{"min":0,"max":1},"bendRange":{"min":1,"max":48}},
+  "Ribbon": {"value":{"min":0,"max":1},"returnValue":{"min":0,"max":1},"returnTime":{"min":0,"max":5000},"snap":{"min":0,"max":1},"valuePrecision":{"min":0,"max":6},"bendRange":{"min":1,"max":48}},
   "NoteRibbon": {"baseNote":{"min":0,"max":127},"octaves":{"min":1,"max":5},"bendRange":{"min":1,"max":48},"velocity":{"min":1,"max":127},"channel":{"min":1,"max":16},"modCc":{"min":0,"max":127},"echoChannel":{"min":0,"max":16}},
   "ChordPad": {"inversion":{"min":0,"max":3},"noteSpan":{"min":1,"max":3},"gridCols":{"min":1,"max":12},"octave":{"min":-3,"max":3},"velocity":{"min":1,"max":127},"channel":{"min":1,"max":16},"strumMs":{"min":0,"max":2000},"echoChannel":{"min":0,"max":16}},
   "Envelope": {"morphMs":{"min":0,"max":2000}},

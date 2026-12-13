@@ -214,7 +214,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"PercentCaption","id":"ctrl_1719444421003","controlType":"Label"},
+        "Core": {"name":"PercentA","id":"ctrl_1719444421003","attachedTo":"ctrl_1719444421002","controlType":"Label"},
+        "Transform": {"x":189,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1719444421002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PercentB","id":"ctrl_1719444421004","attachedTo":"ctrl_1719444421002","controlType":"Label"},
+        "Transform": {"x":325,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1719444421002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"PercentCaption","id":"ctrl_1719444421005","controlType":"Label"},
         "Transform": {"x":171,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Percent","_children":{"Fill":{"colour":"FFE9F5EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -223,7 +241,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"PercentHow","id":"ctrl_1719444421004","controlType":"Label"},
+        "Core": {"name":"PercentHow","id":"ctrl_1719444421006","controlType":"Label"},
         "Transform": {"x":171,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF6CFF9A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -232,7 +250,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"PercentWhat","id":"ctrl_1719444421005","controlType":"Label"},
+        "Core": {"name":"PercentWhat","id":"ctrl_1719444421007","controlType":"Label"},
         "Transform": {"x":173,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"how much of each side, out of a hundred","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -241,7 +259,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Decibels","id":"ctrl_1719444421006","description":"Decibels: each side's gain in decibels, under its curve.","controlType":"Crossfader"},
+        "Core": {"name":"Decibels","id":"ctrl_1719444421008","description":"Decibels: each side's gain in decibels, under its curve.","controlType":"Crossfader"},
         "Transform": {"x":441,"y":130,"width":226,"height":54},
         "Crossfader": {"readout":"decibels","demo":"sweep"},
         "Animations": {"presetSettings":{"ce:crossfader:decibels":{"revision":1,"fields":{"Crossfader.readout":"decibels"}}}}
@@ -250,7 +268,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"DecibelsCaption","id":"ctrl_1719444421007","controlType":"Label"},
+        "Core": {"name":"DecibelsA","id":"ctrl_1719444421009","attachedTo":"ctrl_1719444421008","controlType":"Label"},
+        "Transform": {"x":451,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1719444421008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecibelsB","id":"ctrl_1719444421010","attachedTo":"ctrl_1719444421008","controlType":"Label"},
+        "Transform": {"x":587,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1719444421008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DecibelsCaption","id":"ctrl_1719444421011","controlType":"Label"},
         "Transform": {"x":433,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Decibels","_children":{"Fill":{"colour":"FFE9F5EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -259,7 +295,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DecibelsHow","id":"ctrl_1719444421008","controlType":"Label"},
+        "Core": {"name":"DecibelsHow","id":"ctrl_1719444421012","controlType":"Label"},
         "Transform": {"x":433,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF6CFF9A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -268,7 +304,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DecibelsWhat","id":"ctrl_1719444421009","controlType":"Label"},
+        "Core": {"name":"DecibelsWhat","id":"ctrl_1719444421013","controlType":"Label"},
         "Transform": {"x":435,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"each side's gain in decibels, under its curve","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -277,7 +313,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideThrown","id":"ctrl_1719444421010","description":"Side thrown: a side's name thrown up as it is cut to.","controlType":"Crossfader"},
+        "Core": {"name":"SideThrown","id":"ctrl_1719444421014","description":"Side thrown: a side's name thrown up as it is cut to.","controlType":"Crossfader"},
         "Transform": {"x":703,"y":130,"width":226,"height":54},
         "Crossfader": {"sideThrown":true,"demo":"cuts"},
         "Animations": {"presetSettings":{"ce:crossfader:side-thrown":{"revision":1,"fields":{"Crossfader.sideThrown":true}}}}
@@ -286,7 +322,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideThrownCaption","id":"ctrl_1719444421011","controlType":"Label"},
+        "Core": {"name":"SideThrownA","id":"ctrl_1719444421015","attachedTo":"ctrl_1719444421014","controlType":"Label"},
+        "Transform": {"x":713,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1719444421014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SideThrownB","id":"ctrl_1719444421016","attachedTo":"ctrl_1719444421014","controlType":"Label"},
+        "Transform": {"x":849,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1719444421014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SideThrownCaption","id":"ctrl_1719444421017","controlType":"Label"},
         "Transform": {"x":695,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Side thrown","_children":{"Fill":{"colour":"FFE9F5EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -295,7 +349,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideThrownHow","id":"ctrl_1719444421012","controlType":"Label"},
+        "Core": {"name":"SideThrownHow","id":"ctrl_1719444421018","controlType":"Label"},
         "Transform": {"x":695,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AT AN END","_children":{"Fill":{"colour":"FF6CFF9A"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -304,7 +358,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SideThrownWhat","id":"ctrl_1719444421013","controlType":"Label"},
+        "Core": {"name":"SideThrownWhat","id":"ctrl_1719444421019","controlType":"Label"},
         "Transform": {"x":697,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"a side's name thrown up as it is cut to","_children":{"Fill":{"colour":"FFBCC9BF"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}

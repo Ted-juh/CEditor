@@ -230,7 +230,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"LiftCaption","id":"ctrl_1759211346003","controlType":"Label"},
+        "Core": {"name":"LiftA","id":"ctrl_1759211346003","attachedTo":"ctrl_1759211346002","controlType":"Label"},
+        "Transform": {"x":58,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1759211346002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftB","id":"ctrl_1759211346004","attachedTo":"ctrl_1759211346002","controlType":"Label"},
+        "Transform": {"x":194,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1759211346002"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LiftCaption","id":"ctrl_1759211346005","controlType":"Label"},
         "Transform": {"x":40,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Lift","_children":{"Fill":{"colour":"FFEEF4FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -239,7 +257,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"LiftHow","id":"ctrl_1759211346004","controlType":"Label"},
+        "Core": {"name":"LiftHow","id":"ctrl_1759211346006","controlType":"Label"},
         "Transform": {"x":40,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"UNDER THE HAND","_children":{"Fill":{"colour":"FF7FD6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -248,7 +266,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"LiftWhat","id":"ctrl_1759211346005","controlType":"Label"},
+        "Core": {"name":"LiftWhat","id":"ctrl_1759211346007","controlType":"Label"},
         "Transform": {"x":42,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"the handle grows a little while it is held","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -257,7 +275,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DetentSnap","id":"ctrl_1759211346006","description":"Detent snap: a tick of light as it passes the centre detent.","controlType":"Crossfader"},
+        "Core": {"name":"DetentSnap","id":"ctrl_1759211346008","description":"Detent snap: a tick of light as it passes the centre detent.","controlType":"Crossfader"},
         "Transform": {"x":310,"y":130,"width":226,"height":54},
         "Crossfader": {"detentSnap":true,"demo":"sweep"},
         "Animations": {"presetSettings":{"ce:crossfader:detent-snap":{"revision":1,"fields":{"Crossfader.detentSnap":true}}}}
@@ -266,7 +284,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"DetentSnapCaption","id":"ctrl_1759211346007","controlType":"Label"},
+        "Core": {"name":"DetentSnapA","id":"ctrl_1759211346009","attachedTo":"ctrl_1759211346008","controlType":"Label"},
+        "Transform": {"x":320,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1759211346008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DetentSnapB","id":"ctrl_1759211346010","attachedTo":"ctrl_1759211346008","controlType":"Label"},
+        "Transform": {"x":456,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1759211346008"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DetentSnapCaption","id":"ctrl_1759211346011","controlType":"Label"},
         "Transform": {"x":302,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Detent snap","_children":{"Fill":{"colour":"FFEEF4FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -275,7 +311,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DetentSnapHow","id":"ctrl_1759211346008","controlType":"Label"},
+        "Core": {"name":"DetentSnapHow","id":"ctrl_1759211346012","controlType":"Label"},
         "Transform": {"x":302,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AT THE CENTRE","_children":{"Fill":{"colour":"FF7FD6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -284,7 +320,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"DetentSnapWhat","id":"ctrl_1759211346009","controlType":"Label"},
+        "Core": {"name":"DetentSnapWhat","id":"ctrl_1759211346013","controlType":"Label"},
         "Transform": {"x":304,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"a tick of light as it passes the centre detent","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -293,7 +329,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Settle","id":"ctrl_1759211346010","description":"Settle: the handle shudders as it springs back to rest.","controlType":"Crossfader"},
+        "Core": {"name":"Settle","id":"ctrl_1759211346014","description":"Settle: the handle shudders as it springs back to rest.","controlType":"Crossfader"},
         "Transform": {"x":572,"y":130,"width":226,"height":54},
         "Crossfader": {"returnMode":"center","returnTime":220,"returnCurve":"ease","settle":true},
         "Animations": {"presetSettings":{"ce:crossfader:settle":{"revision":1,"fields":{"Crossfader.settle":true}}}}
@@ -302,7 +338,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"SettleCaption","id":"ctrl_1759211346011","controlType":"Label"},
+        "Core": {"name":"SettleA","id":"ctrl_1759211346015","attachedTo":"ctrl_1759211346014","controlType":"Label"},
+        "Transform": {"x":582,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1759211346014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleB","id":"ctrl_1759211346016","attachedTo":"ctrl_1759211346014","controlType":"Label"},
+        "Transform": {"x":718,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1759211346014"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"SettleCaption","id":"ctrl_1759211346017","controlType":"Label"},
         "Transform": {"x":564,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Settle","_children":{"Fill":{"colour":"FFEEF4FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -311,7 +365,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SettleHow","id":"ctrl_1759211346012","controlType":"Label"},
+        "Core": {"name":"SettleHow","id":"ctrl_1759211346018","controlType":"Label"},
         "Transform": {"x":564,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"LET GO","_children":{"Fill":{"colour":"FF7FD6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -320,7 +374,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"SettleWhat","id":"ctrl_1759211346013","controlType":"Label"},
+        "Core": {"name":"SettleWhat","id":"ctrl_1759211346019","controlType":"Label"},
         "Transform": {"x":566,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"the handle shudders as it springs back to rest","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
@@ -329,7 +383,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ScratchTrail","id":"ctrl_1759211346014","description":"Scratch trail: ghosts of the handle where it just was.","controlType":"Crossfader"},
+        "Core": {"name":"ScratchTrail","id":"ctrl_1759211346020","description":"Scratch trail: ghosts of the handle where it just was.","controlType":"Crossfader"},
         "Transform": {"x":834,"y":130,"width":226,"height":54},
         "Crossfader": {"scratchTrail":true,"demo":"cuts"},
         "Animations": {"presetSettings":{"ce:crossfader:scratch-trail":{"revision":1,"fields":{"Crossfader.scratchTrail":true}}}}
@@ -338,7 +392,25 @@
     },
     {
       "_children": {
-        "Core": {"name":"ScratchTrailCaption","id":"ctrl_1759211346015","controlType":"Label"},
+        "Core": {"name":"ScratchTrailA","id":"ctrl_1759211346021","attachedTo":"ctrl_1759211346020","controlType":"Label"},
+        "Transform": {"x":844,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"left"}},"shows":"start","showsControl":"ctrl_1759211346020"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScratchTrailB","id":"ctrl_1759211346022","attachedTo":"ctrl_1759211346020","controlType":"Label"},
+        "Transform": {"x":980,"y":124,"width":70,"height":14},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":11},"Position":{"justification":"right"}},"shows":"end","showsControl":"ctrl_1759211346020"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ScratchTrailCaption","id":"ctrl_1759211346023","controlType":"Label"},
         "Transform": {"x":826,"y":196,"width":242,"height":22},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Scratch trail","_children":{"Fill":{"colour":"FFEEF4FA"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
@@ -347,7 +419,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ScratchTrailHow","id":"ctrl_1759211346016","controlType":"Label"},
+        "Core": {"name":"ScratchTrailHow","id":"ctrl_1759211346024","controlType":"Label"},
         "Transform": {"x":826,"y":218,"width":242,"height":16},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF7FD6FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
@@ -356,7 +428,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"ScratchTrailWhat","id":"ctrl_1759211346017","controlType":"Label"},
+        "Core": {"name":"ScratchTrailWhat","id":"ctrl_1759211346025","controlType":"Label"},
         "Transform": {"x":828,"y":236,"width":238,"height":36},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"ghosts of the handle where it just was","_children":{"Fill":{"colour":"FFBFC9D3"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}

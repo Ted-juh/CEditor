@@ -31,18 +31,28 @@ const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Pitch and mod wheels/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
 
+/** The Labels attached to the open panel's controls: control id -> { what it shows: the Label's id }. */
+let attached = {};
+
 /** Open a showcase panel as File > Open does; its controls' ids by name. `bound` binds a wheel's value. */
 async function open(name, { bound = '' } = {}) {
   await kit.preview(false);
   const path = new URL(`Pitch and mod wheels ${name}.cepanel`, PANELS);
   const text = readFileSync(path, 'utf8');
-  const ids = await page.evaluate(async ({ text, path }) => {
+  const opened = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
     const panel = deserializePanel(text, path, null);
     addPanel(panel);
-    return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
+    const shown = {};
+    for (const c of panel.controls) {
+      const t = c._children.Text;
+      if (t?.shows && t?.showsControl) (shown[t.showsControl] ??= {})[t.shows] = c._children.Core.id;
+    }
+    return { ids: Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id])), shown };
   }, { text, path: decodeURIComponent(path.pathname) });
+  attached = opened.shown;
+  const ids = opened.ids;
   await kit.settle(600);
   if (bound) await kit.set(ids[bound], { 'DeviceBindings.bindings': [{ kind: 'deviceParameter', parameterId: PARAMETER, deviceRole: 'mainSynth', port: 'value' }] });
   const trust = page.getByRole('button', { name: 'Enable scripts for this session' });
@@ -53,7 +63,7 @@ const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named wheel draws. */
-const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, labels, ms, every }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
   const snap = () => {
@@ -65,16 +75,24 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const body = svg.querySelector('.wheel-body');
       const num = (n, a) => Number(n?.getAttribute(a) ?? NaN);
       const notch = svg.querySelector('.wheel-notch');
+      // The Label attached to it that shows `what` of it (utils/labelShows.js): its words, and how lit it is drawn.
+      const label = (what) => (labels[i]?.[what] ? document.querySelector(labels[i][what]) : null);
+      const wordsOf = (node) => node?.textContent.trim() ?? '';
+      const litOf = (node) => {
+        let lit = 1;
+        for (let at = [...(node?.querySelectorAll('*') ?? [])].findLast((n) => n.childElementCount === 0 && n.textContent.trim()); at && node.contains(at); at = at.parentElement) lit *= Number(getComputedStyle(at).opacity);
+        return node ? lit : 0;
+      };
       out[i].push({
         t: Math.round(performance.now() - t0),
         v: Number(body?.dataset.wheelValue ?? NaN), held: body?.dataset.wheelHeld === '1',
         lift: body?.getAttribute('transform') ?? '',
-        notch: notch ? num(notch, 'y') : null,
+        notch: notch ? notch.getBoundingClientRect().y : null,
         ridges: all('.wheel-ridges line').map((l) => Math.round(num(l, 'y1'))).join(','),
         detent: all('.wheel-detent').length, light: Number(svg.querySelector('.wheel-bend-light')?.getAttribute('opacity') ?? 0),
         rail: num(svg.querySelector('.wheel-rail'), 'height'), leds: all('.wheel-led[data-lit="1"]').length,
         lamp: svg.querySelector('.wheel-lamp')?.dataset.lit ?? '',
-        words: all('text').map((t) => t.textContent), thrown: svg.querySelector('.wheel-thrown') ? num(svg.querySelector('.wheel-thrown'), 'y') : null,
+        words: [...all('text').map((t) => t.textContent), wordsOf(label('value'))].filter(Boolean), thrown: svg.querySelector('.wheel-thrown') ? num(svg.querySelector('.wheel-thrown'), 'y') : null,
         arc: !!svg.querySelector('.wheel-arc'), echoes: all('.wheel-echo').length,
         tick: all('.wheel-tick').findIndex((t) => t.dataset.lit === '1'),
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
@@ -84,7 +102,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
     else resolve(out);
   };
   snap();
-}), { sels: ids.map(where), ms, every });
+}), { sels: ids.map(where), labels: ids.map((id) => Object.fromEntries(Object.entries(attached[id] ?? {}).map(([what, labelId]) => [what, where(labelId)]))), ms, every });
 const values = (run) => new Set(run.map((s) => s.v.toFixed(2))).size;
 const writes = () => page.evaluate(async (parameter) => {
   const { deviceSyncFeedback } = await window.__ceImport('/src/CE_Application/stores/deviceSyncFeedback.js');

@@ -1929,6 +1929,20 @@ const WHEEL_SIZE = [56, 200];
 const WHEEL_GAP = 20;
 const wheelEntries = (group) => WHEEL_PRESETS.filter((entry) => entry.group === group);
 
+/**
+ * A Label attached to `owner` that shows `shows` of it (utils/labelShows.js): a crossfader's A and B
+ * words, a wheel's or a strip's value. Those controls draw no words of their own.
+ */
+function showsOf(f, owner, shows, name, x, y, w, h, style = {}) {
+  const label = f.label(name, '', x, y, w, h, { size: 11, weight: 600, ...style });
+  label._children.Text.shows = shows;
+  label._children.Text.showsControl = owner._children.Core.id;
+  label._children.Core.attachedTo = owner._children.Core.id;
+  return label;
+}
+/** Whether a preset says a wheel's or strip's value in a unit: such a tile shows the value, in a Label over it. */
+const saysValue = (entry) => entry?.preset?.fields?.['Ribbon.readoutUnit'] !== undefined;
+
 /** Whether a preset fits a wheel of `type` in `setId` as the set draws it. */
 function wheelFits(type, entry, setId) {
   const probe = resolveControlForSet(createControl(type), getControlSet(setId));
@@ -1964,6 +1978,10 @@ function wheelPanel(group, label, note, tile = () => {}, { script = null } = {})
       wheel._children.Core.description = `${entry.name}: ${entry.what}.`;
       tile(wheel, entry, type);
       wear(wheel, entry, carried, look.set);
+      if (saysValue(entry)) {
+        const t = wheel._children.Transform;
+        showsOf(f, wheel, 'value', `${wheel._children.Core.name}Value`, t.x - 14, t.y - 15, w + 28, 14, { colour: look.ink });
+      }
     });
     f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, WHEEL_TILE_W - 20, 22, { size: 16, colour: look.ink });
     f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, WHEEL_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
@@ -2147,6 +2165,10 @@ function xfadePanel(group, label, note, tile = () => {}, { script = null } = {})
     fader._children.Core.description = `${entry.name}: ${entry.what}.`;
     tile(fader, entry, i);
     wear(fader, entry, carried, look.set);
+    // Its A and B words, over the two ends of its travel, where its readout and a thrown name join them.
+    const fx = x + (XFADE_TILE_W - w) / 2;
+    showsOf(f, fader, 'start', `${name}A`, fx + 10, y - 6, 70, 14, { colour: look.what, align: 'left' });
+    showsOf(f, fader, 'end', `${name}B`, fx + w - 80, y - 6, 70, 14, { colour: look.what, align: 'right' });
     f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, XFADE_TILE_W - 20, 22, { size: 16, colour: look.ink });
     f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, XFADE_TILE_W - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
     f.label(`${name}What`, entry.what, x + 12, y + h + 52, XFADE_TILE_W - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
@@ -2873,6 +2895,7 @@ function tiledPanel({ prefix, title, type, presets, looks, group, label, note, s
     control._children.Core.description = `${entry.name}: ${entry.what}.`;
     tile(control, entry, i, f);
     wear(control, entry, carried, look.set);
+    if (saysValue(entry)) showsOf(f, control, 'value', `${name}Value`, x + (tileW - w) / 2, y - 15, w, 14, { colour: look.ink });
     f.label(`${name}Caption`, entry.name, x + 10, y + h + 12, tileW - 20, 22, { size: 16, colour: look.ink });
     f.label(`${name}How`, entry.how.toUpperCase(), x + 10, y + h + 34, tileW - 20, 16, { size: 10, colour: look.how, spacing: 1.5, weight: 600 });
     f.label(`${name}What`, entry.what, x + 12, y + h + 52, tileW - 24, 36, { size: 12, colour: look.what, weight: 400, lineHeight: 1.25 });
