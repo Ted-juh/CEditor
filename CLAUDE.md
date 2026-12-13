@@ -191,11 +191,11 @@ that had to run. A run without `--changed` runs everything and records it all af
 they changed code every editor check runs (the canvas, the preview surface, the control registry).
 
 `npm run test:everything` runs `test:all`, `test:browser` and `test:component-behavior` one after
-the other, each whatever the one before did, and ends on a summary; on Windows the browser checks
-find Chrome or Edge themselves when `CHROMIUM_PATH` is not set. Off Windows they look for
-`/opt/pw-browsers/chromium-1194`; where the container's Playwright browser is another build, every
-check fails at launch ("executable doesn't exist"), so set `CHROMIUM_PATH=/opt/pw-browsers/chromium`
-(the link to whichever build is there; 2026-11-28 it was 1243).
+the other, each whatever the one before did, and ends on a summary. Every browser check gets its
+browser from `browser-checks/chromiumLaunch.mjs`, so `CHROMIUM_PATH` need not be set: on Windows
+they find Chrome or Edge themselves, and elsewhere they use `/opt/pw-browsers/chromium`, the link to
+whichever Chromium build the container has. (They used to name build 1194's path, and all failed at
+launch when the container moved to 1243.) `CHROMIUM_PATH` still overrides both.
 
 `npm run test:component-behavior` runs the component acceptance harness, `componentBehavior.mjs`:
 98 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
