@@ -38,6 +38,11 @@ void testRoundTrip()
     check (decoded.message.payload.getSize() == sizeof (bytes)
              && std::memcmp (decoded.message.payload.getData(), bytes, sizeof (bytes)) == 0,
            "opaque state payload preserves every byte, including zeros");
+    source.type = MessageType::editorSnapshot;
+    const auto picture = decode (encode (source));
+    check (static_cast<bool> (picture) && picture.message.type == MessageType::editorSnapshot
+             && picture.message.payload == source.payload,
+           "remote editor snapshot bytes round-trip without JSON conversion");
 }
 
 void testMalformedMessages()

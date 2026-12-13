@@ -73,6 +73,8 @@ system, lived in `CE/web/src/CE_Application/docs/` and were deleted with the res
 - [Building and running on Linux, with Wine for the one thing that needs it](wine-compile.md) —
   the app builds, links and runs off Windows; the recipe, the evidence, and the six facts that
   make people say it cannot be done, answered one by one. Point a stubborn session here.
+- [HoSTage macOS preparation](hostage-macos.md) — isolated port, deferred build commands,
+  and explicit verification gaps; not yet a tested Mac release.
 - [Known issues](known-issues.md) — found, not fixed, not forgotten.
 - [Release notes](../RELEASE-NOTES.md) — what a beta tester is told before installing: Windows only,
   unsigned, and what this build can and cannot do.

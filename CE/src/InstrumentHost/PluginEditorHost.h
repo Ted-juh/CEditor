@@ -59,7 +59,14 @@ private:
 
     void layoutCards();
 
-    juce::Viewport viewport;
+    class StackViewport : public juce::Viewport
+    {
+    public:
+        std::function<void()> onScroll;
+        void visibleAreaChanged (const juce::Rectangle<int>&) override
+        { if (onScroll) onScroll(); }
+    };
+    StackViewport viewport;
     juce::Component stackContent;
     std::vector<std::unique_ptr<EditorCard>> cards;
 

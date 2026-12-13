@@ -294,7 +294,6 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultVst3Roots()
         addIfPresent (juce::File (localAppData).getChildFile ("Programs")
                                                .getChildFile ("Common")
                                                .getChildFile ("VST3"));
-
    #elif JUCE_LINUX
     addIfPresent(juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".vst3"));
     addIfPresent(juce::File("/usr/local/lib/vst3"));

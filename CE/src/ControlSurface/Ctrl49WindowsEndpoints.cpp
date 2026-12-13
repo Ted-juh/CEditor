@@ -256,7 +256,7 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::Fil
 
 } // namespace ceditor::ctrl49
 
-#elif ! JUCE_LINUX
+#elif ! JUCE_LINUX && ! JUCE_MAC
 
 namespace ceditor::ctrl49
 {

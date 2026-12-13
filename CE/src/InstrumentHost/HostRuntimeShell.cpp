@@ -1,5 +1,6 @@
 #include "HardwarePanelWindow.h"
 #include "HostRuntimeShell.h"
+#include "MacWebViewDock.h"
 #include "ControlSurface/Ctrl49SurfaceBroker.h"
 #include "ControlSurface/Ctrl49Endpoints.h"
 #include "ControlSurface/Ctrl49EmbeddedAssets.h"
@@ -183,7 +184,9 @@ HostRuntimeShell::HostRuntimeShell()
     options.editorPane.show = [this] (const juce::String& targetId, juce::AudioProcessor& processor,
                                       const juce::String& title)
     {
+        editorDockHidden = false;
         editorPane.show (targetId, processor, title);
+        resized();
     };
     options.editorPane.close = [this] (const juce::String& targetId)
     {
@@ -374,6 +377,21 @@ HostRuntimeShell::HostRuntimeShell()
             keyboardViewFile.replaceWithText (juce::JSON::toString (view));
         });
 
+   #if JUCE_MAC
+    webViewOptions = webViewOptions
+        .withInitialisationData ("hostDockLayout", true)
+        .withEventListener ("hostDockVisibility", [this] (const juce::var& visible)
+        {
+            editorDockHidden = ! (bool) visible;
+            resized();
+        })
+        .withEventListener ("hostDockMetrics", [this] (const juce::var& metrics)
+        {
+            editorDockTop = juce::jlimit (0.0, 1.0, (double) metrics["topFraction"]);
+            resized();
+        });
+   #endif
+
     if (juce::WebBrowserComponent::areOptionsSupported (webViewOptions))
     {
         webView = std::make_unique<ceditor::TrustedWebBrowser> (webViewOptions);
@@ -422,6 +440,8 @@ void HostRuntimeShell::emitToWebView (const juce::String& eventName, const juce:
 void HostRuntimeShell::resized()
 {
     auto area = getLocalBounds();
+    juce::Rectangle<int> dock;
+    editorPane.setVisible (editorPane.isShowingEditor() && ! editorDockHidden);
 
     if (editorPane.isVisible())
     {
@@ -429,11 +449,27 @@ void HostRuntimeShell::resized()
         // half the window — anything wider scrolls inside the pane's viewport.
         const auto paneWidth = juce::jlimit (280, juce::jmax (280, area.getWidth() / 2),
                                              editorPane.preferredWidth());
-        editorPane.setBounds (area.removeFromRight (paneWidth));
+        dock = area.removeFromRight (paneWidth);
+       #if JUCE_MAC
+        dock.removeFromTop (juce::roundToInt (getHeight() * editorDockTop));
+       #endif
+        editorPane.setBounds (dock);
     }
 
     if (webView != nullptr)
+    {
+       #if JUCE_MAC
+        webView->setBounds (getLocalBounds());
+        clipWebViewForDock (*webView, dock);
+        editorPane.toFront (false);
+        auto* layout = new juce::DynamicObject();
+        layout->setProperty ("widthFraction", getWidth() > 0 ? (double) dock.getWidth() / getWidth() : 0.0);
+        layout->setProperty ("visible", ! editorDockHidden);
+        emitToWebView ("hostDockLayout", juce::var (layout));
+       #else
         webView->setBounds (area);
+       #endif
+    }
 
     statusLabel.setBounds (getLocalBounds());
 }

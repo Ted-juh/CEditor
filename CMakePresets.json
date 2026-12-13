@@ -16,7 +16,11 @@
       "name": "hostage-windows",
       "displayName": "HoSTage standalone (Windows x64)",
       "inherits": "native",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
       "binaryDir": "${sourceDir}/build/hostage-windows",
       "cacheVariables": {
         "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
@@ -24,6 +28,50 @@
         "CEDITOR_BUILD_APP": "ON",
         "CEDITOR_SCANNER_WORKER": "ON",
         "CEDITOR_PLUGIN_WORKER": "ON"
+      }
+    },
+    {
+      "name": "hostage-macos-intel",
+      "displayName": "HoSTage macOS intel preview",
+      "inherits": "native",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "binaryDir": "${sourceDir}/build/hostage-macos-intel",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
+        "CEDITOR_JUCE_HELPER_DIR": "${sourceDir}/build/macos-tools/bin",
+        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
+        "CEDITOR_BUILD_APP": "ON",
+        "CEDITOR_DEV_MODE": "OFF",
+        "CEDITOR_SCANNER_WORKER": "ON",
+        "CEDITOR_PLUGIN_WORKER": "ON",
+        "CEDITOR_REAL_VST_SMOKE": "ON"
+      }
+    },
+    {
+      "name": "hostage-macos-universal",
+      "displayName": "HoSTage macOS universal preview",
+      "inherits": "native",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "binaryDir": "${sourceDir}/build/hostage-macos-universal",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64;arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
+        "CEDITOR_JUCE_HELPER_DIR": "${sourceDir}/build/macos-tools/bin",
+        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
+        "CEDITOR_BUILD_APP": "ON",
+        "CEDITOR_DEV_MODE": "OFF",
+        "CEDITOR_SCANNER_WORKER": "ON",
+        "CEDITOR_PLUGIN_WORKER": "ON",
+        "CEDITOR_REAL_VST_SMOKE": "ON"
       }
     }
   ],
@@ -42,7 +90,27 @@
       "name": "hostage-windows-release",
       "configurePreset": "hostage-windows",
       "configuration": "Release",
-      "targets": ["HoSTageWindows"]
+      "targets": [
+        "HoSTageWindows"
+      ]
+    },
+    {
+      "name": "hostage-macos-intel-release",
+      "configurePreset": "hostage-macos-intel",
+      "configuration": "Release",
+      "targets": [
+        "HoSTageMac"
+      ],
+      "jobs": 2
+    },
+    {
+      "name": "hostage-macos-universal-release",
+      "configurePreset": "hostage-macos-universal",
+      "configuration": "Release",
+      "targets": [
+        "HoSTageMac"
+      ],
+      "jobs": 2
     }
   ]
 }

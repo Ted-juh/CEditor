@@ -10,6 +10,11 @@
 #include <cmath>
 #include <stdexcept>
 #include <thread>
+#if JUCE_MAC
+ #include <unistd.h>
+ #define HOSTAGE_MAC_REMOTE_HOST 1
+ #include "MacRemoteEditor.h"
+#endif
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -32,7 +37,7 @@ juce::uint32 currentProcessId() noexcept
 {
 #if JUCE_WINDOWS
     return static_cast<juce::uint32> (GetCurrentProcessId());
-#elif JUCE_LINUX
+#elif JUCE_LINUX || JUCE_MAC
     return static_cast<juce::uint32> (::getpid());
 #else
     return 0;
@@ -165,6 +170,21 @@ public:
         : juce::AudioProcessorEditor (&ownerToUse), owner (ownerToUse)
     {
         setOpaque (true);
+       #if JUCE_MAC
+        nativeView = [[HostageRemoteEditorView alloc] initWithFrame:NSMakeRect (0, 0, 420, 240)];
+        nativeView.wantsLayer = YES;
+        nativeView.layer.masksToBounds = YES;
+        nativeView->forward = [this] (const juce::var& event)
+        {
+            juce::MemoryBlock reply;
+            juce::String error;
+            owner.request (MessageType::editorInput, jsonPayload (event), MessageType::editorInput,
+                           reply, 100, error, false);
+        };
+        macView.setView (nativeView);
+        [nativeView release]; // NSViewComponent owns the view from now on.
+        addAndMakeVisible (macView);
+       #endif
        #if JUCE_LINUX
         addAndMakeVisible (socket);
        #endif
@@ -174,6 +194,11 @@ public:
 
     ~RemoteEditor() override
     {
+       #if JUCE_MAC
+        nativeView->forward = {};
+        macView.setView (nullptr);
+        nativeView = nil;
+       #endif
         stopTimer();
         watcher.reset();
         // Close also cancels/parks an editor that is still opening and has not published its
@@ -183,7 +208,27 @@ public:
     }
 
     // The worker's window, for the thumbnail capture: the pixels are there, not in this.
-    juce::int64 foreignWindowHandle() const override { return child; }
+    juce::int64 foreignWindowHandle() const override
+    {
+       #if JUCE_MAC
+        return 0; // A remote NSView pointer is not a cross-process window identifier.
+       #else
+        return child;
+       #endif
+    }
+
+    juce::Image foreignWindowSnapshot() override
+    {
+       #if JUCE_MAC
+        if (child == 0) return {};
+        juce::MemoryBlock png;
+        juce::String error;
+        if (owner.request (MessageType::editorSnapshot, {}, MessageType::editorSnapshot,
+                           png, 1500, error, false) && png.getSize() > 0)
+            return juce::ImageFileFormat::loadFrom (png.getData(), png.getSize());
+       #endif
+        return {};
+    }
 
     void paint (juce::Graphics& graphics) override
     {
@@ -256,6 +301,9 @@ private:
             stopTimer();
             closeWorkerEditor();
             child = 0;
+           #if JUCE_MAC
+            nativeView.layer.sublayers = @[];
+           #endif
             childPixelSize = {};
         }
         hostWindow = handle;
@@ -323,6 +371,16 @@ private:
                 placedArea = {};
                 placedClipArea = {};
                 placedShowing = false;
+               #if JUCE_MAC
+                if (macEditor::supported())
+                {
+                    CALayer* remote = [NSClassFromString (@"CALayerHost") layer];
+                    [(id) remote setContextId:(unsigned) child];
+                    remote.frame = nativeView.bounds;
+                    remote.autoresizingMask = 0;
+                    nativeView.layer.sublayers = @[remote];
+                }
+               #endif
                 startTimer (250);
                 repaint();
             }
@@ -358,19 +416,40 @@ private:
             if (child != 0)
             {
                 child = 0;
+               #if JUCE_MAC
+                nativeView.layer.sublayers = @[];
+               #endif
                 childPixelSize = {};
                 startTimer (20);
                 repaint();
             }
+           #if JUCE_MAC
+            failure = state == "idle" ? "Plug-in editor closed. Double-click here to reopen." : juce::String();
+            startTimer (state == "idle" ? 250 : 20);
+            repaint();
+           #endif
         }
         else if (state == "failed")
         {
             stopTimer();
             child = 0;
+           #if JUCE_MAC
+            nativeView.layer.sublayers = @[];
+           #endif
             failure = owner.getName() + " did not open its interface.";
             repaint();
         }
     }
+
+   #if JUCE_MAC
+    void resized() override { place(); }
+    juce::NSViewComponent macView;
+    HostageRemoteEditorView* nativeView = nil;
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        if (hostWindow != 0) owner.sendEditorOpen (hostWindow);
+    }
+   #endif
 
     void updateSizeFromChild (int reportedWidth, int reportedHeight)
     {
@@ -430,7 +509,31 @@ private:
     // the workspace, which is the useful pane behaviour rather than squeezing the plug-in.
     void place()
     {
-       #if JUCE_LINUX
+       #if JUCE_MAC
+        if (nativeView == nil) return;
+        // NSViewComponent bypasses JUCE ancestor clipping. Keep the top, bottom
+        // and right edges inside each viewport, protecting headers and both bars.
+        // The left edge intentionally flies out over the workspace when panning;
+        // only the host peer clips that edge, matching Windows and Linux.
+        auto* peer = getPeer();
+        auto clip = getLocalBounds();
+        for (auto* ancestor = getParentComponent(); ancestor != nullptr;
+             ancestor = ancestor->getParentComponent())
+        {
+            const auto bounds = getLocalArea (ancestor, ancestor->getLocalBounds());
+            const auto left = peer != nullptr && ancestor == &peer->getComponent()
+                                ? bounds.getX() : juce::jmin (0, bounds.getX());
+            clip = clip.getIntersection (bounds.withLeft (left));
+        }
+        macView.setBounds (clip);
+        nativeView->contentOffset = NSMakePoint (clip.getX(), clip.getY());
+        macView.setVisible (isShowing() && ! clip.isEmpty());
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        for (CALayer* remote in nativeView.layer.sublayers)
+            remote.frame = CGRectMake (-clip.getX(), -clip.getY(), getWidth(), getHeight());
+        [CATransaction commit];
+       #elif JUCE_LINUX
         auto* peer = getPeer();
         if (child == 0 || peer == nullptr)
             return;
@@ -721,7 +824,7 @@ void IsolatedPluginProxy::launchAsync (const juce::File& workerExecutable,
             std::unique_ptr<juce::AudioProcessor> result;
             juce::String pluginName;
             LiveWorkerDiagnostics::append (diagnosticLog, "launch_requested", generation);
-#if JUCE_WINDOWS || JUCE_LINUX
+#if JUCE_WINDOWS || JUCE_LINUX || JUCE_MAC
             if (! std::isfinite (sampleRate) || sampleRate <= 0.0 || blockSize <= 0
                 || blockSize > static_cast<int> (maxSupportedFrames))
                 error = "invalid live plug-in worker audio configuration";
@@ -873,7 +976,7 @@ void IsolatedPluginProxy::launchAsync (const juce::File& workerExecutable,
 #else
             juce::ignoreUnused (workerExecutable, temporaryDirectory, descriptionXml,
                                 sampleRate, blockSize);
-            error = "live plug-in isolation is currently available on Windows only";
+            error = "live plug-in isolation is unavailable on this platform";
 #endif
             if (result == nullptr && error.isNotEmpty())
                 LiveWorkerDiagnostics::append (diagnosticLog, "launch_failed", generation,

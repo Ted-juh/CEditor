@@ -221,6 +221,47 @@ void testZebra3Presets()
     root.deleteRecursively();
 }
 }
+void testSurgePresets()
+{
+    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
+        .getChildFile ("hostage-surge-tests-" + juce::Uuid().toString());
+    root.createDirectory();
+    const auto file = root.getChildFile ("Basses/Test patch.fxp");
+    file.getParentDirectory().createDirectory();
+    const juce::String xml = "<patch revision=\"1\"><meta name=\"Test patch\"/></patch>";
+    juce::MemoryOutputStream out;
+    out.write ("CcnK", 4); out.writeIntBigEndian (0);
+    out.write ("FPCh", 4); out.writeIntBigEndian (1);
+    out.write ("cjs3", 4); out.writeIntBigEndian (1); out.writeIntBigEndian (1);
+    out.writeRepeatedByte (0, 28); out.writeIntBigEndian (32 + xml.getNumBytesAsUTF8());
+    out.write ("sub3", 4); out.writeInt (xml.getNumBytesAsUTF8());
+    out.writeRepeatedByte (0, 24); out.write (xml.toRawUTF8(), xml.getNumBytesAsUTF8());
+    file.replaceWithData (out.getData(), out.getDataSize());
+    const auto preset = readVendorPreset (file);
+    check (preset && preset.instrument == "Surge XT" && preset.manufacturer == "Surge Synth Team"
+             && preset.category == "Basses" && preset.componentState.getSize() == out.getDataSize() - 60,
+           "Surge FXP accepts zero byteSize and unwraps validated sub3 content");
+    PluginCatalog catalog;
+    ModuleScanResult scan;
+    scan.modulePath = "/fixture/Surge XT.vst3";
+    PluginClassRecord plugin;
+    plugin.name = "Surge XT"; plugin.vendor = "Surge Synth Team";
+    plugin.ceId = "test-surge"; plugin.isInstrument = true;
+    scan.classes.add (plugin); catalog.commitScanResult (scan);
+    const auto records = discoverVendorPresets (catalog, { root });
+    check (records.size() == 1 && records[0].targetCeId == "test-surge", "Surge presets bind to installed synth");
+    auto padded = out.getMemoryBlock(); padded.append ("\0", 1);
+    file.replaceWithData (padded.getData(), padded.getSize());
+    check (static_cast<bool> (readVendorPreset (file)), "Surge factory trailing padding is ignored");
+    file.replaceWithData (out.getData(), out.getDataSize() - 1);
+    check (! readVendorPreset (file), "truncated Surge chunks are refused");
+    auto damaged = out.getMemoryBlock();
+    static_cast<char*> (damaged.getData())[64] = static_cast<char> (0xff);
+    file.replaceWithData (damaged.getData(), damaged.getSize());
+    check (! readVendorPreset (file), "invalid Surge XML lengths are refused");
+    root.deleteRecursively();
+}
+
 int main (int argc, char** argv)
 {
     if (argc == 3)
@@ -241,6 +282,7 @@ int main (int argc, char** argv)
     testParsersAndDiscovery();
     testEffectVstPresetDiscovery();
     testZebra3Presets();
+    testSurgePresets();
     std::cout << (failures == 0 ? "ALL PASSED" : "FAILED") << '\n';
     return failures == 0 ? 0 : 1;
 }

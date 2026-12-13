@@ -288,6 +288,8 @@ juce::Image capture (juce::Component& editor)
     // exists there is nothing to photograph, and the component underneath is a placeholder.
     if (auto* foreign = dynamic_cast<ForeignWindowSource*> (&editor))
     {
+        if (auto snapshot = foreign->foreignWindowSnapshot(); snapshot.isValid())
+            return isBlank (snapshot) ? juce::Image() : snapshot;
        #if JUCE_WINDOWS
         if (const auto handle = foreign->foreignWindowHandle(); handle != 0)
             return captureWindow ((HWND) (juce::pointer_sized_int) handle);

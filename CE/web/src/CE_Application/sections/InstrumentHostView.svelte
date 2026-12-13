@@ -9,6 +9,9 @@
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
   import MasterEq from './MasterEq.svelte';
+  import { hostNativeDock, setNativeDockVisible } from './hostNativeDock.js';
+  const nativeDockSupported = !!globalThis.window?.__JUCE__?.initialisationData?.hostDockLayout?.[0];
+  let nativeDockVisible = $state(true);
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -843,7 +846,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="host-workspace" style={skinStyle(programSkin)} data-skin={programSkin} ondragover={e => { if (draggingFile(e)) e.preventDefault(); }}
-     ondrop={e => { if (draggingFile(e)) void dropFile(e); }} data-testid="instrument-host-workspace" use:selectAllOnFocus>
+     ondrop={e => { if (draggingFile(e)) void dropFile(e); }} data-testid="instrument-host-workspace" use:selectAllOnFocus use:hostNativeDock={(layout) => nativeDockVisible = layout.visible}>
   {#if commandPaletteOpen}<HostCommandPalette onclose={() => commandPaletteOpen = false} />{/if}
   <header class="host-header">
     <div class="host-brand">
@@ -1534,9 +1537,12 @@
         <button type="button" class="toggle" disabled={$hostState.licence.edition!=='pro'} class:on={$hostState.licence.edition==='pro' && $hostState.surfacePages.knobsFollow}
           aria-pressed={$hostState.surfacePages.knobsFollow} onclick={() => setKnobsFollow(!$hostState.surfacePages.knobsFollow)}>Knobs follow</button>
         {#if lastRackNote}<span>{noteName(lastRackNote.note)} · vel {lastRackNote.velocity} · ch {lastRackNote.channel} · {lastRackNote.device}</span>{/if}
-        {#if soundsDockActive}
           <button type="button" class="toggle" class:on={soundCatalogueOpen} aria-expanded={soundCatalogueOpen}
                   data-testid="sounds-show-plugins" onclick={() => (soundCatalogueOpen = !soundCatalogueOpen)}>Plug-ins</button>
+        {#if nativeDockSupported}
+          <button type="button" class="toggle" class:on={nativeDockVisible} aria-expanded={nativeDockVisible}
+                  title="Show or hide all native plug-in editors without closing them"
+                  data-testid="host-native-pane-toggle" onclick={() => setNativeDockVisible(!nativeDockVisible)}>VST3 pane</button>
         {/if}
         <span class="view-switch">
           {#each [['list', 'List'], ['canvas', 'Canvas']] as [value, label] (value)}
@@ -2993,6 +2999,7 @@
   .edit-history-list { position:absolute; z-index:20; top:100%; left:0; display:grid; min-width:14rem; max-height:18rem; overflow:auto; background:var(--host-surface,#19222a); padding:.4rem; border:1px solid var(--host-line,#44515c); }
   .edit-history-list button { text-align:left; }
 
+  .rack-workspace, .primary-workspace, .host-dock { margin-right: var(--native-dock-width, 0%); }
   .host-workspace {
     display: flex;
     flex-direction: column;
@@ -3437,7 +3444,7 @@
   .dock-tabs { flex-wrap: wrap; }
   .sounds-dock .dock-body { padding: 0; overflow: hidden; display: flex; }
   .sounds-dock .dock-body-content { flex: 1; min-height: 0; gap: 0; }
-  .sounds-rack:not(.catalogue-open) .browser-column { display: none; }
+  .host-columns:not(.catalogue-open) .browser-column { display: none; }
   .dock-body {
     flex: 1;
     min-height: 0;

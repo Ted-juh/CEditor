@@ -35,6 +35,13 @@ public:
         };
         addAndMakeVisible (collapseButton);
 
+        retractButton.setTooltip ("Slide the editor back into the sidebar");
+        retractButton.onClick = [this]
+        {
+            editorViewport.setViewPosition (0, editorViewport.getViewPositionY());
+        };
+        addAndMakeVisible (retractButton);
+
         closeButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff232a31));
         closeButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffd6dbe0));
         closeButton.onClick = [this]
@@ -56,6 +63,8 @@ public:
 
         editor->addComponentListener (this);
         editorViewport.setScrollBarsShown (false, true);
+        /* Keep editor overflow controls easy to grab on dense displays. */
+        editorViewport.setScrollBarThickness (24);
         editorViewport.setViewedComponent (editor.get(), false);
         addAndMakeVisible (editorViewport);
 
@@ -93,13 +102,23 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
+        // Keep the current card's controls reachable when its top scrolls away.
+        const auto stickyTop = juce::jlimit (0, juce::jmax (0, getHeight() - headerHeight),
+                                             owner.viewport.getViewPositionY() - getY());
+        area.removeFromTop (stickyTop);
         auto header = area.removeFromTop (headerHeight);
         closeButton.setBounds (header.removeFromRight (headerHeight).reduced (4));
         collapseButton.setBounds (header.removeFromRight (headerHeight).reduced (4));
+        retractButton.setBounds (header.removeFromRight (38).reduced (4));
+        retractButton.setVisible (! collapsed && editor != nullptr && editor->getWidth() > getWidth());
         titleLabel.setBounds (header.reduced (6, 0));
 
         if (! collapsed)
+        {
             editorViewport.setBounds (area);
+            editorViewport.setViewPosition (editorViewport.getViewPositionX(), stickyTop);
+        }
+        repaint();
     }
 
     void paint (juce::Graphics& graphics) override
@@ -107,7 +126,7 @@ public:
         graphics.fillAll (juce::Colour (0xff171a1d));
         graphics.setColour (juce::Colour (0xff3b4652));
         graphics.drawRect (getLocalBounds());
-        graphics.fillRect (0, headerHeight - 1, getWidth(), 1);
+        graphics.fillRect (0, titleLabel.getY() + headerHeight - 1, getWidth(), 1);
     }
 
 private:
@@ -147,6 +166,7 @@ private:
     int captureAttempt = 0;
     bool collapsed = false;
     juce::Label titleLabel;
+    juce::TextButton retractButton { ">>" };
     juce::TextButton collapseButton { "-" };
     juce::TextButton closeButton { juce::String::fromUTF8 ("\xc3\x97") };
     juce::Viewport editorViewport;
@@ -155,8 +175,11 @@ private:
 
 PluginEditorHost::PluginEditorHost()
 {
+    viewport.onScroll = [this] { for (const auto& card : cards) card->resized(); };
     // Each card owns horizontal overflow; this outer viewport owns only the vertical stack.
     viewport.setScrollBarsShown (true, false);
+    /* Keep editor overflow controls easy to grab on dense displays. */
+    viewport.setScrollBarThickness (24);
     viewport.setScrollBarPosition (true, true);
     viewport.setViewedComponent (&stackContent, false);
     addAndMakeVisible (viewport);
@@ -165,6 +188,7 @@ PluginEditorHost::PluginEditorHost()
 
 PluginEditorHost::~PluginEditorHost()
 {
+    viewport.onScroll = nullptr;
     viewport.setViewedComponent (nullptr, false);
     cards.clear();
 }

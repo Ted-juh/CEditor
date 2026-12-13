@@ -237,6 +237,30 @@ inline VendorPreset readVendorPreset (const juce::File& file)
     }
     else if (file.hasFileExtension ("fxp"))
     {
+        // Surge XT uses the VST2 chunk envelope for its native patches, including
+        // a deliberately zero byteSize. Its VST3 component accepts the raw sub3 chunk.
+        if (size >= 92 && std::memcmp (data, "CcnK", 4) == 0
+            && std::memcmp (data + 8, "FPCh", 4) == 0 && std::memcmp (data + 16, "cjs3", 4) == 0)
+        {
+            const auto chunkBytes = static_cast<size_t> (juce::ByteOrder::bigEndianInt (data + 56));
+            // Some shipped factory files have trailing padding outside the chunk.
+            if (chunkBytes < 32 || chunkBytes > size - 60 || std::memcmp (data + 60, "sub3", 4) != 0)
+                return fail ("Damaged Surge XT patch.");
+            size_t contentBytes = 32;
+            for (int offset = 64; offset < 92; offset += 4)
+                contentBytes += juce::ByteOrder::littleEndianInt (data + offset);
+            const auto xmlBytes = juce::ByteOrder::littleEndianInt (data + 64);
+            if (contentBytes != chunkBytes || xmlBytes == 0 || xmlBytes > chunkBytes - 32
+                || juce::parseXML (juce::String::fromUTF8 (reinterpret_cast<const char*> (data + 92),
+                                                         static_cast<int> (xmlBytes))) == nullptr)
+                return fail ("Damaged Surge XT patch content.");
+            result.sourceType = "fxp";
+            result.instrument = "Surge XT";
+            result.manufacturer = "Surge Synth Team";
+            result.category = file.getParentDirectory().getFileName();
+            result.componentState = juce::MemoryBlock (data + 60, chunkBytes);
+            return result;
+        }
         if (size < 76 || std::memcmp (data, "CcnK", 4) != 0 || std::memcmp (data + 8, "FPCh", 4) != 0
             || std::memcmp (data + 16, "VGRD", 4) != 0
             || static_cast<size_t> (juce::ByteOrder::bigEndianInt (data + 4)) + 8 != size

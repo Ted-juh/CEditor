@@ -21,6 +21,12 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#if JUCE_MAC
+ #include "MacRemoteEditor.h"
+ #include <sys/event.h>
+ #include <fcntl.h>
+ #include <unistd.h>
+#endif
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -574,8 +580,19 @@ public:
     }
 
     void closeNow() { closeOnMessageThread(); }
+   #if JUCE_MAC
+    void closeRemote()
+    {
+        handle.store (0, std::memory_order_release);
+        state.store (State::idle, std::memory_order_release);
+        juce::MessageManager::callAsync ([this] { closeOnMessageThread(); });
+    }
+   #endif
     void destroyNow()
     {
+       #if JUCE_MAC
+        macPublisher.stop();
+       #endif
         frame.reset();
         frameHostWindow = 0;
         handle.store (0, std::memory_order_release);
@@ -616,19 +633,36 @@ private:
         // Off-screen until Hostage places it: the window exists at the plug-in's size
         // the moment it is created, and without this it appeared at the host window's
         // origin for up to a poll tick before jumping to where it belonged.
-        #if ! JUCE_LINUX
+        #if JUCE_WINDOWS
         frame->setTopLeftPosition (-32000, -32000);
         #endif
         // On the prewarm path the parent is HWND_MESSAGE; on a cold explicit open it is
         // the Hostage peer. Both make a child with no taskbar button or foreground claim.
+       #if JUCE_MAC
+        juce::ignoreUnused (parentWindow);
+        // A hidden worker view renders into the remote layer embedded by the host.
+        frame->setName (processor.getName());
+        frame->addToDesktop (0);
+        if (auto* peer = frame->getPeer())
+            ((NSView*) peer->getNativeHandle()).window.alphaValue = 0;
+       #else
         frame->addToDesktop (0, reinterpret_cast<void*> (
             static_cast<juce::pointer_sized_int> (parentWindow)));
+       #endif
         frame->setVisible (true);
         if (frame->getPeer() == nullptr)
         {
             frame.reset();
             return false;
         }
+       #if JUCE_MAC
+        if (macPublisher.start (frame->getPeer()->getNativeHandle()) == 0)
+        {
+            macPublisher.stop();
+            frame.reset();
+            return false;
+        }
+       #endif
         publishSize();
         return true;
     }
@@ -643,17 +677,20 @@ private:
             && ! setNativeParent (reinterpret_cast<HWND> (
                 static_cast<juce::pointer_sized_int> (hostWindow))))
             frame.reset();
-       #else
+       #elif ! JUCE_MAC
         if (frame != nullptr && frameHostWindow != hostWindow)
             frame.reset();
        #endif
         if (frame != nullptr)
         {
             frameHostWindow = hostWindow;
-            #if ! JUCE_LINUX
+            #if JUCE_WINDOWS
             frame->setTopLeftPosition (-32000, -32000);
             #endif
             frame->setVisible (true);
+           #if JUCE_MAC
+            macPublisher.start (frame->getPeer()->getNativeHandle());
+           #endif
             publishHandle();
             publishSize();
             openDurationMs.store (static_cast<int> (
@@ -685,6 +722,9 @@ private:
 
     void closeOnMessageThread()
     {
+       #if JUCE_MAC
+        macPublisher.stop();
+       #endif
         if (frame != nullptr)
         {
             frame->setVisible (false);
@@ -694,9 +734,11 @@ private:
             // into the next Hostage peer without re-running createEditorIfNeeded().
             if (! setNativeParent (HWND_MESSAGE))
                 frame.reset();
-           #else
+           #elif ! JUCE_MAC
             frame.reset();
            #endif
+            // Mac retains its invisible local editor, like Windows parking. No
+            // native parent belongs to the host; reconnect the layer on reopen.
         }
         frameHostWindow = 0;
         handle.store (0, std::memory_order_release);
@@ -725,10 +767,14 @@ private:
     void publishHandle()
     {
         auto* peer = frame != nullptr ? frame->getPeer() : nullptr;
+       #if JUCE_MAC
+        handle.store (peer != nullptr ? macPublisher.contextId() : 0, std::memory_order_release);
+       #else
         handle.store (peer != nullptr
                           ? static_cast<juce::int64> (reinterpret_cast<juce::pointer_sized_int> (peer->getNativeHandle()))
                           : (juce::int64) 0,
                       std::memory_order_release);
+       #endif
     }
 
     void publishSize()
@@ -776,6 +822,14 @@ private:
             return true;
         }
 
+       #if JUCE_MAC
+        void userTriedToCloseWindow() override
+        {
+            setVisible (false);
+            owner.handle.store (0, std::memory_order_release);
+            owner.state.store (State::idle, std::memory_order_release);
+        }
+       #endif
         void paint (juce::Graphics& graphics) override { graphics.fillAll (juce::Colours::black); }
         void resized() override { if (editor != nullptr) editor->setTopLeftPosition (0, 0); }
 
@@ -809,6 +863,16 @@ private:
     };
 
     juce::AudioProcessor& processor;
+   #if JUCE_MAC
+public:
+    void remoteInput (juce::var event)
+    {
+        juce::MessageManager::callAsync ([this, event] { macPublisher.input (event); });
+    }
+    juce::MemoryBlock remoteSnapshot() { return macPublisher.thumbnail(); }
+private:
+    ceditor::host::macEditor::Publisher macPublisher;
+   #endif
     std::unique_ptr<Frame> frame;            // message thread only
     juce::int64 frameHostWindow = 0;         // message thread only: which Hostage window it is in
     std::atomic<State> state { State::idle };
@@ -1219,11 +1283,30 @@ public:
                     reply = makeJsonMessage (MessageType::editorResize, generation,
                                              received.message.requestId, juce::var (object));
                 }
+               #if JUCE_MAC
+                else if (received.message.type == MessageType::editorSnapshot)
+                {
+                    invokeMessageThread ([&] { reply.payload = editor.remoteSnapshot(); }, 100, false);
+                }
+                else if (received.message.type == MessageType::editorInput)
+                {
+                    juce::String inputError;
+                    const auto input = decodeJsonPayload (received.message, inputError);
+                    if (inputError.isEmpty() && input.isObject()) editor.remoteInput (input);
+                }
+               #endif
                 else if (received.message.type == MessageType::editorClose)
                 {
                     // The acknowledgement means the native child is no longer owned by the
                     // Hostage window. This must complete before that parent is destroyed.
+                   #if JUCE_MAC
+                    // The host owns only a remote layer, not the worker NSView. Reply
+                    // before AppKit tears down that view; teardown can synchronously
+                    // contact the host application. Subsequent opens queue behind it.
+                    editor.closeRemote();
+                   #else
                     invokeMessageThread ([&] { editor.closeNow(); }, 400, false);
+                   #endif
                 }
                 else if (received.message.type == MessageType::ping)
                 {
@@ -1386,6 +1469,41 @@ private:
     HANDLE handle = nullptr;
 };
 
+#elif JUCE_MAC
+class ParentProcessHandle
+{
+public:
+    explicit ParentProcessHandle (juce::uint32 processId) : pid (processId)
+    {
+        if (pid != static_cast<juce::uint32> (::getppid())) return;
+        fd = ::kqueue();
+        if (fd < 0) return;
+        ::fcntl (fd, F_SETFD, FD_CLOEXEC);
+        struct kevent event {};
+        EV_SET (&event, pid, EVFILT_PROC, EV_ADD | EV_ENABLE, NOTE_EXIT, 0, nullptr);
+        if (::kevent (fd, &event, 1, nullptr, 0, nullptr) < 0
+            || pid != static_cast<juce::uint32> (::getppid()))
+        {
+            ::close (fd);
+            fd = -1;
+        }
+    }
+    ~ParentProcessHandle() { if (fd >= 0) ::close (fd); }
+    bool isValid() const noexcept { return fd >= 0; }
+    bool isAlive() const noexcept
+    {
+        if (fd < 0 || pid != static_cast<juce::uint32> (::getppid())) return false;
+        struct kevent event {};
+        const timespec immediately {};
+        int result;
+        do { result = ::kevent (fd, nullptr, 0, &event, 1, &immediately); }
+        while (result < 0 && errno == EINTR);
+        return result == 0;
+    }
+private:
+    juce::uint32 pid;
+    int fd = -1;
+};
 #elif JUCE_LINUX
 class ParentProcessHandle
 {
@@ -1408,12 +1526,12 @@ private:
 };
 #endif
 
-#if JUCE_WINDOWS || JUCE_LINUX
+#if JUCE_WINDOWS || JUCE_LINUX || JUCE_MAC
 class ParentProcessWatchdog final : public juce::Thread
 {
 public:
-    explicit ParentProcessWatchdog (juce::uint32 processId)
-        : juce::Thread ("Hostage parent-process watchdog"), parent (processId) {}
+    explicit ParentProcessWatchdog (juce::uint32 processId, const SharedMemoryNames& names)
+        : juce::Thread ("Hostage parent-process watchdog"), parent (processId), resourceNames (names) {}
 
     ~ParentProcessWatchdog() override
     {
@@ -1430,6 +1548,15 @@ public:
         {
             if (! parent.isAlive())
             {
+               #if JUCE_MAC
+                // The host can no longer remove its private endpoints. Names were
+                // validated by openWorker before this watchdog was started.
+                ::unlink (resourceNames.inputReady.toRawUTF8());
+                ::unlink (resourceNames.outputReady.toRawUTF8());
+                ::unlink ((resourceNames.controlPipe + "_in").toRawUTF8());
+                ::unlink ((resourceNames.controlPipe + "_out").toRawUTF8());
+                ::rmdir (juce::File (resourceNames.inputReady).getParentDirectory().getFullPathName().toRawUTF8());
+               #endif
                 // This thread is deliberately independent of JUCE's message loop and the audio
                 // worker. If vendor construction, state code, or an editor has wedged either of
                 // those, a dead Hostage parent must still reap this orphan and its OS handles.
@@ -1445,6 +1572,7 @@ public:
 
 private:
     ParentProcessHandle parent;
+    const SharedMemoryNames resourceNames;
 };
 #else
 class ParentProcessHandle
@@ -1458,7 +1586,7 @@ public:
 class ParentProcessWatchdog final : public juce::Thread
 {
 public:
-    explicit ParentProcessWatchdog (juce::uint32)
+    explicit ParentProcessWatchdog (juce::uint32, const SharedMemoryNames&)
         : juce::Thread ("Hostage parent-process watchdog") {}
     bool isValid() const noexcept { return false; }
     void run() override {}
@@ -1482,6 +1610,13 @@ int main (int argc, char* argv[])
     juce::JUCEApplicationBase::createInstance = [] () -> juce::JUCEApplicationBase* { return nullptr; };
 
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
+   #if JUCE_MAC
+    // Workers may activate vendor menus and editors but are not separate Dock apps.
+    [[NSApplication sharedApplication] setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    // Audio and remote editor work continue while the worker has no visible
+    // windows. App Nap must not throttle its message/audio threads.
+    juce::ScopedLowPowerModeDisabler preventAppNap;
+   #endif
     const auto generation = static_cast<juce::uint32> (juce::String (argv[2]).getLargeIntValue());
     SharedMemoryNames names { juce::String::fromUTF8 (argv[3]),
                               juce::String::fromUTF8 (argv[4]),
@@ -1497,7 +1632,7 @@ int main (int argc, char* argv[])
     const auto parentProcessId = static_cast<juce::uint32> (
         juce::String (argv[14]).getLargeIntValue());
     ParentProcessHandle parent (parentProcessId);
-    ParentProcessWatchdog parentWatchdog (parentProcessId);
+    ParentProcessWatchdog parentWatchdog (parentProcessId, names);
 
     SharedDataPlaneMapping mapping;
     PluginWorkerControlChannel control;

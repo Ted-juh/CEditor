@@ -1,4 +1,5 @@
 #include "InstrumentHostService.h"
+#include "ControlSurface/Ctrl49MacEndpoints.h"
 
 #include "AtomicFileWrite.h"
 #include "SharedJsonFile.h"
@@ -12401,6 +12402,9 @@ void InstrumentHostService::enableAvailableMidiInputs()
 {
     for (const auto& input : juce::MidiInput::getAvailableDevices())
     {
+       #if JUCE_MAC
+        if (ceditor::ctrl49::isCtrl49MacControlInput (input.identifier)) continue;
+       #endif
        #if JUCE_LINUX
         // The surface broker reads the VIP controls and screen replies on USB cable 2.
         if (input.name == "CTRL49 MIDI 3" || disabledCtrl49Inputs.contains (input.name))
