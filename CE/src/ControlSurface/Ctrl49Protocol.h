@@ -172,7 +172,9 @@ Bytes buildPadRgb (std::uint8_t padId, std::uint8_t red, std::uint8_t green, std
 // 04/02 is [id] and is answered 04/02 [id][value]. A value travels as four base-128 digits offset
 // by 2^27, so negatives work; the firmware clamps it to the setting's range and acts only on a
 // change. Ids and names are the Advance's: 18, 22 and 23 are proven on the CTRL49 (VIP shows them
-// as "MIDI Ch", "Oct" and "Trans"), the rest are very likely the same.
+// as "MIDI Ch", "Oct" and "Trans"), and 11, 20 and 22 by the keyboard itself (Ctrl49SettingsProbe:
+// Shift and Octave show up as they are pressed, and writing 20 dims the screen). Every named id
+// answers a read; the rest are very likely the same.
 namespace setting
 {
     inline constexpr std::uint8_t kCurrentPage          = 0;
@@ -195,7 +197,7 @@ namespace setting
     inline constexpr std::uint8_t kCommonChannel        = 18;  // 1-32
     inline constexpr std::uint8_t kNoteDisplayType      = 19;
     inline constexpr std::uint8_t kScreenBrightness     = 20;  // 1-10
-    inline constexpr std::uint8_t kTransportFormat      = 21;  // 0-4
+    inline constexpr std::uint8_t kTransportFormat      = 21;  // 0-4 on the Advance; the CTRL49 reads 5
     inline constexpr std::uint8_t kOctave               = 22;  // -4..4
     inline constexpr std::uint8_t kTranspose            = 23;  // -36..36
     inline constexpr std::uint8_t kKeybedCurve          = 24;  // 0-4

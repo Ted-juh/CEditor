@@ -7,6 +7,11 @@
 -- READ-ONLY. This page only asks asset_get_valid(type, id) and tries draw_image(type, id, ...)
 -- under pcall. It writes nothing to the keyboard's flash and uses no asset command.
 --
+-- CAUTION (2026-11-24): asset_get_valid only answers for assets already loaded into memory, and
+-- builds its key with one byte left unset, so its answers vary from page to page. A "valid" is
+-- real; a missing one proves nothing. See "Probe: does the CTRL49 carry images of its own?" in
+-- tools/ctrl49/README.md.
+--
 -- Run with Start_CTRL49_Asset_Probe.cmd (HoSTage/CEditor closed). The list shows, per asset type,
 -- how many ids answer valid and the first and last. Turn encoder 1 to show the first images of
 -- each type that has any; each is drawn plain and tinted orange, so a tintable (8-bit) image shows

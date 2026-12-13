@@ -1544,6 +1544,19 @@ if(WIN32)
     target_include_directories(Ctrl49KnobTest PRIVATE "${CE_ROOT}/src")
     target_link_libraries(Ctrl49KnobTest PRIVATE winmm)
 
+    # CTRL49 settings probe: pings the keyboard and reads its device settings (04/02), with no
+    # display session, then prints each change a player makes. Writes (04/01) only the settings
+    # named with --set, through buildSetSetting and the refuse list.
+    add_executable(Ctrl49SettingsProbe
+        "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
+        "${CE_ROOT}/src/ControlSurface/Ctrl49SettingsProbe.cpp"
+    )
+    target_compile_features(Ctrl49SettingsProbe PRIVATE cxx_std_23)
+    target_include_directories(Ctrl49SettingsProbe PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(Ctrl49SettingsProbe PRIVATE winmm)
+
     # CTRL49 screen lab (tools/ctrl49/screen-lab): a showcase of baked-PNG pages, and a stress
     # page that raises the drawing load until the screen stutters, to measure its limits.
     add_executable(Ctrl49ScreenLab

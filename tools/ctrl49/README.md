@@ -357,8 +357,9 @@ do not have the recipe: this paragraph first said they held 02/12–1C frames fo
 and [the fourth reading](#fourth-reading-2026-11-23-the-usb-captures-of-vip) found not one
 02/00–06 or 02/12–1C frame in any of them. Akai's own code has it instead:
 [the fifth reading](#fifth-reading-2026-11-23-native-knobs-scenes-and-the-type-03-replies) reads
-what each value means, how a knob is put in a scene, and a test sequence. Whether the CTRL49
-carries the art at all, `asset_get_valid(11, 0)` in the asset probe says directly.
+what each value means, how a knob is put in a scene, and a test sequence. The CTRL49 carries the
+knob art: the knob-art probe drew every piece of it (see the asset probe's result). Whether it
+carries the pad and button art is still open; `asset_get_valid` cannot say (same place).
 
 **The device functions, as the code has them.**
 
@@ -371,8 +372,8 @@ carries the art at all, `asset_get_valid(11, 0)` in the asset probe says directl
   ids HoSTage sends in 04/05), 1–8 and 19–26 are two rows of eight, and ids with no LED are ignored.
 - Fonts are loaded once at start-up from resource type 15. An uploaded font is not picked up.
 
-**Liveness.** 06/02 is a ping: the keyboard answers 06/03 with one zero byte. 04/02 (read a
-setting) answers too. Either closes the gap noted under "Still requires hardware": the app can
+**Liveness.** 06/02 is a ping: the keyboard answers 06/03 with one zero byte (confirmed on the
+CTRL49, in about 5 ms; see the settings probe). 04/02 (read a setting) answers too. Either closes the gap noted under "Still requires hardware": the app can
 tell a keyboard that has stopped answering from one that is merely quiet. **06/00 and 06/01,
 beside it, mark the firmware for renewal and restart the keyboard: never send them** (eleventh
 reading).
@@ -596,8 +597,8 @@ in turn):
 - **How it draws.** The art's first frame is the knob's base, tinted with the 02/15 colour. The
   rest is four equal strips of frames: the value arc, its cover, the ring and its cover. A value
   of 0–127 picks a frame in its strip. The arc is drawn up to `to` in its colour, and then covered
-  up to `from` in the 02/15 colour. Without the type-11 art in flash a knob has nothing to draw,
-  which is what the asset probe's `asset_get_valid(11, 0)` checks.
+  up to `from` in the 02/15 colour. Without the type-11 art in flash a knob has nothing to draw;
+  the CTRL49 has it (the knob-art probe drew it).
 - **A knob's texts take the text-property commands**, addressed with kind 5 and the text's
   number: `02/26 [id][05][00][face][size]` sets the name's face and size, `[01]` the value's.
   Akai's pages set both to 14 pt. Pads (kind 1) and buttons (kind 8) work the same way; a text object
@@ -1100,8 +1101,8 @@ uses (ids 0..600) and tries `draw_image` on the first few, plain and tinted oran
 nothing to the keyboard. Close HoSTage/CEditor, VIP and your DAW first; turn encoder 1 to step
 through the types that have images.
 
-**Result (2026-11-24, on the CTRL49).** Three types answer valid; every other type the probe asks
-(3, 8, 13, 14, 16, 18, 19, 20) has nothing:
+**Result (2026-11-24, on the CTRL49).** Three types answered valid; every other type the probe asks
+(3, 8, 13, 14, 16, 18, 19, 20) answered nothing:
 
 | Type | Valid | What |
 |---|---|---|
@@ -1109,9 +1110,24 @@ through the types that have images.
 | 11 | id 0 | the knob art, the same pieces as the ADVANCE's (below) |
 | 15 | 4 ids, between 1 and 15 | fonts, so nothing to draw |
 
-So the CTRL49 has the knob art and none of the ADVANCE's other pictures: no pad art (type 8), no
-button art (type 13), no PNGs (type 20). A native knob (02/12–1C) has its art; a native pad or button
-has none.
+**That list does not say what is missing, and its counts are not stable.** A second page asking
+only type 15, ids 0–31, got one id: 8. Read in the ADVANCE's firmware, `asset_get_valid` (0x08053280)
+has two faults:
+
+- **It builds its key with one byte left unset.** An asset key is four bytes: the type, a zero
+  byte, the id as two bytes. The function writes the type and the id but never the second byte, so
+  that byte is whatever the stack held, and the lookup hashes all four. The same question can get
+  a different answer from a different page, or from a different moment in the same one.
+- **It looks only in the in-memory cache** (0x0806642c → 0x08066318), never in the flash.
+  `draw_image` and `decode_image` go through 0x08066480, which falls back to the flash
+  (0x080662b0) and caches what it finds. So `asset_get_valid` says "loaded and the stray byte was
+  zero", not "present".
+
+A `true` is real (the asset is in memory); a `false` proves nothing. The fonts show it best: the
+font probe below drew all sixteen faces where `asset_get_valid` saw one or four. Types 8, 13 and
+20 (the ADVANCE's pad art, button art and PNGs) are therefore unknown on the CTRL49, not absent.
+Only a call that reads the flash can settle them, and its return value has to be kept: the probe
+page threw it away under `pcall`.
 
 The probe's picture page drew nothing for any of the three and reported no error. That is how
 `draw_image` works, not a fault: with up to nine arguments it draws only a plain image, data that
@@ -1131,6 +1147,11 @@ its cover, at the ADVANCE's sizes (74×71, 66×62, 48×45), and all four strips 
 from 0 to 127, one frame per value. A page can draw the keyboard's own knob art from Lua with no
 upload and no decode.
 
+**Fonts.** `Start_CTRL49_Font_Probe.cmd` (`CEditor_Font_Probe.lua`, read-only) writes one line in
+each of `text_data`'s sixteen font indexes. On the CTRL49 all sixteen came out as different faces:
+the whole Aileron family from Black to UltraLight Italic is there and usable by a page, whatever
+`asset_get_valid` says about type 15.
+
 What the probe should find, if the CTRL49's resource flash matches the ADVANCE's (read
 2026-11-21; each record is `type, id`, a checksum, then the data):
 
@@ -1145,6 +1166,32 @@ What the probe should find, if the CTRL49's resource flash matches the ADVANCE's
 | 3, 8, 13 | 0 | small containers (the boot image and two others) |
 
 The generic ones (type 20's strip, meter faces and bars) are the ones worth drawing from flash.
+
+### Probe: the device settings and the ping
+
+`Ctrl49SettingsProbe.exe` (built in `build/native`, target `Ctrl49SettingsProbe`) opens no display
+session. It pings three times, reads every named setting once with `buildReadSetting` and
+`parseSettingReply`, then keeps re-reading the settings a player can change from the keyboard and
+prints each change as it happens, until Ctrl+C. Without arguments it sends only 06/02 and 04/02.
+`--set id=value` (repeatable) also writes a setting with `buildSetSetting` and reads it back; it
+takes only the named ids, and the refuse list stands behind it (`--set 14=3` and `--set 13=1` stop
+before the port is opened). Close HoSTage/CEditor, VIP and your DAW first.
+
+**Result (2026-11-24, on the CTRL49, outside VIP mode).**
+
+- **The ping** was answered three times out of three, in 5–6.5 ms, on hidden cable 2.
+- **All 34 named settings answered.** The keyboard as found: page, bank and presets 0; MIDI
+  channel 1; brightness 6; octave and transpose 0; keybed and pad sensitivity 5; tempo 43.00 BPM
+  (the same value VIP read in the captures); tap average 3; clock source 1; firmware mode and
+  requested mode 1 (normal); transport format **5**, outside the ADVANCE's 0–4, so the CTRL49's
+  range is wider there. Firmware version and boot ROM version both read **262 (0x106)**.
+- **Reads follow the keyboard live.** Octave up showed as setting 22 going 0 → 1; holding Shift
+  showed setting 11 going 0 → 1 and back to 0 on release.
+- **Writes take effect.** `--set 20=2` read back 2 and the screen dimmed visibly; `--set 22=0`
+  read back 0; `--set 20=6` put the brightness back.
+
+So on the CTRL49 the ids 11, 20 and 22 are now proven by the keyboard itself, beside 18, 22 and 23
+from VIP's screen, and the ping and the setting builders work as built.
 
 ### The VIP screen keyboards and their ids
 

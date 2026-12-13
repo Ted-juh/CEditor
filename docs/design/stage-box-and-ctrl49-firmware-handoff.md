@@ -221,10 +221,17 @@ no MIDI class.
 
 Needs the keyboard:
 
-1. Run the asset probe: does the CTRL49 carry the Advance's art (`asset_get_valid(11, 0)` for the
-   knob frames)?
+1. ~~Run the asset probe: does the CTRL49 carry the Advance's art?~~ Done 2026-11-24: the knob
+   art is there and draws from Lua (ten-argument `draw_image`), and all sixteen font faces draw.
+   The pad and button art and the PNGs are still open: `asset_get_valid` turned out to look only
+   at assets already in memory, with one key byte unset, so its "no" proves nothing (README).
 2. A page whose `draw()` ends in `lua_widget_make_dirty`: does it redraw itself every frame?
-3. One harmless 04/01 (brightness to 3 and back) to confirm the setting ids before any is used.
+   Already tried on 2026-10-07: HoSTage's page did it and the keyboard froze until switched off
+   (README, "Measured on the CTRL49, 2026-10-07"). Why Akai's own page can and ours could not is
+   what is open.
+3. ~~One harmless 04/01 (brightness to 3 and back) to confirm the setting ids before any is
+   used.~~ Done 2026-11-24 with `Ctrl49SettingsProbe`: every named id answers a read, Octave and
+   Shift show up live, brightness 2 dims the screen and 6 put it back (README, settings probe).
 4. The read-only protection check described in the README, if the firmware route is wanted.
 
 ~~Needs the VIP captures: the frames VIP sent for its knob page (02/12–1C, 02/00–06).~~ Read
