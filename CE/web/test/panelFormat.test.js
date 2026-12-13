@@ -60,7 +60,7 @@ test('a version-1 document runs the chain once and says it changed', () => {
   const result = migratePanelDocument(input);
   assert.equal(result.fromVersion, 1);
   assert.equal(result.toVersion, PANEL_FORMAT_VERSION);
-  assert.deepEqual(result.applied, [1]);
+  assert.deepEqual(result.applied, [1, 4]);
   assert.equal(result.changed, true);
   assert.equal(result.doc.controls[0]._children.Core.name, 'tone1_lfo_rate');
   assert.equal(result.doc.scripts[0].target, 'tone1_lfo_rate', 'references move with the name');

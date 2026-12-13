@@ -10,6 +10,7 @@
   import { hasSurfaceEffects } from '../../CE_Application/utils/surfaceEffects.js';
   import { backgroundOpaqueInShape } from '../../CE_Application/utils/materialLight.js';
   import { outlineBorderDepth, outlineInsetKey } from '../../CE_Application/utils/outlineBorder.js';
+  import { fillLayerEnabled as layerEnabled } from '../../CE_Application/utils/fillLayers.js';
   import SegmentedBorder from './SegmentedBorder.svelte';
   import OutlineBorder from './OutlineBorder.svelte';
   import PatternLayers from './PatternLayers.svelte';
@@ -50,29 +51,12 @@
 
   // ============ FILL ============
 
-  function legacyFillMode() {
-    return background?.mode === 'none' ? 'overlay' : (background?.mode || 'solid');
-  }
-
   function fillLayerOrder() {
     return fill?.layerOrder?.length ? fill.layerOrder : DEFAULT_FILL_ORDER;
   }
 
-  function fillLayerEnabled(layerId) {
-    if (layerId === 'solid') {
-      return fill?.solidEnabled !== undefined ? fill.solidEnabled !== false : legacyFillMode() === 'solid';
-    }
-    if (layerId === 'gradient') {
-      return fill?.gradientEnabled !== undefined ? fill.gradientEnabled === true : legacyFillMode() === 'gradient';
-    }
-    if (layerId === 'image') {
-      return fill?.imageEnabled !== undefined ? fill.imageEnabled === true : legacyFillMode() === 'image';
-    }
-    if (layerId === 'overlay') {
-      return fill?.overlayEnabled !== undefined ? fill.overlayEnabled === true : legacyFillMode() === 'overlay';
-    }
-    return false;
-  }
+  // Which layers are on is read in one place (utils/fillLayers.js).
+  const fillLayerEnabled = (layerId) => layerEnabled(fill, layerId);
 
   function fillLayerVisible(layerId) {
     if (!fillLayerEnabled(layerId)) return false;

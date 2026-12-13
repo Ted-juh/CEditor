@@ -25,11 +25,12 @@
  */
 import { validate as validatePanelSchema } from '../generated/panelDocumentValidator.js';
 import { deepClone } from './deepClone.js';
+import { migrateLegacyFillModes } from './fillLayers.js';
 import { migrateDottedControlNames } from './controlNames.js';
 import { resolveDrawings } from '../stores/documentDrawings.js';
 import { restoreDocumentEntries } from '../stores/documentEntries.js';
 
-export const PANEL_FORMAT_VERSION = 4;
+export const PANEL_FORMAT_VERSION = 5;
 
 const MIGRATIONS = {
   // 1 -> 2: control names lost their dots, and every reference that addresses a control by name
@@ -42,6 +43,9 @@ const MIGRATIONS = {
   // (stores/documentEntries.js). No step, for the same reason: a version-3 document's entries are
   // whole, and are read as they are. An older CEditor would open a version-4 file with the
   // defaults of every binding, grab area, channel and choice missing.
+  // 4 -> 5: a Background's `mode` is gone. What it decided for a part saved without layer flags is
+  // written into the flags, and the key is removed everywhere (utils/fillLayers.js).
+  4: (doc) => migrateLegacyFillModes(doc),
 };
 
 /** The format version a document says it is. No field, or nonsense in it, reads as 1. */

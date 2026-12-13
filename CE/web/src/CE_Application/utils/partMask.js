@@ -135,7 +135,7 @@ export function isPictureLayer(background) {
   const fill = background?._children?.Fill;
   if (!fill || fill.imageEnabled !== true || !fill.imageSrc) return false;
   if (fill.gradientEnabled === true) return false;
-  const solid = fill.solidEnabled !== undefined ? fill.solidEnabled !== false : String(background?.mode ?? 'solid') === 'solid';
+  const solid = fill.solidEnabled !== false;
   return !solid || /^00/i.test(String(fill.colour ?? ''));
 }
 

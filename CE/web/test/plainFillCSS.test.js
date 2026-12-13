@@ -45,14 +45,11 @@ test('a single gradient layer is one background too', () => {
   assert.match(decl(style, 'background') ?? '', /gradient/);
 });
 
-test('the legacy spelling is read the way the renderer reads it', () => {
-  // No `solidEnabled` anywhere: `Background.mode` decides, and `mode: 'none'` means the OVERLAY
-  // layer, not "nothing". Guessing here paints an opaque rectangle over a transparent control.
-  assert.equal(whyFillNotPlainCSS(bg({ colour: 'FF3A3A3A' }, null, 'solid')), null);
-  // Both of these select a layer that has nothing to paint with, and the renderer emits no
-  // element for either — so neither is "one visible layer" here.
-  assert.equal(whyFillNotPlainCSS(bg({ colour: 'FF3A3A3A' }, null, 'none')), 'nothing painting');
-  assert.equal(whyFillNotPlainCSS(bg({ colour: 'FF3A3A3A' }, null, 'gradient')), 'nothing painting');
+test('a mode left on a Background decides nothing', () => {
+  // `Background.mode` was the fallback before the layers had flags. Format 5 removed it
+  // (utils/fillLayers.js), so one that turns up anyway is ignored: the solid layer is on.
+  assert.equal(whyFillNotPlainCSS(bg({ colour: 'FF3A3A3A' }, null, 'none')), null);
+  assert.equal(whyFillNotPlainCSS(bg({ colour: 'FF3A3A3A' }, null, 'gradient')), null);
 });
 
 test('a layer with no source to paint with is not a visible layer', () => {

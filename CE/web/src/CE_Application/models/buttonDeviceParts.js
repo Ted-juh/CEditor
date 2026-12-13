@@ -35,7 +35,6 @@ export const DEVICE_FRAME = Object.freeze({ width: 160, height: 80 });
 function deviceBackground(colour) {
   return {
     _type: 'Background',
-    mode: 'solid',
     _children: {
       Fill: { _type: 'Fill', colour, gradientEnabled: false, gradient: null, gradientOpacity: 100, imageEnabled: false, overlayEnabled: false },
       Border: { _type: 'Border', enabled: false, colour: 'FF000000', thickness: 1 },

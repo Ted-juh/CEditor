@@ -124,9 +124,8 @@ export function inkOn(colour) {
 function clearBackground(radius) {
   return {
     _type: 'Background',
-    mode: 'solid',
     _children: {
-      Fill: { _type: 'Fill', mode: 'solid', layerOrder: [...FILL_ORDER], colour: CLEAR, solidEnabled: true, gradientEnabled: false, imageEnabled: false, overlayEnabled: false },
+      Fill: { _type: 'Fill', layerOrder: [...FILL_ORDER], colour: CLEAR, solidEnabled: true, gradientEnabled: false, imageEnabled: false, overlayEnabled: false },
       Border: { _type: 'Border', enabled: false, linked: true, style: 'solid', thickness: 1, colour: CLEAR },
       Corners: { _type: 'Corners', linked: true, style: 'rounded', direction: 'outward', radius },
     },

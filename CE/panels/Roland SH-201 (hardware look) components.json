@@ -25,9 +25,10 @@
           "knob"
         ],
         "license": "AGPL-3.0",
-        "homepage": ""
+        "homepage": "",
+        "changes": ""
       },
-      "fingerprint": "c3080352",
+      "fingerprint": "4a37226e",
       "summary": {
         "parts": 16,
         "materializedParts": 16,
@@ -109,7 +110,7 @@
             "done": true,
             "detail": "5 published property control(s)",
             "target": "states",
-            "severity": "recommended"
+            "severity": "optional"
           },
           {
             "id": "assets",
@@ -573,6 +574,15 @@
             "zIndex": 0,
             "alwaysOnTop": false,
             "layer": "Main",
+            "menu": {
+              "opens": "off",
+              "title": "",
+              "width": 0,
+              "density": "normal",
+              "accent": "",
+              "reset": false,
+              "rows": []
+            },
             "id": "sh201_component_knob"
           },
           "Transform": {
@@ -594,11 +604,9 @@
           },
           "Background": {
             "_type": "Background",
-            "mode": "solid",
             "_children": {
               "Fill": {
                 "_type": "Fill",
-                "mode": "solid",
                 "layerOrder": [
                   "solid",
                   "gradient",
@@ -1009,11 +1017,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -1317,11 +1323,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -1625,11 +1629,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -1933,11 +1935,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -2241,11 +2241,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -2549,11 +2547,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -2857,11 +2853,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -3165,11 +3159,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -3473,11 +3465,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -3781,11 +3771,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -4089,11 +4077,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -4397,11 +4383,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -4705,11 +4689,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -5035,11 +5017,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -5365,11 +5345,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -5691,11 +5669,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -6279,9 +6255,10 @@
           "fader"
         ],
         "license": "AGPL-3.0",
-        "homepage": ""
+        "homepage": "",
+        "changes": ""
       },
-      "fingerprint": "f99a3b40",
+      "fingerprint": "f9bdb430",
       "summary": {
         "parts": 26,
         "materializedParts": 26,
@@ -6363,7 +6340,7 @@
             "done": true,
             "detail": "5 published property control(s)",
             "target": "states",
-            "severity": "recommended"
+            "severity": "optional"
           },
           {
             "id": "assets",
@@ -6853,6 +6830,15 @@
             "zIndex": 0,
             "alwaysOnTop": false,
             "layer": "Main",
+            "menu": {
+              "opens": "off",
+              "title": "",
+              "width": 0,
+              "density": "normal",
+              "accent": "",
+              "reset": false,
+              "rows": []
+            },
             "id": "sh201_component_fader"
           },
           "Transform": {
@@ -6874,11 +6860,9 @@
           },
           "Background": {
             "_type": "Background",
-            "mode": "solid",
             "_children": {
               "Fill": {
                 "_type": "Fill",
-                "mode": "solid",
                 "layerOrder": [
                   "solid",
                   "gradient",
@@ -7289,11 +7273,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -7597,11 +7579,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -7905,11 +7885,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -8213,11 +8191,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -8521,11 +8497,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -8829,11 +8803,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -9137,11 +9109,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -9445,11 +9415,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -9753,11 +9721,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -10061,11 +10027,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -10369,11 +10333,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -10677,11 +10639,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -10985,11 +10945,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -11293,11 +11251,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -11601,11 +11557,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -11909,11 +11863,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -12217,11 +12169,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -12525,11 +12475,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -12833,11 +12781,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -13141,11 +13087,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -13449,11 +13393,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -13757,11 +13699,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -14065,11 +14005,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -14373,11 +14311,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -14681,11 +14617,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -14989,11 +14923,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -15634,9 +15566,10 @@
           "switch"
         ],
         "license": "AGPL-3.0",
-        "homepage": ""
+        "homepage": "",
+        "changes": ""
       },
-      "fingerprint": "434033b1",
+      "fingerprint": "936b4263",
       "summary": {
         "parts": 7,
         "materializedParts": 7,
@@ -15669,8 +15602,8 @@
         "doneCount": 6,
         "totalCount": 8,
         "requiredOpenCount": 0,
-        "recommendedOpenCount": 1,
-        "optionalOpenCount": 1,
+        "recommendedOpenCount": 0,
+        "optionalOpenCount": 2,
         "steps": [
           {
             "id": "visuals",
@@ -15718,7 +15651,7 @@
             "done": false,
             "detail": "0 published property control(s)",
             "target": "states",
-            "severity": "recommended"
+            "severity": "optional"
           },
           {
             "id": "assets",
@@ -15958,6 +15891,15 @@
             "zIndex": 0,
             "alwaysOnTop": false,
             "layer": "Main",
+            "menu": {
+              "opens": "off",
+              "title": "",
+              "width": 0,
+              "density": "normal",
+              "accent": "",
+              "reset": false,
+              "rows": []
+            },
             "id": "sh201_component_switch"
           },
           "Transform": {
@@ -15979,11 +15921,9 @@
           },
           "Background": {
             "_type": "Background",
-            "mode": "solid",
             "_children": {
               "Fill": {
                 "_type": "Fill",
-                "mode": "solid",
                 "layerOrder": [
                   "solid",
                   "gradient",
@@ -16394,11 +16334,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -16702,11 +16640,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -17010,11 +16946,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -17601,11 +17535,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -17909,11 +17841,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",
@@ -18838,9 +18768,10 @@
           "grid"
         ],
         "license": "AGPL-3.0",
-        "homepage": ""
+        "homepage": "",
+        "changes": ""
       },
-      "fingerprint": "d1decd24",
+      "fingerprint": "8c6d0e16",
       "summary": {
         "parts": 1,
         "materializedParts": 133,
@@ -18858,8 +18789,8 @@
         "variants": 1,
         "images": 0,
         "filmstrips": 0,
-        "publicInputs": 2,
-        "publicOutputs": 4,
+        "publicInputs": 6,
+        "publicOutputs": 7,
         "editableProperties": 0,
         "arpeggiator": true,
         "arpeggiatorSteps": 32,
@@ -18873,8 +18804,8 @@
         "doneCount": 6,
         "totalCount": 8,
         "requiredOpenCount": 0,
-        "recommendedOpenCount": 1,
-        "optionalOpenCount": 1,
+        "recommendedOpenCount": 0,
+        "optionalOpenCount": 2,
         "steps": [
           {
             "id": "visuals",
@@ -18912,7 +18843,7 @@
             "id": "publicApi",
             "label": "Panel API",
             "done": true,
-            "detail": "2 input(s), 4 output(s)",
+            "detail": "6 input(s), 7 output(s)",
             "target": "links",
             "severity": "recommended"
           },
@@ -18922,7 +18853,7 @@
             "done": false,
             "detail": "0 published property control(s)",
             "target": "states",
-            "severity": "recommended"
+            "severity": "optional"
           },
           {
             "id": "assets",
@@ -19209,6 +19140,46 @@
             "label": "Loop End Step",
             "type": "int",
             "channel": "arpEndStep"
+          },
+          {
+            "name": "arpStepCount",
+            "label": "Step Count",
+            "type": "int",
+            "channel": "arpStepCount",
+            "min": 1,
+            "max": 256,
+            "step": 1,
+            "defaultValue": 32
+          },
+          {
+            "name": "arpGate",
+            "label": "Gate",
+            "type": "bool",
+            "channel": "arpGate",
+            "min": 0,
+            "max": 1,
+            "step": 1,
+            "defaultValue": 0
+          },
+          {
+            "name": "arpNote",
+            "label": "Note",
+            "type": "int",
+            "channel": "arpNote",
+            "min": 0,
+            "max": 127,
+            "step": 1,
+            "defaultValue": 0
+          },
+          {
+            "name": "arpVelocity",
+            "label": "Velocity",
+            "type": "int",
+            "channel": "arpVelocity",
+            "min": 0,
+            "max": 127,
+            "step": 1,
+            "defaultValue": 0
           }
         ],
         "outputs": [
@@ -19235,14 +19206,44 @@
             "label": "Pattern",
             "type": "array",
             "channel": "arpPattern"
+          },
+          {
+            "name": "arpCurrentStep",
+            "label": "Current Step",
+            "type": "int",
+            "channel": "arpCurrentStep",
+            "min": 0,
+            "max": 31,
+            "step": 1,
+            "defaultValue": 0
+          },
+          {
+            "name": "arpStepCount",
+            "label": "Step Count",
+            "type": "int",
+            "channel": "arpStepCount",
+            "min": 1,
+            "max": 256,
+            "step": 1,
+            "defaultValue": 32
+          },
+          {
+            "name": "arpEndStep",
+            "label": "Loop End Step",
+            "type": "int",
+            "channel": "arpEndStep",
+            "min": 1,
+            "max": 32,
+            "step": 1,
+            "defaultValue": 32
           }
         ],
         "properties": [],
         "counts": {
-          "inputs": 2,
-          "outputs": 4,
+          "inputs": 6,
+          "outputs": 7,
           "properties": 0,
-          "total": 6
+          "total": 13
         }
       },
       "assetManifest": {
@@ -19351,6 +19352,15 @@
             "zIndex": 0,
             "alwaysOnTop": false,
             "layer": "Main",
+            "menu": {
+              "opens": "off",
+              "title": "",
+              "width": 0,
+              "density": "normal",
+              "accent": "",
+              "reset": false,
+              "rows": []
+            },
             "id": "sh201_component_grid"
           },
           "Transform": {
@@ -19372,11 +19382,9 @@
           },
           "Background": {
             "_type": "Background",
-            "mode": "solid",
             "_children": {
               "Fill": {
                 "_type": "Fill",
-                "mode": "solid",
                 "layerOrder": [
                   "solid",
                   "gradient",
@@ -19838,11 +19846,9 @@
                   },
                   "Background": {
                     "_type": "Background",
-                    "mode": "solid",
                     "_children": {
                       "Fill": {
                         "_type": "Fill",
-                        "mode": "solid",
                         "layerOrder": [
                           "solid",
                           "gradient",

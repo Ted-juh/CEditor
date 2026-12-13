@@ -150,14 +150,13 @@ test('a gradient still paints when the solid layer beneath it is off', () => {
   assert.match(svg, /fill="url\(#g\d+\)"/);
 });
 
-test('the legacy spelling of a switched-off fill is refused rather than guessed at', () => {
-  // Before `solidEnabled` existed, Background.mode carried it. That lives on the section rather than
-  // in its children, so the emitter cannot see it — and an opaque rectangle over a transparent
-  // control is a worse answer than declining to fold.
-  const control = box('legacy');
+test('a fill with no solid flag is a solid fill', () => {
+  // The solid layer is on unless its flag says otherwise, and a `mode` left on the section says
+  // nothing: format 5 removed it (utils/fillLayers.js).
+  const control = box('unflagged');
   delete control._children.Background._children.Fill.solidEnabled;
   control._children.Background.mode = 'gradient';
-  assert.equal(whyControlNotScenery(control), 'legacy fill mode "gradient"');
+  assert.equal(whyControlNotScenery(control), null);
 });
 
 test('a box with no border is not inset at all', () => {

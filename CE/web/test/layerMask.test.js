@@ -14,7 +14,7 @@ const box = (x, y, width, height, extra = {}) => ({
   kind: 'rectangle',
   _children: {
     Layout: { mode: 'absolute', x, y, width, height, anchorX: 'left', anchorY: 'top', ...extra },
-    Background: { mode: 'solid', _children: { Fill: { colour: 'FFFFFFFF' } } },
+    Background: { _children: { Fill: { colour: 'FFFFFFFF' } } },
   },
 });
 

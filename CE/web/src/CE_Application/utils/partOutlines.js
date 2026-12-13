@@ -111,8 +111,7 @@ export function paintsBox(part) {
   const background = part?._children?.Background;
   if (!background) return false;
   const fill = fillOf(part) ?? {};
-  const legacy = background.mode === 'none' ? 'overlay' : (background.mode || 'solid');
-  const solid = fill.solidEnabled !== undefined ? fill.solidEnabled !== false : legacy === 'solid';
+  const solid = fill.solidEnabled !== false;
   if (solid && fill.solidMuted !== true && alphaOf(fill.colour ?? 'FF3A3A3A') > 0) return true;
   if (fill.gradientEnabled === true && fill.gradientMuted !== true) return true;
   if (fill.imageEnabled === true && fill.imageMuted !== true && fill.imageSrc) return true;
