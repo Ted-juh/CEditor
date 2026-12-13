@@ -86,7 +86,7 @@ try {
   });
   await page.getByTestId('host-workspace-practice').click();
   const practice = page.getByTestId('host-primary-practice');
-  await practice.getByText(/Open a MIDI or MusicXML song/).waitFor();
+  await practice.getByText(/Choose a MIDI or MusicXML song/).waitFor();
   await page.evaluate(async () => {
     const {hostPractice} = await import('/src/CE_Application/stores/instrumentHost.js');
     hostPractice.set({song:{title:'Piano exercise',end:4,bars:[[0,'1']],
@@ -94,8 +94,10 @@ try {
       beat:0,bar:0,next:[64],completed:0,options:{tempo:100,split:60,rigLevel:100,
       hands:'both',maps:[{id:'rh',role:'right'}],first:0,last:0,countIn:0}});
   });
-  await practice.getByRole('button',{name:'Tracks',exact:true}).click();
-  assert.equal(await practice.getByLabel('Who plays Treble').inputValue(),'right');
+  // The tracks open with the song, their button counting them; who plays one is a row of radios.
+  assert.equal(await practice.getByRole('button',{name:'Tracks (1)',exact:true}).getAttribute('aria-expanded'),'true');
+  assert.ok(await practice.getByRole('radio',{name:'Treble · Right hand',exact:true}).isChecked());
+  assert.equal(await practice.getByRole('radio',{name:'Treble · Left hand',exact:true}).isChecked(),false);
   await practice.getByRole('heading',{name:'Piano exercise'}).waitFor();
   assert.ok((await practice.locator('canvas').boundingBox()).width > 100);
   await page.getByTestId('host-workspace-rack').click();
@@ -449,6 +451,8 @@ try {
   // controller and the Project utility go; playing stays; and all of it comes back.
   const tryPlayer = page.getByTestId('host-try-player');
   const addPage = page.getByTestId('host-add-page');
+  // The control pages are in the plug-in column, which stays shut until Plug-ins opens it.
+  if (!(await addPage.isVisible())) await page.getByTestId('sounds-show-plugins').click();
   await addPage.scrollIntoViewIfNeeded();
   await addPage.click();
   const pageCount = async () => (await state()).rack.pages.length;

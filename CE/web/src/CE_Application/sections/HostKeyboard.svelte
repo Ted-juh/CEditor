@@ -351,7 +351,7 @@
       </div>
     {/if}
 
-    {#if placing}<div class="drop-guide">{dropHint || 'Drop on a key to split or on a part band to layer'}</div>{/if}
+    {#if placing}<div class="drop-guide-slot"><div class="drop-guide">{dropHint || 'Drop on a key to split or on a part band to layer'}</div></div>{/if}
     <div class="keys" role="presentation"
          style:width={mode === 'play' ? `${playWidth}%` : '100%'}>
       {#each slots as slot (slot.note)}
@@ -407,7 +407,11 @@
 </div>
 
 <style>
-  .drop-guide { padding:.25rem .5rem; color:var(--skin-text, #b2e6ff); background:var(--skin-raised, #223746); }
+  /* The guide lies over the top of the keys and takes no room of its own. As a row it pushed
+     everything under the keyboard down the moment a drag began, so a sound aimed at one
+     collection in the Sounds rail landed on the one above it. */
+  .drop-guide-slot { position: relative; height: 0; z-index: 3; pointer-events: none; }
+  .drop-guide { position: absolute; top: 0; left: 0; right: 0; padding:.25rem .5rem; color:var(--skin-text, #b2e6ff); background:var(--skin-raised, #223746); }
   .host-keyboard {
     display: flex;
     align-items: stretch;
