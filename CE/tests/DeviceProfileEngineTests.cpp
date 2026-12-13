@@ -3595,8 +3595,6 @@ int runBoundRackPortTests (const juce::File& file)
     return 0;
 }
 
-}
-
 /*  A player's service reads only the profiles its panel names, the two every service falls back
     to, and any other the moment a role is mapped to it. Reading the whole library, some 400 MB, made
     every GAIA plug-in instance take ten seconds to create, past clap-validator's 45 on CI. */
