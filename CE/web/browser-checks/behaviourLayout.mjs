@@ -221,6 +221,111 @@ try {
   }
   await kit.preview(false);
 
+  // The same four, from a script: ce.components.tabcontainer writes what the inspector writes, and
+  // the strip has to follow it in the running preview as it follows a click.
+  await kit.fresh();
+  {
+    const id = await kit.make('TabContainer', { 'Core.name': 'ScriptTabs', 'Transform.x': 70,
+      'Transform.y': 110, 'Transform.width': 320, 'Transform.height': 150,
+      'TabContainer.stripColour': 'FF102030', 'TabContainer.tabColour': 'FF204060',
+      'TabContainer.activeTabColour': 'FFCC3300' });
+    await kit.preview(true);
+    await kit.settle(800);
+    const call = (verb, ...args) => kit.page.evaluate(async ([name, rest]) => {
+      const { panels, activePanelId, updatePanel } = await import('/src/CE_Application/stores/panels.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      if (!(panel.scripting?.modules ?? []).includes('ce.components.tabcontainer')) {
+        updatePanel(panel.id, { scripting: { ...(panel.scripting ?? {}), modules: ['ce.components.tabcontainer'] } });
+      }
+      const api = (await import('/src/CE_Application/scripting/panelRuntime.js')).scriptApiForTesting('', 'tabs-script');
+      return api[name]('ScriptTabs', ...rest);
+    }, [verb, args]);
+    const rects = () => kit.shapes(id, 'rect');
+    const current = async () => (await rects())
+      .filter((r) => String(r.fill).includes('32,64,96') || String(r.fill).includes('204,51,0'))
+      .sort((a, b) => Number(a.x) - Number(b.x))
+      .findIndex((r) => String(r.fill).includes('204,51,0'));
+    const strip = async () => {
+      const hit = (await rects()).filter((r) => String(r.fill).includes('16,32,48'));
+      return hit.length === 1 ? { x: Number(hit[0].x), w: Number(hit[0].width), h: Number(hit[0].height) } : null;
+    };
+
+    const paged = await call('tabContainerPage', 2);
+    await kit.settle(500);
+    const onSecond = await current();
+    const past = await call('tabContainerPage', 99);
+    led.check(T, 'tabContainer.page',
+      'a script shows a page by its number, counted from one as the tabs are, and a number past the last page lands on the last rather than on nothing',
+      { paged: true, tab: 1, past: true, read: 2 },
+      { paged, tab: onSecond, past, read: await call('tabContainerRead', 'page') });
+
+    const named = await call('tabContainerLabel', 2, 'FX');
+    await kit.settle(500);
+    led.check(T, 'tabContainer.label',
+      'and names a tab, which the strip writes at once',
+      { named: true, shown: true },
+      { named, shown: (await kit.shapes(id, 'text')).some((t) => t.text === 'FX') });
+
+    const sided = await call('tabContainerEdge', 'LEFT');
+    await kit.settle(500);
+    const left = await strip();
+    led.check(T, 'tabContainer.edge',
+      'the edge is given by name, in any case, and the strip turns on its side for it; a name that is no edge is refused',
+      { sided: true, tall: true, refused: false },
+      { sided, tall: Boolean(left) && left.x === 0 && left.h > left.w,
+        refused: await call('tabContainerEdge', 'middle') });
+
+    await call('tabContainerEdge', 'top');
+    await kit.settle(500);
+    const tabs = async () => (await rects())
+      .filter((r) => String(r.fill).includes('32,64,96') || String(r.fill).includes('204,51,0')).length;
+    const before = await tabs();
+    const added = await call('tabContainerInsert', 'label');
+    await kit.settle(500);
+    const more = await tabs();
+    const taken = await call('tabContainerRemove', 'label', before + 1, 'delete');
+    await kit.settle(500);
+    led.check(T, 'tabContainer.insert / remove',
+      'a script adds a page, which the strip draws a tab for, and removes it again',
+      { added: true, grew: 1, taken: true, back: 0 },
+      { added, grew: more - before, taken, back: (await tabs()) - before });
+
+    // Three pages now (FX is the second, and the one showing): the last moved to the front, by script.
+    await call('tabContainerInsert', 'label');
+    await call('tabContainerLabel', 3, 'LAST');
+    await kit.settle(500);
+    const names = async () => (await kit.shapes(id, 'text')).sort((a, b) => Number(a.x) - Number(b.x)).map((t) => t.text);
+    const was = await names();
+    const moved = await call('tabContainerMove', 3, 1);
+    await kit.settle(500);
+    led.check(T, 'tabContainer.move',
+      'a script moves the last page to the front: its tab is first, the page that was showing is still showing under its new number, and a place there is not is refused',
+      { moved: true, first: 'LAST', second: was[0], showing: 3, lit: 2, nowhere: false, same: true },
+      { moved, first: (await names())[0], second: (await names())[1], showing: await call('tabContainerRead', 'page'), lit: await current(),
+        nowhere: await call('tabContainerMove', 1, 9), same: await call('tabContainerMove', 2, 2) });
+
+    const iconed = await call('tabContainerIcon', 1, 'Probe');
+    led.check(T, 'tabContainer.icon',
+      'a script names an icon for a tab and reads the names back page by page; no name takes it off; a page there is not is refused',
+      { iconed: true, read: ['Probe', '', ''], cleared: true, after: ['', '', ''], nowhere: false },
+      { iconed, read: await call('tabContainerRead', 'icon'), cleared: await call('tabContainerIcon', 1),
+        after: await call('tabContainerRead', 'icon'), nowhere: await call('tabContainerIcon', 9, 'Probe') });
+    await call('tabContainerRemove', 'label', 1, 'delete');
+    await kit.settle(500);
+
+    const hidden = await call('tabContainerShowStrip', false);
+    await kit.settle(500);
+    const gone = (await rects()).length;
+    await call('tabContainerShowStrip');
+    await kit.settle(500);
+    led.check(T, 'tabContainer.showStrip',
+      'the strip is taken away and, with nothing passed, put back',
+      { hidden: true, gone: 0, back: true },
+      { hidden, gone, back: (await rects()).length > 0 });
+  }
+  await kit.preview(false);
+
   // =============================================================================================
   // ScrollArea — the scrollbar, and where the view is parked.
   // =============================================================================================
@@ -272,6 +377,190 @@ try {
       true, parked.x !== null && (await thumbAt()).x > parked.x + 3);
   }
   await kit.preview(false);
+
+  // ce.components.menubar: a script moves the titles and changes what opens a menu.
+  await kit.fresh();
+  {
+    const rows = [
+      { id: 'file', label: 'File', parent: '', action: 'none', enabled: true },
+      { id: 'new', label: 'New', parent: 'file', action: 'none', enabled: true },
+      { id: 'edit', label: 'Edit', parent: '', action: 'none', enabled: true },
+      { id: 'undo', label: 'Undo', parent: 'edit', action: 'none', enabled: true },
+    ];
+    const id = await kit.make('MenuBar', { 'Core.name': 'ScriptBar', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 420, 'Transform.height': 28, 'MenuBar.rows': rows });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('menubar', member, 'ScriptBar', ...args);
+    const bar = () => kit.page.evaluate((cid) => {
+      const host = document.querySelector(`[data-control-id="${cid}"] .menubar`);
+      const first = host.querySelector('.title').getBoundingClientRect();
+      const box = host.getBoundingClientRect();
+      return { left: Math.round(first.left - box.left),
+        x: first.left + first.width / 2, y: first.top + first.height / 2 };
+    }, id);
+    const menuOpen = () => kit.page.evaluate(() => [...document.querySelectorAll('[role="menu"]')]
+      .some((menu) => menu.textContent.includes('New')));
+
+    const atLeft = await bar();
+    const aligned = await say('menuBarAlign', 'RIGHT');
+    await kit.settle(400);
+    const atRight = await bar();
+    led.check('MenuBar', 'menuBar.align',
+      'a script puts the titles at the right end of the bar, and a place that is no place is refused',
+      { aligned: true, moved: true, refused: false },
+      { aligned, moved: atRight.left > atLeft.left + 100, refused: await say('menuBarAlign', 'middle') });
+
+    await kit.page.mouse.move(atRight.x, atRight.y);
+    await kit.settle(700);
+    const onClickMode = await menuOpen();
+    await kit.page.mouse.move(5, 5);
+    const hovering = await say('menuBarOpens', 'hover');
+    await kit.settle(300);
+    await kit.page.mouse.move(atRight.x, atRight.y);
+    await kit.settle(700);
+    led.check('MenuBar', 'menuBar.opens',
+      'resting the pointer on a title opens nothing while a click is what opens a menu, and opens its menu once a script says hover does',
+      { before: false, hovering: true, after: true, read: 'hover' },
+      { before: onClickMode, hovering, after: await menuOpen(), read: await say('menuBarRead', 'opens') });
+    await kit.page.keyboard.press('Escape');
+    await kit.page.mouse.move(5, 5);
+  }
+  await kit.preview(false);
+
+  // ce.components.scrollarea: a script scrolls it as the wheel does, and what it holds moves.
+  await kit.fresh();
+  {
+    const id = await kit.make('ScrollArea', { 'Core.name': 'ScriptRack', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 260, 'Transform.height': 140 });
+    const tall = await kit.make('Button', { 'Transform.width': 120, 'Transform.height': 500 });
+    await kit.page.evaluate(async ({ childId, parentId }) => {
+      const { reparentControls } = await import('/src/CE_Application/stores/controls.js');
+      reparentControls([{ id: childId, x: 0, y: 0 }], parentId);
+    }, { childId: tall, parentId: id });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('scrollarea', member, 'ScriptRack', ...args);
+    const top = () => kit.page.evaluate((cid) =>
+      Math.round(document.querySelector(`[data-control-id="${cid}"]`).getBoundingClientRect().top), tall);
+
+    const start = await top();
+    const scrolled = await say('scrollAreaTo', 0, 100);
+    await kit.settle(500);
+    const moved = start - await top();
+    const far = await say('scrollAreaTo', 0, 99999);
+    await kit.settle(400);
+    const end = await say('scrollAreaRead', 'to');
+    led.check('ScrollArea', 'scrollArea.to',
+      'a script scrolls it 100 pixels down and what it holds moves up by as much; asked for far past the end it stops at the end, 500 of content in a window of 140',
+      { scrolled: true, moved: 100, far: true, end: { x: 0, y: 360 } }, { scrolled, moved, far, end });
+    led.check('ScrollArea', 'scrollArea.direction',
+      'a way that is no way is refused, and the ways it has are read back',
+      { refused: false, read: 'vertical' },
+      { refused: await say('scrollAreaDirection', 'diagonal'), read: await say('scrollAreaRead', 'direction') });
+  }
+  await kit.preview(false);
+
+  // Removing a page that has controls on it: the inspector asks, and each answer does what it says.
+  await kit.fresh();
+  {
+    const id = await kit.make('TabContainer', { 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 320, 'Transform.height': 150,
+      'TabContainer.pages': [{ id: 'pa', label: 'Osc' }, { id: 'pb', label: 'Filter' }, { id: 'pc', label: 'Amp' }] });
+    const kids = [];
+    for (const page of ['pb', 'pb', 'pc']) {
+      const kid = await kit.make('Button', { 'Transform.width': 40, 'Transform.height': 20 });
+      await kit.page.evaluate(async ({ childId, parentId, pageId }) => {
+        const { reparentControls, applyControlPatchesById } = await import('/src/CE_Application/stores/controls.js');
+        reparentControls([{ id: childId, x: 10, y: 40 }], parentId);
+        applyControlPatchesById(new Map([[childId, { 'Core.tabPageId': pageId }]]));
+      }, { childId: kid, parentId: id, pageId: page });
+      kids.push(kid);
+    }
+    const state = () => kit.page.evaluate(async ({ parentId, childIds }) => {
+      const { panels, activePanelId } = await import('/src/CE_Application/stores/panels.js');
+      const { findControlById } = await import('/src/CE_Application/utils/containment.js');
+      const { childPageId } = await import('/src/CE_Application/utils/tabContainerLayout.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      const parent = findControlById(panel.controls, parentId);
+      return { pages: (parent._children.TabContainer.pages ?? []).map((page) => page.label),
+        kids: childIds.map((childId) => {
+          const kid = findControlById(panel.controls, childId);
+          return kid ? childPageId(kid, parent) : null;
+        }) };
+    }, { parentId: id, childIds: kids });
+    // Select it and open the inspector's Pages section, which is one of several on a rail.
+    const select = async () => {
+      await kit.page.evaluate(async (parentId) => {
+        (await import('/src/CE_Application/stores/panels.js')).selectComponent(parentId);
+      }, id);
+      await kit.settle(300);
+      await kit.page.click('[role="tab"][data-tab-id="tabcontainer"]');
+    };
+    const history = (name) => kit.page.evaluate(async (which) => {
+      const h = await import('/src/CE_Application/stores/history.js');
+      h.pushSnapshot();
+      h[which]();
+    }, name);
+    const removeRow = (label) => kit.page.evaluate((wanted) => {
+      const row = [...document.querySelectorAll('.pages .page-row')]
+        .find((el) => el.querySelector('input.name')?.value === wanted);
+      row?.querySelector('.remove')?.click();
+      return Boolean(row);
+    }, label);
+    const ask = () => kit.page.evaluate(() => {
+      const el = document.querySelector('.pages .ask');
+      return el ? { text: el.querySelector('.ask-text').textContent.trim(),
+        buttons: [...el.querySelectorAll('.ask-btn')].map((b) => b.textContent.trim()) } : null;
+    });
+    const press = (label) => kit.page.evaluate((wanted) => {
+      [...document.querySelectorAll('.pages .ask .ask-btn')].find((b) => b.textContent.trim() === wanted)?.click();
+    }, label);
+
+    await select();
+    await kit.settle(500);
+    await removeRow('Filter');
+    await kit.settle(300);
+    const asked = await ask();
+    const untouched = await state();
+    led.check(T, 'pages (remove asks)',
+      'removing a page with controls on it removes nothing yet: it says how many there are and offers to move them, delete them, or leave it',
+      { text: '2 controls are on this page.', buttons: ['Move to Osc', 'Delete them', 'Cancel'], pages: ['Osc', 'Filter', 'Amp'] },
+      { text: asked?.text, buttons: asked?.buttons, pages: untouched.pages });
+
+    await history('pushSnapshot');
+    await press('Delete them');
+    await kit.settle(700);
+    const deleted = await state();
+    await history('undo');
+    await kit.settle(700);
+    const undone = await state();
+    led.check(T, 'pages (remove, deleting its controls)',
+      'Delete them takes the page and the two controls on it and leaves the others alone, and one Undo brings back the page with both',
+      { pages: ['Osc', 'Amp'], kids: [null, null, 'pc'], undonePages: ['Osc', 'Filter', 'Amp'], undoneKids: ['pb', 'pb', 'pc'] },
+      { pages: deleted.pages, kids: deleted.kids, undonePages: undone.pages, undoneKids: undone.kids });
+
+    await select();
+    await kit.settle(500);
+    await removeRow('Filter');
+    await kit.settle(300);
+    await press('Move to Osc');
+    await kit.settle(700);
+    const moved = await state();
+    led.check(T, 'pages (remove, keeping its controls)',
+      'Move keeps both controls, which are now on the first page',
+      { pages: ['Osc', 'Amp'], kids: ['pa', 'pa', 'pc'] }, { pages: moved.pages, kids: moved.kids });
+
+    await kit.set(id, { 'TabContainer.pages': [{ id: 'pa', label: 'Osc' }, { id: 'pc', label: 'Amp' }, { id: 'pd', label: 'Empty' }] });
+    await select();
+    await kit.settle(500);
+    await removeRow('Empty');
+    await kit.settle(500);
+    led.check(T, 'pages (remove, nothing on it)',
+      'a page with nothing on it goes without a question',
+      { asked: false, pages: ['Osc', 'Amp'] }, { asked: Boolean(await ask()), pages: (await state()).pages });
+  }
 
   // =============================================================================================
   // save/reopen — all three sections are authored state.

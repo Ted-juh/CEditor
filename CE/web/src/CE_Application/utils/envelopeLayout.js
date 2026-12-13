@@ -11,6 +11,19 @@ function num(value, fallback = 0) {
 }
 function clamp01(n) { return n < 0 ? 0 : n > 1 ? 1 : n; }
 
+/**
+ * What the axes say, when they say anything: the level's name, and the time's with what its whole
+ * length stands for ("Time · 1000 ms"). Either is '' when its name is; a span of whole numbers
+ * is written whole.
+ */
+export function envelopeAxisLabels(cfg) {
+  if (cfg?.showAxisLabels !== true) return { x: '', y: '' };
+  const name = String(cfg.xLabel ?? '').trim();
+  const max = Number(cfg.timeMax);
+  const span = Number.isFinite(max) && max > 0
+    ? `${Math.round(max * 100) / 100}${String(cfg.timeUnit ?? '').trim() ? ` ${String(cfg.timeUnit).trim()}` : ''}` : '';
+  return { x: [name, span].filter(Boolean).join(' · '), y: String(cfg.yLabel ?? '').trim() };
+}
 export function envelopeConfig(control) {
   return control?._children?.Envelope ?? {};
 }

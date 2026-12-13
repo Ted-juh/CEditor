@@ -15,16 +15,18 @@
 //   node tools/scripts/gen-api-explorer.mjs --check     → non-zero if the page is out of date
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');
 const apiDir = join(repo, 'CE', 'web', 'src', 'CE_Application', 'scripting');
 
-const api = await import(join(apiDir, 'panelApi.js'));
-const verbs = await import(join(apiDir, 'componentVerbs.js'));
-const { PURE, WRITTEN } = await import(join(here, 'apiExamples.mjs'));
+// As URLs: on Windows import() reads the `C:` of an absolute path as a URL scheme and refuses it.
+const load = (...parts) => import(pathToFileURL(join(...parts)).href);
+const api = await load(apiDir, 'panelApi.js');
+const verbs = await load(apiDir, 'componentVerbs.js');
+const { PURE, WRITTEN } = await load(here, 'apiExamples.mjs');
 
 const {
   MODULES, ALL_MEMBERS, ALL_EVENTS, LIFECYCLE_HOOKS, MODULE_COST, MODULE_COST_LANGUAGES,

@@ -1112,10 +1112,10 @@
   "controls": [
     {
       "_children": {
-        "Core": {"name":"group_Exports_a_parameter_at_defaults_28_of_59_types","id":"qa_group_0","controlType":"Label"},
+        "Core": {"name":"group_Exports_a_parameter_at_defaults_28_of_60_types","id":"qa_group_0","controlType":"Label"},
         "Transform": {"x":28,"y":28,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Exports a parameter at defaults — 28 of 59 types","_children":{"Font":{"size":13,"bold":true}}},
+        "Text": {"content":"Exports a parameter at defaults — 28 of 60 types","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
       },
       "_type": "Control"
@@ -2158,10 +2158,10 @@
     },
     {
       "_children": {
-        "Core": {"name":"group_Exports_nothing_and_the_type_says_so_31_types","id":"qa_group_1","controlType":"Label"},
+        "Core": {"name":"group_Exports_nothing_and_the_type_says_so_32_types","id":"qa_group_1","controlType":"Label"},
         "Transform": {"x":28,"y":3090,"width":1544,"height":26},
         "Background": {"_children":{"Fill":{"colour":"FF23282D"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Exports nothing, and the type says so — 31 types","_children":{"Font":{"size":13,"bold":true}}},
+        "Text": {"content":"Exports nothing, and the type says so — 32 types","_children":{"Font":{"size":13,"bold":true}}},
         "ContentLayout": {"horizontalAlign":"left","paddingLeft":10,"paddingRight":10,"paddingTop":3,"paddingBottom":3}
       },
       "_type": "Control"
@@ -2181,7 +2181,7 @@
         "Core": {"name":"qa08_declined","id":"qa08_declined","controlType":"Label"},
         "Transform": {"x":28,"y":3148,"width":1544,"height":157},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"Background       exportValues: [] — ruled, not overlooked   PixelDisplay     exportValues: [] — ruled, not overlooked   Matrix           exportValues: [] — ruled, not overlooked\nLabel            exportValues: [] — ruled, not overlooked   Router           exportValues: [] — ruled, not overlooked   Envelope         exportValues: [] — ruled, not overlooked\nButton           family=trigger valueType=none              Looper           exportValues: [] — ruled, not overlooked   Keyboard         exportValues: [] — ruled, not overlooked\nMomentaryButton  family=trigger valueType=none              ChordPad         exportValues: [] — ruled, not overlooked   MenuBar          exportValues: [] — ruled, not overlooked\nTextInput        family=text valueType=text                 NoteRibbon       exportValues: [] — ruled, not overlooked   ScrollArea       exportValues: [] — ruled, not overlooked\nTimedButton      family=trigger valueType=none              DrumPads         exportValues: [] — ruled, not overlooked   ProgressBar      exportValues: [] — ruled, not overlooked\nOneShotButton    family=trigger valueType=none              Harmoniser       exportValues: [] — ruled, not overlooked   Shape            exportValues: [] — ruled, not overlooked\nContainer        exportValues: [] — ruled, not overlooked   Recorder         exportValues: [] — ruled, not overlooked   Meter            exportValues: [] — ruled, not overlooked\nGroup            exportValues: [] — ruled, not overlooked   SplitZone        exportValues: [] — ruled, not overlooked   TestBox          exportValues: [] — ruled, not overlooked\nImage            exportValues: [] — ruled, not overlooked   Panic            exportValues: [] — ruled, not overlooked\nLcdDisplay       exportValues: [] — ruled, not overlooked   Constraint       exportValues: [] — ruled, not overlooked","_children":{"Font":{"family":"monospace","size":10}}},
+        "Text": {"content":"Background       exportValues: [] — ruled, not overlooked   PixelDisplay     exportValues: [] — ruled, not overlooked   Matrix           exportValues: [] — ruled, not overlooked\nLabel            exportValues: [] — ruled, not overlooked   Router           exportValues: [] — ruled, not overlooked   Envelope         exportValues: [] — ruled, not overlooked\nButton           family=trigger valueType=none              Looper           exportValues: [] — ruled, not overlooked   Keyboard         exportValues: [] — ruled, not overlooked\nMomentaryButton  family=trigger valueType=none              ChordPad         exportValues: [] — ruled, not overlooked   CurveDisplay     exportValues: [] — ruled, not overlooked\nTextInput        family=text valueType=text                 NoteRibbon       exportValues: [] — ruled, not overlooked   MenuBar          exportValues: [] — ruled, not overlooked\nTimedButton      family=trigger valueType=none              DrumPads         exportValues: [] — ruled, not overlooked   ScrollArea       exportValues: [] — ruled, not overlooked\nOneShotButton    family=trigger valueType=none              Harmoniser       exportValues: [] — ruled, not overlooked   ProgressBar      exportValues: [] — ruled, not overlooked\nContainer        exportValues: [] — ruled, not overlooked   Recorder         exportValues: [] — ruled, not overlooked   Shape            exportValues: [] — ruled, not overlooked\nGroup            exportValues: [] — ruled, not overlooked   SplitZone        exportValues: [] — ruled, not overlooked   Meter            exportValues: [] — ruled, not overlooked\nImage            exportValues: [] — ruled, not overlooked   Panic            exportValues: [] — ruled, not overlooked   TestBox          exportValues: [] — ruled, not overlooked\nLcdDisplay       exportValues: [] — ruled, not overlooked   Constraint       exportValues: [] — ruled, not overlooked","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
       },
       "_type": "Control"

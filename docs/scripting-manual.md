@@ -10347,6 +10347,365 @@ Good to know:
 
 *Short name: `harmonyRead`.*
 
+#### ce.components.stepsequencer: Step Sequencer
+
+A grid of steps that plays a note per track as a playhead crosses it: starting and stopping it, its tempo and step length, which way it walks, the tracks, and the steps that are on.
+
+##### `ce.components.stepsequencer.running(target [, running]) -> boolean`
+
+Start or stop the sequencer.
+
+Example: `ce.components.stepsequencer.running("Beat")` switches the running on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `running` (true or false, optional): true: it plays from the start.<br>false: it stops, and every note it holds ends.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- While `sync()` is on it steps only while the Transport runs.
+- Default: stopped.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerRunning`.*
+
+##### `ce.components.stepsequencer.sync(target [, sync]) -> boolean`
+
+Take the tempo and the step boundaries from the panel's Transport, or run on a tempo of its own.
+
+Example: `ce.components.stepsequencer.sync("Beat")` switches the sync to transport on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `sync` (true or false, optional): true: the Transport's tempo, in step with it.<br>false: `bpm()`.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerSync`.*
+
+##### `ce.components.stepsequencer.bpm(target, bpm) -> boolean`
+
+Set its own tempo.
+
+Example: `ce.components.stepsequencer.bpm("Beat", 96)` plays at 96 beats a minute.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `bpm` (number, required): Beats a minute.<br>Range: 20 ↔ 300.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- No effect while `sync()` is on.
+- Default: 120.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerBpm`.*
+
+##### `ce.components.stepsequencer.division(target, division) -> boolean`
+
+Set how long a step is.
+
+Example: `ce.components.stepsequencer.division("Beat", "1/8")` plays two steps to a beat.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `division` (text, required): A note value: "1/4", "1/8", "1/8T", "1/16", "1/16T" or "1/32".<br>T: a triplet.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "1/16".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerDivision`.*
+
+##### `ce.components.stepsequencer.direction(target, direction) -> boolean`
+
+Set which way the playhead walks.
+
+Example: `ce.components.stepsequencer.direction("Beat", "pingpong")` walks out and back.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `direction` (text, required): "forward": first step to last, and round.<br>"reverse": last to first.<br>"pingpong": out and back, playing each end once.<br>"random": any step but the one just played.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "forward".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerDirection`.*
+
+##### `ce.components.stepsequencer.length(target, length) -> boolean`
+
+Set how many steps the pattern has.
+
+Example: `ce.components.stepsequencer.length("Beat", 32)` makes the pattern 32 steps long.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `length` (number, required): Steps.<br>Range: 1 ↔ 64, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Steps past the new length are kept, and play again when it grows back.
+- Default: 16.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerLength`.*
+
+##### `ce.components.stepsequencer.gate(target, gate) -> boolean`
+
+Set how much of a step each note is held for.
+
+Example: `ce.components.stepsequencer.gate("Beat", 30)` holds each note for 30% of its step.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `gate` (number, required): Percent of the step.<br>Range: 1 ↔ 99.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 60.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerGate`.*
+
+##### `ce.components.stepsequencer.step(target, track, step [, on]) -> boolean`
+
+Switch one step of one track on or off.
+
+Example: `ce.components.stepsequencer.step("Beat", 1, 5)` switches the fifth step of the first track on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `track` (number, required): Track number, counted from 1 at the top.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `step` (number, required): Step number, counted from 1 at the left.<br>A fraction: rounded.<br>Not one of the steps: rejected with a console error.
+- `on` (true or false, optional): true: on, at velocity 100 unless it was on already.<br>false: off.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "step")` gives the steps as rows of true and false, a row for each track; with a track number, that row.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerStep`.*
+
+##### `ce.components.stepsequencer.velocity(target, track, step, velocity) -> boolean`
+
+Set how hard one step plays, and switch it on.
+
+Example: `ce.components.stepsequencer.velocity("Beat", 1, 5, 127)` plays the fifth step of the first track at full velocity.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `track` (number, required): Track number, counted from 1 at the top.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `step` (number, required): Step number, counted from 1 at the left.<br>A fraction: rounded.<br>Not one of the steps: rejected with a console error.
+- `velocity` (number, required): Velocity.<br>Range: 1 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "velocity")` gives the velocities as rows, a row for each track, 0 for a step that is off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerVelocity`.*
+
+##### `ce.components.stepsequencer.clear(target [, track]) -> boolean`
+
+Switch every step off, on one track or on all of them.
+
+Example: `ce.components.stepsequencer.clear("Beat")` empties the pattern.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `track` (number, optional): Track number, counted from 1 at the top.<br>A fraction: rounded.<br>Left out: every track.<br>Not one of the tracks: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already empty: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerClear`.*
+
+##### `ce.components.stepsequencer.label(target, index, label) -> boolean`
+
+Set the name of one track.
+
+Example: `ce.components.stepsequencer.label("Beat", 1, "Kick")` names the first track Kick.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `label` (text, required): The name.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerLabel`.*
+
+##### `ce.components.stepsequencer.note(target, index, note) -> boolean`
+
+Set the note one track plays.
+
+Example: `ce.components.stepsequencer.note("Beat", 1, 36)` makes the first track play note 36.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `note` (number, required): MIDI note number.<br>Range: 0 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerNote`.*
+
+##### `ce.components.stepsequencer.channel(target, index, channel) -> boolean`
+
+Set the MIDI channel one track plays on.
+
+Example: `ce.components.stepsequencer.channel("Beat", 1, 10)` makes the first track play on channel 10.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `channel` (number, required): MIDI channel.<br>Range: 1 ↔ 16, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerChannel`.*
+
+##### `ce.components.stepsequencer.mute(target, index [, muted]) -> boolean`
+
+Silence one track, or let it play.
+
+Example: `ce.components.stepsequencer.mute("Beat", 2, true)` silences the second track.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `index` (number, required): Track number, counted from 1.<br>A fraction: rounded.<br>Not one of the tracks: rejected with a console error.
+- `muted` (true or false, optional): true: its steps play nothing.<br>false: they play.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerMute`.*
+
+##### `ce.components.stepsequencer.editable(target [, editable]) -> boolean`
+
+Allow or lock touch control of the Step Sequencer.
+
+Example: `ce.components.stepsequencer.editable("Beat")` switches the editable on if it is off, and off if it is on.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `editable` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerEditable`.*
+
+##### `ce.components.stepsequencer.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.stepsequencer.read("Beat")` gives every setting as a table.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name. `read(target, "channel")`: the whole list; `read(target, "channel", 3)`: one track, counted from 1.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `stepSequencerRead`.*
+
+##### `ce.components.stepsequencer.size(target [, name]) -> number|table`
+
+Read how many elements a list has.
+
+Example: `ce.components.stepsequencer.size("Beat")` gives the length of every list as a table.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, optional): A list verb of this component, by name.<br>Left out: every list, as a table.<br>Not a list verb: rejected with a console error.
+
+Good to know:
+
+- `size(target)`: every list as a table, by verb name; `size(target, "channel")`: one number.
+- Returns the number.
+- Rejected: no result, with a console error.
+
+*Short name: `stepSequencerSize`.*
+
+##### `ce.components.stepsequencer.fill(target, name, values) -> boolean`
+
+Write a whole list in one call.
+
+Example: `ce.components.stepsequencer.fill("Beat", "label", {"One", "Two"})` writes tracks 1 and 2.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb: rejected with a console error.
+- `values` (list, required): A list, one value per element from the first.<br>Longer than the list: rejected with a console error.<br>Not a list: rejected with a console error.
+
+Good to know:
+
+- One undo step for the whole list, instead of one per element.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerFill`.*
+
+##### `ce.components.stepsequencer.insert(target, name [, index]) -> boolean`
+
+Add one element to a list.
+
+Example: `ce.components.stepsequencer.insert("Beat", "channel")` adds a track at the end.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot grow: rejected with a console error.
+- `index` (number, optional): Position of the new element, counted from 1.<br>A fraction: rounded.<br>Left out: after the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The new element is the canvas's own template. Appended; with an index, inserted before that position, counted from 1.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerInsert`.*
+
+##### `ce.components.stepsequencer.remove(target, name [, index]) -> boolean`
+
+Remove one element from a list.
+
+Example: `ce.components.stepsequencer.remove("Beat", "channel")` removes the last track.
+
+- `target` (control name, required): The Step Sequencer's control, by name.<br>Not a Step Sequencer: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot shrink: rejected with a console error.
+- `index` (number, optional): Element number, counted from 1.<br>A fraction: rounded.<br>Left out: the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The last; with an index, that one, counted from 1. An element the component needs stays: an envelope keeps its endpoints.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `stepSequencerRemove`.*
+
 
 ### Movement and randomness
 
@@ -13290,6 +13649,77 @@ Good to know:
 
 *Short name: `envelopeTimeMax`.*
 
+##### `ce.components.envelope.showAxisLabels(target [, showAxisLabels]) -> boolean`
+
+Show or hide the axes' names on the plot: the level's top left, the time's bottom right with `timeMax()` and its unit.
+
+Example: `ce.components.envelope.showAxisLabels("Envelope")` shows the axis labels if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `showAxisLabels` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: hidden.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeShowAxisLabels`.*
+
+##### `ce.components.envelope.xLabel(target, xLabel) -> boolean`
+
+Set the name written for the time axis, bottom right.
+
+Example: `ce.components.envelope.xLabel("Envelope", "Attack to release")` names the time axis Attack to release.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `xLabel` (text, required): The name.<br>"": none; the span is still written.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Shown while `showAxisLabels()` is on.
+- Default: "Time".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeXLabel`.*
+
+##### `ce.components.envelope.yLabel(target, yLabel) -> boolean`
+
+Set the name written for the level axis, top left.
+
+Example: `ce.components.envelope.yLabel("Envelope", "Cutoff")` names the level axis Cutoff.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `yLabel` (text, required): The name.<br>"": none.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Shown while `showAxisLabels()` is on.
+- Default: "Level".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeYLabel`.*
+
+##### `ce.components.envelope.timeUnit(target, timeUnit) -> boolean`
+
+Set the unit written after the time axis's span.
+
+Example: `ce.components.envelope.timeUnit("Envelope", "s")` writes the span in seconds.
+
+- `target` (control name, required): The Envelope's control, by name.<br>Not an Envelope: rejected with a console error.
+- `timeUnit` (text, required): The unit.<br>"": none.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Only the word changes: `timeMax()` is the number.
+- Default: "ms".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `envelopeTimeUnit`.*
+
 ##### `ce.components.envelope.phase(target, phase) -> boolean`
 
 Put the playhead at a point along the time axis.
@@ -14861,6 +15291,771 @@ Good to know:
 
 *Short name: `meterRemove`.*
 
+#### ce.components.listbox: Listbox
+
+A scrolling list to pick a row from: how a pick is made and confirmed, how it is searched and scrolled, what each row shows, and whether a pick recalls a preset.
+
+##### `ce.components.listbox.confirmMode(target, confirmMode) -> boolean`
+
+Set what it takes to pick a row: one click, a double-click, or Enter.
+
+Example: `ce.components.listbox.confirmMode("Presets", "double")` picks a row on a double-click.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `confirmMode` (text, required): "single": a click picks the row.<br>"double": a click marks the row, a double-click picks it.<br>"enter": a click or the arrow keys mark the row, Enter or Space picks it.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A pick sets the control's value and, with `recallOnSelect()` on, recalls the preset.
+- Default: "single".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxConfirmMode`.*
+
+##### `ce.components.listbox.multiSelect(target [, multiSelect]) -> boolean`
+
+Let several rows be picked at once, or one.
+
+Example: `ce.components.listbox.multiSelect("Presets")` switches the multi select on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `multiSelect` (true or false, optional): true: a click adds a row to those picked, or takes it out.<br>false: one row.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- The control's value is the row clicked last.
+- While on, a pick recalls no preset.
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxMultiSelect`.*
+
+##### `ce.components.listbox.recallOnSelect(target [, recallOnSelect]) -> boolean`
+
+Recall the preset a row stands for when the row is picked, or only select it.
+
+Example: `ce.components.listbox.recallOnSelect("Presets")` switches the recall on select on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `recallOnSelect` (true or false, optional): true: a pick sends the device's preset recall for that row.<br>false: a pick only sets the value.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Only for a row that carries a preset slot: the rows of a list fed from the device's presets or the factory catalogue.
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxRecallOnSelect`.*
+
+##### `ce.components.listbox.nowPlaying(target [, nowPlaying]) -> boolean`
+
+Mark the row whose preset was recalled last, or not.
+
+Example: `ce.components.listbox.nowPlaying("Presets")` switches the now playing on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `nowPlaying` (true or false, optional): true: that row carries a play mark, wherever the selection has moved since.<br>false: no mark.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxNowPlaying`.*
+
+##### `ce.components.listbox.filterBox(target [, filterBox]) -> boolean`
+
+Show or hide the search field above the rows.
+
+Example: `ce.components.listbox.filterBox("Presets")` switches the filter box on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `filterBox` (true or false, optional): true: shown; what is typed in it leaves only the rows that match.<br>false: hidden, and every row is listed.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- With `typeAhead()` "fuzzy" the letters need only come in order; otherwise they must be together.
+- Default: hidden.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxFilterBox`.*
+
+##### `ce.components.listbox.typeAhead(target, typeAhead) -> boolean`
+
+Set whether typing with the list focused jumps to a row, and how it matches.
+
+Example: `ce.components.listbox.typeAhead("Presets", "prefix")` jumps to the first row that starts with what is typed.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `typeAhead` (text, required): "off": typing does nothing.<br>"prefix": the first row that starts with what was typed.<br>"fuzzy": the first row with those letters in order.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- What was typed is forgotten after 0.9 seconds without a key.
+- Default: "off".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxTypeAhead`.*
+
+##### `ce.components.listbox.highlightMatch(target [, highlightMatch]) -> boolean`
+
+Highlight the part of each row that matches the search, or not.
+
+Example: `ce.components.listbox.highlightMatch("Presets")` switches the highlight match on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `highlightMatch` (true or false, optional): true: highlighted.<br>false: plain.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxHighlightMatch`.*
+
+##### `ce.components.listbox.keyboardNav(target [, keyboardNav]) -> boolean`
+
+Let the arrow keys, Page Up and Down, Home and End move through the rows, or not.
+
+Example: `ce.components.listbox.keyboardNav("Presets")` switches the keyboard nav on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `keyboardNav` (true or false, optional): true: the keys move the selection.<br>false: the keys do nothing.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxKeyboardNav`.*
+
+##### `ce.components.listbox.scrollIntoView(target [, scrollIntoView]) -> boolean`
+
+Keep the selected row in view, or leave the list where it was scrolled.
+
+Example: `ce.components.listbox.scrollIntoView("Presets")` switches the scroll into view on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `scrollIntoView` (true or false, optional): true: the list scrolls to the row when the selection moves.<br>false: it stays put.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxScrollIntoView`.*
+
+##### `ce.components.listbox.scrollMode(target, scrollMode) -> boolean`
+
+Set how the wheel scrolls the list: a row at a time, or by as much as the wheel moved.
+
+Example: `ce.components.listbox.scrollMode("Presets", "smooth")` scrolls by as much as the wheel moved.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `scrollMode` (text, required): "line": one row for each notch.<br>"smooth": the wheel's own distance, which is what a trackpad wants.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "line".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxScrollMode`.*
+
+##### `ce.components.listbox.dragScroll(target [, dragScroll]) -> boolean`
+
+Let the list be scrolled by dragging it, or not.
+
+Example: `ce.components.listbox.dragScroll("Presets")` switches the drag scroll on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `dragScroll` (true or false, optional): true: a drag scrolls, and picks no row.<br>false: a press picks the row under it.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxDragScroll`.*
+
+##### `ce.components.listbox.momentum(target [, momentum]) -> boolean`
+
+Let the list coast on after a drag is let go, or stop at once.
+
+Example: `ce.components.listbox.momentum("Presets")` switches the momentum on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `momentum` (true or false, optional): true: it coasts and slows.<br>false: it stops.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Only with `dragScroll()` on and `scrollMode()` "smooth".
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxMomentum`.*
+
+##### `ce.components.listbox.density(target, density) -> boolean`
+
+Set how tall the rows are: comfortable or compact.
+
+Example: `ce.components.listbox.density("Presets", "compact")` draws the rows closer together.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `density` (text, required): "comfortable": the text's height and 10 pixels.<br>"compact": the text's height and 6.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- No effect on a list with a row height set in the inspector.
+- Default: "comfortable".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxDensity`.*
+
+##### `ce.components.listbox.twoLine(target [, twoLine]) -> boolean`
+
+Show each row's subtitle on a second line, or only its name.
+
+Example: `ce.components.listbox.twoLine("Presets")` switches the two line on if it is off, and off if it is on.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `twoLine` (true or false, optional): true: two lines, and taller rows.<br>false: one.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxTwoLine`.*
+
+##### `ce.components.listbox.showIcons(target [, showIcons]) -> boolean`
+
+Show or hide the icon of each row that has one.
+
+Example: `ce.components.listbox.showIcons("Presets")` shows the icons if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `showIcons` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxShowIcons`.*
+
+##### `ce.components.listbox.showBadges(target [, showBadges]) -> boolean`
+
+Show or hide the badge at the end of each row that has one.
+
+Example: `ce.components.listbox.showBadges("Presets")` shows the badges if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `showBadges` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxShowBadges`.*
+
+##### `ce.components.listbox.showSwatch(target [, showSwatch]) -> boolean`
+
+Show or hide the colour stripe of each row that has one.
+
+Example: `ce.components.listbox.showSwatch("Presets")` shows the swatch if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `showSwatch` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: hidden.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxShowSwatch`.*
+
+##### `ce.components.listbox.emptyText(target, emptyText) -> boolean`
+
+Set what the list says when it has no rows.
+
+Example: `ce.components.listbox.emptyText("Presets", "No presets")` writes No presets in an empty list.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `emptyText` (text, required): The text.<br>"": nothing is written.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Also shown when the search leaves no row.
+- Default: "No items".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `listboxEmptyText`.*
+
+##### `ce.components.listbox.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.listbox.read("Presets")` gives every setting as a table.
+
+- `target` (control name, required): The Listbox's control, by name.<br>Not a Listbox: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `listboxRead`.*
+
+#### ce.components.keyboard: Keyboard
+
+A piano keyboard to play notes from: which keys it has, what it sends for them, whether keys stay down, and what it does with a key outside its scale.
+
+##### `ce.components.keyboard.lowNote(target, lowNote) -> boolean`
+
+Set the lowest key it draws.
+
+Example: `ce.components.keyboard.lowNote("Keys", 36)` starts the keyboard at note 36.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `lowNote` (number, required): MIDI note number.<br>Above `highNote()`: the two change places.<br>Range: 0 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 48.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardLowNote`.*
+
+##### `ce.components.keyboard.highNote(target, highNote) -> boolean`
+
+Set the highest key it draws.
+
+Example: `ce.components.keyboard.highNote("Keys", 96)` ends the keyboard at note 96.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `highNote` (number, required): MIDI note number.<br>Below `lowNote()`: the two change places.<br>Range: 0 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 72.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardHighNote`.*
+
+##### `ce.components.keyboard.octave(target, octave) -> boolean`
+
+Shift every note it sends by whole octaves.
+
+Example: `ce.components.keyboard.octave("Keys", 1)` sends every key an octave higher.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `octave` (number, required): Octaves; below 0 is down.<br>Range: -4 ↔ 4, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The keys drawn stay where they are. A note shifted past 0 or 127 is sent as 0 or 127.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardOctave`.*
+
+##### `ce.components.keyboard.transpose(target, transpose) -> boolean`
+
+Shift every note it sends by semitones.
+
+Example: `ce.components.keyboard.transpose("Keys", -2)` sends every key two semitones lower.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `transpose` (number, required): Semitones; below 0 is down.<br>Range: -24 ↔ 24, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Added to `octave()`.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardTranspose`.*
+
+##### `ce.components.keyboard.channel(target, channel) -> boolean`
+
+Set the MIDI channel it sends on.
+
+Example: `ce.components.keyboard.channel("Keys", 2)` sends its notes on channel 2.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `channel` (number, required): MIDI channel.<br>Range: 1 ↔ 16, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardChannel`.*
+
+##### `ce.components.keyboard.velocity(target, velocity) -> boolean`
+
+Set how hard every key plays.
+
+Example: `ce.components.keyboard.velocity("Keys", 127)` plays every key at full velocity.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `velocity` (number, required): Velocity.<br>Range: 1 ↔ 127, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 100.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardVelocity`.*
+
+##### `ce.components.keyboard.latch(target [, latch]) -> boolean`
+
+Keep a key down until it is pressed again, or let it up with the pointer.
+
+Example: `ce.components.keyboard.latch("Keys")` switches the latch on if it is off, and off if it is on.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `latch` (true or false, optional): true: a press holds the key, and a second press lets it go.<br>false: the key is down while the pointer is.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardLatch`.*
+
+##### `ce.components.keyboard.scaleLock(target, scaleLock) -> boolean`
+
+Set what a key outside the scale does.
+
+Example: `ce.components.keyboard.scaleLock("Keys", "quantize")` moves a key outside the scale to the nearest note in it.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `scaleLock` (text, required): "off": it plays.<br>"quantize": the nearest note of the scale plays instead; the lower one where two are as near.<br>"refuse": nothing plays.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The scale is `key()` and `scale()`. Keys outside it are shaded whichever is chosen.
+- Default: "off".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardScaleLock`.*
+
+##### `ce.components.keyboard.key(target, key) -> boolean`
+
+Set the key of its scale.
+
+Example: `ce.components.keyboard.key("Keys", "F#")` shades and locks the keys in F♯.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `key` (number or name, required): The key's note: "C", "F#", "Eb", in any case; or a number, 0 C to 11 B.<br>Past 11 or below 0: round the octave; 12 is C.<br>A fraction: rounded.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Following the panel's key: replaced at its next change.
+- Default: 0 (C).
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardKey`.*
+
+##### `ce.components.keyboard.scale(target, scale) -> boolean`
+
+Set its scale.
+
+Example: `ce.components.keyboard.scale("Keys", "dorian")` shades and locks the keys to the Dorian scale.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `scale` (text, required): One of "major", "minor", "harmonicMinor", "melodicMinor", "dorian", "phrygian", "lydian", "mixolydian", "locrian", "pentatonicMaj", "pentatonicMin" or "blues". Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Following the panel's key: replaced at its next change.
+- Default: "major".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardScale`.*
+
+##### `ce.components.keyboard.followPanelKey(target [, followPanelKey]) -> boolean`
+
+Follow the panel's key and scale, or keep its own.
+
+Example: `ce.components.keyboard.followPanelKey("Keys", true)` takes the panel's key and scale, and changes with them.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `followPanelKey` (true or false, optional): true: the panel's key and scale, at once and at every change.<br>false: its own.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: false.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardFollowPanelKey`.*
+
+##### `ce.components.keyboard.showLabels(target [, showLabels]) -> boolean`
+
+Show or hide the octave names on the C keys.
+
+Example: `ce.components.keyboard.showLabels("Keys")` shows the labels if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `showLabels` (true or false, optional): true: shown, where a key is wide enough for one.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `keyboardShowLabels`.*
+
+##### `ce.components.keyboard.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.keyboard.read("Keys")` gives every setting as a table.
+
+- `target` (control name, required): The Keyboard's control, by name.<br>Not a Keyboard: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `keyboardRead`.*
+
+#### ce.components.numpad: Numpad
+
+A keypad to type a number on: the lowest and highest it takes, how many digits, when an entry is sent, and which of its keys and its readout it shows.
+
+##### `ce.components.numpad.min(target, min) -> boolean`
+
+Set the lowest number it takes.
+
+Example: `ce.components.numpad.min("Program", 1)` refuses an entry below 1.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `min` (number, required): The lowest value.<br>Above `max()`: the two change places.<br>Range: -9999 ↔ 9999, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- An entry below it is refused and stays in the readout, in red; it is not moved up.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadMin`.*
+
+##### `ce.components.numpad.max(target, max) -> boolean`
+
+Set the highest number it takes.
+
+Example: `ce.components.numpad.max("Program", 128)` refuses an entry above 128.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `max` (number, required): The highest value.<br>Below `min()`: the two change places.<br>Range: -9999 ↔ 9999, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- An entry above it is refused and stays in the readout, in red; it is not moved down.
+- Default: 127.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadMax`.*
+
+##### `ce.components.numpad.digits(target, digits) -> boolean`
+
+Set how many digits an entry may have.
+
+Example: `ce.components.numpad.digits("Program", 2)` takes entries of one or two digits.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `digits` (number, required): Digits.<br>Range: 1 ↔ 6, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A digit past that many is not taken.
+- Default: 3.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadDigits`.*
+
+##### `ce.components.numpad.commitOnLength(target [, commitOnLength]) -> boolean`
+
+Send an entry as soon as it has all its digits, or wait for the Enter key.
+
+Example: `ce.components.numpad.commitOnLength("Program")` switches the commit on length on if it is off, and off if it is on.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `commitOnLength` (true or false, optional): true: sent when `digits()` digits are typed; a leading 0 counts as one.<br>false: sent by the Enter key.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: off.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadCommitOnLength`.*
+
+##### `ce.components.numpad.displayOffset(target, displayOffset) -> boolean`
+
+Set how far the number typed and shown is from the value sent.
+
+Example: `ce.components.numpad.displayOffset("Program", 1)` shows and takes 1 to 128 for the values 0 to 127.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `displayOffset` (number, required): Added to the value to show it, and taken off what is typed to send it.<br>Range: -99 ↔ 99, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- `min()` and `max()` are of the value sent.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadDisplayOffset`.*
+
+##### `ce.components.numpad.placeholder(target, placeholder) -> boolean`
+
+Set what the readout shows before anything is typed.
+
+Example: `ce.components.numpad.placeholder("Program", "blank")` leaves the readout empty until a key is pressed.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `placeholder` (text, required): "value": the number entered last.<br>"blank": nothing.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "value".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadPlaceholder`.*
+
+##### `ce.components.numpad.editable(target [, editable]) -> boolean`
+
+Let its keys be pressed, or not.
+
+Example: `ce.components.numpad.editable("Program", false)` stops the keys taking presses.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `editable` (true or false, optional): true: the keys take presses.<br>false: presses do nothing.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: true.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadEditable`.*
+
+##### `ce.components.numpad.showDisplay(target [, showDisplay]) -> boolean`
+
+Show or hide the readout above the keys.
+
+Example: `ce.components.numpad.showDisplay("Program")` shows the display if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `showDisplay` (true or false, optional): true: shown.<br>false: hidden, and the keys take its room.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadShowDisplay`.*
+
+##### `ce.components.numpad.showClear(target [, showClear]) -> boolean`
+
+Show or hide the C key, which empties the entry.
+
+Example: `ce.components.numpad.showClear("Program")` shows the clear if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `showClear` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadShowClear`.*
+
+##### `ce.components.numpad.showEnter(target [, showEnter]) -> boolean`
+
+Show or hide the Enter key, which sends the entry.
+
+Example: `ce.components.numpad.showEnter("Program")` shows the enter if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `showEnter` (true or false, optional): true: shown.<br>false: hidden.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Hidden with `commitOnLength()` off, nothing sends an entry.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `numpadShowEnter`.*
+
+##### `ce.components.numpad.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.numpad.read("Program")` gives every setting as a table.
+
+- `target` (control name, required): The Numpad's control, by name.<br>Not a Numpad: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `numpadRead`.*
+
 
 ### Displays
 
@@ -16165,6 +17360,1199 @@ Good to know:
 - Rejected: no result, with a console error.
 
 *Short name: `pixelRead`.*
+
+#### ce.components.shape: Shape
+
+A drawn shape that fills its control's box: which shape, the angle it is turned to, whether it is filled and outlined, and how the outline is drawn.
+
+##### `ce.components.shape.kind(target, kind) -> boolean`
+
+Set which shape it is.
+
+Example: `ce.components.shape.kind("Arrow", "star")` draws a star.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `kind` (text, required): A shape: "rectangle", "ellipse", "line", "triangle", "righttriangle", "parallelogram", "trapezoid", "diamond", "pentagon", "hexagon", "star", "chevron", "arrow" or "plus".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Every shape fills the control's box: a line runs from its top left corner to its bottom right.
+- Default: "rectangle".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeKind`.*
+
+##### `ce.components.shape.rotation(target, rotation) -> boolean`
+
+Turn the shape about its centre.
+
+Example: `ce.components.shape.rotation("Arrow", 90)` turns the shape a quarter turn clockwise.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `rotation` (number, required): Degrees, clockwise; below 0 is anticlockwise.<br>Range: -360 ↔ 360.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The control's box does not turn, and a corner turned past its edge is not drawn.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeRotation`.*
+
+##### `ce.components.shape.filled(target [, filled]) -> boolean`
+
+Fill the shape, or leave it empty.
+
+Example: `ce.components.shape.filled("Arrow")` switches the fill enabled on if it is off, and off if it is on.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `filled` (true or false, optional): true: filled.<br>false: empty.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A line has no inside and is never filled.
+- Default: filled.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeFilled`.*
+
+##### `ce.components.shape.outlined(target [, outlined]) -> boolean`
+
+Draw the shape's outline, or not.
+
+Example: `ce.components.shape.outlined("Arrow")` switches the stroke enabled on if it is off, and off if it is on.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `outlined` (true or false, optional): true: drawn.<br>false: not drawn.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A line with no outline draws nothing.
+- Default: drawn.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeOutlined`.*
+
+##### `ce.components.shape.strokeWidth(target, strokeWidth) -> boolean`
+
+Set how thick the outline is.
+
+Example: `ce.components.shape.strokeWidth("Arrow", 3)` draws the outline three pixels thick.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `strokeWidth` (number, required): Pixels.<br>0: no outline.<br>Range: 0 ↔ 40.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The shape is drawn smaller by half of it, so the outline stays inside the control's box.
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeStrokeWidth`.*
+
+##### `ce.components.shape.strokeStyle(target, strokeStyle) -> boolean`
+
+Set how the outline is drawn: solid, dashed or dotted.
+
+Example: `ce.components.shape.strokeStyle("Arrow", "dashed")` draws the outline in dashes.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `strokeStyle` (text, required): "solid": one line.<br>"dashed": dashes `strokeDash()` long.<br>"dotted": round dots, twice the outline's thickness apart.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "solid".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeStrokeStyle`.*
+
+##### `ce.components.shape.strokeDash(target, strokeDash) -> boolean`
+
+Set how long each dash of a dashed outline is.
+
+Example: `ce.components.shape.strokeDash("Arrow", 12)` draws dashes twelve pixels long.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `strokeDash` (number, required): Pixels; the space between two dashes is 0.6 of it.<br>Range: 1 ↔ 40.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only while `strokeStyle()` is "dashed".
+- Default: 6.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeStrokeDash`.*
+
+##### `ce.components.shape.lineCap(target, lineCap) -> boolean`
+
+Set how the ends of a line are drawn.
+
+Example: `ce.components.shape.lineCap("Arrow", "round")` rounds the ends of the line.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `lineCap` (text, required): "butt": cut off flat at the end.<br>"round": rounded, past the end by half the thickness.<br>"square": flat, past the end by half the thickness.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only for a line. A dotted line's ends are round.
+- Default: "butt".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeLineCap`.*
+
+##### `ce.components.shape.cornerRadius(target, cornerRadius) -> boolean`
+
+Round the corners of a rectangle.
+
+Example: `ce.components.shape.cornerRadius("Arrow", 8)` rounds each corner by eight pixels.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `cornerRadius` (number, required): Pixels.<br>More than half the shorter side: half the shorter side.<br>Range: 0 ↔ 400.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only for a rectangle.
+- Default: 0.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `shapeCornerRadius`.*
+
+##### `ce.components.shape.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.shape.read("Arrow")` gives every setting as a table.
+
+- `target` (control name, required): The Shape's control, by name.<br>Not a Shape: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `shapeRead`.*
+
+#### ce.components.curvedisplay: Curve Display
+
+A curve, drawn: one filter's response and the controls it follows, an equaliser's bands, or an oscillator's waveform.
+
+##### `ce.components.curvedisplay.mode(target, mode) -> boolean`
+
+Set whether it draws one filter, an equaliser or a waveform.
+
+Example: `ce.components.curvedisplay.mode("Filter", "eq")` draws the equaliser's bands, added together.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `mode` (text, required): "filter": one filter, from `type()`, `slope()`, `cutoff()` and `resonance()`, with a dot at its cutoff.<br>"eq": its bands added together, with a dot for each.<br>"wave": an oscillator's waveform, from `wave()`, `waveWidth()` and `waveLevel()`.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Each mode keeps its own settings: changing mode loses neither.
+- Default: "filter".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayMode`.*
+
+##### `ce.components.curvedisplay.bandKind(target, index, kind) -> boolean`
+
+Set what one equaliser band is, by its number.
+
+Example: `ce.components.curvedisplay.bandKind("Filter", 1, "lowshelf")` makes band 1 a low shelf.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `kind` (text, required): "lowshelf": lifts or lowers everything below its frequency.<br>"peak": a bell, lifting or lowering a band around its frequency.<br>"highshelf": lifts or lowers everything above its frequency.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Drawn only while `mode()` is "eq".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandKind`.*
+
+##### `ce.components.curvedisplay.bandFrequency(target, index, freq) -> boolean`
+
+Set where one equaliser band sits, by its number.
+
+Example: `ce.components.curvedisplay.bandFrequency("Filter", 2, 0.5)` puts band 2 halfway along the plot.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `freq` (number, required): Part of the way from `lowest()` to `highest()`, even in octaves.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While the band's frequency follows a control, set in the inspector, that control's value is drawn instead.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandFrequency`.*
+
+##### `ce.components.curvedisplay.bandGain(target, index, gain) -> boolean`
+
+Set how much one equaliser band boosts or cuts, by its number.
+
+Example: `ce.components.curvedisplay.bandGain("Filter", 2, 0.75)` boosts band 2 by half of the range.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `gain` (number, required): 0.5: flat.<br>1: a boost of `gainRange()` dB.<br>0: a cut of as much.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While the band's gain follows a control, set in the inspector, that control's value is drawn instead.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandGain`.*
+
+##### `ce.components.curvedisplay.bandWidth(target, index, q) -> boolean`
+
+Set how narrow one equaliser bell is, by its number.
+
+Example: `ce.components.curvedisplay.bandWidth("Filter", 2, 0.8)` narrows band 2 to a sharp bell.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `index` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `q` (number, required): 0: broad, a Q of 0.4.<br>1: narrow, a Q of 10.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A shelf has no width: kept, and drawn when the band is made a bell.
+- While the band's width follows a control, set in the inspector, that control's value is drawn instead.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandWidth`.*
+
+##### `ce.components.curvedisplay.gainRange(target, gainRange) -> boolean`
+
+Set how far an equaliser band boosts and cuts at the ends of its gain.
+
+Example: `ce.components.curvedisplay.gainRange("Filter", 15)` draws full gain as 15 dB up, and none as 15 dB down.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `gainRange` (number, required): Decibels.<br>Range: 1 ↔ 48.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The plot grows to fit it.
+- Default: 18.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayGainRange`.*
+
+##### `ce.components.curvedisplay.bandSource(target, band, value [, name]) -> boolean`
+
+Name the control one value of an equaliser band follows.
+
+Example: `ce.components.curvedisplay.bandSource("Filter", 2, "gain", "Mid Gain")` makes band 2's gain follow the control called Mid Gain.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `band` (number, required): Band number, counted from 1.<br>A fraction: rounded.<br>Not one of the bands: rejected with a console error.
+- `value` (text, required): "frequency": where the band sits. Dragging its dot sideways moves the control.<br>"gain": how much it boosts or cuts. Dragging its dot up and down moves the control.<br>"width": how narrow a bell is.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is the value's 0 to 1.<br>Not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Read back with `read()`: the names band by band, as "frequency, gain, width".
+- Returns true if the link was made or cleared, false if refused.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayBandSource`.*
+
+##### `ce.components.curvedisplay.wave(target, wave) -> boolean`
+
+Set which waveform it draws.
+
+Example: `ce.components.curvedisplay.wave("Filter", "saw")` draws a sawtooth.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `wave` (text, required): A shape: "sine", "triangle", "saw", "square", "pulse" or "noise".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Drawn only while `mode()` is "wave".
+- While a selector is linked by `waveSource()`, a shape its chosen label names is drawn instead.
+- Default: "sine".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayWave`.*
+
+##### `ce.components.curvedisplay.waveWidth(target, waveWidth) -> boolean`
+
+Set a pulse's width or a triangle's lean.
+
+Example: `ce.components.curvedisplay.waveWidth("Filter", 0.25)` narrows the pulse to about a quarter of its cycle.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `waveWidth` (number, required): 0.5: a square pulse, an even triangle.<br>1: the widest pulse; a triangle leant into a rising saw.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The other shapes have no width: kept, and drawn when the shape is a pulse or a triangle.
+- While a control is linked by `waveWidthSource()`, that control's value is drawn instead.
+- Default: 0.5.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayWaveWidth`.*
+
+##### `ce.components.curvedisplay.waveLevel(target, waveLevel) -> boolean`
+
+Set how tall the waveform is drawn.
+
+Example: `ce.components.curvedisplay.waveLevel("Filter", 0.5)` draws the waveform at half height.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `waveLevel` (number, required): 0: a flat line.<br>1: full height.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a control is linked by `waveLevelSource()`, that control's value is drawn instead.
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayWaveLevel`.*
+
+##### `ce.components.curvedisplay.cycles(target, cycles) -> boolean`
+
+Set how many cycles of the waveform are drawn.
+
+Example: `ce.components.curvedisplay.cycles("Filter", 3)` draws three cycles across the plot.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `cycles` (number, required): Whole cycles.<br>Range: 1 ↔ 8, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: 2.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayCycles`.*
+
+##### `ce.components.curvedisplay.waveSource(target [, name]) -> boolean`
+
+Name the selector whose choice is the waveform.
+
+Example: `ce.components.curvedisplay.waveSource("Filter", "Osc Wave")` makes the waveform follow the selector called Osc Wave.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its chosen label is read for a shape, as in "Sine", "Tri", "Saw", "Square", "PWM" or "Noise". A label that names none leaves the shape as `wave()` set it.<br>Not on this panel, or not a combo box, radio group or other selector: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "waveSource")` gives the control's name.
+
+*Short name: `curveDisplayWaveSource`.*
+
+##### `ce.components.curvedisplay.waveWidthSource(target [, name]) -> boolean`
+
+Name the control whose value is the width.
+
+Example: `ce.components.curvedisplay.waveWidthSource("Filter", "Pulse Width")` makes the pulse follow the control called Pulse Width.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is the narrowest to the widest. Dragging the dot sideways moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "waveWidthSource")` gives the control's name.
+
+*Short name: `curveDisplayWaveWidthSource`.*
+
+##### `ce.components.curvedisplay.waveLevelSource(target [, name]) -> boolean`
+
+Name the control whose value is the level.
+
+Example: `ce.components.curvedisplay.waveLevelSource("Filter", "Osc Level")` makes the waveform's height follow the control called Osc Level.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is a flat line to full height. Dragging the dot up and down moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "waveLevelSource")` gives the control's name.
+
+*Short name: `curveDisplayWaveLevelSource`.*
+
+##### `ce.components.curvedisplay.type(target, type) -> boolean`
+
+Set which filter it draws.
+
+Example: `ce.components.curvedisplay.type("Filter", "highpass")` draws a high-pass filter.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `type` (text, required): "lowpass": passes what is below the cutoff.<br>"highpass": passes what is above it.<br>"bandpass": passes a band around it.<br>"notch": removes a band around it.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a selector is linked by `typeSource()`, a type its chosen label names is drawn instead.
+- Default: "lowpass".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayType`.*
+
+##### `ce.components.curvedisplay.slope(target, slope) -> boolean`
+
+Set how steeply it cuts.
+
+Example: `ce.components.curvedisplay.slope("Filter", "12")` draws a 12 dB per octave filter.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `slope` (text, required): "12": 12 dB per octave.<br>"24": 24 dB per octave.<br>Text, in quotes.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a selector is linked by `typeSource()`, a slope its chosen label names is drawn instead.
+- Default: "24".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplaySlope`.*
+
+##### `ce.components.curvedisplay.cutoff(target, cutoff) -> boolean`
+
+Set where its own cutoff sits.
+
+Example: `ce.components.curvedisplay.cutoff("Filter", 0.5)` puts the cutoff halfway along the plot.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `cutoff` (number, required): Part of the way from `lowest()` to `highest()`, even in octaves.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a control is linked by `cutoffSource()`, that control's value is drawn instead.
+- Default: 0.6.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayCutoff`.*
+
+##### `ce.components.curvedisplay.resonance(target, resonance) -> boolean`
+
+Set how tall its own resonance peak is.
+
+Example: `ce.components.curvedisplay.resonance("Filter", 0.8)` draws a tall peak at the cutoff.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `resonance` (number, required): 0: no peak.<br>1: a peak `peak()` dB tall.<br>Range: 0 ↔ 1.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- While a control is linked by `resonanceSource()`, that control's value is drawn instead.
+- Default: 0.3.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayResonance`.*
+
+##### `ce.components.curvedisplay.cutoffSource(target [, name]) -> boolean`
+
+Name the control whose value is the cutoff.
+
+Example: `ce.components.curvedisplay.cutoffSource("Filter", "Cutoff")` makes the curve follow the control called Cutoff.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is the plot, left to right. Dragging the dot sideways moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "cutoffSource")` gives the control's name.
+
+*Short name: `curveDisplayCutoffSource`.*
+
+##### `ce.components.curvedisplay.resonanceSource(target [, name]) -> boolean`
+
+Name the control whose value is the resonance.
+
+Example: `ce.components.curvedisplay.resonanceSource("Filter", "Resonance")` makes the peak follow the control called Resonance.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its range is no peak to the tallest. Dragging the dot up and down moves it.<br>Not on this panel, or not a knob, slider or other range control: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "resonanceSource")` gives the control's name.
+
+*Short name: `curveDisplayResonanceSource`.*
+
+##### `ce.components.curvedisplay.typeSource(target [, name]) -> boolean`
+
+Name the selector whose choice is the filter type.
+
+Example: `ce.components.curvedisplay.typeSource("Filter", "Filter Type")` makes the curve follow the selector called Filter Type.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): The driving control's name.<br>Left out, or "": unlinked.<br>Its chosen label is read for a type and a slope, as in "LP 24", "High Pass", "BPF 12" or "Notch". What the label does not say stays as `type()` and `slope()` set it.<br>Not on this panel, or not a combo box, radio group or other selector: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- `read(target, "typeSource")` gives the control's name.
+
+*Short name: `curveDisplayTypeSource`.*
+
+##### `ce.components.curvedisplay.lowest(target, lowest) -> boolean`
+
+Set the frequency at the left edge of the plot.
+
+Example: `ce.components.curvedisplay.lowest("Filter", 40)` starts the plot at 40 Hz.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `lowest` (number, required): Hertz.<br>Range: 1 ↔ 100000.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A cutoff of 0 sits here.
+- Default: 20.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayLowest`.*
+
+##### `ce.components.curvedisplay.highest(target, highest) -> boolean`
+
+Set the frequency at the right edge of the plot.
+
+Example: `ce.components.curvedisplay.highest("Filter", 16000)` ends the plot at 16 kHz.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `highest` (number, required): Hertz.<br>Less than twice `lowest()`: drawn as twice `lowest()`.<br>Range: 2 ↔ 200000.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A cutoff of 1 sits here.
+- Default: 20000.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayHighest`.*
+
+##### `ce.components.curvedisplay.peak(target, peak) -> boolean`
+
+Set how tall the peak is drawn at full resonance.
+
+Example: `ce.components.curvedisplay.peak("Filter", 24)` draws full resonance as a 24 dB peak.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `peak` (number, required): Decibels.<br>0: resonance draws nothing.<br>Range: 0 ↔ 48.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The plot grows to fit it.
+- Default: 18.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayPeak`.*
+
+##### `ce.components.curvedisplay.editable(target [, editable]) -> boolean`
+
+Let the dot be dragged, or not.
+
+Example: `ce.components.curvedisplay.editable("Filter")` switches the editable on if it is off, and off if it is on.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `editable` (true or false, optional): true: dragging the dot moves the cutoff and the resonance.<br>false: it only shows them.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A drag moves the linked controls, and what they send is sent. With no link it moves the display's own `cutoff()` and `resonance()`.
+- Default: on.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayEditable`.*
+
+##### `ce.components.curvedisplay.showGrid(target [, showGrid]) -> boolean`
+
+Show or hide the grid.
+
+Example: `ce.components.curvedisplay.showGrid("Filter")` shows the grid if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showGrid` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- A line at 100 Hz, 1 kHz and 10 kHz where they are inside the plot, and one every 12 dB.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowGrid`.*
+
+##### `ce.components.curvedisplay.showLabels(target [, showLabels]) -> boolean`
+
+Show or hide the frequency under each grid line.
+
+Example: `ce.components.curvedisplay.showLabels("Filter")` shows the labels if they are hidden, and hides them if they are shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showLabels` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Only while the grid is shown.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowLabels`.*
+
+##### `ce.components.curvedisplay.showDot(target [, showDot]) -> boolean`
+
+Show or hide the dot at the cutoff.
+
+Example: `ce.components.curvedisplay.showDot("Filter")` shows the dot if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showDot` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Hidden, it can still be dragged.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowDot`.*
+
+##### `ce.components.curvedisplay.showReadout(target [, showReadout]) -> boolean`
+
+Show or hide the cutoff in hertz.
+
+Example: `ce.components.curvedisplay.showReadout("Filter")` shows the readout if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `showReadout` (true or false, optional): Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Worked out from `lowest()` and `highest()`, not read from a device.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayShowReadout`.*
+
+##### `ce.components.curvedisplay.filled(target [, filled]) -> boolean`
+
+Shade the area under the curve, or leave it empty.
+
+Example: `ce.components.curvedisplay.filled("Filter")` switches the filled on if it is off, and off if it is on.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `filled` (true or false, optional): true: shaded.<br>false: only the line.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Default: shaded.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayFilled`.*
+
+##### `ce.components.curvedisplay.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.curvedisplay.read("Filter")` gives every setting as a table.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name. `read(target, "bandFrequency")`: the whole list; `read(target, "bandFrequency", 3)`: one band, counted from 1.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `curveDisplayRead`.*
+
+##### `ce.components.curvedisplay.size(target [, name]) -> number|table`
+
+Read how many elements a list has.
+
+Example: `ce.components.curvedisplay.size("Filter")` gives the length of every list as a table.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, optional): A list verb of this component, by name.<br>Left out: every list, as a table.<br>Not a list verb: rejected with a console error.
+
+Good to know:
+
+- `size(target)`: every list as a table, by verb name; `size(target, "bandFrequency")`: one number.
+- Returns the number.
+- Rejected: no result, with a console error.
+
+*Short name: `curveDisplaySize`.*
+
+##### `ce.components.curvedisplay.fill(target, name, values) -> boolean`
+
+Write a whole list in one call.
+
+Example: `ce.components.curvedisplay.fill("Filter", "bandKind", {"lowshelf", "peak"})` writes bands 1 and 2.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb: rejected with a console error.
+- `values` (list, required): A list, one value per element from the first.<br>Longer than the list: rejected with a console error.<br>Not a list: rejected with a console error.
+
+Good to know:
+
+- One undo step for the whole list, instead of one per element.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayFill`.*
+
+##### `ce.components.curvedisplay.insert(target, name [, index]) -> boolean`
+
+Add one element to a list.
+
+Example: `ce.components.curvedisplay.insert("Filter", "bandFrequency")` adds a band at the end.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot grow: rejected with a console error.
+- `index` (number, optional): Position of the new element, counted from 1.<br>A fraction: rounded.<br>Left out: after the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The new element is the canvas's own template. Appended; with an index, inserted before that position, counted from 1.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayInsert`.*
+
+##### `ce.components.curvedisplay.remove(target, name [, index]) -> boolean`
+
+Remove one element from a list.
+
+Example: `ce.components.curvedisplay.remove("Filter", "bandFrequency")` removes the last band.
+
+- `target` (control name, required): The Curve Display's control, by name.<br>Not a Curve Display: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot shrink: rejected with a console error.
+- `index` (number, optional): Element number, counted from 1.<br>A fraction: rounded.<br>Left out: the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The last; with an index, that one, counted from 1. An element the component needs stays: an envelope keeps its endpoints.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `curveDisplayRemove`.*
+
+
+### Layout
+
+Components that organise the panel rather than set a value: pages, scrolling and menus.
+
+#### ce.components.tabcontainer: Tab Container
+
+Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, where the strip is, and adding and removing pages.
+
+##### `ce.components.tabcontainer.page(target, page) -> boolean`
+
+Show one of the pages.
+
+Example: `ce.components.tabcontainer.page("Tabs", 2)` shows the second page.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `page` (number, required): Page number, counted from 1, as the tabs are from the left or the top.<br>Range: 1 ↔ the number of pages, whole.<br>A fraction: rounded.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- The controls on the other pages are hidden and take no pointer.
+- Default: 1.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerPage`.*
+
+##### `ce.components.tabcontainer.label(target, index, label) -> boolean`
+
+Set the name on one tab, by its number.
+
+Example: `ce.components.tabcontainer.label("Tabs", 2, "FX")` names the second tab FX.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `index` (number, required): Page number, counted from 1.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+- `label` (text, required): The name.<br>A number: written as text.<br>Left out: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerLabel`.*
+
+##### `ce.components.tabcontainer.icon(target, page [, name]) -> boolean`
+
+Put an icon on one tab, by its number, or take it off.
+
+Example: `ce.components.tabcontainer.icon("Tabs", 2, "Sliders")` puts the icon called Sliders on the second tab.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `page` (number, required): Page number, counted from 1.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+- `name` (text, optional): The icon's name, as the icon library lists it.<br>Left out, or "": no icon.<br>A name the library has not: kept, and drawn once an icon of that name is there.
+
+Good to know:
+
+- The icon sits left of the tab's name; a tab too narrow for both shows the icon alone.
+- Read back with `read()`: the names page by page, "" where there is none.
+- Returns true if the icon was set or cleared, false if refused.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerIcon`.*
+
+##### `ce.components.tabcontainer.move(target, from, to) -> boolean`
+
+Move one page to another place in the strip, with its tab and its controls.
+
+Example: `ce.components.tabcontainer.move("Tabs", 3, 1)` makes the third page the first.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `from` (number, required): Page number, counted from 1: the page to move.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+- `to` (number, required): Page number, counted from 1: the place it takes.<br>A fraction: rounded.<br>Not one of the pages: rejected with a console error.
+
+Good to know:
+
+- The pages between the two places move one along.
+- The page that is showing stays showing: `page()` reads its new number.
+- Returns true if the page is where it was asked to be, false if refused.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerMove`.*
+
+##### `ce.components.tabcontainer.showStrip(target [, showStrip]) -> boolean`
+
+Show or hide the strip of tabs.
+
+Example: `ce.components.tabcontainer.showStrip("Tabs")` shows the strip if it is hidden, and hides it if it is shown.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `showStrip` (true or false, optional): true: shown.<br>false: hidden, and the page takes its room.<br>Left out: toggles.<br>0, "", "false", "off" or "0": false. Case-insensitive.<br>Any other value: true.
+
+Good to know:
+
+- Hidden, the page is changed by `page()` or by a control bound to it.
+- Default: shown.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerShowStrip`.*
+
+##### `ce.components.tabcontainer.edge(target, edge) -> boolean`
+
+Set which edge the strip of tabs runs along.
+
+Example: `ce.components.tabcontainer.edge("Tabs", "left")` puts the tabs down the left side.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `edge` (text, required): "top" or "bottom": the tabs side by side.<br>"left" or "right": the tabs one under another.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "top".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerEdge`.*
+
+##### `ce.components.tabcontainer.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.tabcontainer.read("Tabs")` gives every setting as a table.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name. `read(target, "label")`: the whole list; `read(target, "label", 3)`: one page, counted from 1.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `tabContainerRead`.*
+
+##### `ce.components.tabcontainer.size(target [, name]) -> number|table`
+
+Read how many elements a list has.
+
+Example: `ce.components.tabcontainer.size("Tabs")` gives the length of every list as a table.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, optional): A list verb of this component, by name.<br>Left out: every list, as a table.<br>Not a list verb: rejected with a console error.
+
+Good to know:
+
+- `size(target)`: every list as a table, by verb name; `size(target, "label")`: one number.
+- Returns the number.
+- Rejected: no result, with a console error.
+
+*Short name: `tabContainerSize`.*
+
+##### `ce.components.tabcontainer.fill(target, name, values) -> boolean`
+
+Write a whole list in one call.
+
+Example: `ce.components.tabcontainer.fill("Tabs", "label", {"One", "Two"})` writes pages 1 and 2.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb: rejected with a console error.
+- `values` (list, required): A list, one value per element from the first.<br>Longer than the list: rejected with a console error.<br>Not a list: rejected with a console error.
+
+Good to know:
+
+- One undo step for the whole list, instead of one per element.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerFill`.*
+
+##### `ce.components.tabcontainer.insert(target, name [, index]) -> boolean`
+
+Add one element to a list.
+
+Example: `ce.components.tabcontainer.insert("Tabs", "label")` adds a page at the end.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot grow: rejected with a console error.
+- `index` (number, optional): Position of the new element, counted from 1.<br>A fraction: rounded.<br>Left out: after the last.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- The new element is the canvas's own template. Appended; with an index, inserted before that position, counted from 1.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerInsert`.*
+
+##### `ce.components.tabcontainer.remove(target, name [, index [, controls]]) -> boolean`
+
+Remove one element from a list.
+
+Example: `ce.components.tabcontainer.remove("Tabs", "label")` removes the last page.
+
+- `target` (control name, required): The Tab Container's control, by name.<br>Not a Tab Container: rejected with a console error.
+- `name` (text, required): A list verb of this component, by name.<br>Not a list verb, or a list that cannot shrink: rejected with a console error.
+- `index` (number, optional): Element number, counted from 1.<br>A fraction: rounded.<br>Left out: the last.<br>Not one the list has: rejected with a console error.
+- `controls` (text, optional): What becomes of the controls on the page.<br>"move": they go to the first page that is left.<br>"delete": they are removed with the page.<br>Case-insensitive.<br>Left out: "move".<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A page of a Tab Container is removed by its tab: `remove(target, "label", 2)`. The last page stays.
+- The last; with an index, that one, counted from 1. An element the component needs stays: an envelope keeps its endpoints.
+- Returns true.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `tabContainerRemove`.*
+
+#### ce.components.scrollarea: Scroll Area
+
+A window onto controls that take more room than it has: where it is scrolled to, which ways it scrolls, and how the wheel moves it.
+
+##### `ce.components.scrollarea.to(target [, x] [, y]) -> boolean`
+
+Scroll it to a point.
+
+Example: `ce.components.scrollarea.to("Rack", 0, 240)` scrolls 240 pixels down, at the left edge.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `x` (number, optional): Pixels from the left edge of what it holds to the left edge of the window.<br>Past either end: the nearest end.<br>A way it does not scroll: 0.<br>Left out: unchanged.<br>Invalid: rejected with a console error.
+- `y` (number, optional): Pixels from the top edge of what it holds to the top edge of the window.<br>Past either end: the nearest end.<br>A way it does not scroll: 0.<br>Left out: unchanged.<br>Invalid: rejected with a console error.<br>Both left out: rejected with a console error.
+
+Good to know:
+
+- Returns true. Already there: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+- Sent on the Scroll Area's scrollX and scrollY ports, as the wheel sends it.
+- `read(target, "to")` gives where it is now, as `{x, y}`.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaTo`.*
+
+##### `ce.components.scrollarea.direction(target, direction) -> boolean`
+
+Set which ways it scrolls.
+
+Example: `ce.components.scrollarea.direction("Rack", "both")` lets it scroll down and across.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `direction` (text, required): "vertical": up and down.<br>"horizontal": left and right; the wheel moves it sideways.<br>"both": both.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- A way in which everything fits shows no scrollbar and does not scroll.
+- Default: "vertical".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaDirection`.*
+
+##### `ce.components.scrollarea.scrollMode(target, scrollMode) -> boolean`
+
+Set how the wheel scrolls it: a set distance for each notch, or as far as the wheel moved.
+
+Example: `ce.components.scrollarea.scrollMode("Rack", "smooth")` scrolls as far as the wheel moved.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `scrollMode` (text, required): "line": `lineHeight()` pixels for each notch.<br>"smooth": the wheel's own distance, which is what a trackpad wants.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "line".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaScrollMode`.*
+
+##### `ce.components.scrollarea.lineHeight(target, lineHeight) -> boolean`
+
+Set how far one notch of the wheel scrolls it.
+
+Example: `ce.components.scrollarea.lineHeight("Rack", 48)` scrolls 48 pixels for each notch.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `lineHeight` (number, required): Pixels.<br>Range: 4 ↔ 200.<br>Outside the range: the nearest end.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Only while `scrollMode()` is "line".
+- Default: 24.
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `scrollAreaLineHeight`.*
+
+##### `ce.components.scrollarea.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.scrollarea.read("Rack")` gives every setting as a table.
+
+- `target` (control name, required): The Scroll Area's control, by name.<br>Not a Scroll Area: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `scrollAreaRead`.*
+
+#### ce.components.menubar: Menu Bar
+
+A row of titles that each drop a menu: what opens a menu, where the titles sit on the bar, and how tall the rows of the menus are. A row is changed by `ce.ui.menuRow`.
+
+##### `ce.components.menubar.opens(target, opens) -> boolean`
+
+Set what drops a title's menu: a click, a press, or the pointer resting on it.
+
+Example: `ce.components.menubar.opens("Bar", "hover")` drops a menu when the pointer rests on its title.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `opens` (text, required): "click": a click on the title.<br>"press": the title going down; letting go over a row picks it.<br>"hover": the pointer resting on the title.<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- With a menu open, moving to another title opens that one, whichever is chosen.
+- Default: "click".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `menuBarOpens`.*
+
+##### `ce.components.menubar.align(target, align) -> boolean`
+
+Set where the titles sit on the bar.
+
+Example: `ce.components.menubar.align("Bar", "right")` puts the titles at the right end of the bar.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `align` (text, required): "left", "center" or "right".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "left".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `menuBarAlign`.*
+
+##### `ce.components.menubar.density(target, density) -> boolean`
+
+Set how tall the rows of its menus are.
+
+Example: `ce.components.menubar.density("Bar", "roomy")` draws taller rows, for a touch screen.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `density` (text, required): "compact", "normal" or "roomy".<br>Case-insensitive.<br>Invalid: rejected with a console error.
+
+Good to know:
+
+- Default: "normal".
+- Returns true. Already set: true, with a console line.
+- Rejected: false, with a console error. Nothing changes.
+
+*Short name: `menuBarDensity`.*
+
+##### `ce.components.menubar.read(target [, name [, index]]) -> value`
+
+Read back a setting, or every setting.
+
+Example: `ce.components.menubar.read("Bar")` gives every setting as a table.
+
+- `target` (control name, required): The Menu Bar's control, by name.<br>Not a Menu Bar: rejected with a console error.
+- `name` (text, optional): A verb of this component, by name.<br>Left out: every setting, as a table.<br>Not a verb that sets something: rejected with a console error.
+- `index` (number, optional): Element number of a list verb, counted from 1.<br>A fraction: rounded.<br>Left out: the whole list.<br>Not one the list has: rejected with a console error.
+
+Good to know:
+
+- `read(target)`: every setting as a table, by verb name.
+- Returns the value.
+- Rejected: no result, with a console error.
+
+*Short name: `menuBarRead`.*
 
 
 ### Panel-wide

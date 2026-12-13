@@ -478,6 +478,13 @@ title), **Tabbed Container** (pages with tabs; set them up on its **Pages** tab 
 the page that was showing when you put it in) and **Scroll Area** (contents larger than the box,
 scrolled into view).
 
+On the **Pages** tab each page is a row: its name, an icon for its tab, and two arrows that move
+it earlier or later in the strip. A page can also be dragged by the grip at the left of its row
+and dropped on the row whose place it should take. A page keeps its controls wherever it goes, and
+the page that is showing stays the one showing. An icon sits left of the tab's name; a tab too
+narrow for both, or one with no name, shows the icon alone. A script does both with
+`tabContainerMove` and `tabContainerIcon`.
+
 A Tabbed Container's page can be bound like a value, on the **Device** tab with the port **Page**.
 Bound to a synth's part or mode parameter, the pages follow it both ways: choosing a page sends its
 number, and when the synth reports the parameter the page turns. Label the pages as the synth names
@@ -1516,6 +1523,82 @@ can be picked refuses all of it, one with only one refuses the Tour, and one who
 **underline** refuses Slide, since the lit title is underlined already. All of it plays in Preview and the
 exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 the line jumps to the title rather than sliding, and nothing flashes or spreads.
+
+### An envelope's axes
+
+An **Envelope** draws its shape and, until asked, nothing about what the shape is measured in. On
+its **Envelope** tab, under **Axes**, turn **Names** on and it writes two things in the corners of
+the plot: the level's name top left, and bottom right the time's name with what the whole axis
+stands for, "Time · 1000 ms". **Time** and **Level** are the names, **Span** the number and
+**Unit** the word after it; an empty name is left out, and the span stands alone. The span is a
+readout only: it does not change the shape. A script sets the same five with `envelopeShowAxisLabels`,
+`envelopeXLabel`, `envelopeYLabel`, `envelopeTimeMax` and `envelopeTimeUnit`.
+
+### A curve display
+
+A **Curve Display** (**Insert > Layout & Display > Curve Display**) draws a frequency response,
+of one filter or of an equaliser, or an oscillator's waveform. A filter's first: flat where the sound passes, falling away where it is cut, with a peak at the cutoff that
+grows with the resonance. It is the picture a synth's own screen shows above its filter knobs.
+
+It holds no value a synth hears. On its **Curve** tab, under **Follows**, point it at the controls
+that do:
+
+- **Cutoff** and **Resonance**: a knob or slider each. The curve moves as they move, whoever moves
+  them: your hand, a script, or the synth answering back.
+- **Type**: a combo box, radio group or other selector. The label of the chosen entry is read for a
+  type and a slope, so "LP 24", "High Pass", "BPF 12" and "Notch" all work as written. What a label
+  does not say stays as the tab's own **Type** and **Slope** set it.
+
+In Preview, drag the dot: sideways moves the linked Cutoff control and up and down the linked
+Resonance control, and they send whatever they are bound to, as if you had turned them. Hold Shift
+for a tenth of the movement. Nothing jumps when you press: the dot moves from where it is. With no
+control linked, the dot moves the display's own **Cutoff** and **Resonance**, which is all it shows
+on the canvas while you are editing. Preview is a rehearsal, so leaving it puts those two back; in
+an exported plugin they stay where the dot was left. Turn **Editable** off for a display that only
+shows.
+
+The curve is a textbook filter, low-pass, high-pass, band-pass or notch at 12 or 24 dB per octave.
+It is not a model of your synth's filter, and no synth says where a cutoff of 64 sits in hertz. So
+the left and right edges of the plot are yours to set, under **Scale**: **Lowest** is where a
+cutoff control at its minimum sits and **Highest** where it sits at its maximum. Take them from the
+synth's manual if the readout in the corner should match the instrument, or turn **Readout** off.
+**Peak** is how tall full resonance is drawn.
+
+Set **Draws** to **Equaliser** and the same control draws an equaliser instead: several bands
+added together, shaded up and down from the 0 dB line, with a numbered dot for each band. Under
+**Bands**, each band is a **Low shelf**, a **Bell** or a **High shelf** with a frequency, a gain
+(0.5 is flat) and, for a bell, a width; **+ Add** adds one and the cross removes one. Under its
+three numbers each band has three pickers, for the controls its frequency, gain and width follow.
+In Preview, press on a band's dot and drag: sideways moves its Frequency control and up and down
+its Gain control, and the corner reads out that band's frequency and gain while you hold it. A
+bell's dot is at its peak; a shelf's is at its corner, half way to its gain, where its curve is.
+A press between the dots takes hold of nothing. **Range**, under **Scale**, is how many dB a band
+boosts at full gain and cuts at none: take it from the instrument, 15 for an equaliser of plus and
+minus 15 dB. A shelf's corner and a bell's width are textbook shapes too, as the filter's are.
+
+Set **Draws** to **Waveform** and it draws an oscillator instead: a sine, triangle, saw, square,
+pulse or noise, as many **Cycles** of it as you ask for. **Width** is a pulse's width and a
+triangle's lean (0.5 is even; towards 1 it becomes a rising saw); the other shapes have none.
+**Level** is how tall it is drawn. Under **Follows**, **Shape** takes a selector and reads the
+chosen entry's label, so "Saw", "SQR", "Tri" and "PWM" work as written, and **Width** and
+**Level** take a knob or slider each. In Preview the dot sits on the top of the wave: sideways
+moves the Width control and up and down the Level control. The picture is the textbook shape, not
+a recording of the synth's output.
+
+The keys do what the pointer does. Tab to the display in Preview and the arrows move the dot:
+left and right its first value, up and down its second, a hundredth of the plot a press and a
+tenth with Shift. A linked control moves by at least one of its own steps, and sends. In an
+equaliser the arrows move band 1 until a number, **1** to **9**, chooses another, and **[** and
+**]** narrow and widen a bell, which no drag does. **Home** and **End** take the first value all
+the way down and up. A screen reader hears the display as a slider and its value in words, "Cutoff
+1.26 kHz, resonance 30%"; with **Editable** off it is a picture, and Tab passes it by.
+
+A script can do all of this: `curveDisplayMode`, the links by the controls' names
+(`curveDisplayCutoffSource`, `curveDisplayWaveWidthSource`, and `curveDisplayBandSource` for one
+band's frequency, gain or width), and every value the tab has. The scripting manual lists them.
+
+A control set draws it as it draws an envelope: the set's accent for the curve, its field colour
+behind, and a line as heavy as the set's other drawing.
 
 ### Importing artwork
 

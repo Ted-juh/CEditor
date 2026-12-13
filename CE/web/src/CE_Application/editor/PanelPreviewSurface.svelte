@@ -57,6 +57,7 @@
   import { get } from 'svelte/store';
   import { lcdDesignLayoutIds } from '../stores/lcdDesignLayout.js';
   import { provideDisplayLayouts } from '../stores/displayLayouts.js';
+  import { provideScrollPositions } from '../stores/scrollPositions.js';
   import { provideComponentPhases, takePendingPhase } from '../stores/componentPhases.js';
   import { updateControlProperty } from '../stores/controls.js';
   import { commitDeviceParameter } from '../stores/deviceProfiles.js';
@@ -115,6 +116,11 @@
     joystickConfig, joystickPos, joystickGeometry, joyFromPx,
   } from '../utils/joystickLayout.js';
   import { joystickMotionOf, joystickMoves } from '../utils/joystickMotion.js';
+  import {
+    curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal, curveMode, curveBands,
+    curveBandAt, curveBandDrag, curveWave, curveWaveDrag, curveHz, curveBandDb, formatCurveHz, formatCurveDb, formatCurveWave,
+  } from '../utils/curveLayout.js';
+  import { liveValuePatch } from '../scripting/liveValue.js';
   import {
     crossfaderConfig, crossfaderMix, crossfaderGeometry, crossfaderMixFromPx,
     crossfaderDetent,
@@ -743,6 +749,22 @@
     emitDeviceBindingsForPatch(control, { scrollX: next.x, scrollY: next.y });
     return next;
   }
+
+  // Where each Scroll Area is, and scrolling one, for scripts (stores/scrollPositions.js): the same
+  // clamp, session and ports as the wheel and the thumb.
+  onDestroy(provideScrollPositions({
+    at: (id) => {
+      const control = controlById(id);
+      if (control?._children?.Core?.controlType !== 'ScrollArea') return null;
+      const cfg = control._children.ScrollArea ?? {};
+      return sessionFor(control)?.scrollOffset ?? { x: cfg.scrollX ?? 0, y: cfg.scrollY ?? 0 };
+    },
+    to: (id, offset) => {
+      const control = controlById(id);
+      if (control?._children?.Core?.controlType !== 'ScrollArea') return null;
+      return setScrollOffset(control, offset);
+    },
+  }));
 
   function beginScrollDrag(control, point) {
     if (control?._children?.Core?.controlType !== 'ScrollArea') return;
@@ -1506,7 +1528,7 @@
     const resolved = applyKeyboardValueSource(control, resolveInteractiveControl(control, previewOverrides, { shareUnchanged: true }));
     // Last, each component's own motion that is on is told whether its Demo may play here (utils/motionSources.js:
     // `testSignals`, never in an exported plug-in), as ten functions here each used to tell one.
-    return withMotionSources(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved))))))))))))))))))))))))))))))), testSignals);
+    return withMotionSources(control, applyLabelShowsSource(control, applySetlistValueSource(control, applyHarmoniserValueSource(control, applyRecorderValueSource(control, applyPhraseValueSource(control, applySplitZoneValueSource(control, applyTransportValueSource(control, applyPanicValueSource(control, applyDrumPadsValueSource(control, applyNoteRibbonValueSource(control, applyStepSequencerValueSource(control, applyArpValueSource(control, applyChordPadValueSource(control, applyConstraintValueSource(control, applyConstellationValueSource(control, applyKineticValueSource(control, applyTuringValueSource(control, applyTimbreValueSource(control, applyRouterValueSource(control, applyLooperValueSource(control, applyOrbitValueSource(control, applyMacroValueSource(control, applyRibbonValueSource(control, applyNumpadValueSource(control, applyCrossfaderValueSource(control, applyJoystickValueSource(control, applyCurveValueSource(control, applyMatrixValueSource(control, applyEnvelopeValueSource(control, applyMeterValueSource(control, applyPixelValueSource(control, applyLcdValueSource(control, resolved)))))))))))))))))))))))))))))))), testSignals);
   }
 
   // A Label that shows something of a control (utils/labelShows.js): its words, from that control's
@@ -3116,6 +3138,285 @@
     joyDrag = { id: getControlId(control) };
     patchControlSession(getControlId(control), { joyPos: pos, joyTrail: joyTrailNext(control, pos), joyHeld: true });
     emitControlPortFanout(joyControlWith(control, pos), 'continuous');
+    return true;
+  }
+  // --- Curve Display: a filter's response, following the controls it is linked to -----------
+  //
+  // It holds nothing a device hears. Its cutoff and resonance are the linked knobs', read here as
+  // the meter reads its source, and a drag of its dot writes those knobs through their own
+  // session, so what they are bound to is sent by them, once, under their own send policy (the
+  // linked envelope's way, above). An axis with no link moves the display's own stored value.
+  const CURVE_PAD = 10;
+  const CURVE_AXES = ['cutoff', 'resonance'];
+  const CURVE_BAND_AXES = ['freq', 'gain', 'q'];
+  const CURVE_WAVE_AXES = ['waveWidth', 'waveLevel'];
+  let curveDragState = null; // { id, band, axes, start, startPoint, sources, locked, changed } while dragging a dot
+  function isCurveControl(control) {
+    return String(control?._children?.Core?.controlType ?? '') === 'CurveDisplay';
+  }
+  function curveGeomFor(control) {
+    const t = control?._children?.Transform ?? {};
+    return curveGeometry(numberOr(t.width, 0), numberOr(t.height, 0), CURVE_PAD);
+  }
+  // A linked control, when it is there and still produces a value.
+  function curveSourceById(sourceId) {
+    const id = String(sourceId ?? '');
+    const source = id ? controlById(id) : null;
+    return source && isRangeBehavior(getBehavior(source)) ? source : null;
+  }
+  // The linked control for one of the filter's two values.
+  function curveSource(control, axis) {
+    return curveSourceById(curveConfig(control)[`${axis}SourceId`]);
+  }
+  // What the links say right now: { cutoff, resonance, typeText }, each absent where there is no
+  // link. An unlinked axis reads the drag in progress, if there is one.
+  function curveLive(control, axes = CURVE_AXES) {
+    const own = sessionFor(control)?.curvePos;
+    const live = {};
+    for (const axis of axes) {
+      const source = curveSource(control, axis);
+      const at = source ? curveNormal(lcdSourceValueRange(source)) : null;
+      if (at !== null) live[axis] = at;
+      else if (own && typeof own === 'object' && own[axis] !== undefined) live[axis] = own[axis];
+    }
+    // The selector: the filter's names its type, the waveform's its shape.
+    const wave = axes === CURVE_WAVE_AXES;
+    const typeId = String(curveConfig(control)[wave ? 'waveSourceId' : 'typeSourceId'] ?? '');
+    const typeSource = typeId ? controlById(typeId) : null;
+    if (typeSource) live[wave ? 'shapeText' : 'typeText'] = String(lcdSourceInfo(typeSource)?.text ?? '');
+    return live;
+  }
+  // The same for an equaliser: beside each band, what its three links say, and for an unlinked
+  // value the drag in progress.
+  function curveLiveBands(control) {
+    const own = sessionFor(control)?.curveBands ?? {};
+    const bands = Array.isArray(curveConfig(control).bands) ? curveConfig(control).bands : [];
+    return bands.map((band, index) => {
+      const live = {};
+      for (const axis of CURVE_BAND_AXES) {
+        const source = curveSourceById(band?.[`${axis}SourceId`]);
+        const at = source ? curveNormal(lcdSourceValueRange(source)) : null;
+        if (at !== null) live[axis] = at;
+        else if (own[index]?.[axis] !== undefined) live[axis] = own[index][axis];
+      }
+      return live;
+    });
+  }
+  function applyCurveValueSource(control, resolved) {
+    if (!isCurveControl(control)) return resolved;
+    const base = resolved?.control ?? control;
+    const curve = base?._children?.Curve;
+    if (!curve) return resolved;
+    if (curveMode(curve) === 'eq') {
+      const live = curveLiveBands(control);
+      const active = sessionFor(control)?.curveActiveBand;
+      if (!Number.isInteger(active) && !live.some((band) => Object.keys(band).length)) return resolved;
+      const next = { ...curve, __bands: live, __activeBand: active };
+      return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+    }
+    if (curveMode(curve) === 'wave') {
+      const live = curveLive(control, CURVE_WAVE_AXES);
+      if (!Object.keys(live).length) return resolved;
+      const next = { ...curve, __waveWidth: live.waveWidth, __waveLevel: live.waveLevel, __shapeText: live.shapeText };
+      return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+    }
+    const live = curveLive(control);
+    if (live.cutoff === undefined && live.resonance === undefined && live.typeText === undefined) return resolved;
+    const next = { ...curve, __cutoff: live.cutoff, __resonance: live.resonance, __typeText: live.typeText };
+    return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+  }
+  // Move a linked knob or slider to a position in its own range, as a hand on it would.
+  function writeCurveSource(source, at, dragging) {
+    const behavior = getBehavior(source);
+    const min = getRangeMin(behavior), max = getRangeMax(behavior);
+    const value = snapRangeValue(behavior, min + at * (max - min));
+    const id = getControlId(source);
+    if (dragging && value === lcdSourceValueRange(source)?.value) return false;
+    patchControlSession(id, { ...liveValuePatch(value, source), dragging });
+    lcdActiveAt[id] = Date.now(); lcdActiveId = id;
+    rememberParameter(id);
+    return true;
+  }
+  // Pointer-down on a curve display: take hold of a dot. The filter's from wherever the pointer
+  // is; an equaliser's by pressing on it, since it has several. The drag is relative, so a press
+  // moves nothing: a jump to the pointer would be a jump in the sound.
+  function handleCurvePointerDown(control, localPoint) {
+    if (!isCurveControl(control) || curveConfig(control).editable === false) return false;
+    const cfg = curveConfig(control);
+    let band = -1, axes = CURVE_AXES, start, linkOf = (axis) => cfg[`${axis}SourceId`];
+    if (curveMode(cfg) === 'eq') {
+      const bands = curveBands(cfg, curveLiveBands(control));
+      band = curveBandAt(bands, curveGeomFor(control), cfg, localPoint.x, localPoint.y,
+        Math.max(14, numberOr(cfg.dotRadius, 6) + 8));
+      if (band < 0) return false;
+      axes = ['freq', 'gain'];
+      start = { kind: bands[band].kind, freq: bands[band].freq, gain: bands[band].gain };
+      linkOf = (axis) => cfg.bands[band]?.[`${axis}SourceId`];
+      patchControlSession(getControlId(control), { curveActiveBand: band });
+    } else if (curveMode(cfg) === 'wave') {
+      const wave = curveWave(cfg, curveLive(control, CURVE_WAVE_AXES));
+      axes = CURVE_WAVE_AXES;
+      start = { waveWidth: wave.width, waveLevel: wave.level };
+    } else {
+      const filter = curveFilter(cfg, curveLive(control));
+      start = { cutoff: filter.cutoff, resonance: filter.resonance };
+    }
+    const sources = {}, locked = {};
+    for (const axis of axes) {
+      const source = curveSourceById(linkOf(axis));
+      if (!source) continue;
+      if (isDisabled(source) || isReadOnly(source)) { locked[axis] = true; continue; }
+      sources[axis] = getControlId(source);
+      // The source's echo guard: what it sends must not come back and fight the hand.
+      updatePanelPreviewSession(sources[axis], { dragging: true });
+    }
+    curveDragState = { id: getControlId(control), band, axes, start, startPoint: localPoint, sources, locked, changed: new Set() };
+    return true;
+  }
+  function moveCurveDrag(control, local, fine) {
+    const drag = curveDragState;
+    const dx = local.x - drag.startPoint.x, dy = local.y - drag.startPoint.y;
+    const next = drag.band >= 0
+      ? curveBandDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine)
+      : drag.axes === CURVE_WAVE_AXES ? curveWaveDrag(drag.start, dx, dy, curveGeomFor(control), fine)
+        : curveDrag(drag.start, dx, dy, curveGeomFor(control), curveConfig(control), fine);
+    const own = {};
+    for (const axis of drag.axes) {
+      if (drag.locked[axis]) continue;
+      const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
+      if (source) { if (writeCurveSource(source, next[axis], true)) drag.changed.add(axis); }
+      else own[axis] = next[axis];
+    }
+    if (!Object.keys(own).length) return;
+    const session = sessionFor(control);
+    if (drag.band >= 0) {
+      const held = session?.curveBands ?? {};
+      patchControlSession(getControlId(control), { curveBands: { ...held, [drag.band]: { ...(held[drag.band] ?? {}), ...own } } });
+    } else {
+      patchControlSession(getControlId(control), { curvePos: { ...(session?.curvePos ?? {}), ...own } });
+    }
+  }
+  function finishCurveDrag(control, cancelled = false) {
+    const drag = curveDragState;
+    if (!drag) return false;
+    curveDragState = null;
+    for (const axis of drag.axes) {
+      const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
+      if (!source) continue;
+      // The last value again, as a commit; or, cancelled, the value the drag started from.
+      if (drag.changed.has(axis)) {
+        writeCurveSource(source, cancelled ? drag.start[axis] : curveNormal(lcdSourceValueRange(source)), false);
+      }
+      // Clear the source's echo guard even if the drag did not change a value.
+      updatePanelPreviewSession(drag.sources[axis], { dragging: false });
+    }
+    const id = getControlId(control);
+    const session = sessionFor(control);
+    if (drag.band >= 0) {
+      const own = session?.curveBands?.[drag.band];
+      const bands = curveConfig(control).bands;
+      if (own && !cancelled && Array.isArray(bands)) {
+        updateControlProperty(id, 'Curve.bands', bands.map((band, index) => (index === drag.band ? { ...band, ...own } : band)));
+      }
+      patchControlSession(id, { curveBands: undefined, curveActiveBand: undefined });
+      return true;
+    }
+    const own = session?.curvePos;
+    if (own && typeof own === 'object') {
+      if (!cancelled) {
+        for (const axis of drag.axes) {
+          if (own[axis] !== undefined) updateControlProperty(id, `Curve.${axis}`, own[axis]);
+        }
+      }
+      patchControlSession(id, { curvePos: undefined });
+    }
+    return true;
+  }
+  // Keys on a focused curve display, in Preview. The arrows move the dot as a drag does: left and
+  // right its first value, up and down its second, a hundredth of the plot a press and a tenth
+  // with Shift. An equaliser has several dots, so 1 to 9 choose the band the arrows move, and
+  // [ and ] narrow and widen a bell, which no drag does. A linked control is moved by at least
+  // one of its own steps and sends as a turn of it would; an unlinked value is the display's own.
+  // What a curve display is to a screen reader: a slider, since the keys move it, whose value is
+  // said in words. Its number is the first value, across the plot, as a percentage.
+  function curveSpoken(control) {
+    const cfg = curveConfig(control);
+    const percent = (value) => `${Math.round(numberOr(value, 0) * 100)}%`;
+    if (curveMode(cfg) === 'eq') {
+      const bands = curveBands(cfg, curveLiveBands(control));
+      const held = sessionFor(control)?.curveKeyBand;
+      const index = Number.isInteger(held) && held < bands.length ? held : 0;
+      const band = bands[index];
+      if (!band) return { now: 0, text: 'No bands' };
+      return { now: Math.round(band.freq * 100), text: `Band ${index + 1} of ${bands.length}, ${formatCurveHz(curveHz(band.freq, cfg))}, ${formatCurveDb(curveBandDb(band, cfg))}` };
+    }
+    if (curveMode(cfg) === 'wave') {
+      const wave = curveWave(cfg, curveLive(control, CURVE_WAVE_AXES));
+      return { now: Math.round(wave.width * 100), text: `${formatCurveWave(wave)}, level ${percent(wave.level)}` };
+    }
+    const filter = curveFilter(cfg, curveLive(control));
+    return { now: Math.round(filter.cutoff * 100), text: `Cutoff ${formatCurveHz(curveHz(filter.cutoff, cfg))}, resonance ${percent(filter.resonance)}` };
+  }
+  const CURVE_KEY_MOVES = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [1, -1], ArrowUp: [1, 1],
+    '[': [2, -1], ']': [2, 1], '{': [2, -1], '}': [2, 1] };
+  function curveKey(control, event) {
+    if (!isCurveControl(control) || event.ctrlKey || event.metaKey || event.altKey) return false;
+    const cfg = curveConfig(control);
+    if (cfg.editable === false) return false;
+    const id = getControlId(control);
+    if (event.key === 'Escape' && curveDragState?.id === id) { finishCurveDrag(control, true); return true; }
+    if (curveDragState?.id === id) return false;
+    const mode = curveMode(cfg);
+    let band = -1, axes, current, linkOf = (axis) => cfg[`${axis}SourceId`];
+    if (mode === 'eq') {
+      const bands = curveBands(cfg, curveLiveBands(control));
+      if (!bands.length) return false;
+      if (/^[1-9]$/.test(event.key)) {
+        const wanted = Number(event.key) - 1;
+        if (wanted < bands.length) patchControlSession(id, { curveKeyBand: wanted, curveActiveBand: wanted });
+        return wanted < bands.length;
+      }
+      const held = sessionFor(control)?.curveKeyBand;
+      band = Number.isInteger(held) && held < bands.length ? held : 0;
+      axes = CURVE_BAND_AXES;
+      current = bands[band];
+      linkOf = (axis) => cfg.bands[band]?.[`${axis}SourceId`];
+    } else if (mode === 'wave') {
+      const wave = curveWave(cfg, curveLive(control, CURVE_WAVE_AXES));
+      axes = CURVE_WAVE_AXES;
+      current = { waveWidth: wave.width, waveLevel: wave.level };
+    } else {
+      const filter = curveFilter(cfg, curveLive(control));
+      axes = CURVE_AXES;
+      current = { cutoff: filter.cutoff, resonance: filter.resonance };
+    }
+    // Home and End are a slider's: the first value, all the way down and all the way up.
+    const end = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : null;
+    const move = end === null ? CURVE_KEY_MOVES[event.key] : [0, end ? 1 : -1];
+    const axis = move ? axes[move[0]] : undefined;
+    if (!axis) return false;
+    const step = end === null ? (event.shiftKey && move[0] < 2 ? 0.1 : 0.01) * move[1] : move[1];
+    const from = numberOr(current[axis], 0.5);
+    const unit = (value) => Math.min(1, Math.max(0, value));
+    if (band >= 0) patchControlSession(id, { curveKeyBand: band, curveActiveBand: band });
+    const source = curveSourceById(linkOf(axis));
+    if (source) {
+      if (isDisabled(source) || isReadOnly(source)) return true;
+      // A knob has steps of its own: a hundredth that falls short of one becomes the next whole one.
+      const behavior = getBehavior(source);
+      const min = getRangeMin(behavior), max = getRangeMax(behavior);
+      const before = lcdSourceValueRange(source)?.value;
+      let at = unit(from + step);
+      for (let k = 2; k <= 200 && at > 0 && at < 1 && snapRangeValue(behavior, min + at * (max - min)) === before; k += 1) at = unit(from + step * k);
+      if (snapRangeValue(behavior, min + at * (max - min)) !== before) writeCurveSource(source, at, false);
+      return true;
+    }
+    const next = unit(from + step);
+    if (band >= 0) {
+      updateControlProperty(id, 'Curve.bands', cfg.bands.map((entry, index) => (index === band ? { ...entry, [axis]: next } : entry)));
+    } else {
+      updateControlProperty(id, `Curve.${axis}`, next);
+    }
     return true;
   }
   // Spring-return glide back to centre on release (rAF loop, emits fan-out).
@@ -9511,6 +9812,11 @@
       emitControlPortFanout(matrixControlWith(control, next), 'continuous'); // fan-out live
       return;
     }
+    // Curve Display: the dot follows the pointer from where it was taken hold of.
+    if (curveDragState && curveDragState.id === getControlId(control)) {
+      moveCurveDrag(control, controlLocalPoint(event), event.shiftKey);
+      return;
+    }
     // Vector Joystick: move the puck to the pointer (absolute), live into session.
     if (joyDrag && joyDrag.id === getControlId(control)) {
       const local = controlLocalPoint(event);
@@ -9795,6 +10101,8 @@
     handleMatrixPointerDown(control, pointerDownLocal);
     // Vector Joystick: jump the puck to the click point + start dragging.
     handleJoystickPointerDown(control, pointerDownLocal);
+    // Curve Display: take hold of the dot.
+    handleCurvePointerDown(control, pointerDownLocal);
     // Crossfader: jump the handle to the click point + start dragging.
     handleCrossfaderPointerDown(control, pointerDownLocal);
     // Numpad: press a key. Digits build a pending entry; only Enter commits a value.
@@ -10173,6 +10481,9 @@
       matrixDrag = null;
     }
 
+    // Release a curve display's dot: the linked controls commit, its own values are stored.
+    if (curveDragState && activeControl) finishCurveDrag(activeControl, cancelled);
+
     // Release a joystick puck: commit its position, then spring-return to centre
     // (if enabled) which glides + commits the rest position itself.
     if (joyDrag && activeControl) {
@@ -10421,6 +10732,10 @@
   function handleBlur(control, event) {
     const controlId = getControlId(control);
     if (envDrag?.id === controlId && envDrag.stage) finishLinkedEnvDrag(control, false);
+    // The band the keys had chosen stops being the one in hand; it is still the one they move.
+    if (isCurveControl(control) && curveDragState?.id !== controlId && Number.isInteger(sessionFor(control)?.curveActiveBand)) {
+      patchControlSession(controlId, { curveActiveBand: undefined });
+    }
     if (event?.relatedTarget?.closest?.('.panel-combobox-menu')?.dataset.controlId === controlId) return;
     const momentaryRelease = momentaryButtonPreview.releasePress(controlId, getBehavior(control));
     if (lcdEdit.active && lcdEdit.id === controlId) {
@@ -10475,6 +10790,10 @@
     if (handleChoiceKey(control, event)) return;
 
     if (linkedEnvKey(control, event)) {
+      event.preventDefault(); event.stopPropagation();
+      return;
+    }
+    if (curveKey(control, event)) {
       event.preventDefault(); event.stopPropagation();
       return;
     }
@@ -10681,6 +11000,8 @@
     // focus; a button role on the wrapper creates nested interactive controls and a duplicate stop.
     if (isTextInputControl(control)) return '';
     if (isMenuBar(control)) return 'menubar';
+    // A curve display the keys can move is a slider; one that only shows is no control at all.
+    if (isCurveControl(control)) return curveConfig(control).editable === false ? '' : 'slider';
     // A Label, a Meter, a Group: no Behavior, and nothing to press. Read as a trigger below, each was
     // a button with a Tab stop (utils/coreAccessibility.js says which types, and which are left out).
     const quiet = roleWithNothingToOperate(control);
@@ -10818,12 +11139,12 @@
         lit: barLit.id === getControlId(control) ? barLit.part : barHover.id === getControlId(control) ? barHover.part : '',
         states: menuRowStateOf($menuRowStates, componentTargetName(control)),
       } : undefined,
-      previewAriaValueNow: isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
+      previewAriaValueNow: isCurveControl(control) ? (previewRoleFor(control) ? curveSpoken(control).now : undefined) : isSliderControl(control) ? currentSliderRoleValue(control, currentSliderActiveHandle(control))
         : isTwoValueSpinner(control) ? (spinnerActiveHandle(control) === 'end' ? getRangeEndValue(behavior, session) : getRangeStartValue(behavior, session))
         : isRangeControl(control) ? currentRangeValue(control) : undefined,
-      previewAriaValueMin: isRangeControl(control) ? getRangeMin(behavior) : undefined,
-      previewAriaValueMax: isRangeControl(control) ? getRangeMax(behavior) : undefined,
-      previewAriaValueText: isSliderControl(control) ? formatSliderReadout(behavior, session)
+      previewAriaValueMin: isRangeControl(control) ? getRangeMin(behavior) : isCurveControl(control) && previewRoleFor(control) ? 0 : undefined,
+      previewAriaValueMax: isRangeControl(control) ? getRangeMax(behavior) : isCurveControl(control) && previewRoleFor(control) ? 100 : undefined,
+      previewAriaValueText: isCurveControl(control) ? (previewRoleFor(control) ? curveSpoken(control).text : undefined) : isSliderControl(control) ? formatSliderReadout(behavior, session)
         : isTwoValueSpinner(control) ? `${spinnerFieldValue(control, 'lowField')} – ${spinnerFieldValue(control, 'highField')}`
         : isRangeControl(control) ? resolveRangeDisplayValue(behavior, session) : undefined,
       previewValueField: previewRoleFor(control) === 'spinbutton' && !isTwoValueSpinner(control) ? {

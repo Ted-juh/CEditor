@@ -198,7 +198,7 @@ whichever Chromium build the container has. (They used to name build 1194's path
 launch when the container moved to 1243.) `CHROMIUM_PATH` still overrides both.
 
 `npm run test:component-behavior` runs the component acceptance harness, `componentBehavior.mjs`:
-98 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
+105 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
 and reopened. It splits itself into workers (above): about two minutes here, and CI's job of the
 same name. Run it when you touch a control's renderer, the inspector or the preview's input
 handling; `CEDITOR_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either, in

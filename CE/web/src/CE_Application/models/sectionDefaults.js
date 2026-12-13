@@ -2507,6 +2507,60 @@ export const SECTION_DEFAULTS = {
     demo: 'off',                  // off | circle | figure8 | scribble: in Preview only, drawn, never sent
   },
 
+  /** Curve — a filter's frequency response, drawn from a type, a slope, a cutoff and a resonance. */
+  Curve: {
+    _type: 'Curve',
+    mode: 'filter',               // filter | eq | wave — one filter, an equaliser's bands, or a waveform
+    filterType: 'lowpass',        // lowpass | highpass | bandpass | notch
+    slope: '24',                  // dB per octave: '12' | '24'
+    cutoff: 0.6,                  // 0..1 from lowestHz to highestHz, even in octaves
+    resonance: 0.3,               // 0..1; at 1 the peak stands resonanceDb tall
+    // The controls it follows, and that its dot moves. Empty: its own value above.
+    cutoffSourceId: '',
+    resonanceSourceId: '',
+    typeSourceId: '',             // a selector whose choice names the type ("LP 24", "High Pass")
+    // The frequency axis. No device profile says where a cutoff sits in hertz, so these are the
+    // panel author's to set; the readout is as right as they are.
+    lowestHz: 20,
+    highestHz: 20000,
+    resonanceDb: 18,
+    // Equaliser mode. Each band is a shelf or a bell at a frequency (0..1 along the axis), with a
+    // gain (0..1, 0.5 flat, the ends gainDb down and up) and, for a bell, a width (0 broad, 1
+    // narrow). Each of the three may follow a control, as the filter's values do.
+    gainDb: 18,
+    bands: [
+      { id: 'b0', kind: 'lowshelf', freq: 0.2, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+      { id: 'b1', kind: 'peak', freq: 0.45, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+      { id: 'b2', kind: 'peak', freq: 0.65, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+      { id: 'b3', kind: 'highshelf', freq: 0.85, gain: 0.5, q: 0.35, freqSourceId: '', gainSourceId: '', qSourceId: '' },
+    ],
+    // Waveform mode. An oscillator's shape over a few cycles. Width is a pulse's duty and a
+    // triangle's lean; the shape may follow a selector, and width and level a control each.
+    waveShape: 'sine',            // sine | triangle | saw | square | pulse | noise
+    waveWidth: 0.5,
+    waveLevel: 1,
+    waveCycles: 2,
+    waveSourceId: '',
+    waveWidthSourceId: '',
+    waveLevelSourceId: '',
+    editable: true,
+    // Display.
+    showGrid: true,
+    showLabels: true,
+    showDot: true,
+    showReadout: true,
+    filled: true,
+    lineWidth: 2,
+    dotRadius: 6,
+    // Colours.
+    padColour: 'FF141414',
+    gridColour: '18FFFFFF',
+    lineColour: 'FF5B9BD5',
+    fillColour: '335B9BD5',
+    dotColour: 'FFF2F2F2',
+    labelColour: 'FFB9B9B9',
+  },
+
   /** Matrix — a modulation routing grid: sources (rows) × destinations (cols). */
   Matrix: {
     _type: 'Matrix',
@@ -2568,10 +2622,12 @@ export const SECTION_DEFAULTS = {
     addOnDoubleClick: true,
     snapX: 0,                     // grid snap step for x (0 = free)
     snapY: 0,                     // grid snap step for y (0 = free)
-    // Axis + readout.
+    // Axis + readout. The two names and the span are written on the plot while showAxisLabels is
+    // on: off to start with, since envelopes were drawn without them before anything read these.
+    showAxisLabels: false,
     xLabel: 'Time',
     yLabel: 'Level',
-    timeMax: 1000,                // ms represented by x = 1 (readout only)
+    timeMax: 1000,                // what x = 1 stands for, in timeUnit (readout only)
     timeUnit: 'ms',
     // A moving playhead dot at the current phase (driven live by a source).
     showPlayhead: false,

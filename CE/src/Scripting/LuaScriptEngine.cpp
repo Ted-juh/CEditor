@@ -6285,10 +6285,11 @@ local WEBVIEW_ONLY = {
   "constraintRemove",
 -- @module ce.components.envelope
   "envelopePreset","envelopePointX","envelopePointY","envelopePointCurve","envelopeSustain",
-  "envelopeLoop","envelopeLoopStart","envelopeLoopEnd","envelopeTimeMax","envelopePhase",
-  "envelopeAddOnDoubleClick","envelopeSnapX","envelopeSnapY","envelopeFillUnder",
-  "envelopePhaseSource","envelopeEditable","envelopeShowPlayhead","envelopeShowGrid","envelopeRead",
-  "envelopeSize","envelopeFill","envelopeInsert","envelopeRemove",
+  "envelopeLoop","envelopeLoopStart","envelopeLoopEnd","envelopeTimeMax","envelopeShowAxisLabels",
+  "envelopeXLabel","envelopeYLabel","envelopeTimeUnit","envelopePhase","envelopeAddOnDoubleClick",
+  "envelopeSnapX","envelopeSnapY","envelopeFillUnder","envelopePhaseSource","envelopeEditable",
+  "envelopeShowPlayhead","envelopeShowGrid","envelopeRead","envelopeSize","envelopeFill",
+  "envelopeInsert","envelopeRemove",
 -- @module ce.components.ribbon
   "ribbonValue","ribbonBipolar","ribbonReturnMode","ribbonReturnValue","ribbonReturnTime",
   "ribbonReturnCurve","ribbonSnap","ribbonOrientation","ribbonStyle","ribbonLabel",
@@ -6331,6 +6332,48 @@ local WEBVIEW_ONLY = {
   "pixelGlow","pixelAnim","pixelAnimPreset","pixelAnimSpeed","pixelAnimLoop","pixelAnimFps",
   "pixelLayoutTransition","pixelTransitionMs","pixelBrightnessSource","pixelBacklightSource",
   "pixelLayout","pixelShowGlass","pixelShowGhost","pixelShowScanlines","pixelShowGrid","pixelRead",
+-- @module ce.components.tabcontainer
+  "tabContainerPage","tabContainerLabel","tabContainerIcon","tabContainerMove",
+  "tabContainerShowStrip","tabContainerEdge","tabContainerRead","tabContainerSize",
+  "tabContainerFill","tabContainerInsert","tabContainerRemove",
+-- @module ce.components.listbox
+  "listboxConfirmMode","listboxMultiSelect","listboxRecallOnSelect","listboxNowPlaying",
+  "listboxFilterBox","listboxTypeAhead","listboxHighlightMatch","listboxKeyboardNav",
+  "listboxScrollIntoView","listboxScrollMode","listboxDragScroll","listboxMomentum",
+  "listboxDensity","listboxTwoLine","listboxShowIcons","listboxShowBadges","listboxShowSwatch",
+  "listboxEmptyText","listboxRead",
+-- @module ce.components.stepsequencer
+  "stepSequencerRunning","stepSequencerSync","stepSequencerBpm","stepSequencerDivision",
+  "stepSequencerDirection","stepSequencerLength","stepSequencerGate","stepSequencerStep",
+  "stepSequencerVelocity","stepSequencerClear","stepSequencerLabel","stepSequencerNote",
+  "stepSequencerChannel","stepSequencerMute","stepSequencerEditable","stepSequencerRead",
+  "stepSequencerSize","stepSequencerFill","stepSequencerInsert","stepSequencerRemove",
+-- @module ce.components.keyboard
+  "keyboardLowNote","keyboardHighNote","keyboardOctave","keyboardTranspose","keyboardChannel",
+  "keyboardVelocity","keyboardLatch","keyboardScaleLock","keyboardKey","keyboardScale",
+  "keyboardFollowPanelKey","keyboardShowLabels","keyboardRead",
+-- @module ce.components.numpad
+  "numpadMin","numpadMax","numpadDigits","numpadCommitOnLength","numpadDisplayOffset",
+  "numpadPlaceholder","numpadEditable","numpadShowDisplay","numpadShowClear","numpadShowEnter",
+  "numpadRead",
+-- @module ce.components.scrollarea
+  "scrollAreaTo","scrollAreaDirection","scrollAreaScrollMode","scrollAreaLineHeight",
+  "scrollAreaRead",
+-- @module ce.components.shape
+  "shapeKind","shapeRotation","shapeFilled","shapeOutlined","shapeStrokeWidth","shapeStrokeStyle",
+  "shapeStrokeDash","shapeLineCap","shapeCornerRadius","shapeRead",
+-- @module ce.components.curvedisplay
+  "curveDisplayMode","curveDisplayBandKind","curveDisplayBandFrequency","curveDisplayBandGain",
+  "curveDisplayBandWidth","curveDisplayGainRange","curveDisplayBandSource","curveDisplayWave",
+  "curveDisplayWaveWidth","curveDisplayWaveLevel","curveDisplayCycles","curveDisplayWaveSource",
+  "curveDisplayWaveWidthSource","curveDisplayWaveLevelSource","curveDisplayType",
+  "curveDisplaySlope","curveDisplayCutoff","curveDisplayResonance","curveDisplayCutoffSource",
+  "curveDisplayResonanceSource","curveDisplayTypeSource","curveDisplayLowest","curveDisplayHighest",
+  "curveDisplayPeak","curveDisplayEditable","curveDisplayShowGrid","curveDisplayShowLabels",
+  "curveDisplayShowDot","curveDisplayShowReadout","curveDisplayFilled","curveDisplayRead",
+  "curveDisplaySize","curveDisplayFill","curveDisplayInsert","curveDisplayRemove",
+-- @module ce.components.menubar
+  "menuBarOpens","menuBarAlign","menuBarDensity","menuBarRead",
 }
 -- @module -
 for _, name in ipairs(WEBVIEW_ONLY) do
@@ -8028,7 +8071,7 @@ local __CE_MODULES = {
   ["ce.components.macro"] = { editable = "macroEditable", fill = "macroFill", insert = "macroInsert", label = "macroLabel", read = "macroRead", remove = "macroRemove", showDivisions = "macroShowDivisions", showLanes = "macroShowLanes", showValues = "macroShowValues", size = "macroSize", slot = "macroSlot", slotCurve = "macroSlotCurve", slotDepth = "macroSlotDepth", slotMax = "macroSlotMax", slotMin = "macroSlotMin", value = "macroValue" },
   ["ce.components.matrix"] = { bipolar = "matrixBipolar", cell = "matrixCell", cellStyle = "matrixCellStyle", clear = "matrixClear", editable = "matrixEditable", fill = "matrixFill", read = "matrixRead", showLabels = "matrixShowLabels", showValues = "matrixShowValues", size = "matrixSize", step = "matrixStep" },
   ["ce.components.constraint"] = { editable = "constraintEditable", fill = "constraintFill", gap = "constraintGap", insert = "constraintInsert", member = "constraintMember", mode = "constraintMode", read = "constraintRead", remove = "constraintRemove", showBadge = "constraintShowBadge", showValues = "constraintShowValues", size = "constraintSize" },
-  ["ce.components.envelope"] = { addOnDoubleClick = "envelopeAddOnDoubleClick", editable = "envelopeEditable", fill = "envelopeFill", fillUnder = "envelopeFillUnder", insert = "envelopeInsert", loop = "envelopeLoop", loopEnd = "envelopeLoopEnd", loopStart = "envelopeLoopStart", phase = "envelopePhase", phaseSource = "envelopePhaseSource", pointCurve = "envelopePointCurve", pointX = "envelopePointX", pointY = "envelopePointY", preset = "envelopePreset", read = "envelopeRead", remove = "envelopeRemove", showGrid = "envelopeShowGrid", showPlayhead = "envelopeShowPlayhead", size = "envelopeSize", snapX = "envelopeSnapX", snapY = "envelopeSnapY", sustain = "envelopeSustain", timeMax = "envelopeTimeMax" },
+  ["ce.components.envelope"] = { addOnDoubleClick = "envelopeAddOnDoubleClick", editable = "envelopeEditable", fill = "envelopeFill", fillUnder = "envelopeFillUnder", insert = "envelopeInsert", loop = "envelopeLoop", loopEnd = "envelopeLoopEnd", loopStart = "envelopeLoopStart", phase = "envelopePhase", phaseSource = "envelopePhaseSource", pointCurve = "envelopePointCurve", pointX = "envelopePointX", pointY = "envelopePointY", preset = "envelopePreset", read = "envelopeRead", remove = "envelopeRemove", showAxisLabels = "envelopeShowAxisLabels", showGrid = "envelopeShowGrid", showPlayhead = "envelopeShowPlayhead", size = "envelopeSize", snapX = "envelopeSnapX", snapY = "envelopeSnapY", sustain = "envelopeSustain", timeMax = "envelopeTimeMax", timeUnit = "envelopeTimeUnit", xLabel = "envelopeXLabel", yLabel = "envelopeYLabel" },
   ["ce.components.ribbon"] = { bipolar = "ribbonBipolar", editable = "ribbonEditable", label = "ribbonLabel", orientation = "ribbonOrientation", read = "ribbonRead", returnCurve = "ribbonReturnCurve", returnMode = "ribbonReturnMode", returnTime = "ribbonReturnTime", returnValue = "ribbonReturnValue", showGlow = "ribbonShowGlow", showValue = "ribbonShowValue", snap = "ribbonSnap", style = "ribbonStyle", value = "ribbonValue", valuePrecision = "ribbonValuePrecision" },
   ["ce.components.crossfader"] = { bipolar = "crossfaderBipolar", detent = "crossfaderDetent", editable = "crossfaderEditable", labelA = "crossfaderLabelA", labelB = "crossfaderLabelB", law = "crossfaderLaw", mix = "crossfaderMix", orientation = "crossfaderOrientation", read = "crossfaderRead", returnCurve = "crossfaderReturnCurve", returnMode = "crossfaderReturnMode", returnTime = "crossfaderReturnTime", returnValue = "crossfaderReturnValue", showGains = "crossfaderShowGains", showLabels = "crossfaderShowLabels" },
   ["ce.components.joystick"] = { bipolar = "joystickBipolar", cornerLabel = "joystickCornerLabel", editable = "joystickEditable", fill = "joystickFill", move = "joystickMove", read = "joystickRead", returnAxes = "joystickReturnAxes", returnCurve = "joystickReturnCurve", returnMode = "joystickReturnMode", returnTime = "joystickReturnTime", returnValue = "joystickReturnValue", showCorners = "joystickShowCorners", showCrosshair = "joystickShowCrosshair", showGrid = "joystickShowGrid", showTrail = "joystickShowTrail", size = "joystickSize" },
@@ -8037,8 +8080,17 @@ local __CE_MODULES = {
   ["ce.components.panic"] = { centreBend = "panicSetCentreBend", channel = "panicSetChannel", clearLocal = "panicSetClearLocal", editable = "panicSetEditable", label = "panicSetLabel", read = "panicSetRead", resetControllers = "panicSetResetControllers", scope = "panicSetScope", showSummary = "panicSetShowSummary" },
   ["ce.components.lcd"] = { anim = "lcdAnim", animFps = "lcdAnimFps", animLoop = "lcdAnimLoop", animPreset = "lcdAnimPreset", animSpeed = "lcdAnimSpeed", backlight = "lcdBacklight", backlightSource = "lcdBacklightSource", blink = "lcdBlink", blinkRate = "lcdBlinkRate", brightness = "lcdBrightness", brightnessSource = "lcdBrightnessSource", clear = "lcdClear", contrast = "lcdContrast", cursor = "lcdCursor", cursorAt = "lcdCursorAt", cursorBlink = "lcdCursorBlink", editText = "lcdEditText", fill = "lcdFill", glyph = "lcdGlyph", layout = "lcdLayout", read = "lcdRead", scroll = "lcdScroll", scrollMode = "lcdScrollMode", scrollRepeat = "lcdScrollRepeat", scrollSpeed = "lcdScrollSpeed", showGhost = "lcdShowGhost", showGlass = "lcdShowGlass", showGrid = "lcdShowGrid", showScanlines = "lcdShowScanlines", size = "lcdSize", text = "lcdText", value = "lcdValue", valueMax = "lcdValueMax", valueMin = "lcdValueMin", valuePrecision = "lcdValuePrecision", valuePrefix = "lcdValuePrefix", valueSource = "lcdValueSource", valueSuffix = "lcdValueSuffix", zoneAt = "lcdZoneAt", zoneKind = "lcdZoneKind", zoneLabel = "lcdZoneLabel", zoneShow = "lcdZoneShow", zoneSource = "lcdZoneSource", zoneText = "lcdZoneText" },
   ["ce.components.pixel"] = { anim = "pixelAnim", animFps = "pixelAnimFps", animLoop = "pixelAnimLoop", animPreset = "pixelAnimPreset", animSpeed = "pixelAnimSpeed", backlight = "pixelBacklight", backlightSource = "pixelBacklightSource", blink = "pixelBlink", brightness = "pixelBrightness", brightnessSource = "pixelBrightnessSource", contrast = "pixelContrast", editText = "pixelEditText", gamma = "pixelGamma", glow = "pixelGlow", h = "pixelH", kind = "pixelKind", label = "pixelLabel", layout = "pixelLayout", layoutTransition = "pixelLayoutTransition", read = "pixelRead", show = "pixelShow", showGhost = "pixelShowGhost", showGlass = "pixelShowGlass", showGrid = "pixelShowGrid", showScanlines = "pixelShowScanlines", source = "pixelSource", text = "pixelText", transitionMs = "pixelTransitionMs", w = "pixelW", x = "pixelX", y = "pixelY" },
+  ["ce.components.tabcontainer"] = { edge = "tabContainerEdge", fill = "tabContainerFill", icon = "tabContainerIcon", insert = "tabContainerInsert", label = "tabContainerLabel", move = "tabContainerMove", page = "tabContainerPage", read = "tabContainerRead", remove = "tabContainerRemove", showStrip = "tabContainerShowStrip", size = "tabContainerSize" },
+  ["ce.components.listbox"] = { confirmMode = "listboxConfirmMode", density = "listboxDensity", dragScroll = "listboxDragScroll", emptyText = "listboxEmptyText", filterBox = "listboxFilterBox", highlightMatch = "listboxHighlightMatch", keyboardNav = "listboxKeyboardNav", momentum = "listboxMomentum", multiSelect = "listboxMultiSelect", nowPlaying = "listboxNowPlaying", read = "listboxRead", recallOnSelect = "listboxRecallOnSelect", scrollIntoView = "listboxScrollIntoView", scrollMode = "listboxScrollMode", showBadges = "listboxShowBadges", showIcons = "listboxShowIcons", showSwatch = "listboxShowSwatch", twoLine = "listboxTwoLine", typeAhead = "listboxTypeAhead" },
+  ["ce.components.stepsequencer"] = { bpm = "stepSequencerBpm", channel = "stepSequencerChannel", clear = "stepSequencerClear", direction = "stepSequencerDirection", division = "stepSequencerDivision", editable = "stepSequencerEditable", fill = "stepSequencerFill", gate = "stepSequencerGate", insert = "stepSequencerInsert", label = "stepSequencerLabel", length = "stepSequencerLength", mute = "stepSequencerMute", note = "stepSequencerNote", read = "stepSequencerRead", remove = "stepSequencerRemove", running = "stepSequencerRunning", size = "stepSequencerSize", step = "stepSequencerStep", sync = "stepSequencerSync", velocity = "stepSequencerVelocity" },
+  ["ce.components.keyboard"] = { channel = "keyboardChannel", followPanelKey = "keyboardFollowPanelKey", highNote = "keyboardHighNote", key = "keyboardKey", latch = "keyboardLatch", lowNote = "keyboardLowNote", octave = "keyboardOctave", read = "keyboardRead", scale = "keyboardScale", scaleLock = "keyboardScaleLock", showLabels = "keyboardShowLabels", transpose = "keyboardTranspose", velocity = "keyboardVelocity" },
+  ["ce.components.numpad"] = { commitOnLength = "numpadCommitOnLength", digits = "numpadDigits", displayOffset = "numpadDisplayOffset", editable = "numpadEditable", max = "numpadMax", min = "numpadMin", placeholder = "numpadPlaceholder", read = "numpadRead", showClear = "numpadShowClear", showDisplay = "numpadShowDisplay", showEnter = "numpadShowEnter" },
+  ["ce.components.scrollarea"] = { direction = "scrollAreaDirection", lineHeight = "scrollAreaLineHeight", read = "scrollAreaRead", scrollMode = "scrollAreaScrollMode", to = "scrollAreaTo" },
+  ["ce.components.shape"] = { cornerRadius = "shapeCornerRadius", filled = "shapeFilled", kind = "shapeKind", lineCap = "shapeLineCap", outlined = "shapeOutlined", read = "shapeRead", rotation = "shapeRotation", strokeDash = "shapeStrokeDash", strokeStyle = "shapeStrokeStyle", strokeWidth = "shapeStrokeWidth" },
+  ["ce.components.curvedisplay"] = { bandFrequency = "curveDisplayBandFrequency", bandGain = "curveDisplayBandGain", bandKind = "curveDisplayBandKind", bandSource = "curveDisplayBandSource", bandWidth = "curveDisplayBandWidth", cutoff = "curveDisplayCutoff", cutoffSource = "curveDisplayCutoffSource", cycles = "curveDisplayCycles", editable = "curveDisplayEditable", fill = "curveDisplayFill", filled = "curveDisplayFilled", gainRange = "curveDisplayGainRange", highest = "curveDisplayHighest", insert = "curveDisplayInsert", lowest = "curveDisplayLowest", mode = "curveDisplayMode", peak = "curveDisplayPeak", read = "curveDisplayRead", remove = "curveDisplayRemove", resonance = "curveDisplayResonance", resonanceSource = "curveDisplayResonanceSource", showDot = "curveDisplayShowDot", showGrid = "curveDisplayShowGrid", showLabels = "curveDisplayShowLabels", showReadout = "curveDisplayShowReadout", size = "curveDisplaySize", slope = "curveDisplaySlope", type = "curveDisplayType", typeSource = "curveDisplayTypeSource", wave = "curveDisplayWave", waveLevel = "curveDisplayWaveLevel", waveLevelSource = "curveDisplayWaveLevelSource", waveSource = "curveDisplayWaveSource", waveWidth = "curveDisplayWaveWidth", waveWidthSource = "curveDisplayWaveWidthSource" },
+  ["ce.components.menubar"] = { align = "menuBarAlign", density = "menuBarDensity", opens = "menuBarOpens", read = "menuBarRead" },
 }
-local __CE_ORDER = { "ce.core", "ce.midi", "ce.device", "ce.math", "ce.format", "ce.music", "ce.time", "ce.anim", "ce.ui", "ce.draw", "ce.panel", "ce.storage", "ce.image", "ce.patch", "ce.osc", "ce.daw", "ce.mpe", "ce.ci", "ce.file", "ce.verify", "ce.keys", "ce.text", "ce.components.split", "ce.components.phrase", "ce.components.recorder", "ce.components.harmony", "ce.components.setlist", "ce.components.arp", "ce.components.chordpad", "ce.components.noteribbon", "ce.components.drumpads", "ce.components.turing", "ce.components.looper", "ce.components.orbit", "ce.components.kinetic", "ce.components.constellation", "ce.components.timbre", "ce.components.router", "ce.components.macro", "ce.components.matrix", "ce.components.constraint", "ce.components.envelope", "ce.components.ribbon", "ce.components.crossfader", "ce.components.joystick", "ce.components.meter", "ce.components.transport", "ce.components.panic", "ce.components.lcd", "ce.components.pixel" }
+local __CE_ORDER = { "ce.core", "ce.midi", "ce.device", "ce.math", "ce.format", "ce.music", "ce.time", "ce.anim", "ce.ui", "ce.draw", "ce.panel", "ce.storage", "ce.image", "ce.patch", "ce.osc", "ce.daw", "ce.mpe", "ce.ci", "ce.file", "ce.verify", "ce.keys", "ce.text", "ce.components.split", "ce.components.phrase", "ce.components.recorder", "ce.components.harmony", "ce.components.setlist", "ce.components.arp", "ce.components.chordpad", "ce.components.noteribbon", "ce.components.drumpads", "ce.components.turing", "ce.components.looper", "ce.components.orbit", "ce.components.kinetic", "ce.components.constellation", "ce.components.timbre", "ce.components.router", "ce.components.macro", "ce.components.matrix", "ce.components.constraint", "ce.components.envelope", "ce.components.ribbon", "ce.components.crossfader", "ce.components.joystick", "ce.components.meter", "ce.components.transport", "ce.components.panic", "ce.components.lcd", "ce.components.pixel", "ce.components.tabcontainer", "ce.components.listbox", "ce.components.stepsequencer", "ce.components.keyboard", "ce.components.numpad", "ce.components.scrollarea", "ce.components.shape", "ce.components.curvedisplay", "ce.components.menubar" }
 local __CE_META = {
   { id = "ce.core", version = "1.1", runtime = "any" },
   { id = "ce.midi", version = "1.3", runtime = "any" },
@@ -8090,6 +8142,15 @@ local __CE_META = {
   { id = "ce.components.panic", version = "1.0", runtime = "webview" },
   { id = "ce.components.lcd", version = "1.0", runtime = "webview" },
   { id = "ce.components.pixel", version = "1.0", runtime = "webview" },
+  { id = "ce.components.tabcontainer", version = "1.0", runtime = "webview" },
+  { id = "ce.components.listbox", version = "1.0", runtime = "webview" },
+  { id = "ce.components.stepsequencer", version = "1.0", runtime = "webview" },
+  { id = "ce.components.keyboard", version = "1.0", runtime = "webview" },
+  { id = "ce.components.numpad", version = "1.0", runtime = "webview" },
+  { id = "ce.components.scrollarea", version = "1.0", runtime = "webview" },
+  { id = "ce.components.shape", version = "1.0", runtime = "webview" },
+  { id = "ce.components.curvedisplay", version = "1.0", runtime = "webview" },
+  { id = "ce.components.menubar", version = "1.0", runtime = "webview" },
 }
 local __CE_VALUES = { ["state"] = true }
 local __CE_GATE_MSG = "{member}() needs the {module} module, which this panel has not enabled. Add \"{module}\" to the panel's Scripting Modules (Export tab) — or clear the list to let it follow the scripts automatically."

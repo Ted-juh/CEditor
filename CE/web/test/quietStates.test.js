@@ -51,7 +51,7 @@ test('which states each type gets: Pressed and Hover everywhere, Focused where i
     'VectorJoystick', 'PitchWheel', 'ModWheel', 'Crossfader', 'StepSequencer', 'ChordPad', 'Arp', 'Numpad', 'Transport', 'Panic']) {
     assert.deepEqual(by[type], ['Hover', 'Pressed', 'Focused', 'Disabled'], type);
   }
-  assert.equal(Object.keys(QUIET_STATES_BY_TYPE).length, 43);
+  assert.equal(Object.keys(QUIET_STATES_BY_TYPE).length, 44);
 });
 
 test('a quiet state answers one signal and changes nothing; the section lists them by precedence', () => {

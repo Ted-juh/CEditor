@@ -261,8 +261,12 @@ test('the Step Sequencer\'s velocities still have no editor anywhere but this ta
   // 1. The properties panel section edits steps, tempo, tracks, colours and motion, and never the
   //    pattern. (The word "pattern" appears in hints, not in a write.)
   const panel = src('sections/StepSequencerEditor.svelte');
-  assert.ok(!/set\('pattern'|StepSequencer\.pattern|toggleCell|setCellVelocity/.test(panel),
+  //    It writes the pattern in one place only, and not to edit it: removing a track takes that
+  //    track's steps out with it (patternWithoutTrack), so the next track added does not inherit them.
+  assert.ok(!/StepSequencer\.pattern|toggleCell|setCellVelocity/.test(panel),
     'the panel section has grown a pattern editor — rewrite the claim');
+  assert.deepEqual(panel.match(/set\('pattern',[^\n]*/g), ["set('pattern', patternWithoutTrack(q.pattern, gone.id));"],
+    'the panel section writes the pattern somewhere other than a track\'s removal — rewrite the claim');
 
   // 2. The preview surface switches steps on and off by hand (the owner's decision, 2026-11-29:
   //    docs/design/component-presets.md, The Step Sequencer), as the Phrase's cells are. It never

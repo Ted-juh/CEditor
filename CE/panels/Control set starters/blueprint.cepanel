@@ -251,10 +251,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "Ribbon_1776129950834.value",
-      "label": "Ribbon_1776129950834",
-      "controlName": "Ribbon_1776129950834",
-      "path": "Ribbon_1776129950834.value",
+      "id": "Ribbon_1776129950835.value",
+      "label": "Ribbon_1776129950835",
+      "controlName": "Ribbon_1776129950835",
+      "path": "Ribbon_1776129950835.value",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -267,10 +267,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1776129950838.x",
-      "label": "VectorJoystick_1776129950838 X",
-      "controlName": "VectorJoystick_1776129950838",
-      "path": "VectorJoystick_1776129950838.x",
+      "id": "VectorJoystick_1776129950839.x",
+      "label": "VectorJoystick_1776129950839 X",
+      "controlName": "VectorJoystick_1776129950839",
+      "path": "VectorJoystick_1776129950839.x",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -283,10 +283,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1776129950838.y",
-      "label": "VectorJoystick_1776129950838 Y",
-      "controlName": "VectorJoystick_1776129950838",
-      "path": "VectorJoystick_1776129950838.y",
+      "id": "VectorJoystick_1776129950839.y",
+      "label": "VectorJoystick_1776129950839 Y",
+      "controlName": "VectorJoystick_1776129950839",
+      "path": "VectorJoystick_1776129950839.y",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -612,7 +612,7 @@
     {
       "_children": {
         "Core": {"name":"Envelope_1776129950833","controlSetId":"blueprint","id":"ctrl_1776129950833","controlType":"Envelope"},
-        "Transform": {"x":284,"y":348,"width":220,"height":120},
+        "Transform": {"x":284,"y":348,"width":106,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FF0E1A2C"},"Border":{"colour":"FFDCE8F5"},"Corners":{"radius":0}}},
         "Envelope": {"fillUnder":false,"lineWidth":1,"nodeRadius":3,"lineColour":"FFDCE8F5","fillColour":"20000000","nodeColour":"FFDCE8F5","gridColour":"66DCE8F5","sustainColour":"FF7FA6D6","playheadColour":"FFFFD166"},
         "Text": {"_children":{"Fill":{"colour":"FFDCE8F5"}}}
@@ -621,7 +621,17 @@
     },
     {
       "_children": {
-        "Core": {"name":"Ribbon_1776129950834","controlSetId":"blueprint","id":"ctrl_1776129950834","controlType":"Ribbon"},
+        "Core": {"name":"CurveDisplay_1776129950834","controlSetId":"blueprint","id":"ctrl_1776129950834","controlType":"CurveDisplay"},
+        "Transform": {"x":398,"y":348,"width":106,"height":120},
+        "Background": {"_children":{"Fill":{"colour":"FF0E1A2C"},"Border":{"colour":"FFDCE8F5"},"Corners":{"radius":0}}},
+        "Curve": {"filled":false,"lineWidth":1,"dotRadius":4,"padColour":"FF0E1A2C","gridColour":"66DCE8F5","lineColour":"FFDCE8F5","fillColour":"33DCE8F5","dotColour":"FFDCE8F5","labelColour":"FFF2F2F2"},
+        "Text": {"_children":{"Fill":{"colour":"FFDCE8F5"},"Font":{"family":"JetBrains Mono"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ribbon_1776129950835","controlSetId":"blueprint","id":"ctrl_1776129950835","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FF0E1A2C"},"Border":{"colour":"FFDCE8F5"},"Corners":{"radius":0}}},
         "Ribbon": {"orientation":"horizontal","style":"strip","trackColour":"FF22375A","fillColour":"FFDCE8F5","indicatorColour":"FFDCE8F5","glowColour":"FFDCE8F5","wheelColour":"FF14243A","labelColour":"FFF2F2F2"},
@@ -631,7 +641,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Meter_1776129950835","controlSetId":"blueprint","id":"ctrl_1776129950835","controlType":"Meter"},
+        "Core": {"name":"Meter_1776129950836","controlSetId":"blueprint","id":"ctrl_1776129950836","controlType":"Meter"},
         "Transform": {"x":540,"y":342,"width":312,"height":86},
         "Background": {"_children":{"Fill":{"colour":"FF0E1A2C"},"Border":{"colour":"FFDCE8F5"},"Corners":{"radius":0}}},
         "Meter": {"value":0.7,"segments":12,"segmentGap":3,"trackColour":"FF22375A","fillColour":"FFDCE8F5","thickness":6,"rounded":false,"peakColour":"FFFFD166","showTicks":true,"valuePrecision":2},
@@ -654,7 +664,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1776129950836","controlSetId":"blueprint","id":"ctrl_1776129950836","attachedTo":"ctrl_1776129950835","controlType":"Label"},
+        "Core": {"name":"Label_1776129950837","controlSetId":"blueprint","id":"ctrl_1776129950837","attachedTo":"ctrl_1776129950836","controlType":"Label"},
         "Transform": {"x":676,"y":430,"width":40,"height":19},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FFDCE8F5"},"Font":{"family":"JetBrains Mono","weight":"normal","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
@@ -664,7 +674,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Matrix_1776129950837","controlSetId":"blueprint","id":"ctrl_1776129950837","controlType":"Matrix"},
+        "Core": {"name":"Matrix_1776129950838","controlSetId":"blueprint","id":"ctrl_1776129950838","controlType":"Matrix"},
         "Transform": {"x":540,"y":466,"width":166,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FF0E1A2C"},"Border":{"colour":"FFDCE8F5"},"Corners":{"radius":0}}},
         "Matrix": {"rows":["LFO","ENV","VEL"],"cols":["OSC","FLT","AMP"],"amounts":[0.6,0,-0.4,0,0.7,0,0,0.4,0.8],"cellStyle":"dot","rowHeaderW":60,"cellBg":"FF0E1A2C","gridColour":"66DCE8F5","posColour":"FFDCE8F5","negColour":"FF7FA6D6","labelColour":"FFF2F2F2","activeColour":"FFFFD166"},
@@ -674,7 +684,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"VectorJoystick_1776129950838","controlSetId":"blueprint","id":"ctrl_1776129950838","controlType":"VectorJoystick"},
+        "Core": {"name":"VectorJoystick_1776129950839","controlSetId":"blueprint","id":"ctrl_1776129950839","controlType":"VectorJoystick"},
         "Transform": {"x":728,"y":466,"width":124,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FF0E1A2C"},"Border":{"colour":"FFDCE8F5"},"Corners":{"radius":0}}},
         "Joystick": {"gridDiv":8,"puckRadius":7,"padColour":"FF0E1A2C","gridColour":"66DCE8F5","crosshairColour":"FFDCE8F5","puckColour":"FFDCE8F5","cornerColour":"FF9DB4CF","labelColour":"FFF2F2F2"},
@@ -684,7 +694,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1776129950839","controlSetId":"blueprint","id":"ctrl_1776129950839","controlType":"Label"},
+        "Core": {"name":"Label_1776129950840","controlSetId":"blueprint","id":"ctrl_1776129950840","controlType":"Label"},
         "Transform": {"x":26,"y":590,"width":820,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"thickness":1,"colour":"FFDCE8F5"}}},
         "Text": {"content":"Copy a control into your panel. Its pinned design travels with it.","_children":{"Fill":{"colour":"FFDCE8F5"},"Font":{"family":"JetBrains Mono","weight":"SemiBold","weightValue":600,"letterSpacing":0.9}}},

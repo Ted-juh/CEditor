@@ -53,6 +53,16 @@ test('the references a panel holds: Icon sections and Icon state patches, but no
   ]);
 });
 
+test('a tab\'s icon is one of the references a panel holds', () => {
+  const tabs = createControl('TabContainer');
+  tabs._children.TabContainer.pages = [
+    { id: 'a', label: 'Osc', icon: 'gicon_play', iconName: 'play_arrow' },
+    { id: 'b', label: 'Filter' },
+    { id: 'c', label: 'Amp', icon: '', iconName: 'Logo' },
+  ];
+  assert.deepEqual(panelIconReferences(panelWith(tabs)), [{ assetId: 'gicon_play', name: 'play_arrow' }, { assetId: '', name: 'Logo' }]);
+});
+
 test('an icon resolves as the renderer resolves it: library by id, carried by id, then by name', () => {
   const carried = [{ id: 'gicon_play', name: 'play_arrow', dataUrl: svg('theirs') },
     { id: 'shared_only', name: 'Logo', dataUrl: svg('shared') }];

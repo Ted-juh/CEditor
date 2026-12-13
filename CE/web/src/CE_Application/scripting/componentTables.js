@@ -39,12 +39,18 @@ import { JOYSTICK_RETURN_AXES } from '../utils/joystickLayout.js';
 import { METER_SCALES } from '../utils/meterLayout.js';
 import { TRANSPORT_SOURCES } from '../utils/transportLayout.js';
 import { PANIC_SCOPES } from '../utils/panicLayout.js';
+import { TAB_EDGES } from '../utils/tabContainerLayout.js';
+import { SHAPE_KINDS } from '../utils/shapePrimitives.js';
+import { MENU_BAR_OPENS, MENU_BAR_ALIGN } from '../utils/menuBarModel.js';
+import { MENU_DENSITIES } from '../utils/menuModel.js';
+import { STEP_DIVISION_IDS, STEP_DIRECTIONS } from '../utils/stepSequencerLayout.js';
 import { VOICINGS, HARMONY_MODES, OUT_OF_KEY, VOICE_LEADING, MEMORY_PRESETS } from '../utils/harmoniserLayout.js';
 import { SPLIT_PRESETS } from '../utils/splitZoneLayout.js';
 import { PHRASE_SEEDS, PHRASE_DIRECTIONS } from '../utils/phraseLayout.js';
 import { RECORDER_SOURCES } from '../utils/noteRecorderLayout.js';
 import { ZONE_SHOW_KINDS } from '../utils/lcdZones.js';
 import { PIXEL_ELEMENT_KINDS } from '../utils/pixelElements.js';
+import { CURVE_FILTER_TYPES, CURVE_SLOPES, CURVE_MODES, CURVE_BAND_KINDS, CURVE_WAVE_SHAPES } from '../utils/curveLayout.js';
 
 /* The LCD and the Pixel display have no layout module of their own — their behaviour lives in the
  * renderer and the editor. Declared here rather than invented into a new module, and held to the
@@ -70,6 +76,25 @@ export const METER_ORIENTATIONS = ['horizontal', 'vertical', 'arc'];
 export const MATRIX_CELL_STYLES = ['bar', 'fill', 'dot'];
 export const LCD_SCROLL_MODES = ['loop', 'bounce'];
 export const PIXEL_LAYOUT_TRANSITIONS = ['none', 'fade', 'slide'];
+// The Listbox's choices are read by its renderer and by the preview's key and wheel handling, not
+// from a table. Held to ListboxEditor's own pickers by componentEnums.test.js.
+// What the Keyboard does with a key outside its scale: keyboardLayout compares the strings, and
+// KeyboardEditor's picker is the list. Held to it by componentEnums.test.js.
+export const KEYBOARD_SCALE_LOCKS = ['off', 'quantize', 'refuse'];
+// What the Numpad's readout shows with nothing typed: numpadLayout compares the string, and
+// NumpadEditor's picker is the list.
+export const NUMPAD_PLACEHOLDERS = ['value', 'blank'];
+// The Scroll Area's axes and its wheel: scrollAreaLayout compares the strings, and
+// ScrollAreaEditor's pickers are the lists.
+export const SCROLL_DIRECTIONS = ['vertical', 'horizontal', 'both'];
+export const SCROLL_WHEEL_MODES = ['line', 'smooth'];
+// A Shape's outline: shapePrimitives compares the strings, and ShapeEditor's pickers are the lists.
+export const SHAPE_STROKE_STYLES = ['solid', 'dashed', 'dotted'];
+export const SHAPE_LINE_CAPS = ['butt', 'round', 'square'];
+export const LISTBOX_DENSITIES = ['comfortable', 'compact'];
+export const LISTBOX_SCROLL_MODES = ['line', 'smooth'];
+export const LISTBOX_TYPE_AHEAD = ['off', 'prefix', 'fuzzy'];
+export const LISTBOX_CONFIRM_MODES = ['single', 'double', 'enter'];
 
 /** The source of truth per verb, as `<family>.<verb>` — read by componentVerbs.js to build the
  *  spec, and by componentEnums.test.js to prove nothing drifted. */
@@ -137,6 +162,29 @@ export const VERB_VALUES = {
   'meter.scale': METER_SCALES,
   'transport.source': TRANSPORT_SOURCES,
   'panic.scope': PANIC_SCOPES,
+  'tabcontainer.edge': TAB_EDGES,
+  'menubar.opens': MENU_BAR_OPENS,
+  'menubar.align': MENU_BAR_ALIGN,
+  'menubar.density': MENU_DENSITIES,
+  'curvedisplay.type': CURVE_FILTER_TYPES,
+  'curvedisplay.mode': CURVE_MODES,
+  'curvedisplay.wave': CURVE_WAVE_SHAPES,
+  'curvedisplay.bandKind': CURVE_BAND_KINDS,
+  'curvedisplay.slope': CURVE_SLOPES,
+  'shape.kind': SHAPE_KINDS,
+  'shape.strokeStyle': SHAPE_STROKE_STYLES,
+  'shape.lineCap': SHAPE_LINE_CAPS,
+  'scrollarea.direction': SCROLL_DIRECTIONS,
+  'scrollarea.scrollMode': SCROLL_WHEEL_MODES,
+  'numpad.placeholder': NUMPAD_PLACEHOLDERS,
+  'keyboard.scale': SCALE_NAMES,
+  'keyboard.scaleLock': KEYBOARD_SCALE_LOCKS,
+  'stepsequencer.division': STEP_DIVISION_IDS,
+  'stepsequencer.direction': STEP_DIRECTIONS,
+  'listbox.density': LISTBOX_DENSITIES,
+  'listbox.scrollMode': LISTBOX_SCROLL_MODES,
+  'listbox.typeAhead': LISTBOX_TYPE_AHEAD,
+  'listbox.confirmMode': LISTBOX_CONFIRM_MODES,
   'lcd.scroll': LCD_SCROLLS,
   'lcd.cursor': LCD_CURSORS,
   'pixel.anim': PIXEL_ANIM_MODES,

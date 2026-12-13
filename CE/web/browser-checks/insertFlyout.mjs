@@ -71,7 +71,7 @@ const opened = await ev(() => window.__fly.open());
 const items = await ev(() => window.__fly.items());
 check('hovering a group opens it — no click needed', () => {
   assert.equal(opened, 'Layout & Display');
-  assert.equal(items.length, 13);
+  assert.equal(items.length, 14);
   assert.ok(items.includes('LCD Display'), items.join(', '));
 });
 

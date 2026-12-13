@@ -44,7 +44,7 @@ export const GROUPS = [
   },
   {
     title: 'Displays — the read-only half, where "value arrived" becomes visible',
-    types: ['LcdDisplay', 'PixelDisplay', 'Meter', 'ProgressBar'],
+    types: ['LcdDisplay', 'PixelDisplay', 'Meter', 'ProgressBar', 'CurveDisplay'],
   },
   {
     title: 'Modulation & mapping',

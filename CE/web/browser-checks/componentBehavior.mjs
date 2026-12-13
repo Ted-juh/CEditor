@@ -336,6 +336,55 @@ try {
     };
     await verify();await reopen(id);await verify();
   });
+  await check('TabContainer pages are reordered by arrow and by drag with their controls, and a tab takes an icon, after reopening',async()=>{
+    // The icon library is the application's, not the panel's: a fresh page starts without it.
+    const installIcon=()=>page.evaluate(async()=>{
+      const { appSettings } = await import('/src/CE_Application/stores/appSettings.js');
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32"/></svg>';
+      const entry={id:'icon_probe',name:'Probe',sourceType:'local',enabled:true,fileName:'probe.svg',mimeType:'image/svg+xml',dataUrl:`data:image/svg+xml;base64,${btoa(svg)}`,isVector:true,width:32,height:32};
+      appSettings.update(current=>({...current,icons:[...(current.icons??[]).filter(i=>i.id!==entry.id),entry]}));
+    });
+    await installIcon();
+    const id=await fixture('TabContainer',{Transform:{width:360,height:160},TabContainer:{pages:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'},{id:'c',label:'Gamma'}],pageIndex:1}},[
+      {sections:{Core:{tabPageId:'a'},Text:{content:'ALPHA CONTENT'},Transform:{x:5,y:40,width:200,height:35}}},
+      {sections:{Core:{tabPageId:'b'},Text:{content:'BETA CONTENT'},Transform:{x:5,y:40,width:200,height:35}}},
+      {sections:{Core:{tabPageId:'c'},Text:{content:'GAMMA CONTENT'},Transform:{x:5,y:40,width:200,height:35}}},
+    ]);
+    const tabs=()=>node(id).locator('svg.tabs text').allTextContents();
+    const row=n=>props.locator(`[data-tab-page="${n}"]`);
+    const shows=async what=>assert.ok((await node(id).textContent()).includes(what),`the page showing is still ${what}`);
+    await tab('Pages');
+    assert.deepEqual(await tabs(),['Alpha','Beta','Gamma']);await shows('BETA CONTENT');
+    // The arrows: Gamma one earlier. Beta, which is showing, is now last and still showing.
+    await row(2).getByRole('button',{name:'Move page earlier'}).click();await settle();
+    assert.deepEqual(await tabs(),['Alpha','Gamma','Beta']);await shows('BETA CONTENT');
+    assert.ok(await row(0).getByRole('button',{name:'Move page earlier'}).isDisabled(),'the first page has nowhere earlier to go');
+    assert.ok(await row(2).getByRole('button',{name:'Move page later'}).isDisabled(),'nor the last anywhere later');
+    // The grip: the last row dropped on the first takes its place.
+    await row(2).locator('.grip').dragTo(row(0));await settle();
+    assert.deepEqual(await tabs(),['Beta','Alpha','Gamma'],'a page dragged by its grip takes the place it is dropped on');await shows('BETA CONTENT');
+    // An icon on the first tab: left of its name, inside the tab, in the label's colour.
+    await row(0).getByRole('combobox',{name:'Tab icon'}).selectOption({label:'Probe'});await settle();
+    const verify=async()=>{
+      assert.deepEqual(await tabs(),['Beta','Alpha','Gamma'],'the order is in the file');
+      assert.equal(await node(id).locator('.tab-icon').count(),1,'one tab has an icon');
+      const icon=await node(id).locator('[data-tab-icon="0"]').boundingBox(),name=await node(id).locator('svg.tabs text').first().boundingBox(),box=await node(id).boundingBox();
+      assert.ok(icon.x>=box.x&&icon.x+icon.width<=name.x+1,`the icon is left of the name: ${JSON.stringify({icon,name})}`);
+      assert.ok(icon.y>=box.y&&icon.y+icon.height<=box.y+26,'and inside the strip');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await settle();
+      await shows('BETA CONTENT');
+      const g=await node(id).locator('svg.tabs text').filter({hasText:'Gamma'}).boundingBox();await page.mouse.click(g.x+g.width/2,g.y+g.height/2);await settle();
+      await shows('GAMMA CONTENT');
+      assert.ok(!(await node(id).textContent()).includes('BETA CONTENT'),'a moved page still brings only its own controls');
+      await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);
+    assert.equal(await node(id).locator('.tab-icon').count(),0,'with no icon of that name to hand, the tab shows its name alone');
+    assert.deepEqual(await tabs(),['Beta','Alpha','Gamma']);
+    await installIcon();await settle();await tab('Pages');await verify();
+    await row(0).getByRole('combobox',{name:'Tab icon'}).selectOption('');await settle();
+    assert.equal(await node(id).locator('.tab-icon').count(),0,'No icon takes it off');
+  });
   await check('ScrollArea wheel moves real children by configured line distance and clips overflow',async()=>{
     const id=await fixture('ScrollArea',{ScrollArea:{direction:'vertical',scrollMode:'line',lineHeight:40},Children:{clip:true}},[
       {sections:{Text:{content:'SCROLL TOP'},Transform:{x:5,y:5,width:180,height:35}}},
@@ -522,6 +571,249 @@ try {
     };await verify();await reopen(id);await verify();await tab('Joystick');await toggle('Bipolar');await choose('On release','rest');await number('Rest',0.2);await number('Time (ms)',0);await choose('Axes','x');
     await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:234,y:38}});await settle();assert.equal(await puck().getAttribute('cx'),'66');assert.ok(Math.abs(Number(await puck().getAttribute('cy'))-38)<0.00001);
     const outputs=await page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));assert.ok(Math.abs(outputs.x-0.2)<0.00001&&Math.abs(outputs.y-0.8)<0.00001,'only X returns and both outputs match visible position');
+  });
+  await check('Envelope axis names are off until asked, then drawn in the corners as set, after reopening',async()=>{
+    const id=await fixture('Envelope');
+    const axis=which=>node(id).locator(`svg.envelope text[data-envelope-axis="${which}"]`);
+    const field=async(name,value)=>{const f=props.locator(`input[data-envelope-field="${name}"]`);await f.fill(value);await f.press('Enter');await settle();};
+    await tab('Envelope');
+    assert.equal(await node(id).locator('svg.envelope text.axis-label').count(),0,'an envelope draws no names until asked');
+    await toggle('Names');
+    assert.equal(await axis('y').textContent(),'Level');assert.equal(await axis('x').textContent(),'Time · 1000 ms','the defaults, once shown');
+    await field('yLabel','Cutoff');await field('xLabel','Stage');await field('timeUnit','s');await number('Span',2.5);
+    const verify=async()=>{
+      assert.equal(await axis('y').textContent(),'Cutoff');assert.equal(await axis('x').textContent(),'Stage · 2.5 s');
+      const box=await node(id).boundingBox(),y=await axis('y').boundingBox(),x=await axis('x').boundingBox();
+      assert.ok(y.x-box.x<30&&y.y-box.y<30,'the level\'s name is top left');
+      assert.ok(box.x+box.width-(x.x+x.width)<30&&box.y+box.height-(x.y+x.height)<30,'the time\'s is bottom right');
+      assert.ok(x.x>=box.x&&y.x+y.width<=box.x+box.width,'and both are inside the control');
+    };
+    await verify();await reopen(id);await tab('Envelope');await verify();
+    await field('xLabel','');await field('yLabel','');
+    assert.equal(await axis('y').count(),0,'an empty name is not drawn');assert.equal(await axis('x').textContent(),'2.5 s','and the span stands alone');
+  });
+  await check('Curve Display follows its linked knobs and selector and its dot moves them after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const rows=['LP 24','HP 12'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true,selectedByDefault:i===1}));
+    const id=await fixture('CurveDisplay',{},[],[
+      {type:'Knob',sections:{Core:{name:'Cutoff'},Transform:{x:400,y:50},DeviceBindings:bound('cutoff')}},
+      {type:'Knob',sections:{Core:{name:'Resonance'},Transform:{x:520,y:50},DeviceBindings:bound('resonance')}},
+      {type:'Combobox',sections:{Core:{name:'Kind'},Transform:{x:400,y:200},Value:{rows},Behavior:{defaultValue:'HP 12'}}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dot=()=>svg().locator('circle.curve-dot');
+    const at=async()=>({x:Number(await dot().getAttribute('cx')),y:Number(await dot().getAttribute('cy'))});
+    // Its own values, with nothing linked: the plot is the control less 10 pixels all round.
+    await tab('Curve');await number('Cut',0.25);await number('Res',0);
+    assert.equal((await at()).x,80,'a cutoff of 0.25 sits a quarter of the way along a 280 pixel plot');
+    assert.equal(await svg().getAttribute('data-filter-type'),'lowpass');
+    const link=async(field,name)=>{await props.locator(`select[data-curve-field="${field}"]`).selectOption({label:name});await settle();};
+    await link('cutoffSourceId','Cutoff');await link('resonanceSourceId','Resonance');await link('typeSourceId','Kind');
+    const verify=async()=>{
+      assert.equal(await props.locator('select[data-curve-field="cutoffSourceId"] option:checked').innerText(),'Cutoff','the link is on the tab');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      assert.equal(await svg().getAttribute('data-filter-type'),'highpass','the selector\'s chosen label names the type');
+      assert.equal(await svg().getAttribute('data-slope'),'12','and the slope');
+      const before=await at(),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+before.x,box.y+before.y);await page.mouse.down();await settle();
+      await page.mouse.move(box.x+before.x+56,box.y+before.y-14,{steps:6});await settle();
+      const during=await at();
+      await page.mouse.up();await settle();
+      const after=await at();
+      // A knob moves in whole steps, so the dot lands within a step of the pointer.
+      assert.ok(Math.abs(during.x-before.x-56)<4,`the dot follows the pointer sideways: ${before.x} -> ${during.x}`);
+      assert.ok(Math.abs(during.y-before.y+14)<4,`and up: ${before.y} -> ${during.y}`);
+      assert.deepEqual(after,during,'letting go leaves it where it was dragged to');
+      const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,value:e.payload.value,phase:e.payload.interactionPhase})));
+      for(const parameter of ['cutoff','resonance']){
+        const mine=sent.filter(e=>e.id===parameter);
+        assert.ok(mine.length>1,`the ${parameter} knob sent what it is bound to: ${JSON.stringify(sent)}`);
+        assert.equal(mine.at(-1).phase,'commit',`the ${parameter} knob's last send is the release`);
+        assert.ok(mine.at(-1).value>=mine[0].value&&mine.at(-1).value===mine.at(-2).value,`${parameter} rose, and the release repeats the last value: ${JSON.stringify(mine)}`);
+      }
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+    };
+    await verify();await reopen(id);await tab('Curve');await verify();
+  });
+  await check('Curve Display waveform takes its shape from a selector and its dot moves the linked width and level after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const rows=['Saw','Pulse'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true,selectedByDefault:i===1}));
+    const id=await fixture('CurveDisplay',{},[],[
+      {type:'Knob',sections:{Core:{name:'Pulse Width'},Transform:{x:400,y:50},DeviceBindings:bound('pulseWidth')}},
+      {type:'Knob',sections:{Core:{name:'Osc Level'},Transform:{x:520,y:50},DeviceBindings:bound('oscLevel')}},
+      {type:'Combobox',sections:{Core:{name:'Wave'},Transform:{x:400,y:200},Value:{rows},Behavior:{defaultValue:'Pulse'}}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dot=()=>svg().locator('circle.curve-dot');
+    const at=async()=>({x:Number(await dot().getAttribute('cx')),y:Number(await dot().getAttribute('cy'))});
+    await tab('Curve');
+    await props.locator('select[data-curve-field="mode"]').selectOption('wave');await settle();
+    assert.equal(await svg().getAttribute('data-mode'),'wave');assert.equal(await svg().getAttribute('data-wave'),'sine','a sine until told otherwise');
+    assert.equal(await svg().locator('circle.curve-band').count(),0,'a waveform has no bands');
+    await props.locator('select[data-curve-field="waveShape"]').selectOption('triangle');await settle();
+    assert.equal(await svg().getAttribute('data-wave'),'triangle','Shape sets what is drawn');
+    await number('Wid',0.25);
+    assert.equal((await at()).x,80,'a width of 0.25 puts the dot a quarter of the way along a 280 pixel plot');
+    const link=async(field,name)=>{await props.locator(`select[data-curve-field="${field}"]`).selectOption({label:name});await settle();};
+    await link('waveSourceId','Wave');await link('waveWidthSourceId','Pulse Width');await link('waveLevelSourceId','Osc Level');
+    const verify=async()=>{
+      assert.equal(await props.locator('select[data-curve-field="waveWidthSourceId"] option:checked').innerText(),'Pulse Width','the link is on the tab');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      assert.equal(await svg().getAttribute('data-wave'),'pulse','the selector\'s chosen label names the shape');
+      assert.match((await svg().locator('text.curve-readout').allTextContents()).join(''),/^Pulse \d+%$/,'the readout names the shape and its width');
+      const before=await at(),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+before.x,box.y+before.y);await page.mouse.down();await settle();
+      await page.mouse.move(box.x+before.x+42,box.y+before.y-14,{steps:6});await settle();
+      const during=await at();
+      await page.mouse.up();await settle();
+      // A knob moves in whole steps, so the dot lands within a step of the pointer.
+      assert.ok(Math.abs(during.x-before.x-42)<4,`the dot follows the pointer sideways: ${before.x} -> ${during.x}`);
+      assert.ok(Math.abs(during.y-before.y+14)<4,`and up: ${before.y} -> ${during.y}`);
+      assert.deepEqual(await at(),during,'letting go leaves it where it was dragged to');
+      const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,value:e.payload.value,phase:e.payload.interactionPhase})));
+      for(const parameter of ['pulseWidth','oscLevel']){
+        const mine=sent.filter(e=>e.id===parameter);
+        assert.ok(mine.length>1&&mine.at(-1).phase==='commit',`the ${parameter} knob sent, ending on a commit: ${JSON.stringify(sent)}`);
+        assert.ok(mine.at(-1).value>=mine[0].value,`${parameter} rose: ${JSON.stringify(mine)}`);
+      }
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);await tab('Curve');await verify();
+  });
+  await check('Curve Display dots move by the keys: arrows, a band by its number, a bell\'s width, after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const id=await fixture('CurveDisplay',{Curve:{cutoff:0.5,resonance:0.5}},[],[
+      {type:'Knob',sections:{Core:{name:'Cutoff'},Transform:{x:400,y:50},DeviceBindings:bound('cutoff')}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dot=()=>svg().locator('circle.curve-dot'),dots=()=>svg().locator('circle.curve-band');
+    const at=async(l=dot())=>({x:Number(await l.getAttribute('cx')),y:Number(await l.getAttribute('cy'))});
+    const key=async k=>{await page.keyboard.press(k);await settle();};
+    const sends=()=>page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,phase:e.payload.interactionPhase})));
+    const verify=async()=>{
+      await tab('Curve');
+      await props.locator('select[data-curve-field="mode"]').selectOption('filter');await settle();
+      await props.locator('select[data-curve-field="cutoffSourceId"]').selectOption('');await settle();
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      await node(id).focus();await settle();
+      // Unlinked: the display's own values, a hundredth of a 280 pixel plot a press, a tenth with Shift.
+      const a=await at();await key('ArrowRight');const b=await at();
+      assert.ok(Math.abs(b.x-a.x-2.8)<0.01&&b.y===a.y,`Right moves the dot a hundredth along: ${a.x} -> ${b.x}`);
+      await key('Shift+ArrowLeft');const c=await at();
+      assert.ok(Math.abs(c.x-b.x+28)<0.01,`Shift+Left a tenth back: ${b.x} -> ${c.x}`);
+      await key('ArrowUp');const d=await at();
+      assert.ok(d.y<c.y&&d.x===c.x,`Up raises the peak: ${c.y} -> ${d.y}`);
+      await key('ArrowDown');assert.deepEqual(await at(),c,'Down puts it back');
+      // To a screen reader it is a slider, its value said in words; Home and End are its first value's ends.
+      assert.equal(await node(id).getAttribute('role'),'slider');
+      assert.equal(await node(id).getAttribute('tabindex'),'0','and a tab stop');
+      assert.match(await node(id).getAttribute('aria-valuetext'),/^Cutoff [\d.]+ k?Hz, resonance \d+%$/);
+      await key('End');assert.equal((await at()).x,290,'End takes the cutoff to the right edge');
+      assert.equal(await node(id).getAttribute('aria-valuenow'),'100');
+      await key('Home');assert.equal((await at()).x,10,'Home to the left');
+      assert.equal((await at()).y,c.y,'neither moves the second value');
+      assert.deepEqual(await sends(),[],'nothing is linked, so nothing is sent');
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      // Linked: the knob moves by at least one of its steps, and sends a commit a press.
+      await props.locator('select[data-curve-field="cutoffSourceId"]').selectOption({label:'Cutoff'});await settle();
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      await node(id).focus();await settle();
+      const e=await at();await key('ArrowRight');const f=await at();
+      assert.ok(f.x>e.x&&f.x-e.x<8,`Right moves the linked knob a step: ${e.x} -> ${f.x}`);
+      const sent=await sends();
+      assert.deepEqual(sent,[{id:'cutoff',phase:'commit'}],`one press, one committed send: ${JSON.stringify(sent)}`);
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      // An equaliser: the arrows move band 1 until a number chooses another; [ and ] are a bell's width.
+      await props.locator('select[data-curve-field="mode"]').selectOption('eq');await settle();
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      await node(id).focus();await settle();
+      const one=await at(dots().nth(0)),three=await at(dots().nth(2));
+      await key('ArrowUp');
+      assert.ok((await at(dots().nth(0))).y<one.y,'with no band chosen the arrows move band 1');
+      await key('3');await key('ArrowRight');await key('ArrowUp');
+      const moved=await at(dots().nth(2));
+      assert.ok(Math.abs(moved.x-three.x-2.8)<0.01&&moved.y<three.y,`3 then the arrows move band 3: ${JSON.stringify(three)} -> ${JSON.stringify(moved)}`);
+      assert.match((await svg().locator('text.curve-readout').allTextContents()).join(''),/Hz.*dB/,'the readout names the chosen band');
+      const line=()=>svg().locator('.curve-line').getAttribute('points').then(p=>p??svg().locator('.curve-line').getAttribute('d'));
+      assert.match(await node(id).getAttribute('aria-valuetext'),/^Band 3 of 4, [\d.]+ k?Hz, [+-]?\d+\.\d dB$/,'a screen reader hears the chosen band');
+      const narrow=await line();await key(']');
+      assert.notEqual(await line(),narrow,'] widens the bell: the curve changes');
+      assert.deepEqual(await at(dots().nth(2)),moved,'and its dot stays where it is');
+      assert.equal(await key('9'),undefined);assert.deepEqual(await at(dots().nth(2)),moved,'a number with no band does nothing');
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);await verify();
+  });
+  await check('Curve Display with Editable off is a picture: no role, no tab stop, and neither pointer nor keys move it, after reopening',async()=>{
+    const id=await fixture('CurveDisplay',{Curve:{editable:false}});
+    const dot=()=>node(id).locator('svg.curve circle.curve-dot');
+    const at=async()=>({x:Number(await dot().getAttribute('cx')),y:Number(await dot().getAttribute('cy'))});
+    const verify=async()=>{
+      await props.getByTitle('Enter Preview',{exact:true}).click();await settle();
+      assert.equal(await node(id).getAttribute('role'),null,'it is not a slider');
+      assert.equal(await node(id).getAttribute('tabindex'),'-1','and Tab passes it by');
+      assert.equal(await node(id).getAttribute('aria-valuetext'),null);
+      const before=await at(),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+before.x,box.y+before.y);await page.mouse.down();await page.mouse.move(box.x+before.x+40,box.y+before.y-20,{steps:4});await page.mouse.up();await settle();
+      assert.deepEqual(await at(),before,'a drag moves nothing');
+      await page.keyboard.press('ArrowRight');await page.keyboard.press('End');await settle();
+      assert.deepEqual(await at(),before,'and nor do the keys');
+      await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+    };
+    await verify();await reopen(id);await verify();
+  });
+  await check('Curve Display equaliser bands are added linked and dragged, one dot each, after reopening',async()=>{
+    const bound=parameterId=>({enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId,dryRun:true}]});
+    const id=await fixture('CurveDisplay',{Curve:{mode:'eq'}},[],[
+      {type:'Knob',sections:{Core:{name:'Mid Freq'},Transform:{x:400,y:50},DeviceBindings:bound('midFreq')}},
+      {type:'Knob',sections:{Core:{name:'Mid Gain'},Transform:{x:520,y:50},DeviceBindings:bound('midGain')}},
+    ]);
+    const svg=()=>node(id).locator('svg.curve'),dots=()=>svg().locator('circle.curve-band');
+    const at=async n=>({x:Number(await dots().nth(n-1).getAttribute('cx')),y:Number(await dots().nth(n-1).getAttribute('cy'))});
+    await tab('Curve');
+    assert.equal(await svg().getAttribute('data-mode'),'eq');assert.equal(await dots().count(),4,'four bands to start from');
+    await props.locator('[data-curve-action="add-band"]').click();await settle();
+    assert.equal(await dots().count(),5,'+ Add adds a band, and its dot');
+    assert.deepEqual(await at(5),{x:150,y:80},'a new band is flat, in the middle of a 280 by 140 plot');
+    const band=n=>props.locator(`[data-curve-band="${n}"]`);
+    // Out of the middle, where the linked band is about to sit: of two dots in one place the later is taken.
+    {const f=band(5).getByRole('textbox',{name:'Freq',exact:true});await f.fill('0.95');await f.press('Enter');await settle();}
+    assert.equal((await at(5)).x,276);
+    await band(2).locator('select[data-band-field="freqSourceId"]').selectOption({label:'Frequency: Mid Freq'});await settle();
+    await band(2).locator('select[data-band-field="gainSourceId"]').selectOption({label:'Gain: Mid Gain'});await settle();
+    const drag=async(n,dx,dy)=>{
+      const from=await at(n),box=await node(id).boundingBox();
+      await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await settle();
+      await page.mouse.move(box.x+from.x+dx,box.y+from.y+dy,{steps:6});await settle();
+      const readout=await svg().locator('text.curve-readout').allTextContents();
+      await page.mouse.up();await settle();
+      return {from,to:await at(n),readout};
+    };
+    const verify=async()=>{
+      assert.equal(await dots().count(),5,'the added band is in the file');
+      assert.equal(await band(2).locator('select[data-band-field="gainSourceId"] option:checked').innerText(),'Gain: Mid Gain','the link is on the tab');
+      await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
+      // Band 2 follows two knobs: its dot moves them, and they send.
+      const linked=await drag(2,42,-21);
+      assert.ok(Math.abs(linked.to.x-linked.from.x-42)<4,`the linked band follows the pointer sideways: ${linked.from.x} -> ${linked.to.x}`);
+      assert.ok(Math.abs(linked.to.y-linked.from.y+21)<4,`and up: ${linked.from.y} -> ${linked.to.y}`);
+      assert.match(linked.readout.join(''),/Hz.*\+\d+\.\d dB/,'the readout names the band in hand while it is held');
+      const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>({id:e.payload.parameterId,phase:e.payload.interactionPhase})));
+      for(const parameter of ['midFreq','midGain']){
+        const mine=sent.filter(e=>e.id===parameter);
+        assert.ok(mine.length>1&&mine.at(-1).phase==='commit',`the ${parameter} knob sent, ending on a commit: ${JSON.stringify(sent)}`);
+      }
+      // Band 4 follows nothing: its dot moves its own values, and nothing is sent for it.
+      // (A shelf: its dot is at half its gain, so it has half the plot's height to move in.)
+      const before=sent.length,own=await drag(4,-28,21);
+      assert.ok(Math.abs(own.to.x-own.from.x+28)<0.01&&Math.abs(own.to.y-own.from.y-21)<0.01,`an unlinked band stays under the pointer exactly: ${JSON.stringify(own)}`);
+      assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),before,'and sends nothing');
+      // A press between the dots takes hold of none.
+      const untouched=[await at(1),await at(3),await at(5)],box=await node(id).boundingBox();
+      await page.mouse.move(box.x+40,box.y+120);await page.mouse.down();await page.mouse.move(box.x+90,box.y+60,{steps:4});await page.mouse.up();await settle();
+      assert.deepEqual([await at(1),await at(3),await at(5)],untouched,'a press on no dot moves no band');
+      // Preview is a rehearsal: leaving it puts the panel back as it was drawn.
+      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      assert.deepEqual(await at(4),own.from,'leaving Preview restores the band the drag moved');
+    };
+    await verify();await reopen(id);await tab('Curve');await verify();
   });
   await check('Joystick duplicate corner captions remain valid and visible',async()=>{
     const id=await fixture('VectorJoystick',{Joystick:{cornerLabels:['Same','Same','Same','Same']}});

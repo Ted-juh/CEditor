@@ -37,7 +37,7 @@ export const EXEMPT = {
   Phrase: 'ditto', Setlist: 'ditto', Harmoniser: 'ditto', Recorder: 'ditto', SplitZone: 'ditto',
   Panic: 'ditto', Transport: 'ditto', Constraint: 'ditto', Kinetic: 'ditto', Orbit: 'ditto',
   Ribbon: 'ditto', Crossfader: 'ditto', Joystick: 'ditto', Matrix: 'ditto', Envelope: 'ditto',
-  Numpad: 'ditto', MenuBar: 'ditto',
+  Numpad: 'ditto', MenuBar: 'ditto', Curve: 'ditto',
   // The four from the last of the backlog's mini-specs. Same rule as the rest of this block: each
   // belongs to one component, QA-01 places it at its defaults, and a non-default recipe for it is
   // that component's own sheet to write.

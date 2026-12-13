@@ -14,12 +14,15 @@
 // So the rule lives here. The editors' pickers read from it, the script verbs check against it, and
 // controlSources.test.js asserts the two agree — a script may set exactly what the inspector offers.
 //
-// There are only three rules, which is the other half of the finding: `valueSources` and
-// `rangeSources` and `linkSources` were always the same list.
+// There were only three rules, which is the other half of the finding: `valueSources` and
+// `rangeSources` and `linkSources` were always the same list. `choice` is a fourth, added with the
+// Curve Display.
 
 const coreOf = (control) => control?._children?.Core ?? {};
 const familyOf = (control) =>
   String(control?._children?.Behavior?.family ?? '').trim().toLowerCase();
+
+const CHOICE_BUTTONS = new Set(['combobox', 'radio', 'cyclic', 'listbox']);
 
 /**
  * The kinds of source a field can name.
@@ -39,6 +42,13 @@ export const SOURCE_KINDS = {
   any: {
     label: 'a control on this panel',
     accepts: () => true,
+  },
+  // A combo box, a radio group, a cycling button or a list: something that holds one of several
+  // named choices. The Curve Display reads its filter type from the chosen one's label.
+  choice: {
+    label: 'a combo box, radio group or other selector',
+    accepts: (control) => CHOICE_BUTTONS.has(
+      String(control?._children?.Behavior?.buttonType ?? '').trim().toLowerCase()),
   },
   // The Arpeggiator takes its notes from a Chord Pad and from nothing else.
   chordPad: {

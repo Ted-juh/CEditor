@@ -34,6 +34,8 @@ import {
   CHORDPAD_LAYOUTS, NOTERIBBON_ORIENTATIONS, NOTERIBBON_VELOCITY_SOURCES, NOTERIBBON_MOD_AXES,
   RIBBON_ORIENTATIONS, RIBBON_STYLES, CROSSFADER_ORIENTATIONS, METER_ORIENTATIONS,
   MATRIX_CELL_STYLES, LCD_SCROLL_MODES, PIXEL_LAYOUT_TRANSITIONS,
+  KEYBOARD_SCALE_LOCKS, NUMPAD_PLACEHOLDERS, SCROLL_DIRECTIONS, SCROLL_WHEEL_MODES,
+  SHAPE_STROKE_STYLES, SHAPE_LINE_CAPS, LISTBOX_DENSITIES, LISTBOX_SCROLL_MODES, LISTBOX_TYPE_AHEAD, LISTBOX_CONFIRM_MODES,
 } from '../src/CE_Application/scripting/componentTables.js';
 import { MEMBER_BY_ID } from '../src/CE_Application/scripting/panelApi.js';
 import { LCD_MOTION_GROUPS, PIXEL_MOTION_GROUPS } from '../src/CE_Application/models/componentMotion.js';
@@ -123,6 +125,27 @@ test('beatUnit is a number, because the transport clamps any integer', () => {
 /* -------------------------------------- the two with no util module: pinned to the editor */
 
 /** The option values, in order, of a select that a section draws from data. */
+/**
+ * The option values of the picker bound to `field` in an editor — either a
+ * `<select>` (options follow the anchoring `set('field'` in its onchange) or a
+ * flat `<Segmented>` (its options array precedes the anchoring onchange prop).
+ */
+function editorOptions(file, field) {
+  const source = readFileSync(join(sections, file), 'utf8');
+  const at = source.indexOf(`set('${field}'`);
+  assert.notEqual(at, -1, `${file} has no picker writing ${field}`);
+  const segOpen = source.lastIndexOf('<Segmented', at);
+  const selOpen = source.lastIndexOf('<select', at);
+  if (segOpen > selOpen) {
+    const close = source.indexOf('/>', at);
+    assert.notEqual(close, -1, `${file}'s ${field} Segmented picker never closes`);
+    return [...source.slice(segOpen, close).matchAll(/value: '([^']*)'/g)].map((m) => m[1]);
+  }
+  const close = source.indexOf('</select>', at);
+  assert.notEqual(close, -1, `${file}'s ${field} picker is not a <select>`);
+  return [...source.slice(at, close).matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+}
+
 function fieldOptions(section, key) {
   const field = FIELD_SETS[section].find((entry) => entry.key === key);
   assert.ok(field, `${section} has no field ${key}`);
@@ -158,6 +181,17 @@ test('the LCD and Pixel tables match the picker the editor renders', () => {
   assert.deepEqual(CROSSFADER_ORIENTATIONS, fieldOptions('Crossfader', 'orientation'));
   assert.deepEqual(METER_ORIENTATIONS, fieldOptions('Meter', 'orientation'));
   assert.deepEqual(MATRIX_CELL_STYLES, fieldOptions('Matrix', 'cellStyle'));
+  // The Listbox's are read by its renderer and the preview's handlers; its editor is hand-written.
+  assert.deepEqual(KEYBOARD_SCALE_LOCKS, editorOptions('KeyboardEditor.svelte', 'scaleLock'));
+  assert.deepEqual(NUMPAD_PLACEHOLDERS, editorOptions('NumpadEditor.svelte', 'placeholder'));
+  assert.deepEqual(SHAPE_STROKE_STYLES, editorOptions('ShapeEditor.svelte', 'strokeStyle'));
+  assert.deepEqual(SHAPE_LINE_CAPS, editorOptions('ShapeEditor.svelte', 'lineCap'));
+  assert.deepEqual(SCROLL_DIRECTIONS, editorOptions('ScrollAreaEditor.svelte', 'direction'));
+  assert.deepEqual(SCROLL_WHEEL_MODES, editorOptions('ScrollAreaEditor.svelte', 'scrollMode'));
+  assert.deepEqual(LISTBOX_DENSITIES, editorOptions('ListboxEditor.svelte', 'density'));
+  assert.deepEqual(LISTBOX_SCROLL_MODES, editorOptions('ListboxEditor.svelte', 'scrollMode'));
+  assert.deepEqual(LISTBOX_TYPE_AHEAD, editorOptions('ListboxEditor.svelte', 'typeAhead'));
+  assert.deepEqual(LISTBOX_CONFIRM_MODES, editorOptions('ListboxEditor.svelte', 'confirmMode'));
   assert.deepEqual(LCD_SCROLL_MODES, motionOptions(LCD_MOTION_GROUPS, 'scrollMode'));
   assert.deepEqual(PIXEL_ANIM_MODES, motionOptions(LCD_MOTION_GROUPS, 'animMode'),
     'the LCD and the Pixel display offer one animation vocabulary, so they share one table');

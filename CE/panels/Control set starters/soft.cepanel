@@ -251,10 +251,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "Ribbon_1732709616384.value",
-      "label": "Ribbon_1732709616384",
-      "controlName": "Ribbon_1732709616384",
-      "path": "Ribbon_1732709616384.value",
+      "id": "Ribbon_1732709616385.value",
+      "label": "Ribbon_1732709616385",
+      "controlName": "Ribbon_1732709616385",
+      "path": "Ribbon_1732709616385.value",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -267,10 +267,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1732709616388.x",
-      "label": "VectorJoystick_1732709616388 X",
-      "controlName": "VectorJoystick_1732709616388",
-      "path": "VectorJoystick_1732709616388.x",
+      "id": "VectorJoystick_1732709616389.x",
+      "label": "VectorJoystick_1732709616389 X",
+      "controlName": "VectorJoystick_1732709616389",
+      "path": "VectorJoystick_1732709616389.x",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -283,10 +283,10 @@
       "deviceParameterId": ""
     },
     {
-      "id": "VectorJoystick_1732709616388.y",
-      "label": "VectorJoystick_1732709616388 Y",
-      "controlName": "VectorJoystick_1732709616388",
-      "path": "VectorJoystick_1732709616388.y",
+      "id": "VectorJoystick_1732709616389.y",
+      "label": "VectorJoystick_1732709616389 Y",
+      "controlName": "VectorJoystick_1732709616389",
+      "path": "VectorJoystick_1732709616389.y",
       "min": 0,
       "max": 1,
       "defaultValue": 0.5,
@@ -619,7 +619,7 @@
     {
       "_children": {
         "Core": {"name":"Envelope_1732709616383","controlSetId":"soft","id":"ctrl_1732709616383","controlType":"Envelope"},
-        "Transform": {"x":284,"y":348,"width":220,"height":120},
+        "Transform": {"x":284,"y":348,"width":106,"height":120},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
         "Envelope": {"lineWidth":3,"nodeRadius":6,"lineColour":"FF5B5BD6","fillColour":"20000000","nodeColour":"FF5B5BD6","gridColour":"66DFE2E8","sustainColour":"FFA9A9F0","playheadColour":"FF3E3EC4"},
         "Text": {"_children":{"Fill":{"colour":"FF262A33"}}},
@@ -629,7 +629,18 @@
     },
     {
       "_children": {
-        "Core": {"name":"Ribbon_1732709616384","controlSetId":"soft","id":"ctrl_1732709616384","controlType":"Ribbon"},
+        "Core": {"name":"CurveDisplay_1732709616384","controlSetId":"soft","id":"ctrl_1732709616384","controlType":"CurveDisplay"},
+        "Transform": {"x":398,"y":348,"width":106,"height":120},
+        "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
+        "Curve": {"lineWidth":3,"dotRadius":8,"padColour":"FFFFFFFF","gridColour":"66DFE2E8","lineColour":"FF5B5BD6","fillColour":"335B5BD6","dotColour":"FF5B5BD6","labelColour":"FF202020"},
+        "Text": {"_children":{"Fill":{"colour":"FF262A33"},"Font":{"family":"Nunito Sans"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":-3,"offsetY":-3,"blur":6,"spread":0,"colour":"E6FFFFFF"},{"enabled":true,"type":"drop","offsetX":4,"offsetY":4,"blur":8,"spread":0,"colour":"33000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ribbon_1732709616385","controlSetId":"soft","id":"ctrl_1732709616385","controlType":"Ribbon"},
         "Transform": {"x":284,"y":484,"width":220,"height":76},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
         "Ribbon": {"orientation":"horizontal","style":"wheel","showGlow":false,"indicatorSize":8,"trackColour":"FFD3D7DE","fillColour":"FF5B5BD6","indicatorColour":"FF5B5BD6","glowColour":"FF5B5BD6","wheelColour":"FFF4F5F7","labelColour":"FF202020"},
@@ -640,7 +651,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Meter_1732709616385","controlSetId":"soft","id":"ctrl_1732709616385","controlType":"Meter"},
+        "Core": {"name":"Meter_1732709616386","controlSetId":"soft","id":"ctrl_1732709616386","controlType":"Meter"},
         "Transform": {"x":540,"y":342,"width":312,"height":86},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
         "Meter": {"value":0.7,"segmentGap":3,"trackColour":"FFD3D7DE","fillColour":"FF5B5BD6","thickness":16,"rounded":true,"peakColour":"FF3E3EC4","valuePrecision":2},
@@ -664,7 +675,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1732709616386","controlSetId":"soft","id":"ctrl_1732709616386","attachedTo":"ctrl_1732709616385","controlType":"Label"},
+        "Core": {"name":"Label_1732709616387","controlSetId":"soft","id":"ctrl_1732709616387","attachedTo":"ctrl_1732709616386","controlType":"Label"},
         "Transform": {"x":676,"y":430,"width":40,"height":19},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"","_children":{"Fill":{"colour":"FF262A33"},"Font":{"family":"JetBrains Mono","weight":"normal","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
@@ -674,7 +685,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Matrix_1732709616387","controlSetId":"soft","id":"ctrl_1732709616387","controlType":"Matrix"},
+        "Core": {"name":"Matrix_1732709616388","controlSetId":"soft","id":"ctrl_1732709616388","controlType":"Matrix"},
         "Transform": {"x":540,"y":466,"width":166,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
         "Matrix": {"rows":["LFO","ENV","VEL"],"cols":["OSC","FLT","AMP"],"amounts":[0.6,0,-0.4,0,0.7,0,0,0.4,0.8],"rowHeaderW":42,"cellBg":"FFFFFFFF","gridColour":"66DFE2E8","posColour":"FF5B5BD6","negColour":"FFA9A9F0","labelColour":"FF202020","activeColour":"FF3E3EC4"},
@@ -685,7 +696,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"VectorJoystick_1732709616388","controlSetId":"soft","id":"ctrl_1732709616388","controlType":"VectorJoystick"},
+        "Core": {"name":"VectorJoystick_1732709616389","controlSetId":"soft","id":"ctrl_1732709616389","controlType":"VectorJoystick"},
         "Transform": {"x":728,"y":466,"width":124,"height":100},
         "Background": {"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"thickness":0},"Corners":{"radius":14}}},
         "Joystick": {"puckRadius":14,"padColour":"FFFFFFFF","gridColour":"66DFE2E8","crosshairColour":"FF5B5BD6","puckColour":"FF5B5BD6","cornerColour":"FF6E7482","labelColour":"FF202020"},
@@ -696,7 +707,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Label_1732709616389","controlSetId":"soft","id":"ctrl_1732709616389","controlType":"Label"},
+        "Core": {"name":"Label_1732709616390","controlSetId":"soft","id":"ctrl_1732709616390","controlType":"Label"},
         "Transform": {"x":26,"y":590,"width":820,"height":26},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
         "Text": {"content":"Copy a control into your panel. Its pinned design travels with it.","_children":{"Fill":{"colour":"FF262A33"},"Font":{"family":"Nunito Sans","weight":"Bold","weightValue":700,"letterSpacing":0.9}}},

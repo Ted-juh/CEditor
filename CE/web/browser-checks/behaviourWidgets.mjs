@@ -306,6 +306,189 @@ try {
   }
   await kit.preview(false);
 
+  // ce.components.numpad: a script sets what an entry may be, and the keys follow it.
+  await kit.fresh();
+  {
+    const id = await kit.make('Numpad', { 'Core.name': 'ScriptPad', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 180, 'Transform.height': 240 });
+    await kit.preview(true);
+    await kit.settle(700);
+    const say = (member, ...args) => kit.script('numpad', member, 'ScriptPad', ...args);
+    const labels = async () => (await kit.shapes(id, 'text')).map((t) => t.text);
+    const tap = async (label) => {
+      const at = await kit.page.evaluate(({ cid, label }) => {
+        const host = document.querySelector(`[data-control-id="${cid}"]`);
+        const hit = [...host.querySelectorAll('svg.numpad text')].filter((t) => t.textContent.trim() === label).at(-1);
+        const b = hit.getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }, { cid: id, label });
+      await kit.page.mouse.click(at.x, at.y);
+      await kit.settle(200);
+    };
+    const value = () => kit.page.evaluate(async (cid) => {
+      const { panels, activePanelId } = await import('/src/CE_Application/stores/panels.js');
+      const { findControlById } = await import('/src/CE_Application/utils/containment.js');
+      const get = (st) => { let v; st.subscribe((x) => { v = x; })(); return v; };
+      const panel = get(panels).find((p) => p.id === get(activePanelId));
+      return findControlById(panel.controls, cid)?._children?.Value?.value ?? null;
+    }, id);
+
+    const set = [await say('numpadDigits', 2), await say('numpadCommitOnLength', true), await say('numpadMax', 50)];
+    await tap('4');
+    await tap('2');
+    const sent = await value();
+    await tap('9');
+    await tap('9');
+    led.check('Numpad', 'numpad.digits / commitOnLength / max',
+      'told to take two digits and send them at once, the pad sends 42 on its second key; 99 is above the highest it was told to take, and is not sent',
+      { set: true, sent: 42, after: 42 }, { set: set.every((x) => x === true), sent, after: await value() });
+
+    const before = (await labels()).length;
+    const hidden = await say('numpadShowClear', false);
+    await kit.settle(400);
+    led.check('Numpad', 'numpad.showClear / placeholder',
+      'the C key goes when a script hides it, and a readout word that is no choice is refused',
+      { hidden: true, fewer: 1, noC: true, refused: false },
+      { hidden, fewer: before - (await labels()).length, noC: !(await labels()).includes('C'),
+        refused: await say('numpadPlaceholder', 'dashes') });
+  }
+  await kit.preview(false);
+
+  // ce.components.shape: a script turns one shape into another, and the drawing follows.
+  await kit.fresh();
+  {
+    const id = await kit.make('Shape', { 'Core.name': 'ScriptShape', 'Transform.x': 70, 'Transform.y': 110,
+      'Transform.width': 120, 'Transform.height': 120 });
+    await kit.preview(true);
+    await kit.settle(600);
+    const say = (member, ...args) => kit.script('shape', member, 'ScriptShape', ...args);
+    const drawn = () => kit.page.evaluate((cid) => {
+      const path = document.querySelector(`[data-control-id="${cid}"] svg.shape path`);
+      return { d: path.getAttribute('d'), fill: path.getAttribute('fill'), dash: path.getAttribute('stroke-dasharray') ?? '',
+        turn: path.getAttribute('transform') ?? '' };
+    }, id);
+
+    const box = await drawn();
+    const set = [await say('shapeKind', 'STAR'), await say('shapeRotation', 45), await say('shapeFilled', false),
+      await say('shapeStrokeStyle', 'dashed')];
+    await kit.settle(500);
+    const star = await drawn();
+    led.check('Shape', 'shape.kind / rotation / filled / strokeStyle',
+      'a script makes the rectangle a star, turns it 45 degrees, empties it and dashes its outline: the path, its turn, its fill and its dashes all change',
+      { set: true, reshaped: true, turned: true, empty: true, dashed: true, read: 'star', refused: false },
+      { set: set.every((x) => x === true), reshaped: star.d !== box.d, turned: star.turn.includes('rotate(45'),
+        empty: star.fill === 'none', dashed: star.dash !== '' && star.dash !== 'none',
+        read: await say('shapeRead', 'kind'), refused: await say('shapeKind', 'blob') });
+  }
+  await kit.preview(false);
+
+  // =============================================================================================
+  // Curve Display — a script points it at the controls it follows, and sets what it draws alone.
+  // =============================================================================================
+  await kit.fresh();
+  {
+    const cutoff = await kit.make('Knob', { 'Core.name': 'Cutoff', 'Transform.x': 320, 'Transform.y': 110 });
+    await kit.make('ToggleButton', { 'Core.name': 'Power', 'Transform.x': 420, 'Transform.y': 110 });
+    const id = await kit.make('CurveDisplay', { 'Core.name': 'Filter', 'Transform.x': 40, 'Transform.y': 110,
+      'Transform.width': 240, 'Transform.height': 140 });
+    await kit.preview(true);
+    await kit.settle(800);
+    const say = (member, ...args) => kit.script('curvedisplay', member, 'Filter', ...args);
+    const drawn = () => kit.page.evaluate((id) => {
+      const svg = document.querySelector(`[data-control-id="${id}"] svg.curve`);
+      const dot = svg?.querySelector('circle.curve-dot');
+      return { type: svg?.dataset.filterType, slope: svg?.dataset.slope, x: Number(dot?.getAttribute('cx')),
+        y: Number(dot?.getAttribute('cy')), fill: !!svg?.querySelector('.curve-fill'), readout: svg?.querySelector('.curve-readout')?.textContent ?? '' };
+    }, id);
+
+    const start = await drawn();
+    const set = [await say('curveDisplayType', 'bandpass'), await say('curveDisplaySlope', '12'),
+      await say('curveDisplayCutoff', 0.25), await say('curveDisplayResonance', 1), await say('curveDisplayFilled', false)];
+    await kit.settle(500);
+    const alone = await drawn();
+    led.check('CurveDisplay', 'type + slope + cutoff + resonance + filled, by script',
+      'a script makes the low-pass a 12 dB band-pass, puts its cutoff a quarter of the way along, raises its peak and empties it: the plot, the dot and the readout follow',
+      { set: true, type: 'bandpass', slope: '12', x: 65, higher: true, fill: false, readout: '112 Hz', refused: false },
+      { set: set.every((x) => x === true), type: alone.type, slope: alone.slope, x: alone.x, higher: alone.y < start.y,
+        fill: alone.fill, readout: alone.readout, refused: await say('curveDisplayType', 'comb') });
+
+    const linked = await say('curveDisplayCutoffSource', 'Cutoff');
+    await kit.settle(400);
+    const followed = await drawn();
+    await kit.page.evaluate(async (cutoff) => {
+      const { updatePanelPreviewSession } = await window.__ceImport('/src/CE_Application/stores/interactionPreview.js');
+      const { panels } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+      let all; panels.subscribe((v) => { all = v; })();
+      const knob = all.flatMap((p) => p.controls ?? []).find((c) => c._children.Core.id === cutoff);
+      updatePanelPreviewSession(cutoff, { valueOverrideEnabled: true, valueOverride: knob._children.Behavior.max });
+    }, cutoff);
+    await kit.settle(400);
+    const full = await drawn();
+    led.check('CurveDisplay', 'cutoffSource, by script',
+      'linked to a knob by name, the dot leaves the display\'s own cutoff for the knob\'s value, and goes to the right edge when the knob is turned up; a toggle is refused as a cutoff, and so is a knob as a type',
+      { linked: true, read: 'Cutoff', left: true, right: 230, toggle: false, knobAsType: false },
+      { linked, read: await say('curveDisplayRead', 'cutoffSource'), left: followed.x !== alone.x, right: full.x,
+        toggle: await say('curveDisplayResonanceSource', 'Power'), knobAsType: await say('curveDisplayTypeSource', 'Cutoff') });
+
+    // Equaliser mode, by script: the bands, one dot each, the curve through the boosted one.
+    const eqDrawn = () => kit.page.evaluate((id) => {
+      const svg = document.querySelector(`[data-control-id="${id}"] svg.curve`);
+      return { mode: svg?.dataset.mode, dots: [...(svg?.querySelectorAll('circle.curve-band') ?? [])]
+        .map((d) => [Number(d.getAttribute('cx')), Number(d.getAttribute('cy'))]) };
+    }, id);
+    const eqSet = [await say('curveDisplayMode', 'eq'), await say('curveDisplayGainRange', 12),
+      await say('curveDisplayBandFrequency', 2, 0.5), await say('curveDisplayBandGain', 2, 1), await say('curveDisplayBandKind', 2, 'peak')];
+    await kit.settle(400);
+    const four = await eqDrawn();
+    const grown = await say('curveDisplayInsert', 'bandGain');
+    await kit.settle(400);
+    const five = await eqDrawn();
+    led.check('CurveDisplay', 'mode + gainRange + bandFrequency + bandGain + insert, by script',
+      'a script makes it an equaliser of plus and minus 12 dB, centres band 2 at full boost, and adds a fifth band: a dot per band, band 2\'s at the middle, 12 dB up a plot that reaches 18',
+      { set: true, mode: 'eq', dots: 4, band2: [120, 30], grown: 5, read: 1, count: 5, noBand: false, badKind: false },
+      { set: eqSet.every((x) => x === true), mode: four.mode, dots: four.dots.length, band2: four.dots[1], grown: five.dots.length,
+        read: await say('curveDisplayRead', 'bandGain', 2), count: await say('curveDisplaySize', 'bandGain'),
+        noBand: await say('curveDisplayBandGain', 9, 1), badKind: await say('curveDisplayBandKind', 1, 'comb') });
+
+    // A band's links, by script: band 3's frequency follows the knob, which is still turned right up.
+    const bandLinked = await say('curveDisplayBandSource', 3, 'frequency', 'Cutoff');
+    await kit.settle(400);
+    const tied = await eqDrawn();
+    const bandRead = await say('curveDisplayRead', 'bandSource');
+    led.check('CurveDisplay', 'bandSource, by script',
+      'band 3\'s frequency is linked to a knob by name and its dot goes to the right edge, where the knob is; reading names the link; a toggle, a band that is not there and a value a band has not are refused; no name unlinks',
+      { linked: true, x: 230, read: 'Cutoff, , ', toggle: false, noBand: false, noValue: false, unlinked: true, readAfter: ', , ' },
+      { linked: bandLinked, x: tied.dots[2]?.[0], read: bandRead?.[2], toggle: await say('curveDisplayBandSource', 3, 'gain', 'Power'),
+        noBand: await say('curveDisplayBandSource', 9, 'gain', 'Cutoff'), noValue: await say('curveDisplayBandSource', 3, 'slope', 'Cutoff'),
+        unlinked: await say('curveDisplayBandSource', 3, 'frequency'), readAfter: (await say('curveDisplayRead', 'bandSource'))?.[2] });
+
+    // Waveform mode, by script.
+    const waveDrawn = () => kit.page.evaluate((id) => {
+      const svg = document.querySelector(`[data-control-id="${id}"] svg.curve`);
+      const dot = svg?.querySelector('circle.curve-dot');
+      return { mode: svg?.dataset.mode, wave: svg?.dataset.wave, x: Number(dot?.getAttribute('cx')), y: Number(dot?.getAttribute('cy')),
+        bands: svg?.querySelectorAll('circle.curve-band').length, readout: svg?.querySelector('.curve-readout')?.textContent ?? '' };
+    }, id);
+    const waveSet = [await say('curveDisplayMode', 'wave'), await say('curveDisplayWave', 'pulse'), await say('curveDisplayWaveWidth', 0.25),
+      await say('curveDisplayCycles', 3)];
+    await kit.settle(400);
+    const tall = await waveDrawn();
+    const lowered = await say('curveDisplayWaveLevel', 0.5);
+    await kit.settle(400);
+    const half = await waveDrawn();
+    const widthLinked = await say('curveDisplayWaveWidthSource', 'Cutoff');
+    await kit.settle(400);
+    const wide = await waveDrawn();
+    led.check('CurveDisplay', 'wave + waveWidth + waveLevel + cycles + waveWidthSource, by script',
+      'a script makes it a waveform, a pulse a quarter wide: the dot a quarter of the way along, no band dots, the readout naming shape and width; half the level brings the dot down; linked to the knob, the width goes where the knob is; a knob is refused as a shape selector, and so is a shape there is not',
+      { set: true, mode: 'wave', wave: 'pulse', x: 65, bands: 0, readout: 'Pulse 28%', lowered: true, lower: true, linked: true, right: 230,
+        cycles: 3, knobAsShape: false, badShape: false },
+      { set: waveSet.every((x) => x === true), mode: tall.mode, wave: tall.wave, x: tall.x, bands: tall.bands, readout: tall.readout,
+        lowered, lower: half.y > tall.y, linked: widthLinked, right: wide.x, cycles: await say('curveDisplayRead', 'cycles'),
+        knobAsShape: await say('curveDisplayWaveSource', 'Cutoff'), badShape: await say('curveDisplayWave', 'comb') });
+  }
+  await kit.preview(false);
+
   led.report();
   assert.deepEqual(kit.failures, [], 'page errors during the pass');
   assert.deepEqual(led.failures, [], 'defects');

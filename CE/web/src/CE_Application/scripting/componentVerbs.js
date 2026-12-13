@@ -78,6 +78,8 @@ const CHORDS_ONLY = 'Only in "chords" mode.';
 const TRANSPORT_FOLLOWING = 'While `source()` is "external" or "host": not used.';
 // An Envelope's points (envelopeLayout.js): how many, and where one may go, between its neighbours with
 // the first at 0 and the last at 1, as envDragNode keeps a drag.
+// A Tab Container's pages (tabContainerLayout.tabPages): never fewer than one.
+const tabPageCount = (c) => (Array.isArray(c?.pages) && c.pages.length ? c.pages.length : 1);
 const envelopePointCount = (c) => (Array.isArray(c?.points) && c.points.length ? c.points.length : 4);
 const envelopePointRange = (c, at) => curvePointRange(c?.points, at);
 /** Where breakpoint `at` of a curve may go: between its neighbours, the first at 0 and the last at 1
@@ -182,6 +184,12 @@ export const LINK_KIND = LINK;
 // dispatches in the runtime, and read(t, "layout") answers it there.
 const LAYOUT = 'layout';
 export const LAYOUT_KIND = LAYOUT;
+// A command that is not the write of one field: a step of a sparse pattern, a scroll position the
+// preview holds. The verb declares its own arguments (`act.args`: name, kind, optional) and names
+// the runtime handler that carries it out (`act.run`, panelRuntime's COMPONENT_ACTS); `f` is the
+// field it changes, where it changes one, so the coverage test counts it.
+const ACT = 'act';
+export const ACT_KIND = ACT;
 export const READ_KINDS = [READ, SIZE];
 export const ARRAY_KINDS = [FILL, INSERT, REMOVE];
 /** The kinds that address an array by a verb name — what `size`, `fill`, `insert` and `remove`
@@ -1178,6 +1186,17 @@ export const COMPONENT_FAMILIES = [
       v('timeMax', 'timeMax', NUM, { min: 1, max: 600000, doc: 'Set how many milliseconds the whole time axis stands for.', ex: ['2000', 'makes the time axis two seconds long'],
         argDocs: { timeMax: 'Milliseconds, at 1 on the time axis.\nRange: 1 ↔ 600000.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
         notes: ['The times read out only: it does not change the shape.', 'Default: 1000.'] }),
+      v('showAxisLabels', 'showAxisLabels', BOOL, { toggle: true, doc: 'Show or hide the axes\' names on the plot: the level\'s top left, the time\'s bottom right with `timeMax()` and its unit.',
+        notes: ['Default: hidden.'] }),
+      v('xLabel', 'xLabel', STR, { doc: 'Set the name written for the time axis, bottom right.', ex: ['"Attack to release"', 'names the time axis Attack to release'],
+        argDocs: { xLabel: 'The name.\n"": none; the span is still written.\nA number: written as text.\nLeft out: rejected with a console error.' },
+        notes: ['Shown while `showAxisLabels()` is on.', 'Default: "Time".'] }),
+      v('yLabel', 'yLabel', STR, { doc: 'Set the name written for the level axis, top left.', ex: ['"Cutoff"', 'names the level axis Cutoff'],
+        argDocs: { yLabel: 'The name.\n"": none.\nA number: written as text.\nLeft out: rejected with a console error.' },
+        notes: ['Shown while `showAxisLabels()` is on.', 'Default: "Level".'] }),
+      v('timeUnit', 'timeUnit', STR, { doc: 'Set the unit written after the time axis\'s span.', ex: ['"s"', 'writes the span in seconds'],
+        argDocs: { timeUnit: 'The unit.\n"": none.\nA number: written as text.\nLeft out: rejected with a console error.' },
+        notes: ['Only the word changes: `timeMax()` is the number.', 'Default: "ms".'] }),
       v('phase', 'phase', NUM, { ...UNIT, doc: 'Put the playhead at a point along the time axis.', ex: ['0.5', 'puts the playhead halfway along'],
         argDocs: { phase: 'Part of the time axis: 0 the start, 1 the end.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
         notes: ['Shown while `showPlayhead()` is on.', 'While `phaseSource()` links a control, that control places it.', 'Default: 0.'] }),
@@ -1753,6 +1772,414 @@ export const COMPONENT_FAMILIES = [
         notes: ['Not drawn in the preview or an exported plug-in.', 'Its spacing is the inspector\'s Snap: 8 pixels while that is 0.', 'Default: hidden.'] }),
     ],
   },
+  {
+    // The first of the families for the components that had none (the review of script coverage by
+    // type): what tabContainerLayout.js does with each. The page is the one worth a footswitch.
+    id: 'tabcontainer', section: 'TabContainer', prefix: 'tabContainer', label: 'Tab Container', sample: 'Tabs',
+    // A page has controls on it, so removing one has to say what becomes of them: the question the
+    // inspector asks (TabContainerEditor), answered in the call.
+    removeArg: { name: 'controls',
+      doc: 'What becomes of the controls on the page.\n"move": they go to the first page that is left.\n"delete": they are removed with the page.\nCase-insensitive.\nLeft out: "move".\nInvalid: rejected with a console error.',
+      notes: ['A page of a Tab Container is removed by its tab: `remove(target, "label", 2)`. The last page stays.'] },
+    summary: 'Pages of controls and a strip of tabs to switch between them: which page shows, what a tab is called, where the strip is, and adding and removing pages.',
+    verbs: [
+      v('page', 'pageIndex', INT, { min: 1, max: 64, oneBased: true, rangeFrom: (c) => ({ max: tabPageCount(c) }),
+        doc: 'Show one of the pages.', ex: ['2', 'shows the second page'],
+        argDocs: { page: 'Page number, counted from 1, as the tabs are from the left or the top.\nRange: 1 ↔ the number of pages, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The controls on the other pages are hidden and take no pointer.', 'Default: 1.'] }),
+      v('label', 'pages', ITEM, { item: 'label', kind: STR, doc: 'Set the name on one tab, by its number.', ex: ['2, "FX"', 'names the second tab FX'],
+        argDocs: { label: 'The name.\nA number: written as text.\nLeft out: rejected with a console error.' } }),
+      v('icon', 'pages', ACT, { act: { run: 'tabPageIcon', args: [{ name: 'page', kind: INT }, { name: 'name', kind: STR, optional: true }] },
+        doc: 'Put an icon on one tab, by its number, or take it off.', ex: ['2, "Sliders"', 'puts the icon called Sliders on the second tab'],
+        argDocs: { page: 'Page number, counted from 1.\nA fraction: rounded.\nNot one of the pages: rejected with a console error.',
+          name: 'The icon\'s name, as the icon library lists it.\nLeft out, or "": no icon.\nA name the library has not: kept, and drawn once an icon of that name is there.' },
+        notes: ['The icon sits left of the tab\'s name; a tab too narrow for both shows the icon alone.', 'Read back with `read()`: the names page by page, "" where there is none.',
+          'Returns true if the icon was set or cleared, false if refused.'] }),
+      v('move', 'pages', ACT, { act: { run: 'tabPageMove', args: [{ name: 'from', kind: INT }, { name: 'to', kind: INT }] },
+        doc: 'Move one page to another place in the strip, with its tab and its controls.', ex: ['3, 1', 'makes the third page the first'],
+        argDocs: { from: 'Page number, counted from 1: the page to move.\nA fraction: rounded.\nNot one of the pages: rejected with a console error.',
+          to: 'Page number, counted from 1: the place it takes.\nA fraction: rounded.\nNot one of the pages: rejected with a console error.' },
+        notes: ['The pages between the two places move one along.', 'The page that is showing stays showing: `page()` reads its new number.',
+          'Returns true if the page is where it was asked to be, false if refused.'] }),
+      v('showStrip', 'showStrip', BOOL, { toggle: true, doc: 'Show or hide the strip of tabs.',
+        argDocs: { showStrip: `true: shown.\nfalse: hidden, and the page takes its room.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Hidden, the page is changed by `page()` or by a control bound to it.', 'Default: shown.'] }),
+      v('edge', 'edge', ENUM, { doc: 'Set which edge the strip of tabs runs along.', ex: ['"left"', 'puts the tabs down the left side'],
+        argDocs: { edge: '"top" or "bottom": the tabs side by side.\n"left" or "right": the tabs one under another.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "top".'] }),
+    ],
+  },
+  {
+    // The rows are the control's value list (Value.rows) and the row picked is its value: get(),
+    // set() and ce.panel reach those. This family is how the list behaves around them.
+    id: 'listbox', section: 'Listbox', prefix: 'listbox', label: 'Listbox', sample: 'Presets',
+    summary: 'A scrolling list to pick a row from: how a pick is made and confirmed, how it is searched and scrolled, what each row shows, and whether a pick recalls a preset.',
+    verbs: [
+      v('confirmMode', 'confirmMode', ENUM, { doc: 'Set what it takes to pick a row: one click, a double-click, or Enter.', ex: ['"double"', 'picks a row on a double-click'],
+        argDocs: { confirmMode: '"single": a click picks the row.\n"double": a click marks the row, a double-click picks it.\n"enter": a click or the arrow keys mark the row, Enter or Space picks it.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['A pick sets the control\'s value and, with `recallOnSelect()` on, recalls the preset.', 'Default: "single".'] }),
+      v('multiSelect', 'multiSelect', BOOL, { toggle: true, doc: 'Let several rows be picked at once, or one.',
+        argDocs: { multiSelect: `true: a click adds a row to those picked, or takes it out.\nfalse: one row.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['The control\'s value is the row clicked last.', 'While on, a pick recalls no preset.', 'Default: off.'] }),
+      v('recallOnSelect', 'recallOnSelect', BOOL, { toggle: true, doc: 'Recall the preset a row stands for when the row is picked, or only select it.',
+        argDocs: { recallOnSelect: `true: a pick sends the device's preset recall for that row.\nfalse: a pick only sets the value.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Only for a row that carries a preset slot: the rows of a list fed from the device\'s presets or the factory catalogue.', 'Default: off.'] }),
+      v('nowPlaying', 'nowPlaying', BOOL, { toggle: true, doc: 'Mark the row whose preset was recalled last, or not.',
+        argDocs: { nowPlaying: `true: that row carries a play mark, wherever the selection has moved since.\nfalse: no mark.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('filterBox', 'filterBox', BOOL, { toggle: true, doc: 'Show or hide the search field above the rows.',
+        argDocs: { filterBox: `true: shown; what is typed in it leaves only the rows that match.\nfalse: hidden, and every row is listed.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['With `typeAhead()` "fuzzy" the letters need only come in order; otherwise they must be together.', 'Default: hidden.'] }),
+      v('typeAhead', 'typeAhead', ENUM, { doc: 'Set whether typing with the list focused jumps to a row, and how it matches.', ex: ['"prefix"', 'jumps to the first row that starts with what is typed'],
+        argDocs: { typeAhead: '"off": typing does nothing.\n"prefix": the first row that starts with what was typed.\n"fuzzy": the first row with those letters in order.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['What was typed is forgotten after 0.9 seconds without a key.', 'Default: "off".'] }),
+      v('highlightMatch', 'highlightMatch', BOOL, { toggle: true, doc: 'Highlight the part of each row that matches the search, or not.',
+        argDocs: { highlightMatch: `true: highlighted.\nfalse: plain.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: on.'] }),
+      v('keyboardNav', 'keyboardNav', BOOL, { toggle: true, doc: 'Let the arrow keys, Page Up and Down, Home and End move through the rows, or not.',
+        argDocs: { keyboardNav: `true: the keys move the selection.\nfalse: the keys do nothing.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: on.'] }),
+      v('scrollIntoView', 'scrollIntoView', BOOL, { toggle: true, doc: 'Keep the selected row in view, or leave the list where it was scrolled.',
+        argDocs: { scrollIntoView: `true: the list scrolls to the row when the selection moves.\nfalse: it stays put.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: on.'] }),
+      v('scrollMode', 'scrollMode', ENUM, { doc: 'Set how the wheel scrolls the list: a row at a time, or by as much as the wheel moved.', ex: ['"smooth"', 'scrolls by as much as the wheel moved'],
+        argDocs: { scrollMode: '"line": one row for each notch.\n"smooth": the wheel\'s own distance, which is what a trackpad wants.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "line".'] }),
+      v('dragScroll', 'dragScroll', BOOL, { toggle: true, doc: 'Let the list be scrolled by dragging it, or not.',
+        argDocs: { dragScroll: `true: a drag scrolls, and picks no row.\nfalse: a press picks the row under it.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('momentum', 'momentum', BOOL, { toggle: true, doc: 'Let the list coast on after a drag is let go, or stop at once.',
+        argDocs: { momentum: `true: it coasts and slows.\nfalse: it stops.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Only with `dragScroll()` on and `scrollMode()` "smooth".', 'Default: off.'] }),
+      v('density', 'density', ENUM, { doc: 'Set how tall the rows are: comfortable or compact.', ex: ['"compact"', 'draws the rows closer together'],
+        argDocs: { density: '"comfortable": the text\'s height and 10 pixels.\n"compact": the text\'s height and 6.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['No effect on a list with a row height set in the inspector.', 'Default: "comfortable".'] }),
+      v('twoLine', 'twoLine', BOOL, { toggle: true, doc: 'Show each row\'s subtitle on a second line, or only its name.',
+        argDocs: { twoLine: `true: two lines, and taller rows.\nfalse: one.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('showIcons', 'showIcons', BOOL, { toggle: true, doc: 'Show or hide the icon of each row that has one.',
+        argDocs: { showIcons: `true: shown.\nfalse: hidden.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: shown.'] }),
+      v('showBadges', 'showBadges', BOOL, { toggle: true, doc: 'Show or hide the badge at the end of each row that has one.',
+        argDocs: { showBadges: `true: shown.\nfalse: hidden.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: shown.'] }),
+      v('showSwatch', 'showSwatch', BOOL, { toggle: true, doc: 'Show or hide the colour stripe of each row that has one.',
+        argDocs: { showSwatch: `true: shown.\nfalse: hidden.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: hidden.'] }),
+      v('emptyText', 'emptyText', STR, { doc: 'Set what the list says when it has no rows.', ex: ['"No presets"', 'writes No presets in an empty list'],
+        argDocs: { emptyText: 'The text.\n"": nothing is written.\nA number: written as text.\nLeft out: rejected with a console error.' },
+        notes: ['Also shown when the search leaves no row.', 'Default: "No items".'] }),
+    ],
+  },
+  {
+    id: 'stepsequencer', section: 'StepSequencer', prefix: 'stepSequencer', label: 'Step Sequencer', sample: 'Beat',
+    summary: 'A grid of steps that plays a note per track as a playhead crosses it: starting and stopping it, its tempo and step length, which way it walks, the tracks, and the steps that are on.',
+    verbs: [
+      v('running', 'running', BOOL, { toggle: true, doc: 'Start or stop the sequencer.',
+        argDocs: { running: `true: it plays from the start.\nfalse: it stops, and every note it holds ends.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['While `sync()` is on it steps only while the Transport runs.', 'Default: stopped.'] }),
+      v('sync', 'syncToTransport', BOOL, { toggle: true, doc: 'Take the tempo and the step boundaries from the panel\'s Transport, or run on a tempo of its own.',
+        argDocs: { sync: `true: the Transport's tempo, in step with it.\nfalse: \`bpm()\`.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('bpm', 'bpm', NUM, { min: 20, max: 300, doc: 'Set its own tempo.', ex: ['96', 'plays at 96 beats a minute'],
+        argDocs: { bpm: 'Beats a minute.\nRange: 20 ↔ 300.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['No effect while `sync()` is on.', 'Default: 120.'] }),
+      v('division', 'division', ENUM, { doc: 'Set how long a step is.', ex: ['"1/8"', 'plays two steps to a beat'],
+        argDocs: { division: 'A note value: "1/4", "1/8", "1/8T", "1/16", "1/16T" or "1/32".\nT: a triplet.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "1/16".'] }),
+      v('direction', 'direction', ENUM, { doc: 'Set which way the playhead walks.', ex: ['"pingpong"', 'walks out and back'],
+        argDocs: { direction: '"forward": first step to last, and round.\n"reverse": last to first.\n"pingpong": out and back, playing each end once.\n"random": any step but the one just played.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "forward".'] }),
+      v('length', 'steps', INT, { min: 1, max: 64, doc: 'Set how many steps the pattern has.', ex: ['32', 'makes the pattern 32 steps long'],
+        argDocs: { length: 'Steps.\nRange: 1 ↔ 64, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Steps past the new length are kept, and play again when it grows back.', 'Default: 16.'] }),
+      v('gate', 'gate', NUM, { min: 1, max: 99, doc: 'Set how much of a step each note is held for.', ex: ['30', 'holds each note for 30% of its step'],
+        argDocs: { gate: 'Percent of the step.\nRange: 1 ↔ 99.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 60.'] }),
+      v('step', 'pattern', ACT, { act: { run: 'sequencerStep', args: [{ name: 'track', kind: INT }, { name: 'step', kind: INT }, { name: 'on', kind: BOOL, optional: true }] },
+        doc: 'Switch one step of one track on or off.', ex: ['1, 5', 'switches the fifth step of the first track on if it is off, and off if it is on'],
+        argDocs: {
+          track: 'Track number, counted from 1 at the top.\nA fraction: rounded.\nNot one of the tracks: rejected with a console error.',
+          step: 'Step number, counted from 1 at the left.\nA fraction: rounded.\nNot one of the steps: rejected with a console error.',
+          on: `true: on, at velocity 100 unless it was on already.\nfalse: off.\nLeft out: toggles.\n${OFF_RULE}`,
+        },
+        notes: ['Returns true. Already set: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.',
+          '`read(target, "step")` gives the steps as rows of true and false, a row for each track; with a track number, that row.'] }),
+      v('velocity', 'pattern', ACT, { act: { run: 'sequencerVelocity', args: [{ name: 'track', kind: INT }, { name: 'step', kind: INT }, { name: 'velocity', kind: INT }] },
+        doc: 'Set how hard one step plays, and switch it on.', ex: ['1, 5, 127', 'plays the fifth step of the first track at full velocity'],
+        argDocs: {
+          track: 'Track number, counted from 1 at the top.\nA fraction: rounded.\nNot one of the tracks: rejected with a console error.',
+          step: 'Step number, counted from 1 at the left.\nA fraction: rounded.\nNot one of the steps: rejected with a console error.',
+          velocity: 'Velocity.\nRange: 1 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.',
+        },
+        notes: ['Returns true. Already set: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.',
+          '`read(target, "velocity")` gives the velocities as rows, a row for each track, 0 for a step that is off.'] }),
+      v('clear', 'pattern', ACT, { act: { run: 'sequencerClear', args: [{ name: 'track', kind: INT, optional: true }] },
+        doc: 'Switch every step off, on one track or on all of them.', ex: ['', 'empties the pattern'],
+        argDocs: { track: 'Track number, counted from 1 at the top.\nA fraction: rounded.\nLeft out: every track.\nNot one of the tracks: rejected with a console error.' },
+        notes: ['Returns true. Already empty: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.'] }),
+      v('label', 'tracks', ITEM, { item: 'label', kind: STR, doc: 'Set the name of one track.', ex: ['1, "Kick"', 'names the first track Kick'],
+        argDocs: { label: 'The name.\nA number: written as text.\nLeft out: rejected with a console error.' } }),
+      v('note', 'tracks', ITEM, { item: 'note', kind: INT, ...NOTE, doc: 'Set the note one track plays.', ex: ['1, 36', 'makes the first track play note 36'],
+        argDocs: { note: 'MIDI note number.\nRange: 0 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' } }),
+      v('channel', 'tracks', ITEM, { item: 'channel', kind: INT, ...CHANNEL, doc: 'Set the MIDI channel one track plays on.', ex: ['1, 10', 'makes the first track play on channel 10'],
+        argDocs: { channel: 'MIDI channel.\nRange: 1 ↔ 16, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' } }),
+      v('mute', 'tracks', ITEM, { item: 'muted', kind: BOOL, doc: 'Silence one track, or let it play.', ex: ['2, true', 'silences the second track'],
+        argDocs: { muted: `true: its steps play nothing.\nfalse: they play.\nLeft out: toggles.\n${OFF_RULE}` } }),
+    ],
+  },
+  {
+    id: 'keyboard', section: 'Keyboard', prefix: 'keyboard', label: 'Keyboard', sample: 'Keys',
+    summary: 'A piano keyboard to play notes from: which keys it has, what it sends for them, whether keys stay down, and what it does with a key outside its scale.',
+    verbs: [
+      v('lowNote', 'lowNote', INT, { ...NOTE, doc: 'Set the lowest key it draws.', ex: ['36', 'starts the keyboard at note 36'],
+        argDocs: { lowNote: 'MIDI note number.\nAbove `highNote()`: the two change places.\nRange: 0 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 48.'] }),
+      v('highNote', 'highNote', INT, { ...NOTE, doc: 'Set the highest key it draws.', ex: ['96', 'ends the keyboard at note 96'],
+        argDocs: { highNote: 'MIDI note number.\nBelow `lowNote()`: the two change places.\nRange: 0 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 72.'] }),
+      v('octave', 'octave', INT, { min: -4, max: 4, doc: 'Shift every note it sends by whole octaves.', ex: ['1', 'sends every key an octave higher'],
+        argDocs: { octave: 'Octaves; below 0 is down.\nRange: -4 ↔ 4, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The keys drawn stay where they are. A note shifted past 0 or 127 is sent as 0 or 127.', 'Default: 0.'] }),
+      v('transpose', 'transpose', INT, { min: -24, max: 24, doc: 'Shift every note it sends by semitones.', ex: ['-2', 'sends every key two semitones lower'],
+        argDocs: { transpose: 'Semitones; below 0 is down.\nRange: -24 ↔ 24, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Added to `octave()`.', 'Default: 0.'] }),
+      v('channel', 'channel', INT, { ...CHANNEL, doc: 'Set the MIDI channel it sends on.', ex: ['2', 'sends its notes on channel 2'],
+        argDocs: { channel: 'MIDI channel.\nRange: 1 ↔ 16, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 1.'] }),
+      v('velocity', 'velocity', INT, { ...VELOCITY, doc: 'Set how hard every key plays.', ex: ['127', 'plays every key at full velocity'],
+        argDocs: { velocity: 'Velocity.\nRange: 1 ↔ 127, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 100.'] }),
+      v('latch', 'latch', BOOL, { toggle: true, doc: 'Keep a key down until it is pressed again, or let it up with the pointer.',
+        argDocs: { latch: `true: a press holds the key, and a second press lets it go.\nfalse: the key is down while the pointer is.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('scaleLock', 'scaleLock', ENUM, { doc: 'Set what a key outside the scale does.', ex: ['"quantize"', 'moves a key outside the scale to the nearest note in it'],
+        argDocs: { scaleLock: '"off": it plays.\n"quantize": the nearest note of the scale plays instead; the lower one where two are as near.\n"refuse": nothing plays.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['The scale is `key()` and `scale()`. Keys outside it are shaded whichever is chosen.', 'Default: "off".'] }),
+      v('key', 'key', INT, { min: 0, max: 11, readValue: pitchClassOf, argKind: 'pitchClass',
+        valueRefusal: (value) => `${shownValue(value)} is not a note: a name such as "C", "F#" or "Eb", or 0 to 11.`,
+        doc: 'Set the key of its scale.', ex: ['"F#"', 'shades and locks the keys in F♯'],
+        argDocs: { key: ['The key\'s note: "C", "F#", "Eb", in any case; or a number, 0 C to 11 B.', 'Past 11 or below 0: round the octave; 12 is C.',
+          'A fraction: rounded.', 'Invalid: rejected with a console error.'].join('\n') },
+        notes: [FOLLOWER_REPLACED, 'Default: 0 (C).'] }),
+      v('scale', 'scale', ENUM, { doc: 'Set its scale.', ex: ['"dorian"', 'shades and locks the keys to the Dorian scale'],
+        notes: [FOLLOWER_REPLACED, 'Default: "major".'] }),
+      v('followPanelKey', 'followPanelKey', BOOL, { toggle: true, doc: 'Follow the panel\'s key and scale, or keep its own.',
+        ex: ['true', 'takes the panel\'s key and scale, and changes with them'],
+        argDocs: { followPanelKey: `true: the panel's key and scale, at once and at every change.\nfalse: its own.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: false.'] }),
+      v('showLabels', 'showLabels', BOOL, { toggle: true, doc: 'Show or hide the octave names on the C keys.',
+        argDocs: { showLabels: `true: shown, where a key is wide enough for one.\nfalse: hidden.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: shown.'] }),
+    ],
+  },
+  {
+    // The number entered is the control's value: get() reads it and onEntered hears it. This family
+    // is what an entry may be and what the pad shows.
+    id: 'numpad', section: 'Numpad', prefix: 'numpad', label: 'Numpad', sample: 'Program',
+    summary: 'A keypad to type a number on: the lowest and highest it takes, how many digits, when an entry is sent, and which of its keys and its readout it shows.',
+    verbs: [
+      v('min', 'min', INT, { min: -9999, max: 9999, doc: 'Set the lowest number it takes.', ex: ['1', 'refuses an entry below 1'],
+        argDocs: { min: 'The lowest value.\nAbove `max()`: the two change places.\nRange: -9999 ↔ 9999, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['An entry below it is refused and stays in the readout, in red; it is not moved up.', 'Default: 0.'] }),
+      v('max', 'max', INT, { min: -9999, max: 9999, doc: 'Set the highest number it takes.', ex: ['128', 'refuses an entry above 128'],
+        argDocs: { max: 'The highest value.\nBelow `min()`: the two change places.\nRange: -9999 ↔ 9999, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['An entry above it is refused and stays in the readout, in red; it is not moved down.', 'Default: 127.'] }),
+      v('digits', 'digits', INT, { min: 1, max: 6, doc: 'Set how many digits an entry may have.', ex: ['2', 'takes entries of one or two digits'],
+        argDocs: { digits: 'Digits.\nRange: 1 ↔ 6, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['A digit past that many is not taken.', 'Default: 3.'] }),
+      v('commitOnLength', 'commitOnLength', BOOL, { toggle: true, doc: 'Send an entry as soon as it has all its digits, or wait for the Enter key.',
+        argDocs: { commitOnLength: `true: sent when \`digits()\` digits are typed; a leading 0 counts as one.\nfalse: sent by the Enter key.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: off.'] }),
+      v('displayOffset', 'displayOffset', INT, { min: -99, max: 99, doc: 'Set how far the number typed and shown is from the value sent.', ex: ['1', 'shows and takes 1 to 128 for the values 0 to 127'],
+        argDocs: { displayOffset: 'Added to the value to show it, and taken off what is typed to send it.\nRange: -99 ↔ 99, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['`min()` and `max()` are of the value sent.', 'Default: 0.'] }),
+      v('placeholder', 'placeholder', ENUM, { doc: 'Set what the readout shows before anything is typed.', ex: ['"blank"', 'leaves the readout empty until a key is pressed'],
+        argDocs: { placeholder: '"value": the number entered last.\n"blank": nothing.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "value".'] }),
+      v('editable', 'editable', BOOL, { toggle: true, doc: 'Let its keys be pressed, or not.', ex: ['false', 'stops the keys taking presses'],
+        argDocs: { editable: `true: the keys take presses.\nfalse: presses do nothing.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: true.'] }),
+      v('showDisplay', 'showDisplay', BOOL, { toggle: true, doc: 'Show or hide the readout above the keys.',
+        argDocs: { showDisplay: `true: shown.\nfalse: hidden, and the keys take its room.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: shown.'] }),
+      v('showClear', 'showClear', BOOL, { toggle: true, doc: 'Show or hide the C key, which empties the entry.',
+        argDocs: { showClear: `true: shown.\nfalse: hidden.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: shown.'] }),
+      v('showEnter', 'showEnter', BOOL, { toggle: true, doc: 'Show or hide the Enter key, which sends the entry.',
+        argDocs: { showEnter: `true: shown.\nfalse: hidden.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Hidden with `commitOnLength()` off, nothing sends an entry.', 'Default: shown.'] }),
+    ],
+  },
+  {
+    id: 'scrollarea', section: 'ScrollArea', prefix: 'scrollArea', label: 'Scroll Area', sample: 'Rack',
+    summary: 'A window onto controls that take more room than it has: where it is scrolled to, which ways it scrolls, and how the wheel moves it.',
+    verbs: [
+      // Where it is scrolled to is the preview's (stores/scrollPositions.js), so it is an `act`:
+      // the fields are only where it starts, which is what it writes when nothing is running it.
+      v('to', 'scrollX', ACT, { fy: 'scrollY', act: { run: 'scrollTo', args: [{ name: 'x', kind: NUM, optional: true }, { name: 'y', kind: NUM, optional: true }] },
+        doc: 'Scroll it to a point.', ex: ['0, 240', 'scrolls 240 pixels down, at the left edge'],
+        argDocs: {
+          x: 'Pixels from the left edge of what it holds to the left edge of the window.\nPast either end: the nearest end.\nA way it does not scroll: 0.\nLeft out: unchanged.\nInvalid: rejected with a console error.',
+          y: 'Pixels from the top edge of what it holds to the top edge of the window.\nPast either end: the nearest end.\nA way it does not scroll: 0.\nLeft out: unchanged.\nInvalid: rejected with a console error.\nBoth left out: rejected with a console error.',
+        },
+        notes: ['Returns true. Already there: true, with a console line.', 'Rejected: false, with a console error. Nothing changes.',
+          'Sent on the Scroll Area\'s scrollX and scrollY ports, as the wheel sends it.',
+          '`read(target, "to")` gives where it is now, as `{x, y}`.'] }),
+      v('direction', 'direction', ENUM, { doc: 'Set which ways it scrolls.', ex: ['"both"', 'lets it scroll down and across'],
+        argDocs: { direction: '"vertical": up and down.\n"horizontal": left and right; the wheel moves it sideways.\n"both": both.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['A way in which everything fits shows no scrollbar and does not scroll.', 'Default: "vertical".'] }),
+      v('scrollMode', 'scrollMode', ENUM, { doc: 'Set how the wheel scrolls it: a set distance for each notch, or as far as the wheel moved.', ex: ['"smooth"', 'scrolls as far as the wheel moved'],
+        argDocs: { scrollMode: '"line": `lineHeight()` pixels for each notch.\n"smooth": the wheel\'s own distance, which is what a trackpad wants.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "line".'] }),
+      v('lineHeight', 'lineHeight', NUM, { min: 4, max: 200, doc: 'Set how far one notch of the wheel scrolls it.', ex: ['48', 'scrolls 48 pixels for each notch'],
+        argDocs: { lineHeight: 'Pixels.\nRange: 4 ↔ 200.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Only while `scrollMode()` is "line".', 'Default: 24.'] }),
+    ],
+  },
+  {
+    // A Shape is all look, and its colours stay with set() as every component's do. What is here
+    // is what a script turns a shape into while a panel runs: another outline, another angle.
+    id: 'shape', section: 'Shape', prefix: 'shape', label: 'Shape', sample: 'Arrow',
+    summary: 'A drawn shape that fills its control\'s box: which shape, the angle it is turned to, whether it is filled and outlined, and how the outline is drawn.',
+    verbs: [
+      v('kind', 'kind', ENUM, { doc: 'Set which shape it is.', ex: ['"star"', 'draws a star'],
+        argDocs: { kind: 'A shape: "rectangle", "ellipse", "line", "triangle", "righttriangle", "parallelogram", "trapezoid", "diamond", "pentagon", "hexagon", "star", "chevron", "arrow" or "plus".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Every shape fills the control\'s box: a line runs from its top left corner to its bottom right.', 'Default: "rectangle".'] }),
+      v('rotation', 'rotation', NUM, { min: -360, max: 360, doc: 'Turn the shape about its centre.', ex: ['90', 'turns the shape a quarter turn clockwise'],
+        argDocs: { rotation: 'Degrees, clockwise; below 0 is anticlockwise.\nRange: -360 ↔ 360.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The control\'s box does not turn, and a corner turned past its edge is not drawn.', 'Default: 0.'] }),
+      v('filled', 'fillEnabled', BOOL, { toggle: true, doc: 'Fill the shape, or leave it empty.',
+        argDocs: { filled: `true: filled.\nfalse: empty.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['A line has no inside and is never filled.', 'Default: filled.'] }),
+      v('outlined', 'strokeEnabled', BOOL, { toggle: true, doc: 'Draw the shape\'s outline, or not.',
+        argDocs: { outlined: `true: drawn.\nfalse: not drawn.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['A line with no outline draws nothing.', 'Default: drawn.'] }),
+      v('strokeWidth', 'strokeWidth', NUM, { min: 0, max: 40, doc: 'Set how thick the outline is.', ex: ['3', 'draws the outline three pixels thick'],
+        argDocs: { strokeWidth: 'Pixels.\n0: no outline.\nRange: 0 ↔ 40.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The shape is drawn smaller by half of it, so the outline stays inside the control\'s box.', 'Default: 1.'] }),
+      v('strokeStyle', 'strokeStyle', ENUM, { doc: 'Set how the outline is drawn: solid, dashed or dotted.', ex: ['"dashed"', 'draws the outline in dashes'],
+        argDocs: { strokeStyle: '"solid": one line.\n"dashed": dashes `strokeDash()` long.\n"dotted": round dots, twice the outline\'s thickness apart.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "solid".'] }),
+      v('strokeDash', 'strokeDash', NUM, { min: 1, max: 40, doc: 'Set how long each dash of a dashed outline is.', ex: ['12', 'draws dashes twelve pixels long'],
+        argDocs: { strokeDash: 'Pixels; the space between two dashes is 0.6 of it.\nRange: 1 ↔ 40.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Only while `strokeStyle()` is "dashed".', 'Default: 6.'] }),
+      v('lineCap', 'lineCap', ENUM, { doc: 'Set how the ends of a line are drawn.', ex: ['"round"', 'rounds the ends of the line'],
+        argDocs: { lineCap: '"butt": cut off flat at the end.\n"round": rounded, past the end by half the thickness.\n"square": flat, past the end by half the thickness.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Only for a line. A dotted line\'s ends are round.', 'Default: "butt".'] }),
+      v('cornerRadius', 'cornerRadius', NUM, { min: 0, max: 400, doc: 'Round the corners of a rectangle.', ex: ['8', 'rounds each corner by eight pixels'],
+        argDocs: { cornerRadius: 'Pixels.\nMore than half the shorter side: half the shorter side.\nRange: 0 ↔ 400.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Only for a rectangle.', 'Default: 0.'] }),
+    ],
+  },
+  {
+    // What it draws is utils/curveLayout.js. Its three links are how it is meant to be used: the
+    // values below are what it shows with none.
+    id: 'curvedisplay', section: 'Curve', prefix: 'curveDisplay', label: 'Curve Display', sample: 'Filter',
+    summary: 'A curve, drawn: one filter\'s response and the controls it follows, an equaliser\'s bands, or an oscillator\'s waveform.',
+    verbs: [
+      v('mode', 'mode', ENUM, { doc: 'Set whether it draws one filter, an equaliser or a waveform.', ex: ['"eq"', 'draws the equaliser\'s bands, added together'],
+        argDocs: { mode: '"filter": one filter, from `type()`, `slope()`, `cutoff()` and `resonance()`, with a dot at its cutoff.\n"eq": its bands added together, with a dot for each.\n"wave": an oscillator\'s waveform, from `wave()`, `waveWidth()` and `waveLevel()`.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Each mode keeps its own settings: changing mode loses neither.', 'Default: "filter".'] }),
+      v('bandKind', 'bands', ITEM, { item: 'kind', kind: ENUM, doc: 'Set what one equaliser band is, by its number.', ex: ['1, "lowshelf"', 'makes band 1 a low shelf'],
+        argDocs: { kind: '"lowshelf": lifts or lowers everything below its frequency.\n"peak": a bell, lifting or lowering a band around its frequency.\n"highshelf": lifts or lowers everything above its frequency.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Drawn only while `mode()` is "eq".'] }),
+      v('bandFrequency', 'bands', ITEM, { item: 'freq', kind: NUM, ...UNIT, doc: 'Set where one equaliser band sits, by its number.', ex: ['2, 0.5', 'puts band 2 halfway along the plot'],
+        argDocs: { freq: 'Part of the way from `lowest()` to `highest()`, even in octaves.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['While the band\'s frequency follows a control, set in the inspector, that control\'s value is drawn instead.'] }),
+      v('bandGain', 'bands', ITEM, { item: 'gain', kind: NUM, ...UNIT, doc: 'Set how much one equaliser band boosts or cuts, by its number.', ex: ['2, 0.75', 'boosts band 2 by half of the range'],
+        argDocs: { gain: '0.5: flat.\n1: a boost of `gainRange()` dB.\n0: a cut of as much.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['While the band\'s gain follows a control, set in the inspector, that control\'s value is drawn instead.'] }),
+      v('bandWidth', 'bands', ITEM, { item: 'q', kind: NUM, ...UNIT, doc: 'Set how narrow one equaliser bell is, by its number.', ex: ['2, 0.8', 'narrows band 2 to a sharp bell'],
+        argDocs: { q: '0: broad, a Q of 0.4.\n1: narrow, a Q of 10.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['A shelf has no width: kept, and drawn when the band is made a bell.', 'While the band\'s width follows a control, set in the inspector, that control\'s value is drawn instead.'] }),
+      v('gainRange', 'gainDb', NUM, { min: 1, max: 48, doc: 'Set how far an equaliser band boosts and cuts at the ends of its gain.', ex: ['15', 'draws full gain as 15 dB up, and none as 15 dB down'],
+        argDocs: { gainRange: 'Decibels.\nRange: 1 ↔ 48.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The plot grows to fit it.', 'Default: 18.'] }),
+      v('bandSource', 'bands', ACT, { act: { run: 'curveBandSource', args: [{ name: 'band', kind: INT }, { name: 'value', kind: STR }, { name: 'name', kind: STR, optional: true }] },
+        doc: 'Name the control one value of an equaliser band follows.', ex: ['2, "gain", "Mid Gain"', 'makes band 2\'s gain follow the control called Mid Gain'],
+        argDocs: { band: 'Band number, counted from 1.\nA fraction: rounded.\nNot one of the bands: rejected with a console error.',
+          value: '"frequency": where the band sits. Dragging its dot sideways moves the control.\n"gain": how much it boosts or cuts. Dragging its dot up and down moves the control.\n"width": how narrow a bell is.\nCase-insensitive.\nInvalid: rejected with a console error.',
+          name: 'The driving control\'s name.\nLeft out, or "": unlinked.\nIts range is the value\'s 0 to 1.\nNot a knob, slider or other range control: rejected with a console error.' },
+        notes: ['Read back with `read()`: the names band by band, as "frequency, gain, width".', 'Returns true if the link was made or cleared, false if refused.'] }),
+      v('wave', 'waveShape', ENUM, { doc: 'Set which waveform it draws.', ex: ['"saw"', 'draws a sawtooth'],
+        argDocs: { wave: 'A shape: "sine", "triangle", "saw", "square", "pulse" or "noise".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Drawn only while `mode()` is "wave".', 'While a selector is linked by `waveSource()`, a shape its chosen label names is drawn instead.', 'Default: "sine".'] }),
+      v('waveWidth', 'waveWidth', NUM, { ...UNIT, doc: 'Set a pulse\'s width or a triangle\'s lean.', ex: ['0.25', 'narrows the pulse to about a quarter of its cycle'],
+        argDocs: { waveWidth: '0.5: a square pulse, an even triangle.\n1: the widest pulse; a triangle leant into a rising saw.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The other shapes have no width: kept, and drawn when the shape is a pulse or a triangle.', 'While a control is linked by `waveWidthSource()`, that control\'s value is drawn instead.', 'Default: 0.5.'] }),
+      v('waveLevel', 'waveLevel', NUM, { ...UNIT, doc: 'Set how tall the waveform is drawn.', ex: ['0.5', 'draws the waveform at half height'],
+        argDocs: { waveLevel: '0: a flat line.\n1: full height.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['While a control is linked by `waveLevelSource()`, that control\'s value is drawn instead.', 'Default: 1.'] }),
+      v('cycles', 'waveCycles', INT, { min: 1, max: 8, doc: 'Set how many cycles of the waveform are drawn.', ex: ['3', 'draws three cycles across the plot'],
+        argDocs: { cycles: 'Whole cycles.\nRange: 1 ↔ 8, whole.\nA fraction: rounded.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['Default: 2.'] }),
+      v('waveSource', 'waveSourceId', LINK, { sourceKind: 'choice', doc: 'Name the selector whose choice is the waveform.', ex: ['"Osc Wave"', 'makes the waveform follow the selector called Osc Wave'],
+        linkRule: 'Its chosen label is read for a shape, as in "Sine", "Tri", "Saw", "Square", "PWM" or "Noise". A label that names none leaves the shape as `wave()` set it.' }),
+      v('waveWidthSource', 'waveWidthSourceId', LINK, { sourceKind: 'range', doc: 'Name the control whose value is the width.', ex: ['"Pulse Width"', 'makes the pulse follow the control called Pulse Width'],
+        linkRule: 'Its range is the narrowest to the widest. Dragging the dot sideways moves it.' }),
+      v('waveLevelSource', 'waveLevelSourceId', LINK, { sourceKind: 'range', doc: 'Name the control whose value is the level.', ex: ['"Osc Level"', 'makes the waveform\'s height follow the control called Osc Level'],
+        linkRule: 'Its range is a flat line to full height. Dragging the dot up and down moves it.' }),
+      v('type', 'filterType', ENUM, { doc: 'Set which filter it draws.', ex: ['"highpass"', 'draws a high-pass filter'],
+        argDocs: { type: '"lowpass": passes what is below the cutoff.\n"highpass": passes what is above it.\n"bandpass": passes a band around it.\n"notch": removes a band around it.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['While a selector is linked by `typeSource()`, a type its chosen label names is drawn instead.', 'Default: "lowpass".'] }),
+      v('slope', 'slope', ENUM, { doc: 'Set how steeply it cuts.', ex: ['"12"', 'draws a 12 dB per octave filter'],
+        argDocs: { slope: '"12": 12 dB per octave.\n"24": 24 dB per octave.\nText, in quotes.\nInvalid: rejected with a console error.' },
+        notes: ['While a selector is linked by `typeSource()`, a slope its chosen label names is drawn instead.', 'Default: "24".'] }),
+      v('cutoff', 'cutoff', NUM, { ...UNIT, doc: 'Set where its own cutoff sits.', ex: ['0.5', 'puts the cutoff halfway along the plot'],
+        argDocs: { cutoff: 'Part of the way from `lowest()` to `highest()`, even in octaves.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['While a control is linked by `cutoffSource()`, that control\'s value is drawn instead.', 'Default: 0.6.'] }),
+      v('resonance', 'resonance', NUM, { ...UNIT, doc: 'Set how tall its own resonance peak is.', ex: ['0.8', 'draws a tall peak at the cutoff'],
+        argDocs: { resonance: '0: no peak.\n1: a peak `peak()` dB tall.\nRange: 0 ↔ 1.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['While a control is linked by `resonanceSource()`, that control\'s value is drawn instead.', 'Default: 0.3.'] }),
+      v('cutoffSource', 'cutoffSourceId', LINK, { sourceKind: 'range', doc: 'Name the control whose value is the cutoff.', ex: ['"Cutoff"', 'makes the curve follow the control called Cutoff'],
+        linkRule: 'Its range is the plot, left to right. Dragging the dot sideways moves it.' }),
+      v('resonanceSource', 'resonanceSourceId', LINK, { sourceKind: 'range', doc: 'Name the control whose value is the resonance.', ex: ['"Resonance"', 'makes the peak follow the control called Resonance'],
+        linkRule: 'Its range is no peak to the tallest. Dragging the dot up and down moves it.' }),
+      v('typeSource', 'typeSourceId', LINK, { sourceKind: 'choice', doc: 'Name the selector whose choice is the filter type.', ex: ['"Filter Type"', 'makes the curve follow the selector called Filter Type'],
+        linkRule: 'Its chosen label is read for a type and a slope, as in "LP 24", "High Pass", "BPF 12" or "Notch". What the label does not say stays as `type()` and `slope()` set it.' }),
+      v('lowest', 'lowestHz', NUM, { min: 1, max: 100000, doc: 'Set the frequency at the left edge of the plot.', ex: ['40', 'starts the plot at 40 Hz'],
+        argDocs: { lowest: 'Hertz.\nRange: 1 ↔ 100000.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['A cutoff of 0 sits here.', 'Default: 20.'] }),
+      v('highest', 'highestHz', NUM, { min: 2, max: 200000, doc: 'Set the frequency at the right edge of the plot.', ex: ['16000', 'ends the plot at 16 kHz'],
+        argDocs: { highest: 'Hertz.\nLess than twice `lowest()`: drawn as twice `lowest()`.\nRange: 2 ↔ 200000.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['A cutoff of 1 sits here.', 'Default: 20000.'] }),
+      v('peak', 'resonanceDb', NUM, { min: 0, max: 48, doc: 'Set how tall the peak is drawn at full resonance.', ex: ['24', 'draws full resonance as a 24 dB peak'],
+        argDocs: { peak: 'Decibels.\n0: resonance draws nothing.\nRange: 0 ↔ 48.\nOutside the range: the nearest end.\nInvalid: rejected with a console error.' },
+        notes: ['The plot grows to fit it.', 'Default: 18.'] }),
+      v('editable', 'editable', BOOL, { toggle: true, doc: 'Let the dot be dragged, or not.',
+        argDocs: { editable: `true: dragging the dot moves the cutoff and the resonance.\nfalse: it only shows them.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['A drag moves the linked controls, and what they send is sent. With no link it moves the display\'s own `cutoff()` and `resonance()`.', 'Default: on.'] }),
+      v('showGrid', 'showGrid', BOOL, { toggle: true, doc: 'Show or hide the grid.',
+        notes: ['A line at 100 Hz, 1 kHz and 10 kHz where they are inside the plot, and one every 12 dB.', 'Default: shown.'] }),
+      v('showLabels', 'showLabels', BOOL, { toggle: true, doc: 'Show or hide the frequency under each grid line.',
+        notes: ['Only while the grid is shown.', 'Default: shown.'] }),
+      v('showDot', 'showDot', BOOL, { toggle: true, doc: 'Show or hide the dot at the cutoff.',
+        notes: ['Hidden, it can still be dragged.', 'Default: shown.'] }),
+      v('showReadout', 'showReadout', BOOL, { toggle: true, doc: 'Show or hide the cutoff in hertz.',
+        notes: ['Worked out from `lowest()` and `highest()`, not read from a device.', 'Default: shown.'] }),
+      v('filled', 'filled', BOOL, { toggle: true, doc: 'Shade the area under the curve, or leave it empty.',
+        argDocs: { filled: `true: shaded.\nfalse: only the line.\nLeft out: toggles.\n${OFF_RULE}` },
+        notes: ['Default: shaded.'] }),
+    ],
+  },
+  {
+    // The rows are ce.ui's: menuRow ticks, renames and greys one by its id, and menuOpen drops a
+    // title's menu. This family is how the bar itself behaves.
+    id: 'menubar', section: 'MenuBar', prefix: 'menuBar', label: 'Menu Bar', sample: 'Bar',
+    summary: 'A row of titles that each drop a menu: what opens a menu, where the titles sit on the bar, and how tall the rows of the menus are. A row is changed by `ce.ui.menuRow`.',
+    verbs: [
+      v('opens', 'opens', ENUM, { doc: 'Set what drops a title\'s menu: a click, a press, or the pointer resting on it.', ex: ['"hover"', 'drops a menu when the pointer rests on its title'],
+        argDocs: { opens: '"click": a click on the title.\n"press": the title going down; letting go over a row picks it.\n"hover": the pointer resting on the title.\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['With a menu open, moving to another title opens that one, whichever is chosen.', 'Default: "click".'] }),
+      v('align', 'align', ENUM, { doc: 'Set where the titles sit on the bar.', ex: ['"right"', 'puts the titles at the right end of the bar'],
+        argDocs: { align: '"left", "center" or "right".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "left".'] }),
+      v('density', 'density', ENUM, { doc: 'Set how tall the rows of its menus are.', ex: ['"roomy"', 'draws taller rows, for a touch screen'],
+        argDocs: { density: '"compact", "normal" or "roomy".\nCase-insensitive.\nInvalid: rejected with a console error.' },
+        notes: ['Default: "normal".'] }),
+    ],
+  },
 ];
 
 /* ---------------------------------------------------------------------------- the spec */
@@ -1871,6 +2298,12 @@ for (const fam of COMPONENT_FAMILIES) {
     // nothing.
     if (!lists.length) continue;
     if ((spec.k === INSERT || spec.k === REMOVE) && !growable) continue;
+    // A family whose elements own something says what a removal does with it: one more argument
+    // on its `remove`, and the notes that explain it (the Tab Container's pages and their controls).
+    if (spec.k === REMOVE && fam.removeArg) {
+      fam.verbs.push({ ...spec, f: '', extraArg: fam.removeArg, notes: [...fam.removeArg.notes, ...spec.notes] });
+      continue;
+    }
     fam.verbs.push({ ...spec, f: '' });
   }
 }
@@ -2531,10 +2964,12 @@ export function verbArgs(verb) {
     // why they read as a plain list here.
     case LINK: return ['name'];
     case LAYOUT: return ['layout'];
+    case ACT: return verb.act.args.map((arg) => arg.name);
     case READ: return ['name', 'index'];
     case SIZE: return ['name'];
     case FILL: return ['name', 'values'];
-    case INSERT: case REMOVE: return ['name', 'index'];
+    case INSERT: return ['name', 'index'];
+    case REMOVE: return verb.extraArg ? ['name', 'index', verb.extraArg.name] : ['name', 'index'];
     default: return [verb.v];
   }
 }
@@ -2557,10 +2992,12 @@ export function verbArgKinds(verb) {
     case INDEXSET: return [INT, BOOL];
     case LINK: return [STR];
     case LAYOUT: return ['layoutRef'];
+    case ACT: return verb.act.args.map((arg) => arg.kind);
     case READ: return [STR, verb.readIndexKind ?? INT];
     case SIZE: return [STR];
     case FILL: return [STR, 'list'];
-    case INSERT: case REMOVE: return [STR, INT];
+    case INSERT: return [STR, INT];
+    case REMOVE: return verb.extraArg ? [STR, INT, STR] : [STR, INT];
     // A value read some other way than its kind says (the arp's key: a note's name, or a number).
     default: return [verb.argKind ?? verb.k];
   }
@@ -2579,8 +3016,10 @@ export function verbArgOptional(verb) {
   switch (verb.k) {
     case READ: return [true, true];
     case SIZE: case LINK: return [true];
+    case ACT: return verb.act.args.map((arg) => Boolean(arg.optional));
     case FILL: return [false, false];
-    case INSERT: case REMOVE: return [false, true];
+    case INSERT: return [false, true];
+    case REMOVE: return verb.extraArg ? [false, true, true] : [false, true];
     case INDEXSET: return [false, true];
     case ITEM: case ELEM: return [false, boolValue];
     case BOOL: return [Boolean(verb.toggle)];
@@ -2598,7 +3037,9 @@ export function verbSignature(verb) {
     case SIZE: return `${verb.id}(target [, name]) -> number|table`;
     case FILL: return `${verb.id}(target, name, values) -> boolean`;
     case INSERT: return `${verb.id}(target, name [, index]) -> boolean`;
-    case REMOVE: return `${verb.id}(target, name [, index]) -> boolean`;
+    case REMOVE: return verb.extraArg
+      ? `${verb.id}(target, name [, index [, ${verb.extraArg.name}]]) -> boolean`
+      : `${verb.id}(target, name [, index]) -> boolean`;
     default: break;
   }
   // Every WRITE verb reports whether the component now holds what was asked (§44), so the signature
@@ -2907,6 +3348,7 @@ export function verbParamSummary(verb, name, kind) {
       if (name === 'name') return 'A list verb of this component, by name.\nNot a list verb, or a list that cannot grow: rejected with a console error.';
       return 'Position of the new element, counted from 1.\nA fraction: rounded.\nLeft out: after the last.\nNot one the list has: rejected with a console error.';
     case REMOVE:
+      if (verb.extraArg && name === verb.extraArg.name) return verb.extraArg.doc;
       if (name === 'name') return 'A list verb of this component, by name.\nNot a list verb, or a list that cannot shrink: rejected with a console error.';
       return 'Element number, counted from 1.\nA fraction: rounded.\nLeft out: the last.\nNot one the list has: rejected with a console error.';
     default: return `${words}.`;

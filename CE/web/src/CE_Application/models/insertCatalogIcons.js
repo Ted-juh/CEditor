@@ -57,6 +57,7 @@ import Shapes from 'lucide-svelte/icons/shapes';
 import SlidersVertical from 'lucide-svelte/icons/sliders-vertical';
 import Sparkle from 'lucide-svelte/icons/sparkle';
 import Spline from 'lucide-svelte/icons/spline';
+import ChartSpline from 'lucide-svelte/icons/chart-spline';
 import SplitSquareHorizontal from 'lucide-svelte/icons/split-square-horizontal';
 import Square from 'lucide-svelte/icons/square';
 import TextCursorInput from 'lucide-svelte/icons/text-cursor-input';
@@ -104,6 +105,7 @@ export const TYPE_ICONS = {
   LcdDisplay: Monitor,
   PixelDisplay: Grid3x3,
   Meter: Gauge,
+  CurveDisplay: ChartSpline,
   ProgressBar: ProgressBarIcon,
   Shape: Shapes,
   // Buttons & Choices

@@ -91,3 +91,31 @@ test('the exported player turns the page by the wire value it decodes', () => {
   assert.deepEqual(incomingFeedbackPatch('backlight', 100, {}), { backlightOverride: true });
   assert.deepEqual(incomingFeedbackPatch('brightness', 127, {}), { brightnessOverride: 100 });
 });
+
+test('a page moves along the strip, and the page that was showing is still the one showing', async () => {
+  const { moveTabPage, tabIconLayout } = await import('../src/CE_Application/utils/tabContainerLayout.js');
+  const pages = ['a', 'b', 'c', 'd'].map((id) => ({ id, label: id.toUpperCase() }));
+  const ids = (list) => list.map((page) => page.id).join('');
+  const last = moveTabPage(pages, 0, 3, 0);
+  assert.equal(ids(last.pages), 'dabc');
+  assert.equal(last.pageIndex, 1, 'page a was showing, and is now second');
+  assert.equal(ids(moveTabPage(pages, 2, 0, 2).pages), 'bcad');
+  assert.equal(moveTabPage(pages, 2, 0, 2).pageIndex, 1, 'page c moved one earlier with the others');
+  assert.equal(moveTabPage(pages, 1, 1, 3).pageIndex, 3, 'the moved page, when it is the one showing');
+  for (const [from, to] of [[1, 1], [-1, 2], [0, 4], ['x', 1]]) {
+    const same = moveTabPage(pages, 2, from, to);
+    assert.deepEqual([same.pages, same.pageIndex, same.moved], [pages, 2, false], `${from} to ${to} moves nothing`);
+  }
+  assert.equal(pages.map((page) => page.id).join(''), 'abcd', 'the list handed in is not changed');
+
+  // An icon goes left of the name; a tab too narrow for both, or with no name, shows it alone.
+  const rect = { x: 100, y: 0, w: 120, h: 26 };
+  assert.deepEqual(tabIconLayout(rect), { labelX: 160, label: true, icon: null }, 'no icon: the name centred, as before');
+  const both = tabIconLayout(rect, { hasIcon: true });
+  assert.deepEqual(both.icon, { x: 108, y: 5, size: 16 });
+  assert.equal(both.labelX, (108 + 16 + 4 + 216) / 2, 'the name centred in what is left');
+  assert.equal(tabIconLayout(rect, { hasIcon: true, lead: 22 }).icon.x, 122, 'after an instrument tab\'s lamp');
+  const narrow = tabIconLayout({ x: 0, y: 0, w: 26, h: 60 }, { hasIcon: true });
+  assert.deepEqual([narrow.label, narrow.icon], [false, { x: 5, y: 22, size: 16 }], 'a narrow tab: the icon alone, in its middle');
+  assert.equal(tabIconLayout(rect, { hasIcon: true, hasLabel: false }).icon.x, 152, 'no name: the icon in the middle');
+});

@@ -127,7 +127,8 @@ test('a performance control is named by its kind, and every type without a Behav
   assert.equal(performanceKindOf(null), '');
   // Every type with no Behavior section is still, a performance control, or one of the few with a
   // role of their own: a type added later is decided here, not announced as a button by default.
-  const own = ['LcdDisplay', 'PixelDisplay', 'MenuBar', 'TabContainer', 'ScrollArea', 'Panic'];
+  // The Curve Display's is a slider where the keys move its dots, and none where it only shows.
+  const own = ['LcdDisplay', 'PixelDisplay', 'MenuBar', 'TabContainer', 'ScrollArea', 'Panic', 'CurveDisplay'];
   const undecided = Object.keys(COMPONENT_TYPES).filter((type) => {
     const control = createControl(type);
     // The Custom component's author decides; the TestBox is internal and never on a panel.

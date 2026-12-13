@@ -52,6 +52,10 @@ import {
 import { presetSlotInfo } from '../stores/deviceProfileLocalEngine.js';
 import { recallPreset as recallPresetAction } from '../stores/presetLibrarian.js';
 import { noteScriptTouchedControl, noteScriptTouchedControls } from '../stores/scriptTouchedControls.js';
+import { childrenOnPage, moveTabPage } from '../utils/tabContainerLayout.js';
+import { cellKey, patternWithoutTrack } from '../utils/stepSequencerLayout.js';
+import { clampScroll } from '../utils/scrollAreaLayout.js';
+import { scrollPosition, scrollTo } from '../stores/scrollPositions.js';
 import { valueAtPath, probeNestedWrite, getDefaultChildTemplate } from '../stores/controlTreeUtils.js';
 import { deepClone } from '../utils/deepClone.js';
 import { controlSetForPanel, isTokenReference, resolveColourValue, resolveToken } from '../models/controlSets.js';
@@ -173,7 +177,7 @@ import {
 } from './midiFilters.js';
 import {
   COMPONENT_VERBS, componentScriptPatch, componentRequestLegal, componentRefusalLine, componentRefusalReason, componentClampWarning, familyVerbRefusal, familyVerbNamed, readIndexRefusal, LIST_KINDS,
-  itemListLength, LINK_KIND, ELEM_KIND, LAYOUT_KIND,
+  itemListLength, LINK_KIND, ELEM_KIND, LAYOUT_KIND, ACT_KIND, indexRefusal,
 } from './componentVerbs.js';
 import {
   SOURCE_KINDS, sourceAccepts, sourceByName, sourceName,
@@ -221,6 +225,7 @@ import { controlDrawsValue } from '../utils/valueDrawn.js';
 import {
   flatControls, findControlById, findParentOfControl, isContainerControl,
   insertControlIntoTree, mapControlsTree, removeControlFromTree, remintControlIds, controlPanelOffset,
+  getChildControls,
 } from '../utils/containment.js';
 import { isHardwareEndpoint } from '../utils/midiEndpoints.js';
 
@@ -4130,6 +4135,7 @@ function componentReadAction(verb, path, args) {
       // the truthful answer for both "unlinked" and "linked to a control that has been deleted".
       if (spec.k === LINK_KIND) out[verbName] = sourceName(activePanel()?.controls ?? [], cfg[spec.f]);
       else if (spec.k === LAYOUT_KIND) out[verbName] = lcdShownLayout(withLayoutShowing(path, cfg)) + 1;
+      else if (spec.k === ACT_KIND) { const answer = COMPONENT_ACTS[spec.act.run]?.read?.(spec, path, cfg, []); if (answer !== undefined) out[verbName] = answer; }
       else if (spec.seek) out[verbName] = componentPhaseNow(path, cfg, spec);
       else if (SCALAR_KINDS.includes(spec.k) || spec.k === 'xy') out[verbName] = componentScalarValue(cfg, spec);
     }
@@ -4145,6 +4151,12 @@ function componentReadAction(verb, path, args) {
   if (spec.k === LINK_KIND) return sourceName(activePanel()?.controls ?? [], cfg[spec.f]);
   // The layout showing, counted from 1 as layout() takes it: 1 on a display without layouts.
   if (spec.k === LAYOUT_KIND) return lcdShownLayout(withLayoutShowing(path, cfg)) + 1;
+  if (spec.k === ACT_KIND) {
+    const reader = COMPONENT_ACTS[spec.act.run]?.read;
+    if (reader) return reader(spec, path, cfg, [index, index2]);
+    addScriptTrace('error', '', `${verb.family}.read("${name}"): ${name}() does something and holds no value to read.`);
+    return undefined;
+  }
   // Where it is now, as the preview runs it; the stored phase, where it starts, when nothing runs it.
   if (spec.seek) return componentPhaseNow(path, cfg, spec);
   if (SCALAR_KINDS.includes(spec.k) || spec.k === 'xy') return componentScalarValue(cfg, spec);
@@ -4374,8 +4386,45 @@ function componentRemoveAction(verb, path, args) {
       + 'element, or this component needs it.');
     return false;
   }
+  // A sequencer track's steps are stored under its id, which the next track added would take.
+  if (verb.section === 'StepSequencer' && spec.f === 'tracks') {
+    if (!writeComponentFields(verb, path, { tracks: next, pattern: patternWithoutTrack(cfg.pattern, list[at]?.id) })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: remove("${spec.v}") → ${next.length}`);
+    return true;
+  }
+  // A tab page has controls on it, and what becomes of them is the caller's to say.
+  if (verb.section === 'TabContainer' && spec.f === 'pages') return removeTabPage(verb, path, cfg, list, at, next, args[2]);
   if (!writeComponentFields(verb, path, { [spec.f]: next })) return false;
   addScriptTrace('log', '', `${verb.family} ${path}: remove("${spec.v}") → ${next.length}`);
+  return true;
+}
+
+/**
+ * Remove a Tab Container's page. Its controls move to the first page that is left, which is what
+ * childPageId does with a control whose page is gone, or with "delete" are removed with it: the
+ * question the inspector asks, answered in the call.
+ */
+function removeTabPage(verb, path, cfg, pages, at, next, fate) {
+  const how = fate === undefined || fate === null ? 'move' : String(fate).toLowerCase();
+  if (how !== 'move' && how !== 'delete') {
+    addScriptTrace('error', '',
+      `${verb.family}.remove("label", ${at + 1}, ${JSON.stringify(fate)}): refused, nothing changed. `
+      + 'The controls on the page are given as "move" or "delete".');
+    return false;
+  }
+  const container = findControlByName(path);
+  const onIt = childrenOnPage(container, pages[at]?.id, getChildControls(container));
+  const showing = Math.min(Math.max(Math.round(Number(cfg.pageIndex) || 0), 0), pages.length - 1);
+  const stay = Math.min(showing > at ? showing - 1 : showing, next.length - 1);
+  if (how === 'delete' && onIt.length) {
+    const gone = new Set(onIt.map((child) => child._children.Core.id));
+    if (!updateControls((controls) => [...gone].reduce((tree, id) => removeControlFromTree(tree, id).controls, controls))) return false;
+  }
+  if (!writeComponentFields(verb, path, { pages: next, ...(stay !== cfg.pageIndex ? { pageIndex: stay } : {}) })) return false;
+  const what = !onIt.length ? '' : how === 'delete'
+    ? `, with the ${onIt.length} control(s) on it`
+    : `; the ${onIt.length} control(s) on it moved to "${next[0]?.label ?? 'the first page'}"`;
+  addScriptTrace('log', '', `${verb.family} ${path}: remove("label", ${at + 1}) → ${next.length}${what}`);
   return true;
 }
 
@@ -4472,6 +4521,245 @@ function componentLayoutAction(verb, path, args) {
   return true;
 }
 
+/* --------------------------------------------------------------- the `act` verbs' handlers
+ *
+ * A verb of kind `act` is not the write of one field, so the reducer has nothing to say about it;
+ * each names its handler here (componentVerbs.js, `act.run`). `run` carries the call out and
+ * answers as every component verb does: true when the component is as asked, false with a console
+ * error when it was refused. `read`, where there is one, is what read(target, "<verb>") gives.
+ */
+
+/** A refusal in the words every component verb uses, and the false it returns. */
+function actRefused(verb, path, args, why) {
+  const shown = args.map((x) => JSON.stringify(x) ?? 'nil').join(', ');
+  addScriptTrace('error', '', `${verb.family} ${path}: ${verb.v}(${shown}) — refused, nothing changed. ${why}`);
+  return false;
+}
+/** A value as on or off, by the rule every boolean argument follows (OFF_RULE). */
+const coerceOn = (value) => !(value === false || value === 0
+  || (typeof value === 'string' && ['', 'false', 'off', '0'].includes(value.trim().toLowerCase())));
+const actWhole = (value) => (value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? null : Math.round(Number(value)));
+
+/** The sequencer's tracks and step count as the layout reads them, and the cell a call addresses. */
+function sequencerGrid(cfg) {
+  const tracks = Array.isArray(cfg.tracks) && cfg.tracks.length ? cfg.tracks
+    : [{ id: 't0', label: 'Track 1' }];
+  const steps = Math.min(64, Math.max(1, Math.round(Number(cfg.steps ?? 16)) || 16));
+  const pattern = cfg.pattern && typeof cfg.pattern === 'object' ? cfg.pattern : {};
+  return { tracks, steps, pattern };
+}
+function sequencerCell(cfg, trackArg, stepArg) {
+  const grid = sequencerGrid(cfg);
+  const track = actWhole(trackArg);
+  const step = actWhole(stepArg);
+  if (track === null) return { refusal: trackArg === undefined || trackArg === null ? 'No track was given.' : `${shownValue(trackArg)} is not a track number.` };
+  if (step === null) return { refusal: stepArg === undefined || stepArg === null ? 'No step was given.' : `${shownValue(stepArg)} is not a step number.` };
+  const refusal = indexRefusal(track, grid.tracks.length, 'track') ?? indexRefusal(step, grid.steps, 'step');
+  if (refusal) return { refusal };
+  return { ...grid, key: cellKey(grid.tracks[track - 1].id, step - 1) };
+}
+const sequencerRows = (cfg, track, of) => {
+  const { tracks, steps, pattern } = sequencerGrid(cfg);
+  const row = (t) => Array.from({ length: steps }, (_, i) => of(pattern[cellKey(t.id, i)]));
+  const one = actWhole(track);
+  if (one === null) return tracks.map(row);
+  return one >= 1 && one <= tracks.length ? row(tracks[one - 1]) : undefined;
+};
+
+const COMPONENT_ACTS = {
+  sequencerStep: {
+    run(verb, path, cfg, args) {
+      const cell = sequencerCell(cfg, args[0], args[1]);
+      if (cell.refusal) return actRefused(verb, path, args, cell.refusal);
+      const isOn = cell.pattern[cell.key]?.on === true;
+      const wanted = args[2] === undefined || args[2] === null ? !isOn : coerceOn(args[2]);
+      if (wanted === isOn) {
+        addScriptTrace('log', '', `${verb.family} ${path}: step(${args[0]}, ${args[1]}) — already that way`);
+        return true;
+      }
+      const next = { ...cell.pattern };
+      if (wanted) next[cell.key] = { on: true, velocity: 100 };
+      else delete next[cell.key];
+      if (!writeComponentFields(verb, path, { pattern: next })) return false;
+      addScriptTrace('log', '', `${verb.family} ${path}: step(${args[0]}, ${args[1]}) → ${wanted ? 'on' : 'off'}`);
+      return true;
+    },
+    read: (verb, path, cfg, [track]) => sequencerRows(cfg, track, (cell) => cell?.on === true),
+  },
+  sequencerVelocity: {
+    run(verb, path, cfg, args) {
+      const cell = sequencerCell(cfg, args[0], args[1]);
+      if (cell.refusal) return actRefused(verb, path, args, cell.refusal);
+      const asked = actWhole(args[2]);
+      if (asked === null) return actRefused(verb, path, args, args[2] === undefined || args[2] === null ? 'No velocity was given.' : `${shownValue(args[2])} is not a number.`);
+      const velocity = Math.min(127, Math.max(1, asked));
+      const now = cell.pattern[cell.key];
+      if (now?.on === true && now.velocity === velocity) {
+        addScriptTrace('log', '', `${verb.family} ${path}: velocity(${args[0]}, ${args[1]}) — already that way`);
+        return true;
+      }
+      if (!writeComponentFields(verb, path, { pattern: { ...cell.pattern, [cell.key]: { on: true, velocity } } })) return false;
+      addScriptTrace('log', '', `${verb.family} ${path}: velocity(${args[0]}, ${args[1]}) → ${velocity}`);
+      return true;
+    },
+    read: (verb, path, cfg, [track]) => sequencerRows(cfg, track, (cell) => (cell?.on === true ? Math.round(Number(cell.velocity) || 100) : 0)),
+  },
+  sequencerClear: {
+    run(verb, path, cfg, args) {
+      const { tracks, pattern } = sequencerGrid(cfg);
+      let next = {};
+      if (args[0] !== undefined && args[0] !== null) {
+        const track = actWhole(args[0]);
+        if (track === null) return actRefused(verb, path, args, `${shownValue(args[0])} is not a track number.`);
+        const refusal = indexRefusal(track, tracks.length, 'track');
+        if (refusal) return actRefused(verb, path, args, refusal);
+        next = patternWithoutTrack(pattern, tracks[track - 1].id);
+      }
+      if (Object.keys(next).length === Object.keys(pattern).length) {
+        addScriptTrace('log', '', `${verb.family} ${path}: clear() — already that way`);
+        return true;
+      }
+      if (!writeComponentFields(verb, path, { pattern: next })) return false;
+      addScriptTrace('log', '', `${verb.family} ${path}: clear() → ${Object.keys(next).length} step(s) left on`);
+      return true;
+    },
+  },
+};
+
+/**
+ * Which control one value of a Curve Display's equaliser band follows. The inspector's three
+ * pickers under each band, by name: the same rule as every link (componentLinkAction), written
+ * into one band of the list instead of one field of the section.
+ */
+const CURVE_BAND_LINKS = { frequency: 'freqSourceId', gain: 'gainSourceId', width: 'qSourceId' };
+COMPONENT_ACTS.curveBandSource = {
+  run(verb, path, cfg, args) {
+    const bands = Array.isArray(cfg.bands) ? cfg.bands : [];
+    const band = actWhole(args[0]);
+    if (band === null) return actRefused(verb, path, args, `${shownValue(args[0])} is not a band number.`);
+    const refusal = indexRefusal(band, bands.length, 'band');
+    if (refusal) return actRefused(verb, path, args, refusal);
+    const field = CURVE_BAND_LINKS[String(args[1] ?? '').trim().toLowerCase()];
+    if (!field) return actRefused(verb, path, args, `${shownValue(args[1])} is not a value a band has. One of: "frequency", "gain", "width".`);
+    const wanted = args[2] === undefined || args[2] === null ? '' : String(args[2]).trim();
+    let id = '';
+    if (wanted) {
+      const controls = activePanel()?.controls ?? [];
+      const selfId = String(findControlByName(path)?._children?.Core?.id ?? '');
+      const found = sourceByName(controls, wanted);
+      if (!found) return actRefused(verb, path, args, `There is no control called ${shownValue(wanted)} on this panel.`);
+      if (!sourceAccepts('range', found, selfId)) {
+        return actRefused(verb, path, args, String(found._children?.Core?.id ?? '') === selfId
+          ? 'A control cannot drive itself.' : `${shownValue(wanted)} is not ${SOURCE_KINDS.range.label}.`);
+      }
+      id = String(found._children.Core.id);
+    }
+    if (String(bands[band - 1]?.[field] ?? '') === id) {
+      addScriptTrace('log', '', `${verb.family} ${path}: bandSource(${band}, "${args[1]}") — already that way`);
+      return true;
+    }
+    const next = bands.map((entry, index) => (index === band - 1 ? { ...entry, [field]: id } : entry));
+    if (!writeComponentFields(verb, path, { bands: next })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: bandSource(${band}, "${args[1]}") → ${wanted ? `"${wanted}"` : 'unlinked'}`);
+    return true;
+  },
+  // Band by band, the names it follows: "frequency, gain, width", '' where it follows nothing.
+  read(verb, path, cfg) {
+    const controls = activePanel()?.controls ?? [];
+    return (Array.isArray(cfg.bands) ? cfg.bands : []).map((band) =>
+      Object.values(CURVE_BAND_LINKS).map((field) => sourceName(controls, band?.[field])).join(', '));
+  },
+};
+
+/**
+ * A Tab Container's pages, by script: an icon on one tab, and a page moved along the strip. Both
+ * write the list of pages whole, and a move takes the page that is showing with it
+ * (utils/tabContainerLayout.js, moveTabPage), as the inspector's arrows do.
+ */
+function tabPageAt(verb, path, cfg, args, value, what = 'page') {
+  const pages = Array.isArray(cfg.pages) ? cfg.pages : [];
+  const page = actWhole(value);
+  if (page === null) { actRefused(verb, path, args, `${shownValue(value)} is not a page number.`); return null; }
+  const refusal = indexRefusal(page, pages.length, what);
+  if (refusal) { actRefused(verb, path, args, refusal); return null; }
+  return page;
+}
+COMPONENT_ACTS.tabPageIcon = {
+  run(verb, path, cfg, args) {
+    const page = tabPageAt(verb, path, cfg, args, args[0]);
+    if (page === null) return false;
+    const name = args[1] === undefined || args[1] === null ? '' : String(args[1]).trim();
+    const now = cfg.pages[page - 1] ?? {};
+    if (String(now.iconName ?? '') === name && (name || !now.icon)) {
+      addScriptTrace('log', '', `${verb.family} ${path}: icon(${page}) — already that way`);
+      return true;
+    }
+    // By name alone: the id a library gave the icon it had before would win over the new name.
+    const next = cfg.pages.map((entry, index) => (index === page - 1 ? { ...entry, icon: '', iconName: name } : entry));
+    if (!writeComponentFields(verb, path, { pages: next })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: icon(${page}) → ${name ? `"${name}"` : 'none'}`);
+    return true;
+  },
+  read(verb, path, cfg) {
+    return (Array.isArray(cfg.pages) ? cfg.pages : []).map((page) => String(page?.iconName ?? ''));
+  },
+};
+COMPONENT_ACTS.tabPageMove = {
+  run(verb, path, cfg, args) {
+    const from = tabPageAt(verb, path, cfg, args, args[0]);
+    if (from === null) return false;
+    const to = tabPageAt(verb, path, cfg, args, args[1]);
+    if (to === null) return false;
+    const next = moveTabPage(cfg.pages, cfg.pageIndex ?? 0, from - 1, to - 1);
+    if (!next.moved) {
+      addScriptTrace('log', '', `${verb.family} ${path}: move(${from}, ${to}) — already there`);
+      return true;
+    }
+    if (!writeComponentFields(verb, path, { pages: next.pages, pageIndex: next.pageIndex })) return false;
+    addScriptTrace('log', '', `${verb.family} ${path}: move(${from}, ${to})`);
+    return true;
+  },
+};
+
+/** Where a Scroll Area is: the preview's position while one runs it, else where it starts. */
+function scrollAreaNow(path, cfg) {
+  const id = findControlByName(path)?._children?.Core?.id;
+  return scrollPosition(id) ?? { x: Number(cfg.scrollX) || 0, y: Number(cfg.scrollY) || 0 };
+}
+COMPONENT_ACTS.scrollTo = {
+  run(verb, path, cfg, args) {
+    const given = (value) => value !== undefined && value !== null;
+    const [x, y] = args;
+    if (!given(x) && !given(y)) return actRefused(verb, path, args, 'No point was given.');
+    for (const value of [x, y]) {
+      if (given(value) && (value === '' || !Number.isFinite(Number(value)))) return actRefused(verb, path, args, `${shownValue(value)} is not a number.`);
+    }
+    const control = findControlByName(path);
+    const now = scrollAreaNow(path, cfg);
+    const wanted = { x: given(x) ? Number(x) : now.x, y: given(y) ? Number(y) : now.y };
+    const t = control?._children?.Transform ?? {};
+    const target = clampScroll(wanted, t.width, t.height, control);
+    if (target.x === now.x && target.y === now.y) {
+      addScriptTrace('log', '', `${verb.family} ${path}: to(${target.x}, ${target.y}) — already that way`);
+      return true;
+    }
+    // The preview scrolls it as the wheel does. With none, there is nothing on screen to move, and
+    // where it starts is what is written.
+    const landed = scrollTo(control?._children?.Core?.id, target);
+    if (!landed && !writeComponentFields(verb, path, { scrollX: target.x, scrollY: target.y })) return false;
+    const at = landed ?? target;
+    addScriptTrace('log', '', `${verb.family} ${path}: to → ${at.x}, ${at.y}`);
+    return true;
+  },
+  read: (verb, path, cfg) => scrollAreaNow(path, cfg),
+};
+
+function componentActAction(verb, path, args) {
+  const cfg = componentConfig(verb, path, verb.v);
+  if (!cfg) return false;
+  return COMPONENT_ACTS[verb.act.run].run(verb, path, cfg, args);
+}
+
 /** The five kinds every family gets are not writes of a field, so they dispatch elsewhere. */
 const COMPONENT_KIND_ACTION = {
   read: componentReadAction,
@@ -4481,6 +4769,7 @@ const COMPONENT_KIND_ACTION = {
   remove: componentRemoveAction,
   [LINK_KIND]: componentLinkAction,
   [LAYOUT_KIND]: componentLayoutAction,
+  [ACT_KIND]: componentActAction,
 };
 
 const componentVerbApi = Object.fromEntries(COMPONENT_VERBS.map((verb) => [

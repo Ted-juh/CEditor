@@ -102,7 +102,8 @@ export function createControlSetStarter(setId, { materialize = true, nextId = nu
     place('TextInput',728,267,124,36,{Text:{content:'Init patch'}});
     label('PADS / MODULATION',26,318,360);label('OUTPUT / ROUTING',540,318,300);
     place('DrumPads',26,356,228,206,{DrumPads:{rows:2,cols:2,showHeader:false,showNotes:false}});
-    place('Envelope',284,356,220,70);
+    place('Envelope',284,356,106,70);
+    place('CurveDisplay',398,356,106,70);
     place('Crossfader',284,435,220,42);
     place('StepSequencer',284,489,220,77,{StepSequencer:{steps:8,trackHeaderWidth:38,running:false,tracks:[{id:'kick',label:'Kick',note:36,channel:10},{id:'hat',label:'Hat',note:42,channel:10}],pattern:{'kick:0':{on:true,velocity:100},'kick:4':{on:true,velocity:100},'hat:0':{on:true,velocity:70},'hat:2':{on:true,velocity:70},'hat:4':{on:true,velocity:70},'hat:6':{on:true,velocity:70}}}});
     attach(place('Meter',540,352,312,72,{Meter:{orientation:'horizontal',value:.7,valuePrecision:2}}),'value');
@@ -132,7 +133,9 @@ export function createControlSetStarter(setId, { materialize = true, nextId = nu
   label('PLAY / SHAPE', 26, 310);
   label('MEASURE / ROUTE', 540, 310);
   place('DrumPads', 26, 348, 228, 214, { DrumPads: { rows: 2, cols: 2, showHeader: false, showNotes: false } });
-  place('Envelope', 284, 348, 220, 120);
+  place('Envelope', 284, 348, 106, 120);
+  // The filter's response beside the envelope: the two pictures a synthesiser page draws.
+  place('CurveDisplay', 398, 348, 106, 120);
   place('Ribbon', 284, 484, 220, 76, { Ribbon: { orientation: 'horizontal', showValue: false } });
   attach(place('Meter', 540, 342, 312, 86, { Meter: { orientation: 'horizontal', value: 0.7, valuePrecision: 2 } }), 'value');
   place('Matrix', 540, 466, 166, 100, { Matrix: { rows: ['LFO', 'ENV', 'VEL'], cols: ['OSC', 'FLT', 'AMP'], amounts: [.6, 0, -.4, 0, .7, 0, 0, .4, .8] } });
@@ -146,6 +149,7 @@ export function createControlSetStarter(setId, { materialize = true, nextId = nu
     ribbon._children.Transform={...ribbon._children.Transform,x:284,y:427,width:220,height:30};
     const envelope=controls.find(c=>c._children.Core.controlType==='Envelope');
     envelope._children.Transform.height=70;
+    controls.find(c=>c._children.Core.controlType==='CurveDisplay')._children.Transform.height=70;
   }
   label('Copy a control into your panel. Its pinned design travels with it.', 26, 590, 820, 12);
   return { ...createPanel(), name: `${set.name} — starter`, width: 880, height: 636,

@@ -16,6 +16,9 @@
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clampInt = (value, lo, hi) => Math.min(hi, Math.max(lo, Math.round(num(value, lo))));
 
+/** The edges the strip can sit along, as tabGeometry's switch reads them; the first is the default. */
+export const TAB_EDGES = ['top', 'bottom', 'left', 'right'];
+
 export function tabConfig(control) {
   return control?._children?.TabContainer ?? {};
 }
@@ -58,6 +61,32 @@ export function childPageId(child, control) {
     // vanishing, because a control you cannot see and cannot reach is indistinguishable from a
     // control that was destroyed.
     : String(tabPages(control)[0]?.id ?? 'p0');
+}
+
+/**
+ * The children that sit on one page, out of the container's own. What removing that page has to
+ * decide about: they either move to the first page that is left, or go with it.
+ */
+export function childrenOnPage(control, pageId, children) {
+  const wanted = String(pageId ?? '');
+  return (children ?? []).filter((child) => childPageId(child, control) === wanted);
+}
+
+/**
+ * A page taken out of the strip and put back somewhere else in it. `from` and `to` are places in
+ * the list, counted from 0; either outside it, or the two the same, and nothing moves. The page
+ * that was showing is still the one showing: `pageIndex` follows it. The controls on the pages do
+ * not come into it, since each names its page by id.
+ */
+export function moveTabPage(pages, pageIndex, from, to) {
+  const list = Array.isArray(pages) ? pages : [];
+  const a = Math.round(num(from, -1)), b = Math.round(num(to, -1));
+  const showing = clampInt(pageIndex ?? 0, 0, Math.max(0, list.length - 1));
+  if (a < 0 || b < 0 || a >= list.length || b >= list.length || a === b) return { pages: list, pageIndex: showing, moved: false };
+  const next = [...list];
+  const [page] = next.splice(a, 1);
+  next.splice(b, 0, page);
+  return { pages: next, pageIndex: next.indexOf(list[showing]), moved: true };
 }
 
 export function isChildOnActivePage(child, control) {
@@ -113,6 +142,25 @@ export function tabRect(geom, index, count) {
       y: geom.strip.y + (geom.strip.h - h) / 2, w, h };
   }
   return { x: geom.strip.x + index * each, y: geom.strip.y, w: each, h: geom.strip.h };
+}
+
+/**
+ * Where a tab's icon and its name go inside the tab's rectangle. With no icon the name is centred
+ * in the tab, as it always was. With one, the icon sits at the left (after the lamp an instrument
+ * tab has there) and the name is centred in what is left. A tab too narrow for both, or one with
+ * no name, shows the icon alone in its middle: `label` is then false.
+ */
+export function tabIconLayout(rect, { hasIcon = false, hasLabel = true, lead = 8 } = {}) {
+  const centre = { labelX: rect.x + rect.w / 2, label: hasLabel, icon: null };
+  if (!hasIcon) return centre;
+  const size = Math.max(8, Math.min(16, Math.min(rect.w, rect.h) - 10));
+  const y = rect.y + (rect.h - size) / 2;
+  const start = num(lead, 8);
+  if (!hasLabel || rect.w < start + size + 34) {
+    return { labelX: centre.labelX, label: false, icon: { x: rect.x + (rect.w - size) / 2, y, size } };
+  }
+  const textFrom = rect.x + start + size + 4;
+  return { labelX: (textFrom + rect.x + rect.w - 4) / 2, label: true, icon: { x: rect.x + start, y, size } };
 }
 
 /** Which tab a point is on, or null. */

@@ -30,6 +30,7 @@ const OWN_RENDERER_TYPES = new Set([
   'Matrix', 'VectorJoystick', 'Numpad', 'Crossfader', 'Macro', 'Orbit', 'Looper', 'Router', 'Timbre',
   'Turing', 'Kinetic', 'Constellation', 'Constraint', 'ChordPad', 'Arp', 'NoteRibbon', 'DrumPads',
   'Panic', 'SplitZone', 'Phrase', 'Recorder', 'Harmoniser', 'Setlist', 'Transport', 'MenuBar',
+  'CurveDisplay',
 ]);
 
 /** The branch that draws `type`: its own name, its family's engine ('Meter', 'Ribbon'), or ''. */

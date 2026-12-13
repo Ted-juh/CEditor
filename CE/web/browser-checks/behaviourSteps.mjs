@@ -368,14 +368,52 @@ try {
       'DECLARED AND UNREACHABLE. The ticker keeps the live index in a module map inside the surface '
       + '(`seqPosition[id] ?? -1`) and injects it for the renderer as `__position`; the document\'s own '
       + '`position` is seeded from nothing, read by nothing and written by nothing. It is not in the '
-      + 'StepSequencer editor, and it is not a scripting verb because the Step Sequencer has no verb '
-      + 'family at all. The drawn playhead IS measured above — that is the live one.');
+      + 'StepSequencer editor, and ce.components.stepsequencer has no command for it for that reason. '
+      + 'The drawn playhead IS measured above — that is the live one.');
     led.unsupported(S, 'editable', 'click cells in preview',
       'NOT A PROPERTY. `editable` is not declared in the StepSequencer section of sectionDefaults, it '
       + 'is not in the editor, and derivedFlagVerbs only mints the verb when the section declares the '
       + 'boolean — which this one does not. The catalogue row came from assuming the family-wide '
       + '`editable` convention applied here. Cells are authored in the Sequencer designer dock, and '
       + 'that the click there writes StepSequencer.pattern is covered by browser-checks/designerTab.mjs.');
+  }
+  await kit.preview(false);
+
+  // ce.components.stepsequencer: a script writes the pattern and starts the clock, and notes come out.
+  await kit.fresh();
+  {
+    const S = 'StepSequencer';
+    await kit.make(S, { 'Core.name': 'ScriptBeat', 'Transform.x': 40, 'Transform.y': 120,
+      'Transform.width': 560, 'Transform.height': 180, 'StepSequencer.steps': 16,
+      'StepSequencer.running': false, 'StepSequencer.pattern': {} });
+    await kit.preview(true);
+    await kit.settle(600);
+    const say = (member, ...args) => kit.script('stepsequencer', member, 'ScriptBeat', ...args);
+
+    const set = [await say('stepSequencerLength', 4), await say('stepSequencerBpm', 240),
+      await say('stepSequencerDivision', '1/4'), await say('stepSequencerNote', 1, 61),
+      await say('stepSequencerStep', 1, 1), await say('stepSequencerStep', 1, 3, true)];
+    await kit.forget();
+    const started = await say('stepSequencerRunning', true);
+    await kit.settle(1300);
+    const stopped = await say('stepSequencerRunning', false);
+    await kit.settle(200);
+    const played = ons(await kit.notes());
+    await kit.forget();
+    await kit.settle(600);
+    led.check(S, 'stepSequencer.step / running',
+      'a script lights two steps of the first track, names its note and starts the sequencer: that note comes out, more than once, and nothing after it is stopped',
+      { set: true, started: true, stopped: true, played: true, onlyThatNote: true, after: 0,
+        row: [true, false, true, false] },
+      { set: set.every((x) => x === true), started, stopped, played: played.length >= 2,
+        onlyThatNote: played.every((e) => e.note === 61), after: ons(await kit.notes()).length,
+        row: await say('stepSequencerRead', 'step', 1) });
+
+    const cleared = await say('stepSequencerClear');
+    led.check(S, 'stepSequencer.clear / a step that is not there',
+      'clear empties the pattern, and a step past the end is refused',
+      { cleared: true, row: [false, false, false, false], refused: false },
+      { cleared, row: await say('stepSequencerRead', 'step', 1), refused: await say('stepSequencerStep', 1, 9) });
   }
   await kit.preview(false);
 

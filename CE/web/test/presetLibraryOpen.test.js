@@ -13,7 +13,9 @@ import { COMPONENT_PRESETS, presetComponentOf } from '../src/CE_Application/stor
 import { applyPresetPatch, presetDoesNotFit, presetRefusal } from '../src/CE_Application/utils/animationPresetModel.js';
 import { COMPONENT_TYPES, createControl } from '../src/CE_Application/models/componentTypes.js';
 
-const NONE_OF_THEIR_OWN = ['Background', 'CustomComponent', 'TestBox'];
+// The Curve Display came in from a branch that left main before components had presets of their
+// own, and has none yet: the library opens on no component for it until some are made.
+const NONE_OF_THEIR_OWN = ['Background', 'CustomComponent', 'TestBox', 'CurveDisplay'];
 
 test('every kind of control opens the library on a component of its own, one with presets that fit it', () => {
   for (const type of Object.keys(COMPONENT_TYPES)) {

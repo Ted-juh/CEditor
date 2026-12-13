@@ -28,6 +28,7 @@ export const INSERT_CATEGORIES = [
       { type: 'LcdDisplay',   label: 'LCD Display' },
       { type: 'PixelDisplay', label: 'Pixel Display' },
       { type: 'Meter',        label: 'Meter' },
+      { type: 'CurveDisplay', label: 'Curve Display' },
       { type: 'ProgressBar',  label: 'Progress Bar' },
       { type: 'Shape',        label: 'Shape' },
     ],
