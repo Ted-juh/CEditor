@@ -21267,7 +21267,9 @@ void InstrumentHostService::freezeMidiClip (const juce::String& clipId, int requ
     context.parameterResolves = [] (const juce::String&, const juce::String&,
                                     const juce::String&) { return false; };
 
-    perf::PerformanceEngine renderer;
+    // On the heap: an engine is half a megabyte, and a Windows thread's whole stack is one.
+    const auto rendererOwner = std::make_unique<perf::PerformanceEngine>();
+    auto& renderer = *rendererOwner;
     renderer.prepare (renderSampleRate, renderBlockSize,
                       juce::jmin (performance.parts.size(), perf::PerformanceEngine::maxParts));
     renderer.setSong (perf::compileSong (renderPatterns, renderClips, context), 1);

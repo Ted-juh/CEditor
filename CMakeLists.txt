@@ -1008,6 +1008,13 @@ function(ce_configure_test target)
         JUCE_WEB_BROWSER=0
         JUCE_STANDALONE_APPLICATION=1
     )
+    # A PerformanceEngine is half a megabyte of preallocated arrays (516 KB; an InstrumentRackHost,
+    # which holds one, 549 KB), and the tests build them as locals, two to a function in places.
+    # Linux gives a main thread 8 MB and they passed there; MSVC links 1 MB, and PerformanceEngine
+    # and RackHost died of 0xC00000FD at the first such function. Same stack on both.
+    if(MSVC)
+        target_link_options(${target} PRIVATE /STACK:8388608)
+    endif()
 endfunction()
 
 
@@ -1853,6 +1860,7 @@ if (WIN32)
         juce::juce_core
         juce::juce_cryptography
         juce::juce_audio_processors
+        juce::juce_audio_formats   # InstrumentRackHost's backing-file player reads audio files
         juce::juce_gui_basics
     )
     add_test(NAME PluginWorkerIsolation
