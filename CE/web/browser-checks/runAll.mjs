@@ -14,7 +14,7 @@
 // (checkDeps.mjs). With --changed, only the checks something they read has changed for are run; the
 // others are skipped and said to be. With --budget-min=N, no check is started after N minutes, so a
 // run that cannot finish them all stops in time to keep what it found, and the next run takes up the
-// rest: CI's job stops at thirty minutes, and a job that is stopped keeps nothing. A check that must
+// rest: CI's job stops at forty-five minutes, and a job that is stopped keeps nothing. A check that must
 // run and does not fails the run; a refresh (checkDeps.mjs's whyRun: nothing it reads has changed,
 // only its browser or its age) goes after the rest and is carried over.
 //
@@ -36,7 +36,7 @@ export const CHECKS = [
   'releaseWorkflow', 'numberCellSelection', 'displayGapReview', 'ctrl49Screen', 'noteModules',
   'hostWorkspace', 'performanceTools', 'soundsPage', 'stageScreen', 'pluginPresets', 'songsPage',
   'templateLabels', 'macroSetKnob', 'setSwatches', 'anatomyForms', 'panelFile', 'valuesSidebar',
-  'valueCompletion', 'pictureColour', 'vectorArtwork', 'scene3d', 'pictureExport', 'accessCheck', 'showcases', 'choiceGroup', 'knobShowcase', 'sliderShowcase', 'buttonShowcase', 'choiceShowcase', 'meterShowcase', 'lcdShowcase', 'keyboardShowcase', 'pixelShowcase', 'envelopeShowcase', 'joystickShowcase', 'stepSequencerShowcase', 'wheelShowcase', 'drumPadShowcase', 'crossfaderShowcase', 'curveShowcase', 'chordArpShowcase', 'noteRibbonShowcase', 'transportShowcase', 'matrixShowcase', 'looperShowcase', 'macroShowcase', 'turingShowcase', 'recorderShowcase', 'orbitShowcase', 'kineticShowcase', 'constellationShowcase', 'timbreShowcase', 'routerShowcase', 'phraseShowcase', 'setlistShowcase', 'harmoniserShowcase', 'splitZoneShowcase', 'constraintShowcase', 'numpadShowcase', 'panicShowcase', 'stripShowcase', 'labelShowcase', 'comboboxShowcase', 'listboxShowcase', 'textInputShowcase', 'spinnerShowcase', 'progressShowcase', 'shapeShowcase', 'tabContainerShowcase', 'scrollAreaShowcase', 'imageShowcase', 'frameShowcase', 'motionBlock', 'presetLibrary', 'designerLibrary', 'animationFollowUps', 'noSendWhileAnimating', 'panelMaterial', 'partBake',
+  'valueCompletion', 'pictureColour', 'vectorArtwork', 'scene3d', 'pictureExport', 'accessCheck', 'showcases', 'choiceGroup', 'knobShowcase', 'sliderShowcase', 'buttonShowcase', 'choiceShowcase', 'meterShowcase', 'lcdShowcase', 'keyboardShowcase', 'pixelShowcase', 'envelopeShowcase', 'joystickShowcase', 'stepSequencerShowcase', 'wheelShowcase', 'drumPadShowcase', 'crossfaderShowcase', 'curveShowcase', 'crossfaderParts', 'ribbonParts', 'crossfaderTab', 'ribbonTab', 'chordArpShowcase', 'noteRibbonShowcase', 'transportShowcase', 'matrixShowcase', 'looperShowcase', 'macroShowcase', 'turingShowcase', 'recorderShowcase', 'orbitShowcase', 'kineticShowcase', 'constellationShowcase', 'timbreShowcase', 'routerShowcase', 'phraseShowcase', 'setlistShowcase', 'harmoniserShowcase', 'splitZoneShowcase', 'constraintShowcase', 'numpadShowcase', 'panicShowcase', 'stripShowcase', 'labelShowcase', 'comboboxShowcase', 'listboxShowcase', 'textInputShowcase', 'spinnerShowcase', 'progressShowcase', 'shapeShowcase', 'tabContainerShowcase', 'scrollAreaShowcase', 'imageShowcase', 'frameShowcase', 'motionBlock', 'presetLibrary', 'designerLibrary', 'animationFollowUps', 'noSendWhileAnimating', 'panelMaterial', 'partBake',
 ];
 
 // The checks launch the browser CHROMIUM_PATH names, or else the one this repo's Linux containers

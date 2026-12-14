@@ -33,7 +33,10 @@
 # The browser checks grew to 106 and past their thirty minutes (run 48519437995 was 99 checks in when
 # it was stopped). Since 2026-12-10 the job runs only the checks something they read has changed for,
 # keeping each pass in the cache with what it read (browser-checks/checkDeps.mjs), and starts no
-# check after 25 minutes, three at a time.
+# check after 40 minutes, three at a time. (It was 25 of the job's 30 until 2026-12-14. A change to what
+# every editor check runs makes all of them due, and by then they no longer fitted: runs 49163656574 and
+# 49187799979 each spent the budget, 26.6 and 26.5 minutes, and failed for the checks it never reached,
+# though every check passed where all of them were run.)
 # All of them run on Windows, as the one job did, so nothing that was checked there moved off it. The
 # bundle is built by both jobs that use it rather than handed from one to the other: under a minute
 # each, in parallel, where an artifact would make one job wait on the other.
@@ -118,7 +121,7 @@ jobs:
 
   browser-checks:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -155,8 +158,9 @@ jobs:
       # Three workers on the runner's four cores, where the default is half (parallelSlots.mjs): the
       # checks wait on animations far more than they compute. All 106 took 28.2 min on two workers
       # here, 20.6 on three and 17.2 on four, where four failed for want of CPU (2026-12-10).
-      # --budget-min: no check starts after 25 minutes (under 2 go on the steps before, the longest
-      # check is under 2 and starts first), so the job ends in time to save what passed. A check the
+      # --budget-min: no check starts after 40 of the job's 45 minutes (under 2 go on the steps before,
+      # the longest check is under 2 and starts first), so the job ends in time to save what passed. All
+      # 112 need more than the 25 minutes this was at first. A check the
       # budget did not reach fails the run if something it read changed, and is carried over to the
       # next run if it was only due a refresh (a new runner image, a pass a week old).
       - name: Browser checks (Playwright)
@@ -167,7 +171,7 @@ jobs:
           "Browser checks run in $browser"
           $env:CHROMIUM_PATH = $browser
           $env:CEDITOR_TEST_JOBS = 3
-          npm run test:browser -- --changed --budget-min=25
+          npm run test:browser -- --changed --budget-min=40
 
       - name: Keep what the checks passed on
         if: always()

@@ -23,10 +23,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # PipeWire, JACK, xcb and Xext are what the standalone asks CMake for on Linux since the Listen
+      # output, the JACK backend and the editor snapshot came in (CMakeLists: HOSTAGE_PIPEWIRE,
+      # HOSTAGE_JACK, HOSTAGE_XCB). Without them the configure stops in seconds, as it did from
+      # 2026-12-13, when that work reached main, until they were added here.
       - name: Install build and display dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends wine64 libgtk-3-dev libwebkit2gtk-4.1-dev libcurl4-openssl-dev libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev xvfb xauth xdotool imagemagick
+          sudo apt-get install -y --no-install-recommends wine64 libgtk-3-dev libwebkit2gtk-4.1-dev libcurl4-openssl-dev libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev libpipewire-0.3-dev libjack-jackd2-dev libxcb1-dev libx11-dev libxext-dev xvfb xauth xdotool imagemagick
       - name: Build the embedded web interface
         working-directory: CE/web
         run: |

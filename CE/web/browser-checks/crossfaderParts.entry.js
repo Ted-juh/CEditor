@@ -41,9 +41,26 @@ window.compare = async (spec) => {
   flushSync();
   const pa = await raster(a.querySelector('svg'), spec.w, spec.h);
   const pb = await raster(b.querySelector('svg'), spec.w, spec.h);
+  // A pixel differs when its colour is more than 56 levels from the other drawing's there and from all
+  // eight around it there, both ways. A handle style draws a circle as a <circle> and a part as a path
+  // of two arcs, and Chromium 158 rasterises the two edges up to 52 levels apart on the pixels the edge
+  // crosses, where builds before it agreed: the same shape, antialiased differently. Next to such a
+  // pixel the other drawing has the same colour; where a shape is moved, resized or missing it has not.
+  const near = (from, to, i) => {
+    const x = (i / 4) % spec.w, y = Math.floor(i / 4 / spec.w);
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= spec.w || ny >= spec.h) continue;
+        const j = (ny * spec.w + nx) * 4;
+        if (Math.max(Math.abs(from[i] - to[j]), Math.abs(from[i + 1] - to[j + 1]), Math.abs(from[i + 2] - to[j + 2])) <= 56) return true;
+      }
+    }
+    return false;
+  };
   let differ = 0;
   for (let i = 0; i < pa.length; i += 4) {
-    if (Math.max(Math.abs(pa[i] - pb[i]), Math.abs(pa[i + 1] - pb[i + 1]), Math.abs(pa[i + 2] - pb[i + 2])) > 24) differ += 1;
+    if (!near(pa, pb, i) || !near(pb, pa, i)) differ += 1;
   }
   return { differ, total: spec.w * spec.h, partsOn: !!b.querySelector('[data-part]') };
 };

@@ -145,10 +145,12 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 108 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 112 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
+
+**A check that fails only through `runAll.mjs`, once on each worker, has met a stale Vite cache.** Each worker keeps a dependency cache (`node_modules/.vite-checks-*`), which Vite rebuilds only when the lockfile or its config changes. A package import that is new since then (an icon, on 2026-12-14: `lucide-svelte/icons/sun-dim` in the two parts editors) is found when the page first asks for it, and Vite reloads the page under the check, which then waits three minutes for a button that is gone. Delete those folders and the next run scans afresh. CI starts with none, so it does not happen there.
 
 **`runAll.mjs` alone does not rebuild the bundle.** Most checks load `dist-scenery/`, which only
 `npm run test:browser` builds. Changed the source and running one check? Build first —
@@ -512,7 +514,7 @@ the Group's and the Container's (the light on the border, the brackets in the co
 arriving, the frame lit by a press through xdotool, the Spotlight's ring on each control), and their frame
 rates; given `menuBarMotion.js`, the Menu Bar's (the line under the title lit, inside its sides and gliding
 between them, the flash and the ring over a title the Tour lit, a real pointer taking the Tour over, a real
-click opening a menu), and their frame rates. A fourth thing it learned: WebKit measures a nested `<svg>` with
+click opening a menu), and their frame rates; given `curveMotion.js`, the Curve Display's (the curve let out through its clip, the stop band, cutoff line and peak where the dot is, a band's bell, gain thrown and flat tick, a waveform scrolled and scanned, a dot grown, rippled, guided and read by a real hand, a Demo taken over), and their frame rates: written on Windows on 2026-12-14 and not yet run. A fourth thing it learned: WebKit measures a nested `<svg>` with
 `getBoundingClientRect` by what it holds, not by the viewport that clips it, so a check of a clip reads
 the nested svg's own `x`, `y`, `width` and `height`. Two things it learned: an `import()` in a WebKit user script
 resolves against the user script, not the page, so the loader goes in through a `<script>` element;

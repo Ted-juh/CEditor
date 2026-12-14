@@ -7,6 +7,9 @@
 // without gain bars; a blade's and a block's highlight and grip, and the gain bars, turn with the
 // crossfader where the drawing kept them as they were, so those are reported and not held.
 //
+// A pixel counts as differing only where the other drawing has no such colour there or beside it
+// (crossfaderParts.entry.js says why: Chromium 158 antialiases a <circle> and a path of arcs apart).
+//
 // Run:  node browser-checks/crossfaderParts.mjs
 import { createServer } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
