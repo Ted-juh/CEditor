@@ -5,7 +5,7 @@ top-to-bottom; if a gate fails, capture the noted output before moving on. Two t
 
 - **Track A — from a source checkout** (your `C:\dev\projects\ceditor`): verifies the new in-app
   features *and* a real test-panel compile, because the build environment is present.
-- **Track B — from the installer**: verifies build-installer → install → launch → toolchain management.
+- **Track B — from the installer**: verifies `build-ceditor.cmd` → install → launch → toolchain management.
   (Compiler-free VST3 export uses the installed template; extra runtimes need a build environment — see
   `docs/scripting-language-options-and-shippable-export.md` §3a.)
 

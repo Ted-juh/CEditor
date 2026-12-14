@@ -177,7 +177,7 @@ panels**:
   export run).
 - **Installer**: `tools/installer/CEditor.iss` + `tools/scripts/package-installer.ps1`
   (version from CMakeLists, vcvars, build, stage, locate `ISCC.exe`, compile, optional VC++
-  redist/WebView2 bootstrap) + `build-installer.cmd` (transcript log). **Developer-invoked
+  redist/WebView2 bootstrap) + `build-ceditor.cmd` (transcript log). **Developer-invoked
   only** — nothing in the app UI reaches it. The baseline's claim of "automated Inno Setup
   integration" is true of the scripts and not yet true of the application.
 
