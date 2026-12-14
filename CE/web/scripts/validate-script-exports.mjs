@@ -32,6 +32,7 @@ import { compileCsharp, invokeCsharp } from '../src/CE_Application/scripting/csh
 import { compileJava, invokeJava } from '../src/CE_Application/scripting/javaPreview.js';
 import { RUNNABLE_LANGUAGES } from '../src/CE_Application/scripting/panelApi.js';
 import { ensureTs, transpileTs } from '../src/CE_Application/scripting/tsService.js';
+import { dotnetExe, jdkTools } from '../../../tools/toolchains/resolveToolchain.mjs';
 import { CORE_SOURCES, CORE_VALUES, EXPECTED, JAVA_READ_CASES, SOURCES, checkEffects, createRecordingApi } from './script-export-corpus.mjs';
 
 // The compiled handlers are compared with the preview's own ctx and event, so this needs
@@ -70,6 +71,37 @@ function commandCandidates(name) {
   if (process.platform !== 'win32') return [name];
   const extensions = path.extname(name) ? [''] : ['.exe', '.cmd', '.bat', ''];
   return extensions.map((extension) => `${name}${extension}`);
+}
+
+/**
+ * The JDK to compile and run with: the one on PATH, else the one CEditor provisioned for exports
+ * (tools/toolchains/jdk), which is on nobody's PATH. javac and java come from the same place.
+ */
+function resolveJdk() {
+  const javac = resolveCommand(['javac']);
+  if (javac) return { javac, java: resolveCommand(['java']) };
+  const jdk = jdkTools();
+  if (!jdk?.home) return { javac: '', java: resolveCommand(['java']) };
+  const java = path.join(jdk.home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
+  return { javac: jdk.javac, java: existsSync(java) ? java : '' };
+}
+
+/**
+ * A dotnet that has an SDK: the one on PATH if it lists any, else the provisioned one
+ * (tools/toolchains/dotnet). A machine often has the runtime on PATH and no SDK, which builds nothing.
+ * ound is whichever dotnet there was, for the message when neither has an SDK.
+ */
+function resolveDotnetSdk() {
+  const onPath = resolveCommand(['dotnet']);
+  const hasSdk = (dotnet) => { const sdks = runExecutable(dotnet, ['--list-sdks'], webRoot); return sdks.status === 0 && !!sdks.stdout.trim(); };
+  if (onPath && hasSdk(onPath)) return { dotnet: onPath, found: onPath };
+  const own = dotnetExe();
+  if (own && path.isAbsolute(own) && hasSdk(own)) {
+    // What it builds starts through an apphost, which looks for the runtime here before the machine's.
+    process.env.DOTNET_ROOT = path.dirname(own);
+    return { dotnet: own, found: own };
+  }
+  return { dotnet: '', found: onPath };
 }
 
 function resolveCommand(names) {
@@ -676,12 +708,10 @@ export function targetFrameworkFor(listSdks) {
 }
 
 async function validateCsharp() {
-  const dotnet = resolveCommand(['dotnet']);
-  if (!dotnet) return result('csharp', 'skip', 'dotnet SDK not found.');
+  const { dotnet, found } = resolveDotnetSdk();
+  if (!dotnet && !found) return result('csharp', 'skip', 'dotnet SDK not found.');
+  if (!dotnet) return result('csharp', 'skip', 'dotnet runtime found, but no .NET SDK is installed for build validation.', { tool: found });
   const sdks = runExecutable(dotnet, ['--list-sdks'], webRoot);
-  if (sdks.status !== 0 || !sdks.stdout.trim()) {
-    return result('csharp', 'skip', 'dotnet runtime found, but no .NET SDK is installed for build validation.', { tool: dotnet });
-  }
   const targetFramework = targetFrameworkFor(sdks.stdout);
   const directory = path.join(workspaceRoot, 'csharp');
   const genDir = path.join(directory, 'module');
@@ -789,8 +819,7 @@ ${coreValueEntries.filter(([, v]) => typeof v === 'string').map(([path, v]) => `
 }
 
 async function validateJava() {
-  const javac = resolveCommand(['javac']);
-  const java = resolveCommand(['java']);
+  const { javac, java } = resolveJdk();
   if (!javac) return result('java', 'skip', 'javac not found.');
   const directory = path.join(workspaceRoot, 'java');
   const classes = path.join(directory, 'classes');
@@ -816,8 +845,7 @@ async function validateJava() {
 // ones that compile are run against a host that answers with a Double, a String and a Boolean. The
 // preview must flag exactly the cases javac rejects or that throw, and no other.
 async function validateJavaReads() {
-  const javac = resolveCommand(['javac']);
-  const java = resolveCommand(['java']);
+  const { javac, java } = resolveJdk();
   if (!javac || !java) return result('java-reads', 'skip', 'javac and java are both needed.');
   const generateJavaModule = await generator('java/genJava.mjs', 'generateJavaModule');
   const directory = path.join(workspaceRoot, 'java-reads');
