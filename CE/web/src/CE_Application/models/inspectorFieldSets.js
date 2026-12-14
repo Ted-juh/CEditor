@@ -14,6 +14,7 @@
 
 import { CROSSFADER_LAWS } from '../utils/crossfaderLayout.js';
 import { XFADE_DEMOS, XFADE_DEMO_LABELS, XFADE_READOUTS, XFADE_READOUT_LABELS } from '../utils/crossfaderMotion.js';
+import { CURVE_DEMOS, CURVE_DEMO_LABELS, MORPH_MAX_MS } from '../utils/curveMotion.js';
 import { CHORD_DEMOS, CHORD_DEMO_LABELS, ARP_DEMOS, ARP_DEMO_LABELS } from '../utils/chordArpMotion.js';
 import { RIBBON_DEMOS, RIBBON_DEMO_LABELS } from '../utils/noteRibbonMotion.js';
 import { TRANSPORT_DEMOS, TRANSPORT_DEMO_LABELS } from '../utils/transportMotion.js';
@@ -780,6 +781,37 @@ export const CROSSFADER_MOTION_FIELDS = [
   },
 ];
 
+// The Curve Display's motion (utils/curveMotion.js), drawn in Preview and the player, never sent. What
+// only one mode can show is offered in that mode.
+const curveIs = (mode) => (values) => String(values.mode ?? 'filter') === mode;
+export const CURVE_MOTION_FIELDS = [
+  { key: 'drawOn', kind: 'toggle', label: 'Draw on', span: 1, defaultOn: false, hint: 'The curve drawn on, left to right, as the panel opens.' },
+  { key: 'ghost', kind: 'toggle', label: 'Ghost', span: 1, defaultOn: false, hint: 'When its shape changes (a type, a slope, a waveform), the old shape stays faintly, then fades.' },
+  { key: 'lineGlow', kind: 'toggle', label: 'Line glow', span: 1, defaultOn: false, hint: 'The line lit while the curve is changing.' },
+  {
+    key: 'morphMs', kind: 'number', label: 'Morph (ms)', span: 1, compact: true, min: 0, max: MORPH_MAX_MS, step: 10, default: 0, clamp: true,
+    hint: 'How long a new shape (a type, a slope, a waveform) is eased into. 0 jumps to it.',
+  },
+  { key: 'growHand', kind: 'toggle', label: 'Grow', span: 1, defaultOn: false, hint: 'The dot grows under the pointer, and more while it is held.' },
+  { key: 'touchRipple', kind: 'toggle', label: 'Ripple', span: 1, defaultOn: false, hint: 'A ring spreads from a dot as it is taken.' },
+  { key: 'dragGuides', kind: 'toggle', label: 'Guides', span: 1, defaultOn: false, hint: 'Lines from the dot in hand to both axes.' },
+  { key: 'dragReadout', kind: 'toggle', label: 'Drag readout', span: 1, defaultOn: false, hint: 'Where the dot in hand is, beside it as it moves.' },
+  { key: 'peakGlow', kind: 'toggle', label: 'Peak glow', span: 1, defaultOn: false, when: curveIs('filter'), hint: 'The resonance peak lit by how tall it stands.' },
+  { key: 'cutoffLine', kind: 'toggle', label: 'Cutoff line', span: 1, defaultOn: false, when: curveIs('filter'), hint: 'A line down from the cutoff, its hertz at the foot.' },
+  { key: 'stopBand', kind: 'toggle', label: 'Stop band', span: 1, defaultOn: false, when: curveIs('filter'), hint: 'The part the filter cuts away is shaded.' },
+  { key: 'bandLit', kind: 'toggle', label: 'Band lit', span: 1, defaultOn: false, when: curveIs('eq'), hint: 'The band in hand drawn as its own bell under the curve.' },
+  { key: 'gainThrown', kind: 'toggle', label: 'Gain thrown', span: 1, defaultOn: false, when: curveIs('eq'), hint: 'A band\'s gain in dB thrown up from its dot as it is let go.' },
+  { key: 'flatTick', kind: 'toggle', label: 'Flat tick', span: 1, defaultOn: false, when: curveIs('eq'), hint: 'A tick of light on the 0 dB line as a band crosses flat.' },
+  { key: 'waveScroll', kind: 'toggle', label: 'Scroll', span: 1, defaultOn: false, when: curveIs('wave'), hint: 'The waveform runs through the display.' },
+  { key: 'scanDot', kind: 'toggle', label: 'Scan dot', span: 1, defaultOn: false, when: curveIs('wave'), hint: 'A dot rides along the wave.' },
+  { key: 'levelBreath', kind: 'toggle', label: 'Level breath', span: 1, defaultOn: false, when: curveIs('wave'), hint: 'The shading swells as the level changes.' },
+  {
+    key: 'demo', kind: 'select', label: 'Demo', span: 2, default: 'off', table: CURVE_DEMOS,
+    hint: 'In Preview only: what it draws moved by itself, never sent and moving no control it follows, until a hand takes a dot; back a while after. Each Demo moves one mode. Never in an exported plug-in.',
+    options: CURVE_DEMOS.map((demo) => [demo, CURVE_DEMO_LABELS[demo]]),
+  },
+];
+
 export const CROSSFADER_RETURN_FIELDS = [
   {
     key: 'returnMode', kind: 'select', label: 'On release', span: 2, default: 'none', table: RETURN_MODES,
@@ -1072,6 +1104,7 @@ export const MATRIX_FIELDS = [
 export const FIELD_SETS = {
   Kinetic: [...KINETIC_FIELDS, ...KINETIC_MOTION_FIELDS],
   Crossfader: [...CROSSFADER_HANDLE_FIELDS, ...CROSSFADER_FIELDS, ...CROSSFADER_RETURN_FIELDS, ...CROSSFADER_MOTION_FIELDS],
+  Curve: CURVE_MOTION_FIELDS,
   Ribbon: [...RIBBON_FIELDS, ...RIBBON_RETURN_FIELDS, ...RIBBON_DISPLAY_FIELDS, ...RIBBON_MOTION_FIELDS],
   NoteRibbon: [...NOTERIBBON_KEYBOARD_FIELDS, ...NOTERIBBON_PERFORMANCE_FIELDS, ...NOTERIBBON_APPEARANCE_FIELDS, ...NOTERIBBON_MOTION_FIELDS],
   ChordPad: [...CHORDPAD_FIELDS, ...CHORDPAD_PERFORMANCE_FIELDS, ...CHORDPAD_MOTION_FIELDS],

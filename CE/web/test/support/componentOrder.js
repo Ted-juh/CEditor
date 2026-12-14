@@ -11,4 +11,5 @@ export const COMPONENT_ORDER = Object.freeze([
   'Constellation', 'Timbre', 'Router', 'Phrase', 'Setlist', 'Harmoniser', 'SplitZone', 'Constraint', 'Numpad',
   'Panic', 'Touch strip', 'Label', 'Combobox', 'Listbox', 'Text input', 'Number', 'Range', 'Progress bar',
   'Shape', 'Tab container', 'Scroll area', 'Image', 'Group and Container', 'Menu Bar',
+  'Curve Display',
 ]);

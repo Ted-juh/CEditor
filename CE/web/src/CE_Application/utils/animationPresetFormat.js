@@ -235,6 +235,16 @@ const MENU_BAR_FIELD_WORDS = Object.freeze({
   'MenuBar.demo': ['off', 'tour'],
 });
 const MENU_BAR_FIELD_SWITCHES = Object.freeze(['MenuBar.indicator', 'MenuBar.titleFlash', 'MenuBar.titleRipple']);
+// The Curve Display's curve, dot, filter, equaliser, waveform and demo (utils/curveMotion.js).
+const CURVE_FIELD_WORDS = Object.freeze({
+  'Curve.demo': ['off', 'sweep', 'tour', 'cycle'],
+});
+const CURVE_FIELD_RANGES = Object.freeze({ 'Curve.morphMs': [0, 2000] });
+const CURVE_FIELD_SWITCHES = Object.freeze([
+  'Curve.drawOn', 'Curve.ghost', 'Curve.lineGlow', 'Curve.growHand', 'Curve.touchRipple', 'Curve.dragGuides',
+  'Curve.dragReadout', 'Curve.peakGlow', 'Curve.cutoffLine', 'Curve.stopBand', 'Curve.bandLit', 'Curve.gainThrown',
+  'Curve.flatTick', 'Curve.waveScroll', 'Curve.scanDot', 'Curve.levelBreath',
+]);
 // The Shape's line, body and demo (utils/shapeMotion.js).
 const SHAPE_FIELD_WORDS = Object.freeze({
   'Shape.demo': ['off', 'morph'],
@@ -508,6 +518,8 @@ const SECTION_FIELD_RULES = Object.freeze([
   { words: TAB_FIELD_WORDS, switches: TAB_FIELD_SWITCHES },
   // A Menu Bar's titles and demo.
   { words: MENU_BAR_FIELD_WORDS, switches: MENU_BAR_FIELD_SWITCHES },
+  // A Curve Display's curve, dot, filter, equaliser, waveform and demo.
+  { words: CURVE_FIELD_WORDS, ranges: CURVE_FIELD_RANGES, switches: CURVE_FIELD_SWITCHES },
   // A Shape's line, body and demo.
   { words: SHAPE_FIELD_WORDS, switches: SHAPE_FIELD_SWITCHES },
   // A Progress bar's fill, done and demo.

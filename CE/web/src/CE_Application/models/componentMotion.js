@@ -16,7 +16,7 @@
 
 import {
   ARP_MOTION_FIELDS, CHORDPAD_MOTION_FIELDS, COMBOBOX_MOTION_FIELDS, CONSTELLATION_MOTION_FIELDS, CONSTRAINT_MOTION_FIELDS,
-  CROSSFADER_MOTION_FIELDS, DRUM_PAD_MOTION_FIELDS, ENVELOPE_MOTION_FIELDS, FIELD_SETS, FRAME_MOTION_FIELDS,
+  CROSSFADER_MOTION_FIELDS, CURVE_MOTION_FIELDS, DRUM_PAD_MOTION_FIELDS, ENVELOPE_MOTION_FIELDS, FIELD_SETS, FRAME_MOTION_FIELDS,
   HARMONISER_MOTION_FIELDS, IMAGE_MOTION_FIELDS, JOYSTICK_MOTION_FIELDS, KINETIC_MOTION_FIELDS, LABEL_MOTION_FIELDS,
   LISTBOX_MOTION_FIELDS, LOOPER_MOTION_FIELDS, MACRO_MOTION_FIELDS, MATRIX_MOTION_FIELDS, MENU_BAR_MOTION_FIELDS, METER_MOTION_FIELDS,
   NOTERIBBON_MOTION_FIELDS, NUMPAD_MOTION_FIELDS, ORBIT_MOTION_FIELDS, PANIC_MOTION_FIELDS, PHRASE_MOTION_FIELDS,
@@ -144,6 +144,7 @@ export const COMPONENT_MOTION = Object.freeze([
   { section: 'Ribbon', types: ['Ribbon', 'PitchWheel', 'ModWheel'], tab: 'ribbon', tabLabel: 'Ribbon', groups: motion(RIBBON_MOTION_FIELDS) },
   { section: 'DrumPads', types: ['DrumPads'], tab: 'drumpads', tabLabel: 'Drum Pads', groups: motion(DRUM_PAD_MOTION_FIELDS) },
   { section: 'Crossfader', types: ['Crossfader'], tab: 'crossfader', tabLabel: 'Crossfader', groups: motion(CROSSFADER_MOTION_FIELDS) },
+  { section: 'Curve', types: ['CurveDisplay'], tab: 'curve', tabLabel: 'Curve', groups: motion(CURVE_MOTION_FIELDS) },
   { section: 'ChordPad', types: ['ChordPad'], tab: 'chordpad', tabLabel: 'Chord Pad', groups: motion(CHORDPAD_MOTION_FIELDS) },
   { section: 'Arp', types: ['Arp'], tab: 'arp', tabLabel: 'Arp', groups: motion(ARP_MOTION_FIELDS) },
   { section: 'NoteRibbon', types: ['NoteRibbon'], tab: 'noteribbon', tabLabel: 'Ribbon Keys', groups: motion(NOTERIBBON_MOTION_FIELDS) },

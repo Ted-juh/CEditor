@@ -2559,6 +2559,26 @@ export const SECTION_DEFAULTS = {
     fillColour: '335B9BD5',
     dotColour: 'FFF2F2F2',
     labelColour: 'FFB9B9B9',
+    // Motion (utils/curveMotion.js; the Components showcase's Curve Display). Drawn only, in Preview
+    // and the player, never sent; all off, so a display that sets none draws as it always has.
+    drawOn: false,                // the curve drawn on, left to right, as the panel opens
+    morphMs: 0,                   // ms a new shape (a type, a slope, a waveform) is eased into; 0 jumps
+    ghost: false,                 // the old shape stays faintly, then fades
+    lineGlow: false,              // the line lit while the curve is changing
+    growHand: false,              // the dot grows under the pointer, and more while held
+    touchRipple: false,           // a ring spreads from a dot as it is taken
+    dragGuides: false,            // lines from the dot in hand to both axes
+    dragReadout: false,           // where the dot in hand is, beside it
+    peakGlow: false,              // filter: the resonance peak lit by how tall it stands
+    cutoffLine: false,            // filter: a line down from the cutoff, its hertz at the foot
+    stopBand: false,              // filter: the part it cuts away is shaded
+    bandLit: false,               // eq: the band in hand's own bell under the curve
+    gainThrown: false,            // eq: a band's gain thrown up as it is let go
+    flatTick: false,              // eq: a tick on the 0 dB line as a band crosses flat
+    waveScroll: false,            // wave: the waveform runs through the display
+    scanDot: false,               // wave: a dot rides along the wave
+    levelBreath: false,           // wave: the shading swells as the level changes
+    demo: 'off',                  // off | sweep (filter) | tour (eq) | cycle (wave): Preview only, drawn, never sent
   },
 
   /** Matrix — a modulation routing grid: sources (rows) × destinations (cols). */

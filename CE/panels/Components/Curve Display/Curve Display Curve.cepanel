@@ -1,0 +1,396 @@
+{
+  "formatVersion": 5,
+  "panelGuid": "1a1336e5-c0b5-4e1a-9f3d-1a1336e51a13",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Tedjuh",
+    "manufacturerCode": "Tdjh",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Curve Display Curve",
+  "scriptId": "component_curve-display-curve",
+  "author": "",
+  "version": "1.0.0",
+  "description": "",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 1108,
+  "height": 346,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF0F1B2D",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": false,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [],
+  "scripts": [
+    {
+      "id": "component_curve-display-curve_1",
+      "name": "Reshape",
+      "language": "javascript",
+      "source": "// Changes the Morph and Ghost filters' type now and then, as a selector would:\n// ce.components.curvedisplay.type(control, type).\nconst types = ['highpass', 'bandpass', 'notch', 'lowpass'];\nlet turn = 0;\nfunction reshape() {\n  for (const name of ['Morph', 'Ghost']) ce.components.curvedisplay.type(name, types[turn % types.length]);\n  turn += 1;\n  after(1800, reshape);\n}\nafter(1500, reshape);\n"
+    }
+  ],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "blueprint"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Title","id":"ctrl_1777466853000","controlType":"Label"},
+        "Transform": {"x":30,"y":22,"width":760,"height":34},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Curve Display · Curve","_children":{"Fill":{"colour":"FFEAF2FB"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Note","id":"ctrl_1777466853001","controlType":"Label"},
+        "Transform": {"x":30,"y":58,"width":1048,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the curve itself. Draw on plays as the panel opens: stop and start Preview to see it again. A script changes two filters' type.","_children":{"Fill":{"colour":"FFB4C3D6"},"Font":{"family":"Space Grotesk","size":13},"Position":{"justification":"left"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOn","id":"ctrl_1777466853002","description":"Draw on: the curve draws itself left to right, its fill with it.","controlType":"CurveDisplay"},
+        "Transform": {"x":48,"y":112,"width":226,"height":120},
+        "Curve": {"drawOn":true},
+        "Animations": {"presetSettings":{"ce:curve-display:draw-on":{"revision":1,"fields":{"Curve.drawOn":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnCaption","id":"ctrl_1777466853003","controlType":"Label"},
+        "Transform": {"x":40,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Draw on","_children":{"Fill":{"colour":"FFEAF2FB"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnHow","id":"ctrl_1777466853004","controlType":"Label"},
+        "Transform": {"x":40,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PANEL OPENS","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrawOnWhat","id":"ctrl_1777466853005","controlType":"Label"},
+        "Transform": {"x":42,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the curve draws itself left to right, its fill with it","_children":{"Fill":{"colour":"FFB4C3D6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Morph","id":"ctrl_1777466853006","description":"Morph: a new shape is eased into, not jumped to.","controlType":"CurveDisplay"},
+        "Transform": {"x":310,"y":112,"width":226,"height":120},
+        "Curve": {"morphMs":320},
+        "Animations": {"presetSettings":{"ce:curve-display:morph":{"revision":1,"fields":{"Curve.morphMs":320}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MorphCaption","id":"ctrl_1777466853007","controlType":"Label"},
+        "Transform": {"x":302,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Morph","_children":{"Fill":{"colour":"FFEAF2FB"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MorphHow","id":"ctrl_1777466853008","controlType":"Label"},
+        "Transform": {"x":302,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS SHAPE CHANGES","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"MorphWhat","id":"ctrl_1777466853009","controlType":"Label"},
+        "Transform": {"x":304,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"a new shape is eased into, not jumped to","_children":{"Fill":{"colour":"FFB4C3D6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ghost","id":"ctrl_1777466853010","description":"Ghost: the old shape stays faintly, then fades.","controlType":"CurveDisplay"},
+        "Transform": {"x":572,"y":112,"width":226,"height":120},
+        "Curve": {"ghost":true},
+        "Animations": {"presetSettings":{"ce:curve-display:ghost":{"revision":1,"fields":{"Curve.ghost":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostCaption","id":"ctrl_1777466853011","controlType":"Label"},
+        "Transform": {"x":564,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Ghost","_children":{"Fill":{"colour":"FFEAF2FB"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostHow","id":"ctrl_1777466853012","controlType":"Label"},
+        "Transform": {"x":564,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"ITS SHAPE CHANGES","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"GhostWhat","id":"ctrl_1777466853013","controlType":"Label"},
+        "Transform": {"x":566,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the old shape stays faintly, then fades","_children":{"Fill":{"colour":"FFB4C3D6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineGlow","id":"ctrl_1777466853014","description":"Line glow: the line brightens while the curve is changing.","controlType":"CurveDisplay"},
+        "Transform": {"x":834,"y":112,"width":226,"height":120},
+        "Curve": {"lineGlow":true,"demo":"sweep"},
+        "Animations": {"presetSettings":{"ce:curve-display:line-glow":{"revision":1,"fields":{"Curve.lineGlow":true}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineGlowCaption","id":"ctrl_1777466853015","controlType":"Label"},
+        "Transform": {"x":826,"y":244,"width":242,"height":22},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Line glow","_children":{"Fill":{"colour":"FFEAF2FB"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":16}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineGlowHow","id":"ctrl_1777466853016","controlType":"Label"},
+        "Transform": {"x":826,"y":266,"width":242,"height":16},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"AS IT MOVES","_children":{"Fill":{"colour":"FF8FD3FF"},"Font":{"family":"Space Grotesk","weight":"Medium","weightValue":600,"size":10,"letterSpacing":1.5}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"LineGlowWhat","id":"ctrl_1777466853017","controlType":"Label"},
+        "Transform": {"x":828,"y":284,"width":238,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"the line brightens while the curve is changing","_children":{"Fill":{"colour":"FFB4C3D6"},"Font":{"family":"Space Grotesk"},"Multiline":{"lineHeight":1.25}}}
+      },
+      "_type": "Control"
+    }
+  ],
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ],
+  "animationPresets": [
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:curve-display:draw-on",
+      "name": "Draw on",
+      "category": "Curve Display",
+      "tags": [
+        "Curve",
+        "panel opens"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Curve.drawOn": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:curve-display:morph",
+      "name": "Morph",
+      "category": "Curve Display",
+      "tags": [
+        "Curve",
+        "its shape changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Curve.morphMs": 320
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:curve-display:ghost",
+      "name": "Ghost",
+      "category": "Curve Display",
+      "tags": [
+        "Curve",
+        "its shape changes"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Curve.ghost": true
+      }
+    },
+    {
+      "format": "ceditor-animation-preset",
+      "version": 1,
+      "id": "ce:curve-display:line-glow",
+      "name": "Line glow",
+      "category": "Curve Display",
+      "tags": [
+        "Curve",
+        "as it moves"
+      ],
+      "size": "settings",
+      "colours": "keep",
+      "revision": 1,
+      "animations": {},
+      "states": {},
+      "fields": {
+        "Curve.lineGlow": true
+      }
+    }
+  ]
+}

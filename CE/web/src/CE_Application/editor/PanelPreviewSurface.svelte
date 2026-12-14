@@ -119,7 +119,9 @@
   import {
     curveConfig, curveFilter, curveGeometry, curveDrag, curveNormal, curveMode, curveBands,
     curveBandAt, curveBandDrag, curveWave, curveWaveDrag, curveHz, curveBandDb, formatCurveHz, formatCurveDb, formatCurveWave,
+    curveDotPx, curveWaveDotPx,
   } from '../utils/curveLayout.js';
+  import { curveMotionOf, curveMoves } from '../utils/curveMotion.js';
   import { liveValuePatch } from '../scripting/liveValue.js';
   import {
     crossfaderConfig, crossfaderMix, crossfaderGeometry, crossfaderMixFromPx,
@@ -3225,23 +3227,40 @@
     const base = resolved?.control ?? control;
     const curve = base?._children?.Curve;
     if (!curve) return resolved;
+    // A display with motion (utils/curveMotion.js; the Components showcase's Curve Display) is told
+    // whether a hand holds a dot, which dot the pointer is over, and whether its Demo may move what it
+    // draws here (`testSignals`: never in an exported plug-in). Drawn only: a Demo moves no value.
+    const session = sessionFor(control);
+    const moving = curveMoves(curveMotionOf(curve))
+      ? { __held: session?.curveHeld === true, __hover: Number.isInteger(session?.curveHover) ? session.curveHover : -1, __testSignals: testSignals }
+      : null;
+    const drawn = (next) => ({ ...resolved, control: { ...base, _children: { ...base._children, Curve: { ...next, ...(moving ?? {}) } } } });
     if (curveMode(curve) === 'eq') {
       const live = curveLiveBands(control);
-      const active = sessionFor(control)?.curveActiveBand;
-      if (!Number.isInteger(active) && !live.some((band) => Object.keys(band).length)) return resolved;
-      const next = { ...curve, __bands: live, __activeBand: active };
-      return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+      const active = session?.curveActiveBand;
+      if (!Number.isInteger(active) && !live.some((band) => Object.keys(band).length)) return moving ? drawn(curve) : resolved;
+      return drawn({ ...curve, __bands: live, __activeBand: active });
     }
     if (curveMode(curve) === 'wave') {
       const live = curveLive(control, CURVE_WAVE_AXES);
-      if (!Object.keys(live).length) return resolved;
-      const next = { ...curve, __waveWidth: live.waveWidth, __waveLevel: live.waveLevel, __shapeText: live.shapeText };
-      return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+      if (!Object.keys(live).length) return moving ? drawn(curve) : resolved;
+      return drawn({ ...curve, __waveWidth: live.waveWidth, __waveLevel: live.waveLevel, __shapeText: live.shapeText });
     }
     const live = curveLive(control);
-    if (live.cutoff === undefined && live.resonance === undefined && live.typeText === undefined) return resolved;
-    const next = { ...curve, __cutoff: live.cutoff, __resonance: live.resonance, __typeText: live.typeText };
-    return { ...resolved, control: { ...base, _children: { ...base._children, Curve: next } } };
+    if (live.cutoff === undefined && live.resonance === undefined && live.typeText === undefined) return moving ? drawn(curve) : resolved;
+    return drawn({ ...curve, __cutoff: live.cutoff, __resonance: live.resonance, __typeText: live.typeText });
+  }
+  // The dot under a point of a curve display, for Grow under hand: an equaliser's band, the one dot
+  // of a filter or a waveform (0), or -1.
+  function curveDotAt(control, at) {
+    const cfg = curveConfig(control);
+    const geom = curveGeomFor(control);
+    const reach = Math.max(14, numberOr(cfg.dotRadius, 6) + 8);
+    if (curveMode(cfg) === 'eq') return curveBandAt(curveBands(cfg, curveLiveBands(control)), geom, cfg, at.x, at.y, reach);
+    const dot = curveMode(cfg) === 'wave'
+      ? curveWaveDotPx(curveWave(cfg, curveLive(control, CURVE_WAVE_AXES)), geom)
+      : curveDotPx(curveFilter(cfg, curveLive(control)), geom, cfg);
+    return Math.hypot(at.x - dot.px, at.y - dot.py) <= reach ? 0 : -1;
   }
   // Move a linked knob or slider to a position in its own range, as a hand on it would.
   function writeCurveSource(source, at, dragging) {
@@ -3289,6 +3308,8 @@
       updatePanelPreviewSession(sources[axis], { dragging: true });
     }
     curveDragState = { id: getControlId(control), band, axes, start, startPoint: localPoint, sources, locked, changed: new Set() };
+    // For its motion: a hand has the dot (drawn only; never sent).
+    patchControlSession(getControlId(control), { curveHeld: true });
     return true;
   }
   function moveCurveDrag(control, local, fine) {
@@ -3318,6 +3339,7 @@
     const drag = curveDragState;
     if (!drag) return false;
     curveDragState = null;
+    patchControlSession(getControlId(control), { curveHeld: false });
     for (const axis of drag.axes) {
       const source = drag.sources[axis] ? controlById(drag.sources[axis]) : null;
       if (!source) continue;
@@ -9787,6 +9809,11 @@
       const over = at.x >= geom.x0 && at.x <= geom.x0 + geom.w && at.y >= geom.y0 && at.y <= geom.y0 + geom.h;
       if (over !== (sessionFor(control)?.joyHover === true)) updatePanelPreviewSession(getControlId(control), { joyHover: over });
     }
+    // Curve display: the dot under the pointer, for Grow under hand (drawn only; never sent).
+    if (isCurveControl(control) && !curveDragState && curveConfig(control).growHand === true && curveConfig(control).editable !== false) {
+      const over = curveDotAt(control, controlLocalPoint(event));
+      if (over !== (sessionFor(control)?.curveHover ?? -1)) updatePanelPreviewSession(getControlId(control), { curveHover: over });
+    }
     // Envelope: the point under the pointer, for Grow under hand (drawn only; never sent).
     if (isEnvelopeControl(control) && !envDrag && envelopeConfig(control).growHand === true) {
       const geom = envGeomFor(control);
@@ -9966,6 +9993,8 @@
     const controlId = getControlId(control);
     // An envelope's point under the pointer (Grow under hand) is no longer under it.
     if (isEnvelopeControl(control) && Number(sessionFor(control)?.envHover ?? -1) >= 0) updatePanelPreviewSession(controlId, { envHover: -1 });
+    // A curve display's dot is no longer under the pointer.
+    if (isCurveControl(control) && Number(sessionFor(control)?.curveHover ?? -1) >= 0) updatePanelPreviewSession(controlId, { curveHover: -1 });
     // An XY pad's pointer is no longer over it.
     if (isJoystickControl(control) && sessionFor(control)?.joyHover === true) updatePanelPreviewSession(controlId, { joyHover: false });
     // Drop any listbox hover-row highlight when the pointer leaves.

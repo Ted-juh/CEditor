@@ -75,7 +75,7 @@ test('select options, and fields that show only in some states', () => {
 
 // A section is named after the type that carries it, but for these: the Number's and the Range's Spinner,
 // the Progress bar's Progress, the Group's and the Container's Frame, the XY pad's Joystick.
-const CARRIED_BY = { Spinner: 'Number', Progress: 'ProgressBar', Frame: 'Group', Joystick: 'VectorJoystick' };
+const CARRIED_BY = { Spinner: 'Number', Progress: 'ProgressBar', Frame: 'Group', Joystick: 'VectorJoystick', Curve: 'CurveDisplay' };
 
 test('every field names a property its section really has', () => {
   for (const [section, fields] of SETS) {

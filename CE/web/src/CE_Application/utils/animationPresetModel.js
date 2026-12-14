@@ -33,6 +33,8 @@
  */
 import { wheelRest } from './wheelMotion.js';
 import { crossfaderRest } from './crossfaderMotion.js';
+import { curveMode } from './curveLayout.js';
+import { CURVE_DEMO_MODE, CURVE_EQ_SWITCHES, CURVE_FILTER_SWITCHES, CURVE_HAND_SWITCHES, CURVE_WAVE_SWITCHES } from './curveMotion.js';
 import { resolveDrumPads, chokedBy, PAD_CORNERS, cornerAction, ROLL_MODES } from './drumPadLayout.js';
 import { uniqueAnimationName, animationsPatch, triggersTie } from './animationModel.js';
 import { settingsFollowerCounts, withSettingsLink } from './presetSettings.js';
@@ -259,6 +261,7 @@ export function presetNeeds(preset) {
     if (path.startsWith('Image.')) sections.add('Image');
     if (path.startsWith('Frame.')) sections.add('Frame');
     if (path.startsWith('MenuBar.')) sections.add('MenuBar');
+    if (path.startsWith('Curve.')) sections.add('Curve');
     if (path.startsWith('Parts.')) parts.add(path.split('.')[1]);
   }
   const states = Object.keys(preset?.states ?? {});
@@ -779,6 +782,33 @@ export function tabRefuses(preset, drawn) {
   }
   if (on('indicator') && tc.cycleButton === true) {
     return 'It slides between the tabs, and this strip draws one button that steps through the pages.';
+  }
+  return '';
+}
+
+/**
+ * Why a Curve Display preset would play on nothing on this display as it is set up, or '' (the Components
+ * showcase's Curve Display: utils/curveMotion.js). What only a filter, an equaliser or a waveform can show
+ * wants the display to draw that; what plays under the hand wants a dot a hand can take.
+ */
+const CURVE_MODE_WORDS = { filter: 'a filter', eq: 'an equaliser', wave: 'a waveform' };
+const CURVE_MODE_LABELS = { filter: 'One filter', eq: 'Equaliser', wave: 'Waveform' };
+export function curveRefuses(preset, drawn) {
+  if (String(drawn?._children?.Core?.controlType ?? '') !== 'CurveDisplay') return '';
+  const fields = preset?.fields ?? {};
+  const cfg = drawn._children.Curve ?? {};
+  const mode = curveMode(cfg);
+  const on = (key) => fields[`Curve.${key}`] === true;
+  const wants = CURVE_FILTER_SWITCHES.some(on) ? 'filter'
+    : CURVE_EQ_SWITCHES.some(on) ? 'eq'
+      : CURVE_WAVE_SWITCHES.some(on) ? 'wave'
+        : (CURVE_DEMO_MODE[fields['Curve.demo']] ?? '');
+  if (wants && wants !== mode) {
+    return `It plays on ${CURVE_MODE_WORDS[wants]}, and this display draws ${CURVE_MODE_WORDS[mode]}: set Draws to ${CURVE_MODE_LABELS[wants]}.`;
+  }
+  if (CURVE_HAND_SWITCHES.some(on) || on('gainThrown')) {
+    if (cfg.editable === false) return 'It plays under the hand, and no hand can move this one: make it Editable.';
+    if (cfg.showDot === false) return 'It plays on the dot, and this display shows none: turn Dot on.';
   }
   return '';
 }
@@ -1307,7 +1337,7 @@ const DRAWN_REFUSALS = [
   constellationRefuses, timbreRefuses, routerRefuses, phraseRefuses, setlistRefuses,
   harmoniserRefuses, splitZoneRefuses, constraintRefuses, numpadRefuses, labelRefuses,
   comboboxRefuses, listboxRefuses, textInputRefuses, spinnerRefuses, progressRefuses,
-  shapeRefuses, tabRefuses, scrollRefuses, imageRefuses, frameRefuses, menuBarRefuses,
+  shapeRefuses, tabRefuses, scrollRefuses, imageRefuses, frameRefuses, menuBarRefuses, curveRefuses,
 ];
 
 /**

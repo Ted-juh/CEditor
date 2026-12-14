@@ -56,6 +56,7 @@ import { SCROLL_PRESETS } from '../src/CE_Application/utils/scrollPresets.js';
 import { IMAGE_PRESETS } from '../src/CE_Application/utils/imagePresets.js';
 import { FRAME_PRESETS } from '../src/CE_Application/utils/framePresets.js';
 import { MENU_BAR_PRESETS } from '../src/CE_Application/utils/menuBarPresets.js';
+import { CURVE_PRESETS } from '../src/CE_Application/utils/curvePresets.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { LCD_PALETTES } from '../src/CE_Application/editor/LcdDisplayRenderer.svelte';
 import { applyPresetPatch } from '../src/CE_Application/utils/animationPresetModel.js';
@@ -3836,4 +3837,66 @@ export const MENU_BAR_PANELS = [
   ['menu-bar-attention', () => menuBarPanel('attention', 'Attention', 'the whole bar. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('bar'))],
   ['menu-bar-title', () => menuBarPanel('title', 'Title', 'the titles. Each is lit in turn by a Demo in Preview; point at a title, or open one, to take over.')],
   ['menu-bar-demo', () => menuBarPanel('demo', 'Demo', 'the titles lit in turn, drawn in Preview only, never opened, never in a plug-in. Point at it to take over.')],
+];
+
+// --- The Curve Display (docs/design/component-presets.md, The Curve Display) -----------------------------
+// Seven panels, four tiles to a row. A display draws one of three things, so each tile is set to draw
+// what its preset shows: a filter, an equaliser or a waveform. What plays as the curve moves is moved by a
+// Demo in Preview (drawn, never sent, never in a plug-in); the Dot panel waits for a hand; two scripts
+// change what a Demo does not (a filter's type for Morph and Ghost, a waveform's level for Level breath).
+const CURVE_LOOKS = {
+  attention: { set: 'atelier', bg: 'FFF0EFEA', ink: 'FF1E1E1C', how: 'FF8A4B12', what: 'FF45443F' },
+  curve: { set: 'blueprint', bg: 'FF0F1B2D', ink: 'FFEAF2FB', how: 'FF8FD3FF', what: 'FFB4C3D6' },
+  dot: { set: 'chrome', bg: 'FF141B24', ink: 'FFEEF4FA', how: 'FF7FD6FF', what: 'FFBFC9D3' },
+  filter: { set: 'aerospace', bg: 'FF12161B', ink: 'FFF1F3F5', how: 'FFFFA466', what: 'FFC2C8CE' },
+  eq: { set: 'receiver', bg: 'FF151A24', ink: 'FFEEF2F7', how: 'FF9CC8FF', what: 'FFC0C7D1' },
+  wave: { set: 'phosphor', bg: 'FF101410', ink: 'FFE9F5EC', how: 'FF6CFF9A', what: 'FFBCC9BF' },
+  demo: { set: 'neon', bg: 'FF0B0E13', ink: 'FFEFF7F7', how: 'FF6EF2E8', what: 'FFA9B9BD' },
+};
+/** What each tile draws, and the Demo that moves it: by its group, and for a few by the preset itself. */
+const CURVE_TILES = {
+  attention: () => ({ mode: 'filter' }),
+  curve: (slug) => (slug === 'line-glow' ? { mode: 'filter', demo: 'sweep' } : { mode: 'filter' }),
+  dot: (slug) => (slug === 'grow-under-hand' ? { mode: 'eq' } : slug === 'drag-readout' ? { mode: 'wave', waveShape: 'pulse' } : { mode: 'filter' }),
+  filter: () => ({ mode: 'filter', demo: 'sweep' }),
+  eq: () => ({ mode: 'eq', demo: 'tour' }),
+  wave: (slug) => ({ mode: 'wave', waveShape: slug === 'scan-dot' ? 'triangle' : slug === 'level-breath' ? 'saw' : 'sine' }),
+  demo: (slug) => ({ mode: slug === 'sweep' ? 'filter' : slug === 'band-tour' ? 'eq' : 'wave' }),
+};
+const curvePanel = (group, label, note, script = null) => tiledPanel({
+  prefix: 'curve-display', title: 'Curve Display', type: 'CurveDisplay', presets: CURVE_PRESETS, looks: CURVE_LOOKS,
+  group, label, note, size: [226, 120], tileW: 262, columns: 4, above: 16, script,
+  tile: (c, entry) => { Object.assign(c._children.Curve, CURVE_TILES[group](entry.slug)); },
+});
+
+export const CURVE_PANELS = [
+  ['curve-display-attention', () => curvePanel('attention', 'Attention', 'the whole display. Look here plays from a script; Beat pulse waits for the transport: press Play.', lookHereScript('display'))],
+  ['curve-display-curve', () => curvePanel('curve', 'Curve', 'the curve itself. Draw on plays as the panel opens: stop and start Preview to see it again. A script changes two filters\' type.', {
+    name: 'Reshape', source: `// Changes the Morph and Ghost filters' type now and then, as a selector would:
+// ce.components.curvedisplay.type(control, type).
+const types = ['highpass', 'bandpass', 'notch', 'lowpass'];
+let turn = 0;
+function reshape() {
+  for (const name of ['Morph', 'Ghost']) ce.components.curvedisplay.type(name, types[turn % types.length]);
+  turn += 1;
+  after(1800, reshape);
+}
+after(1500, reshape);
+` })],
+  ['curve-display-dot', () => curvePanel('dot', 'Dot', 'under the hand: point at a dot, take it, and drag it. An equaliser, two filters and a waveform.')],
+  ['curve-display-filter', () => curvePanel('filter', 'Filter', 'what a filter\'s curve says. Each is swept by a Demo in Preview; drag the dot to take over.')],
+  ['curve-display-eq', () => curvePanel('eq', 'EQ', 'an equaliser\'s bands. Each is toured by a Demo in Preview; drag a band to take over.')],
+  ['curve-display-wave', () => curvePanel('wave', 'Wave', 'a waveform that runs. A script changes the level of the last.', {
+    name: 'Level', source: `// Changes the Level breath waveform's level now and then, as an oscillator's level knob would:
+// ce.components.curvedisplay.waveLevel(control, level).
+const levels = [1, 0.55, 0.8, 0.35];
+let turn = 0;
+function level() {
+  ce.components.curvedisplay.waveLevel('LevelBreath', levels[turn % levels.length]);
+  turn += 1;
+  after(1400, level);
+}
+after(1200, level);
+` })],
+  ['curve-display-demo', () => curvePanel('demo', 'Demo', 'what it draws moved by itself, in Preview only: never sent, never in a plug-in, moving no control. Drag a dot to take over.')],
 ];

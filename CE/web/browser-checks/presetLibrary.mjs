@@ -82,7 +82,7 @@ try {
     assert.equal(opened[0].open, true);
     assert.equal(opened[0].rows.length, 13);
     assert.deepEqual(opened.slice(1).filter((section) => section.open), []);
-    assert.equal(opened.length, 48);
+    assert.equal(opened.length, 49);
     assert.deepEqual(opened.slice(1).flatMap((section) => section.rows), [], 'a closed component draws no rows');
   });
 

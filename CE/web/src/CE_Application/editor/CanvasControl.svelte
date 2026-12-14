@@ -4042,7 +4042,7 @@
     {:else if ownRenderer === 'Matrix'}
       <MatrixRenderer control={renderControl} width={displayW} height={displayH} activeCell={previewSession?.matrixActiveCell ?? null} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'CurveDisplay'}
-      <CurveDisplayRenderer control={renderControl} width={displayW} height={displayH} />
+      <CurveDisplayRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'VectorJoystick'}
       <JoystickRenderer control={renderControl} width={displayW} height={displayH} live={previewSessionOverride != null} />
     {:else if ownRenderer === 'Numpad'}

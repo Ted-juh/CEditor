@@ -15,6 +15,9 @@
   import Monitor from 'lucide-svelte/icons/monitor';
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
   import AudioWaveform from 'lucide-svelte/icons/audio-waveform';
+  import Activity from 'lucide-svelte/icons/activity';
+  import FieldList from '../properties/FieldList.svelte';
+  import { CURVE_MOTION_FIELDS } from '../models/inspectorFieldSets.js';
 
   let { control = null } = $props();
 
@@ -231,6 +234,11 @@
         { key: 'labelColour', label: 'Labels', value: c.labelColour ?? 'FFB9B9B9', target: { type: 'control', controlId: core?.id, path: 'Curve.labelColour' } },
       ]} />
     </PropertyCell>
+  </PropertySection>
+
+  <!-- Drawn in Preview and the player only, never sent (utils/curveMotion.js). -->
+  <PropertySection title="Motion" icon={Activity}>
+    <FieldList fields={CURVE_MOTION_FIELDS} values={c} {set} />
   </PropertySection>
 {/if}
 

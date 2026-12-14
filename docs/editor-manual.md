@@ -1524,6 +1524,35 @@ can be picked refuses all of it, one with only one refuses the Tour, and one who
 exported plug-in, never on the canvas while you edit, and the Demo never in a plug-in; under reduced motion
 the line jumps to the title rather than sliding, and nothing flashes or spreads.
 
+### Curve Display motion
+
+A **Curve Display**'s **Motion** section, on its **Curve** tab, moves the curve and its dots. On any
+curve: **Draw on** lets the curve out from the left as the panel opens, its fill with it; **Morph** eases a
+new shape in over the milliseconds you give it, and **Ghost** leaves the old one faintly for a moment (a
+shape is a filter's type and slope, an equaliser's kinds of band, a waveform: a cutoff moving is not a
+change of shape); **Line glow** lights the line while the curve is changing. Under the hand: **Grow**
+makes the dot under the pointer bigger, and bigger again while it is held; **Ripple** spreads a ring from
+a dot as it is taken; **Guides** draws lines from the dot in hand to both axes; **Drag readout** writes
+where that dot is beside it.
+
+What only one kind of curve can show is offered while **Draws** is that kind. A filter: **Peak glow**
+lights the peak by how much resonance there is, **Cutoff line** drops a line from the cutoff with its
+frequency at the foot, **Stop band** shades what the filter cuts away. An equaliser: **Band lit** draws
+the band in hand as its own bell under the curve, **Gain thrown** throws its gain in dB up from the dot as
+it is let go, **Flat tick** marks the 0 dB line as a band crosses flat. A waveform: **Scroll** runs it
+through the display, **Scan dot** rides a dot along it, **Level breath** swells its shading as the level
+changes.
+
+**Demo** moves what is drawn by itself in Preview: **Sweep** a filter's cutoff and resonance, **Band
+tour** each band of an equaliser lifted and dropped in turn, **Shape cycle** a waveform through its
+shapes. Each moves one kind of curve and does nothing on another. A Demo is drawn only: the display's own
+values stay where they are, a control it follows is never moved, and nothing is sent. Take a dot and the
+Demo stops; a moment after you let go it carries on. The presets are in the library under **Curve
+Display**; one for a filter is refused on an equaliser, with the reason, and so on, and what plays under
+the hand is refused on a display that is not **Editable** or shows no **Dot**. All of it plays in Preview
+and the exported plug-in, never on the canvas while you edit, and a Demo never in a plug-in; under reduced
+motion nothing moves.
+
 ### An envelope's axes
 
 An **Envelope** draws its shape and, until asked, nothing about what the shape is measured in. On

@@ -3612,3 +3612,71 @@ presets play without a hand.
   the next, a click's flash and ring, the line gone with the menu); and `webkitgtk/menuBarMotion.js` in
   WebKitGTK (10 checks, a pointer and a
   click by xdotool), at 62 to 63 frames a second, with a menu open or not.
+
+## The Curve Display (2026-12-14)
+
+The Curve Display came in from a branch that left main before components had presets of their own (it was
+merged on 2026-12-13), and had states and an Animations section but no motion and no presets: the library
+opened on nothing for it, and the test that every type opens on a component of its own exempted it. The
+owner chose to design it as the others were, and approved the list below.
+
+### What it is
+
+- **What it draws.** One of three things (`Curve.mode`): one filter's response with a dot at its cutoff, an
+  equaliser's bands added together with a numbered dot each, or an oscillator's waveform over a few cycles
+  with a dot for its width and level (`utils/curveLayout.js`). It holds no value a synth hears: its values
+  are its own or follow other controls, and a drag of a dot moves those.
+- **What moves already.** The whole display (the animation engine), and the curve as its values change.
+  Nothing eased, lit or said anything about the change.
+
+### The catalogue
+
+| Group | Phase | Presets |
+|---|---|---|
+| Attention | 1 | Look here, Beat pulse: the whole display |
+| Curve | 2 | Draw on, Morph, Ghost, Line glow |
+| Dot | 2 | Grow under hand, Ripple, Guides, Drag readout |
+| Filter | 2 | Peak glow, Cutoff line, Stop band |
+| EQ | 2 | Band lit, Gain thrown, Flat tick |
+| Wave | 2 | Scroll, Scan dot, Level breath |
+| Demo | 2 | Sweep (a filter), Band tour (an equaliser), Shape cycle (a waveform) |
+
+Twenty-two presets. **Panels**, seven, four tiles to a row, each tile set to draw what its preset shows:
+Attention (Atelier), Curve (Blueprint), Dot (Chrome), Filter (Aerospace), EQ (Receiver), Wave (Phosphor)
+and Demo (Neon). The Filter and EQ tiles are moved by their Demo so they play without a hand; the Dot
+tiles wait for one; a script changes two filters' type (Morph, Ghost) and one waveform's level (Level
+breath), which no Demo does.
+
+### As built (2026-12-14)
+
+- **Eighteen settings on the `Curve` section** (`utils/curveMotion.js`): sixteen switches, `morphMs` and
+  `demo`; at their defaults nothing at all. Their tab is Curve's own, under Motion, where a mode's own
+  switches show only in that mode.
+- **Drawn by the renderer, on a clock of its own** (`editor/CurveDisplayRenderer.svelte`), only while a
+  Demo runs, a waveform scrolls or something fades. Nothing is filtered: the line's glow is a wide stroke
+  under it and the peak's a gradient, so WebKitGTK has no filter to rerun under what moves. Draw on is the
+  curve's own clip let out from the left.
+- **A change of shape is a change of what the curve is** (`curveShapeKey`): a filter's type or slope, an
+  equaliser's kinds, a waveform. Morph mixes the two shapes as heights sampled across the plot, so two
+  curves with different points morph; a waveform that scrolls is not eased, since its points are not where
+  they are drawn.
+- **A Demo moves the drawing, never a value.** The renderer lays the Demo's cutoff and resonance, band
+  gain or shape over what it was given, so the display's stored values, its links and their controls are
+  untouched and nothing is sent. Band tour takes each band from its own gain up, down through flat and
+  back, with that band in hand, so Band lit, Gain thrown and Flat tick all play on it. A hand on a dot
+  (`__held`) stops it; `DEMO_RESUME_MS` after the hand lets go it carries on.
+- **The preview surface tells it three things** (`applyCurveValueSource`): whether a hand holds a dot
+  (`curveHeld` in the control's session, set and cleared with the drag), which dot the pointer is over
+  (`curveHover`, read on pointer move only while Grow is on) and whether a Demo may run (`testSignals`).
+- **What happened is stamped later than the frame it is drawn in.** The effects note a change with the
+  time it happened; the clock's `now` is the last frame's, a moment earlier. The fades treat a negative
+  age as none, or a change that came every frame (a swept filter's line) was never lit.
+- **Refused** (`curveRefuses`): a Filter, EQ or Wave preset, or a Demo, on a display drawing something
+  else, with the mode to set; what plays under the hand (the four Dot presets and Gain thrown) on a display
+  that is not Editable or shows no dot.
+- **Checked by** `test/curveMotion.test.js` (the numbers, the fields, the catalogue, the refusals, the
+  panels) and `browser-checks/curveShowcase.mjs` in Chromium (every group, a hand taking a Demo over, no
+  stored value changing, reduced motion).
+- **Not done:** a WebKitGTK scenario (`browser-checks/webkitgtk/`), so nothing here has been seen drawn or
+  timed in WebKit; and the Curve Display has no script verbs for its motion (the fields are exempt in
+  `componentCoverage.test.js`, as every component's are).
