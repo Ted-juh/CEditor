@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Numpad — a readout over a 3x4 keypad: digits 1-9, then Clear / 0 / Enter.
   //
   // Visual only. The presses are driven by the preview surface, which shares numpadLayout's geometry
@@ -37,9 +38,7 @@
   let realDown = $derived(String(raw.__down ?? ''));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(numpadMotionOf(raw));
   let shows = $derived(live);                                   // information: the range

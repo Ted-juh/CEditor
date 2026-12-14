@@ -1,4 +1,5 @@
 <script module>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // The field's glow per colour and size, painted once (see the field layer below).
   const FIELD_IMAGES = new Map();
   function fieldImage(colour, soft) {
@@ -77,9 +78,7 @@
   let dragKind = $derived(String(cfg.__drag ?? ''));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(constellationMotionOf(cfg));
   let shows = $derived(live);                                   // information: the weights, the halos, the bars

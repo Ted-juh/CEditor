@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Vector Joystick — an XY pad: grid, crosshair, corner markers/labels, an
   // optional motion trail and the draggable puck. Visual only; the drag +
   // spring-return is driven by the preview surface, which shares joystickLayout
@@ -42,9 +43,7 @@
   function n(v, f = 0) { const x = Number(v); return Number.isFinite(x) ? x : f; }
   const withAlpha = (rgba, a) => rgba.replace(/[\d.]+\)$/, `${Math.max(0, Math.min(1, a)).toFixed(3)})`);
   const alphaOf = (rgba) => n(/([\d.]+)\)$/.exec(rgba)?.[1], 1);
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
 
   let cfg = $derived(joystickConfig(control));
   let geom = $derived(joystickGeometry(width, height, PAD));

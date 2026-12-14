@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Phrase Sequencer — a step grid. Columns are steps, rows are scale degrees
   // (low at the bottom), the playing column is lit, and a tied cell joins the
   // one before it with a bar rather than sitting apart. Visual only; the clock
@@ -60,9 +61,7 @@
   let realStep = $derived(cfg.__step === undefined ? -1 : Math.round(n(cfg.__step, -1)));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(phraseMotionOf(cfg));
   let shows = $derived(live);                                   // information: the contour, the velocities

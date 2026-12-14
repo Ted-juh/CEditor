@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import { normalizeInterfaceZoom } from '../utils/pageZoomGuard.js';
+import { setPanelMotionAlways } from '../utils/motionPreference.js';
 
 export const DEFAULT_GENERAL_SETTINGS = {
   reopenLastSession: true,
@@ -12,6 +13,10 @@ export const DEFAULT_GENERAL_SETTINGS = {
   showGuides: true,
   showDistances: true,
   showPreviewSelectionRing: true,
+  // Off: a panel's motion follows the system, as an exported plug-in's does. On, it plays in the
+  // editor whatever the system asks: Windows asks for stillness whenever Animation effects is off,
+  // which people switch off for Windows' own sake (utils/motionPreference.js).
+  playPanelMotionAlways: false,
   // ON. It shipped off while the fold was new and its correctness rested on an argument rather than
   // on tests: a scripted panel folded nothing at all, and the editor's hover-hoisting had never been
   // driven by anything but a person. Both of those are now pinned — sceneryScripts.test.js for the
@@ -87,6 +92,10 @@ export const showRulers = writable(DEFAULT_GENERAL_SETTINGS.showRulers);
 export const showGuides = writable(DEFAULT_GENERAL_SETTINGS.showGuides);
 export const showDistances = writable(DEFAULT_GENERAL_SETTINGS.showDistances);
 export const showPreviewSelectionRing = writable(DEFAULT_GENERAL_SETTINGS.showPreviewSelectionRing);
+export const playPanelMotionAlways = writable(DEFAULT_GENERAL_SETTINGS.playPanelMotionAlways);
+// The renderers do not read this store: they ask utils/motionPreference.js, which is told here, on
+// every write, whoever makes it (the settings page, a restored session, an undo).
+playPanelMotionAlways.subscribe((value) => setPanelMotionAlways(value === true));
 // Off by default. Folding scenery in the EDIT surface means a control you can see is not a control
 // that exists, and selection, hover and drag all have to reach it by geometry instead. Preview
 // folds unconditionally because nothing there can select anything; this is the half that has to
@@ -118,6 +127,7 @@ export function applyGeneralSettingsToRuntime(settings) {
   showGuides.set(settings.showGuides);
   showDistances.set(settings.showDistances);
   showPreviewSelectionRing.set(settings.showPreviewSelectionRing);
+  playPanelMotionAlways.set(settings.playPanelMotionAlways === true);
   foldSceneryInEditor.set(settings.foldSceneryInEditor);
   backgroundPreviewPreparation.set(settings.backgroundPreviewPreparation !== false);
   previewPreparationDelayMs.set(settings.previewPreparationDelayMs ?? 800);

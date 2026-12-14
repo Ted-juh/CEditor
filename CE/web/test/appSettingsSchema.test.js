@@ -23,6 +23,13 @@ test('normalizeGeneralSettings clamps numeric runtime preferences', () => {
   assert.equal(normalized.showPreviewSelectionRing, false);
 });
 
+test('panel motion plays always only when the setting says so', () => {
+  // Off unless set: a panel then follows the system, as an exported plug-in does.
+  assert.equal(normalizeGeneralSettings({}).playPanelMotionAlways, false);
+  assert.equal(normalizeGeneralSettings({ playPanelMotionAlways: 'yes' }).playPanelMotionAlways, false);
+  assert.equal(normalizeGeneralSettings({ playPanelMotionAlways: true }).playPanelMotionAlways, true);
+});
+
 test('a component file is imported when chosen only when the setting says so', () => {
   // Off unless set: File then puts the file in the import box, to read before Import.
   assert.equal(normalizeGeneralSettings({}).importComponentFileAtOnce, false);

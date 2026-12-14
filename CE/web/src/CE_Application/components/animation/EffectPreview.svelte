@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../../utils/motionPreference.js';
   /**
    * A library card's preview (utils/effectPreview.js): an effect on a small stand-in of what it plays
    * on, through the engines a control plays it through. It plays while `active` (its card pointed at
@@ -14,7 +15,7 @@
 
   let { entry = null, active = false, delay = 0, period = null, small = false } = $props();
 
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduced = $derived(reducedMotionNow());
   let kind = $derived(previewKind(entry));
   // What it is at rest (which layers it has), and the play while it plays: a new phase each time.
   let still = $derived(previewOf(entry, { delay }));

@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Chord Pad — the panel's instrument. Draws either the WHEEL (circle of fifths:
   // majors outside, relative minors inside, the in-key chords lit as one wedge) or
   // the GRID (one pad per scale degree / note), plus a piano strip showing what's
@@ -104,9 +105,7 @@
     return notes.length > 0 && notes.every((n) => echoSet.has(n));
   }
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(chordMotionOf(cfg));
   let shows = $derived(live);                                   // information: where the needle points

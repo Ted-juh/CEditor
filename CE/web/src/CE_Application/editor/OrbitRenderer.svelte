@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Orbit Modulator — a spatial poly-LFO. Satellites orbit a centre; each emits a
   // live 0..1 value from its position (fan-out, one port each). Renders faint
   // orbit rings, spokes, comet trails and the glowing satellites. Visual only —
@@ -53,9 +54,7 @@
   let dragIndex = $derived(cfg.__drag !== undefined && cfg.__drag !== null ? n(cfg.__drag, -1) : -1);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(orbitMotionOf(cfg));
   let shows = $derived(live);                                   // information: the meters, the shadows, the links

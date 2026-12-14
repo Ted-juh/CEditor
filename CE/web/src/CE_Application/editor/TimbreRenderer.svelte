@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Timbre Space — a 2D "sound map". Each anchor paints a soft colour region;
   // the puck blends the anchors (inverse-distance) and its glow tints toward the
   // nearest patches. Axis labels name the perceptual directions; a corner readout
@@ -69,9 +70,7 @@
   let dragKind = $derived(String(cfg.__drag ?? ''));  // 'puck' | 'anchor:N'
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(timbreMotionOf(cfg));
   let shows = $derived(live);                                   // information: weights, swell, tint, ring, bars

@@ -222,7 +222,6 @@
   .kb-key.down .kb-lip { transform: scaleY(0.25); transition: transform var(--kb-press) ease-out; }
   .kb-key.down .kb-shade { opacity: 1; transition: opacity var(--kb-press) ease-out; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .kb-light, .kb-led-lit, .kb-lip, .kb-shade { transition: none !important; }
-  }
+  /* The class, not the media query: the app can ask for motion the system would still (utils/motionPreference.js). */
+  :global(html.ce-reduced-motion) :is(.kb-light, .kb-led-lit, .kb-lip, .kb-shade) { transition: none !important; }
 </style>

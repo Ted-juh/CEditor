@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Transport — play button, tempo, and a bar.beat.tick readout with a beat
   // pulse. Visual only; the clock lives in stores/transport.js. Live state
   // arrives via Transport.__running / __beats / __bpm / __locked.
@@ -74,9 +75,7 @@
   let realCountLeft = $derived(n(cfg.__countInLeft, 0));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(transportMotionOf(cfg));
   let shows = $derived(live);                                   // information: the lamps, the line, the loop

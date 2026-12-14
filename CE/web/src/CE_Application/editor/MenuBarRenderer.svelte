@@ -188,7 +188,7 @@
   .title.cut .label { flex: 0 0 auto; }
   .title.cut.lit .label { animation: bar-travel var(--bar-travel-time, 3s) ease-in-out 0.4s infinite alternate; }
   @keyframes bar-travel { from { transform: translateX(0); } to { transform: translateX(calc(var(--bar-travel, 0px) - 12px)); } }
-  @media (prefers-reduced-motion: reduce) { .title.cut.lit .label { animation: none; } }
+  :global(html.ce-reduced-motion) .title.cut.lit .label { animation: none; }
   .sizer { position: absolute; left: 0; top: 0; display: flex; align-items: stretch; height: 100%; visibility: hidden; pointer-events: none; }
   .sizer .rule { margin: 4px 4px; }
   .label u { text-decoration-thickness: 1px; text-underline-offset: 2px; }

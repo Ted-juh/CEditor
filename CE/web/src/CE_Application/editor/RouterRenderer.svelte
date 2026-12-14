@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Expression Router — a source chip + live input bar, a drawable transfer curve
   // (dead-zone shaded, editable nodes, live input→output crosshair) and the
   // destination lanes it fans to. Visual only; the curve-node drag + the live
@@ -46,9 +47,7 @@
   let cfg = $derived(routerConfig(control));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(routerMotionOf(cfg));
   let shows = $derived(live);                                   // information: the value, the glow, the peaks

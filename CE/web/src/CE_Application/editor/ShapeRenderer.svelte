@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Shape — a vector primitive, drawn as a real path.
   //
   // The reason this exists rather than a Background with a corner radius: a Background can be a
@@ -33,9 +34,7 @@
     }
     return fallback;
   }
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   let cfg = $derived(shapeConfig(control));

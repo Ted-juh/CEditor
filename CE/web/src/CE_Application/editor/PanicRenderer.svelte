@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Panic — a button face. Deliberately styled like the emergency control it is:
   // red-bordered, high-contrast label, and it flashes when fired so you can see
   // it went out even though the result (silence) is invisible. Visual only; the
@@ -33,9 +34,7 @@
   let realFlash = $derived(cfg.__flash === true);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(panicMotionOf(cfg));
   let shows = $derived(live);                                   // information: the scope

@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Zone Splitter — a keyboard graphic with the zone bands above it. Keys held
   // on the hardware input light up in the colour of the zone that claimed them,
   // so you can see the split working rather than infer it from what you hear.
@@ -39,9 +40,7 @@
   let realCfg = $derived(splitConfig(control));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(splitMotionOf(realCfg));
   let shows = $derived(live);                                   // information: the tint, the counts, the edges

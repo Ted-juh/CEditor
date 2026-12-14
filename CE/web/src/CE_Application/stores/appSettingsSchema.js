@@ -354,6 +354,7 @@ export function normalizeGeneralSettings(general) {
     showGuides: general?.showGuides !== false,
     showDistances: general?.showDistances !== false,
     showPreviewSelectionRing: general?.showPreviewSelectionRing !== false,
+    playPanelMotionAlways: general?.playPanelMotionAlways === true,
     foldSceneryInEditor: general?.foldSceneryInEditor === true,
     backgroundPreviewPreparation: general?.backgroundPreviewPreparation !== false,
     previewPreparationDelayMs: clampInteger(general?.previewPreparationDelayMs, DEFAULT_GENERAL_SETTINGS.previewPreparationDelayMs, 250, 5000),

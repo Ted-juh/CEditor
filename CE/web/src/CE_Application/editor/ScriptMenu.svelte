@@ -467,7 +467,7 @@
   .label:global(.travels) { text-overflow: clip; }
   .label:global(.travels) .label-text { display: inline-block; animation: label-travel var(--travel-time, 3s) ease-in-out 0.5s infinite alternate; }
   @keyframes label-travel { from { transform: translateX(0); } to { transform: translateX(var(--travel, 0px)); } }
-  @media (prefers-reduced-motion: reduce) { .label:global(.travels) .label-text { animation: none; } }
+  :global(html.ce-reduced-motion) .label:global(.travels) .label-text { animation: none; }
   .hint { margin-left: 14px; color: var(--menu-dim, #8E99A5); font-size: 11px; }
   .more { color: var(--menu-dim, #9AA5B1); }
 </style>

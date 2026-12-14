@@ -3671,12 +3671,17 @@ breath), which no Demo does.
 - **What happened is stamped later than the frame it is drawn in.** The effects note a change with the
   time it happened; the clock's `now` is the last frame's, a moment earlier. The fades treat a negative
   age as none, or a change that came every frame (a swept filter's line) was never lit.
+- **Under reduced motion** nothing moves and no Demo runs, and what only says where the curve is, is
+  still drawn: the stop band, the cutoff's line, the peak's light, the band in hand's bell, a dot grown
+  under the hand, the guides and the drag readout. Found in the app on a Windows machine with Animation
+  effects off (2026-12-14), where the Filter panel first showed three plain curves.
 - **Refused** (`curveRefuses`): a Filter, EQ or Wave preset, or a Demo, on a display drawing something
   else, with the mode to set; what plays under the hand (the four Dot presets and Gain thrown) on a display
   that is not Editable or shows no dot.
 - **Checked by** `test/curveMotion.test.js` (the numbers, the fields, the catalogue, the refusals, the
   panels) and `browser-checks/curveShowcase.mjs` in Chromium (every group, a hand taking a Demo over, no
   stored value changing, reduced motion).
-- **Not done:** a WebKitGTK scenario (`browser-checks/webkitgtk/`), so nothing here has been seen drawn or
-  timed in WebKit; and the Curve Display has no script verbs for its motion (the fields are exempt in
+- **Not run:** `webkitgtk/curveMotion.js`, the WebKitGTK scenario (every group but Attention, a real hand
+  by xdotool, frame rates). It was written on Windows, where there is no WebKitGTK, so nothing here has
+  been seen drawn or timed in WebKit; and the Curve Display has no script verbs for its motion (the fields are exempt in
   `componentCoverage.test.js`, as every component's are).

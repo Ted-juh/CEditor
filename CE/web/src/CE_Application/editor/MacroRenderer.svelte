@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Macro — a "super-knob": a knob dial (value arc + pointer) plus assignment
   // lanes, each showing its destination, depth/curve chip and the live resolved
   // value. Visual only; the knob drag is driven by the preview surface, which
@@ -57,9 +58,7 @@
   let realValue = $derived(cfg.__value !== undefined ? Math.max(0, Math.min(1, n(cfg.__value, 0.5))) : macroValue(control));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(macroMotionOf(cfg));
   let shows = $derived(live);                                   // information: the ring, the reach, the curves

@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Listbox — an always-open, scrollable list of the control's Value rows with
   // rich rows (icon / subtitle / badge / swatch / section headers), selection
   // styles, zebra / cards, hover, now-playing and a match highlight. Visual
@@ -70,9 +71,7 @@
   // drawn: it moves the highlight, the pick and the scroll as drawn, and sends nothing. A pointer over the
   // list takes it over; two seconds after it leaves, or after a pick, it carries on. Under reduced motion
   // nothing moves: no Demo, no flash, no pulse, the rows there at once.
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let motion = $derived(listboxMotionOf(cfg));
   let fxLive = $derived(live && !prefersReducedMotion());

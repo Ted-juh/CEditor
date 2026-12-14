@@ -6,8 +6,11 @@
   import NumberCell from '../properties/NumberCell.svelte';
   import { normalizeManufacturerCode } from '../stores/runtimePreferences.js';
   import { INTERFACE_ZOOM_CHOICES } from '../utils/pageZoomGuard.js';
+  import { systemReducesMotion } from '../utils/motionPreference.js';
 
   let general = $derived($generalSettings);
+  // Said on the row, because a panel that does not move gives no reason why.
+  let systemStill = $derived(systemReducesMotion());
 
   // Ctrl+Z did nothing whatsoever in the settings workspace, and every row here
   // is a one-click change that is applied and persisted the instant it is made.
@@ -194,6 +197,17 @@
         <span>Show the yellow dashed inspect ring around the active control while Preview mode is on.</span>
       </div>
       <input type="checkbox" checked={general.showPreviewSelectionRing} onchange={(event) => setBool('showPreviewSelectionRing', event)} />
+    </label>
+
+    <label class="setting-row">
+      <div class="setting-copy">
+        <strong>Play Panel Motion Always</strong>
+        <span data-testid="panel-motion-note">Play a panel's motion and Demos in Preview even where the system asks for reduced motion
+          (on Windows: Animation effects off). {systemStill
+            ? (general.playPanelMotionAlways ? 'This system asks for it now, and panels move all the same.' : 'This system asks for it now, so panels hold still.')
+            : 'This system does not ask for it now.'} An exported plug-in follows the system it runs on.</span>
+      </div>
+      <input type="checkbox" data-testid="panel-motion-always" checked={general.playPanelMotionAlways} onchange={(event) => setBool('playPanelMotionAlways', event)} />
     </label>
 
     <label class="setting-row">

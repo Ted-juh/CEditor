@@ -1,4 +1,5 @@
 <script module>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Ready-made palettes for the LCD. The inspector's palette dropdown writes
   // these colours into the Display section; the renderer just uses whatever
   // colours are stored, so palettes are a convenience, not a hard dependency.
@@ -130,10 +131,7 @@
     rows, cols, (Array.isArray(display?.lines) ? display.lines.join('') : ''),
   ].join('|'));
 
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
 
   $effect(() => {
     // Reference the signature so a settings change re-runs (restarts) the loop.

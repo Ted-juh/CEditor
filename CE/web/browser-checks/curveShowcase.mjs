@@ -16,7 +16,8 @@
  *   - EQ: the band in hand's own bell, its gain thrown up as it is let go, a tick as one crosses flat.
  *   - Wave: scrolled, a dot crossing it, the shading swelling as a script changes its level.
  *   - Attention: Look here when its script plays it.
- *   - Reduced motion: no Demo moves a curve.
+ *   - Reduced motion: no Demo moves a curve; what only says where the curve is, is still drawn; with
+ *     the app's Play Panel Motion Always the Demos move all the same.
  *
  *   node browser-checks/curveShowcase.mjs [screenshot-dir]
  */
@@ -326,6 +327,41 @@ try {
     const still = await sample([ids.Sweep, ids.ShapeCycle], 1500, 60);
     check('Reduced motion: no Demo moves a curve', () => {
       for (const run of still) assert.equal(distinct(run, (s) => s.line), 1);
+    });
+    // What only says where the curve is stays: a still picture of it moves nothing.
+    ids = await open('Filter');
+    await kit.preview(true);
+    const said = await sample([ids.PeakGlow, ids.CutoffLine, ids.StopBand], 800, 60);
+    check('Reduced motion: the peak\'s light, the cutoff\'s line and the stop band are still drawn, where the dot is', () => {
+      for (const run of said) assert.equal(distinct(run, (s) => s.line), 1, 'nothing sweeps it');
+      assert.ok(said[0].every((s) => s.peak !== null));
+      assert.ok(said[1].every((s) => Math.abs(s.cutoffX - s.dot.x) < 0.01 && s.cutoffHz === s.readout), JSON.stringify(said[1][0]));
+      assert.ok(said[2].every((s) => s.stops.length === 1 && Math.abs(s.stops[0].x - s.dot.x) < 0.01), JSON.stringify(said[2][0]));
+    });
+    // The app's setting plays a panel's motion whatever the system asks (utils/motionPreference.js),
+    // and takes hold in a Preview that is already running.
+    // The store comes in through a module script: once a scripted panel has run, the page's eval
+    // refuses an import() (the script sandbox's lockdown), and page.evaluate is an eval.
+    await page.addScriptTag({ type: 'module', content: "import { playPanelMotionAlways } from '/src/CE_Application/stores/runtimePreferences.js'; window.__playPanelMotionAlways = (value) => playPanelMotionAlways.set(value);" });
+    await page.waitForFunction(() => typeof window.__playPanelMotionAlways === 'function');
+    const playAlways = (on) => page.evaluate((value) => {
+      window.__playPanelMotionAlways(value);
+      return document.documentElement.classList.contains('ce-reduced-motion');
+    }, on);
+    ids = await open('Demo');
+    await kit.preview(true);
+    const stillClass = await playAlways(false);
+    const classWithSetting = await playAlways(true);
+    const played = await sample([ids.Sweep, ids.ShapeCycle], 1500, 60);
+    const classAfter = await playAlways(false);
+    const stopped = await sample([ids.Sweep, ids.ShapeCycle], 1200, 60);
+    check('Reduced motion with Play Panel Motion Always: the Demos move, and stop again when it is turned off', () => {
+      assert.equal(stillClass, true, 'the system asks, so <html> says so for the CSS');
+      assert.equal(classWithSetting, false, 'the setting takes the class away');
+      assert.ok(distinct(played[0], (s) => s.line) > 3, 'the Sweep moves its curve');
+      assert.ok(distinct(played[1], (s) => s.line) > 1, 'the Shape cycle steps to another shape');
+      assert.equal(classAfter, true);
+      for (const run of stopped) assert.ok(distinct(run.slice(4), (s) => s.line) === 1, 'and holds still again');
     });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   }

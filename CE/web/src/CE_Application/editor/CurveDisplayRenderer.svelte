@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Curve Display — a frequency response, drawn: grid, the filled curve, a dot to take hold of and
   // a readout. One filter, with its dot at the cutoff; or an equaliser, with a dot per band and
   // the curve shaded from the 0 dB line. Visual only; following the linked controls and the drag
@@ -48,9 +49,7 @@
     return fallback;
   }
   function n(v, f = 0) { const x = Number(v); return Number.isFinite(x) ? x : f; }
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 
   let cfg = $derived(curveConfig(control));
@@ -61,6 +60,9 @@
 
   // --- Motion ----------------------------------------------------------------------------------------
   let motion = $derived(curveMotionOf(cfg));
+  // What moves, moves only where motion is wanted. What only says something where the curve is (the stop
+  // band, the cutoff's line, the peak's light, the band in hand's bell, a dot grown, the guides and the
+  // readout under a hand) is drawn under reduced motion too: a still picture of it moves nothing.
   let fxLive = $derived(live && !prefersReducedMotion());
   let held = $derived(cfg.__held === true);
   let hover = $derived(Number.isInteger(cfg.__hover) ? cfg.__hover : -1);
@@ -206,12 +208,12 @@
     return { px: x, py: curveYAt(drawn, x + scrollOff) };
   });
   // The hand's aids show while a hand has the dot, never while the Demo moves it.
-  let inHand = $derived(fxLive && held && !!handDot);
-  let stops = $derived(mode === 'filter' && fxLive && motion.stopBand
+  let inHand = $derived(live && held && !!handDot);
+  let stops = $derived(mode === 'filter' && live && motion.stopBand
     ? stopBands(filter.filterType, dot.px, geom.x0, geom.w, geom.w / Math.log2(curveRange(cfg).high / curveRange(cfg).low))
     : []);
   let bandBell = $derived.by(() => {
-    if (!(eq && fxLive && motion.bandLit && activeBand)) return '';
+    if (!(eq && live && motion.bandLit && activeBand)) return '';
     const bell = curveEqPoints([activeBand], geom, cfg);
     return `${geom.x0.toFixed(1)},${shadeY.toFixed(1)} ${lineOf(bell)} ${rightX.toFixed(1)},${shadeY.toFixed(1)}`;
   });
@@ -235,7 +237,7 @@
   // A band's dot carries its number, so it is never too small to read one.
   let bandR = $derived(cfg.showLabels !== false ? Math.max(dotR, 7) : dotR);
   // Grown under the hand: the dot the pointer is over, and more the one it holds.
-  const grown = (index) => (fxLive && motion.growHand
+  const grown = (index) => (live && motion.growHand
     ? growScale(hover === index, held && (eq ? activeIndex === index : true))
     : 1);
 
@@ -261,7 +263,7 @@
   <defs>
     <!-- Drawn on: the curve and its fill are let out from the left as the panel opens. -->
     <clipPath id={clipId}><rect x={geom.x0} y={geom.y0} width={geom.w * drawP} height={geom.h} rx="3" /></clipPath>
-    {#if mode === 'filter' && fxLive && motion.peakGlow}
+    {#if mode === 'filter' && live && motion.peakGlow}
       <radialGradient id={`curve-peak-${uid}`}>
         <stop offset="0" stop-color={lineCss} stop-opacity="0.9" />
         <stop offset="1" stop-color={lineCss} stop-opacity="0" />
@@ -303,12 +305,12 @@
     {/if}
   </g>
 
-  {#if mode === 'filter' && fxLive && motion.cutoffLine}
+  {#if mode === 'filter' && live && motion.cutoffLine}
     <line class="curve-cutoff" x1={dot.px} y1={dot.py} x2={dot.px} y2={baseY} stroke={dotCss} stroke-width="1" stroke-dasharray="3 3" opacity="0.75" />
     <text class="curve-cutoff-hz" x={Math.max(geom.x0 + 18, Math.min(rightX - 18, dot.px))} y={baseY - 14} font-size={Math.max(7, labelSize - 1)} fill={dotCss} text-anchor="middle"
       stroke={padCss} stroke-width="3" stroke-linejoin="round" paint-order="stroke">{formatCurveHz(curveHz(filter.cutoff, cfg))}</text>
   {/if}
-  {#if mode === 'filter' && fxLive && motion.peakGlow}
+  {#if mode === 'filter' && live && motion.peakGlow}
     <circle class="curve-peak" cx={dot.px} cy={dot.py} r={dotR * 4.5} fill={`url(#curve-peak-${uid})`} opacity={filter.resonance} />
   {/if}
   {#if inHand && motion.dragGuides}

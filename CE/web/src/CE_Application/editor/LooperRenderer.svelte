@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Gesture Looper — a stack of lanes, each showing its recorded value-over-loop
   // gesture as a filled curve, with a shared playhead sweeping the loop. Visual
   // only; recording + the clock are driven by the preview surface, which shares
@@ -63,9 +64,7 @@
   let recLane = $derived(cfg.__recLane !== undefined && cfg.__recLane !== null ? n(cfg.__recLane, -1) : -1);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(looperMotionOf(cfg));
   let shows = $derived(live);                                   // information: what was played, the values, the laps

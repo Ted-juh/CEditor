@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Setlist — a list, because a setlist that isn't drawn as a list is a puzzle.
   // The current scene is highlighted and kept in view with something after it,
   // so you can see what is coming. Visual only; the stepping, the footswitch and
@@ -38,9 +39,7 @@
   let count = $derived(setlistCount(control));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(setlistMotionOf(cfg));
   let shows = $derived(live);                                   // information: up next, the progress

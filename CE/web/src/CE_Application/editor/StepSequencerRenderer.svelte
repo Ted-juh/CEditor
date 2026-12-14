@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Step Sequencer — steps across, tracks down, a playhead walking left to right.
   //
   // Visual only. The pattern and the geometry are `stepSequencerLayout.js`; the running position is
@@ -43,9 +44,7 @@
     return fallback;
   }
   const withAlpha = (rgba, a) => rgba.replace(/,\s*[\d.]+\)$/, `,${Math.max(0, Math.min(1, a)).toFixed(3)})`);
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 
   let cfg = $derived(sequencerConfig(control));

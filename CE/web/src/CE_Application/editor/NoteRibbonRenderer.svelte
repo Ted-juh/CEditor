@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Ribbon Keyboard — a strip of pitch. Scale-snap draws one wide zone per in-key
   // note; chromatic draws every semitone with the out-of-key ones sunk like black
   // keys; glide draws the same landmarks but plays continuously between them.
@@ -52,9 +53,7 @@
   let realTouch = $derived(cfg.__touch ?? null);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(ribbonMotionOf(cfg));
   let shows = $derived(live);                                   // information: the scale's degrees

@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Envelope — a breakpoint / curve editor drawn as an SVG: grid, filled area
   // under the curve, the per-segment curve line, draggable nodes, a sustain
   // marker, optional loop markers and a moving playhead dot. Visual only; the
@@ -39,9 +40,7 @@
   }
   function n(v, f = 0) { const x = Number(v); return Number.isFinite(x) ? x : f; }
   const withAlpha = (rgba, a) => rgba.replace(/[\d.]+\)$/, `${a})`);
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
 
   let cfg = $derived(envelopeConfig(control));
   let linked = $derived(linkedEnvelopeConfig(control));

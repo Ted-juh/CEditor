@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Constraint Cell — a row of linked value bars with a rule badge. Dragging one
   // bar moves the others so the relationship holds (the preview surface runs the
   // solver). A chain glyph over the bars signals they're linked. Visual only;
@@ -44,9 +45,7 @@
   let dragIndex = $derived(cfg.__drag !== undefined && cfg.__drag !== null ? n(cfg.__drag, -1) : -1);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(constraintMotionOf(cfg));
   let shows = $derived(live);                                   // information: the stack

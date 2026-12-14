@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Kinetic Modulator — a box with a bouncing ball, a fading comet trail and a
   // gravity hint. Visual only; the physics integration + fling are driven by the
   // preview surface, which shares kineticLayout geometry (pad = 8). Live state
@@ -41,9 +42,7 @@
   let params = $derived(kineticParams(control));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(kineticMotionOf(cfg));
   let shows = $derived(live);                                   // information: the crosshair, the meter, the count

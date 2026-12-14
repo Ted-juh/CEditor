@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Ribbon — a 1-D absolute-touch strip (flat groove + fill + indicator, touch
   // glow) or a 3-D wheel (gradient body + ridges + a notch at the value). Visual
   // only; the touch drag + return is driven by the preview surface, which shares
@@ -60,9 +61,7 @@
   let touched = $derived(cfg.__touch === true);
 
   // --- Motion -----------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(wheelMotionOf(cfg));
   let shows = $derived(live);                                   // what shows the value

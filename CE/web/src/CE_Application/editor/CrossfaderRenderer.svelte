@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Crossfader — a 1-D A/B blend fader: a groove with an A-side and B-side fill,
   // a centre detent tick, the draggable handle and optional per-side gain bars.
   // Visual only; the drag is driven by the preview surface,
@@ -50,9 +51,7 @@
     return fallback;
   }
   function n(v, f = 0) { const x = Number(v); return Number.isFinite(x) ? x : f; }
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 
   let cfg = $derived(crossfaderConfig(control));

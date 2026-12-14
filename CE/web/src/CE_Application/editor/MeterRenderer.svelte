@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Meter — a read-only, value-driven level meter. Draws a horizontal / vertical
   // bar or an arc, as a continuous fill or discrete LED segments, coloured by
   // threshold zones, with an optional peak-hold marker and scale ticks. Its reading and its caption
@@ -49,9 +50,7 @@
   // they go only as far as the fill; marks, the percentage and a flash on the track. Its Demo is a test
   // signal's level the surface gives the bar (utils/progressMotion.js progressLevel). Under reduced motion
   // nothing runs or flashes; the marks and the percentage still say how far it is.
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   let progress = $derived(String(control?._children?.Core?.controlType ?? '') === 'ProgressBar' && control?._children?.Progress
     ? progressMotionOf(control._children.Progress) : null);
   let progressLive = $derived(live && !!progress && progressMoves(progress));

@@ -211,6 +211,12 @@ PANELS = {key: open(os.path.join(PANELS_DIR, path), encoding='utf-8').read() for
     'fr-demo': 'Group and Container/Group Demo.cepanel',
     'mb-title': 'Menu Bar/Menu Bar Title.cepanel',
     'mb-demo': 'Menu Bar/Menu Bar Demo.cepanel',
+    'cv-curve': 'Curve Display/Curve Display Curve.cepanel',
+    'cv-dot': 'Curve Display/Curve Display Dot.cepanel',
+    'cv-filter': 'Curve Display/Curve Display Filter.cepanel',
+    'cv-eq': 'Curve Display/Curve Display EQ.cepanel',
+    'cv-wave': 'Curve Display/Curve Display Wave.cepanel',
+    'cv-demo': 'Curve Display/Curve Display Demo.cepanel',
 }.items()}
 SCENARIO = open(os.path.join(HERE, SCENARIO_FILE), encoding='utf-8').read()
 DISPLAY = os.environ.get('DISPLAY', ':97')

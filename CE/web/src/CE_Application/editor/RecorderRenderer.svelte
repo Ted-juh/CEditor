@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Phrase Recorder — a piano roll of what you played, with a playhead. The
   // roll fits itself to the take's note range; a note held across the loop seam
   // is drawn as two bars so it looks as long as it sounds. Visual only; the
@@ -45,9 +46,7 @@
   let realPhase = $derived(recorderPhase(control));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(recorderMotionOf(cfg));
   let shows = $derived(live);                                   // information: the stalks, the contour, the layers

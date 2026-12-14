@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Drum Pads — a grid of fixed-note trigger pads. Each shows its drum name and
   // MIDI note; pads in a choke group carry a small marker so you can see which
   // ones cut each other. Visual only; the playing lives in the preview surface,
@@ -44,9 +45,7 @@
     if (/^[0-9a-fA-F]{6}$/.test(s)) return `rgba(${parseInt(s.slice(0, 2), 16)},${parseInt(s.slice(2, 4), 16)},${parseInt(s.slice(4, 6), 16)},1)`;
     return fallback;
   }
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 
   let cfg = $derived(drumConfig(control));

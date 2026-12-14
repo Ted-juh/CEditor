@@ -1550,8 +1550,10 @@ values stay where they are, a control it follows is never moved, and nothing is 
 Demo stops; a moment after you let go it carries on. The presets are in the library under **Curve
 Display**; one for a filter is refused on an equaliser, with the reason, and so on, and what plays under
 the hand is refused on a display that is not **Editable** or shows no **Dot**. All of it plays in Preview
-and the exported plug-in, never on the canvas while you edit, and a Demo never in a plug-in; under reduced
-motion nothing moves.
+and the exported plug-in, never on the canvas while you edit, and a Demo never in a plug-in. Where the
+system asks for reduced motion (on Windows, with **Animation effects** off) nothing moves and no Demo runs,
+and what only says where the curve is stays: the stop band, the cutoff line, the peak's light, the band in
+hand's bell, a grown dot, the guides and the drag readout.
 
 ### An envelope's axes
 
@@ -3487,7 +3489,12 @@ Open **File → Settings...** (Ctrl+,). Changes apply straight away. There are s
   Updates on Startup**, off by default), autosave, the **Interface Size** (80% to 200%; the size of
   everything in the window, canvas included), the grid for new panels, what the canvas shows
   (rulers, guides, distances), and editing distances: how far a pasted or duplicated control is
-  offset, and how far the arrow keys move a control (1 pixel, or 10 with Shift).
+  offset, and how far the arrow keys move a control (1 pixel, or 10 with Shift). **Play Panel Motion
+  Always** is here too. A panel's motion and its Demos hold still wherever the computer asks for
+  reduced motion, and Windows asks for it whenever **Animation effects** is off (Settings >
+  Accessibility > Visual effects). If your panels do not move in Preview, that is why: turn this on
+  and they play in CEditor whatever Windows says. The row tells you what your system asks for now. An
+  exported plug-in has no such switch; it follows the computer it runs on.
 - **Control Sets** — the ready-made looks for controls: the default for new panels, the built-in sets,
   and your own. Built-in sets must be duplicated before you can change them.
 - **Fonts** — add a font from Google Fonts by typing its name (this needs the internet once; the font

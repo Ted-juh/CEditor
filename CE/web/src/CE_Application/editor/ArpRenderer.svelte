@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Arpeggiator — a lane of step cells (one per note in the walk), the playhead
   // lit, rests dimmed, note names in the cells, and a header strip with the
   // source / pattern / rate. Visual only; the clock and the note output live in
@@ -45,9 +46,7 @@
   let realHead = $derived(seq.length ? arpHead(control, seq.length) : -1);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(arpMotionOf(cfg));
   let fxLive = $derived(live && !prefersReducedMotion());

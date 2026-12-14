@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Harmoniser — a keyboard showing what you played and what came out, and the
   // name of the chord. The keyboard fits the sounding range rather than a fixed
   // one, so a wide voicing isn't cropped. Visual only; the input, the chord and
@@ -48,9 +49,7 @@
   let realPlayed = $derived(new Set((Array.isArray(cfg.__played) ? cfg.__played : []).map(Number)));
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(harmoniserMotionOf(cfg));
   let shows = $derived(live);                                   // information: intervals, names

@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // PixelDisplay — a free-pixel dot-matrix surface (OLED/GLCD style). Unlike the
   // LCD's character/segment grids, everything here is pixel-addressed: elements
   // live at (x, y, w, h) on a pixelsW × pixelsH grid. Text elements rasterise at
@@ -626,10 +627,7 @@
     return { x: startX + (prefixLen + caret) * advance, y: elY, w: s, h: glyphHeight, on: editBlink };
   });
 
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
 
   $effect(() => {
     // Explicit screen media is authored content. Reduced UI motion must not

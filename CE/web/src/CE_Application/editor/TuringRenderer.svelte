@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Turing Modulator — a row of step bars (height = value), the live step glowing,
   // an optional gate row, and a "lock ↔ evolve" hint from the randomness. Visual
   // only; the clock + mutation are driven by the preview surface, which shares
@@ -67,9 +68,7 @@
   function divY(normalized) { return geom.y0 + (1 - Math.max(0, Math.min(1, normalized))) * geom.h; }
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(turingMotionOf(cfg));
   let shows = $derived(live);                                   // information: the lock, the threshold

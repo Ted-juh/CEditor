@@ -1,4 +1,5 @@
 <script>
+  import { reducedMotionNow } from '../utils/motionPreference.js';
   // Mod Matrix — a modulation routing grid: source rows × destination columns,
   // each cell a bipolar/unipolar amount shown as a centre-bar, fill or dot.
   // Visual only; cell dragging is driven by the preview surface, which shares
@@ -45,9 +46,7 @@
   let bipolar = $derived(cfg.bipolar !== false);
 
   // --- Motion ------------------------------------------------------------------------------------------
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
+  function prefersReducedMotion() { return reducedMotionNow(); }
   const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let motion = $derived(matrixMotionOf(cfg));
   let shows = $derived(live);                                   // information: the glow, the sums
