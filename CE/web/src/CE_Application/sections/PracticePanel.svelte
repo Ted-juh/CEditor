@@ -349,7 +349,11 @@
       {@const run = $hostPractice.run}
       <section class="results"><h3>Last run · {run.accuracy}% right</h3>
       <p>{run.right} right · {run.wrong} wrong · {run.missed} missed {#if !run.wait}· {run.onTime} on time · {run.early} early · {run.late} late{/if}</p>
-      {#if run.dots?.length}<canvas class="dots" width="800" height="60" role="img" aria-label="Note timing across the song"
+      {#if run.dots?.length}
+        <!-- A drawn chart, named for a screen reader as a picture. Svelte counts every canvas as
+             interactive and warns; this one takes no input. -->
+        <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+        <canvas class="dots" width="800" height="60" role="img" aria-label="Note timing across the song"
         use:timingPlot={{run,end:song.end}}></canvas>{/if}
       {#each run.worst||[] as b}<button type="button" onclick={()=>{set({loop:true,first:b,last:b});command('practicePlay',{bar:b});}}>Loop bar {bars[b]?.[1]}</button>{/each}
       {#if run.nextTempo}<button type="button" onclick={()=>{set({tempo:run.nextTempo}); command('practicePlay',{bar:opts.loop?opts.first:0});}}>Again at {run.nextTempo}%</button>{/if}

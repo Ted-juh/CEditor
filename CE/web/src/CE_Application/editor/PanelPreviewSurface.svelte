@@ -11322,7 +11322,7 @@
       {@const cbGlide = cbMotion.highlightGlide}
       <!-- The Combobox's Drop and Glide (utils/comboboxMotion.js): the list unfolds from the box, its rows one
            after another; the highlight is one block that slides to the row under the pointer or the keys. -->
-      <div class="panel-combobox-menu" class:cb-drop={cbDrop} class:cb-glide={cbGlide} class:cb-glide-moves={cbGlide && !$systemReducedMotion} data-control-id={getControlId(control)} style={`width:${comboboxMenuWidth(control)}px;`} role="listbox"
+      <div class="panel-combobox-menu" class:cb-drop={cbDrop} class:cb-glide={cbGlide} class:cb-glide-moves={cbGlide && !$systemReducedMotion} data-control-id={getControlId(control)} style={`width:${comboboxMenuWidth(control)}px;`} role="listbox" tabindex="-1"
         onpointerover={cbGlide ? (event) => { const row = event.target?.closest?.('[role="option"]'); if (row) comboboxGlide = { top: row.offsetTop, height: row.offsetHeight }; } : undefined}
         onfocusin={cbGlide ? (event) => { const row = event.target?.closest?.('[role="option"]'); if (row) comboboxGlide = { top: row.offsetTop, height: row.offsetHeight }; } : undefined}
         use:floating={{ anchor: comboboxElement(control), placement: 'bottom-start', offset: 4, padding: 4, fallbackPlacements: ['top-start'], fit: false }}
@@ -11415,13 +11415,6 @@
     top: 0;
     display: block;
     pointer-events: none;
-  }
-
-  .grid-overlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
   }
 
   .panel-combobox-menu {

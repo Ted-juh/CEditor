@@ -47,7 +47,7 @@
   let view = $derived(axis === 'x' ? geom.viewport.w : geom.viewport.h);
 
   // The content as drawn; where the Demo has it; the spring past an end; when it last moved.
-  let drawn = $state({ x: real.x, y: real.y });
+  let drawn = $state(untrack(() => ({ x: real.x, y: real.y })));   // where it starts; it follows `real` below
   let bounceStart = $state(-1);
   let bounceDir = $state(0);
   let movedAt = $state(-1);

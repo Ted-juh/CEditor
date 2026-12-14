@@ -618,7 +618,6 @@
 
 <style>
   .desk-navigation { display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap; }
-  .desk-navigation [aria-pressed=true] { border-color:var(--host-accent,#68a9d3); }
   .nav-cluster {display:flex;align-items:center;flex-wrap:wrap;gap:.3rem;padding-right:.5rem}
   .ctrl49-screen .nav-label {
     flex: none; padding: 4px 8px; margin: 0; border-inline-start: 4px solid transparent;
@@ -708,12 +707,6 @@
     box-shadow: inset 0 -2px #ed9e4b;
     border-color: var(--host-accent, #ff9408); background: var(--host-accent-surface, #2a2116);
   }
-  .stage-pages { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .stage-pages .group-label { margin: 0 4px 0 0; }
-  /* A light on each switch, lit when the page is on the keyboard. */
-  .stage-pages button::before { content: ''; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--host-line, #2d343e); }
-  .stage-pages button.on { border-color: var(--host-accent, #ff9408); background: var(--host-accent-surface, #2a2116); }
-  .stage-pages button.on::before { background: var(--host-accent, #ff9408); }
   button:disabled { opacity: .4; cursor: default; }
   button:disabled:hover { border-color: var(--host-line, #2d343e); }
   .encoder.unused .label { opacity: .4; }

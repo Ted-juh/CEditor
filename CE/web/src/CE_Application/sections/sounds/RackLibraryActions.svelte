@@ -49,6 +49,8 @@
 </div>
 {#if action}
   {#key action}
+    <!-- Escape from any field in the form closes it: the form hears its fields' keys, it takes none itself. -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <form onsubmit={submit} aria-label={action.label}
           onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
       {#if action.id === 'delete'}

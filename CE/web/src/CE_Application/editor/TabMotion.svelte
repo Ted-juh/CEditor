@@ -94,7 +94,7 @@
   // paused on its first frame, so the new page is never seen in its place before it comes in.
   let changedAt = $state(-1);
   let dir = $state(0);
-  let shown = $state(drawnIndex);
+  let shown = $state(untrack(() => drawnIndex));   // where it starts; the effect below moves it
   let lastDrawn = null;
   let pending = 0;
   let geom = $derived(tabGeometry(width, height, control));
