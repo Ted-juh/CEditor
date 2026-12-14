@@ -11,6 +11,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Invoke-Logged.ps1")
 
 function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -61,11 +62,11 @@ if (-not $SkipWeb) {
     try {
         if (-not (Test-Path "node_modules")) {
             Write-Host "Installing web dependencies (npm ci)..."
-            & npm ci
+            Invoke-Logged 'npm ci'
             if ($LASTEXITCODE -ne 0) { throw "npm ci failed." }
         }
         Write-Host "Building the web bundle (npm run build)..."
-        & npm run build
+        Invoke-Logged 'npm run build'
         if ($LASTEXITCODE -ne 0) { throw "Web bundle build failed." }
     }
     finally {
@@ -78,7 +79,7 @@ try {
     $configurePreset = if ($HoSTageOnly) { "hostage-windows" } else { "native" }
     $buildPreset = "$configurePreset-$($Configuration.ToLowerInvariant())"
     $cmd = "`"$vcvars`" && cmake --preset $configurePreset && cmake --build --preset $buildPreset"
-    cmd /c $cmd
+    Invoke-Logged $cmd
 }
 finally {
     Pop-Location

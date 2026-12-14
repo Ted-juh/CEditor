@@ -57,7 +57,7 @@
     "@floating-ui/dom": "^1.8.0",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "acorn": "^8.17.0",
-    "ag-psd": "^30.2.0",
+    "ag-psd": "^34.2.6",
     "animejs": "^4.5.0",
     "comlink": "^4.4.2",
     "dexie": "^4.4.6",
@@ -76,5 +76,8 @@
     "three": "^0.186.1",
     "wasmoon": "^1.16.0",
     "woff2-encoder": "^2.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
   }
 }
