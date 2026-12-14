@@ -2304,7 +2304,22 @@ if (CEDITOR_SCRIPTING)
     FetchContent_Declare(lua
         GIT_REPOSITORY https://github.com/walterschell/Lua.git
         GIT_TAG        v5.4.5)
+    # Its CMakeLists asks for a CMake older than 3.10, and every configure printed CMake's deprecation
+    # warning for it: seven lines about a file that is not ours to change. Quiet for this one
+    # dependency only, and put back after, so our own files still warn. It is the cache entry CMake
+    # reads for this; a plain variable changes nothing.
+    if(DEFINED CACHE{CMAKE_WARN_DEPRECATED})
+        set(_ce_warn_deprecated "$CACHE{CMAKE_WARN_DEPRECATED}")
+    else()
+        unset(_ce_warn_deprecated)
+    endif()
+    set(CMAKE_WARN_DEPRECATED OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(lua)
+    if(DEFINED _ce_warn_deprecated)
+        set(CMAKE_WARN_DEPRECATED "${_ce_warn_deprecated}" CACHE BOOL "" FORCE)
+    else()
+        unset(CMAKE_WARN_DEPRECATED CACHE)
+    endif()
 
     # Sol3 (header-only C++ <-> Lua binding).
     FetchContent_Declare(sol2

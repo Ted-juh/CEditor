@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -33,7 +34,14 @@ class EffectAnalysis
                 {
                     auto* dest = samples[ch].data() + position;
                     if (buffer.getNumChannels() == 0) std::fill_n (dest, count, 0.f);
-                    else std::copy_n (buffer.getReadPointer (std::min (ch,buffer.getNumChannels()-1),offset), count, dest);
+                    else
+                    {
+                        // The analysis is in float whatever the host processes in; said outright, since
+                        // std::copy_n narrowed a double buffer silently and MSVC warned (C4244) in every
+                        // target that compiles the rack.
+                        const auto* source = buffer.getReadPointer (std::min (ch,buffer.getNumChannels()-1),offset);
+                        std::transform (source, source + count, dest, [] (T value) { return static_cast<float> (value); });
+                    }
                 }
                 offset += count;
                 position += count;

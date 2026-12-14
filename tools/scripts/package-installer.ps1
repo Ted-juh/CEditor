@@ -65,6 +65,22 @@ function Find-InnoCompiler {
 
 . (Join-Path $PSScriptRoot "Find-VcRedist.ps1")
 
+# Runs a command line through cmd and sends everything it prints, errors too, through the host.
+# build-ceditor.cmd records this session as a transcript, and a transcript keeps only what passes
+# through the host: a tool run bare wrote straight to the console, so the log promised the full
+# output and held none of the compiler's (2026-12-14: seven warnings on screen, none in the log).
+# The streams are joined inside cmd, not by PowerShell, which under $ErrorActionPreference = "Stop"
+# turns a tool's first line on stderr into a terminating error.
+function Invoke-Logged([string]$CommandLine) {
+    cmd /c "($CommandLine) 2>&1" | Out-Host
+}
+
+# vcvars64.bat calls vswhere.exe by name, and where it is not on PATH every build began with
+# "'vswhere.exe' is not recognized". It lives with the Visual Studio Installer.
+$vsInstallerDir = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer"
+if ((Test-Path (Join-Path $vsInstallerDir "vswhere.exe")) -and ($env:PATH -notlike "*$vsInstallerDir*")) {
+    $env:PATH = "$env:PATH;$vsInstallerDir"
+}
 function Reset-Directory([string]$Path) {
     $resolved = [System.IO.Path]::GetFullPath($Path)
     $packageRoot = [System.IO.Path]::GetFullPath((Join-Path (Get-RepoRoot) "build\package")) + [System.IO.Path]::DirectorySeparatorChar
@@ -88,7 +104,7 @@ function Build-Frontend([string]$RepoRoot) {
         Write-Host "Installing frontend dependencies (npm ci)..."
         Push-Location $frontendRoot
         try {
-            & npm ci
+            Invoke-Logged 'npm ci'
             if ($LASTEXITCODE -ne 0) {
                 throw "npm ci failed."
             }
@@ -101,7 +117,7 @@ function Build-Frontend([string]$RepoRoot) {
     Write-Host "Building frontend bundle (fresh build)..."
     Push-Location $frontendRoot
     try {
-        & npm run build
+        Invoke-Logged 'npm run build'
         if ($LASTEXITCODE -ne 0) {
             throw "Frontend build failed."
         }
@@ -124,7 +140,7 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
         # export pipeline bakes one per panel later. Saying so turns the no-panel warning into a
         # status line, so a packaging run that warns is a run worth reading.
         $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration && cmake --install `"$buildDir`" --config $Configuration --component CEditor --prefix `"$StageDir`""
-        cmd /c $cmd
+        Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
             throw "Native build or staging failed ($Configuration)."
@@ -209,7 +225,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
     Push-Location $RepoRoot
     try {
         $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=ON -DCEDITOR_TEMPLATE_PLAYER=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration --target CEditorPlayerVST_VST3 CEditorPlayerVST_CLAP CEditorPlayerVST_LV2"
-        cmd /c $cmd
+        Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
             throw "Template player build failed ($Configuration)."
@@ -386,7 +402,7 @@ function Compile-InnoInstaller([string]$RepoRoot, [string]$StageDir, [string]$Ou
     }
 
     $scriptPath = Join-Path $RepoRoot "tools\installer\CEditor.iss"
-    & $iscc "/DMyAppVersion=$Version" "/DMySourceDir=$StageDir" "/DMyOutputDir=$OutputDir" $scriptPath
+    & $iscc "/DMyAppVersion=$Version" "/DMySourceDir=$StageDir" "/DMyOutputDir=$OutputDir" $scriptPath | Out-Host
 
     if ($LASTEXITCODE -ne 0) {
         throw "Inno Setup compilation failed."
