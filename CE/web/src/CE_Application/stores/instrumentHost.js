@@ -9337,7 +9337,9 @@ export function initInstrumentHostBridge() {
   onInstrumentHostState((payload) => {
     const next = normalizeHostState(payload);
     if (next.rack.performanceId !== get(hostState).rack.performanceId) { resetHostMeters(); hostLayerNote.set(null); }
+    const refresh = registryStaleAfterState(get(hostState), next, get(hostParameters).partId);
     hostState.set(next);
+    if (refresh) requestParameters(refresh);
     if (payload.confirmRackReady && next.rack.performanceId)
       send({ cmd: 'confirmRackReady', performanceId: next.rack.performanceId });
   });
@@ -10730,6 +10732,19 @@ export const setMidiInputEnabled = (id, enabled) => send({ cmd: 'setMidiInputEna
 /** Read Mackie Control / HUI ports as controls (faders, B-buttons, Bank, transport), or hand
     them back to the instruments as plain MIDI. */
 export const setMackieSection = (enabled) => send({ cmd: 'setMackieSection', enabled });
+/**
+ * The part whose parameter list is on screen, when a new state gives it another device profile:
+ * its list is then the old one, and nothing else asks again (the list is asked for when the
+ * focused part changes, not when the part does). An imported profile left the Controller's
+ * parameter column as it was until another part had been looked at. '' when the list still holds.
+ */
+export function registryStaleAfterState(previous, next, registryPartId) {
+  const id = String(registryPartId ?? '');
+  if (!id) return '';
+  const profileOf = (state) => state?.rack?.parts?.find((part) => part.partId === id)?.panelProfileName ?? '';
+  const now = next?.rack?.parts?.find((part) => part.partId === id);
+  return now && profileOf(previous) !== profileOf(next) ? id : '';
+}
 export function requestParameters(partId) {
   const id = String(partId ?? '');
   if (!id) return;

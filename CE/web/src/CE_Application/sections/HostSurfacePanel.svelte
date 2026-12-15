@@ -665,8 +665,12 @@
         <HostPartPicker parts={$hostState.rack.parts} partId={focusedPart?.partId ?? ''}
           label="INSTRUMENT" ariaLabel="Parameter source instrument"
           onchange={(id) => focusRackPart(id, { followEditor: false })} />
-        {#if !focusedPart?.hasInstrument}
-          <div class="empty-hint">Focus a part with an instrument to see its parameters.</div>
+        <!-- A hardware part has parameters once a device profile is imported into it: the host's
+             registry lists them, and Auto pages already took them from there. -->
+        {#if !focusedPart?.hasInstrument && !focusedPart?.panelProfileName}
+          <div class="empty-hint">{focusedPart?.hardware
+            ? 'Import a device profile into this hardware part (Rack, Routing) to see its parameters.'
+            : 'Focus a part with an instrument to see its parameters.'}</div>
         {:else}
           <label class="parameter-search"><Search size={14} /><input type="search" placeholder="Search parameters…" bind:value={paramQuery}
                  aria-label="Search this instrument's parameters" /></label>
