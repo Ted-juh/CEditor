@@ -217,3 +217,73 @@ test('a name is fitted to the room its widget has', async () => {
   assert.equal(fitWidgetLabel('  ', 80), '');
   assert.equal(fitWidgetLabel('A very long name for a very wide widget', 464).length, 16, 'sixteen letters at most');
 });
+
+test('editing: a widget is added where there is room, on the next control nobody shows', async () => {
+  const { addWidget, nextFreeControl, freePlace, removeWidget, changeWidget, LAYOUT_TEMPLATES } =
+    await import('../src/CE_Application/screen/screenLayout.js');
+  const controls = [...Array.from({ length: 8 }, (_, index) => ({ kind: 'encoder', index })),
+                    ...Array.from({ length: 9 }, (_, index) => ({ kind: 'fader', index })), { kind: 'keys', index: -1 }];
+  const title = LAYOUT_TEMPLATES.find((t) => t.id === 'title').make();
+  const one = addWidget(title, 'dial', { controls });
+  assert.deepEqual(one.layout.widgets[1], { kind: 'dial', x: 8, y: 28, w: 80, h: 80, control: { kind: 'encoder', index: 0 } });
+  assert.equal(one.index, 1);
+  const two = addWidget(one.layout, 'dial', { controls });
+  assert.deepEqual([two.layout.widgets[2].x, two.layout.widgets[2].control.index], [88, 1], 'beside the first, on the next encoder');
+  const bar = addWidget(two.layout, 'bar', { controls });
+  assert.deepEqual(bar.layout.widgets[3].control, { kind: 'fader', index: 0 }, 'a bar is a fader\'s face first');
+  const dropped = addWidget(bar.layout, 'value', { controls, at: { x: 400, y: 200 } });
+  assert.deepEqual([dropped.layout.widgets[4].x, dropped.layout.widgets[4].y], [352, 176], 'dropped, its centre is where the pointer was');
+  assert.equal(addWidget(dropped.layout, 'label', { controls, text: 'FILTER' }).layout.widgets[5].control, undefined);
+  assert.deepEqual(nextFreeControl(dropped.layout, controls, 'dial'), { kind: 'encoder', index: 3 });
+  assert.equal(nextFreeControl(null, [], 'dial'), undefined);
+  assert.deepEqual(freePlace(null, 80, 80), { x: 8, y: 28 });
+
+  let full = title;
+  for (let i = 0; i < 30 && full; i++) full = addWidget(full, 'label', {})?.layout ?? null;
+  assert.equal(full, null, 'a full page takes no more');
+
+  assert.equal(removeWidget(one.layout, 1).widgets.length, 1);
+  assert.equal(removeWidget(removeWidget(one.layout, 1), 0), null, 'the last widget gone, the page has no layout');
+  const asBar = changeWidget(one.layout, 1, { kind: 'bar' });
+  assert.deepEqual([asBar.widgets[1].kind, asBar.widgets[1].w, asBar.widgets[1].control.index], ['bar', 80, 0], 'another look, the same control');
+  const small = changeWidget({ widgets: [{ kind: 'bar', x: 0, y: 0, w: 8, h: 8, control: { kind: 'fader', index: 0 } }] }, 0, { kind: 'dial' });
+  assert.deepEqual([small.widgets[0].w, small.widgets[0].h], [64, 80], 'a dial is never smaller than it can be drawn');
+  assert.equal(changeWidget(one.layout, 1, { kind: 'label' }).widgets[1].control, undefined);
+});
+
+test('editing: moving and resizing keep to the grid, the screen and each other\'s edges', async () => {
+  const { moveWidget, resizeWidget, widgetAt } = await import('../src/CE_Application/screen/screenLayout.js');
+  const layout = { widgets: [
+    { kind: 'dial', x: 40, y: 40, w: 80, h: 80, control: { kind: 'encoder', index: 0 } },
+    { kind: 'dial', x: 200, y: 140, w: 80, h: 80, control: { kind: 'encoder', index: 1 } }] };
+  const at = (result, i) => { const w = result.layout.widgets[i]; return [w.x, w.y, w.w, w.h]; };
+
+  assert.deepEqual(at(moveWidget(layout, 1, 301, 187, { free: true }), 1), [300, 188, 80, 80], 'on the grid');
+  assert.deepEqual(at(moveWidget(layout, 1, 900, -20, { free: true }), 1), [400, 0, 80, 80], 'inside the screen');
+  const pulled = moveWidget(layout, 1, 204, 44);
+  assert.deepEqual(at(pulled, 1), [200, 40, 80, 80], 'its top is pulled level with the other\'s');
+  assert.deepEqual(pulled.guides, [{ axis: 'x', at: 240 }, { axis: 'y', at: 40 }], 'and the lines it took are told');
+  assert.deepEqual(at(moveWidget(layout, 1, 204, 44, { free: true }), 1), [204, 44, 80, 80], 'not with Alt held');
+  assert.deepEqual(at(moveWidget(layout, 1, 126, 180), 1), [120, 180, 80, 80], 'its left meets the other\'s right');
+
+  assert.deepEqual(at(resizeWidget(layout, 0, 'se', 161, 201, { free: true }), 0), [40, 40, 120, 160]);
+  assert.deepEqual(at(resizeWidget(layout, 0, 'nw', 20, 8, { free: true }), 0), [20, 8, 100, 112], 'the opposite corner stays');
+  assert.deepEqual(at(resizeWidget(layout, 0, 'se', 0, 0, { free: true }), 0), [40, 40, 64, 80], 'never smaller than a dial');
+  assert.deepEqual(at(resizeWidget(layout, 0, 'e', 900, 0, { free: true }), 0), [40, 40, 440, 80], 'a side moves one way only');
+  assert.deepEqual(at(resizeWidget(layout, 0, 'se', 197, 143), 0), [40, 40, 160, 100], 'and its edges take the other\'s');
+
+  assert.equal(widgetAt(layout, 50, 50), 0);
+  assert.equal(widgetAt(layout, 279, 219), 1);
+  assert.equal(widgetAt(layout, 300, 20), -1);
+});
+
+test('editing: every starting point is a layout the host keeps, with nothing overlapping', async () => {
+  const { LAYOUT_TEMPLATES, sanitizeLayout: clean } = await import('../src/CE_Application/screen/screenLayout.js');
+  for (const template of LAYOUT_TEMPLATES) {
+    const made = template.make({ name: 'Empty', slots: [] });
+    if (template.id === 'assigned') { assert.equal(made, null, 'nothing assigned, nothing to lay out'); continue; }
+    assert.deepEqual(made, clean(made), template.id);
+    for (const a of made.widgets) for (const b of made.widgets)
+      if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${template.id}: ${JSON.stringify(a)} ${JSON.stringify(b)}`);
+  }
+});

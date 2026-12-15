@@ -189,3 +189,172 @@ export function appendLayoutValues(out, views, count = views.length) {
     appendString(out, view.valueText, MAX_WIDGET_TEXT);
   }
 }
+
+// --- editing a layout (the Controller's Screen tab) ----------------------------------------
+//
+// Everything here takes a layout and returns a new one, sanitized: the editor draws what these
+// return and sends it to the host when the pointer lets go.
+
+/** How big a new widget of each kind is. */
+export const WIDGET_DEFAULT_SIZE = { dial: [80, 80], bar: [44, 160], value: [96, 48], label: [160, 20] };
+/** How near an edge or a centre has to be to another widget's before it snaps to it. */
+export const GUIDE_REACH = 6;
+
+const widgetsOf = (layout) => sanitizeLayout(layout)?.widgets ?? [];
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** The first control no widget shows yet, of the kinds a widget of this kind is usually the
+    face of (a bar a fader, a dial or a value an encoder), else of any kind. `controls` is what
+    the keyboard has: [{ kind, index }]. Undefined when every control is on the screen. */
+export function nextFreeControl(layout, controls, widgetKind) {
+  const shown = new Set(widgetsOf(layout).filter((w) => w.control).map((w) => `${w.control.kind}/${w.control.index}`));
+  const free = (controls ?? []).filter((c) => CONTROL_KINDS.includes(c.kind) && c.index >= 0 && !shown.has(`${c.kind}/${c.index}`));
+  const preferred = widgetKind === 'bar' ? ['fader', 'encoder'] : ['encoder', 'fader'];
+  for (const kind of preferred) {
+    // The master fader's index is 8 and it comes after the eight.
+    const found = free.filter((c) => c.kind === kind).sort((a, b) => a.index - b.index)[0];
+    if (found) return { kind: found.kind, index: found.index };
+  }
+  return free[0] ? { kind: free[0].kind, index: free[0].index } : undefined;
+}
+
+/** Where a new widget of this size goes when nobody said: the first place, reading across and
+    then down from under the title, where it covers nothing. With no room, the top left. */
+export function freePlace(layout, w, h) {
+  const widgets = widgetsOf(layout);
+  for (let y = 28; y + h <= SCREEN_HEIGHT; y += 8)
+    for (let x = 8; x + w <= SCREEN_WIDTH - 4; x += 8)
+      if (!widgets.some((other) => overlaps({ x, y, w, h }, other))) return { x, y };
+  return { x: 8, y: 28 };
+}
+
+/** The layout with a widget added, and its place in the list: `at` is its centre when it was
+    dropped somewhere, and it takes `control` or the next free one. Null when the page is full. */
+export function addWidget(layout, kind, { at, control, controls, text } = {}) {
+  const widgets = widgetsOf(layout);
+  if (!WIDGET_KINDS.includes(kind) || widgets.length >= MAX_WIDGETS) return null;
+  const [w, h] = WIDGET_DEFAULT_SIZE[kind];
+  const place = at ? { x: at.x - w / 2, y: at.y - h / 2 } : freePlace(layout, w, h);
+  const widget = { kind, ...place, w, h };
+  if (kind !== 'label') widget.control = control ?? nextFreeControl(layout, controls, kind);
+  if (text) widget.text = text;
+  const next = sanitizeLayout({ widgets: [...widgets, widget] });
+  return { layout: next, index: next.widgets.length - 1 };
+}
+
+export function removeWidget(layout, index) {
+  return sanitizeLayout({ widgets: widgetsOf(layout).filter((_, i) => i !== index) });
+}
+
+/** One widget changed: its kind (the size grows to the new kind's minimum), its control or its
+    text. */
+export function changeWidget(layout, index, fields) {
+  return sanitizeLayout({ widgets: widgetsOf(layout).map((widget, i) => {
+    if (i !== index) return widget;
+    const next = { ...widget, ...fields };
+    if (next.kind === 'label') delete next.control;
+    if (fields.text === '') delete next.text;
+    return next;
+  }) });
+}
+
+/** Lines the moving edges may snap to: every other widget's edges and centres, and the screen's
+    middle. Returns the nearest within reach for each of `candidates` (positions of the moving
+    rectangle's own edges and centre), as { shift, at } or null. */
+function nearestGuide(candidates, lines) {
+  let best = null;
+  for (const from of candidates)
+    for (const at of lines) {
+      const shift = at - from;
+      if (Math.abs(shift) <= GUIDE_REACH && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, at };
+    }
+  return best;
+}
+
+function guideLines(widgets, skip) {
+  const xs = [SCREEN_WIDTH / 2], ys = [SCREEN_HEIGHT / 2];
+  widgets.forEach((other, i) => {
+    if (i === skip) return;
+    xs.push(other.x, other.x + other.w / 2, other.x + other.w);
+    ys.push(other.y, other.y + other.h / 2, other.y + other.h);
+  });
+  return { xs, ys };
+}
+
+/** A widget moved so its top left is at (x, y): on the grid, inside the screen, and pulled onto
+    another widget's edge or centre when it comes within reach. `guides` are the lines it took,
+    [{ axis: 'x' | 'y', at }], for the editor to draw. `free` (Alt held) skips the pull. */
+export function moveWidget(layout, index, x, y, { free = false } = {}) {
+  const widgets = widgetsOf(layout);
+  const widget = widgets[index];
+  if (!widget) return { layout: sanitizeLayout(layout), guides: [] };
+  const guides = [];
+  if (!free) {
+    const { xs, ys } = guideLines(widgets, index);
+    const gx = nearestGuide([x, x + widget.w / 2, x + widget.w], xs);
+    const gy = nearestGuide([y, y + widget.h / 2, y + widget.h], ys);
+    // Only a line on the grid: a centre between grid lines would be rounded away again.
+    if (gx && (x + gx.shift) % SCREEN_UNIT === 0) { x += gx.shift; guides.push({ axis: 'x', at: gx.at }); }
+    if (gy && (y + gy.shift) % SCREEN_UNIT === 0) { y += gy.shift; guides.push({ axis: 'y', at: gy.at }); }
+  }
+  const next = sanitizeLayout({ widgets: widgets.map((w, i) => (i === index ? { ...w, x, y } : w)) });
+  return { layout: next, guides };
+}
+
+/** A widget resized by one of its corners or sides (`handle`: some of n, s, e, w, as 'se' or
+    'n'), that side now at the given screen point. The opposite side stays where it is, and the
+    widget is never smaller than its kind can be drawn. */
+export function resizeWidget(layout, index, handle, x, y, { free = false } = {}) {
+  const widgets = widgetsOf(layout);
+  const widget = widgets[index];
+  if (!widget) return { layout: sanitizeLayout(layout), guides: [] };
+  const [minW, minH] = WIDGET_MINIMUM[widget.kind];
+  const guides = [];
+  if (!free) {
+    const { xs, ys } = guideLines(widgets, index);
+    const gx = /[ew]/.test(handle) ? nearestGuide([x], xs) : null;
+    const gy = /[ns]/.test(handle) ? nearestGuide([y], ys) : null;
+    if (gx && gx.at % SCREEN_UNIT === 0) { x = gx.at; guides.push({ axis: 'x', at: gx.at }); }
+    if (gy && gy.at % SCREEN_UNIT === 0) { y = gy.at; guides.push({ axis: 'y', at: gy.at }); }
+  }
+  let left = widget.x, top = widget.y, right = widget.x + widget.w, bottom = widget.y + widget.h;
+  if (handle.includes('e')) right = clamp(snap(x), left + minW, SCREEN_WIDTH);
+  if (handle.includes('w')) left = clamp(snap(x), 0, right - minW);
+  if (handle.includes('s')) bottom = clamp(snap(y), top + minH, SCREEN_HEIGHT);
+  if (handle.includes('n')) top = clamp(snap(y), 0, bottom - minH);
+  const next = sanitizeLayout({ widgets: widgets.map((w, i) => (i === index ? { ...w, x: left, y: top, w: right - left, h: bottom - top } : w)) });
+  return { layout: next, guides };
+}
+
+/** The widget under a screen point, the last drawn first; -1 for none. */
+export function widgetAt(layout, x, y) {
+  const widgets = widgetsOf(layout);
+  for (let i = widgets.length - 1; i >= 0; i--) {
+    const w = widgets[i];
+    if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h) return i;
+  }
+  return -1;
+}
+
+const TITLE = { kind: 'label', x: 8, y: 4, w: 464, h: 20 };
+const encoderDial = (index, x, y) => ({ kind: 'dial', x, y, w: 80, h: 80, control: { kind: 'encoder', index } });
+
+/** Starting points: a whole layout to begin from, whatever is assigned. Each `make(page)` gives
+    a layout, or null when it has nothing to show ("What is assigned" on an empty page). */
+export const LAYOUT_TEMPLATES = [
+  { id: 'assigned', name: 'What is assigned', hint: 'A dial for each encoder in use, a bar for each fader in use',
+    make: (page) => layoutFromAssignments(page) },
+  { id: 'eight', name: 'Eight dials', hint: 'The eight encoders, in two rows',
+    make: () => sanitizeLayout({ widgets: [TITLE,
+      ...Array.from({ length: 8 }, (_, i) => encoderDial(i, 28 + (i % 4) * 116, 36 + Math.floor(i / 4) * 116))] }) },
+  { id: 'four-and-bars', name: 'Four dials, four bars', hint: 'Encoders 1 to 4, and faders 1 to 4 upright beside them',
+    make: () => sanitizeLayout({ widgets: [TITLE,
+      ...Array.from({ length: 4 }, (_, i) => encoderDial(i, 28 + (i % 2) * 116, 36 + Math.floor(i / 2) * 116)),
+      ...Array.from({ length: 4 }, (_, i) => ({ kind: 'bar', x: 288 + i * 46, y: 36, w: 44, h: 224, control: { kind: 'fader', index: i } }))] }) },
+  { id: 'big-value', name: 'One big value', hint: 'Encoder 1 as a large number, encoders 2 to 5 as dials under it',
+    make: () => sanitizeLayout({ widgets: [TITLE,
+      { kind: 'value', x: 8, y: 36, w: 464, h: 96, control: { kind: 'encoder', index: 0 } },
+      ...Array.from({ length: 4 }, (_, i) => encoderDial(i + 1, 28 + i * 116, 160))] }) },
+  { id: 'title', name: 'Only the title', hint: 'An empty screen to fill by hand',
+    make: () => sanitizeLayout({ widgets: [TITLE] }) },
+];

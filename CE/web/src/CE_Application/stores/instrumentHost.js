@@ -681,6 +681,28 @@ function mockStageScreen(kind, state, cursor, library) {
   }) };
 }
 
+/** What a control page sends the keyboard's page program: its title and eight labels, and its
+    values, with the page's own layout after each when it has one. The preview draws from this,
+    and so does the Controller's Screen tab while a widget is being dragged. `turned` holds the
+    positions of knobs turned in the preview, by "pageId/slotId". */
+export function controlPageScreen(page, { active = -1, turned = {}, number = 1, count = 1 } = {}) {
+  const positionOf = (slot) => turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0;
+  const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
+    label: slot.shortLabel || slot.displayName,
+    position: Math.round(positionOf(slot) * 127),
+    assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
+  }));
+  const labels = rackLabelPayload(page.name, slots);
+  const laidOut = sanitizeLayout(page.screenLayout);
+  const values = rackStatePayload(active, slots, { number, count, envelopeLayout: page.envelopeLayout && !laidOut });
+  if (laidOut) {
+    // A laid-out page: its widgets after the labels, their values after the knobs'.
+    const views = layoutViews(laidOut, page, { activeEncoder: active, positionOf });
+    appendLayoutValues(values, views, appendLayoutLabels(labels, views));
+  }
+  return { labels, values };
+}
+
 export function mockSurfaceScreen(state, cursor, library) {
   const pages = Array.isArray(state?.rack?.pages) ? state.rack.pages : [];
   const stage = mockStagePages(state, cursor.directKind);
@@ -688,21 +710,8 @@ export function mockSurfaceScreen(state, cursor, library) {
   const pageIndex = Math.max(0, Math.min(pageCount - 1, cursor.page));
   if (pageIndex < pages.length) {
     const page = pages[pageIndex];
-    const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
-      label: slot.shortLabel || slot.displayName,
-      position: Math.round((cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0) * 127),
-      assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
-    }));
-    const labels = rackLabelPayload(page.name, slots);
-    const laidOut = sanitizeLayout(page.screenLayout);
-    const values = rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length,
-                                                             envelopeLayout: page.envelopeLayout && !laidOut });
-    if (laidOut) {
-      // A laid-out page: its widgets after the labels, their values after the knobs'.
-      const views = layoutViews(laidOut, page, { activeEncoder: cursor.active,
-        positionOf: (slot) => cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0 });
-      appendLayoutValues(values, views, appendLayoutLabels(labels, views));
-    }
+    const { labels, values } = controlPageScreen(page, { active: cursor.active, turned: cursor.turned,
+                                                         number: pageIndex + 1, count: pages.length });
     return { labels, values,
              call: '', payload: [], pageIndex, pageCount, pageKind: 'control', pageId: page.pageId,
              onKeyboard: false, received: true };

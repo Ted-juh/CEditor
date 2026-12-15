@@ -609,12 +609,30 @@ times a second, with only what changed. A new page shows a title and eight label
 values.
 
 **A screen that fits the page.** Eight knobs are the wrong picture for a page with three parameters,
-or with an envelope on the faders. On the **CTRL49 screen** card, with the page showing, press **Lay
-out screen**: the page is drawn again from what it has assigned — a dial for each encoder in use, an
-upright bar for each fader in use, and the page's name across the top. Assign something more and
-press **Lay out again**. **Standard screen** goes back to the eight knobs. The layout is saved with
-the page and follows the CTRL49 theme. A player shows it and cannot change it. Placing and resizing
-the dials and bars by hand is not in this version.
+or with an envelope on the faders. A page can have a screen of its own, and you lay it out in the
+Controller's **Screen** tab, beside Overview, Encoders, Pads and Faders. It shows the keyboard's
+screen as the keyboard will draw it, in the CTRL49 theme, with a box over each thing on it.
+
+- **Start from** gives a whole screen to begin with: **What is assigned** (a dial for each encoder in
+  use, a bar for each fader in use), **Eight dials**, **Four dials, four bars**, **One big value**, or
+  **Only the title**.
+- **Add** puts a **Dial**, a **Bar**, a **Value** or a **Label** on the screen: click for the next free
+  place, or drag it to where you want it. A dial is a knob with its name and value; a bar is a fader,
+  upright when it is taller than wide; a value is the number, large; a label is words, and with none
+  of its own it shows the page's name. A page takes 24.
+- **Drag** a box to move it and its handles to size it. It moves in steps of four pixels and is pulled
+  level with its neighbours, with a line to show it; hold **Alt** to place it freely. The arrow keys
+  move the selected box, **Shift** and an arrow size it, **Delete** removes it.
+- Each dial, bar and value is the face of one control on the keyboard, shown in its corner (E3 is
+  encoder 3, F2 fader 2, M the master fader). **Shows** under the screen changes which, **As** changes
+  how it is drawn, and **Name** gives it a name other than the parameter's.
+- **Assigning is what it was.** Select a box and the Assignment panel on the right is that control's.
+  Drag a parameter from the list onto a box to assign it, or onto an empty place for a new dial there.
+
+**Standard screen** goes back to the eight knobs. The layout is saved with the page. A dial is drawn
+at the size the theme's knob has, whatever the size of its box; bars, values and labels fill theirs.
+A player shows a page's screen and cannot change it. On the **CTRL49 screen** card, **Lay out screen**
+is the same as starting from what is assigned.
 
 ### Manage pages and group shortcuts (Ubuntu preview 40)
 

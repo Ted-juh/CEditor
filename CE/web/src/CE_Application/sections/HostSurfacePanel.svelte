@@ -40,6 +40,7 @@
   import ControllerPageManager from './ControllerPageManager.svelte';
   let managerGroup = $state(-1);
   import Ctrl49ScreenCard from './Ctrl49ScreenCard.svelte';
+  import ScreenLayoutEditor from './ScreenLayoutEditor.svelte';
   import {
     hostSurface, hostSurfaceLayout, requestSurfaceLayout, hostState, hostMidiActivity,
     hostMidiLearn, cancelMidiLearn, clearControlSlotMidi,
@@ -66,6 +67,11 @@
 
   let layout = $derived($hostSurfaceLayout);
   let region = $derived(layout.regions.find((r) => r.id === zoom) ?? null);
+  // 'screen' is no region of the keyboard: it is the page's own screen, laid out by hand
+  // (ScreenLayoutEditor). The editor's, so a player has no such tab.
+  let screenTab = $derived(zoom === 'screen');
+  let screenEditor = $state();
+  $effect(() => { if (zoom === 'screen' && ($hostState.player === true || !$hostState.rack.pages.length)) zoom = ''; });
 
   // The viewBox: the whole unit, or the box around the region you picked. One number pair
   // drives everything below, which is why zooming needs no second drawing.
@@ -163,7 +169,9 @@
     if ($ctrl49Screen.pageKind === 'control' && index < pages.length) pageId = pages[index].pageId;
   });
 
-  const stageControls = $derived($ctrl49Screen.received && $ctrl49Screen.pageKind !== 'control' ? stageSlots($ctrl49Screen) : null);
+  // The Screen tab lays out the chosen page whatever the keyboard is showing, so there the
+  // encoders are the page's and not a stage page's.
+  const stageControls = $derived(zoom !== 'screen' && $ctrl49Screen.received && $ctrl49Screen.pageKind !== 'control' ? stageSlots($ctrl49Screen) : null);
   const slotFor = (control) => {
     if (stageControls && control.kind === 'encoder') {
       const item = stageControls[control.index];
@@ -363,7 +371,9 @@
   function endPointerDrag(event) {
     if (event.pointerId !== pointerDrag?.id) return;
     if (pointerDrag.active) {
-      const control = controlUnderPointer(event);
+      // On the Screen tab a parameter let go over an empty place makes a dial there.
+      const control = controlUnderPointer(event)
+        ?? (screenTab ? screenEditor?.controlForDrop(event.clientX, event.clientY) : null);
       if (control) attachDraggedParameter(control);
     }
     cancelPointerDrag();
@@ -656,7 +666,7 @@
       {/if}
     </div>
   {:else}
-    <div class="surface-body" class:player>
+    <div class="surface-body" class:screen-tab={screenTab} class:player>
       <!-- The drag source, beside the drawing rather than a tab away. A player has nothing to
            drag: what is on its controls is the show's. -->
       {#if !player}
@@ -725,8 +735,8 @@
       {/if}
 
       <!-- Fit the authored geometry within the available canvas; drag feedback never resizes it. -->
-      <section class="controller-canvas" aria-label="Controller mapping">
-        <div class="panel-heading"><strong>{region?.label || 'Whole controller'}</strong>
+      <section class="controller-canvas" class:screen-tab={screenTab} aria-label="Controller mapping">
+        <div class="panel-heading"><strong>{screenTab ? `Screen · ${page?.name ?? ''}` : region?.label || 'Whole controller'}</strong>
           <span>{mappedCount} mapped</span></div>
         <div class="region-tabs" aria-label="Controller regions">
           <button type="button" class:active={!zoom} data-testid="surface-back"
@@ -737,7 +747,21 @@
                     title={`${r.addressable} of ${r.count} controls can be assigned`}
                     onclick={() => (zoom = zoom === r.id ? '' : r.id)}>{r.label}</button>
           {/each}
+          {#if page && !player}
+            <button type="button" class:active={screenTab} aria-pressed={screenTab} data-testid="surface-region-screen"
+                    title="Lay out this page's screen on the keyboard"
+                    onclick={() => { zoom = screenTab ? '' : 'screen'; selectedControlId = ''; }}>Screen</button>
+          {/if}
         </div>
+        {#if screenTab && page}
+          <ScreenLayoutEditor bind:this={screenEditor} {page} number={pages.indexOf(page) + 1} count={pages.length}
+                              skin={$hostState.surfacePages?.skin ?? 0}
+                              controls={layout.controls.filter(addressable)}
+                              targetControlId={hoveredId} paramDragging={!!$hostParamDrag.parameterId}
+                              onselect={(control) => { selectedControlId = control?.controlId ?? ''; clearArmed = false; }}
+                              onparamover={dragOver}
+                              onparamdrop={(event, control) => { if (control) attachDraggedParameter(control); }} />
+        {:else}
         <div class="canvas-stage">
       <div class="surface-plate" style={`--surface-aspect:${visibleAspect};aspect-ratio:${visibleAspect}`}>
         {#each layout.controls as control (control.controlId)}
@@ -821,12 +845,14 @@
         {/each}
       </div>
         </div>
+        {/if}
         <div class="canvas-caption" role="status" title={$hostParamDrag.name}>
           {player ? 'Select a control to see what it does in this show'
             : $hostParamDrag.parameterId ? `Drop ${$hostParamDrag.name || 'parameter'} onto a control`
+            : screenTab ? 'Select a widget to inspect its control · drop a parameter on the screen to map'
             : 'Select a control to inspect · drop a parameter to map'}
         </div>
-        <div class="surface-regions">
+        <div class="surface-regions" hidden={screenTab}>
           <span class="state-key"><i class="empty"></i>Empty</span>
           <span class="state-key"><i class="mapped"></i>Mapped</span>
           <span class="state-key"><i class="problem"></i>Unresolved</span>
@@ -857,7 +883,6 @@
               <!-- The faders' layers: one set for the whole bank. Choosing one here is what
                    Bank ◀ ▶ does on the keyboard, and the faders pick their new parameters up
                    where they are rather than jumping them. -->
-              {#key [page?.pageId,selectedControl.index,layers.active].join("/")}<CommandSequenceEditor owner={{ownerKind:"pad",ownerId:page?.pageId,index:selectedControl.index,layer:layers.active}} steps={selectedSlot?.commandSteps}/>{/key}
               <div class="pad-layer-editor" data-testid="surface-fader-layers">
                 {#if !player}
                 <div class="layer-count">Fader layers
@@ -1459,9 +1484,14 @@
   .state-key i.mapped { background: #5fcf8c; box-shadow: 0 0 4px #5fcf8c; }
   .state-key i.problem { background: #e06868; box-shadow: 0 0 4px #e06868; }
   .state-key i.moving { background: #ffd15c; box-shadow: 0 0 4px #ffd15c; }
+  /* The Screen tab is as tall as the screen it holds, whatever the dock gave the drawing. */
+  .controller-canvas.screen-tab { height: auto; }
+  .surface-body.screen-tab { flex: none; }
+  .surface-regions[hidden] { display: none; }
   @container (max-width: 900px) {
     .surface-body { flex: none; grid-template-columns: minmax(170px, .7fr) minmax(240px, 1.3fr); }
     .param-column, .controller-canvas { height: 330px; box-sizing: border-box; }
+    .controller-canvas.screen-tab { height: auto; }
     .control-inspector { grid-column: 1 / -1; overflow: visible; }
     .inspector-actions { grid-template-columns: 1fr 1fr; }
     .page-picker { margin-left: 0; }

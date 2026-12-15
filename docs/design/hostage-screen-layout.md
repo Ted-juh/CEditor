@@ -59,9 +59,17 @@ is the editor's: a player shows a layout and cannot change one.
 1. **The model, the drawing and the preview** (done). Dial, bar, value, label. The only way in from
    the app is **Lay out screen** on the CTRL49 screen card, which makes a layout from what the page
    has assigned: a dial an encoder, a bar a fader. **Standard screen** takes it away.
-2. **The editor.** A **Screen** tab in the Controller, beside Overview, Encoders, Pads and Faders:
-   the screen at twice its size, widgets dragged from a strip and resized by their handles, a
-   parameter dropped on a widget assigned to its control. Starting points to pick from.
+2. **The editor** (done). A **Screen** tab in the Controller, beside Overview, Encoders, Pads and
+   Faders (`sections/ScreenLayoutEditor.svelte`). The canvas runs the keyboard's own page program on
+   the layout as it is dragged, so what is placed is what the keyboard draws; the boxes over it are
+   handles. Widgets come from a strip (click, or drag onto the screen), move and size on the 4 pixel
+   grid, and are pulled onto each other's edges and centres with the line shown (Alt places freely).
+   Arrows move the selected widget, Shift and an arrow size it, Delete removes it. Selecting a
+   widget selects its control, so the Assignment panel is the widget's; a parameter dropped on a
+   widget is assigned to its control, and one dropped on an empty place makes a dial there on a
+   control with nothing assigned. Under the screen: which control the widget shows, as what, and
+   under what name. Five starting points. The rules are in `screen/screenLayout.js`, tested without
+   a browser; `browser-checks/screenLayoutEditor.mjs` drives the tab.
 3. **More to draw.** An envelope from four controls, pad tiles, meters, dividers.
 
 ## Not known yet
