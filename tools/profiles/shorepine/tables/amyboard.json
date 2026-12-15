@@ -1,0 +1,19 @@
+{
+  "sources": [
+    {"title":"AMY amy/headers.py: amyboard_patch_cc_defs","file":"headers.py","commit":"ee351f2d628e46fa7779311d2ce77b74f4111632","sha256":"11ae2f6ef81cdf63df51f6ed6e4ebf0d054235e71b9b84c652b2668765e2f0e6","url":"https://raw.githubusercontent.com/shorepine/amy/ee351f2d628e46fa7779311d2ce77b74f4111632/amy/headers.py"}
+  ],
+  "rows": [
+    {"table":"amyboard_patch_cc_defs","line":618,"cc":"7","log":"1","min":"0.001","max":"7","offset":"0.1","command":"i%iiV%vZ","name":"channel level (per-instrument level, iV)"},
+    {"table":"amyboard_patch_cc_defs","line":619,"cc":"74","log":"1","min":"20","max":"8000","offset":"0","command":"i%iv0F%vZ","name":"VCF freq"},
+    {"table":"amyboard_patch_cc_defs","line":620,"cc":"71","log":"1","min":"0.5","max":"16","offset":"0","command":"i%iv0R%vZ","name":"VCF resonance"},
+    {"table":"amyboard_patch_cc_defs","line":621,"cc":"76","log":"1","min":"0.1","max":"20","offset":"0","command":"i%iv1f%vZ","name":"LFO freq"},
+    {"table":"amyboard_patch_cc_defs","line":622,"cc":"77","log":"1","min":"0","max":"4","offset":"0.001","command":"i%iv2f,,,,,%vZi%iv3f,,,,,%vZ","name":"LFO -> osc A/B depth"},
+    {"table":"amyboard_patch_cc_defs","line":623,"cc":"93","log":"1","min":"0","max":"1","offset":"0.1","command":"k%vZ","name":"chorus level"},
+    {"table":"amyboard_patch_cc_defs","line":624,"cc":"73","log":"0","min":"0","max":"1000","offset":"0","command":"i%iv0A%v,1,,,,0Z","name":"ADSR attack"},
+    {"table":"amyboard_patch_cc_defs","line":625,"cc":"75","log":"1","min":"0","max":"2000","offset":"50","command":"i%iv0A,1,%v,,,0Z","name":"ADSR decay"},
+    {"table":"amyboard_patch_cc_defs","line":626,"cc":"79","log":"0","min":"0","max":"1","offset":"0","command":"i%iv0A,1,,%v,,0Z","name":"ADSR sustain"},
+    {"table":"amyboard_patch_cc_defs","line":627,"cc":"72","log":"1","min":"0","max":"8000","offset":"50","command":"i%iv0A,1,,,%v,0Z","name":"ADSR release"},
+    {"table":"amyboard_patch_cc_defs","line":628,"cc":"91","log":"1","min":"0","max":"1","offset":"0.1","command":"h%vZ","name":"reverb level"},
+    {"table":"amyboard_patch_cc_defs","line":629,"cc":"94","log":"0","min":"0","max":"2","offset":"0","command":"M%vZ","name":"echo level"}
+  ]
+}
