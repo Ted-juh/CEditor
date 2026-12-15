@@ -1,7 +1,7 @@
 // Ctrl49ScreenLayout — a control page's screen layout, and the bytes the keyboard draws it from.
 //
 // A control page used to have one look: a title and eight knobs. A layout says where the page's
-// dials, bars, values and labels sit on the 480 x 272 screen instead. A widget is the face of one
+// dials, bars, values, pads, envelopes, meters, labels and lines sit on the 480 x 272 screen instead. A widget is the face of one
 // hardware control of the page (encoder 3, fader 2) and shows whatever is assigned there, so
 // assigning is what it was; a label has no control, and one with no text shows the page's name.
 //
@@ -12,7 +12,9 @@
 //   set_labels  ... [76][1][count]  count x [kind][x/4][y/4][w/4][h/4][length][label]
 //   set_values  ... [2][count]      count x [flags][position][length][text]
 //
-// Kinds: 1 dial, 2 bar, 3 value, 4 label. Flags: 1 the control turned last, 2 assigned, 4 assigned
+// Kinds: 1 dial, 2 bar, 3 value, 4 label, 5 envelope (its text is its four stages' positions),
+// 6 pad (position 127 while it is on), 7 meter (position its left level, its text one byte, the
+// right), 8 divider. Flags: 1 the control turned last, 2 assigned, 4 assigned
 // and unresolved. A page that knows neither extension reads the bytes before them and draws the
 // standard page; Hostage_MultiKnob.lua (draw_layout) draws this one.
 //
@@ -25,6 +27,7 @@
 #include "Ctrl49Protocol.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -44,7 +47,24 @@ inline constexpr std::uint8_t kLayoutValuesMark = 2;
 /** The most a set_labels payload may be with a layout in it: under the frame's 819 raw bytes. */
 inline constexpr std::size_t kMaxLayoutLabelPayload = 800;
 
-enum class WidgetKind { dial = 1, bar = 2, value = 3, label = 4 };
+enum class WidgetKind { dial = 1, bar = 2, value = 3, label = 4, envelope = 5, pad = 6, meter = 7, divider = 8 };
+
+/** A meter's part is the rack's nth, and a rack is not longer than this. */
+inline constexpr int kMaxMeterPart = 64;
+
+/** A control a widget can be the face of: "encoder", "fader", "pad" or "button" and its index. */
+struct LayoutControl
+{
+    std::string kind;
+    int index = -1;
+    bool empty() const { return kind.empty(); }
+};
+
+inline LayoutControl sanitizedControl (const std::string& kind, int index)
+{
+    const bool known = kind == "encoder" || kind == "fader" || kind == "pad" || kind == "button";
+    return known && index >= 0 && index < 128 ? LayoutControl { kind, index } : LayoutControl {};
+}
 
 /** One widget as the page keeps it. `controlKind` is "encoder", "fader", "pad" or "button", empty
     for none; `text` is its own label, empty to show the control's (a label: the page's name). */
@@ -55,6 +75,10 @@ struct LayoutWidget
     std::string controlKind;
     int controlIndex = -1;
     std::string text;
+    /** An envelope's attack, decay, sustain and release, each a control or empty. */
+    std::array<LayoutControl, 4> stages;
+    /** A meter's source: the master, or the rack's nth part (0-based) when this is not negative. */
+    int meterPart = -1;
 };
 
 inline const char* widgetKindName (WidgetKind kind)
@@ -65,6 +89,10 @@ inline const char* widgetKindName (WidgetKind kind)
         case WidgetKind::bar:   return "bar";
         case WidgetKind::value: return "value";
         case WidgetKind::label: return "label";
+        case WidgetKind::envelope: return "envelope";
+        case WidgetKind::pad:   return "pad";
+        case WidgetKind::meter: return "meter";
+        case WidgetKind::divider: return "divider";
     }
     return "";
 }
@@ -72,7 +100,8 @@ inline const char* widgetKindName (WidgetKind kind)
 /** False for a name that is no widget. */
 inline bool widgetKindFromName (const std::string& name, WidgetKind& kind)
 {
-    for (const auto k : { WidgetKind::dial, WidgetKind::bar, WidgetKind::value, WidgetKind::label })
+    for (const auto k : { WidgetKind::dial, WidgetKind::bar, WidgetKind::value, WidgetKind::label,
+                          WidgetKind::envelope, WidgetKind::pad, WidgetKind::meter, WidgetKind::divider })
         if (name == widgetKindName (k)) { kind = k; return true; }
     return false;
 }
@@ -85,8 +114,18 @@ inline LayoutWidget sanitizedWidget (WidgetKind kind, double x, double y, double
                                      const std::string& controlKind, int controlIndex, const std::string& text)
 {
     const auto snap = [] (double v) { return (int) std::floor (v / kScreenUnit + 0.5) * kScreenUnit; };
-    const int minW = kind == WidgetKind::dial ? 64 : kind == WidgetKind::value ? 24 : 8;
-    const int minH = kind == WidgetKind::dial ? 80 : kind == WidgetKind::value ? 16 : kind == WidgetKind::label ? 12 : 8;
+    int minW = 8, minH = 8;
+    switch (kind)
+    {
+        case WidgetKind::dial:     minW = 64; minH = 80; break;
+        case WidgetKind::value:    minW = 24; minH = 16; break;
+        case WidgetKind::label:    minW = 8;  minH = 12; break;
+        case WidgetKind::envelope: minW = 64; minH = 40; break;
+        case WidgetKind::pad:      minW = 24; minH = 20; break;
+        case WidgetKind::divider:  minW = 4;  minH = 4;  break;
+        case WidgetKind::bar:
+        case WidgetKind::meter:    break;
+    }
 
     LayoutWidget out;
     out.kind = kind;
@@ -94,11 +133,13 @@ inline LayoutWidget sanitizedWidget (WidgetKind kind, double x, double y, double
     out.h = std::clamp (snap (std::isfinite (h) ? h : 0.0), minH, kScreenHeight);
     out.x = std::clamp (snap (std::isfinite (x) ? x : 0.0), 0, kScreenWidth - out.w);
     out.y = std::clamp (snap (std::isfinite (y) ? y : 0.0), 0, kScreenHeight - out.h);
-    const bool known = controlKind == "encoder" || controlKind == "fader" || controlKind == "pad" || controlKind == "button";
-    if (kind != WidgetKind::label && known && controlIndex >= 0 && controlIndex < 128)
+    // One control is the face of a dial, a bar, a value and a pad; an envelope has its four
+    // stages, a meter its source, and a label and a divider nothing (the caller sets those).
+    const bool oneControl = kind == WidgetKind::dial || kind == WidgetKind::bar || kind == WidgetKind::value || kind == WidgetKind::pad;
+    if (const auto control = sanitizedControl (controlKind, controlIndex); oneControl && ! control.empty())
     {
-        out.controlKind = controlKind;
-        out.controlIndex = controlIndex;
+        out.controlKind = control.kind;
+        out.controlIndex = control.index;
     }
     out.text = text;
     return out;

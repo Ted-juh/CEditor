@@ -685,7 +685,8 @@ function mockStageScreen(kind, state, cursor, library) {
     values, with the page's own layout after each when it has one. The preview draws from this,
     and so does the Controller's Screen tab while a widget is being dragged. `turned` holds the
     positions of knobs turned in the preview, by "pageId/slotId". */
-export function controlPageScreen(page, { active = -1, turned = {}, number = 1, count = 1 } = {}) {
+export function controlPageScreen(page, { active = -1, turned = {}, number = 1, count = 1, parts = [],
+                                          levelOf = () => [0, 0] } = {}) {
   const positionOf = (slot) => turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0;
   const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
     label: slot.shortLabel || slot.displayName,
@@ -697,7 +698,8 @@ export function controlPageScreen(page, { active = -1, turned = {}, number = 1, 
   const values = rackStatePayload(active, slots, { number, count, envelopeLayout: page.envelopeLayout && !laidOut });
   if (laidOut) {
     // A laid-out page: its widgets after the labels, their values after the knobs'.
-    const views = layoutViews(laidOut, page, { activeEncoder: active, positionOf });
+    // `parts` are the rack's, for a meter's name; `levelOf` its levels (the mock has no audio).
+    const views = layoutViews(laidOut, page, { activeEncoder: active, positionOf, parts, levelOf });
     appendLayoutValues(values, views, appendLayoutLabels(labels, views));
   }
   return { labels, values };
@@ -711,7 +713,8 @@ export function mockSurfaceScreen(state, cursor, library) {
   if (pageIndex < pages.length) {
     const page = pages[pageIndex];
     const { labels, values } = controlPageScreen(page, { active: cursor.active, turned: cursor.turned,
-                                                         number: pageIndex + 1, count: pages.length });
+                                                         number: pageIndex + 1, count: pages.length,
+                                                         parts: state?.rack?.parts ?? [] });
     return { labels, values,
              call: '', payload: [], pageIndex, pageCount, pageKind: 'control', pageId: page.pageId,
              onKeyboard: false, received: true };

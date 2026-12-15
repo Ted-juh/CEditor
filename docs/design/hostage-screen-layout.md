@@ -24,11 +24,20 @@ without one is the eight knobs, exactly as before.
 | `bar` | a control as a fader: upright when taller than wide, flat otherwise | 8 x 8 |
 | `value` | a control's value as large text, its name under it when there is room | 24 x 16 |
 | `label` | words; with none of its own, the page's name | 8 x 12 |
+| `envelope` | four controls as one attack, decay, sustain and release | 64 x 40 |
+| `pad` | a pad or a button as a tile, lit while it is latched or held | 24 x 20 |
+| `meter` | the level of the master or of a part, left and right | 8 x 8 |
+| `divider` | a line along its longer side | 4 x 4 |
 
 A widget is the **face of a hardware control** (`control: { kind, index }`: encoder 3, fader 2), not
 of a parameter. What the control does stays where it is, in the page's slots, so there is one model
 and two views of it: assign a parameter to encoder 3 and the dial for encoder 3 shows it. A widget
 on a control with nothing assigned is drawn unlit, as an empty knob is.
+
+Three kinds are not the face of one control. An envelope has four (`controls`: attack, decay,
+sustain, release, each a control or none) and is drawn once any of them is assigned. A meter has a
+source (`source: { kind: 'master' }`, or `{ kind: 'part', index }` for the rack's nth part) and reads
+the peaks the METERS page reads; a part the rack has not got is drawn empty. A divider has nothing.
 
 Positions and sizes snap to 4 pixels and stay on the screen. Colours and the knob come from the
 CTRL49 theme, as on every other page; a dial is drawn at the size the theme's strip has (64 pixels
@@ -44,7 +53,9 @@ before:
 - `set_labels` … `[76][1][count]` then `count` x `[kind][x/4][y/4][w/4][h/4][len][label]`
 - `set_values` … `[2][count]` then `count` x `[flags][position 0-127][len][text]`
 
-Kinds: 1 dial, 2 bar, 3 value, 4 label. Flags: 1 the control turned last, 2 assigned, 4 assigned and
+Kinds: 1 dial, 2 bar, 3 value, 4 label, 5 envelope, 6 pad, 7 meter, 8 divider. An envelope's text
+is four bytes, its stages' positions; a pad's position is 127 while it is on; a meter's position is
+its left level and its text one byte, the right (both `metersLevelByte`). Flags: 1 the control turned last, 2 assigned, 4 assigned and
 unresolved. A `set_labels` without the mark ends the layout. The labels payload is held under 800
 bytes; widgets that do not fit are left off the end. The bytes are built twice, in
 `CE/src/ControlSurface/Ctrl49ScreenLayout.h` for the keyboard and in
@@ -70,10 +81,18 @@ is the editor's: a player shows a layout and cannot change one.
    control with nothing assigned. Under the screen: which control the widget shows, as what, and
    under what name. Five starting points. The rules are in `screen/screenLayout.js`, tested without
    a browser; `browser-checks/screenLayoutEditor.mjs` drives the tab.
-3. **More to draw.** An envelope from four controls, pad tiles, meters, dividers.
+3. **More to draw** (done). An envelope from four controls, pad tiles, meters and dividers, from
+   the same strip. An envelope takes four free faders for its stages, else four encoders, and a
+   parameter dropped on it goes to the stage that quarter of it is; its inspector has a control for
+   each stage. A meter's inspector chooses the master or a part. While a page with a meter shows,
+   the host keeps the rack's peaks for it as it does for the METERS page. In the editor a meter
+   shows a sample level, since nothing is playing there. A sixth starting point: four dials and an
+   envelope.
 
 ## Not known yet
 
 - What a real CTRL49 makes of 24 widgets a frame. The draw is rectangles, text and one image a
   dial, which is what the standard page does eight times over; it has not been timed on hardware.
 - Dials at other sizes need a strip rendered per size, on save or shipped.
+- A meter on a real keyboard: the levels travel with every redraw, ten a second, and that has only
+  been run against the host's tests and the preview, where there is no audio.

@@ -2609,6 +2609,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     const auto performancePage = layout.performance;
 
     Bytes labels, state, stage;
+    bool layoutMeters = false;      // a control page with meters on its screen is showing
     std::string stageCall;
     if (reducer.page()!=layout.lineCheck)
     {
@@ -3497,12 +3498,28 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         state = buildRackStatePayload (reducer.activeSlot(), views, reducer.page() + 1, controlPages);
         // A laid-out page: where its widgets sit after the labels, what they show after the
         // values (Ctrl49ScreenLayout.h). Without one, the ADSR page says it is one.
-        const auto widgets = service.surfaceLayoutViews (page.pageId, reducer.activeSlot());
+        // Meters on it read the rack's peaks since the last redraw, as the METERS page does.
+        layoutMeters = service.pageShowsMeters (page.pageId);
+        host::InstrumentHostService::SurfaceMeters meters;
+        if (layoutMeters)
+            meters = service.takeSurfaceMeters();
+        const auto widgets = service.surfaceLayoutViews (page.pageId, reducer.activeSlot(),
+            [&meters] (const juce::String& id) -> std::array<int, 2>
+            {
+                if (id == "@master")
+                    return { metersLevelByte (meters.masterLeft), metersLevelByte (meters.masterRight) };
+                for (const auto& reading : meters.parts)
+                    if (reading.id == id)
+                        return { metersLevelByte (reading.left), metersLevelByte (reading.right) };
+                return { 0, 0 };
+            });
         if (! widgets.empty())
             appendLayoutValues (state, widgets, appendLayoutLabels (labels, widgets));
         else if (page.envelopeLayout)
             state.push_back (1);
     }
+
+    service.showLayoutMeters (layoutMeters);
 
     // Only bytes that changed travel — the display link is slow and redraws flicker.
     if (toHardware && session != nullptr)

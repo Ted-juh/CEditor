@@ -287,3 +287,135 @@ test('editing: every starting point is a layout the host keeps, with nothing ove
       if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${template.id}: ${JSON.stringify(a)} ${JSON.stringify(b)}`);
   }
 });
+
+function controlPageBytes(layout, page, options) {
+  const encoders = (page.slots ?? []).filter((s) => (s.kind ?? 'encoder') === 'encoder').slice(0, 8)
+    .map((s) => ({ label: s.shortLabel, position: Math.round((s.value ?? 0) * 127), assigned: s.assigned, resolved: s.resolved, valueText: s.valueText ?? '' }));
+  const labels = rackLabelPayload(page.name, encoders);
+  const values = rackStatePayload(0, encoders, { number: 1, count: 1 });
+  const views = layoutViews(layout, page, options);
+  appendLayoutValues(values, views, appendLayoutLabels(labels, views));
+  return { labels, values };
+}
+
+// --- an envelope, a pad's tile, a meter and a divider ---------------------------------------
+const MORE_PAGE = {
+  pageId: 'p2', name: 'Shape',
+  slots: [slot('fader', 0, 'ADSR attack', 0.25), slot('fader', 1, 'ADSR decay', 0.5), slot('fader', 2, 'ADSR sustain', 1),
+          slot('pad', 0, 'Hold', 0, 'On', { latched: true }), slot('pad', 1, 'Mono', 0, 'Off')],
+};
+const MORE = { widgets: [
+  { kind: 'envelope', x: 8, y: 32, w: 208, h: 100, text: 'Amp',
+    controls: [{ kind: 'fader', index: 0 }, { kind: 'fader', index: 1 }, { kind: 'fader', index: 2 }, { kind: 'fader', index: 3 }] },
+  { kind: 'pad', x: 240, y: 32, w: 56, h: 40, control: { kind: 'pad', index: 0 } },
+  { kind: 'pad', x: 304, y: 32, w: 56, h: 40, control: { kind: 'pad', index: 1 } },
+  { kind: 'meter', x: 400, y: 32, w: 20, h: 120, source: { kind: 'master' } },
+  { kind: 'meter', x: 240, y: 100, w: 120, h: 28, source: { kind: 'part', index: 1 } },
+  { kind: 'meter', x: 440, y: 32, w: 20, h: 120, source: { kind: 'part', index: 7 } },
+  { kind: 'divider', x: 8, y: 160, w: 464, h: 4 },
+] };
+const PARTS = [{ partId: 'a', name: 'Bass' }, { partId: 'b', name: 'Lead synth' }];
+const LEVELS = { levelOf: (source) => (source.kind === 'master' ? [100, 124] : [64, 32]), parts: PARTS };
+
+test('the four other kinds are kept as what they are the face of', () => {
+  const kept = sanitizeLayout({ widgets: [
+    { kind: 'envelope', x: 0, y: 0, w: 10, h: 10, control: { kind: 'encoder', index: 0 }, controls: [{ kind: 'fader', index: 0 }, { kind: 'wheel', index: 0 }] },
+    { kind: 'meter', x: 0, y: 0, w: 1, h: 1, source: { kind: 'part', index: 2 }, control: { kind: 'fader', index: 0 } },
+    { kind: 'meter', x: 0, y: 0, w: 20, h: 20, source: { kind: 'moon' } },
+    { kind: 'divider', x: 3, y: 3, w: 1, h: 1, control: { kind: 'fader', index: 0 }, text: 'x' },
+    { kind: 'pad', x: 0, y: 0, w: 1, h: 1, control: { kind: 'pad', index: 3 } },
+  ] });
+  assert.deepEqual(kept.widgets[0], { kind: 'envelope', x: 0, y: 0, w: 64, h: 40, controls: [{ kind: 'fader', index: 0 }, null, null, null] },
+    'an envelope has four stages and no control of its own');
+  assert.deepEqual(kept.widgets[1], { kind: 'meter', x: 0, y: 0, w: 8, h: 8, source: { kind: 'part', index: 2 } });
+  assert.deepEqual(kept.widgets[2].source, { kind: 'master' }, 'a meter of nothing known meters the master');
+  assert.deepEqual(kept.widgets[3], { kind: 'divider', x: 4, y: 4, w: 4, h: 4, text: 'x' });
+  assert.deepEqual(kept.widgets[4], { kind: 'pad', x: 0, y: 0, w: 24, h: 20, control: { kind: 'pad', index: 3 } });
+});
+
+test('what they show: four positions, a pad that is on, two levels', () => {
+  const views = layoutViews(MORE, MORE_PAGE, LEVELS);
+  assert.deepEqual([views[0].label, views[0].flags, [...views[0].valueText].map((c) => c.charCodeAt(0))], ['Amp', 2, [32, 64, 127, 0]],
+    'an envelope is drawn once a stage is assigned; a stage with nothing on it is at nothing');
+  assert.deepEqual([views[1].label, views[1].position, views[1].flags], ['Hold', 127, 2], 'a latched pad is on');
+  assert.deepEqual([views[2].label, views[2].position], ['Mono', 0]);
+  assert.deepEqual([views[3].label, views[3].position, views[3].valueText.charCodeAt(0), views[3].flags], ['Master', 100, 124, 2]);
+  assert.deepEqual([views[4].label, views[4].position, views[4].valueText.charCodeAt(0)], ['Lead synth', 64, 32], 'a part by its place in the rack');
+  assert.deepEqual([views[5].label, views[5].flags, views[5].position], ['', 0, 0], 'a part the rack does not have meters nothing');
+  assert.deepEqual([views[6].label, views[6].flags], ['', 0]);
+  assert.equal(layoutViews({ widgets: [{ ...MORE.widgets[1], control: { kind: 'pad', index: 1 } }] }, { ...MORE_PAGE,
+    slots: [slot('pad', 1, 'Mono', 1)] })[0].position, 127, 'a held pad is on');
+});
+
+test('their bytes (the vector CE/tests/Ctrl49RackDisplayTests.cpp holds too)', () => {
+  const views = layoutViews({ widgets: [MORE.widgets[0], MORE.widgets[1], MORE.widgets[3], MORE.widgets[6]] }, MORE_PAGE, LEVELS);
+  const labels = [], values = [];
+  appendLayoutValues(values, views, appendLayoutLabels(labels, views));
+  assert.deepEqual(labels, [
+    76, 1, 4,
+    5, 2, 8, 52, 25, 3, ...Buffer.from('Amp'),
+    6, 60, 8, 14, 10, 4, ...Buffer.from('Hold'),
+    7, 100, 8, 5, 30, 6, ...Buffer.from('Master'),
+    8, 2, 40, 116, 1, 0,
+  ]);
+  assert.deepEqual(values, [2, 4, 2, 0, 4, 32, 64, 127, 0, 2, 127, 2, ...Buffer.from('On'), 2, 100, 1, 124, 0, 0, 0]);
+});
+
+test('the keyboard draws them: the envelope\'s line, a lit tile, two levels, a line', async () => {
+  const p = await page();
+  const { labels, values } = controlPageBytes(MORE, MORE_PAGE, LEVELS);
+  p.call('set_labels', labels);
+  p.call('set_values', values);
+  const calls = p.draw();
+  const rects = calls.filter((c) => c.kind === 'rect');
+  const texts = calls.filter((c) => c.kind === 'text');
+  const READY = 0xFF2DD4BF, WARN = 0xFFFF4D6A, DIM = 0xFF6B7393;
+
+  assert.ok(rects.some((c) => c.x === 8 && c.y === 32 && c.w === 208 && c.h === 100 && c.c === ROW), 'the envelope\'s box');
+  const line = rects.filter((c) => c.c === ORANGE && c.x >= 12 && c.x < 216 && c.y >= 32 && c.y < 132 && c.w <= 3);
+  assert.ok(line.length > 20, `its line, drawn in steps (${line.length})`);
+  assert.equal(Math.min(...line.map((c) => c.y)), 32 + 100 - 5 - 78, 'up to the top of its reach, under its name');
+  assert.ok(line.every((c) => c.x + c.w <= 216), 'and inside the box');
+  assert.ok(texts.some((c) => c.text === 'Amp' && c.y === 34));
+
+  assert.ok(rects.some((c) => c.x === 240 && c.y === 32 && c.w === 56 && c.h === 40 && c.c === ORANGE), 'a pad that is on is filled');
+  assert.ok(rects.some((c) => c.x === 304 && c.y === 32 && c.w === 56 && c.h === 40 && c.c === ROW), 'one that is off is not');
+  assert.ok(texts.some((c) => c.text === 'Hold') && texts.some((c) => c.text === 'Mono'));
+
+  const master = rects.filter((c) => c.x >= 400 && c.x < 420 && c.y >= 32 && c.y < 152);
+  assert.deepEqual(master.map((c) => [c.x, c.w, c.h, c.c]), [[402, 7, 120, ROW], [402, 7, 94, READY], [411, 7, 120, ROW], [411, 7, 117, WARN]],
+    'left and right side by side, each its track and its level, the loud one in the warning colour');
+  assert.ok(!texts.some((c) => c.text === 'Master' && c.x >= 400 && c.x < 420), 'too narrow for its name, it is drawn without one');
+  const part = rects.filter((c) => c.x === 240 && c.y >= 100 && c.y < 128);
+  assert.deepEqual(part.map((c) => [c.y, c.w, c.h, c.c]), [[114, 120, 6, ROW], [114, 60, 6, READY], [122, 120, 6, ROW], [122, 30, 6, READY]],
+    'a flat meter: left over right, under its name');
+  assert.ok(!rects.some((c) => c.x >= 440 && c.x < 460 && c.c === READY), 'a meter of a part that is not there shows no level');
+
+  assert.ok(rects.some((c) => c.x === 8 && c.y === 161 && c.w === 464 && c.h === 2), 'the divider, through the middle of its box');
+  assert.equal(p.asked(), 0);
+  p.close();
+});
+
+test('editing: an envelope takes four faders in a row, a pad a pad, a meter the master', async () => {
+  const { addWidget, changeWidget, LAYOUT_TEMPLATES } = await import('../src/CE_Application/screen/screenLayout.js');
+  const controls = [...Array.from({ length: 8 }, (_, index) => ({ kind: 'encoder', index })),
+                    ...Array.from({ length: 9 }, (_, index) => ({ kind: 'fader', index })),
+                    ...Array.from({ length: 8 }, (_, index) => ({ kind: 'pad', index }))];
+  const title = LAYOUT_TEMPLATES.find((t) => t.id === 'title').make();
+  const one = addWidget(title, 'envelope', { controls });
+  assert.deepEqual(one.layout.widgets[1].controls, [0, 1, 2, 3].map((index) => ({ kind: 'fader', index })));
+  const two = addWidget(one.layout, 'envelope', { controls });
+  assert.deepEqual(two.layout.widgets[2].controls, [4, 5, 6, 7].map((index) => ({ kind: 'fader', index })), 'the next four');
+  const three = addWidget(two.layout, 'envelope', { controls });
+  assert.deepEqual(three.layout.widgets[3].controls, [0, 1, 2, 3].map((index) => ({ kind: 'encoder', index })), 'then encoders');
+  assert.deepEqual(addWidget(three.layout, 'bar', { controls }).layout.widgets[4].control, { kind: 'fader', index: 8 },
+    'a bar does not take a fader an envelope shows');
+  assert.deepEqual(addWidget(title, 'envelope', { controls: controls.slice(0, 3) }).layout.widgets[1].controls, [null, null, null, null]);
+  assert.deepEqual(addWidget(title, 'pad', { controls }).layout.widgets[1].control, { kind: 'pad', index: 0 });
+  assert.equal(addWidget(title, 'pad', { controls: controls.slice(0, 8) }).layout.widgets[1].control, undefined, 'a tile is no knob\'s face');
+  assert.deepEqual(addWidget(title, 'meter', { controls }).layout.widgets[1].source, { kind: 'master' });
+  assert.equal(addWidget(title, 'divider', { controls }).layout.widgets[1].control, undefined);
+  const staged = changeWidget(one.layout, 1, { controls: [null, { kind: 'encoder', index: 5 }, null, null] });
+  assert.deepEqual(staged.widgets[1].controls, [null, { kind: 'encoder', index: 5 }, null, null]);
+  assert.deepEqual(changeWidget(addWidget(title, 'meter', {}).layout, 1, { source: { kind: 'part', index: 3 } }).widgets[1].source, { kind: 'part', index: 3 });
+});

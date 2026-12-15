@@ -614,12 +614,18 @@ Controller's **Screen** tab, beside Overview, Encoders, Pads and Faders. It show
 screen as the keyboard will draw it, in the CTRL49 theme, with a box over each thing on it.
 
 - **Start from** gives a whole screen to begin with: **What is assigned** (a dial for each encoder in
-  use, a bar for each fader in use), **Eight dials**, **Four dials, four bars**, **One big value**, or
-  **Only the title**.
-- **Add** puts a **Dial**, a **Bar**, a **Value** or a **Label** on the screen: click for the next free
-  place, or drag it to where you want it. A dial is a knob with its name and value; a bar is a fader,
-  upright when it is taller than wide; a value is the number, large; a label is words, and with none
-  of its own it shows the page's name. A page takes 24.
+  use, a bar for each fader in use), **Eight dials**, **Four dials, four bars**, **Four dials, an
+  envelope**, **One big value**, or **Only the title**.
+- **Add** puts a **Dial**, a **Bar**, a **Value**, a **Pad**, an **Envelope**, a **Meter**, a **Label**
+  or a **Line** on the screen: click for the next free place, or drag it to where you want it. A dial
+  is a knob with its name and value; a bar is a fader, upright when it is taller than wide; a value is
+  the number, large; a label is words, and with none of its own it shows the page's name. A page
+  takes 24.
+- A **Pad** is a pad or a button as a tile, lit while it is on. An **Envelope** draws four controls as
+  one attack, decay, sustain and release: it takes four free faders, and **Attack**, **Decay**,
+  **Sustain** and **Release** under the screen change which. A **Meter** shows the level of the master
+  or of one part of the rack, left and right; here it shows a sample level, and on the keyboard the
+  rack's own. A **Line** separates groups, and stands upright when it is taller than wide.
 - **Drag** a box to move it and its handles to size it. It moves in steps of four pixels and is pulled
   level with its neighbours, with a line to show it; hold **Alt** to place it freely. The arrow keys
   move the selected box, **Shift** and an arrow size it, **Delete** removes it.
@@ -628,6 +634,7 @@ screen as the keyboard will draw it, in the CTRL49 theme, with a box over each t
   how it is drawn, and **Name** gives it a name other than the parameter's.
 - **Assigning is what it was.** Select a box and the Assignment panel on the right is that control's.
   Drag a parameter from the list onto a box to assign it, or onto an empty place for a new dial there.
+  On an envelope it goes to the stage you drop it on: attack at the left, release at the right.
 
 **Standard screen** goes back to the eight knobs. The layout is saved with the page. A dial is drawn
 at the size the theme's knob has, whatever the size of its box; bars, values and labels fill theirs.

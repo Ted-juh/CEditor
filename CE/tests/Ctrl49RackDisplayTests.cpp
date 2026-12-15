@@ -411,6 +411,34 @@ int main()
         WidgetKind kind {};
         check (widgetKindFromName ("value", kind) && kind == WidgetKind::value && ! widgetKindFromName ("sprite", kind),
                "a widget's kind is one of four names");
+        // An envelope, a pad, a meter and a line: the vector ctrl49ScreenLayout.test.js pins too.
+        {
+            std::vector<LayoutWidgetView> more {
+                { WidgetKind::envelope, 8, 32, 208, 100, "Amp", 2, 0, std::string ({ (char) 32, (char) 64, (char) 127, (char) 0 }) },
+                { WidgetKind::pad, 240, 32, 56, 40, "Hold", 2, 127, "On" },
+                { WidgetKind::meter, 400, 32, 20, 120, "Master", 2, 100, std::string (1, (char) 124) },
+                { WidgetKind::divider, 8, 160, 464, 4, "", 0, 0, "" } };
+            Bytes fixed, moving;
+            const auto kept = appendLayoutLabels (fixed, more);
+            appendLayoutValues (moving, more, kept);
+            const Bytes wantFixed { 76, 1, 4,  5, 2, 8, 52, 25, 3, 'A', 'm', 'p',  6, 60, 8, 14, 10, 4, 'H', 'o', 'l', 'd',
+                                    7, 100, 8, 5, 30, 6, 'M', 'a', 's', 't', 'e', 'r',  8, 2, 40, 116, 1, 0 };
+            const Bytes wantMoving { 2, 4,  2, 0, 4, 32, 64, 127, 0,  2, 127, 2, 'O', 'n',  2, 100, 1, 124,  0, 0, 0 };
+            check (kept == 4 && fixed == wantFixed, "an envelope, a pad, a meter and a line travel as kinds 5 to 8");
+            check (moving == wantMoving, "an envelope's four stages and a meter's right level ride in the text, zeros included");
+
+            const auto pad = sanitizedWidget (WidgetKind::pad, 0, 0, 4, 4, "pad", 3, "");
+            const auto line = sanitizedWidget (WidgetKind::divider, 0, 0, 1, 1, "encoder", 0, "");
+            const auto env = sanitizedWidget (WidgetKind::envelope, 0, 0, 8, 8, "fader", 0, "");
+            WidgetKind named = WidgetKind::dial;
+            check (pad.w == 24 && pad.h == 20 && pad.controlKind == "pad" && pad.controlIndex == 3, "a pad is the face of one control");
+            check (line.w == 4 && line.h == 4 && line.controlKind.empty() && env.w == 64 && env.h == 40 && env.controlKind.empty(),
+                   "a line has no control, and an envelope has its four stages in place of one");
+            check (widgetKindFromName ("envelope", named) && named == WidgetKind::envelope
+                     && widgetKindFromName ("meter", named) && named == WidgetKind::meter && ! widgetKindFromName ("scope", named),
+                   "the new kinds have names");
+        }
+
         check (fitWidgetLabel ("VCF resonance", 80) == "VCF resonance" && fitWidgetLabel ("ADSR attack", 44) == "attack"
                  && fitWidgetLabel ("LFO depth to osc A/B", 80) == "to osc A/B" && fitWidgetLabel ("Oscillator", 28) == "Osci"
                  && fitWidgetLabel ("  ", 80).empty()

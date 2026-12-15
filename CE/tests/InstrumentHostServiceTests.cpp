@@ -5790,9 +5790,62 @@ void testScreenLayoutOfAControlPage()
                  && page->screenLayout[2].controlIndex == 8,
                "it is saved with the rack and comes back");
 
+        // An envelope's four stages, a meter's source, a pad and a line.
+        const auto control = [] (const char* kind, int index)
+        {
+            auto* object = new juce::DynamicObject();
+            object->setProperty ("kind", kind);
+            object->setProperty ("index", index);
+            return juce::var (object);
+        };
+        auto envelope = widget ("envelope", 8, 32, 208, 100, "encoder", 0);
+        envelope.getDynamicObject()->setProperty ("controls", juce::Array<juce::var> { control ("fader", 0), control ("fader", 1), juce::var(), control ("wheel", 0) });
+        auto master = widget ("meter", 400, 32, 20, 120, nullptr, 0);
+        auto second = widget ("meter", 424, 32, 20, 120, nullptr, 0);
+        {
+            auto* source = new juce::DynamicObject();
+            source->setProperty ("kind", "part");
+            source->setProperty ("index", 5);
+            second.getDynamicObject()->setProperty ("source", juce::var (source));
+        }
+        h.cmd ("setScreenLayout", { { "pageId", pageId },
+                                    { "layout", layoutOf ({ envelope, master, second, widget ("pad", 240, 32, 56, 40, "pad", 2),
+                                                            widget ("divider", 8, 160, 464, 4, "encoder", 0) }) } });
+        const auto& more = h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout;
+        check (more.size() == 5 && more[0].controlKind.empty() && more[0].stages[0].kind == "fader" && more[0].stages[1].index == 1
+                 && more[0].stages[2].empty() && more[0].stages[3].empty(),
+               "an envelope keeps a control for each stage, and none where it was given none or one nobody has");
+        check (more.size() == 5 && more[1].meterPart == -1 && more[2].meterPart == 5 && more[3].controlKind == "pad"
+                 && more[3].controlIndex == 2 && more[4].controlKind.empty(),
+               "a meter keeps its source, a pad its control, and a line nothing");
+        check (h.service->pageShowsMeters (pageId) && ! h.service->pageShowsMeters ("nobody"), "a page with a meter says so");
+
+        const auto shown = h.service->surfaceLayoutViews (pageId, 0, [] (const juce::String& id) -> std::array<int, 2>
+        {
+            return id == "@master" ? std::array<int, 2> { 100, 124 } : std::array<int, 2> { 9, 9 };
+        });
+        check (shown.size() == 5 && shown[0].flags == 0 && shown[0].valueText == std::string (4, '\0'),
+               "an envelope with nothing assigned is four stages at rest");
+        check (shown.size() == 5 && shown[1].label == "Master" && shown[1].flags == 2 && shown[1].position == 100
+                 && shown[1].valueText == std::string (1, (char) 124),
+               "the master's meter reads the levels it is handed");
+        check (shown.size() == 5 && shown[2].flags == 0 && shown[2].position == 0 && shown[2].label.empty(),
+               "a meter of a part the rack has not got is drawn empty");
+        check (shown.size() == 5 && shown[3].flags == 0 && shown[3].position == 0 && shown[4].label.empty(),
+               "a pad with nothing on it is off");
+
+        const auto* widgetsState = h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {}).getArray()
+                                      ->getReference (0).getProperty ("screenLayout", {}).getProperty ("widgets", {}).getArray();
+        check (widgetsState != nullptr && widgetsState->size() == 5
+                 && widgetsState->getReference (0).getProperty ("controls", {}).size() == 4
+                 && widgetsState->getReference (0).getProperty ("controls", {})[1].getProperty ("index", -1) == juce::var (1)
+                 && widgetsState->getReference (0).getProperty ("controls", {})[2].isVoid()
+                 && widgetsState->getReference (2).getProperty ("source", {}).getProperty ("kind", {}).toString() == "part",
+               "and the state carries the stages and the source to the editor");
+
         h.cmd ("setTryAsPlayer", { { "on", true } });
         h.cmd ("setScreenLayout", { { "pageId", pageId }, { "layout", juce::var() } });
-        check (h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout.size() == 3
+        check (h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout.size() == 5
                  && h.emits.lastError().contains ("HoSTage editor"),
                "a player shows it and cannot change it");
         h.cmd ("setTryAsPlayer", { { "on", false } });

@@ -1,7 +1,8 @@
 // The Controller's Screen tab in a real browser: a control page's screen laid out by hand.
 // Widgets are added from the strip, dragged, sized by their handles and by the keys, snapped
 // to each other, given another control and another look, and removed; a parameter dropped on
-// the screen is assigned; a player has no such tab. The canvas under the handles runs the
+// the screen is assigned; an envelope, a pad, a meter and a line are added and set; a player
+// has no such tab. The canvas under the handles runs the
 // keyboard's own page program, and is read back as pixels.
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
@@ -191,6 +192,57 @@ try {
   await page.keyboard.press('Delete');
   await count('4 of 24');
   assert.deepEqual((await widgets()).map((w) => w.kind), ['label', 'bar', 'value', 'dial']);
+
+  // Step three's widgets come from the same strip. An envelope takes four faders in a row for
+  // its stages, a pad a pad, a meter the master, and a line nothing.
+  for (const kind of ['envelope', 'pad', 'meter', 'divider']) await editor.getByTestId(`screen-add-${kind}`).click();
+  await count('8 of 24');
+  const added = (await widgets()).slice(4);
+  assert.deepEqual(added.map((w) => w.kind), ['envelope', 'pad', 'meter', 'divider']);
+  assert.ok(added[0].controls.length === 4 && added[0].controls.every((c) => c?.kind === 'fader'), 'four faders, one a stage');
+  assert.deepEqual(added[0].controls.map((c) => c.index), [0, 1, 3, 4], 'the first four the bar has not got');
+  assert.ok(['pad', 'button'].includes(added[1].control?.kind), 'a pad tile is the face of a pad');
+  assert.deepEqual([added[2].source, added[3].control, added[3].controls], [{ kind: 'master' }, undefined, undefined]);
+
+  // The envelope's inspector has a control for each stage, and a parameter dropped on a quarter
+  // of it goes to that quarter's stage.
+  await editor.getByTestId('screen-widget-4').click();
+  await editor.getByTestId('screen-widget-stage-release').selectOption('encoder/7');
+  await page.waitForFunction(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    let state; store.hostState.subscribe((value) => { state = value; })();
+    const c = state.rack.pages[0]?.screenLayout?.widgets?.[4]?.controls?.[3];
+    return c?.kind === 'encoder' && c.index === 7;
+  });
+  const env = (await widgets())[4];
+  const stageBox = await stage.boundingBox();
+  await page.getByTestId('surface-param').filter({ hasText: 'Wave' }).dragTo(stage, {
+    targetPosition: { x: ((env.x + env.w * 0.375) * stageBox.width) / 480, y: ((env.y + env.h / 2) * stageBox.height) / 272 } });
+  await page.waitForFunction(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    let state; store.hostState.subscribe((value) => { state = value; })();
+    return state.rack.pages[0].slots.some((s) => s.kind === 'fader' && s.index === 1 && s.assigned);
+  });
+  assert.equal((await widgets()).length, 8, 'dropped on the envelope, a parameter makes no new dial');
+
+  // A meter reads the master or a part of the rack, and the keyboard's page draws all four.
+  await editor.getByTestId('screen-widget-6').click();
+  assert.ok((await editor.getByTestId('screen-widget-source').locator('option').allInnerTexts()).includes('Master'));
+  const meter = (await widgets())[6];
+  await page.waitForFunction(([x, y, w, h]) => {
+    const c = document.querySelector('[data-testid=screen-layout-canvas]');
+    const { data } = c.getContext('2d').getImageData(x, y, w, h);
+    let lit = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 200) lit += 1;
+    return lit > 40;
+  }, [meter.x, meter.y, meter.w, meter.h]);
+  assert.equal(await editor.getByTestId('screen-layout-failure').count(), 0);
+  await shot('5-step-three');
+  for (let i = 0; i < 4; i++) {
+    await editor.getByTestId('screen-widget-4').click();
+    await page.keyboard.press('Delete');
+  }
+  await count('4 of 24');
 
   // A player shows a page's screen and does not lay it out.
   await page.evaluate(async () => {

@@ -20363,7 +20363,8 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
     return out;
 }
 
-std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews (const juce::String& pageId, int activeEncoder) const
+std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews (const juce::String& pageId, int activeEncoder,
+                                                                              const LayoutLevels& levelOf) const
 {
     std::vector<ctrl49::LayoutWidgetView> out;
     const auto* page = rack.getPerformance().findPage (pageId);
@@ -20371,6 +20372,28 @@ std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews 
         return out;
 
     const auto slots = surfaceSlots (pageId);      // one a slot, in the page's own order
+    // The slot a control is playing now: a fader's is on its bank's layer, a pad's on its own.
+    const auto slotOf = [page] (const juce::String& kind, int index) -> const ControlSlot*
+    {
+        int layer = 0;
+        if (kind == "fader")
+            layer = page->faderLayers.active;
+        else if (kind == "pad")
+            if (const auto it = page->padLayers.find (index); it != page->padLayers.end())
+                layer = it->second.active;
+        return page->findSurfaceSlot (kind, index, layer);
+    };
+    // What that slot shows, when something is assigned to it.
+    const auto liveOf = [page, &slots] (const ControlSlot* slot) -> const SurfaceSlot*
+    {
+        if (slot == nullptr)
+            return nullptr;
+        const auto index = (int) (slot - page->slots.begin());
+        return index >= 0 && index < slots.size() && slots.getReference (index).assigned ? &slots.getReference (index) : nullptr;
+    };
+    const auto byteOf = [] (float position) { return juce::jlimit (0, 127, (int) std::lround (position * 127.0f)); };
+
+    const auto& parts = rack.getPerformance().parts;
     for (const auto& widget : page->screenLayout)
     {
         ctrl49::LayoutWidgetView view;
@@ -20384,28 +20407,59 @@ std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews 
         {
             if (view.label.empty()) view.label = page->name.toStdString();
         }
+        else if (widget.kind == ctrl49::WidgetKind::divider)
+        {
+            view.label.clear();
+        }
+        else if (widget.kind == ctrl49::WidgetKind::envelope)
+        {
+            // Its four stages, each the slot behind its control: drawn once any is assigned.
+            for (const auto& stage : widget.stages)
+            {
+                const auto* live = stage.empty() ? nullptr : liveOf (slotOf (juce::String (stage.kind), stage.index));
+                if (live != nullptr)
+                    view.flags |= 2 | (live->resolved ? 0 : 4);
+                view.valueText += (char) (live != nullptr ? byteOf (live->position) : 0);
+            }
+        }
+        else if (widget.kind == ctrl49::WidgetKind::meter)
+        {
+            // The master, or the rack's nth part: a part that is gone is drawn empty.
+            const bool master = widget.meterPart < 0;
+            const auto* part = ! master && widget.meterPart < parts.size() ? &parts.getReference (widget.meterPart) : nullptr;
+            const bool there = master || part != nullptr;
+            const auto levels = there && levelOf ? levelOf (master ? juce::String ("@master") : part->partId)
+                                                 : std::array<int, 2> { 0, 0 };
+            if (view.label.empty())
+            {
+                // A part is called what it plays (screenLayout.js, meterPartName, has the same rule).
+                juce::String name ("Master");
+                if (part != nullptr)
+                    name = part->pluginName.isNotEmpty() ? part->pluginName
+                         : part->panelProfileName.isNotEmpty() ? part->panelProfileName
+                         : part->midiOutputName.isNotEmpty() ? part->midiOutputName
+                         : "Part " + juce::String (widget.meterPart + 1);
+                else if (! master)
+                    name = {};
+                view.label = ctrl49::fitWidgetLabel (name.toStdString(), juce::jmax (widget.w, 36));
+            }
+            view.flags = there ? 2 : 0;
+            view.position = juce::jlimit (0, 127, levels[0]);
+            view.valueText = std::string (1, (char) juce::jlimit (0, 127, levels[1]));
+        }
         else if (! widget.controlKind.empty())
         {
-            // The slot the control is playing now: a fader's is on its bank's layer, a pad's on its own.
             const juce::String kind (widget.controlKind);
-            int layer = 0;
-            if (kind == "fader")
-                layer = page->faderLayers.active;
-            else if (kind == "pad")
-                if (const auto it = page->padLayers.find (widget.controlIndex); it != page->padLayers.end())
-                    layer = it->second.active;
-            if (const auto* slot = page->findSurfaceSlot (kind, widget.controlIndex, layer))
+            const auto* slot = slotOf (kind, widget.controlIndex);
+            if (const auto* live = liveOf (slot))
             {
-                const auto index = (int) (slot - page->slots.begin());
-                if (index >= 0 && index < slots.size() && slots.getReference (index).assigned)
-                {
-                    const auto& live = slots.getReference (index);
-                    view.flags = 2 | (live.resolved ? 0 : 4);
-                    view.position = juce::jlimit (0, 127, (int) std::lround (live.position * 127.0f));
-                    view.valueText = live.valueText.toStdString();
-                    if (view.label.empty())
-                        view.label = ctrl49::fitWidgetLabel ((live.displayName.isNotEmpty() ? live.displayName : live.shortLabel).toStdString(), widget.w);
-                }
+                view.flags = 2 | (live->resolved ? 0 : 4);
+                // A pad is on while it is latched, or held.
+                view.position = widget.kind == ctrl49::WidgetKind::pad ? (slot->latched || live->position >= 0.5f ? 127 : 0)
+                                                                       : byteOf (live->position);
+                view.valueText = live->valueText.toStdString();
+                if (view.label.empty())
+                    view.label = ctrl49::fitWidgetLabel ((live->displayName.isNotEmpty() ? live->displayName : live->shortLabel).toStdString(), widget.w);
             }
             if (kind == "encoder" && widget.controlIndex == activeEncoder)
                 view.flags |= 1;
@@ -20413,6 +20467,13 @@ std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews 
         out.push_back (std::move (view));
     }
     return out;
+}
+
+bool InstrumentHostService::pageShowsMeters (const juce::String& pageId) const
+{
+    const auto* page = rack.getPerformance().findPage (pageId);
+    return page != nullptr && std::any_of (page->screenLayout.begin(), page->screenLayout.end(),
+                                           [] (const auto& widget) { return widget.kind == ctrl49::WidgetKind::meter; });
 }
 
 bool InstrumentHostService::moveSurfaceFader (const juce::String& pageId, int faderIndex, float position,
@@ -25056,9 +25117,10 @@ void InstrumentHostService::drainParameterEvents()
     // is hidden prevents old audio from flashing on reopening. The graph only accumulates
     // atomic peaks; all JSON allocation and event delivery happens here, at UI rate.
     const auto meterReadings = rack.drainMeters();
-    if (surfaceMetersPage)
+    if (surfaceMetersPage || layoutMetersShown.load())
     {
-        // The CTRL49's METERS page takes these at its own rate: keep the loudest until it does.
+        // The CTRL49's METERS page, or a control page with meters on its screen, takes these at
+        // its own rate: keep the loudest until it does.
         const std::scoped_lock lock (surfaceMeterLock);
         for (const auto& reading : meterReadings)
         {

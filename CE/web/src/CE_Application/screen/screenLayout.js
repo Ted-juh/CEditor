@@ -14,8 +14,19 @@
 //   set_values, after its eight texts:    [2][count]      count x [flags][position][len][text]
 //
 // What stays put travels with the labels, which are sent when they change; what moves travels
-// with the values. Kinds are 1 dial, 2 bar, 3 value, 4 label. Flags: 1 the control turned last,
-// 2 assigned, 4 assigned and unresolved.
+// with the values. Kinds are 1 dial, 2 bar, 3 value, 4 label, 5 envelope, 6 pad, 7 meter,
+// 8 divider. Flags: 1 the control turned last, 2 assigned, 4 assigned and unresolved.
+//
+// Three kinds are the face of something other than one control, and say so in a field of their
+// own:
+//
+//   envelope  controls: [attack, decay, sustain, release], each { kind, index } or null. Its
+//             text bytes are the four positions.
+//   meter     source: { kind: 'master' } or { kind: 'part', index } (the rack's nth part). Its
+//             position is the left level and its text's one byte the right.
+//   divider   nothing: a line.
+//
+// A pad is the face of one control like a dial; its position is 127 while the pad is on.
 
 const encoder = new TextEncoder();
 
@@ -32,13 +43,24 @@ export const LAYOUT_VALUES_MARK = 2;
 /** The most a set_labels payload may be with a layout in it: under the frame's 819 raw bytes. */
 export const MAX_LABEL_PAYLOAD = 800;
 
-export const WIDGET_KINDS = ['dial', 'bar', 'value', 'label'];
+export const WIDGET_KINDS = ['dial', 'bar', 'value', 'label', 'envelope', 'pad', 'meter', 'divider'];
+/** The kinds that are the face of one control. */
+export const CONTROL_WIDGETS = ['dial', 'bar', 'value', 'pad'];
+export const ENVELOPE_STAGES = ['Attack', 'Decay', 'Sustain', 'Release'];
+/** A meter's part is the rack's nth, and a rack is not longer than this. */
+export const MAX_METER_PART = 64;
 /** The least a widget can be: a dial's ring and its name; the others, enough to see. */
-export const WIDGET_MINIMUM = { dial: [64, 80], bar: [8, 8], value: [24, 16], label: [8, 12] };
+export const WIDGET_MINIMUM = { dial: [64, 80], bar: [8, 8], value: [24, 16], label: [8, 12],
+                                envelope: [64, 40], pad: [24, 20], meter: [8, 8], divider: [4, 4] };
 export const CONTROL_KINDS = ['encoder', 'fader', 'pad', 'button'];
 
 const snap = (value) => Math.round((Number.isFinite(Number(value)) ? Number(value) : 0) / SCREEN_UNIT) * SCREEN_UNIT;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+function sanitizeControl(control) {
+  return control && CONTROL_KINDS.includes(control.kind) && Number.isInteger(control.index)
+    && control.index >= 0 && control.index < 128 ? { kind: control.kind, index: control.index } : null;
+}
 
 function sanitizeWidget(raw) {
   if (!raw || typeof raw !== 'object' || !WIDGET_KINDS.includes(raw.kind)) return null;
@@ -46,10 +68,17 @@ function sanitizeWidget(raw) {
   const w = clamp(snap(raw.w), minW, SCREEN_WIDTH);
   const h = clamp(snap(raw.h), minH, SCREEN_HEIGHT);
   const widget = { kind: raw.kind, x: clamp(snap(raw.x), 0, SCREEN_WIDTH - w), y: clamp(snap(raw.y), 0, SCREEN_HEIGHT - h), w, h };
-  const control = raw.control;
-  if (raw.kind !== 'label' && control && CONTROL_KINDS.includes(control.kind) && Number.isInteger(control.index)
-      && control.index >= 0 && control.index < 128)
-    widget.control = { kind: control.kind, index: control.index };
+  const control = sanitizeControl(raw.control);
+  if (CONTROL_WIDGETS.includes(raw.kind) && control) widget.control = control;
+  if (raw.kind === 'envelope') {
+    const stages = Array.isArray(raw.controls) ? raw.controls : [];
+    widget.controls = ENVELOPE_STAGES.map((_, i) => sanitizeControl(stages[i]));
+  }
+  if (raw.kind === 'meter') {
+    const part = raw.source?.kind === 'part' && Number.isInteger(raw.source.index) && raw.source.index >= 0
+      && raw.source.index < MAX_METER_PART;
+    widget.source = part ? { kind: 'part', index: raw.source.index } : { kind: 'master' };
+  }
   const text = typeof raw.text === 'string' ? raw.text.slice(0, MAX_WIDGET_LABEL) : '';
   if (text) widget.text = text;
   return widget;
@@ -126,22 +155,50 @@ export function fitWidgetLabel(name, width) {
   return words.join(' ').slice(0, room);
 }
 
+/** What a meter calls the rack's nth part: what it plays, as the desk does. */
+export function meterPartName(part, index) {
+  if (!part) return '';
+  return part.name || part.pluginName || part.panelProfileName || part.midiOutputName || `Part ${index + 1}`;
+}
+
 /** What each widget shows now: its place, and its control's label, position and text.
     `positionOf(slot)` gives a slot's 0..1 position (the preview's turned knobs override the
     state's); `activeEncoder` is the encoder turned last, 0-based. */
-export function layoutViews(layout, page, { activeEncoder = -1, positionOf = (slot) => slot?.value ?? 0 } = {}) {
+export function layoutViews(layout, page, { activeEncoder = -1, positionOf = (slot) => slot?.value ?? 0,
+                                            levelOf = () => [0, 0], parts = [] } = {}) {
+  const position = (slot) => clamp(Math.round(positionOf(slot) * 127), 0, 127);
   return (sanitizeLayout(layout)?.widgets ?? []).map((widget) => {
-    if (widget.kind === 'label')
-      return { ...widget, label: widget.text || page?.name || '', flags: 0, position: 0, valueText: '' };
+    const still = { ...widget, label: widget.text ?? '', flags: 0, position: 0, valueText: '' };
+    if (widget.kind === 'label') return { ...still, label: widget.text || page?.name || '' };
+    if (widget.kind === 'divider') return { ...still, label: '' };
+    if (widget.kind === 'envelope') {
+      // Its four stages, each the slot behind its control: drawn once any of them is assigned.
+      const slots = widget.controls.map((control) => slotForControl(page, control));
+      const assigned = slots.filter((slot) => slot?.assigned === true);
+      return { ...still,
+        flags: (assigned.length ? 2 : 0) | (assigned.some((slot) => slot.resolved === false) ? 4 : 0),
+        valueText: String.fromCharCode(...slots.map((slot) => (slot?.assigned ? position(slot) : 0))) };
+    }
+    if (widget.kind === 'meter') {
+      const part = widget.source.kind === 'part' ? parts[widget.source.index] : null;
+      const there = widget.source.kind === 'master' || !!part;
+      const [left, right] = there ? levelOf(widget.source, part) : [0, 0];
+      return { ...still,
+        label: widget.text || fitWidgetLabel(widget.source.kind === 'master' ? 'Master' : meterPartName(part, widget.source.index), Math.max(widget.w, 36)),
+        flags: there ? 2 : 0, position: clamp(Math.round(left), 0, 127),
+        valueText: String.fromCharCode(clamp(Math.round(right), 0, 127)) };
+    }
     const slot = slotForControl(page, widget.control);
     const assigned = slot?.assigned === true;
     const resolved = slot?.resolved !== false;
     const active = widget.control?.kind === 'encoder' && widget.control.index === activeEncoder;
+    // A pad is on while it is latched, or held.
+    const at = !assigned ? 0 : widget.kind === 'pad' ? (slot.latched === true || positionOf(slot) >= 0.5 ? 127 : 0) : position(slot);
     return {
-      ...widget,
+      ...still,
       label: widget.text || (assigned ? fitWidgetLabel(slot.displayName || slot.shortLabel || '', widget.w) : ''),
       flags: (active ? 1 : 0) | (assigned ? 2 : 0) | (assigned && !resolved ? 4 : 0),
-      position: assigned ? clamp(Math.round(positionOf(slot) * 127), 0, 127) : 0,
+      position: at,
       valueText: assigned ? (slot.valueText ?? '') : '',
     };
   });
@@ -154,7 +211,7 @@ function appendString(out, text, cap) {
   for (let i = 0; i < length; i++) out.push(bytes[i] < 0x80 ? bytes[i] : 0x3f);
 }
 
-const KIND_BYTE = { dial: 1, bar: 2, value: 3, label: 4 };
+const KIND_BYTE = { dial: 1, bar: 2, value: 3, label: 4, envelope: 5, pad: 6, meter: 7, divider: 8 };
 
 /** How many of the views a set_labels payload of this length has room for. */
 export function layoutWidgetsThatFit(labelPayloadLength, views) {
@@ -196,7 +253,8 @@ export function appendLayoutValues(out, views, count = views.length) {
 // return and sends it to the host when the pointer lets go.
 
 /** How big a new widget of each kind is. */
-export const WIDGET_DEFAULT_SIZE = { dial: [80, 80], bar: [44, 160], value: [96, 48], label: [160, 20] };
+export const WIDGET_DEFAULT_SIZE = { dial: [80, 80], bar: [44, 160], value: [96, 48], label: [160, 20],
+                                     envelope: [176, 96], pad: [56, 40], meter: [36, 120], divider: [160, 4] };
 /** How near an edge or a centre has to be to another widget's before it snaps to it. */
 export const GUIDE_REACH = 6;
 
@@ -207,15 +265,20 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
     face of (a bar a fader, a dial or a value an encoder), else of any kind. `controls` is what
     the keyboard has: [{ kind, index }]. Undefined when every control is on the screen. */
 export function nextFreeControl(layout, controls, widgetKind) {
-  const shown = new Set(widgetsOf(layout).filter((w) => w.control).map((w) => `${w.control.kind}/${w.control.index}`));
+  return freeControls(layout, controls, widgetKind)[0];
+}
+
+/** Every control no widget shows yet, the kinds a widget of this kind is usually the face of
+    first: a bar a fader, a pad a pad, a dial or a value an encoder. */
+function freeControls(layout, controls, widgetKind) {
+  const shown = new Set(widgetsOf(layout).flatMap((w) => [w.control, ...(w.controls ?? [])])
+    .filter(Boolean).map((c) => `${c.kind}/${c.index}`));
   const free = (controls ?? []).filter((c) => CONTROL_KINDS.includes(c.kind) && c.index >= 0 && !shown.has(`${c.kind}/${c.index}`));
-  const preferred = widgetKind === 'bar' ? ['fader', 'encoder'] : ['encoder', 'fader'];
-  for (const kind of preferred) {
-    // The master fader's index is 8 and it comes after the eight.
-    const found = free.filter((c) => c.kind === kind).sort((a, b) => a.index - b.index)[0];
-    if (found) return { kind: found.kind, index: found.index };
-  }
-  return free[0] ? { kind: free[0].kind, index: free[0].index } : undefined;
+  const preferred = widgetKind === 'pad' ? ['pad', 'button'] : widgetKind === 'bar' || widgetKind === 'envelope' ? ['fader', 'encoder'] : ['encoder', 'fader'];
+  // The master fader's index is 8 and it comes after the eight.
+  const of = (kind) => free.filter((c) => c.kind === kind).sort((a, b) => a.index - b.index);
+  const rest = free.filter((c) => !preferred.includes(c.kind));
+  return [...preferred.flatMap(of), ...(widgetKind === 'pad' ? [] : rest)].map((c) => ({ kind: c.kind, index: c.index }));
 }
 
 /** Where a new widget of this size goes when nobody said: the first place, reading across and
@@ -236,7 +299,14 @@ export function addWidget(layout, kind, { at, control, controls, text } = {}) {
   const [w, h] = WIDGET_DEFAULT_SIZE[kind];
   const place = at ? { x: at.x - w / 2, y: at.y - h / 2 } : freePlace(layout, w, h);
   const widget = { kind, ...place, w, h };
-  if (kind !== 'label') widget.control = control ?? nextFreeControl(layout, controls, kind);
+  if (CONTROL_WIDGETS.includes(kind)) widget.control = control ?? nextFreeControl(layout, controls, kind);
+  if (kind === 'envelope') {
+    // Four of a kind, in a row: faders where four are free, else encoders, else none yet.
+    const free = freeControls(layout, controls, kind);
+    const four = ['fader', 'encoder'].map((k) => free.filter((c) => c.kind === k && c.index < 8)).find((list) => list.length >= 4);
+    widget.controls = four ? four.slice(0, 4) : [null, null, null, null];
+  }
+  if (kind === 'meter') widget.source = { kind: 'master' };
   if (text) widget.text = text;
   const next = sanitizeLayout({ widgets: [...widgets, widget] });
   return { layout: next, index: next.widgets.length - 1 };
@@ -252,7 +322,6 @@ export function changeWidget(layout, index, fields) {
   return sanitizeLayout({ widgets: widgetsOf(layout).map((widget, i) => {
     if (i !== index) return widget;
     const next = { ...widget, ...fields };
-    if (next.kind === 'label') delete next.control;
     if (fields.text === '') delete next.text;
     return next;
   }) });
@@ -351,6 +420,11 @@ export const LAYOUT_TEMPLATES = [
     make: () => sanitizeLayout({ widgets: [TITLE,
       ...Array.from({ length: 4 }, (_, i) => encoderDial(i, 28 + (i % 2) * 116, 36 + Math.floor(i / 2) * 116)),
       ...Array.from({ length: 4 }, (_, i) => ({ kind: 'bar', x: 288 + i * 46, y: 36, w: 44, h: 224, control: { kind: 'fader', index: i } }))] }) },
+  { id: 'four-and-envelope', name: 'Four dials, an envelope', hint: 'Encoders 1 to 4, and faders 1 to 4 drawn as one envelope',
+    make: () => sanitizeLayout({ widgets: [TITLE,
+      ...Array.from({ length: 4 }, (_, i) => encoderDial(i, 28 + (i % 2) * 116, 36 + Math.floor(i / 2) * 116)),
+      { kind: 'envelope', x: 268, y: 36, w: 204, h: 196, text: 'Envelope',
+        controls: Array.from({ length: 4 }, (_, index) => ({ kind: 'fader', index })) }] }) },
   { id: 'big-value', name: 'One big value', hint: 'Encoder 1 as a large number, encoders 2 to 5 as dials under it',
     make: () => sanitizeLayout({ widgets: [TITLE,
       { kind: 'value', x: 8, y: 36, w: 464, h: 96, control: { kind: 'encoder', index: 0 } },

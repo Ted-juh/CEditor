@@ -31,11 +31,29 @@ std::vector<ctrl49::LayoutWidget> screenLayoutFromVar (const juce::var& layout)
             continue;
         const auto control = w["control"];
         const auto index = control["index"];
-        out.push_back (ctrl49::sanitizedWidget (kind, (double) w["x"], (double) w["y"], (double) w["w"], (double) w["h"],
-                                                control["kind"].toString().toStdString(),
-                                                index.isInt() || index.isInt64() ? (int) index : -1,
-                                                w["text"].isString() ? w["text"].toString().substring (0, (int) ctrl49::kMaxWidgetLabel).toStdString()
-                                                                     : std::string()));
+        auto widget = ctrl49::sanitizedWidget (kind, (double) w["x"], (double) w["y"], (double) w["w"], (double) w["h"],
+                                               control["kind"].toString().toStdString(),
+                                               index.isInt() || index.isInt64() ? (int) index : -1,
+                                               w["text"].isString() ? w["text"].toString().substring (0, (int) ctrl49::kMaxWidgetLabel).toStdString()
+                                                                    : std::string());
+        if (kind == ctrl49::WidgetKind::envelope)
+            if (const auto* stages = w["controls"].getArray())
+                for (int i = 0; i < juce::jmin (4, stages->size()); ++i)
+                {
+                    const auto& stage = stages->getReference (i);
+                    const auto at = stage["index"];
+                    widget.stages[(size_t) i] = ctrl49::sanitizedControl (stage["kind"].toString().toStdString(),
+                                                                         at.isInt() || at.isInt64() ? (int) at : -1);
+                }
+        if (kind == ctrl49::WidgetKind::meter)
+        {
+            const auto source = w["source"];
+            const auto at = source["index"];
+            if (source["kind"].toString() == "part" && (at.isInt() || at.isInt64())
+                && (int) at >= 0 && (int) at < ctrl49::kMaxMeterPart)
+                widget.meterPart = (int) at;
+        }
+        out.push_back (std::move (widget));
     }
     return out;
 }
@@ -60,6 +78,26 @@ juce::var screenLayoutToVar (const std::vector<ctrl49::LayoutWidget>& layout)
         }
         if (w.text.size() > 0)
             o->setProperty ("text", juce::String::fromUTF8 (w.text.c_str()));
+        if (w.kind == ctrl49::WidgetKind::envelope)
+        {
+            juce::Array<juce::var> stages;
+            for (const auto& stage : w.stages)
+            {
+                if (stage.empty()) { stages.add (juce::var()); continue; }
+                auto* c = new juce::DynamicObject();
+                c->setProperty ("kind", juce::String (stage.kind));
+                c->setProperty ("index", stage.index);
+                stages.add (juce::var (c));
+            }
+            o->setProperty ("controls", stages);
+        }
+        if (w.kind == ctrl49::WidgetKind::meter)
+        {
+            auto* source = new juce::DynamicObject();
+            source->setProperty ("kind", w.meterPart >= 0 ? "part" : "master");
+            if (w.meterPart >= 0) source->setProperty ("index", w.meterPart);
+            o->setProperty ("source", juce::var (source));
+        }
         widgets.add (juce::var (o));
     }
     auto* out = new juce::DynamicObject();

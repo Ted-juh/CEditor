@@ -1,6 +1,7 @@
 <script>
-  // The Controller's Screen tab: where a control page's dials, bars, values and labels sit on
-  // the CTRL49's screen, set by hand. docs/design/hostage-screen-layout.md, step two.
+  // The Controller's Screen tab: where a control page's dials, bars, values, pads, envelope,
+  // meters, labels and lines sit on the CTRL49's screen, set by hand.
+  // docs/design/hostage-screen-layout.md, steps two and three.
   //
   // What is under the pointer is the real thing: the canvas runs the keyboard's own page program
   // on the layout as it is being dragged, in the keyboard's theme, so what is placed here is what
@@ -17,7 +18,7 @@
   import { controlPageScreen, setScreenLayout } from '../stores/instrumentHost.js';
   import {
     SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_UNIT, MAX_WIDGETS, MAX_WIDGET_LABEL, LAYOUT_TEMPLATES, WIDGET_DEFAULT_SIZE,
-    sanitizeLayout, slotForControl, addWidget, removeWidget, changeWidget, moveWidget, resizeWidget, widgetAt,
+    ENVELOPE_STAGES, MAX_METER_PART, sanitizeLayout, slotForControl, meterPartName, addWidget, removeWidget, changeWidget, moveWidget, resizeWidget, widgetAt,
   } from '../screen/screenLayout.js';
 
   let {
@@ -25,6 +26,7 @@
     number = 1, count = 1,      // its place among the pages, for the page's own footer
     skin = 0,                   // the CTRL49 theme
     controls = [],              // what the keyboard has: [{ controlId, kind, index, label }]
+    parts = [],                 // the rack's parts, in order: what a meter can read
     targetControlId = '',       // the control a dragged parameter is over
     paramDragging = false,      // a parameter is being dragged from the list
     onselect = () => {},        // (control | null): the widget selected shows this control
@@ -36,8 +38,16 @@
     { id: 'dial', name: 'Dial', hint: 'A control as a knob, with its name and value' },
     { id: 'bar', name: 'Bar', hint: 'A control as a fader: upright when taller than wide' },
     { id: 'value', name: 'Value', hint: 'A control\'s value as large text' },
+    { id: 'pad', name: 'Pad', hint: 'A pad or a button as a tile, lit while it is on' },
+    { id: 'envelope', name: 'Envelope', hint: 'Four controls drawn as one attack, decay, sustain and release' },
+    { id: 'meter', name: 'Meter', hint: 'The level of the master or of a part, left and right' },
     { id: 'label', name: 'Label', hint: 'Words: a heading, or the page\'s name' },
+    { id: 'divider', name: 'Line', hint: 'A line between groups: flat when wider than tall' },
   ];
+  // The looks one control can be given, and the widgets that are the face of one.
+  const LOOKS = ['dial', 'bar', 'value', 'pad'];
+  // What a meter shows here, where nothing is playing: the keyboard has the rack's own levels.
+  const SAMPLE_LEVEL = [104, 92];
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
   let stage = $state();
@@ -67,8 +77,10 @@
   });
   $effect(() => { if (selected >= widgets.length) selected = -1; });
 
-  const controlOf = (w) => (w?.control
-    ? controls.find((c) => c.kind === w.control.kind && c.index === w.control.index) ?? null : null);
+  const find = (control) => (control
+    ? controls.find((c) => c.kind === control.kind && c.index === control.index) ?? null : null);
+  // The control a widget stands for in the Controller: its own, or an envelope's first stage.
+  const controlOf = (w) => find(w?.control ?? w?.controls?.find(Boolean));
   const controlName = (control) => {
     if (!control) return '';
     if (control.kind === 'fader') return control.index === 8 ? 'Master fader' : `Fader ${control.index + 1}`;
@@ -81,8 +93,15 @@
     return slot?.assigned ? (slot.displayName || slot.shortLabel || 'assigned') : '';
   };
   // The controls a widget can be the face of: the ones the runtime reaches.
-  const choices = $derived(controls.filter((c) => ['encoder', 'fader'].includes(c.kind) && c.index >= 0)
-    .sort((a, b) => (a.kind === b.kind ? a.index - b.index : a.kind === 'encoder' ? -1 : 1)));
+  const ORDER = ['encoder', 'fader', 'pad', 'button'];
+  const reachable = $derived(controls.filter((c) => ORDER.includes(c.kind) && c.index >= 0)
+    .sort((a, b) => (a.kind === b.kind ? a.index - b.index : ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))));
+  const choices = $derived(reachable.filter((c) => c.kind === 'encoder' || c.kind === 'fader'));
+  // A pad tile shows what is pressed; a dial, a bar, a value and a stage what is turned or slid.
+  const choicesFor = (kind) => (kind === 'pad' ? reachable.filter((c) => c.kind === 'pad' || c.kind === 'button') : choices);
+  const key = (control) => (control ? `${control.kind}/${control.index}` : '');
+  const fromKey = (value) => { const [kind, index] = value.split('/'); return kind ? { kind, index: Number(index) } : null; };
+  const meterKey = (source) => (source?.kind === 'part' ? `part/${source.index}` : 'master');
 
   function select(index) {
     selected = index;
@@ -123,7 +142,8 @@
     // The selected widget's encoder is lit as the one turned last, which is how the keyboard
     // marks a knob; 127 is no encoder.
     const lit = widget?.control?.kind === 'encoder' ? widget.control.index : 127;
-    const { labels, values } = controlPageScreen({ ...page, screenLayout: shown }, { active: lit, number, count });
+    const { labels, values } = controlPageScreen({ ...page, screenLayout: shown },
+                                                 { active: lit, number, count, parts, levelOf: () => SAMPLE_LEVEL });
     try {
       runtime.call('init', []);
       runtime.call('set_skin', [skin]);
@@ -218,7 +238,7 @@
   };
 
   function add(kind, at) {
-    const made = addWidget(shown, kind, { at, controls: choices });
+    const made = addWidget(shown, kind, { at, controls: reachable });
     if (!made) return null;
     commit(made.layout, made.index);
     return made.layout.widgets[made.index];
@@ -231,7 +251,13 @@
   function change(fields) {
     if (selected < 0) return;
     commit(changeWidget(shown, selected, fields));
-    if ('control' in fields) onselect(controlOf({ control: fields.control }));
+    if ('control' in fields || 'controls' in fields) onselect(controlOf(fields));
+  }
+
+  function changeStage(at, control) {
+    const controls_ = [...(widget?.controls ?? [null, null, null, null])];
+    controls_[at] = control;
+    change({ controls: controls_ });
   }
 
   function start(template) {
@@ -265,6 +291,17 @@
     add(kind);
   }
 
+  /** The control a parameter dropped on a widget is for: its own, or, on an envelope, the stage
+      that quarter of it is (attack on the left, release on the right). Null where it has none. */
+  function dropControl(w, x) {
+    if (w.kind === 'envelope') {
+      const at = Math.max(0, Math.min(3, Math.floor(((x - w.x) * 4) / w.w)));
+      return find(w.controls?.[at]);
+    }
+    return find(w.control);
+  }
+  const dropOn = (event, w) => dropControl(w, toScreen(event).x);
+
   /** A parameter let go over the screen: the control it is for. Over a widget, that widget's;
       over nothing, a new dial there on a control with nothing assigned. Null outside the screen
       or with no room left. The Controller assigns the parameter to what this returns. */
@@ -273,8 +310,7 @@
     const point = toScreen({ clientX, clientY });
     if (!point.inside) return null;
     const hit = widgetAt(shown, point.x, point.y);
-    if (hit >= 0 && widgets[hit].control) return controlOf(widgets[hit]);
-    if (hit >= 0) return null;
+    if (hit >= 0) return dropControl(widgets[hit], point.x);
     const made = addWidget(shown, 'dial', { at: point, controls: controlsToFill() });
     if (!made) return null;
     commit(made.layout, made.index);
@@ -285,6 +321,12 @@
   const box = (w) => `left:${percent(w.x, SCREEN_WIDTH)};top:${percent(w.y, SCREEN_HEIGHT)};width:${percent(w.w, SCREEN_WIDTH)};height:${percent(w.h, SCREEN_HEIGHT)}`;
   const title = (w) => {
     if (w.kind === 'label') return `Label: ${w.text || `the page's name (${page.name})`}`;
+    if (w.kind === 'divider') return 'A line';
+    if (w.kind === 'meter') return `Meter: ${w.source.kind === 'master' ? 'the master' : meterPartName(parts[w.source.index], w.source.index) || 'a part the rack has not got'}`;
+    if (w.kind === 'envelope') {
+      const stages = ENVELOPE_STAGES.map((stage, i) => `${stage} ${w.controls[i] ? controlName(w.controls[i]) : 'none'}`);
+      return `Envelope: ${stages.join(', ')}`;
+    }
     const control = controlOf(w) ?? w.control;
     if (!control) return `${w.kind}, showing nothing`;
     return `${controlName(control)} as a ${w.kind}: ${assignedName(control) || 'nothing assigned'}`;
@@ -335,16 +377,23 @@
       {#each widgets as w, index (index)}
         {@const control = controlOf(w)}
         <div class="widget" class:selected={selected === index} class:target={control && targetControlId === control.controlId}
-             class:empty={w.kind !== 'label' && !assignedName(control ?? w.control)}
+             class:empty={['dial', 'bar', 'value', 'pad'].includes(w.kind) && !assignedName(control ?? w.control)}
              role="button" tabindex="0" aria-pressed={selected === index} aria-label={title(w)} title={title(w)}
              data-testid={`screen-widget-${index}`} data-widget-kind={w.kind}
              data-surface-control={control?.controlId ?? undefined}
              style={box(w)}
              onpointerdown={(e) => beginMove(e, index)} onpointermove={moveGesture} onpointerup={endGesture} onpointercancel={cancelGesture}
              onkeydown={(e) => keyOnWidget(e, index)}
-             ondragover={(e) => { if (control) { e.stopPropagation(); onparamover(e, control); } }}
-             ondrop={(e) => { if (control) { e.preventDefault(); e.stopPropagation(); onparamdrop(e, control); } }}>
+             ondragover={(e) => { const over = dropOn(e, w); if (over) { e.stopPropagation(); onparamover(e, over); } }}
+             ondrop={(e) => { const over = dropOn(e, w); if (over) { e.preventDefault(); e.stopPropagation(); onparamdrop(e, over); } }}>
           {#if w.control}<span class="tag">{shortName(w.control)}</span>{/if}
+          {#if w.kind === 'envelope'}
+            <span class="stages" aria-hidden="true">
+              {#each w.controls as stage, at (at)}
+                <span class:lit={stage && find(stage) && targetControlId === find(stage).controlId}>{stage ? shortName(stage) : '–'}</span>
+              {/each}
+            </span>
+          {/if}
           {#if selected === index}
             {#each HANDLES as handle (handle)}
               <!-- svelte-ignore a11y_no_static_element_interactions (Shift and an arrow sizes the widget from the keys) -->
@@ -381,24 +430,61 @@
           <input type="text" maxlength={MAX_WIDGET_LABEL} value={widget.text ?? ''} placeholder={`${page.name} (the page's name)`}
                  data-testid="screen-widget-text" onchange={(e) => change({ text: e.currentTarget.value.trim() })} />
         </label>
+      {:else if widget.kind === 'divider'}
+        <span class="hint">A line between groups. Make it taller than wide and it stands upright.</span>
+      {:else if widget.kind === 'meter'}
+        <label>Shows
+          <select data-testid="screen-widget-source" value={meterKey(widget.source)}
+                  onchange={(e) => { const [kind, index] = e.currentTarget.value.split('/');
+                                     change({ source: kind === 'part' ? { kind, index: Number(index) } : { kind: 'master' } }); }}>
+            <option value="master">Master</option>
+            {#each parts.slice(0, MAX_METER_PART) as part, index (part.partId ?? index)}
+              <option value={`part/${index}`}>{index + 1} · {meterPartName(part, index)}</option>
+            {/each}
+            {#if widget.source.kind === 'part' && !parts[widget.source.index]}
+              <option value={meterKey(widget.source)} disabled>Part {widget.source.index + 1} (not in the rack)</option>
+            {/if}
+          </select>
+        </label>
+        <label>Name
+          <input type="text" maxlength={MAX_WIDGET_LABEL} value={widget.text ?? ''} placeholder="the source's"
+                 data-testid="screen-widget-text" onchange={(e) => change({ text: e.currentTarget.value.trim() })} />
+        </label>
+      {:else if widget.kind === 'envelope'}
+        {#each ENVELOPE_STAGES as stage, at (stage)}
+          <label>{stage}
+            <select data-testid={`screen-widget-stage-${stage.toLowerCase()}`} value={key(widget.controls[at])}
+                    onchange={(e) => changeStage(at, fromKey(e.currentTarget.value))}>
+              <option value="">none</option>
+              {#each choices as control (control.controlId)}
+                <option value={key(control)}>{controlName(control)}{assignedName(control) ? ` · ${assignedName(control)}` : ''}</option>
+              {/each}
+            </select>
+          </label>
+        {/each}
+        <label>Name
+          <input type="text" maxlength={MAX_WIDGET_LABEL} value={widget.text ?? ''} placeholder="none"
+                 data-testid="screen-widget-text" onchange={(e) => change({ text: e.currentTarget.value.trim() })} />
+        </label>
       {:else}
         <label>Shows
-          <select data-testid="screen-widget-control"
-                  value={widget.control ? `${widget.control.kind}/${widget.control.index}` : ''}
-                  onchange={(e) => { const [kind, index] = e.currentTarget.value.split('/'); change({ control: { kind, index: Number(index) } }); }}>
+          <select data-testid="screen-widget-control" value={key(widget.control)}
+                  onchange={(e) => change({ control: fromKey(e.currentTarget.value) })}>
             {#if !widget.control}<option value="" disabled>nothing</option>{/if}
-            {#each choices as control (control.controlId)}
-              <option value={`${control.kind}/${control.index}`}>{controlName(control)}{assignedName(control) ? ` · ${assignedName(control)}` : ''}</option>
+            {#each choicesFor(widget.kind) as control (control.controlId)}
+              <option value={key(control)}>{controlName(control)}{assignedName(control) ? ` · ${assignedName(control)}` : ''}</option>
             {/each}
           </select>
         </label>
-        <div class="looks" role="group" aria-label="Drawn as">
-          <span>As</span>
-          {#each KINDS.filter((k) => k.id !== 'label') as kind (kind.id)}
-            <button type="button" aria-pressed={widget.kind === kind.id} data-testid={`screen-look-${kind.id}`}
-                    onclick={() => change({ kind: kind.id })}>{kind.name}</button>
-          {/each}
-        </div>
+        {#if widget.kind !== 'pad'}
+          <div class="looks" role="group" aria-label="Drawn as">
+            <span>As</span>
+            {#each KINDS.filter((k) => LOOKS.includes(k.id) && k.id !== 'pad') as kind (kind.id)}
+              <button type="button" aria-pressed={widget.kind === kind.id} data-testid={`screen-look-${kind.id}`}
+                      onclick={() => change({ kind: kind.id })}>{kind.name}</button>
+            {/each}
+          </div>
+        {/if}
         <label>Name
           <input type="text" maxlength={MAX_WIDGET_LABEL} value={widget.text ?? ''} placeholder="the parameter's"
                  data-testid="screen-widget-text" onchange={(e) => change({ text: e.currentTarget.value.trim() })} />
@@ -408,7 +494,7 @@
       <button type="button" class="remove" aria-label="Remove this widget" title="Remove this widget (Delete)"
               data-testid="screen-widget-remove" onclick={() => remove(selected)}><Trash2 size={14} /></button>
     {:else if shown}
-      <span class="hint">Drag a widget to move it and its corners to size it; hold Alt to place it freely. Drop a parameter on a widget to assign it, or on an empty place for a new dial.</span>
+      <span class="hint">Drag a widget to move it and its corners to size it; hold Alt to place it freely. Drop a parameter on a widget to assign it (on an envelope, on the stage it is for), or on an empty place for a new dial.</span>
     {:else}
       <span class="hint">Until it has a screen of its own, the page is drawn as every page is: a title and eight knobs.</span>
     {/if}
@@ -433,6 +519,10 @@
   .glyph.bar { width: 6px; background: linear-gradient(to top, currentColor 55%, transparent 55%); }
   .glyph.value { border: 0; border-bottom: 3px solid currentColor; height: 9px; }
   .glyph.label { border: 0; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; height: 7px; }
+  .glyph.pad { border-radius: 2px; background: currentColor; }
+  .glyph.envelope { border: 0; border-bottom: 1.5px solid currentColor; background: linear-gradient(to top right, transparent 46%, currentColor 46%, currentColor 54%, transparent 54%); }
+  .glyph.meter { border: 0; width: 8px; background: linear-gradient(to right, currentColor 3px, transparent 3px, transparent 5px, currentColor 5px); }
+  .glyph.divider { border: 0; border-top: 2px solid currentColor; height: 2px; }
 
   /* As wide as the tab gives it, up to one and a half times its size: the Controller grows
      downwards to hold it, since a screen too small to drop a parameter on is no editor. */
@@ -459,6 +549,9 @@
     position: absolute; left: 1px; top: 1px; padding: 0 3px; font-size: 9px; line-height: 12px; pointer-events: none;
     color: #cfd6df; background: rgba(0, 0, 0, .55); border-radius: 2px;
   }
+  .stages { position: absolute; left: 0; right: 0; bottom: 1px; display: flex; font-size: 9px; line-height: 11px; color: #cfe0ff; pointer-events: none; }
+  .stages span { flex: 1; text-align: center; }
+  .stages span.lit { color: #111; background: var(--host-accent, #ff9408); }
   .widget.selected .tag { color: #111; background: var(--host-accent, #ff9408); }
 
   .handle {

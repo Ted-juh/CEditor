@@ -1738,7 +1738,7 @@ local function draw_knobs()
 end
 
 -- A laid-out control page (lay): each widget where the layout put it, in the page's own colours
--- and type. Kinds: 1 a dial, 2 a bar, 3 a value, 4 a label. A dial's ring is an image, so it has
+-- and type. Kinds: 1 a dial, 2 a bar, 3 a value, 4 a label, 5 an envelope, 6 a pad, 7 a meter, 8 a divider. A dial's ring is an image, so it has
 -- the size the skin's strip has and sits in the middle of its box; a bar is upright when its box
 -- is taller than wide; text takes the largest of the page's sizes that fits the box. Like every
 -- page here it draws each thing once, at its value, and never asks for a redraw.
@@ -1787,6 +1787,75 @@ local function draw_layout()
                 draw_rect(x, y + top, wd, ht - top, ROW)
                 if assigned and fill > 0 then draw_rect(x, y + top, fill, ht - top, ORANGE) end
             end
+        elseif kind == 8 then
+            -- A divider: a line along its longer side, through the middle of its box.
+            if wd >= ht then draw_rect(x, y + math.floor(ht / 2) - 1, wd, 2, DIM)
+            else draw_rect(x + math.floor(wd / 2) - 1, y, 2, ht, DIM) end
+        elseif kind == 7 then
+            -- A meter: left in the position, right in the text's one byte; upright when taller
+            -- than wide. Near the top it turns the colour of a warning.
+            local levels = { position, #text > 0 and text:byte(1) or position }
+            if not assigned then levels = { 0, 0 } end
+            if ht > wd then
+                local th = ht
+                -- Its name goes under it where the name fits: letters squeezed into a narrow meter read as nothing.
+                if ht >= 60 and name ~= "" and wd >= #name * 6 then th = ht - 16 end
+                local bw = math.max(2, math.min(8, math.floor((wd - 6) / 2)))
+                local bx = x + math.floor((wd - bw * 2 - 2) / 2)
+                for side = 0, 1 do
+                    local fill = math.floor(th * levels[side + 1] / 127)
+                    draw_rect(bx + side * (bw + 2), y, bw, th, ROW)
+                    if fill > 0 then draw_rect(bx + side * (bw + 2), y + th - fill, bw, fill, levels[side + 1] >= 120 and WARN or READY) end
+                end
+                if th < ht then say(LBL, name, GREY, x, y + th + 1, wd, 14) end
+            else
+                local top = 0
+                if ht >= 24 and name ~= "" then
+                    top = 14
+                    say(SMALL, name, GREY, x, y, wd, 14)
+                end
+                local bh = math.max(2, math.floor((ht - top - 2) / 2))
+                for side = 0, 1 do
+                    local fill = math.floor(wd * levels[side + 1] / 127)
+                    draw_rect(x, y + top + side * (bh + 2), wd, bh, ROW)
+                    if fill > 0 then draw_rect(x, y + top + side * (bh + 2), fill, bh, levels[side + 1] >= 120 and WARN or READY) end
+                end
+            end
+        elseif kind == 6 then
+            -- A pad's tile: filled while the pad is on, its name in the middle.
+            local on = assigned and position >= 64
+            draw_rect(x, y, wd, ht, on and ORANGE or ROW)
+            if not on then outline(x, y, wd, ht, assigned and GREY or EMPTY) end
+            say(ht >= 28 and ROWTXT or SMALL, name ~= "" and name or "-", on and BLACK or (assigned and WHITE or DIM), x + 2, y, wd - 4, ht)
+        elseif kind == 5 then
+            -- An envelope: attack, decay, sustain and release in the text's four bytes, drawn as
+            -- the ADSR page draws its own, in this box.
+            draw_rect(x, y, wd, ht, ROW)
+            if assigned and #text >= 4 then
+                local unit = math.floor((wd - 8) / 4)
+                local base = y + ht - 5
+                local reach = ht - 10
+                if name ~= "" and ht >= 48 then reach = ht - 22 end
+                local sustain = base - math.floor(reach * text:byte(3) / 127)
+                local ends = { { 3 + math.floor((unit - 3) * text:byte(1) / 127), base - reach },
+                               { 3 + math.floor((unit - 3) * text:byte(2) / 127), sustain },
+                               { math.floor(unit * 0.7), sustain },
+                               { 3 + math.floor((unit - 3) * text:byte(4) / 127), base } }
+                local px, py = x + 4, base
+                for i = 1, 4 do
+                    local width, target = ends[i][1], ends[i][2]
+                    for dx = 0, width - 1, 3 do
+                        local step = math.min(3, width - dx)
+                        local a = py + math.floor((target - py) * dx / width)
+                        local b = py + math.floor((target - py) * (dx + step) / width)
+                        draw_rect(px + dx, math.min(a, b), step, math.abs(a - b) + 2, ORANGE)
+                    end
+                    px, py = px + width, target
+                end
+            else
+                say(SMALL, "A  D  S  R", DIM, x, y, wd, ht)
+            end
+            if name ~= "" and ht >= 48 then say(SMALL, name, GREY, x + 4, y + 2, wd - 8, 12) end
         elseif skin ~= 0 and skin ~= 4 then
             if assigned then
                 local frame = math.floor(position * 15 / 127 + 0.5)

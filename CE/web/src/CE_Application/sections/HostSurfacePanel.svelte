@@ -757,6 +757,7 @@
           <ScreenLayoutEditor bind:this={screenEditor} {page} number={pages.indexOf(page) + 1} count={pages.length}
                               skin={$hostState.surfacePages?.skin ?? 0}
                               controls={layout.controls.filter(addressable)}
+                              parts={$hostState.rack.parts}
                               targetControlId={hoveredId} paramDragging={!!$hostParamDrag.parameterId}
                               onselect={(control) => { selectedControlId = control?.controlId ?? ''; clearArmed = false; }}
                               onparamover={dragOver}
