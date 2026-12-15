@@ -7,6 +7,7 @@
 // encoder delta before the reducer's own bookkeeping absorbs it, and the page-changed flag.
 
 #include "ControlSurface/Ctrl49RackDisplay.h"
+#include "ControlSurface/Ctrl49ScreenLayout.h"
 #include "ControlSurface/SurfaceBrowse.h"
 #include "ControlSurface/Ctrl49PerformanceDisplay.h"
 #include "ControlSurface/Ctrl49Reducer.h"
@@ -366,6 +367,55 @@ int main()
 
         check (browseSlotViews ({}, 0, 12)[0].label.empty(),
                "an empty list draws an empty page rather than nothing at all");
+    }
+
+    // --- a laid-out control page --------------------------------------------------------
+    // Shared with CE/web/test/ctrl49ScreenLayout.test.js ("the bytes"): the same two widgets.
+    {
+        std::vector<LayoutWidgetView> widgets (2);
+        widgets[0] = { WidgetKind::dial, 16, 40, 80, 80, "VCF freq", 3, 64, "2.4 kHz" };
+        widgets[1] = { WidgetKind::label, 16, 252, 120, 12, "FILTER", 0, 0, "" };
+
+        Bytes laidOut { 1, 'x' };
+        const auto count = appendLayoutLabels (laidOut, widgets);
+        const Bytes fixedGolden { 1, 'x',  76, 1, 2,
+                                  1, 4, 10, 20, 20, 8, 'V', 'C', 'F', ' ', 'f', 'r', 'e', 'q',
+                                  4, 4, 63, 30, 3, 6, 'F', 'I', 'L', 'T', 'E', 'R' };
+        check (count == 2 && laidOut == fixedGolden,
+               "a layout after the labels: the mark, the version, how many, then each widget's kind, place in fours and label");
+
+        Bytes moving { 9 };
+        appendLayoutValues (moving, widgets, count);
+        const Bytes movingGolden { 9,  2, 2,  3, 64, 7, '2', '.', '4', ' ', 'k', 'H', 'z',  0, 0, 0 };
+        check (moving == movingGolden, "its values after the knobs': each widget's flags, position and text");
+
+        std::vector<LayoutWidgetView> many (40, LayoutWidgetView { WidgetKind::label, 0, 0, 200, 12, std::string (40, 'x'), 0, 0, "" });
+        Bytes full (640, std::uint8_t { 'a' });
+        const auto fitted = appendLayoutLabels (full, many);
+        check (fitted == 7 && full.size() == 640 + 3 + 7 * 22 && full.size() <= kMaxLayoutLabelPayload,
+               "a layout too long for the frame sends the widgets that fit, each label capped at sixteen characters");
+        Bytes fewer;
+        appendLayoutValues (fewer, many, fitted);
+        check (fewer.size() == 2 + 7 * 3 && fewer[1] == 7, "and its values carry as many");
+        Bytes all;
+        check (appendLayoutLabels (all, many) == kMaxLayoutWidgets, "never more than twenty-four widgets");
+
+        const auto dial = sanitizedWidget (WidgetKind::dial, 13, 261, 10, 10, "encoder", 3, "");
+        check (dial.x == 12 && dial.y == 192 && dial.w == 64 && dial.h == 80 && dial.controlKind == "encoder" && dial.controlIndex == 3,
+               "a dial is put on the grid, inside the screen, at least a ring and its name");
+        const auto bar = sanitizedWidget (WidgetKind::bar, 470, -9, 30, 500, "wheel", 0, "");
+        check (bar.x == 448 && bar.y == 0 && bar.w == 32 && bar.h == 272 && bar.controlKind.empty(),
+               "a bar is clipped to the screen, and a control that is no control is dropped");
+        const auto label = sanitizedWidget (WidgetKind::label, 0, 0, 100, 14, "encoder", 0, "x");
+        check (label.h == 16 && label.controlKind.empty() && label.text == "x", "a label has no control");
+        WidgetKind kind {};
+        check (widgetKindFromName ("value", kind) && kind == WidgetKind::value && ! widgetKindFromName ("sprite", kind),
+               "a widget's kind is one of four names");
+        check (fitWidgetLabel ("VCF resonance", 80) == "VCF resonance" && fitWidgetLabel ("ADSR attack", 44) == "attack"
+                 && fitWidgetLabel ("LFO depth to osc A/B", 80) == "to osc A/B" && fitWidgetLabel ("Oscillator", 28) == "Osci"
+                 && fitWidgetLabel ("  ", 80).empty()
+                 && fitWidgetLabel ("A very long name for a very wide widget", 464).size() == 16,
+               "a name is fitted to its widget: leading words go first, then it is cut");
     }
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILURES: %d\n", failures);

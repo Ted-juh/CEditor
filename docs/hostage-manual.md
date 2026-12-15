@@ -605,8 +605,16 @@ A CTRL49 screen in HoSTage is a control page. To make one:
 5. If the page belongs to one sound, tie it to that sound with the link button.
 
 The screen updates as you go: there is nothing to upload or send. HoSTage redraws the page about ten
-times a second, with only what changed. Every page has the same layout — a title and eight labelled
-knobs with their values; you choose what is on it, not how it looks.
+times a second, with only what changed. A new page shows a title and eight labelled knobs with their
+values.
+
+**A screen that fits the page.** Eight knobs are the wrong picture for a page with three parameters,
+or with an envelope on the faders. On the **CTRL49 screen** card, with the page showing, press **Lay
+out screen**: the page is drawn again from what it has assigned — a dial for each encoder in use, an
+upright bar for each fader in use, and the page's name across the top. Assign something more and
+press **Lay out again**. **Standard screen** goes back to the eight knobs. The layout is saved with
+the page and follows the CTRL49 theme. A player shows it and cannot change it. Placing and resizing
+the dials and bars by hand is not in this version.
 
 ### Manage pages and group shortcuts (Ubuntu preview 40)
 

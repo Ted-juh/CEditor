@@ -10,7 +10,7 @@ export const EDITOR_ONLY_COMMANDS = new Set([
   'getPageLayout', 'setPageLayout', 'setLayoutBinding', 'previewPageLayout', 'setControllerNavigation',
   'hardwareOffer', 'readHardwareControls', 'swapSurfaceAssignments', 'copyControlPage', 'previewControlPageCopy',
   'importHardwarePanel', 'importPanelProfile', 'setCommandSequence', 'testCommandSequence', 'captureCommandSequence', 'createTouchedPage', 'getTouchedPageCandidates',
-  'addControlPage', 'removeControlPage', 'renameControlPage', 'generateControlPages',
+  'addControlPage', 'removeControlPage', 'renameControlPage', 'setScreenLayout', 'generateControlPages',
   'setControlPagePreset', 'assignControlSlot', 'assignSurfaceControl', 'clearControlSlot',
   'learnControlSlotParameter', 'quickLearnParameter', 'setFaderLayers', 'setPadLayers',
   'setUserSurface', 'clearUserSurface', 'learnUserSurface', 'finishUserSurfaceLearn',

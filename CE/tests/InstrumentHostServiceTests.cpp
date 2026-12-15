@@ -5722,6 +5722,86 @@ void testTryAsPlayer()
            "and back in the editor, pages are made again");
 }
 
+// A control page's own screen: where its dials, bars, values and labels sit on the CTRL49's display.
+void testScreenLayoutOfAControlPage()
+{
+    std::cout << "\na control page keeps a layout for the keyboard's screen" << std::endl;
+
+    const auto dir = freshDataDir ("screen-layout");
+    seedCatalog (dir);
+    juce::String pageId;
+    const auto widget = [] (const char* kind, int x, int y, int w, int h, const char* controlKind, int controlIndex)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("kind", kind);
+        object->setProperty ("x", x);
+        object->setProperty ("y", y);
+        object->setProperty ("w", w);
+        object->setProperty ("h", h);
+        if (controlKind != nullptr)
+        {
+            auto* control = new juce::DynamicObject();
+            control->setProperty ("kind", controlKind);
+            control->setProperty ("index", controlIndex);
+            object->setProperty ("control", juce::var (control));
+        }
+        return juce::var (object);
+    };
+    const auto layoutOf = [] (std::initializer_list<juce::var> widgets)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("version", 1);
+        object->setProperty ("widgets", juce::Array<juce::var> (widgets));
+        return juce::var (object);
+    };
+
+    {
+        Harness h (dir);
+        h.cmd ("getState");
+        h.cmd ("addControlPage", { { "name", "Filter" } });
+        pageId = h.service->getRackHost().getPerformance().pages.getReference (0).pageId;
+        check (h.service->surfaceLayoutViews (pageId, 0).empty(), "a new page has none, and shows the eight knobs");
+
+        h.cmd ("setScreenLayout", { { "pageId", pageId },
+                                    { "layout", layoutOf ({ widget ("label", 8, 4, 464, 20, nullptr, 0),
+                                                            widget ("dial", 21, 43, 10, 10, "encoder", 2),
+                                                            widget ("bar", 440, 40, 32, 200, "fader", 8),
+                                                            widget ("teapot", 0, 0, 40, 40, nullptr, 0) }) } });
+        const auto& layout = h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout;
+        check (layout.size() == 3, "a layout is kept, without the widget of a kind nobody draws");
+        check (layout.size() == 3 && layout[1].x == 20 && layout[1].y == 44 && layout[1].w == 64 && layout[1].h == 80,
+               "a widget lands on the grid and is no smaller than it can be drawn");
+
+        const auto views = h.service->surfaceLayoutViews (pageId, 2);
+        check (views.size() == 3 && views[0].label == "Filter", "a label with no words of its own shows the page's name");
+        check (views.size() == 3 && views[1].flags == 1 && views[1].label.empty(),
+               "a dial on an unassigned encoder is drawn empty, and still shows which knob was turned last");
+
+        const auto* pagesState = h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {}).getArray();
+        check (pagesState != nullptr && pagesState->size() == 1
+                 && pagesState->getReference (0).getProperty ("screenLayout", {}).getProperty ("widgets", {}).size() == 3,
+               "and the state carries it to the editor");
+    }
+    {
+        Harness h (dir);
+        h.cmd ("getState");
+        const auto* page = h.service->getRackHost().getPerformance().findPage (pageId);
+        check (page != nullptr && page->screenLayout.size() == 3 && page->screenLayout[2].controlKind == "fader"
+                 && page->screenLayout[2].controlIndex == 8,
+               "it is saved with the rack and comes back");
+
+        h.cmd ("setTryAsPlayer", { { "on", true } });
+        h.cmd ("setScreenLayout", { { "pageId", pageId }, { "layout", juce::var() } });
+        check (h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout.size() == 3
+                 && h.emits.lastError().contains ("HoSTage editor"),
+               "a player shows it and cannot change it");
+        h.cmd ("setTryAsPlayer", { { "on", false } });
+        h.cmd ("setScreenLayout", { { "pageId", pageId }, { "layout", juce::var() } });
+        check (h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout.empty(),
+               "and without a layout the page is the eight knobs again");
+    }
+}
+
 // Each built product keeps its own data (HostageManifest.h): the folder is named by the
 // product's appId from hostage.json, which also becomes a path — so only a real GUID gets in.
 void testHostageManifest()
@@ -20509,6 +20589,7 @@ int main (int argc, char* argv[])
     testAuditionerClosureOutlivesTheService();
     testClosingWhileTheAuditionerWaits();
     testFailedPresetLoadKeepsThePart();
+    testScreenLayoutOfAControlPage();
 
     std::cout << (failures == 0 ? "\nALL PASSED" : "\nFAILURES: " + std::to_string (failures)) << std::endl;
     return failures == 0 ? 0 : 1;

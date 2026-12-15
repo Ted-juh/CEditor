@@ -69,6 +69,7 @@ import { rackLabelPayload, rackStatePayload, performanceLabelPayload, performanc
          soundcheckPayload, layersPayload, discoverPayload, discoverFirstRow, cuePayload,
          changesPayload, channelPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
          ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
+import { sanitizeLayout, layoutViews, appendLayoutLabels, appendLayoutValues } from '../screen/screenLayout.js';
 import { receiveHostMeters, resetHostMeters } from './hostMeters.js';
 import {
   RESPONSE_CURVES, normalizeResponseCurvePoints,
@@ -692,8 +693,17 @@ export function mockSurfaceScreen(state, cursor, library) {
       position: Math.round((cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0) * 127),
       assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
     }));
-    return { labels: rackLabelPayload(page.name, slots),
-             values: rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length, envelopeLayout: page.envelopeLayout }),
+    const labels = rackLabelPayload(page.name, slots);
+    const laidOut = sanitizeLayout(page.screenLayout);
+    const values = rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length,
+                                                             envelopeLayout: page.envelopeLayout && !laidOut });
+    if (laidOut) {
+      // A laid-out page: its widgets after the labels, their values after the knobs'.
+      const views = layoutViews(laidOut, page, { activeEncoder: cursor.active,
+        positionOf: (slot) => cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0 });
+      appendLayoutValues(values, views, appendLayoutLabels(labels, views));
+    }
+    return { labels, values,
              call: '', payload: [], pageIndex, pageCount, pageKind: 'control', pageId: page.pageId,
              onKeyboard: false, received: true };
   }
@@ -5322,6 +5332,7 @@ export function normalizeHostState(payload) {
         usedBy: Array.isArray(page?.usedBy)?page.usedBy:[],
         layoutName: String(page?.layoutName ?? ''), layoutControls: page?.layoutControls ?? [],
         layoutBindings: page?.layoutBindings ?? {}, envelopeLayout: page?.envelopeLayout === true,
+        screenLayout: sanitizeLayout(page?.screenLayout),
         generatedForPartId: String(page?.generatedForPartId ?? ''),
         // A page made for one preset: loading it shows this page (see setControlPagePreset).
         presetRecordId: String(page?.presetRecordId ?? ''),
@@ -7592,6 +7603,11 @@ function applyMockEdit(state, payload) {
   if (cmd === 'renameControlPage') {
     const page = next.rack.pages.find((p) => p.pageId === payload.pageId);
     if (page) page.name = String(payload.name ?? page.name);
+    return next;
+  }
+  if (cmd === 'setScreenLayout') {
+    const page = next.rack.pages.find((p) => p.pageId === payload.pageId);
+    if (page) page.screenLayout = sanitizeLayout(payload.layout);
     return next;
   }
   if (cmd === 'assignControlSlot' || cmd === 'clearControlSlot' || cmd === 'setControlSlotOptions') {
@@ -10949,6 +10965,9 @@ export const addControlPage = (name) => send(name ? { cmd: 'addControlPage', nam
 export const generateControlPages = (partId) => send({ cmd: 'generateControlPages', partId });
 export const removeControlPage = (pageId) => send({ cmd: 'removeControlPage', pageId });
 export const renameControlPage = (pageId, name) => send({ cmd: 'renameControlPage', pageId, name });
+/** Where a control page's widgets sit on the keyboard's screen (screen/screenLayout.js); null
+    puts the page back on the standard eight-knob screen. */
+export const setScreenLayout = (pageId, layout) => send({ cmd: 'setScreenLayout', pageId, layout: sanitizeLayout(layout) });
 export const assignControlSlot = (pageId, slotId, partId, parameterId) =>
   send({ cmd: 'assignControlSlot', pageId, slotId, partId, parameterId });
 /** Assign straight onto a physical control — a fader or a pad gets a slot minted for it the

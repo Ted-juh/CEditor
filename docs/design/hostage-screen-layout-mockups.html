@@ -1,0 +1,156 @@
+<!doctype html>
+<!-- Mockups for the HoSTage screen layout editor (docs/design/hostage-screen-layout.md).
+     Static: every frame is drawn by the script at the foot from a list of widgets, on the
+     keyboard's own 480x272 grid, so the pictures and the model they describe cannot drift. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HoSTage screen layout: mockups</title>
+<style>
+  :root { --bg:#0e1319; --panel:#151b22; --line:#27303b; --text:#dfe6ee; --dim:#8593a3; --accent:#5aa9f0;
+          --ok:#5fcf8c; --scr:#07090d; --orange:#ff9408; --grey:#aab2bf; --row:#161b24; --dark:#596273; }
+  body { margin:0; background:#05070a; color:var(--text); font:13px/1.35 Inter,system-ui,sans-serif; }
+  h2 { font-size:15px; margin:28px 24px 8px; color:#fff; } h2 small { color:var(--dim); font-weight:400; margin-left:8px; }
+  .frame { width:1240px; margin:0 24px 8px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:14px; box-sizing:border-box; }
+  .bar { display:flex; gap:8px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:5px; background:var(--panel); margin-bottom:12px; }
+  .bar b { color:#fff; } .bar .sp { flex:1; }
+  .btn { border:1px solid var(--line); background:#1a2129; color:var(--text); padding:5px 10px; border-radius:4px; white-space:nowrap; }
+  .btn.on { border-color:var(--accent); background:#1c2c3d; color:#fff; } .btn.ghost { color:var(--dim); }
+  .cols { display:grid; grid-template-columns:200px 1fr 230px; gap:12px; }
+  .card { border:1px solid var(--line); border-radius:5px; background:var(--panel); padding:10px; }
+  .card h3 { margin:0 0 8px; font-size:13px; color:#fff; display:flex; } .card h3 span { margin-left:auto; color:var(--dim); font-weight:400; font-size:11px; }
+  .tabs { display:flex; gap:4px; margin-bottom:10px; } .tabs .btn { padding:3px 8px; border-color:transparent; background:none; } .tabs .btn.on { border-color:var(--accent); background:#1c2c3d; }
+  .param { padding:6px 8px; border:1px solid transparent; border-radius:4px; color:var(--text); } .param::before { content:"⠿ "; color:var(--dim); }
+  .param.drag { border-color:var(--accent); background:#1c2c3d; } .param.used { color:var(--dim); } .param.used::after { content:" ✓"; color:var(--ok); }
+  .kit { display:flex; gap:6px; align-items:center; margin-bottom:8px; color:var(--dim); font-size:11px; }
+  .kit .chip { border:1px dashed #3a4654; border-radius:4px; padding:3px 9px; color:var(--text); background:#131920; }
+  .stage { position:relative; width:720px; height:408px; margin:0 auto; background:var(--scr); outline:1px solid #000; box-shadow:0 0 0 6px #1b222b, 0 0 0 7px #2e3946; border-radius:2px; overflow:visible; }
+  .stage.grid { background-image:radial-gradient(#1b2430 1px, transparent 1px); background-size:12px 12px; background-color:var(--scr); }
+  .scr { position:absolute; left:0; top:0; width:480px; height:272px; transform:scale(1.5); transform-origin:0 0; font-family:"DejaVu Sans",Verdana,sans-serif; }
+  .w { position:absolute; box-sizing:border-box; color:#fff; }
+  .w .lbl { position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:10px; color:var(--grey); white-space:nowrap; overflow:hidden; }
+  .w .val { position:absolute; left:0; right:0; text-align:center; font-weight:700; }
+  .w.sel { outline:1px solid var(--accent); outline-offset:1px; }
+  .hd { position:absolute; width:5px; height:5px; background:#fff; border:1px solid var(--accent); }
+  .tag { position:absolute; font:10px/1 Inter,system-ui,sans-serif; background:var(--accent); color:#04121f; padding:2px 4px; border-radius:2px; white-space:nowrap; }
+  .drop { position:absolute; border:1px dashed var(--accent); background:rgba(90,169,240,.12); box-sizing:border-box; }
+  .pop { position:absolute; display:flex; gap:4px; background:#1a2129; border:1px solid #3a4654; border-radius:5px; padding:4px; font:12px Inter,system-ui,sans-serif; box-shadow:0 6px 18px #000a; z-index:3; white-space:nowrap; }
+  .pop .btn { padding:3px 7px; }
+  .tpl { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:36px 26px 0; }
+  .tpl div { border:1px solid var(--line); border-radius:5px; background:#10161d; padding:8px; text-align:center; color:var(--dim); font:12px Inter,system-ui,sans-serif; }
+  .tpl div.pick { border-color:var(--accent); color:#fff; } .tpl svg { display:block; margin:0 auto 6px; }
+  .note { color:var(--dim); margin:6px 24px 0; max-width:1180px; } .note b { color:var(--text); }
+  .kv { display:grid; grid-template-columns:78px 1fr; gap:5px 8px; align-items:center; color:var(--dim); } .kv b { color:var(--text); font-weight:500; }
+  .hint { color:var(--dim); font-size:11px; margin-top:8px; padding-top:var(--gap,0px); text-align:center; }
+  .one { width:480px; height:272px; position:relative; background:var(--scr); margin:0 auto; outline:1px solid #2e3946; }
+  .one .scr { transform:none; }
+</style>
+</head>
+<body>
+
+<h2>1 · A page's Screen tab starts from a template <small>Controller → Screen</small></h2>
+<div class="frame" id="f1"></div>
+<p class="note"><b>Easiest start:</b> pick a template and the page is done as soon as parameters are assigned; "Lay out what is assigned" builds a screen from a page that already has parameters on its controls. A page with no layout keeps today's eight-knob screen.</p>
+
+<h2>2 · Drag a parameter onto the screen <small>one gesture: a widget, and a free knob behind it</small></h2>
+<div class="frame" id="f2"></div>
+<p class="note"><b>No second step:</b> dropping a parameter on empty screen makes a dial and puts the parameter on the first free encoder (a bar takes the first free fader). Dropping it on an existing widget reassigns that widget's control. The kit row above the screen holds the four kinds, for adding one without a parameter.</p>
+
+<h2>3 · Select, resize, change its look <small>snaps to the 8-pixel grid</small></h2>
+<div class="frame" id="f3"></div>
+<p class="note"><b>A widget is the face of a hardware control.</b> The bar over it switches the look (dial, bar, value), names the control behind it and removes it. Bars, values and labels resize freely; a dial has three sizes because its ring is a pre-drawn image.</p>
+
+<h2>4 · The AMYboard page, laid out <small>and at the keyboard's real size</small></h2>
+<div class="frame" id="f4"></div>
+<p class="note">Twelve parameters on one screen: four dials for the filter and LFO, the level as a wide bar, the three effect sends as small dials, the envelope as four bars on faders 1 to 4.</p>
+
+<script>
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
+// One widget, on the keyboard's pixels. v is 0..127.
+function widget(w) {
+  const cls = 'w' + (w.sel ? ' sel' : '');
+  const box = `left:${w.x}px;top:${w.y}px;width:${w.w}px;height:${w.h}px`;
+  let inner = '';
+  if (w.kind === 'label') inner = `<div style="font-size:${w.size || 11}px;color:${w.color || 'var(--grey)'};font-weight:${w.bold ? 700 : 400};line-height:${w.h}px;text-align:${w.align || 'left'};letter-spacing:.04em">${esc(w.text)}</div>`;
+  if (w.kind === 'dial') {
+    const d = Math.min(w.w, w.h - 26), r = d / 2 - 4, c = d / 2, a0 = 135, a1 = 135 + 270 * w.v / 127;
+    const pt = (a) => [c + r * Math.cos(a * Math.PI / 180), c + r * Math.sin(a * Math.PI / 180)];
+    const arc = (a, b, col) => { const [x0, y0] = pt(a), [x1, y1] = pt(b); return `<path d="M${x0} ${y0}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x1} ${y1}" stroke="${col}" stroke-width="${d > 50 ? 5 : 4}" fill="none" stroke-linecap="round"/>`; };
+    inner = `<svg width="${d}" height="${d}" style="position:absolute;left:${(w.w - d) / 2}px;top:0">${arc(a0, 405, '#232b36')}${w.v ? arc(a0, a1, w.dim ? '#5a6b82' : 'var(--orange)') : ''}</svg>`
+      + `<div class="val" style="top:${d / 2 - 8}px;font-size:${d > 50 ? 13 : 10}px">${esc(w.text ?? w.v)}</div><div class="lbl" style="bottom:${w.h - d - 14}px">${esc(w.label)}</div>`;
+  }
+  if (w.kind === 'bar') {
+    if (w.h > w.w) { const t = w.h - 30, f = Math.round(t * w.v / 127);
+      inner = `<div style="position:absolute;left:${w.w / 2 - 7}px;top:0;width:14px;height:${t}px;background:var(--row)"></div><div style="position:absolute;left:${w.w / 2 - 7}px;top:${t - f}px;width:14px;height:${f}px;background:var(--orange)"></div>`
+        + `<div class="val" style="top:${t + 2}px;font-size:11px">${esc(w.text ?? w.v)}</div><div class="lbl">${esc(w.label)}</div>`;
+    } else { const f = Math.round((w.w) * w.v / 127);
+      inner = `<div style="position:absolute;left:0;top:14px;width:${w.w}px;height:${w.h - 14}px;background:var(--row)"></div><div style="position:absolute;left:0;top:14px;width:${f}px;height:${w.h - 14}px;background:var(--orange)"></div>`
+        + `<div style="position:absolute;left:0;top:0;font-size:10px;color:var(--grey)">${esc(w.label)}</div><div style="position:absolute;right:0;top:-1px;font-size:11px;font-weight:700">${esc(w.text ?? w.v)}</div>`; }
+  }
+  if (w.kind === 'value') inner = `<div class="val" style="top:0;font-size:${w.h - 18}px;line-height:${w.h - 14}px">${esc(w.text ?? w.v)}</div><div class="lbl">${esc(w.label)}</div>`;
+  let extra = '';
+  if (w.sel) { for (const [l, t] of [[-3,-3],[w.w-3,-3],[-3,w.h-3],[w.w-3,w.h-3],[w.w/2-3,-3],[w.w/2-3,w.h-3],[-3,w.h/2-3],[w.w-3,w.h/2-3]]) extra += `<i class="hd" style="left:${l}px;top:${t}px"></i>`; }
+  if (w.tag) extra += `<span class="tag" style="left:0;top:-13px;transform:scale(.667);transform-origin:0 100%">${esc(w.tag)}</span>`;
+  return `<div class="${cls}" style="${box}">${inner}${extra}</div>`;
+}
+const screen = (ws, more = '') => `<div class="scr">${ws.map(widget).join('')}${more}</div>`;
+const title = (t) => ({ kind:'label', x:0, y:4, w:480, h:20, text:t, size:15, bold:true, color:'#fff', align:'center' });
+
+const AMY = [
+  title('AMYboard'), { kind:'label', x:16, y:28, w:200, h:12, text:'FILTER · LFO', size:9 },
+  { kind:'dial', x:16, y:40, w:72, h:88, v:86, text:'86', label:'VCF freq' }, { kind:'dial', x:96, y:40, w:72, h:88, v:40, text:'40', label:'VCF reso' },
+  { kind:'dial', x:176, y:40, w:72, h:88, v:22, text:'22', label:'LFO freq' }, { kind:'dial', x:256, y:40, w:72, h:88, v:64, text:'64', label:'LFO depth' },
+  { kind:'label', x:352, y:28, w:112, h:12, text:'ENVELOPE', size:9 },
+  { kind:'bar', x:352, y:40, w:28, h:120, v:12, label:'A' }, { kind:'bar', x:380, y:40, w:28, h:120, v:58, label:'D' },
+  { kind:'bar', x:408, y:40, w:28, h:120, v:90, label:'S' }, { kind:'bar', x:436, y:40, w:28, h:120, v:35, label:'R' },
+  { kind:'bar', x:16, y:144, w:312, h:28, v:100, text:'100', label:'LEVEL' },
+  { kind:'label', x:16, y:184, w:200, h:12, text:'EFFECTS', size:9 },
+  { kind:'dial', x:16, y:196, w:56, h:68, v:30, text:'30', label:'chorus' }, { kind:'dial', x:80, y:196, w:56, h:68, v:48, text:'48', label:'reverb' },
+  { kind:'dial', x:144, y:196, w:56, h:68, v:0, text:'0', label:'echo' },
+  { kind:'value', x:352, y:196, w:112, h:60, text:'86', label:'VCF freq' },
+];
+const PARAMS = ['Synth / channel level','VCF / VCF freq','VCF / VCF resonance','LFO / LFO freq','LFO / LFO depth','ADSR / attack','ADSR / decay','ADSR / sustain','ADSR / release','Effects / chorus level','Effects / reverb level','Effects / echo level'];
+
+function shell(stageHtml, { used = 0, drag = -1, right = '', kit = true, grid = true, hint = '', gap = 0 } = {}) {
+  const tabs = ['Overview','Screen','Encoders','Pads','Faders','Buttons','Keys'].map((t) => `<span class="btn${t === 'Screen' ? ' on' : ''}">${t}</span>`).join('');
+  const params = PARAMS.map((p, i) => `<div class="param${i === drag ? ' drag' : i < used ? ' used' : ''}">${p}</div>`).join('');
+  return `<div class="bar"><span style="color:var(--dim);font-size:11px;letter-spacing:.08em">CONTROLLER</span><b>M-Audio CTRL49</b><span class="sp"></span>
+      <span style="color:var(--dim);font-size:11px;letter-spacing:.08em">CONTROL PAGE 1 / 1</span><span class="btn"><b>AMYboard</b> ▾</span><span class="btn">+ Page</span><span class="btn">Auto pages</span></div>
+    <div class="cols"><div class="card"><h3>Parameters <span>12</span></h3><div class="btn" style="margin-bottom:8px">AM · 01 · AMYboard ▾</div>${params}</div>
+      <div class="card"><h3>Screen <span>480 × 272 · what the keyboard shows</span></h3><div class="tabs">${tabs}</div>
+        ${kit ? `<div class="kit">Add <span class="chip">◔ Dial</span><span class="chip">▮ Bar</span><span class="chip">12 Value</span><span class="chip">T Label</span><span style="flex:1"></span><span class="btn ghost">Templates ▾</span><span class="btn ghost">Clear</span></div>` : ''}
+        <div class="stage${grid ? ' grid' : ''}">${stageHtml}</div><div class="hint" style="--gap:${gap}px">${hint}</div></div>
+      <div class="card"><h3>Assignment</h3>${right}</div></div>`;
+}
+const tplSvg = (rects) => `<svg width="120" height="68" viewBox="0 0 480 272" style="background:#07090d">${rects.map(([x, y, w, h, r]) => r ? `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ff9408" stroke-width="12"/>` : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ff9408"/>`).join('')}</svg>`;
+const knobs = (n, y, r, x0 = 70, dx = 113) => Array.from({ length: n }, (_, i) => [x0 + i * dx, y, 0, 0, r]);
+
+document.getElementById('f1').innerHTML = shell(
+  `<div class="tpl"><div class="pick">${tplSvg([...knobs(4, 90, 30), ...knobs(4, 200, 30)])}8 knobs</div>
+    <div>${tplSvg([...knobs(4, 90, 30), [50, 160, 40, 90], [160, 180, 40, 70], [270, 150, 40, 100], [380, 190, 40, 60]])}4 knobs + 4 faders</div>
+    <div>${tplSvg([[60, 50, 360, 90], ...knobs(6, 210, 22, 55, 74)])}Big value + 6 knobs</div>
+    <div>${tplSvg([])}Blank</div></div>
+   <div style="text-align:center;margin-top:34px;font:12px Inter,system-ui,sans-serif;color:var(--dim)">or <span class="btn" style="margin:0 6px">Lay out what is assigned</span> 12 parameters on this page · or drag a parameter here</div>`,
+  { kit: false, grid: false, hint: 'A page without a layout shows the standard eight-knob screen.',
+    right: `<p style="color:var(--dim);text-align:center;margin:60px 8px">Pick a template, or drag a parameter from the left onto the screen.</p>` });
+
+const partial = AMY.slice(0, 4).map((w) => ({ ...w }));
+document.getElementById('f2').innerHTML = shell(
+  screen(partial, `<div class="drop" style="left:176px;top:40px;width:72px;height:88px"></div>`)
+  + `<div class="pop" style="left:258px;top:206px">⠿ LFO / LFO freq → <b style="margin-left:4px">Dial on Encoder 3</b> <span style="color:var(--dim);margin-left:4px">first free knob</span></div>`,
+  { used: 3, drag: 3, hint: 'Drop on empty screen: a new widget on the first free control · drop on a widget: reassign it',
+    right: `<div class="kv"><span>Dragging</span><b>LFO freq</b><span>Becomes</span><b>Dial</b><span>Control</span><b>Encoder 3</b><span>Snaps to</span><b>176, 40</b></div>` });
+
+const picked = AMY.map((w, i) => i === 11 ? { ...w, sel: true, tag: 'Vol fader · channel level' } : { ...w });
+document.getElementById('f3').innerHTML = shell(
+  screen(picked) + `<div class="pop" style="left:24px;top:418px"><span class="btn">◔ Dial</span><span class="btn on">▮ Bar</span><span class="btn">12 Value</span><span class="btn">Vol fader ▾</span><span class="btn">Label…</span><span class="btn">🗑</span></div>`,
+  { used: 12, gap: 40, hint: 'Drag to move · handles to resize · arrow keys nudge by a grid step',
+    right: `<div class="kv"><span>On screen</span><b>Bar · 312 × 28</b><span>Control</span><b>Vol fader</b><span>Parameter</span><b>channel level</b><span>Label</span><b>LEVEL</b><span>MIDI</span><b>not learned</b></div>
+            <div class="btn" style="margin-top:12px;text-align:center">Learn hardware</div><div class="btn" style="margin-top:6px;text-align:center">Show the range</div>` });
+
+document.getElementById('f4').innerHTML = `<div style="display:grid;grid-template-columns:740px 1fr;gap:16px;align-items:center">
+  <div class="stage">${screen(AMY)}</div>
+  <div><div class="one">${screen(AMY)}</div><div class="hint">480 × 272, as on the keyboard</div></div></div>`;
+</script>
+</body>
+</html>

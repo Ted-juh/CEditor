@@ -1,6 +1,7 @@
 #include "Ctrl49SurfaceBroker.h"
 #include "Ctrl49LuaStrip.h"
 #include "Ctrl49RackDisplay.h"
+#include "Ctrl49ScreenLayout.h"
 #include "Ctrl49PerformanceDisplay.h"
 #include "Ctrl49StagePages.h"
 #include "../InstrumentHost/DeskBanks.h"
@@ -3494,7 +3495,13 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         // With each knob's value as the plug-in writes it, and which page of how many: the page
         // shows "2.40 kHz" rather than 88, and the page number in its bottom strip.
         state = buildRackStatePayload (reducer.activeSlot(), views, reducer.page() + 1, controlPages);
-        if (page.envelopeLayout) state.push_back (1);
+        // A laid-out page: where its widgets sit after the labels, what they show after the
+        // values (Ctrl49ScreenLayout.h). Without one, the ADSR page says it is one.
+        const auto widgets = service.surfaceLayoutViews (page.pageId, reducer.activeSlot());
+        if (! widgets.empty())
+            appendLayoutValues (state, widgets, appendLayoutLabels (labels, widgets));
+        else if (page.envelopeLayout)
+            state.push_back (1);
     }
 
     // Only bytes that changed travel — the display link is slow and redraws flicker.
@@ -3526,6 +3533,9 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
                 session->callLua ("set_labels", labels, false);
                 lastLabels = labels;
                 lastStage.clear();
+                // The labels carry a laid-out page's widgets, and receiving them starts every
+                // widget at nothing: the values follow, changed or not, and with them the redraw.
+                lastState.clear();
             }
             if (! state.empty() && state != lastState)
             {

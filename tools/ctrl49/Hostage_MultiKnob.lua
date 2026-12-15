@@ -255,6 +255,11 @@ local function read_string(args, i)
     return args:sub(i + 2, i + 1 + n), i + 1 + n
 end
 
+-- A laid-out control page: its widgets, each { kind, x, y, w, h, label, flags, position, text },
+-- or nil for a page drawn the standard way. One table, since this chunk is near Lua's limit of
+-- 200 locals.
+local lay = nil
+
 -- args is a Lua string (see VIP's set_text pattern): get_byte is 0-based, :sub is 1-based.
 function set_labels(args)
     local i = 0
@@ -263,6 +268,21 @@ function set_labels(args)
     for slot = 1, 8 do
         local n = get_byte(args, i); i = i + 1
         labels[slot] = args:sub(i + 1, i + n); i = i + n
+    end
+    -- A laid-out control page (Ctrl49ScreenLayout.h) adds what stays put: [76][1][count], then
+    -- count x [kind][x/4][y/4][w/4][h/4][length][label]. Any other set_labels ends the layout.
+    lay = nil
+    if i + 2 < #args and get_byte(args, i) == 76 and get_byte(args, i + 1) == 1 then
+        local count = get_byte(args, i + 2)
+        i = i + 3
+        lay = {}
+        for k = 1, count do
+            local w = { get_byte(args, i), get_byte(args, i + 1) * 4, get_byte(args, i + 2) * 4,
+                        get_byte(args, i + 3) * 4, get_byte(args, i + 4) * 4 }
+            w[6], i = read_string(args, i + 5)
+            w[7], w[8], w[9] = 0, 0, ""
+            lay[k] = w
+        end
     end
 end
 
@@ -289,6 +309,18 @@ function set_values(args)
         local i = 14
         for slot = 1, 8 do value_texts[slot], i = read_string(args, i) end
         envelope_layout = page_kind == 0 and i < #args and get_byte(args, i) == 1
+        -- a laid-out page's values: [2][count], then count x [flags][position][length][text],
+        -- in the layout's order. Flags: 1 the control turned last, 2 assigned, 4 unresolved.
+        if lay ~= nil and i + 1 < #args and get_byte(args, i) == 2 then
+            local count = get_byte(args, i + 1)
+            i = i + 2
+            for k = 1, count do
+                local flags, position = get_byte(args, i), get_byte(args, i + 1)
+                local text
+                text, i = read_string(args, i + 2)
+                if lay[k] then lay[k][7], lay[k][8], lay[k][9] = flags, position, text end
+            end
+        end
         if page_kind == 7 then browse_line = read_string(args, i) end
     end
 end
@@ -1705,6 +1737,87 @@ local function draw_knobs()
     end
 end
 
+-- A laid-out control page (lay): each widget where the layout put it, in the page's own colours
+-- and type. Kinds: 1 a dial, 2 a bar, 3 a value, 4 a label. A dial's ring is an image, so it has
+-- the size the skin's strip has and sits in the middle of its box; a bar is upright when its box
+-- is taller than wide; text takes the largest of the page's sizes that fits the box. Like every
+-- page here it draws each thing once, at its value, and never asks for a redraw.
+local function draw_layout()
+    for k = 1, #lay do
+        local w = lay[k]
+        local kind, x, y, wd, ht, name, flags, position, text = w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9]
+        local is_active = flags % 2 == 1
+        local assigned = flags % 4 >= 2
+        local warn = flags % 8 >= 4
+        if text == "" and assigned then text = tostring(position) end
+        local ink = is_active and WHITE or GREY
+        if kind == 4 then
+            if ht >= 28 then say(CUEBIG, name, WHITE, x, y, wd, ht)
+            elseif ht >= 20 then say(HEAD, name, WHITE, x, y, wd, ht)
+            elseif ht >= 16 then say(ROWTXT, name, GREY, x, y, wd, ht)
+            else say(SMALL, name, GREY, x, y, wd, ht) end
+        elseif kind == 3 then
+            local vh = ht
+            if ht >= 40 and name ~= "" then vh = ht - 16 end
+            local box = VALS
+            if vh >= 44 then box = CUENUM elseif vh >= 26 then box = VAL elseif vh >= 18 then box = VALM end
+            say(box, assigned and text or "-", assigned and WHITE or DIM, x, y, wd, vh)
+            if vh < ht then say(LBL, name, GREY, x, y + vh, wd, 16) end
+        elseif kind == 2 then
+            if ht > wd then
+                local th = ht
+                if ht >= 60 then th = ht - 30 end
+                local bw = math.max(4, math.min(16, wd - 8))
+                local bx = x + math.floor((wd - bw) / 2)
+                local fill = math.floor(th * position / 127)
+                draw_rect(bx, y, bw, th, ROW)
+                if assigned and fill > 0 then draw_rect(bx, y + th - fill, bw, fill, ORANGE) end
+                if th < ht then
+                    say(VALS, assigned and text or "-", ink, x, y + th + 1, wd, 14)
+                    say(LBL, name, GREY, x, y + th + 15, wd, 14)
+                end
+            else
+                local top = 0
+                if ht >= 24 then
+                    top = 14
+                    say(SMALL, name, GREY, x, y, wd - 64, 14)
+                    say(ROWNUM, assigned and text or "-", ink, x + wd - 64, y, 64, 14)
+                end
+                local fill = math.floor(wd * position / 127)
+                draw_rect(x, y + top, wd, ht - top, ROW)
+                if assigned and fill > 0 then draw_rect(x, y + top, fill, ht - top, ORANGE) end
+            end
+        elseif skin ~= 0 and skin ~= 4 then
+            if assigned then
+                local frame = math.floor(position * 15 / 127 + 0.5)
+                draw_image(18, 0x0221, x + math.floor((wd - 44) / 2), y, frame * 44, (skin - 1) * 44, 44, 44, IMAGE_WHITE)
+                say(VALM, text, ink, x, y + 46, wd, 18)
+                say(LBL, name, GREY, x, y + 64, wd, 16)
+            else
+                draw_rect(x + math.floor(wd / 2) - 9, y + 21, 18, 2, GREY)
+            end
+        else
+            ensure_knobs()
+            local dx = x + math.floor((wd - FRAME) / 2)
+            if not assigned then
+                draw_image(18, KNOB_DECODED_ID, dx, y, 0, 0, FRAME, FRAME, EMPTY)
+            else
+                if skin == 4 then
+                    local frame = math.floor(position * 23 / 127 + 0.5)
+                    draw_image(18, 0x0241, dx - 8, y - 8, frame % 6 * 80, 272 + math.floor(frame / 6) * 80, 80, 80, IMAGE_WHITE)
+                else
+                    draw_image(18, KNOB_DECODED_ID, dx, y, 0, FRAME * position, FRAME, FRAME, is_active and ORANGE or DIM)
+                end
+                local box = VAL
+                if #text > 6 then box = VALS elseif #text > 3 then box = VALM end
+                say(box, text, ink, dx - 4, y + 20, 72, 26)
+                say(LBL, name, is_active and WHITE or GREY, x, y + 66, wd, 14)
+            end
+        end
+        if warn then symbol("warn", x + wd - 13, y, WARN) end
+    end
+end
+
 local rack_screen = {}
 function set_rack(args)
     page_kind = 10
@@ -2351,6 +2464,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 0 and lay ~= nil then draw_layout(); return end
     if page_kind == 0 and envelope_layout then draw_envelope(); return end
     if page_kind == 0 and skin ~= 0 then draw_skinned_controls() else draw_knobs() end
 end

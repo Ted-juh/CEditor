@@ -633,6 +633,12 @@ public:
     /** The display projection for one page — empty for an unknown pageId. */
     juce::Array<SurfaceSlot> surfaceSlots (const juce::String& pageId) const;
 
+    /** What each widget of a page's screen layout shows now (Ctrl49ScreenLayout.h): the label,
+        position and text of the control it is the face of, on the layer that control is playing.
+        Empty for a page with no layout, which is drawn the standard way. `activeEncoder` is the
+        encoder turned last, 0-based. */
+    std::vector<ctrl49::LayoutWidgetView> surfaceLayoutViews (const juce::String& pageId, int activeEncoder) const;
+
     /** Relative encoder movement: moves the slot's position by delta/127 through the
         binding's range and inversion, wrapped in a begin/end gesture. Relative behavior is
         what makes page and Performance changes jump-free — there is no stale absolute

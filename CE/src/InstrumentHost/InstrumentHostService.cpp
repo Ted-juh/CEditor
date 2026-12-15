@@ -242,7 +242,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation",
+            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation", "setScreenLayout",
             "hardwareOffer", "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "swapSurfaceAssignments", "copyControlPage", "previewControlPageCopy", "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
@@ -279,7 +279,7 @@ namespace
         static const juce::StringArray edits {
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "setLayoutBinding", "setPageLayout", "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
-            "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
+            "renameControlPage", "setScreenLayout", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setInsertLane", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
@@ -3335,6 +3335,23 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             requestedSurfacePageId=currentSurfacePageId;
             requestedSurfaceStagePage=pages.isEmpty() ? "rack" : "";
         }
+        savePerformance();
+        emitState();
+        return;
+    }
+
+    // Where a page's widgets sit on the keyboard's screen. The layout is made one the keyboard can
+    // draw before it is kept, so a hand-written or older one cannot put a widget off the screen; a
+    // layout with no widgets puts the page back on the standard screen.
+    if (cmd == "setScreenLayout")
+    {
+        auto* page = const_cast<Performance&> (rack.getPerformance()).findPage (payload.getProperty ("pageId", {}).toString());
+        if (page == nullptr)
+        {
+            emitError ("Unknown control page.");
+            return;
+        }
+        page->screenLayout = screenLayoutFromVar (payload["layout"]);
         savePerformance();
         emitState();
         return;
@@ -20291,10 +20308,12 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         return out;
 
     auto* self = const_cast<InstrumentHostService*> (this);
-    juce::StringArray usedLabels;
+    // Encoders and faders are named in eight characters, each kind told apart among itself: a
+    // fader may well carry what an encoder does, and is not "Cutoff2" for it.
+    juce::StringArray usedEncoderLabels, usedFaderLabels;
     for (const auto& slot : page->slots)
-        if (slot.kind=="encoder" && slot.binding.label.isNotEmpty())
-            usedLabels.add(slot.binding.label.substring(0,8));
+        if ((slot.kind=="encoder" || slot.kind=="fader") && slot.binding.label.isNotEmpty())
+            (slot.kind=="fader" ? usedFaderLabels : usedEncoderLabels).add(slot.binding.label.substring(0,8));
     for (const auto& slot : page->slots)
     {
         const auto& b = slot.binding;
@@ -20305,8 +20324,9 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         view.displayName = view.assigned ? slotDisplayName (b, view.resolved) : juce::String();
 
         view.shortLabel=view.displayName.substring(0,8);
-        if (slot.kind=="encoder" && view.assigned && b.label.isEmpty())
+        if ((slot.kind=="encoder" || (slot.kind=="fader" && page->isLive (slot))) && view.assigned && b.label.isEmpty())
         {
+            auto& usedLabels = slot.kind=="fader" ? usedFaderLabels : usedEncoderLabels;
             auto name=view.displayName.trim();
             if(const auto it=partParameters.find(b.partId); it!=partParameters.end())
                 if(const auto* d=it->second.inventory.find(b.parameterId);d && d->group.isNotEmpty()
@@ -20340,6 +20360,58 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         out.add (std::move (view));
     }
 
+    return out;
+}
+
+std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews (const juce::String& pageId, int activeEncoder) const
+{
+    std::vector<ctrl49::LayoutWidgetView> out;
+    const auto* page = rack.getPerformance().findPage (pageId);
+    if (page == nullptr || page->screenLayout.empty())
+        return out;
+
+    const auto slots = surfaceSlots (pageId);      // one a slot, in the page's own order
+    for (const auto& widget : page->screenLayout)
+    {
+        ctrl49::LayoutWidgetView view;
+        view.kind = widget.kind;
+        view.x = widget.x;
+        view.y = widget.y;
+        view.w = widget.w;
+        view.h = widget.h;
+        view.label = widget.text;
+        if (widget.kind == ctrl49::WidgetKind::label)
+        {
+            if (view.label.empty()) view.label = page->name.toStdString();
+        }
+        else if (! widget.controlKind.empty())
+        {
+            // The slot the control is playing now: a fader's is on its bank's layer, a pad's on its own.
+            const juce::String kind (widget.controlKind);
+            int layer = 0;
+            if (kind == "fader")
+                layer = page->faderLayers.active;
+            else if (kind == "pad")
+                if (const auto it = page->padLayers.find (widget.controlIndex); it != page->padLayers.end())
+                    layer = it->second.active;
+            if (const auto* slot = page->findSurfaceSlot (kind, widget.controlIndex, layer))
+            {
+                const auto index = (int) (slot - page->slots.begin());
+                if (index >= 0 && index < slots.size() && slots.getReference (index).assigned)
+                {
+                    const auto& live = slots.getReference (index);
+                    view.flags = 2 | (live.resolved ? 0 : 4);
+                    view.position = juce::jlimit (0, 127, (int) std::lround (live.position * 127.0f));
+                    view.valueText = live.valueText.toStdString();
+                    if (view.label.empty())
+                        view.label = ctrl49::fitWidgetLabel ((live.displayName.isNotEmpty() ? live.displayName : live.shortLabel).toStdString(), widget.w);
+                }
+            }
+            if (kind == "encoder" && widget.controlIndex == activeEncoder)
+                view.flags |= 1;
+        }
+        out.push_back (std::move (view));
+    }
     return out;
 }
 
@@ -25989,6 +26061,7 @@ juce::var InstrumentHostService::buildStatePayload()
             pg->setProperty("layoutBindings",page.panelBindings);
         }
         pg->setProperty ("envelopeLayout", page.envelopeLayout);
+        if (! page.screenLayout.empty()) pg->setProperty ("screenLayout", screenLayoutToVar (page.screenLayout));
         pg->setProperty ("presetRecordId", page.presetRecordId);
         pg->setProperty ("presetName", page.presetName);
         pg->setProperty ("slots",  slots);

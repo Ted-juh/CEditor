@@ -10,6 +10,7 @@
 #include "SysexHandshake.h"
 #include "Performance/PatternModel.h"
 #include "Performance/Microtuning.h"
+#include "ControlSurface/Ctrl49ScreenLayout.h"
 
 // RackModel — Hostage's persistent Performance → InstrumentRack → Part hierarchy.
 //
@@ -339,6 +340,13 @@ struct ControlSlot
     on the first, then colours far enough apart to tell at a glance which layer a pad is on. */
 int padLayerColour (int layer);
 
+/** A screen layout out of a document or a command ({ version, widgets: [ { kind, x, y, w, h,
+    control?: { kind, index }, text? } ] }): every widget made one the keyboard can draw, at most
+    kMaxLayoutWidgets of them, anything else left out. Empty for what is not a layout. */
+std::vector<ctrl49::LayoutWidget> screenLayoutFromVar (const juce::var& layout);
+/** The same layout as a document holds it, and as the web is sent it. */
+juce::var screenLayoutToVar (const std::vector<ctrl49::LayoutWidget>& layout);
+
 // The neutral page: named control slots over parameter addresses, no hardware bytes anywhere.
 // Stage 3 compiles pages for actual surfaces; until then the Web UI drives the same slots.
 struct ControlPage
@@ -359,6 +367,9 @@ struct ControlPage
     juce::String presetName;
     juce::var panelLayout, panelBindings;
     bool envelopeLayout = false;  // E1-E4 are explicitly assigned A/D/S/R slots.
+    /** Where the page's widgets sit on the keyboard's screen (Ctrl49ScreenLayout.h). Empty: the
+        standard page, eight knobs in two rows. */
+    std::vector<ctrl49::LayoutWidget> screenLayout;
 
     /** Mints a page with a fresh stable id and `numSlots` empty encoder slots ("s1".."sN",
         indexed 0..N-1). */
