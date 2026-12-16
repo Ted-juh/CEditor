@@ -333,6 +333,17 @@ void Ctrl49Session::setPadRgb (int pad, int red, int green, int blue)
                              static_cast<std::uint8_t> (blue)));
 }
 
+void Ctrl49Session::setLedLevel (int id, int level)
+{
+    if (id < 1 || id > 58)
+        throw std::invalid_argument ("LED id out of range 1..58");
+    if (! ready_.load())
+        throw std::logic_error ("CTRL49 session is not ready");
+
+    std::lock_guard<std::mutex> lock (midiMutex_);
+    sendLocked (buildLedLevel (static_cast<std::uint8_t> (id), static_cast<std::uint8_t> (std::clamp (level, 0, 127))));
+}
+
 void Ctrl49Session::setAllPadsRgb (int red, int green, int blue)
 {
     if (! ready_.load())

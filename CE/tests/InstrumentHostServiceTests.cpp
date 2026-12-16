@@ -8247,6 +8247,78 @@ void testCtrl49Broker()
         broker.tick();
     }
 
+    // -- the switches above the pads, lit for where they go ---------------------------------
+    //
+    // A switch that goes to the page showing is lit full, one that does anything else low, one
+    // the page gives nothing dark (04/05, ids 19..26). A short press goes, and the lights follow.
+    {
+        h.cmd ("addControlPage", { { "name", "Here" } });
+        h.cmd ("addControlPage", { { "name", "There" } });
+        const auto& model = h.service->getRackHost().getPerformance();
+        const auto here = model.pages.getReference (model.pages.size() - 2).pageId;
+        const auto there = model.pages.getReference (model.pages.size() - 1).pageId;
+        const auto goTo = [] (const juce::String& target)
+        {
+            return juce::JSON::parse ("[{\"action\":\"page\",\"when\":\"now\",\"target\":\"" + target + "\"}]");
+        };
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", here }, { "index", 1 }, { "steps", goTo (here) } });
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", here }, { "index", 2 }, { "steps", goTo (there) } });
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", there }, { "index", 1 }, { "steps", goTo (here) } });
+        const auto lit = [&fake] (std::size_t from, int index, int level)
+        {
+            const auto frame = ceditor::ctrl49::buildLedLevel ((std::uint8_t) (ceditor::ctrl49::kLedSwitchFirst + index - 1), (std::uint8_t) level);
+            const std::scoped_lock scoped (fake.lock);
+            return std::find (fake.frames.begin() + (long) std::min (from, fake.frames.size()), fake.frames.end(), frame) != fake.frames.end();
+        };
+        const auto sentSoFar = [&fake] { const std::scoped_lock scoped (fake.lock); return fake.frames.size(); };
+        const auto pageShown = [&] { return model.pages.getReference (juce::jmin (broker.currentPage(), model.pages.size() - 1)).pageId; };
+
+        auto start = sentSoFar();
+        h.cmd ("showControlPage", { { "pageId", here } });
+        broker.tick();
+        broker.tick();
+        check (pageShown() == here, "the keys are on the page with the switches");
+        check (h.service->switchLight (here, 1) == ceditor::ctrl49::kSwitchLightHere
+                 && h.service->switchLight (here, 2) == ceditor::ctrl49::kSwitchLightSet
+                 && h.service->switchLight (here, 3) == ceditor::ctrl49::kSwitchLightNone,
+               "a switch to this page is full, one to another page low, an empty one dark");
+        check (lit (start, 1, 0x7F) && lit (start, 2, 0x18), "and the keyboard is sent those levels (S3 was dark already, so is not sent)");
+
+        start = sentSoFar();
+        fakeNow += 150.0;
+        broker.tick();
+        check (! lit (start, 1, 0x7F) && ! lit (start, 2, 0x18), "a light that has not changed is not sent again");
+
+        // S2: a short press, let go before the hold, goes to There, and the lights follow.
+        start = sentSoFar();
+        fake.feed (0xB0, 19 + 1, 0x7F);
+        broker.tick();
+        fakeNow += 120.0;
+        fake.feed (0xB0, 19 + 1, 0x00);
+        broker.tick();
+        h.service->drainParameterEvents();
+        for (int i = 0; i < 4; ++i) { fakeNow += 120.0; broker.tick(); }
+        check (pageShown() == there, "a short press of S2 goes to There");
+        check (lit (start, 1, 0x18) && lit (start, 2, 0), "on There, S1 goes elsewhere and S2 does nothing");
+
+        // Time Division held: the keyboard has the lights; let go, they are sent again.
+        fake.feed (0xB0, 0x39, 0x7F);
+        broker.tick();
+        start = sentSoFar();
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", there }, { "index", 4 }, { "steps", goTo (there) } });
+        fakeNow += 120.0;
+        broker.tick();
+        check (! lit (start, 4, 0x7F), "nothing is lit while Time Division is held");
+        fake.feed (0xB0, 0x39, 0x00);
+        fakeNow += 120.0;
+        broker.tick();
+        check (lit (start, 4, 0x7F) && lit (start, 1, 0x18), "and every switch is sent again once it is let go");
+
+        h.cmd ("removeControlPage", { { "pageId", here } });
+        h.cmd ("removeControlPage", { { "pageId", there } });
+        broker.tick();
+    }
+
     // Every control page reaches the keyboard. The surface used to stop at two — the reducer's
     // four mode-button pages less the performance and browser pages — so a third page existed on
     // the computer and Page Right never arrived at it.

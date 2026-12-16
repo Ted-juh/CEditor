@@ -621,7 +621,9 @@ screen as the keyboard will draw it, in the CTRL49 theme, with a box over each t
   use, a bar for each fader in use), **Eight dials**, **Four dials, four bars**, **Four dials, an
   envelope**, **Four dials, a page strip**, **One big value**, or **Only the title**.
 - **Add** puts a **Dial**, a **Bar**, a **Value**, a **Pad**, an **Envelope**, a **Meter**, a **Label**, a **Page strip**
-  or a **Line** on the screen: click for the next free place, or drag it to where you want it. A dial
+  or a **Line** on the screen: click for the next free place, or drag it to where you want it. A
+  click puts it only where nothing else is, at its smallest if it must; on a screen with no room it
+  says so, and you drag it where you want it or make room first. A dial
   is a knob with its name and value; a bar is a fader, upright when it is taller than wide; a value is
   the number, large; a label is words, and with none of its own it shows the page's name. A page
   takes 24.
@@ -670,7 +672,15 @@ can go to **Osc**, on another it can switch a parameter, and on a third do nothi
   the chosen page's eight switches, to change any of them.
 
 The keyboard's buttons above the pads are in two rows of four, as the pads are: S1–S4 above pads
-1–4, S5–S8 above pads 5–8. Their lights are not driven by the page yet.
+1–4, S5–S8 above pads 5–8. On a control page they are lit for what they do: full for the switch
+that goes to the page you are on (or a parameter that is on), low for one that does something
+else, dark for one the page leaves free. While **Time Division** is held the keyboard uses them to
+show the division, and HoSTage lights them again when you let go.
+
+With the same switches on every page, the page map would be an arrow from every page to every
+other. Instead, a switch more than half the pages share is drawn once, as a badge on the page it
+goes to (**S3 ← 7 pages**; hover for the pages without it, click to clear it on all of them), and
+only what a page does differently is an arrow. Tick **Every arrow** to draw them all.
 
 ### Manage pages and group shortcuts (Ubuntu preview 40)
 

@@ -192,6 +192,10 @@ private:
                      const Bytes& stage) const;
     bool onMainDesk() const;
     void paintPads();
+    /** The switches above the pads, on a control page: lit for where a short press goes
+        (InstrumentHostService::switchLight). Left alone while Time Division is held, when the
+        keyboard shows the division on them, and painted afresh once it is let go. */
+    void paintSwitches();
     /** LIVE: the part it shows (the rack's focused part, else the first), -1 without parts. */
     int livePart() const;
     /** LIVE: the turns of one pump applied to that part's arp, sent once through setPartArp.
@@ -274,6 +278,8 @@ private:
     std::array<int,8> greenLights {-1,-1,-1,-1,-1,-1,-1,-1};
     std::array<int, 8> yellowLights { -1,-1,-1,-1,-1,-1,-1,-1 };
     std::array<int, 8> blueLights { -1, -1, -1, -1, -1, -1, -1, -1 };
+    std::array<int, 8> switchLights { -1, -1, -1, -1, -1, -1, -1, -1 };   // levels sent, -1 unknown
+    bool switchesHeldByDivision = false;
     // METERS: the first part on a strip (E7) and the strip whose encoder turned last.
     juce::String deskChannel, deskMix, finderTarget;
     void finderCommand (const juce::String& cmd);

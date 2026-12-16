@@ -27,6 +27,25 @@ export function pageSwitchEdges(pages) {
   return edges;
 }
 
+/** The switches most pages share, the usual result of "copy these switches to all pages": one
+    switch going to one page from more than half of the pages, and from at least three. The map
+    draws each as a badge on the page it goes to rather than an arrow from every page, which with
+    eight pages would be 56 crossing lines. `{ shared: [{ index, to, from: [pageIds] }], rest }`,
+    `rest` the edges no badge covers. */
+export function sharedSwitches(pages, edges) {
+  const count = (pages ?? []).length;
+  const groups = new Map();
+  for (const edge of edges ?? []) {
+    const key = `${edge.index}>${edge.to}`;
+    if (!groups.has(key)) groups.set(key, { index: edge.index, to: edge.to, from: [] });
+    groups.get(key).from.push(edge.from);
+  }
+  const shared = [...groups.values()].filter((g) => g.from.length >= 3 && g.from.length * 2 > count)
+    .sort((a, b) => a.index - b.index);
+  const covered = new Set(shared.flatMap((g) => g.from.map((from) => `${from}/${g.index}>${g.to}`)));
+  return { shared, rest: (edges ?? []).filter((e) => !covered.has(`${e.from}/${e.index}>${e.to}`)) };
+}
+
 /** The first switch on a page that does nothing yet, 1..8; 0 when every one does something. */
 export function freeSwitch(page) {
   for (let index = 1; index <= SWITCH_COUNT; index += 1) {
@@ -36,7 +55,7 @@ export function freeSwitch(page) {
   return 0;
 }
 
-export const MAP_BOX = { w: 152, h: 60 };
+export const MAP_BOX = { w: 152, h: 72 };
 export const MAP_GAP = { x: 96, y: 80 };
 export const MAP_MARGIN = 32;
 /** Above and below the rows: an arrow over a page between two others bows out of its row by up to

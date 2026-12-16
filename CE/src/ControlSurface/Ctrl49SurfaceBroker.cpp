@@ -701,6 +701,7 @@ void Ctrl49SurfaceBroker::tick()
 
             pumpInput (true);
             paintPads();
+            paintSwitches();
 
             if (now - lastDisplayMs >= options.displayIntervalMs)
             {
@@ -2426,12 +2427,51 @@ void Ctrl49SurfaceBroker::forgetPadState()
     greenLights.fill(-1);
     yellowLights.fill(-1);
     blueLights.fill (-1);
+    switchLights.fill (-1);
 }
 
 bool Ctrl49SurfaceBroker::onMainDesk() const
 {
     return reducer.page() == pages().meters && chooserGroup < 0 && deskMix.isEmpty()
         && deskChannel.isEmpty() && finderTarget.isEmpty();
+}
+
+void Ctrl49SurfaceBroker::paintSwitches()
+{
+    if (session == nullptr)
+        return;
+    // While Time Division is held the keyboard lights the division on these; what was sent is
+    // no longer what shows, so everything is sent again once it is let go.
+    if (reducer.timeDivisionHeld())
+    {
+        switchesHeldByDivision = true;
+        return;
+    }
+    if (std::exchange (switchesHeldByDivision, false))
+        switchLights.fill (-1);
+
+    const auto& performance = service.getRackHost().getPerformance();
+    const auto page = reducer.page();
+    const bool onControlPage = page < pages().control && page < performance.pages.size();
+    const auto pageId = onControlPage ? performance.pages.getReference (page).pageId : juce::String();
+    for (int index = 1; index <= 8; ++index)
+    {
+        // Off every other page, a switch the control page lit is put out; one never lit is
+        // left to the keyboard.
+        auto& sent = switchLights[(std::size_t) (index - 1)];
+        const int level = onControlPage ? service.switchLight (pageId, index) : (sent > 0 ? (int) kSwitchLightNone : sent);
+        if (level < 0 || level == sent)
+            continue;
+        try
+        {
+            session->setLedLevel (kLedSwitchFirst + index - 1, level);
+            sent = level;
+        }
+        catch (const std::exception&)
+        {
+            return;   // not ready yet: tried again on the next tick
+        }
+    }
 }
 
 void Ctrl49SurfaceBroker::paintPads()

@@ -664,6 +664,12 @@ public:
         pad. An assignment that no longer resolves is dim red. */
     int padLight (const juce::String& pageId, int padIndex) const;
 
+    /** How bright switch `index` (S1..S8, above pad `index`) is on the keyboard, 0..127: full
+        when a short press of it goes to this page, the one showing (or its parameter is on),
+        low when it does anything else, dark when the page gives it nothing. The same rule as
+        its tile on the screen (screenLayout.js, switchFace). */
+    int switchLight (const juce::String& pageId, int index);
+
     /** A pad struck (down) or released on the surface's own port: drives the slot on the pad's
         active layer the way a learned note would — momentary follows the pad, a latching pad
         flips on the strike. Skipped (false) when that slot has a learned binding, because the

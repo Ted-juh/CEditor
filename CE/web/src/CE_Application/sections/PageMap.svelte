@@ -8,7 +8,7 @@
   // one, S1 upwards); click an arrow's label to clear that switch. Select a page to set its eight
   // switches one by one, or to copy them to every page.
   import { hostState, setSwitchPage, copySwitchesToAllPages } from '../stores/instrumentHost.js';
-  import { pageSwitchEdges, freeSwitch, pageMapLayout, curvedArrow, SWITCH_COUNT } from '../screen/pageMap.js';
+  import { pageSwitchEdges, sharedSwitches, freeSwitch, pageMapLayout, curvedArrow, SWITCH_COUNT } from '../screen/pageMap.js';
 
   let { onopen = () => {} } = $props();
 
@@ -34,8 +34,18 @@
     return { index, target: edge?.to ?? '', other: !edge && ((slot?.commandSteps?.length ?? 0) > 0 || slot?.assigned) };
   });
 
+  // A switch most pages share is a badge on the page it goes to; "Every arrow" draws them all.
+  let everyArrow = $state(false);
+  const grouped = $derived(everyArrow ? { shared: [], rest: edges } : sharedSwitches(pages, edges));
+  const badgesOf = (pageId) => grouped.shared.filter((g) => g.to === pageId);
+  const fromText = (group) => (group.from.length === pages.length ? 'every page' : `${group.from.length} pages`);
+  const missing = (group) => pages.filter((p) => !group.from.includes(p.pageId)).map((p) => p.name);
+  function clearShared(group) {
+    for (const from of group.from) setSwitchPage(from, group.index, null);
+  }
+
   // Both ways between two pages: the two arrows bow apart rather than lie on each other.
-  const arrows = $derived(edges.filter((e) => e.to !== e.from && where.has(e.from) && where.has(e.to)).map((e) => {
+  const arrows = $derived(grouped.rest.filter((e) => e.to !== e.from && where.has(e.from) && where.has(e.to)).map((e) => {
     const back = edges.some((o) => o.from === e.to && o.to === e.from);
     return { ...e, ...curvedArrow(where.get(e.from), where.get(e.to), back ? 0.22 : 0.12) };
   }));
@@ -75,7 +85,9 @@
 <div class="page-map" data-testid="page-map">
   <p class="lead">Each arrow is a switch above the pads: a short press on the page it leaves goes to the page it points at.
     {#if !player}Drag from one page onto another to add one; click a label to clear it.{/if}
-    Page ◀ ▶ still step through every page in order.</p>
+    Page ◀ ▶ still step through every page in order.
+    {#if sharedSwitches(pages, edges).shared.length}A switch most pages share is a badge on the page it goes to.
+      <label class="every"><input type="checkbox" bind:checked={everyArrow} data-testid="page-map-every-arrow" /> Every arrow</label>{/if}</p>
   {#if pages.length === 0}
     <p class="lead">There are no control pages yet.</p>
   {:else}
@@ -106,6 +118,17 @@
                   ondblclick={() => onopen(page.pageId)}>
             <strong>{page.name}</strong>
             <small>{deadEnd(page.pageId) ? 'no way out but ◀ ▶' : here(page.pageId).length ? `${here(page.pageId).join(' ')} lit here` : ' '}</small>
+            {#if badgesOf(page.pageId).length}
+              <span class="badges">
+                {#each badgesOf(page.pageId) as group (group.index)}
+                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                  <span class="badge" role="button" tabindex="-1" data-testid={`page-map-shared-${page.pageId}-${group.index}`}
+                        title={`S${group.index} on ${fromText(group)} goes here${missing(group).length ? ` (not on ${missing(group).join(', ')})` : ''}${player ? '' : '. Click to clear it on all of them.'}`}
+                        onpointerdown={(e) => e.stopPropagation()}
+                        onclick={(e) => { e.stopPropagation(); if (!player) clearShared(group); }}>S{group.index} ← {fromText(group)}</span>
+                {/each}
+              </span>
+            {/if}
           </button>
         {/each}
         {#each arrows as a (a.from + a.index)}
@@ -160,6 +183,11 @@
   .page.chosen { border: 2px solid var(--host-accent, #5aa9f0); }
   .page.dead { border-style: dashed; border-color: #ff9408; }
   .page.dead small { color: #ffb45a; }
+  .badges { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+  .badge { font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; border: 1px solid var(--host-accent, #5aa9f0);
+           color: var(--host-accent, #5aa9f0); cursor: pointer; white-space: nowrap; }
+  .badge:hover { text-decoration: line-through; }
+  .every { margin-left: 6px; white-space: nowrap; }
   .label { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 700; padding: 1px 5px;
            border-radius: 3px; border: 1px solid var(--host-accent, #5aa9f0); background: var(--host-bg-deep, #0e1319);
            color: var(--host-accent, #5aa9f0); cursor: pointer; }

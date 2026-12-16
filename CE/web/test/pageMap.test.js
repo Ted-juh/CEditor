@@ -2,7 +2,7 @@
 // each switch above the pads goes to, where the pages sit, and the arrows between them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSwitchEdges, freeSwitch, pageMapLayout, boxEdgePoint, curvedArrow, MAP_BOX, MAP_MARGIN, MAP_MARGIN_Y } from '../src/CE_Application/screen/pageMap.js';
+import { pageSwitchEdges, sharedSwitches, freeSwitch, pageMapLayout, boxEdgePoint, curvedArrow, MAP_BOX, MAP_MARGIN, MAP_MARGIN_Y } from '../src/CE_Application/screen/pageMap.js';
 
 const goTo = (index, target) => ({ kind: 'switch', index, assigned: false, commandSteps: [{ action: 'page', when: 'now', target }] });
 
@@ -62,4 +62,17 @@ test('an arrow leaves one box\'s edge and ends just short of the other\'s, there
   const end = there.path.split(' ').slice(-2).map(Number);
   assert.ok(end[0] < 300 && end[0] > 296, `stops short of b for the head (${end[0]})`);
   assert.ok(Math.sign(there.labelY - 25) === -Math.sign(back.labelY - 25) && there.labelY !== 25, 'the two bow to opposite sides');
+});
+
+test('a switch most pages share is one badge, not an arrow from each', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  const pages = ids.map((pageId) => ({ pageId, slots: pageId === 'e' ? [goTo(2, 'a')] : [goTo(1, 'a'), goTo(3, 'b')] }));
+  pages[1].slots.push(goTo(5, 'e'));
+  const edges = pageSwitchEdges(pages);
+  const { shared, rest } = sharedSwitches(pages, edges);
+  assert.deepEqual(shared.map((g) => [g.index, g.to, g.from.join('')]), [[1, 'a', 'abcd'], [3, 'b', 'abcd']],
+    'S1 and S3 on four of five pages are shared');
+  assert.deepEqual(rest, [{ from: 'b', to: 'e', index: 5 }, { from: 'e', to: 'a', index: 2 }], 'what only one page does stays an arrow');
+  const two = [{ pageId: 'x', slots: [goTo(1, 'y')] }, { pageId: 'y', slots: [goTo(1, 'y')] }];
+  assert.equal(sharedSwitches(two, pageSwitchEdges(two)).shared.length, 0, 'two pages are never a badge');
 });

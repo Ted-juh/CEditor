@@ -90,6 +90,10 @@ try {
   await manager.getByTestId('page-map-toggle').click();
   const map = manager.getByTestId('page-map');
   await map.waitFor();
+  // S3 to Amp env is on all three pages now: one badge on Amp env, not three arrows.
+  await map.getByTestId(`page-map-shared-${amp}-3`).waitFor();
+  assert.equal(await map.getByTestId(`page-map-edge-${filter}-3`).count(), 0, 'a shared switch is not drawn as arrows');
+  await manager.getByTestId('page-map-every-arrow').check();
   await map.getByTestId(`page-map-edge-${filter}-3`).waitFor();
   await map.getByTestId(`page-map-edge-${osc}-3`).waitFor();
   const from = await map.getByTestId(`page-map-${amp}`).boundingBox();

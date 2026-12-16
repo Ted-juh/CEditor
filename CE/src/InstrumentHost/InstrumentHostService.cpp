@@ -20887,6 +20887,25 @@ juce::String InstrumentHostService::surfaceChordTitle (int bank) const
          + (name.isNotEmpty() ? " " + name : juce::String());
 }
 
+int InstrumentHostService::switchLight (const juce::String& pageId, int index)
+{
+    const auto* page = rack.getPerformance().findPage (pageId);
+    const auto* slot = page != nullptr ? page->findSurfaceSlot ("switch", index, 0) : nullptr;
+    if (slot == nullptr)
+        return ctrl49::kSwitchLightNone;
+    if (slot->commandSteps.size() > 0)
+    {
+        const auto& first = slot->commandSteps[0];
+        return first["action"].toString() == "page" && first["target"].toString() == pageId
+                 ? ctrl49::kSwitchLightHere : ctrl49::kSwitchLightSet;
+    }
+    if (slot->binding.isEmpty())
+        return ctrl49::kSwitchLightNone;
+    const auto binding = slot->binding;
+    const bool on = slot->latched || (bindingResolves (binding) && controlBindingPosition (binding) >= 0.5f);
+    return on ? ctrl49::kSwitchLightHere : ctrl49::kSwitchLightSet;
+}
+
 int InstrumentHostService::padLight (const juce::String& pageId, int padIndex) const
 {
     const auto* page = rack.getPerformance().findPage (pageId);

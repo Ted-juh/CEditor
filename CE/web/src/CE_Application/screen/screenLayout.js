@@ -349,16 +349,32 @@ export function freePlace(layout, w, h) {
   for (let y = 28; y + h <= SCREEN_HEIGHT; y += 8)
     for (let x = 8; x + w <= SCREEN_WIDTH - 4; x += 8)
       if (!widgets.some((other) => overlaps({ x, y, w, h }, other))) return { x, y };
-  return { x: 8, y: 28 };
+  return null;
 }
 
 /** The layout with a widget added, and its place in the list: `at` is its centre when it was
-    dropped somewhere, and it takes `control` or the next free one. Null when the page is full. */
+    dropped somewhere, and it takes `control` or the next free one. Null when the page is full.
+    Not dropped, it goes where nothing else is, at its usual size or else its smallest (a page
+    strip across the foot first); `{ noRoom: true }` when there is no such place, rather than
+    on top of something. */
 export function addWidget(layout, kind, { at, control, controls, text } = {}) {
   const widgets = widgetsOf(layout);
   if (!WIDGET_KINDS.includes(kind) || widgets.length >= MAX_WIDGETS) return null;
-  const [w, h] = WIDGET_DEFAULT_SIZE[kind];
-  const place = at ? { x: at.x - w / 2, y: at.y - h / 2 } : freePlace(layout, w, h);
+  let [w, h] = WIDGET_DEFAULT_SIZE[kind];
+  let place = null;
+  if (at) place = { x: at.x - w / 2, y: at.y - h / 2 };
+  else {
+    const foot = { x: 8, y: SCREEN_HEIGHT - 8 - h };
+    const free = (box) => !widgets.some((other) => overlaps({ ...box, w, h }, other));
+    place = kind === 'strip' && free(foot) ? foot : freePlace(layout, w, h);
+    if (!place) {
+      // Its smallest, where its usual size does not fit; a strip still as wide as the screen.
+      [w, h] = kind === 'strip' ? [w, WIDGET_MINIMUM.strip[1]] : WIDGET_MINIMUM[kind];
+      const lowFoot = { x: 8, y: SCREEN_HEIGHT - 8 - h };
+      place = kind === 'strip' && free(lowFoot) ? lowFoot : freePlace(layout, w, h);
+    }
+    if (!place) return { noRoom: true };
+  }
   const widget = { kind, ...place, w, h };
   if (CONTROL_WIDGETS.includes(kind)) widget.control = control ?? nextFreeControl(layout, controls, kind);
   if (kind === 'envelope') {
@@ -372,7 +388,6 @@ export function addWidget(layout, kind, { at, control, controls, text } = {}) {
     // Across the foot of the screen unless it was dropped somewhere: where the switches are
     // read from, under everything else.
     Object.assign(widget, { first: 1, count: SWITCH_COUNT });
-    if (!at) Object.assign(widget, { x: 8, y: SCREEN_HEIGHT - 8 - h });
   }
   if (text) widget.text = text;
   const next = sanitizeLayout({ widgets: [...widgets, widget] });

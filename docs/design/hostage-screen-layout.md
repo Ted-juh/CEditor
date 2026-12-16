@@ -107,14 +107,22 @@ is the editor's: a player shows a layout and cannot change one.
    The **page map** (`sections/PageMap.svelte`, rules in `screen/pageMap.js`) is in Manage pages:
    a box a page and an arrow a switch that goes to a page. Dragging between two pages gives the
    first one's next free switch to the second; an arrow's label clears it; a page with no arrow out
-   is outlined.
+   is outlined. A switch more than half the pages share (and at least three) is one badge on the
+   page it goes to instead of an arrow from each (`sharedSwitches`); "Every arrow" draws them all.
+
+   Found by building eight pages every way the Screen tab offers: a widget added by a click used
+   to land on top of others when the screen was full, at its top-left corner, and a page strip
+   always went to the foot whatever was there. Now a click places a widget only where nothing is,
+   at its smallest if its usual size does not fit, and otherwise says there is no room.
 
 ## Not known yet
 
 - What a real CTRL49 makes of 24 widgets a frame. The draw is rectangles, text and one image a
   dial, which is what the standard page does eight times over; it has not been timed on hardware.
 - Dials at other sizes need a strip rendered per size, on save or shipped.
-- The switches' lights. The keyboard lights the buttons above the pads for Time Division; nothing
-  yet lights the one whose page is showing.
+- The switches' lights on a real keyboard. They are sent as 04/05 levels on ids 19-26
+  (`Ctrl49SurfaceBroker::paintSwitches`: full for the page showing, low for another action, dark
+  for none), which the firmware's LED table has as a row of eight; no keyboard has shown them yet,
+  and the low level may need tuning.
 - A meter on a real keyboard: the levels travel with every redraw, ten a second, and that has only
   been run against the host's tests and the preview, where there is no audio.

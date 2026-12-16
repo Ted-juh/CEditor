@@ -237,6 +237,7 @@ test('editing: a widget is added where there is room, on the next control nobody
   assert.deepEqual(nextFreeControl(dropped.layout, controls, 'dial'), { kind: 'encoder', index: 3 });
   assert.equal(nextFreeControl(null, [], 'dial'), undefined);
   assert.deepEqual(freePlace(null, 80, 80), { x: 8, y: 28 });
+  assert.equal(freePlace({ widgets: [{ kind: 'label', x: 0, y: 0, w: 480, h: 272 }] }, 80, 80), null, 'no place on a full screen');
 
   let full = title;
   for (let i = 0; i < 30 && full; i++) full = addWidget(full, 'label', {})?.layout ?? null;
@@ -480,4 +481,36 @@ test('the template with a page strip is a layout the host keeps', async () => {
   const strip = layout.widgets.find((w) => w.kind === 'strip');
   assert.deepEqual([strip.x, strip.y, strip.w, strip.h, strip.first, strip.count], [8, 216, 464, 48, 1, 8], 'along the foot, all eight');
   assert.deepEqual(sanitizeLayout(layout), layout);
+});
+
+test('editing: a widget added by a click goes where nothing is, smaller if it must, or not at all', async () => {
+  const { addWidget, freePlace, LAYOUT_TEMPLATES } = await import('../src/CE_Application/screen/screenLayout.js');
+  const overlapping = (layout) => layout.widgets.some((a, i) => layout.widgets.some((b, j) => j > i
+    && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
+  const title = LAYOUT_TEMPLATES.find((t) => t.id === 'title').make();
+  const strip = addWidget(title, 'strip', {});
+  assert.deepEqual(strip.layout.widgets[strip.index], { kind: 'strip', x: 8, y: 224, w: 464, h: 40, first: 1, count: 8 }, 'a strip goes along the foot');
+
+  const eight = LAYOUT_TEMPLATES.find((t) => t.id === 'eight').make();
+  const low = addWidget(eight, 'strip', {});
+  assert.deepEqual(low.layout.widgets[low.index], { kind: 'strip', x: 8, y: 244, w: 464, h: 20, first: 1, count: 8 },
+    'under eight dials, the strip at its lowest, in the band they leave');
+  assert.ok(!overlapping(low.layout));
+  const full = { widgets: [{ kind: 'label', x: 0, y: 0, w: 480, h: 272 }] };
+  assert.deepEqual(addWidget(full, 'strip', {}), { noRoom: true }, 'no room at all: refused, not put on top of something');
+  assert.deepEqual(addWidget(full, 'dial', {}), { noRoom: true });
+  const dropped = addWidget(full, 'pad', { at: { x: 240, y: 136 } });
+  assert.equal(dropped.layout.widgets.length, 2, 'dropped where the user wants it, it goes there');
+
+  // Fill a screen by clicks alone: whatever is added never lands on another.
+  let layout = title;
+  const kinds = ['dial', 'bar', 'value', 'pad', 'envelope', 'meter', 'label', 'divider', 'strip'];
+  for (let i = 0; i < 60; i += 1) {
+    const made = addWidget(layout, kinds[i % kinds.length], {});
+    if (!made) break;
+    if (made.noRoom) continue;
+    layout = made.layout;
+    assert.ok(!overlapping(layout), `nothing overlaps after adding a ${kinds[i % kinds.length]}`);
+  }
+  assert.ok(layout.widgets.length > 12, `and the screen still fills (${layout.widgets.length})`);
 });

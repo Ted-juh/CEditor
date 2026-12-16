@@ -62,6 +62,7 @@
   let canvas = $state();
   let runtime = $state(null);
   let failure = $state('');
+  let noRoom = $state('');      // the kind last refused for want of a free place
   let draft = $state(null);             // the layout while a gesture or a save is under way
   let selected = $state(-1);
   let guides = $state([]);
@@ -253,7 +254,8 @@
 
   function add(kind, at) {
     const made = addWidget(shown, kind, { at, controls: reachable });
-    if (!made) return null;
+    noRoom = made?.noRoom ? KINDS.find((k) => k.id === kind)?.name ?? kind : '';
+    if (!made || made.noRoom) return null;
     commit(made.layout, made.index);
     return made.layout.widgets[made.index];
   }
@@ -442,6 +444,8 @@
   </div>
 
   {#if failure}<p class="failure" data-testid="screen-layout-failure">{failure}</p>{/if}
+  {#if noRoom}<p class="no-room" data-testid="screen-no-room" role="status">No room for a {noRoom.toLowerCase()} on this screen: drag it onto
+    the screen where you want it, or make room by moving, sizing or removing something.</p>{/if}
 
   <div class="inspector" data-testid="screen-widget-inspector">
     {#if widget}
@@ -633,4 +637,5 @@
     position: fixed; z-index: 1000; pointer-events: none; box-sizing: border-box;
     border: 1px dashed var(--host-accent, #ff9408); background: rgba(255, 148, 8, .12); border-radius: 2px;
   }
+  .no-room { margin: 6px 0 0; color: #ffb45a; font-size: 12px; }
 </style>
