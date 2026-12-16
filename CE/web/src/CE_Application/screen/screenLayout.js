@@ -342,6 +342,47 @@ function freeControls(layout, controls, widgetKind) {
   return [...preferred.flatMap(of), ...(widgetKind === 'pad' ? [] : rest)].map((c) => ({ kind: c.kind, index: c.index }));
 }
 
+// An envelope's stages by name: the word, or its usual short form standing alone ("Amp Env Atk").
+const STAGE_WORDS = [/attack|\b(atk|att)\b/i, /decay|\b(dec|dcy)\b/i, /sustain|\b(sus|sust)\b/i, /release|\b(rel|rls)\b/i];
+
+/** The controls an envelope's four stages go on, by what is assigned to them: a fader named
+    attack, decay, sustain or release (or its short form) before an encoder, and from one
+    envelope when a page has several ("Amp attack" with "Amp decay", not "Filter decay"), the one
+    no other envelope shows yet first (a bar on one of its faders does not count). A stage nothing is named for is left empty rather than given a
+    control that is something else. Null when no fader or encoder is named for any stage.
+    `nameOf(control)` is the name of what is assigned to a control, '' for nothing. */
+export function envelopeControlsByName(layout, controls, nameOf) {
+  if (typeof nameOf !== 'function') return null;
+  const shown = new Set(widgetsOf(layout).filter((w) => w.kind === 'envelope').flatMap((w) => w.controls ?? [])
+    .filter(Boolean).map((c) => `${c.kind}/${c.index}`));
+  for (const kind of ['fader', 'encoder']) {
+    const named = (controls ?? []).filter((c) => c.kind === kind && c.index >= 0 && c.index < 8)
+      .map((c) => ({ control: { kind: c.kind, index: c.index }, name: String(nameOf(c) ?? '') }))
+      .filter((c) => c.name.trim());
+    // Each candidate's stage, and what is left of its name without the stage word: its envelope.
+    const matches = named.flatMap((c) => STAGE_WORDS.map((word, stage) => (word.test(c.name)
+      ? { ...c, stage, envelope: c.name.replace(word, ' ').replace(/[\s_\-/:.]+/g, ' ').trim().toLowerCase(),
+          free: !shown.has(`${c.control.kind}/${c.control.index}`) } : null)).filter(Boolean));
+    if (!matches.length) continue;
+    // The envelope with the most stages named, then the one most of whose stages are free.
+    const envelopes = [...new Set(matches.map((m) => m.envelope))].map((envelope) => {
+      const mine = matches.filter((m) => m.envelope === envelope);
+      return { envelope, stages: new Set(mine.map((m) => m.stage)).size, free: mine.filter((m) => m.free).length,
+               first: Math.min(...mine.map((m) => m.control.index)) };
+    }).sort((a, b) => b.stages - a.stages || b.free - a.free || a.first - b.first);
+    const chosen = envelopes[0].envelope;
+    const used = new Set();
+    return [0, 1, 2, 3].map((stage) => {
+      const pick = matches.filter((m) => m.stage === stage && !used.has(`${m.control.index}`))
+        .sort((a, b) => (b.envelope === chosen) - (a.envelope === chosen) || b.free - a.free || a.control.index - b.control.index)[0];
+      if (!pick) return null;
+      used.add(`${pick.control.index}`);
+      return pick.control;
+    });
+  }
+  return null;
+}
+
 /** Where a new widget of this size goes when nobody said: the first place, reading across and
     then down from under the title, where it covers nothing. With no room, the top left. */
 export function freePlace(layout, w, h) {
@@ -357,7 +398,7 @@ export function freePlace(layout, w, h) {
     Not dropped, it goes where nothing else is, at its usual size or else its smallest (a page
     strip across the foot first); `{ noRoom: true }` when there is no such place, rather than
     on top of something. */
-export function addWidget(layout, kind, { at, control, controls, text } = {}) {
+export function addWidget(layout, kind, { at, control, controls, text, nameOf } = {}) {
   const widgets = widgetsOf(layout);
   if (!WIDGET_KINDS.includes(kind) || widgets.length >= MAX_WIDGETS) return null;
   let [w, h] = WIDGET_DEFAULT_SIZE[kind];
@@ -378,10 +419,11 @@ export function addWidget(layout, kind, { at, control, controls, text } = {}) {
   const widget = { kind, ...place, w, h };
   if (CONTROL_WIDGETS.includes(kind)) widget.control = control ?? nextFreeControl(layout, controls, kind);
   if (kind === 'envelope') {
-    // Four of a kind, in a row: faders where four are free, else encoders, else none yet.
+    // The controls named for its stages; else four of a kind in a row: faders where four are
+    // free, else encoders, else none yet.
     const free = freeControls(layout, controls, kind);
     const four = ['fader', 'encoder'].map((k) => free.filter((c) => c.kind === k && c.index < 8)).find((list) => list.length >= 4);
-    widget.controls = four ? four.slice(0, 4) : [null, null, null, null];
+    widget.controls = envelopeControlsByName(layout, controls, nameOf) ?? (four ? four.slice(0, 4) : [null, null, null, null]);
   }
   if (kind === 'meter') widget.source = { kind: 'master' };
   if (kind === 'strip') {
@@ -490,6 +532,12 @@ export function widgetAt(layout, x, y) {
 const TITLE = { kind: 'label', x: 8, y: 4, w: 464, h: 20 };
 const encoderDial = (index, x, y) => ({ kind: 'dial', x, y, w: 80, h: 80, control: { kind: 'encoder', index } });
 
+/** What is assigned to a control on a page, by name; '' for nothing. */
+function assignedName(page, control) {
+  const slot = slotForControl(page, control);
+  return slot?.assigned ? slot.displayName || slot.shortLabel || '' : '';
+}
+
 /** Starting points: a whole layout to begin from, whatever is assigned. Each `make(page)` gives
     a layout, or null when it has nothing to show ("What is assigned" on an empty page). */
 export const LAYOUT_TEMPLATES = [
@@ -502,11 +550,14 @@ export const LAYOUT_TEMPLATES = [
     make: () => sanitizeLayout({ widgets: [TITLE,
       ...Array.from({ length: 4 }, (_, i) => encoderDial(i, 28 + (i % 2) * 116, 36 + Math.floor(i / 2) * 116)),
       ...Array.from({ length: 4 }, (_, i) => ({ kind: 'bar', x: 288 + i * 46, y: 36, w: 44, h: 224, control: { kind: 'fader', index: i } }))] }) },
-  { id: 'four-and-envelope', name: 'Four dials, an envelope', hint: 'Encoders 1 to 4, and faders 1 to 4 drawn as one envelope',
-    make: () => sanitizeLayout({ widgets: [TITLE,
+  { id: 'four-and-envelope', name: 'Four dials, an envelope',
+    hint: 'Encoders 1 to 4, and as one envelope the faders named attack, decay, sustain and release (faders 1 to 4 when none is)',
+    make: (page) => sanitizeLayout({ widgets: [TITLE,
       ...Array.from({ length: 4 }, (_, i) => encoderDial(i, 28 + (i % 2) * 116, 36 + Math.floor(i / 2) * 116)),
       { kind: 'envelope', x: 268, y: 36, w: 204, h: 196, text: 'Envelope',
-        controls: Array.from({ length: 4 }, (_, index) => ({ kind: 'fader', index })) }] }) },
+        controls: envelopeControlsByName(null, Array.from({ length: 8 }, (_, index) => ({ kind: 'fader', index })),
+          (c) => assignedName(page, c))
+          ?? Array.from({ length: 4 }, (_, index) => ({ kind: 'fader', index })) }] }) },
   { id: 'big-value', name: 'One big value', hint: 'Encoder 1 as a large number, encoders 2 to 5 as dials under it',
     make: () => sanitizeLayout({ widgets: [TITLE,
       { kind: 'value', x: 8, y: 36, w: 464, h: 96, control: { kind: 'encoder', index: 0 } },

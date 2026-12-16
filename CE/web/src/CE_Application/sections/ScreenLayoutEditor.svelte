@@ -253,7 +253,8 @@
   };
 
   function add(kind, at) {
-    const made = addWidget(shown, kind, { at, controls: reachable });
+    const made = addWidget(shown, kind, { at, controls: reachable,
+      nameOf: (c) => { const slot = slotForControl(page, c); return slot?.assigned ? slot.displayName || slot.shortLabel || '' : ''; } });
     noRoom = made?.noRoom ? KINDS.find((k) => k.id === kind)?.name ?? kind : '';
     if (!made || made.noRoom) return null;
     commit(made.layout, made.index);

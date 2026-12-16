@@ -628,8 +628,11 @@ screen as the keyboard will draw it, in the CTRL49 theme, with a box over each t
   the number, large; a label is words, and with none of its own it shows the page's name. A page
   takes 24.
 - A **Pad** is a pad or a button as a tile, lit while it is on. An **Envelope** draws four controls as
-  one attack, decay, sustain and release: it takes four free faders, and **Attack**, **Decay**,
-  **Sustain** and **Release** under the screen change which. A **Meter** shows the level of the master
+  one attack, decay, sustain and release. It goes on the faders whose parameters are named for
+  its stages (**Amp attack**, **Amp decay** and so on, or **Atk**, **Dec**, **Sus**, **Rel**), else
+  encoders named so; with two envelopes on a page, a second one takes the other set. A stage
+  nothing is named for is left empty, and with no names at all it takes four free faders.
+  **Attack**, **Decay**, **Sustain** and **Release** under the screen change which. A **Meter** shows the level of the master
   or of one part of the rack, left and right; here it shows a sample level, and on the keyboard the
   rack's own. A **Line** separates groups, and stands upright when it is taller than wide. A **Page
   strip** names where the buttons above the pads go (see [Page switches](#page-switches)).

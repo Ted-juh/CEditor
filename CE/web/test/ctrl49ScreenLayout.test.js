@@ -514,3 +514,51 @@ test('editing: a widget added by a click goes where nothing is, smaller if it mu
   }
   assert.ok(layout.widgets.length > 12, `and the screen still fills (${layout.widgets.length})`);
 });
+
+test('an envelope goes on the faders named attack, decay, sustain and release', async () => {
+  const { addWidget, envelopeControlsByName, LAYOUT_TEMPLATES } = await import('../src/CE_Application/screen/screenLayout.js');
+  const faders = Array.from({ length: 9 }, (_, index) => ({ kind: 'fader', index }));
+  const encoders = Array.from({ length: 8 }, (_, index) => ({ kind: 'encoder', index }));
+  const controls = [...encoders, ...faders];
+  const named = (names) => (c) => names[`${c.kind}${c.index}`] ?? '';
+  const F = (index) => ({ kind: 'fader', index });
+
+  // Out of order, and after a fader that is something else.
+  const shuffled = named({ fader0: 'Cutoff', fader1: 'Release', fader2: 'Attack', fader3: 'Sustain', fader4: 'Decay' });
+  assert.deepEqual(envelopeControlsByName(null, controls, shuffled), [F(2), F(4), F(3), F(1)], 'each stage on the fader named for it');
+
+  // The page from the wide test: a bar already shows Attack on F1, the rest are F2-F4.
+  const tour = named({ fader0: 'Attack', fader1: 'Decay', fader2: 'Sustain', fader3: 'Release' });
+  const withBar = { widgets: [{ kind: 'bar', x: 8, y: 28, w: 44, h: 120, control: F(0) }] };
+  const added = addWidget(withBar, 'envelope', { controls, nameOf: tour });
+  assert.deepEqual(added.layout.widgets[added.index].controls, [F(0), F(1), F(2), F(3)],
+    'attack on the Attack fader, even though a bar shows it too, not on the next free fader');
+  const unnamed = addWidget(withBar, 'envelope', { controls });
+  assert.deepEqual(unnamed.layout.widgets[unnamed.index].controls, [F(1), F(2), F(3), F(4)], 'with no names, four free faders as before');
+
+  // Short forms, and two envelopes on one page: the second added takes the other one.
+  const two = named({ fader0: 'Amp Atk', fader1: 'Amp Dec', fader2: 'Amp Sus', fader3: 'Amp Rel',
+                      fader4: 'Filter attack', fader5: 'Filter decay', fader6: 'Filter sustain', fader7: 'Filter release' });
+  const first = addWidget(null, 'envelope', { controls, nameOf: two });
+  assert.deepEqual(first.layout.widgets[first.index].controls, [F(0), F(1), F(2), F(3)], 'one envelope, not a stage from each');
+  const barred = addWidget({ widgets: [{ kind: 'bar', x: 8, y: 28, w: 44, h: 120, control: F(0) }] }, 'envelope', { controls, nameOf: two });
+  assert.deepEqual(barred.layout.widgets[barred.index].controls, [F(0), F(1), F(2), F(3)], 'a bar on Amp attack does not send it to Filter');
+  const second = addWidget(first.layout, 'envelope', { controls, nameOf: two });
+  assert.deepEqual(second.layout.widgets[second.index].controls, [F(4), F(5), F(6), F(7)], 'the next one is the envelope nothing shows yet');
+
+  // A stage nothing is named for is left empty; encoders when no fader is named.
+  assert.deepEqual(envelopeControlsByName(null, controls, named({ fader2: 'Attack', fader5: 'Release' })), [F(2), null, null, F(5)]);
+  assert.deepEqual(envelopeControlsByName(null, controls, named({ encoder4: 'EG attack', encoder5: 'EG decay' })),
+    [{ kind: 'encoder', index: 4 }, { kind: 'encoder', index: 5 }, null, null]);
+  assert.equal(envelopeControlsByName(null, controls, named({ fader0: 'Cutoff', encoder0: 'Reso' })), null, 'no stage named: no opinion');
+  assert.equal(envelopeControlsByName(null, controls, named({ fader0: 'Release velocity sens' })).filter(Boolean).length, 1);
+
+  // The template looks too, on the page's own slots.
+  const page = { pageId: 'p', name: 'Amp', slots: [
+    ['Level', 0], ['Attack', 4], ['Decay', 5], ['Sustain', 6], ['Release', 7]].map(([name, index]) =>
+    ({ slotId: `f${index}`, kind: 'fader', index, layer: 0, assigned: true, displayName: name, shortLabel: name })) };
+  const template = LAYOUT_TEMPLATES.find((t) => t.id === 'four-and-envelope');
+  assert.deepEqual(template.make(page).widgets.find((w) => w.kind === 'envelope').controls, [F(4), F(5), F(6), F(7)]);
+  assert.deepEqual(template.make({ pageId: 'q', slots: [] }).widgets.find((w) => w.kind === 'envelope').controls, [F(0), F(1), F(2), F(3)],
+    'and with nothing named, faders 1 to 4 as before');
+});

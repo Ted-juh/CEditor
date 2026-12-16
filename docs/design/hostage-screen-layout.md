@@ -82,7 +82,10 @@ is the editor's: a player shows a layout and cannot change one.
    under what name. Five starting points. The rules are in `screen/screenLayout.js`, tested without
    a browser; `browser-checks/screenLayoutEditor.mjs` drives the tab.
 3. **More to draw** (done). An envelope from four controls, pad tiles, meters and dividers, from
-   the same strip. An envelope takes four free faders for its stages, else four encoders, and a
+   the same strip. An envelope takes the faders whose parameters are named for its stages, else
+   encoders named so (`envelopeControlsByName`: one envelope's set, "Amp attack" with "Amp decay",
+   and a set no other envelope shows first; a stage nothing is named for is left empty), and with
+   no names four free faders, else four encoders, as does the starting point; a
    parameter dropped on it goes to the stage that quarter of it is; its inspector has a control for
    each stage. A meter's inspector chooses the master or a part. While a page with a meter shows,
    the host keeps the rack's peaks for it as it does for the METERS page. In the editor a meter
