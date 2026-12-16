@@ -145,6 +145,10 @@ try {
   await songsPage.locator('.library summary').click();
   const sources = songsPage.locator('.source');
   const control = sources.filter({has:page.locator('small',{hasText:/^page$/})}).first();
+  // The library's sounds come from the host a moment after it opens, below its pages, and push the set
+  // down when they do: a drag still under way then lets go where the song row was, and nothing is
+  // dropped (CI, 2026-12-16). Wait for them, as a hand would see the list fill, before dragging from it.
+  await sources.filter({has:page.locator('small',{hasText:/^sound$/})}).first().waitFor();
   await control.dragTo(page.getByTestId('song-row').first());
   assert.ok((await perf()).setlist.items[0].pageId,'dropping a control page assigns the song');
   const sound = sources.filter({has:page.locator('small',{hasText:/^sound$/})}).first();
