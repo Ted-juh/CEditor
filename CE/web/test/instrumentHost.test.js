@@ -2906,7 +2906,8 @@ test('normalizeSurfaceLayout groups controls into the regions a person thinks in
 
   assert.equal(byId.encoders.count, 8);
   assert.equal(byId.encoders.addressable, 8, 'every encoder can be reached');
-  assert.equal(byId.pads.addressable, 8, 'and every pad');
+  assert.equal(byId.pads.addressable, 16, 'and every pad, with the switch above it');
+  assert.equal(shaped.controls.filter((c) => c.kind === 'switch' && c.index >= 1).map((c) => c.label).join(), 'S1,S2,S3,S4,S5,S6,S7,S8', 'S1-S8 above the pads');
   assert.equal(byId.faders.count, 9, 'all nine faders are drawn');
   assert.equal(byId.faders.addressable, 9, 'and all nine are ours to drive, through the Mackie section');
 

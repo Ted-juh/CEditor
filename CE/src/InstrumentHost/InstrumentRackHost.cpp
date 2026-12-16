@@ -2235,7 +2235,7 @@ juce::String InstrumentRackHost::ensureSurfaceSlot (const juce::String& pageId,
     auto* page = model.findPage (pageId);
     if (page == nullptr || index < 0 || index > 127)
         return {};
-    if (kind != "encoder" && kind != "fader" && kind != "pad" && kind != "button")
+    if (kind != "encoder" && kind != "fader" && kind != "pad" && kind != "button" && kind != "switch")
         return {};
     // Only pads and faders have layers, and only as many as they may have at most: minting a
     // slot on a layer above the current count is how you prepare one before raising it.

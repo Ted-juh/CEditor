@@ -16530,6 +16530,64 @@ void testCommandSequences()
            "scene and pad sequences survive a fresh host session");
 }
 
+// The switches above the pads (S1..S8): a page gives each a short press of its own, most often
+// a page to go to, which the Controller's switch inspector and the page map write as a one-step
+// sequence; "copy these switches to all pages" puts one strip on every page.
+void testPageSwitches()
+{
+    const auto dir = freshDataDir ("page-switches");
+    juce::String first, second, third;
+    {
+        Harness h (dir);
+        h.cmd ("addControlPage", {{"name","Osc"}});
+        h.cmd ("addControlPage", {{"name","Filter"}});
+        h.cmd ("addControlPage", {{"name","Amp env"}});
+        const auto& model = h.service->getRackHost().getPerformance();
+        const auto n = model.pages.size();
+        first = model.pages.getReference (n - 3).pageId;
+        second = model.pages.getReference (n - 2).pageId;
+        third = model.pages.getReference (n - 1).pageId;
+        const auto goTo = [] (const juce::String& target)
+        {
+            return juce::JSON::parse ("[{\"action\":\"page\",\"when\":\"now\",\"target\":\"" + target + "\"}]");
+        };
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",1},{"steps",goTo (first)}});
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",3},{"steps",goTo (third)}});
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",9},{"steps",goTo (first)}});
+        const auto* page = model.findPage (second);
+        const auto* s1 = page ? page->findSurfaceSlot ("switch", 1, 0) : nullptr;
+        check (s1 && s1->commandSteps.size() == 1 && page->findSurfaceSlot ("switch", 9, 0) == nullptr,
+               "a switch keeps a sequence of its own, S1..S8 and no ninth");
+
+        h.service->consumeSurfacePageRequest();
+        check (h.service->pressSurfaceControl (second, "switch", 3, true), "a short press of a switch runs what it does");
+        h.service->pressSurfaceControl (second, "switch", 3, false);
+        h.service->drainParameterEvents();
+        check (h.service->consumeSurfacePageRequest() == third, "and the page it goes to is asked for on the keyboard");
+        check (! h.service->pressSurfaceControl (second, "switch", 2, true), "a switch that does nothing is not taken");
+
+        h.cmd ("copySwitchesToAllPages", {{"pageId",second}});
+        for (const auto& id : { first, third })
+        {
+            const auto* other = model.findPage (id);
+            const auto* copied = other ? other->findSurfaceSlot ("switch", 3, 0) : nullptr;
+            check (copied && copied->commandSteps.size() == 1
+                     && copied->commandSteps[0].getProperty ("target", {}).toString() == third,
+                   "copying puts the same switches on every other page");
+        }
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",3},{"steps",juce::var (juce::Array<juce::var>())}});
+        h.cmd ("copySwitchesToAllPages", {{"pageId",second}});
+        const auto* cleared = model.findPage (first) ? model.findPage (first)->findSurfaceSlot ("switch", 3, 0) : nullptr;
+        check (cleared == nullptr || cleared->commandSteps.size() == 0, "and a switch the page leaves unused is cleared on the others");
+    }
+    Harness reopened (dir);
+    reopened.cmd ("getState");
+    const auto* saved = reopened.service->getRackHost().getPerformance().findPage (second);
+    const auto* s1 = saved ? saved->findSurfaceSlot ("switch", 1, 0) : nullptr;
+    check (s1 && s1->commandSteps.size() == 1 && s1->commandSteps[0].getProperty ("target", {}).toString() == first,
+           "a switch's page survives a fresh host session");
+}
+
 void testFeedbackFinder()
 {
     using ceditor::host::FeedbackFinder;
@@ -20595,6 +20653,7 @@ int main (int argc, char* argv[])
     testUnreadableLibraryIsNotOverwritten();
     testPractice();
     testCommandSequences();
+    testPageSwitches();
     testFeedbackFinder();
     testLiveInputPart();
     testBuildEditHistory();

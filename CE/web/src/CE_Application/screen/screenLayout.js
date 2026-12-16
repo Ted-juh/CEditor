@@ -27,8 +27,17 @@
 //   divider   nothing: a line.
 //
 // A pad is the face of one control like a dial; its position is 127 while the pad is on.
+//
+// One kind never travels as itself. A page strip is the switches above the pads, S1-S8 (or a
+// run of them: `first`, `count`), each drawn as a pad's tile with what a short press of it does:
+// the name of the page it goes to, lit on that page. It is sent as that many pad tiles side by
+// side across its box, so a page program that knows pads draws it, and each tile counts as a
+// widget of its own against MAX_WIDGETS and the payload.
+
+import commandDefinitions from '../../../../shared/performanceCommands.json' with { type: 'json' };
 
 const encoder = new TextEncoder();
+const COMMAND_TITLES = new Map(commandDefinitions.map((def) => [def.id, def.title]));
 
 export const SCREEN_WIDTH = 480;
 export const SCREEN_HEIGHT = 272;
@@ -43,7 +52,7 @@ export const LAYOUT_VALUES_MARK = 2;
 /** The most a set_labels payload may be with a layout in it: under the frame's 819 raw bytes. */
 export const MAX_LABEL_PAYLOAD = 800;
 
-export const WIDGET_KINDS = ['dial', 'bar', 'value', 'label', 'envelope', 'pad', 'meter', 'divider'];
+export const WIDGET_KINDS = ['dial', 'bar', 'value', 'label', 'envelope', 'pad', 'meter', 'divider', 'strip'];
 /** The kinds that are the face of one control. */
 export const CONTROL_WIDGETS = ['dial', 'bar', 'value', 'pad'];
 export const ENVELOPE_STAGES = ['Attack', 'Decay', 'Sustain', 'Release'];
@@ -51,8 +60,12 @@ export const ENVELOPE_STAGES = ['Attack', 'Decay', 'Sustain', 'Release'];
 export const MAX_METER_PART = 64;
 /** The least a widget can be: a dial's ring and its name; the others, enough to see. */
 export const WIDGET_MINIMUM = { dial: [64, 80], bar: [8, 8], value: [24, 16], label: [8, 12],
-                                envelope: [64, 40], pad: [24, 20], meter: [8, 8], divider: [4, 4] };
-export const CONTROL_KINDS = ['encoder', 'fader', 'pad', 'button'];
+                                envelope: [64, 40], pad: [24, 20], meter: [8, 8], divider: [4, 4], strip: [64, 20] };
+export const CONTROL_KINDS = ['encoder', 'fader', 'pad', 'button', 'switch'];
+/** The switches above the pads, numbered as the pads are. */
+export const SWITCH_COUNT = 8;
+/** The room between two tiles of a page strip. */
+export const STRIP_GAP = 4;
 
 const snap = (value) => Math.round((Number.isFinite(Number(value)) ? Number(value) : 0) / SCREEN_UNIT) * SCREEN_UNIT;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -73,6 +86,11 @@ function sanitizeWidget(raw) {
   if (raw.kind === 'envelope') {
     const stages = Array.isArray(raw.controls) ? raw.controls : [];
     widget.controls = ENVELOPE_STAGES.map((_, i) => sanitizeControl(stages[i]));
+  }
+  if (raw.kind === 'strip') {
+    const first = Number.isInteger(raw.first) ? clamp(raw.first, 1, SWITCH_COUNT) : 1;
+    widget.first = first;
+    widget.count = Number.isInteger(raw.count) ? clamp(raw.count, 1, SWITCH_COUNT - first + 1) : SWITCH_COUNT - first + 1;
   }
   if (raw.kind === 'meter') {
     const part = raw.source?.kind === 'part' && Number.isInteger(raw.source.index) && raw.source.index >= 0
@@ -161,13 +179,55 @@ export function meterPartName(part, index) {
   return part.name || part.pluginName || part.panelProfileName || part.midiOutputName || `Part ${index + 1}`;
 }
 
+/** The tiles a page strip is drawn as: `count` boxes side by side across it, on the grid, the
+    room left over shared out at both ends. Each is { x, y, w, h, index }, the switch's 1..8. */
+export function stripTiles(widget) {
+  const count = clamp(widget.count ?? SWITCH_COUNT, 1, SWITCH_COUNT);
+  const w = Math.max(SCREEN_UNIT, Math.floor(((widget.w + STRIP_GAP) / count - STRIP_GAP) / SCREEN_UNIT) * SCREEN_UNIT);
+  const offset = Math.floor((widget.w - (count * w + (count - 1) * STRIP_GAP)) / 2 / SCREEN_UNIT) * SCREEN_UNIT;
+  return Array.from({ length: count }, (_, i) => ({
+    x: widget.x + Math.max(0, offset) + i * (w + STRIP_GAP), y: widget.y, w, h: widget.h, index: (widget.first ?? 1) + i,
+  }));
+}
+
+/** What a switch does on a short press, as its tile says it: { name, assigned, resolved, on }.
+    The first step of its sequence names it: a page by the page's name (on while that page is
+    the one showing), any other step by its title. A parameter on it is named and lit as a pad's.
+    `pages` are the rack's, to name the page a switch goes to. */
+export function switchFace(slot, page, pages = [], positionOf = (s) => s?.value ?? 0) {
+  const steps = Array.isArray(slot?.commandSteps) ? slot.commandSteps : [];
+  if (steps.length) {
+    const first = steps[0] ?? {};
+    if (first.action === 'page') {
+      const target = pages.find((p) => p.pageId === first.target);
+      return { name: target?.name || first.targetName || 'Page', assigned: true, resolved: !!target,
+               on: !!target && target.pageId === page?.pageId };
+    }
+    return { name: COMMAND_TITLES.get(first.action) || 'Sequence', assigned: true, resolved: true, on: false };
+  }
+  if (slot?.assigned === true)
+    return { name: slot.displayName || slot.shortLabel || '', assigned: true, resolved: slot.resolved !== false,
+             on: slot.latched === true || positionOf(slot) >= 0.5 };
+  return { name: '', assigned: false, resolved: true, on: false };
+}
+
 /** What each widget shows now: its place, and its control's label, position and text.
     `positionOf(slot)` gives a slot's 0..1 position (the preview's turned knobs override the
-    state's); `activeEncoder` is the encoder turned last, 0-based. */
+    state's); `activeEncoder` is the encoder turned last, 0-based. A page strip is one view a
+    tile. */
 export function layoutViews(layout, page, { activeEncoder = -1, positionOf = (slot) => slot?.value ?? 0,
-                                            levelOf = () => [0, 0], parts = [] } = {}) {
+                                            levelOf = () => [0, 0], parts = [], pages = [] } = {}) {
   const position = (slot) => clamp(Math.round(positionOf(slot) * 127), 0, 127);
-  return (sanitizeLayout(layout)?.widgets ?? []).map((widget) => {
+  const tileOf = (box, face, text = '') => ({ kind: 'pad', x: box.x, y: box.y, w: box.w, h: box.h,
+    label: text || fitWidgetLabel(face.name, box.w),
+    flags: (face.assigned ? 2 : 0) | (face.assigned && !face.resolved ? 4 : 0),
+    position: face.on ? 127 : 0, valueText: '' });
+  return (sanitizeLayout(layout)?.widgets ?? []).flatMap((widget) => {
+    if (widget.kind === 'strip')
+      return stripTiles(widget).map((tile) =>
+        tileOf(tile, switchFace(slotForControl(page, { kind: 'switch', index: tile.index }), page, pages, positionOf)));
+    if (widget.kind === 'pad' && widget.control?.kind === 'switch')
+      return [tileOf(widget, switchFace(slotForControl(page, widget.control), page, pages, positionOf), widget.text)];
     const still = { ...widget, label: widget.text ?? '', flags: 0, position: 0, valueText: '' };
     if (widget.kind === 'label') return { ...still, label: widget.text || page?.name || '' };
     if (widget.kind === 'divider') return { ...still, label: '' };
@@ -254,7 +314,8 @@ export function appendLayoutValues(out, views, count = views.length) {
 
 /** How big a new widget of each kind is. */
 export const WIDGET_DEFAULT_SIZE = { dial: [80, 80], bar: [44, 160], value: [96, 48], label: [160, 20],
-                                     envelope: [176, 96], pad: [56, 40], meter: [36, 120], divider: [160, 4] };
+                                     envelope: [176, 96], pad: [56, 40], meter: [36, 120], divider: [160, 4],
+                                     strip: [464, 40] };
 /** How near an edge or a centre has to be to another widget's before it snaps to it. */
 export const GUIDE_REACH = 6;
 
@@ -274,7 +335,7 @@ function freeControls(layout, controls, widgetKind) {
   const shown = new Set(widgetsOf(layout).flatMap((w) => [w.control, ...(w.controls ?? [])])
     .filter(Boolean).map((c) => `${c.kind}/${c.index}`));
   const free = (controls ?? []).filter((c) => CONTROL_KINDS.includes(c.kind) && c.index >= 0 && !shown.has(`${c.kind}/${c.index}`));
-  const preferred = widgetKind === 'pad' ? ['pad', 'button'] : widgetKind === 'bar' || widgetKind === 'envelope' ? ['fader', 'encoder'] : ['encoder', 'fader'];
+  const preferred = widgetKind === 'pad' ? ['pad', 'button', 'switch'] : widgetKind === 'bar' || widgetKind === 'envelope' ? ['fader', 'encoder'] : ['encoder', 'fader'];
   // The master fader's index is 8 and it comes after the eight.
   const of = (kind) => free.filter((c) => c.kind === kind).sort((a, b) => a.index - b.index);
   const rest = free.filter((c) => !preferred.includes(c.kind));
@@ -307,6 +368,12 @@ export function addWidget(layout, kind, { at, control, controls, text } = {}) {
     widget.controls = four ? four.slice(0, 4) : [null, null, null, null];
   }
   if (kind === 'meter') widget.source = { kind: 'master' };
+  if (kind === 'strip') {
+    // Across the foot of the screen unless it was dropped somewhere: where the switches are
+    // read from, under everything else.
+    Object.assign(widget, { first: 1, count: SWITCH_COUNT });
+    if (!at) Object.assign(widget, { x: 8, y: SCREEN_HEIGHT - 8 - h });
+  }
   if (text) widget.text = text;
   const next = sanitizeLayout({ widgets: [...widgets, widget] });
   return { layout: next, index: next.widgets.length - 1 };
@@ -429,6 +496,10 @@ export const LAYOUT_TEMPLATES = [
     make: () => sanitizeLayout({ widgets: [TITLE,
       { kind: 'value', x: 8, y: 36, w: 464, h: 96, control: { kind: 'encoder', index: 0 } },
       ...Array.from({ length: 4 }, (_, i) => encoderDial(i + 1, 28 + i * 116, 160))] }) },
+  { id: 'four-and-strip', name: 'Four dials, a page strip', hint: 'Encoders 1 to 4, and the switches S1 to S8 along the foot, each with the page it goes to',
+    make: () => sanitizeLayout({ widgets: [TITLE,
+      ...Array.from({ length: 4 }, (_, i) => encoderDial(i, 28 + i * 116, 48)),
+      { kind: 'strip', x: 8, y: 216, w: 464, h: 48, first: 1, count: SWITCH_COUNT }] }) },
   { id: 'title', name: 'Only the title', hint: 'An empty screen to fill by hand',
     make: () => sanitizeLayout({ widgets: [TITLE] }) },
 ];

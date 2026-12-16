@@ -242,7 +242,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation", "setScreenLayout",
+            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation", "setScreenLayout", "copySwitchesToAllPages",
             "hardwareOffer", "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "swapSurfaceAssignments", "copyControlPage", "previewControlPageCopy", "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
@@ -279,7 +279,7 @@ namespace
         static const juce::StringArray edits {
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "setLayoutBinding", "setPageLayout", "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
-            "renameControlPage", "setScreenLayout", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
+            "renameControlPage", "setScreenLayout", "copySwitchesToAllPages", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setInsertLane", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
@@ -770,6 +770,16 @@ void InstrumentHostService::editCommandSequence (const juce::var& payload)
         if (auto* arrangement = arrangementFor (payload["songId"].toString()))
             for (auto& section : arrangement->items)
                 if (section.itemId == id) destination = &section.commandSteps;
+    }
+    else if (kind == "switch")
+    {
+        // The small switch above pad N (1..8): what a short press does on this page.
+        const int index = (int)payload["index"];
+        if (performance.findPage (id) != nullptr && index >= 1 && index <= 8)
+        {
+            const auto slotId = rack.ensureSurfaceSlot (id,"switch",index,0);
+            if (auto* slot = performance.findPage (id)->findSlot (slotId)) destination = &slot->commandSteps;
+        }
     }
     else if (kind == "pad")
     {
@@ -3283,8 +3293,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto kind=payload["kind"].toString();
         const auto index=(int)payload["index"], layer=(int)payload["layer"];
         auto* second=page->findSurfaceSlot(kind,index,layer);
-        if ((first->commandSteps.size() && kind!="pad") || (second && second->commandSteps.size() && first->kind!="pad"))
-        {emitError("A command sequence needs a pad.");return;}
+        const auto runsSteps=[](const juce::String& k){return k=="pad"||k=="switch";};
+        if ((first->commandSteps.size() && !runsSteps(kind)) || (second && second->commandSteps.size() && !runsSteps(first->kind)))
+        {emitError("A command sequence needs a pad or a switch.");return;}
         auto dest=rack.ensureSurfaceSlot(pageId,kind,index,layer);
         if (dest.isEmpty() || dest==source) return;
         first=page->findSlot(source);second=page->findSlot(dest);
@@ -3352,6 +3363,50 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             return;
         }
         page->screenLayout = screenLayoutFromVar (payload["layout"]);
+        savePerformance();
+        emitState();
+        return;
+    }
+
+    // Every other page gets this page's eight switches: what each does on a short press, a page
+    // to go to most often. A switch this page leaves free is cleared on the others too, so the
+    // strip of switches is the same wherever you are; each page can change its own afterwards.
+    if (cmd == "copySwitchesToAllPages")
+    {
+        auto& model = const_cast<Performance&> (rack.getPerformance());
+        const auto pageId = payload.getProperty ("pageId", {}).toString();
+        const auto* source = model.findPage (pageId);
+        if (source == nullptr)
+        {
+            emitError ("Unknown control page.");
+            return;
+        }
+        std::array<ControlSlot, 8> from;
+        std::array<bool, 8> used {};
+        for (int index = 1; index <= 8; ++index)
+            if (const auto* slot = source->findSurfaceSlot ("switch", index, 0);
+                slot != nullptr && (! slot->binding.isEmpty() || slot->commandSteps.size() > 0))
+            {
+                from[(size_t) index - 1] = *slot;
+                used[(size_t) index - 1] = true;
+            }
+        for (auto& page : model.pages)
+        {
+            if (page.pageId == pageId)
+                continue;
+            for (int index = 1; index <= 8; ++index)
+            {
+                auto* to = page.findSurfaceSlot ("switch", index, 0);
+                if (to == nullptr && used[(size_t) index - 1])
+                    to = page.findSlot (rack.ensureSurfaceSlot (page.pageId, "switch", index, 0));
+                if (to == nullptr)
+                    continue;
+                const auto& copy = from[(size_t) index - 1];
+                to->binding = used[(size_t) index - 1] ? copy.binding : ControlBinding {};
+                to->commandSteps = used[(size_t) index - 1] ? copy.commandSteps.clone() : juce::var();
+                to->latched = false;
+            }
+        }
         savePerformance();
         emitState();
         return;
@@ -20393,9 +20448,62 @@ std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews 
     };
     const auto byteOf = [] (float position) { return juce::jlimit (0, 127, (int) std::lround (position * 127.0f)); };
 
+    // A switch above a pad, drawn as a pad's tile with what a short press of it does: the page it
+    // goes to (lit while that page is this one), any other step by its title, or a parameter
+    // named and lit as a pad's. screenLayout.js (switchFace) has the same rule.
+    const auto switchTile = [&] (int x, int y, int w, int h, int index, const std::string& text)
+    {
+        ctrl49::LayoutWidgetView view;
+        view.kind = ctrl49::WidgetKind::pad;
+        view.x = x; view.y = y; view.w = w; view.h = h;
+        const auto* slot = page->findSurfaceSlot ("switch", index, 0);
+        juce::String name;
+        bool assigned = false, resolved = true, on = false;
+        if (slot != nullptr && slot->commandSteps.size() > 0)
+        {
+            const auto& first = slot->commandSteps[0];
+            assigned = true;
+            if (first["action"].toString() == "page")
+            {
+                const auto* target = rack.getPerformance().findPage (first["target"].toString());
+                resolved = target != nullptr;
+                name = target != nullptr ? target->name : first["targetName"].toString();
+                if (name.isEmpty()) name = "Page";
+                on = target != nullptr && target->pageId == page->pageId;
+            }
+            else
+            {
+                name = sequenceDefinition (first)["title"].toString();
+                if (name.isEmpty()) name = "Sequence";
+            }
+        }
+        else if (const auto* live = liveOf (slot))
+        {
+            assigned = true;
+            resolved = live->resolved;
+            name = live->displayName.isNotEmpty() ? live->displayName : live->shortLabel;
+            on = slot->latched || live->position >= 0.5f;
+        }
+        view.flags = (assigned ? 2 : 0) | (assigned && ! resolved ? 4 : 0);
+        view.position = on ? 127 : 0;
+        view.label = text.empty() ? ctrl49::fitWidgetLabel (name.toStdString(), w) : text;
+        return view;
+    };
+
     const auto& parts = rack.getPerformance().parts;
     for (const auto& widget : page->screenLayout)
     {
+        if (widget.kind == ctrl49::WidgetKind::strip)
+        {
+            for (const auto& tile : ctrl49::stripTiles (widget))
+                out.push_back (switchTile (tile.x, tile.y, tile.w, tile.h, tile.index, {}));
+            continue;
+        }
+        if (widget.kind == ctrl49::WidgetKind::pad && widget.controlKind == "switch")
+        {
+            out.push_back (switchTile (widget.x, widget.y, widget.w, widget.h, widget.controlIndex, widget.text));
+            continue;
+        }
         ctrl49::LayoutWidgetView view;
         view.kind = widget.kind;
         view.x = widget.x;
@@ -20809,10 +20917,11 @@ bool InstrumentHostService::pressSurfaceControl (const juce::String& pageId, con
                                                  int index, bool down)
 {
     const auto* page = rack.getPerformance().findPage (pageId);
-    if (page == nullptr || (kind != "pad" && kind != "button"))
+    if (page == nullptr || (kind != "pad" && kind != "button" && kind != "switch"))
         return false;
     const auto* slot = page->findSurfaceSlot (kind, index, kind == "pad" ? page->activePadLayer (index) : 0);
-    if (kind == "pad" && slot && slot->commandSteps.size() > 0)
+    // A pad and a switch above one can run a sequence; "Show page" is the switch's usual one.
+    if ((kind == "pad" || kind == "switch") && slot && slot->commandSteps.size() > 0)
     {
         if (down) queueCommandSequence (slot->commandSteps, pageId + "/" + slot->slotId);
         if (slot->binding.isEmpty()) return true;

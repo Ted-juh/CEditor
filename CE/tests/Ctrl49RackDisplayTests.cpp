@@ -439,6 +439,45 @@ int main()
                    "the new kinds have names");
         }
 
+        // A page strip: the switches above the pads, sent as pad tiles side by side. The vector
+        // ctrl49ScreenLayout.test.js ("a page strip's bytes") pins too.
+        {
+            LayoutWidget strip;
+            strip.kind = WidgetKind::strip;
+            strip.x = 8; strip.y = 216; strip.w = 232; strip.h = 40;
+            setStripRun (strip, 1, 3);
+            const auto tiles = stripTiles (strip);
+            check (tiles.size() == 3 && tiles[0].x == 12 && tiles[1].x == 88 && tiles[2].x == 164
+                     && tiles[0].w == 72 && tiles[2].index == 3 && tiles[0].h == 40,
+                   "a strip's tiles: on the grid, a gap apart, the room left over shared at both ends");
+            LayoutWidget full = strip;
+            full.w = 464; full.h = 48;
+            setStripRun (full, 1, 8);
+            const auto eight = stripTiles (full);
+            check (eight.size() == 8 && eight[0].x == 16 && eight[7].x == 408 && eight[7].w == 52 && eight[7].index == 8,
+                   "all eight across the foot, as the web lays them out");
+            LayoutWidget late = strip;
+            setStripRun (late, 7, 5);
+            check (late.stripFirst == 7 && late.stripCount == 2, "no switch past the eighth");
+
+            std::vector<LayoutWidgetView> faces {
+                { WidgetKind::pad, tiles[0].x, tiles[0].y, tiles[0].w, tiles[0].h, "Osc", 2, 0, "" },
+                { WidgetKind::pad, tiles[1].x, tiles[1].y, tiles[1].w, tiles[1].h, "Filter", 2, 127, "" },
+                { WidgetKind::pad, tiles[2].x, tiles[2].y, tiles[2].w, tiles[2].h, "Old FX", 6, 0, "" } };
+            Bytes fixed, moving;
+            appendLayoutValues (moving, faces, appendLayoutLabels (fixed, faces));
+            const Bytes wantFixed { 76, 1, 3,  6, 3, 54, 18, 10, 3, 'O', 's', 'c',
+                                    6, 22, 54, 18, 10, 6, 'F', 'i', 'l', 't', 'e', 'r',
+                                    6, 41, 54, 18, 10, 6, 'O', 'l', 'd', ' ', 'F', 'X' };
+            const Bytes wantMoving { 2, 3,  2, 0, 0,  2, 127, 0,  6, 0, 0 };
+            check (fixed == wantFixed && moving == wantMoving, "a strip travels as the pad tiles the keyboard already draws");
+
+            const auto small = sanitizedWidget (WidgetKind::strip, 0, 0, 8, 8, "fader", 0, "");
+            WidgetKind named = WidgetKind::dial;
+            check (small.w == 64 && small.h == 20 && widgetKindFromName ("strip", named) && named == WidgetKind::strip,
+                   "a strip has a name, and is no smaller than a row of tiles can be drawn");
+        }
+
         check (fitWidgetLabel ("VCF resonance", 80) == "VCF resonance" && fitWidgetLabel ("ADSR attack", 44) == "attack"
                  && fitWidgetLabel ("LFO depth to osc A/B", 80) == "to osc A/B" && fitWidgetLabel ("Oscillator", 28) == "Osci"
                  && fitWidgetLabel ("  ", 80).empty()

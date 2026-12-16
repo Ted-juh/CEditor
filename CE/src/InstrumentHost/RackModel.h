@@ -302,7 +302,7 @@ struct ControlSlot
     // reads back as: a slot with no kind is an encoder, and its index is its place among the
     // encoders. Faders and pads get slots of their own, minted the first time something is
     // dropped on one, which is why a page is no longer exactly eight of anything.
-    juce::String kind { "encoder" };   // "encoder" | "fader" | "pad" | "button"
+    juce::String kind { "encoder" };   // "encoder" | "fader" | "pad" | "button" | "switch" (above pad N, 1..8)
     int index = -1;
 
     // MIDI learn: a controller number bound to this slot drives it from any enabled MIDI

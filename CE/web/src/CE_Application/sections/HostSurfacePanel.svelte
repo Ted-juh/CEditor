@@ -51,8 +51,9 @@
     setControlSlotOptions, focusRackPart,
     setUserSurface, clearUserSurface, learnUserSurface, finishUserSurfaceLearn,
     swapSurfaceAssignments, previewPageCopy, addControlPage, removeControlPage, renameControlPage, generateControlPages, ctrl49Screen, surfaceStatusText,
-    showControlPage, setControlPagePreset,
+    showControlPage, setControlPagePreset, setSwitchPage, copySwitchesToAllPages,
   } from '../stores/instrumentHost.js';
+  import { switchFace } from '../screen/screenLayout.js';
 
   let zoom = $state('');        // '' = the whole instrument, else a region id
   let asked = $state(false);
@@ -121,7 +122,7 @@
   });
 
   const kindLabel = {
-    encoder: 'Encoder', pad: 'Pad', fader: 'Fader', button: 'Button',
+    encoder: 'Encoder', pad: 'Pad', fader: 'Fader', button: 'Button', switch: 'Switch',
     wheel: 'Wheel', keys: 'Keys', display: 'Screen', dial: 'Dial',
   };
 
@@ -190,9 +191,20 @@
   // index. Encoders have a slot from the day the page was made; the rest get one minted the
   // first time something lands on them, so "no slot yet" is not "cannot be assigned".
   const addressable = (control) =>
-    control.index >= 0 && ['encoder', 'fader', 'pad', 'button'].includes(control.kind);
+    control.index >= 0 && ['encoder', 'fader', 'pad', 'button', 'switch'].includes(control.kind);
   // Pressed rather than moved: momentary or latching.
-  const pressable = (control) => control.kind === 'pad' || control.kind === 'button';
+  const pressable = (control) => control.kind === 'pad' || control.kind === 'button' || control.kind === 'switch';
+  // A switch above a pad: what a short press of it does on this page (a page to go to, most
+  // often), as its tile on the screen says it.
+  const faceOf = (control) => switchFace(slotFor(control), page, pages);
+  const switchTarget = (control) => {
+    const first = slotFor(control)?.commandSteps?.[0];
+    return first?.action === 'page' ? first.target ?? '' : '';
+  };
+  // This page's eight switches in a line: "S1 Osc · S2 Filter · …".
+  const switchSummary = $derived(layout.controls.filter((c) => c.kind === 'switch' && c.index > 0)
+    .sort((a, b) => a.index - b.index)
+    .map((c) => `S${c.index} ${switchFace(surfaceControlSlot(page, c), page, pages).name || 'free'}`).join(' · '));
 
   // A pad's layers on this page (count, and the one it is playing); one layer for any other.
   // The faders share one set of layers, stepped together by Bank ◀ ▶.
@@ -757,7 +769,7 @@
           <ScreenLayoutEditor bind:this={screenEditor} {page} number={pages.indexOf(page) + 1} count={pages.length}
                               skin={$hostState.surfacePages?.skin ?? 0}
                               controls={layout.controls.filter(addressable)}
-                              parts={$hostState.rack.parts}
+                              parts={$hostState.rack.parts} {pages}
                               targetControlId={hoveredId} paramDragging={!!$hostParamDrag.parameterId}
                               onselect={(control) => { selectedControlId = control?.controlId ?? ''; clearArmed = false; }}
                               onparamover={dragOver}
@@ -826,7 +838,9 @@
             <!-- What the knob DOES, when it does anything: the whole reason for drawing it
                  rather than listing it. The physical label stays underneath for the ones
                  that drive nothing. The keybed and the screen draw their own faces. -->
-            {#if slot?.assigned}
+            {#if control.kind === 'switch' && slot?.commandSteps?.length}
+              <span class="ctl-assigned switch-goes">{faceOf(control).name}</span>
+            {:else if slot?.assigned}
               <span class="ctl-assigned">{slot.displayName}</span>
               <HostPickupIndicator direction={slot.pickupDirection} />
             {:else if control.kind !== 'keys' && control.kind !== 'display'}
@@ -902,6 +916,38 @@
                   </div>
                   <p class="dim layer-hint">Bank ◀ ▶ on the keyboard steps every fader to its previous or next layer.</p>
                 {/if}
+              </div>
+            {/if}
+            {#if selectedControl.kind === 'switch'}
+              <!-- The small switch above a pad. A short press does what this page gives it — a
+                   page to go to, most often — and a long press still steps the pad's layer. -->
+              <div class="switch-editor" data-testid="surface-switch-editor">
+                <label class="switch-page">Short press goes to
+                  <select data-testid="surface-switch-page" disabled={player}
+                          value={switchTarget(selectedControl)}
+                          onchange={(e) => setSwitchPage(page?.pageId ?? '', selectedControl.index,
+                            pages.find((p) => p.pageId === e.currentTarget.value) ?? null)}>
+                    <option value="">{(slotFor(selectedControl)?.commandSteps?.length ?? 0) > 0 && !switchTarget(selectedControl)
+                      ? `a sequence (${faceOf(selectedControl).name})` : 'nothing'}</option>
+                    {#each pages as target (target.pageId)}
+                      <option value={target.pageId}>{target.name}{target.pageId === page?.pageId ? ' (this page)' : ''}</option>
+                    {/each}
+                  </select>
+                </label>
+                {#if switchTarget(selectedControl) === page?.pageId}
+                  <p class="dim layer-hint">On this page the switch is lit: it is where you are.</p>
+                {/if}
+                {#if !player}
+                  {#key [page?.pageId, selectedControl.index].join('/')}<CommandSequenceEditor owner={{ ownerKind: 'switch', ownerId: page?.pageId, index: selectedControl.index }} steps={slotFor(selectedControl)?.commandSteps} />{/key}
+                {/if}
+                <p class="dim layer-hint">Hold it to step pad {selectedControl.index}'s layer, as always. With Time Division held it picks a division.</p>
+                <div class="switch-all">
+                  <span data-testid="surface-switch-summary">{switchSummary}</span>
+                  {#if !player && pages.length > 1}
+                    <button type="button" data-testid="surface-switch-copy" onclick={() => copySwitchesToAllPages(page?.pageId ?? '')}
+                            title="Every other page gets these eight switches as they are here">Copy these switches to all pages</button>
+                  {/if}
+                </div>
               </div>
             {/if}
             {#if selectedControl.kind === 'pad'}
@@ -1344,6 +1390,20 @@
   .ctl.fader .ctl-label, .ctl.fader .ctl-assigned {
     position: absolute; bottom: -1px; font-size: clamp(6px, 34cqw, 12px);
   }
+
+  /* A switch above a pad: a small cap, ringed in orange while a short press goes somewhere. */
+  .ctl.switch .body {
+    inset: 8%; border-radius: max(2px, 18cqh);
+    background: linear-gradient(180deg, #3a3d42 0%, #26282c 100%);
+    box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #000c;
+  }
+  .ctl.switch .ctl-label { font-size: clamp(5px, 40cqh, 11px); color: #c5ccd2; }
+  .ctl.switch .switch-goes { font-size: clamp(5px, 32cqh, 10px); white-space: nowrap; color: #ffb45a; overflow: visible; }
+  .surface-plate .ctl.switch:has(.switch-goes) .body { box-shadow: 0 0 0 1px #ff9408, 0 1px 2px #000c; }
+  .switch-editor { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .switch-page { display: flex; flex-direction: column; gap: 3px; }
+  .switch-all { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--host-text-soft); }
+  .switch-all button { align-self: flex-start; }
 
   /* Button: a raised rubber cap with its legend printed on it. */
   .ctl.button .body {

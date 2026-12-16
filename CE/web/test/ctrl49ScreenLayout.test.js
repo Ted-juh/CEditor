@@ -419,3 +419,65 @@ test('editing: an envelope takes four faders in a row, a pad a pad, a meter the 
   assert.deepEqual(staged.widgets[1].controls, [null, { kind: 'encoder', index: 5 }, null, null]);
   assert.deepEqual(changeWidget(addWidget(title, 'meter', {}).layout, 1, { source: { kind: 'part', index: 3 } }).widgets[1].source, { kind: 'part', index: 3 });
 });
+
+// --- the page strip: the switches above the pads, as tiles naming where each goes --------------
+const STRIP_PAGES = [{ pageId: 'osc', name: 'Osc' }, { pageId: 'flt', name: 'Filter' }, { pageId: 'amp', name: 'Amp env' }];
+const pageStep = (target, targetName = '') => [{ action: 'page', when: 'now', target, targetName }];
+const STRIP_PAGE = {
+  pageId: 'flt', name: 'Filter',
+  slots: [slot('switch', 1, '', 0, '', { commandSteps: pageStep('osc') }),
+          slot('switch', 2, '', 0, '', { commandSteps: pageStep('flt') }),
+          slot('switch', 3, '', 0, '', { commandSteps: pageStep('gone', 'Old FX') }),
+          slot('switch', 4, 'Hold', 0, '', { latched: true }),
+          slot('switch', 5, '', 0, '', { commandSteps: [{ action: 'nextSong', when: 'now' }] })],
+};
+const STRIP = { widgets: [{ kind: 'strip', x: 8, y: 216, w: 464, h: 48, first: 1, count: 8 }] };
+
+test('a page strip is a run of switches, kept with where it starts and how many', async () => {
+  const { stripTiles } = await import('../src/CE_Application/screen/screenLayout.js');
+  const kept = sanitizeLayout({ widgets: [{ kind: 'strip', x: 8, y: 216, w: 10, h: 2, first: 7, count: 5, control: { kind: 'fader', index: 0 } }] });
+  assert.deepEqual(kept.widgets[0], { kind: 'strip', x: 8, y: 216, w: 64, h: 20, first: 7, count: 2 },
+    'no smaller than it can be drawn, and no switch past the eighth');
+  assert.deepEqual(stripTiles(STRIP.widgets[0]).map((t) => [t.x, t.w, t.index]),
+    [[16, 52, 1], [72, 52, 2], [128, 52, 3], [184, 52, 4], [240, 52, 5], [296, 52, 6], [352, 52, 7], [408, 52, 8]],
+    'tiles on the grid, a gap apart, what is left over shared out either side');
+  assert.deepEqual(stripTiles({ ...STRIP.widgets[0], first: 5, count: 4 }).map((t) => t.index), [5, 6, 7, 8]);
+});
+
+test('each tile names where its switch goes, lit on the page that is showing', async () => {
+  const views = layoutViews(STRIP, STRIP_PAGE, { pages: STRIP_PAGES });
+  assert.equal(views.length, 8, 'one tile a switch');
+  assert.ok(views.every((v) => v.kind === 'pad'), 'drawn as pad tiles, which the keyboard already knows');
+  assert.deepEqual(views.map((v) => [v.label, v.flags, v.position]), [
+    ['Osc', 2, 0], ['Filter', 2, 127], ['Old FX', 6, 0], ['Hold', 2, 127], ['song', 2, 0],
+    ['', 0, 0], ['', 0, 0], ['', 0, 0],
+  ], 'a page by its name; one deleted by the name it had, unresolved; a parameter as a pad; another action by its title, fitted to the tile');
+  const { switchFace } = await import('../src/CE_Application/screen/screenLayout.js');
+  assert.equal(switchFace(STRIP_PAGE.slots[4], STRIP_PAGE, STRIP_PAGES).name, 'Next song');
+  const single = layoutViews({ widgets: [{ kind: 'pad', x: 8, y: 8, w: 56, h: 40, control: { kind: 'switch', index: 1 } }] },
+    STRIP_PAGE, { pages: STRIP_PAGES });
+  assert.deepEqual([single[0].label, single[0].flags], ['Osc', 2], 'a pad tile can face one switch');
+});
+
+test('a page strip\'s bytes (the vector CE/tests/Ctrl49RackDisplayTests.cpp holds too)', () => {
+  const views = layoutViews({ widgets: [{ kind: 'strip', x: 8, y: 216, w: 232, h: 40, first: 1, count: 3 }] }, STRIP_PAGE, { pages: STRIP_PAGES });
+  const labels = [], values = [];
+  appendLayoutValues(values, views, appendLayoutLabels(labels, views));
+  assert.deepEqual(labels, [
+    76, 1, 3,
+    6, 3, 54, 18, 10, 3, ...Buffer.from('Osc'),
+    6, 22, 54, 18, 10, 6, ...Buffer.from('Filter'),
+    6, 41, 54, 18, 10, 6, ...Buffer.from('Old FX'),
+  ]);
+  assert.deepEqual(values, [2, 3, 2, 0, 0, 2, 127, 0, 6, 0, 0]);
+});
+
+test('the template with a page strip is a layout the host keeps', async () => {
+  const { LAYOUT_TEMPLATES } = await import('../src/CE_Application/screen/screenLayout.js');
+  const template = LAYOUT_TEMPLATES.find((t) => t.id === 'four-and-strip');
+  assert.ok(template, 'there is one');
+  const layout = template.make();
+  const strip = layout.widgets.find((w) => w.kind === 'strip');
+  assert.deepEqual([strip.x, strip.y, strip.w, strip.h, strip.first, strip.count], [8, 216, 464, 48, 1, 8], 'along the foot, all eight');
+  assert.deepEqual(sanitizeLayout(layout), layout);
+});

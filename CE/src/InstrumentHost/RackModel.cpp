@@ -45,6 +45,9 @@ std::vector<ctrl49::LayoutWidget> screenLayoutFromVar (const juce::var& layout)
                     widget.stages[(size_t) i] = ctrl49::sanitizedControl (stage["kind"].toString().toStdString(),
                                                                          at.isInt() || at.isInt64() ? (int) at : -1);
                 }
+        if (kind == ctrl49::WidgetKind::strip)
+            ctrl49::setStripRun (widget, w["first"].isVoid() ? 1 : (int) w["first"],
+                                 w["count"].isVoid() ? ctrl49::kSwitchCount : (int) w["count"]);
         if (kind == ctrl49::WidgetKind::meter)
         {
             const auto source = w["source"];
@@ -90,6 +93,11 @@ juce::var screenLayoutToVar (const std::vector<ctrl49::LayoutWidget>& layout)
                 stages.add (juce::var (c));
             }
             o->setProperty ("controls", stages);
+        }
+        if (w.kind == ctrl49::WidgetKind::strip)
+        {
+            o->setProperty ("first", w.stripFirst);
+            o->setProperty ("count", w.stripCount);
         }
         if (w.kind == ctrl49::WidgetKind::meter)
         {
@@ -1982,7 +1990,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                     // which is the join those pages were built on and must keep.
                     {
                         const auto kind = s.getProperty ("kind", {}).toString();
-                        slot.kind = (kind == "fader" || kind == "pad" || kind == "button")
+                        slot.kind = (kind == "fader" || kind == "pad" || kind == "button" || kind == "switch")
                                       ? kind : juce::String ("encoder");
                         const auto index = (int) s.getProperty ("index", -1);
                         if (index >= 0)

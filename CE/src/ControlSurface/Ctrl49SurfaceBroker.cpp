@@ -1591,8 +1591,19 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         if (action->switchChanged && action->switchSlot >= 0 && action->switchSlot < 8)
         {
             const auto slot = (std::size_t) action->switchSlot;
+            // Let go before the long press stepped the pad's layer: a short press, which does
+            // what the page gave this switch (a page to go to, a sequence, a parameter). It fires
+            // on the release because until then nobody knows it is not a long press.
+            const bool shortPress = ! action->switchDown && switchDownAt[slot] >= 0.0 && ! switchFired[slot];
             switchDownAt[slot] = action->switchDown ? options.now() : -1.0;
             switchFired[slot] = false;
+            if (shortPress && reducer.page() < controlPages)
+            {
+                const auto pageId = performance.pages.getReference (reducer.page()).pageId;
+                const int index = (int) slot + 1;      // switch N sits above pad N, 1..8
+                if (service.pressSurfaceControl (pageId, "switch", index, true))
+                    service.pressSurfaceControl (pageId, "switch", index, false);
+            }
         }
 
         if(action->padChanged && juce::isPositiveAndBelow(action->pad-1,8))

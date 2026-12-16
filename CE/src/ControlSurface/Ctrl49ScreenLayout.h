@@ -15,7 +15,9 @@
 // Kinds: 1 dial, 2 bar, 3 value, 4 label, 5 envelope (its text is its four stages' positions),
 // 6 pad (position 127 while it is on), 7 meter (position its left level, its text one byte, the
 // right), 8 divider. Flags: 1 the control turned last, 2 assigned, 4 assigned
-// and unresolved. A page that knows neither extension reads the bytes before them and draws the
+// and unresolved. A page strip (WidgetKind::strip) is never sent as itself: it is the switches
+// above the pads, each sent as a pad's tile side by side across its box (stripTiles), named for
+// what a short press of it does and lit on the page it goes to. A page that knows neither extension reads the bytes before them and draws the
 // standard page; Hostage_MultiKnob.lua (draw_layout) draws this one.
 //
 // Pure std, no I/O, header-only. The web builds the same bytes (screen/screenLayout.js), so the
@@ -47,12 +49,18 @@ inline constexpr std::uint8_t kLayoutValuesMark = 2;
 /** The most a set_labels payload may be with a layout in it: under the frame's 819 raw bytes. */
 inline constexpr std::size_t kMaxLayoutLabelPayload = 800;
 
-enum class WidgetKind { dial = 1, bar = 2, value = 3, label = 4, envelope = 5, pad = 6, meter = 7, divider = 8 };
+enum class WidgetKind { dial = 1, bar = 2, value = 3, label = 4, envelope = 5, pad = 6, meter = 7, divider = 8,
+                        strip = 9 /* kept, never sent: drawn as pad tiles */ };
+
+/** The switches above the pads, numbered as the pads are (1..8), and the room between two tiles
+    of a page strip. */
+inline constexpr int kSwitchCount = 8;
+inline constexpr int kStripGap = 4;
 
 /** A meter's part is the rack's nth, and a rack is not longer than this. */
 inline constexpr int kMaxMeterPart = 64;
 
-/** A control a widget can be the face of: "encoder", "fader", "pad" or "button" and its index. */
+/** A control a widget can be the face of: "encoder", "fader", "pad", "button" or "switch" and its index. */
 struct LayoutControl
 {
     std::string kind;
@@ -62,7 +70,7 @@ struct LayoutControl
 
 inline LayoutControl sanitizedControl (const std::string& kind, int index)
 {
-    const bool known = kind == "encoder" || kind == "fader" || kind == "pad" || kind == "button";
+    const bool known = kind == "encoder" || kind == "fader" || kind == "pad" || kind == "button" || kind == "switch";
     return known && index >= 0 && index < 128 ? LayoutControl { kind, index } : LayoutControl {};
 }
 
@@ -79,7 +87,32 @@ struct LayoutWidget
     std::array<LayoutControl, 4> stages;
     /** A meter's source: the master, or the rack's nth part (0-based) when this is not negative. */
     int meterPart = -1;
+    /** A page strip's switches: `stripCount` of them from `stripFirst` (1..8). */
+    int stripFirst = 1, stripCount = kSwitchCount;
 };
+
+/** A page strip's run of switches, made one there is: from 1..8, at least one, not past S8. */
+inline void setStripRun (LayoutWidget& widget, int first, int count)
+{
+    widget.stripFirst = std::clamp (first, 1, kSwitchCount);
+    widget.stripCount = std::clamp (count, 1, kSwitchCount - widget.stripFirst + 1);
+}
+
+/** One tile of a page strip: where it is drawn, and the switch (1..8) it is the face of. */
+struct StripTile { int x = 0, y = 0, w = 0, h = 0, index = 1; };
+
+/** The tiles a page strip is drawn as: side by side across it, on the grid, the room left over
+    shared out at both ends. screenLayout.js (stripTiles) has the same rule. */
+inline std::vector<StripTile> stripTiles (const LayoutWidget& widget)
+{
+    const int count = std::clamp (widget.stripCount, 1, kSwitchCount);
+    const int w = std::max (kScreenUnit, (int) std::floor (((widget.w + kStripGap) / (double) count - kStripGap) / kScreenUnit) * kScreenUnit);
+    const int offset = std::max (0, (int) std::floor ((widget.w - (count * w + (count - 1) * kStripGap)) / 2.0 / kScreenUnit) * kScreenUnit);
+    std::vector<StripTile> out;
+    for (int i = 0; i < count; ++i)
+        out.push_back ({ widget.x + offset + i * (w + kStripGap), widget.y, w, widget.h, widget.stripFirst + i });
+    return out;
+}
 
 inline const char* widgetKindName (WidgetKind kind)
 {
@@ -93,6 +126,7 @@ inline const char* widgetKindName (WidgetKind kind)
         case WidgetKind::pad:   return "pad";
         case WidgetKind::meter: return "meter";
         case WidgetKind::divider: return "divider";
+        case WidgetKind::strip: return "strip";
     }
     return "";
 }
@@ -101,7 +135,7 @@ inline const char* widgetKindName (WidgetKind kind)
 inline bool widgetKindFromName (const std::string& name, WidgetKind& kind)
 {
     for (const auto k : { WidgetKind::dial, WidgetKind::bar, WidgetKind::value, WidgetKind::label,
-                          WidgetKind::envelope, WidgetKind::pad, WidgetKind::meter, WidgetKind::divider })
+                          WidgetKind::envelope, WidgetKind::pad, WidgetKind::meter, WidgetKind::divider, WidgetKind::strip })
         if (name == widgetKindName (k)) { kind = k; return true; }
     return false;
 }
@@ -123,6 +157,7 @@ inline LayoutWidget sanitizedWidget (WidgetKind kind, double x, double y, double
         case WidgetKind::envelope: minW = 64; minH = 40; break;
         case WidgetKind::pad:      minW = 24; minH = 20; break;
         case WidgetKind::divider:  minW = 4;  minH = 4;  break;
+        case WidgetKind::strip:    minW = 64; minH = 20; break;
         case WidgetKind::bar:
         case WidgetKind::meter:    break;
     }

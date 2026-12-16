@@ -306,8 +306,8 @@ SurfaceLayout buildCtrl49Layout()
 
     // --- the eight encoders, the eight division buttons and the eight pads: three grids of
     //     four columns, numbered 1-4 on the top row and 5-8 below, as the unit prints them.
-    //     Encoders and pads are the two groups the runtime can address, which is why they are
-    //     the only controls carrying an index.
+    //     Encoders, pads and the switches above the pads are what the runtime addresses here,
+    //     which is why they carry an index.
     for (int i = 0; i < 8; ++i)
     {
         const auto col = (float) (i % 4);
@@ -317,10 +317,11 @@ SurfaceLayout buildCtrl49Layout()
              i);                                                   // Ctrl49Reducer: encoderSlot 0..7
 
         // One per pad, directly above the pad it belongs to — printed with the note values the
-        // unit uses them for when Time Division is held.
-        const char* division[] = { "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/32T" };
-        add ("button-division-" + juce::String (i + 1), "button", division[i],
-             952.0f + col * 47.0f, lowerRow ? 113.0f : 91.0f, 15.0f, 15.0f);
+        // unit uses them for when Time Division is held. A page gives each a short press of its
+        // own (a page to go to, most often); a long press steps the pad's layer. Numbered as the
+        // pads are, 1..8 (Ctrl49Reducer: switchSlot 0..7).
+        add ("button-division-" + juce::String (i + 1), "switch", "S" + juce::String (i + 1),
+             952.0f + col * 47.0f, lowerRow ? 113.0f : 91.0f, 15.0f, 15.0f, i + 1);
 
         add ("pad-" + juce::String (i + 1), "pad", juce::String (i + 1),
              939.0f + col * 47.0f, lowerRow ? 178.0f : 138.0f, 41.0f, 34.0f,

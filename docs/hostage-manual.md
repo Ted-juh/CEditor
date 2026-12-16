@@ -584,6 +584,10 @@ The screen shows one page at a time. In order:
 - **Pads 1–8** do what is assigned to them on the current layer; a pad with nothing assigned plays
   chords. Pads light up in their layer's colour. **Hold** the small button above a pad for half a
   second to step that pad to its next layer.
+- **The small buttons above the pads** (S1–S8 in the Controller) do what the page gives them on a
+  short press: most often, go to another page (see [Page switches](#page-switches)). A short press
+  acts when you let go, so that holding one still steps its pad's layer; with **Time Division** held
+  they still pick a division. A button the page gives nothing does only those two things.
 - **Page ◀ / ▶** go to the previous or next page; **Main**, **Browse**, **Control** and **Multi** jump
   to pages 1 to 4.
 - **Shift + Page ◀ / ▶** step to the previous or next song in the setlist, from any page.
@@ -615,8 +619,8 @@ screen as the keyboard will draw it, in the CTRL49 theme, with a box over each t
 
 - **Start from** gives a whole screen to begin with: **What is assigned** (a dial for each encoder in
   use, a bar for each fader in use), **Eight dials**, **Four dials, four bars**, **Four dials, an
-  envelope**, **One big value**, or **Only the title**.
-- **Add** puts a **Dial**, a **Bar**, a **Value**, a **Pad**, an **Envelope**, a **Meter**, a **Label**
+  envelope**, **Four dials, a page strip**, **One big value**, or **Only the title**.
+- **Add** puts a **Dial**, a **Bar**, a **Value**, a **Pad**, an **Envelope**, a **Meter**, a **Label**, a **Page strip**
   or a **Line** on the screen: click for the next free place, or drag it to where you want it. A dial
   is a knob with its name and value; a bar is a fader, upright when it is taller than wide; a value is
   the number, large; a label is words, and with none of its own it shows the page's name. A page
@@ -625,7 +629,8 @@ screen as the keyboard will draw it, in the CTRL49 theme, with a box over each t
   one attack, decay, sustain and release: it takes four free faders, and **Attack**, **Decay**,
   **Sustain** and **Release** under the screen change which. A **Meter** shows the level of the master
   or of one part of the rack, left and right; here it shows a sample level, and on the keyboard the
-  rack's own. A **Line** separates groups, and stands upright when it is taller than wide.
+  rack's own. A **Line** separates groups, and stands upright when it is taller than wide. A **Page
+  strip** names where the buttons above the pads go (see [Page switches](#page-switches)).
 - **Drag** a box to move it and its handles to size it. It moves in steps of four pixels and is pulled
   level with its neighbours, with a line to show it; hold **Alt** to place it freely. The arrow keys
   move the selected box, **Shift** and an arrow size it, **Delete** removes it.
@@ -640,6 +645,32 @@ screen as the keyboard will draw it, in the CTRL49 theme, with a box over each t
 at the size the theme's knob has, whatever the size of its box; bars, values and labels fill theirs.
 A player shows a page's screen and cannot change it. On the **CTRL49 screen** card, **Lay out screen**
 is the same as starting from what is assigned.
+
+### Page switches
+
+Page ◀ ▶ walk through the pages one at a time. To jump straight to one, give a page's small buttons
+above the pads somewhere to go. They belong to the page, like its encoders and pads: on one page S1
+can go to **Osc**, on another it can switch a parameter, and on a third do nothing.
+
+- **In the Controller**, select a switch (S1–S8, above the pads in the drawing). **Short press goes
+  to** picks the page. Below it is the whole sequence, so a switch can also launch a scene, go to the
+  next song or anything else a pad can do; or drag a parameter onto it to switch that on and off.
+  Holding it still steps its pad's layer.
+- **Copy these switches to all pages** gives every page the same switches as this one, so one strip
+  of page buttons works from everywhere. A switch this page leaves unused is cleared on the others.
+- **On the screen**, add a **Page strip** in the Screen tab, or start from **Four dials, a page
+  strip**. It is a row of tiles, one a switch, each with the name of the page it goes to, and the
+  tile of the page that is showing lit. **Shows** picks S1–S8, S1–S4 or S5–S8. A **Pad** can also
+  face a single switch. A page that has since been removed is shown by the name it had, marked as
+  missing.
+- **The page map**, under **Manage pages → Page map**, draws every page as a box and every switch
+  that goes to another page as an arrow, labelled with the switch. Drag from one page to another to
+  give the first page's next free switch to it; click an arrow's label to clear that switch. A page
+  no switch leads out of is outlined, since only ◀ ▶ get you off it. The panel beside the map lists
+  the chosen page's eight switches, to change any of them.
+
+The keyboard's buttons above the pads are in two rows of four, as the pads are: S1–S4 above pads
+1–4, S5–S8 above pads 5–8. Their lights are not driven by the page yet.
 
 ### Manage pages and group shortcuts (Ubuntu preview 40)
 

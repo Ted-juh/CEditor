@@ -89,10 +89,32 @@ is the editor's: a player shows a layout and cannot change one.
    shows a sample level, since nothing is playing there. A sixth starting point: four dials and an
    envelope.
 
+4. **Page switches** (done). The eight small buttons above the pads (`button-division-N` in the
+   CTRL49's surface profile, kind `switch`, S1-S8) are controls of the page, as its pads are: each
+   has a sequence or a parameter of its own, per page. The usual sequence is one **Show page** step,
+   which the Controller's switch inspector ("Short press goes to") and the page map write. A short
+   press runs it when the button is let go (`Ctrl49SurfaceBroker`, `pressSurfaceControl`), so a
+   long press still steps the pad's layer, and Time Division + button still picks a division. A
+   button the page gives nothing does only those two, as before. `copySwitchesToAllPages` puts one
+   page's eight on every other page.
+
+   On the screen a **page strip** (kind name `strip`) is a run of switches, S1-S8 or a half: it is
+   never sent as itself but as a pad tile a switch side by side across its box (`stripTiles`, the
+   same rule in both builds), named for what a short press does (the page's name, or a deleted
+   page's by the name the step kept, unresolved) and lit on the page it goes to (`switchFace`). The
+   keyboard page needs nothing new. A seventh starting point: four dials and a page strip.
+
+   The **page map** (`sections/PageMap.svelte`, rules in `screen/pageMap.js`) is in Manage pages:
+   a box a page and an arrow a switch that goes to a page. Dragging between two pages gives the
+   first one's next free switch to the second; an arrow's label clears it; a page with no arrow out
+   is outlined.
+
 ## Not known yet
 
 - What a real CTRL49 makes of 24 widgets a frame. The draw is rectangles, text and one image a
   dial, which is what the standard page does eight times over; it has not been timed on hardware.
 - Dials at other sizes need a strip rendered per size, on save or shipped.
+- The switches' lights. The keyboard lights the buttons above the pads for Time Division; nothing
+  yet lights the one whose page is showing.
 - A meter on a real keyboard: the levels travel with every redraw, ten a second, and that has only
   been run against the host's tests and the preview, where there is no audio.

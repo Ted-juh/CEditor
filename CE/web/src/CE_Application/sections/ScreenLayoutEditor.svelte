@@ -18,7 +18,7 @@
   import { controlPageScreen, setScreenLayout } from '../stores/instrumentHost.js';
   import {
     SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_UNIT, MAX_WIDGETS, MAX_WIDGET_LABEL, LAYOUT_TEMPLATES, WIDGET_DEFAULT_SIZE,
-    ENVELOPE_STAGES, MAX_METER_PART, sanitizeLayout, slotForControl, meterPartName, addWidget, removeWidget, changeWidget, moveWidget, resizeWidget, widgetAt,
+    ENVELOPE_STAGES, MAX_METER_PART, SWITCH_COUNT, stripTiles, switchFace, sanitizeLayout, slotForControl, meterPartName, addWidget, removeWidget, changeWidget, moveWidget, resizeWidget, widgetAt,
   } from '../screen/screenLayout.js';
 
   let {
@@ -27,6 +27,7 @@
     skin = 0,                   // the CTRL49 theme
     controls = [],              // what the keyboard has: [{ controlId, kind, index, label }]
     parts = [],                 // the rack's parts, in order: what a meter can read
+    pages = [],                 // the rack's control pages: where a switch on a page strip goes
     targetControlId = '',       // the control a dragged parameter is over
     paramDragging = false,      // a parameter is being dragged from the list
     onselect = () => {},        // (control | null): the widget selected shows this control
@@ -43,6 +44,13 @@
     { id: 'meter', name: 'Meter', hint: 'The level of the master or of a part, left and right' },
     { id: 'label', name: 'Label', hint: 'Words: a heading, or the page\'s name' },
     { id: 'divider', name: 'Line', hint: 'A line between groups: flat when wider than tall' },
+    { id: 'strip', name: 'Page strip', hint: 'The switches above the pads, each with the page it goes to, lit on this page' },
+  ];
+  // The runs of switches a page strip can show.
+  const STRIP_RUNS = [
+    { first: 1, count: SWITCH_COUNT, name: 'Switches S1–S8' },
+    { first: 1, count: 4, name: 'Switches S1–S4' },
+    { first: 5, count: 4, name: 'Switches S5–S8' },
   ];
   // The looks one control can be given, and the widgets that are the face of one.
   const LOOKS = ['dial', 'bar', 'value', 'pad'];
@@ -79,26 +87,32 @@
 
   const find = (control) => (control
     ? controls.find((c) => c.kind === control.kind && c.index === control.index) ?? null : null);
-  // The control a widget stands for in the Controller: its own, or an envelope's first stage.
-  const controlOf = (w) => find(w?.control ?? w?.controls?.find(Boolean));
+  // The control a widget stands for in the Controller: its own, an envelope's first stage, or a
+  // page strip's first switch.
+  const controlOf = (w) => find(w?.kind === 'strip' ? { kind: 'switch', index: w.first ?? 1 }
+    : (w?.control ?? w?.controls?.find(Boolean)));
   const controlName = (control) => {
     if (!control) return '';
+    if (control.kind === 'switch') return `Switch S${control.index}`;
     if (control.kind === 'fader') return control.index === 8 ? 'Master fader' : `Fader ${control.index + 1}`;
     return `${control.kind[0].toUpperCase()}${control.kind.slice(1)} ${control.index + 1}`;
   };
   const shortName = (control) => (control.kind === 'fader' && control.index === 8 ? 'M'
-    : `${control.kind[0].toUpperCase()}${control.index + 1}`);
+    : control.kind === 'switch' ? `S${control.index}` : `${control.kind[0].toUpperCase()}${control.index + 1}`);
+  // What each switch of a strip does here: "S3 → Amp env".
+  const stripFaces = (w) => stripTiles(w).map((tile) => ({ index: tile.index,
+    face: switchFace(slotForControl(page, { kind: 'switch', index: tile.index }), page, pages) }));
   const assignedName = (control) => {
     const slot = slotForControl(page, control);
     return slot?.assigned ? (slot.displayName || slot.shortLabel || 'assigned') : '';
   };
   // The controls a widget can be the face of: the ones the runtime reaches.
-  const ORDER = ['encoder', 'fader', 'pad', 'button'];
+  const ORDER = ['encoder', 'fader', 'pad', 'button', 'switch'];
   const reachable = $derived(controls.filter((c) => ORDER.includes(c.kind) && c.index >= 0)
     .sort((a, b) => (a.kind === b.kind ? a.index - b.index : ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))));
   const choices = $derived(reachable.filter((c) => c.kind === 'encoder' || c.kind === 'fader'));
   // A pad tile shows what is pressed; a dial, a bar, a value and a stage what is turned or slid.
-  const choicesFor = (kind) => (kind === 'pad' ? reachable.filter((c) => c.kind === 'pad' || c.kind === 'button') : choices);
+  const choicesFor = (kind) => (kind === 'pad' ? reachable.filter((c) => ['pad', 'button', 'switch'].includes(c.kind)) : choices);
   const key = (control) => (control ? `${control.kind}/${control.index}` : '');
   const fromKey = (value) => { const [kind, index] = value.split('/'); return kind ? { kind, index: Number(index) } : null; };
   const meterKey = (source) => (source?.kind === 'part' ? `part/${source.index}` : 'master');
@@ -143,7 +157,7 @@
     // marks a knob; 127 is no encoder.
     const lit = widget?.control?.kind === 'encoder' ? widget.control.index : 127;
     const { labels, values } = controlPageScreen({ ...page, screenLayout: shown },
-                                                 { active: lit, number, count, parts, levelOf: () => SAMPLE_LEVEL });
+                                                 { active: lit, number, count, parts, pages, levelOf: () => SAMPLE_LEVEL });
     try {
       runtime.call('init', []);
       runtime.call('set_skin', [skin]);
@@ -298,6 +312,10 @@
       const at = Math.max(0, Math.min(3, Math.floor(((x - w.x) * 4) / w.w)));
       return find(w.controls?.[at]);
     }
+    if (w.kind === 'strip') {
+      const tile = stripTiles(w).find((t) => x >= t.x && x < t.x + t.w + 4) ?? stripTiles(w).at(-1);
+      return find({ kind: 'switch', index: tile.index });
+    }
     return find(w.control);
   }
   const dropOn = (event, w) => dropControl(w, toScreen(event).x);
@@ -322,6 +340,7 @@
   const title = (w) => {
     if (w.kind === 'label') return `Label: ${w.text || `the page's name (${page.name})`}`;
     if (w.kind === 'divider') return 'A line';
+    if (w.kind === 'strip') return `Page strip: ${stripFaces(w).map(({ index, face }) => `S${index} ${face.name || 'free'}`).join(', ')}`;
     if (w.kind === 'meter') return `Meter: ${w.source.kind === 'master' ? 'the master' : meterPartName(parts[w.source.index], w.source.index) || 'a part the rack has not got'}`;
     if (w.kind === 'envelope') {
       const stages = ENVELOPE_STAGES.map((stage, i) => `${stage} ${w.controls[i] ? controlName(w.controls[i]) : 'none'}`);
@@ -387,6 +406,7 @@
              ondragover={(e) => { const over = dropOn(e, w); if (over) { e.stopPropagation(); onparamover(e, over); } }}
              ondrop={(e) => { const over = dropOn(e, w); if (over) { e.preventDefault(); e.stopPropagation(); onparamdrop(e, over); } }}>
           {#if w.control}<span class="tag">{shortName(w.control)}</span>{/if}
+          {#if w.kind === 'strip'}<span class="tag">S{w.first}–S{w.first + w.count - 1}</span>{/if}
           {#if w.kind === 'envelope'}
             <span class="stages" aria-hidden="true">
               {#each w.controls as stage, at (at)}
@@ -450,6 +470,21 @@
           <input type="text" maxlength={MAX_WIDGET_LABEL} value={widget.text ?? ''} placeholder="the source's"
                  data-testid="screen-widget-text" onchange={(e) => change({ text: e.currentTarget.value.trim() })} />
         </label>
+      {:else if widget.kind === 'strip'}
+        <label>Shows
+          <select data-testid="screen-widget-strip-run" value={`${widget.first}/${widget.count}`}
+                  onchange={(e) => { const [first, count] = e.currentTarget.value.split('/').map(Number); change({ first, count }); }}>
+            {#each STRIP_RUNS as run (run.name)}
+              <option value={`${run.first}/${run.count}`}>{run.name}</option>
+            {/each}
+          </select>
+        </label>
+        <span class="strip-faces" data-testid="screen-strip-faces">
+          {#each stripFaces(widget) as { index, face } (index)}
+            <span class:free={!face.assigned} class:on={face.on}>S{index} {face.assigned ? `→ ${face.name}` : 'free'}</span>
+          {/each}
+        </span>
+        <span class="hint">Give a switch its page under Pads: select the switch above a pad, or use the page map in Manage pages.</span>
       {:else if widget.kind === 'envelope'}
         {#each ENVELOPE_STAGES as stage, at (stage)}
           <label>{stage}
@@ -523,6 +558,11 @@
   .glyph.envelope { border: 0; border-bottom: 1.5px solid currentColor; background: linear-gradient(to top right, transparent 46%, currentColor 46%, currentColor 54%, transparent 54%); }
   .glyph.meter { border: 0; width: 8px; background: linear-gradient(to right, currentColor 3px, transparent 3px, transparent 5px, currentColor 5px); }
   .glyph.divider { border: 0; border-top: 2px solid currentColor; height: 2px; }
+  .glyph.strip { border: 0; width: 14px; height: 6px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px); }
+  .strip-faces { display: flex; flex-wrap: wrap; gap: 4px; }
+  .strip-faces span { border: 1px solid var(--host-line, #27303b); border-radius: 3px; padding: 1px 6px; font-size: 11px; }
+  .strip-faces span.free { opacity: .6; border-style: dashed; }
+  .strip-faces span.on { border-color: #ff9408; }
 
   /* As wide as the tab gives it, up to one and a half times its size: the Controller grows
      downwards to hold it, since a screen too small to drop a parameter on is no editor. */
