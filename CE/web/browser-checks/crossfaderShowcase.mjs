@@ -157,7 +157,16 @@ try {
     const back = await sample([ids.Drift], 3000, 40);
     check('Demo: let go, it waits, then the Demo takes it again', () => {
       assert.ok(values(back[0].filter((s) => s.t < 1100)) <= 2, 'still for a moment');
-      assert.ok(values(back[0].filter((s) => s.t > 2300)) > 3, 'then moving');
+      // The Demo waits DEMO_RESUME_MS (1500) and eases in over DEMO_BLEND_MS (600) from where the hand
+      // left the handle (0.15) to its own drift, which never comes below 0.24. Counted from the ease, not
+      // after it: the drift is a slow swing, and a window of its own lands on a turning point in about one
+      // phase in six, drawing two values (0.60, 0.61) while the Demo plays as it should. Where it falls
+      // depends on how long the check took to get there, and on CI it fell there on every run of main
+      // from 2026-12-14 on.
+      const after = back[0].filter((s) => s.t > 1600);
+      assert.ok(values(after) > 3, `then moving: ${values(after)} values`);
+      const drifting = back[0].filter((s) => s.t > 2300);
+      assert.ok(drifting.length && drifting.every((s) => s.demo && s.v > 0.2), `and the Demo's own: ${drifting.map((s) => s.v.toFixed(2)).join(' ')}`);
     });
   }
 
