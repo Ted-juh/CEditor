@@ -81,6 +81,7 @@ public:
     int activeSlot() const  { return activeSlot_; }
     int padBank() const     { return padBank_; }
     bool shiftHeld() const { return shiftDown_; }
+    bool timeDivisionHeld() const { return timeDivisionDown_; }
     int division() const    { return division_; }
 
 private:

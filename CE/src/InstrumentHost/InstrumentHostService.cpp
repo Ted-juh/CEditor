@@ -242,7 +242,7 @@ namespace
     bool isEditorOnlyCommand (const juce::String& command, const juce::var& payload)
     {
         static const juce::StringArray editorOnly {
-            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation",
+            "getPageLayout", "setPageLayout", "setLayoutBinding", "previewPageLayout", "setControllerNavigation", "setScreenLayout", "copySwitchesToAllPages",
             "hardwareOffer", "readHardwareControls", "importHardwarePanel", "importPanelProfile", "setCommandSequence", "testCommandSequence", "captureCommandSequence",
             "swapSurfaceAssignments", "copyControlPage", "previewControlPageCopy", "createTouchedPage", "getTouchedPageCandidates", "addControlPage", "removeControlPage", "renameControlPage", "generateControlPages",
             "setControlPagePreset", "assignControlSlot", "assignSurfaceControl", "clearControlSlot",
@@ -279,7 +279,7 @@ namespace
         static const juce::StringArray edits {
             "addPart", "addLiveInput", "configureLiveInput", "setInputChannelStrip", "removePart", "movePart", "unloadInstrument", "setCanvasPosition",
             "setLayoutBinding", "setPageLayout", "clearCanvasPositions", "editSelectedParts", "setPartMidiRules", "setPartMixer", "swapSurfaceAssignments", "copyControlPage", "createTouchedPage", "addControlPage", "removeControlPage",
-            "renameControlPage", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
+            "renameControlPage", "setScreenLayout", "copySwitchesToAllPages", "assignControlSlot", "assignSurfaceControl", "generateControlPages", "clearControlSlot",
             "setControlSlotOptions", "clearControlSlotMidi", "transferChainBlock", "setInsertLane", "setEffectMix", "setEffectFailSilent", "removeEffect", "moveEffect", "setEffectBypassed",
             "movePartLayerGroup", "addLayerGroup", "removeLayerGroup", "setLayerGroup", "addLayerMember", "removeLayerMember",
             "setLayerMember", "finishRangeCapture", "finishMacroLearn", "addMacro", "removeMacro", "renameMacro", "addMacroTarget",
@@ -770,6 +770,16 @@ void InstrumentHostService::editCommandSequence (const juce::var& payload)
         if (auto* arrangement = arrangementFor (payload["songId"].toString()))
             for (auto& section : arrangement->items)
                 if (section.itemId == id) destination = &section.commandSteps;
+    }
+    else if (kind == "switch")
+    {
+        // The small switch above pad N (1..8): what a short press does on this page.
+        const int index = (int)payload["index"];
+        if (performance.findPage (id) != nullptr && index >= 1 && index <= 8)
+        {
+            const auto slotId = rack.ensureSurfaceSlot (id,"switch",index,0);
+            if (auto* slot = performance.findPage (id)->findSlot (slotId)) destination = &slot->commandSteps;
+        }
     }
     else if (kind == "pad")
     {
@@ -3283,8 +3293,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         const auto kind=payload["kind"].toString();
         const auto index=(int)payload["index"], layer=(int)payload["layer"];
         auto* second=page->findSurfaceSlot(kind,index,layer);
-        if ((first->commandSteps.size() && kind!="pad") || (second && second->commandSteps.size() && first->kind!="pad"))
-        {emitError("A command sequence needs a pad.");return;}
+        const auto runsSteps=[](const juce::String& k){return k=="pad"||k=="switch";};
+        if ((first->commandSteps.size() && !runsSteps(kind)) || (second && second->commandSteps.size() && !runsSteps(first->kind)))
+        {emitError("A command sequence needs a pad or a switch.");return;}
         auto dest=rack.ensureSurfaceSlot(pageId,kind,index,layer);
         if (dest.isEmpty() || dest==source) return;
         first=page->findSlot(source);second=page->findSlot(dest);
@@ -3334,6 +3345,67 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             currentSurfacePageId=pages.isEmpty() ? juce::String{} : pages[0].pageId;
             requestedSurfacePageId=currentSurfacePageId;
             requestedSurfaceStagePage=pages.isEmpty() ? "rack" : "";
+        }
+        savePerformance();
+        emitState();
+        return;
+    }
+
+    // Where a page's widgets sit on the keyboard's screen. The layout is made one the keyboard can
+    // draw before it is kept, so a hand-written or older one cannot put a widget off the screen; a
+    // layout with no widgets puts the page back on the standard screen.
+    if (cmd == "setScreenLayout")
+    {
+        auto* page = const_cast<Performance&> (rack.getPerformance()).findPage (payload.getProperty ("pageId", {}).toString());
+        if (page == nullptr)
+        {
+            emitError ("Unknown control page.");
+            return;
+        }
+        page->screenLayout = screenLayoutFromVar (payload["layout"]);
+        savePerformance();
+        emitState();
+        return;
+    }
+
+    // Every other page gets this page's eight switches: what each does on a short press, a page
+    // to go to most often. A switch this page leaves free is cleared on the others too, so the
+    // strip of switches is the same wherever you are; each page can change its own afterwards.
+    if (cmd == "copySwitchesToAllPages")
+    {
+        auto& model = const_cast<Performance&> (rack.getPerformance());
+        const auto pageId = payload.getProperty ("pageId", {}).toString();
+        const auto* source = model.findPage (pageId);
+        if (source == nullptr)
+        {
+            emitError ("Unknown control page.");
+            return;
+        }
+        std::array<ControlSlot, 8> from;
+        std::array<bool, 8> used {};
+        for (int index = 1; index <= 8; ++index)
+            if (const auto* slot = source->findSurfaceSlot ("switch", index, 0);
+                slot != nullptr && (! slot->binding.isEmpty() || slot->commandSteps.size() > 0))
+            {
+                from[(size_t) index - 1] = *slot;
+                used[(size_t) index - 1] = true;
+            }
+        for (auto& page : model.pages)
+        {
+            if (page.pageId == pageId)
+                continue;
+            for (int index = 1; index <= 8; ++index)
+            {
+                auto* to = page.findSurfaceSlot ("switch", index, 0);
+                if (to == nullptr && used[(size_t) index - 1])
+                    to = page.findSlot (rack.ensureSurfaceSlot (page.pageId, "switch", index, 0));
+                if (to == nullptr)
+                    continue;
+                const auto& copy = from[(size_t) index - 1];
+                to->binding = used[(size_t) index - 1] ? copy.binding : ControlBinding {};
+                to->commandSteps = used[(size_t) index - 1] ? copy.commandSteps.clone() : juce::var();
+                to->latched = false;
+            }
         }
         savePerformance();
         emitState();
@@ -20291,10 +20363,12 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         return out;
 
     auto* self = const_cast<InstrumentHostService*> (this);
-    juce::StringArray usedLabels;
+    // Encoders and faders are named in eight characters, each kind told apart among itself: a
+    // fader may well carry what an encoder does, and is not "Cutoff2" for it.
+    juce::StringArray usedEncoderLabels, usedFaderLabels;
     for (const auto& slot : page->slots)
-        if (slot.kind=="encoder" && slot.binding.label.isNotEmpty())
-            usedLabels.add(slot.binding.label.substring(0,8));
+        if ((slot.kind=="encoder" || slot.kind=="fader") && slot.binding.label.isNotEmpty())
+            (slot.kind=="fader" ? usedFaderLabels : usedEncoderLabels).add(slot.binding.label.substring(0,8));
     for (const auto& slot : page->slots)
     {
         const auto& b = slot.binding;
@@ -20305,8 +20379,9 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
         view.displayName = view.assigned ? slotDisplayName (b, view.resolved) : juce::String();
 
         view.shortLabel=view.displayName.substring(0,8);
-        if (slot.kind=="encoder" && view.assigned && b.label.isEmpty())
+        if ((slot.kind=="encoder" || (slot.kind=="fader" && page->isLive (slot))) && view.assigned && b.label.isEmpty())
         {
+            auto& usedLabels = slot.kind=="fader" ? usedFaderLabels : usedEncoderLabels;
             auto name=view.displayName.trim();
             if(const auto it=partParameters.find(b.partId); it!=partParameters.end())
                 if(const auto* d=it->second.inventory.find(b.parameterId);d && d->group.isNotEmpty()
@@ -20341,6 +20416,172 @@ juce::Array<InstrumentHostService::SurfaceSlot> InstrumentHostService::surfaceSl
     }
 
     return out;
+}
+
+std::vector<ctrl49::LayoutWidgetView> InstrumentHostService::surfaceLayoutViews (const juce::String& pageId, int activeEncoder,
+                                                                              const LayoutLevels& levelOf) const
+{
+    std::vector<ctrl49::LayoutWidgetView> out;
+    const auto* page = rack.getPerformance().findPage (pageId);
+    if (page == nullptr || page->screenLayout.empty())
+        return out;
+
+    const auto slots = surfaceSlots (pageId);      // one a slot, in the page's own order
+    // The slot a control is playing now: a fader's is on its bank's layer, a pad's on its own.
+    const auto slotOf = [page] (const juce::String& kind, int index) -> const ControlSlot*
+    {
+        int layer = 0;
+        if (kind == "fader")
+            layer = page->faderLayers.active;
+        else if (kind == "pad")
+            if (const auto it = page->padLayers.find (index); it != page->padLayers.end())
+                layer = it->second.active;
+        return page->findSurfaceSlot (kind, index, layer);
+    };
+    // What that slot shows, when something is assigned to it.
+    const auto liveOf = [page, &slots] (const ControlSlot* slot) -> const SurfaceSlot*
+    {
+        if (slot == nullptr)
+            return nullptr;
+        const auto index = (int) (slot - page->slots.begin());
+        return index >= 0 && index < slots.size() && slots.getReference (index).assigned ? &slots.getReference (index) : nullptr;
+    };
+    const auto byteOf = [] (float position) { return juce::jlimit (0, 127, (int) std::lround (position * 127.0f)); };
+
+    // A switch above a pad, drawn as a pad's tile with what a short press of it does: the page it
+    // goes to (lit while that page is this one), any other step by its title, or a parameter
+    // named and lit as a pad's. screenLayout.js (switchFace) has the same rule.
+    const auto switchTile = [&] (int x, int y, int w, int h, int index, const std::string& text)
+    {
+        ctrl49::LayoutWidgetView view;
+        view.kind = ctrl49::WidgetKind::pad;
+        view.x = x; view.y = y; view.w = w; view.h = h;
+        const auto* slot = page->findSurfaceSlot ("switch", index, 0);
+        juce::String name;
+        bool assigned = false, resolved = true, on = false;
+        if (slot != nullptr && slot->commandSteps.size() > 0)
+        {
+            const auto& first = slot->commandSteps[0];
+            assigned = true;
+            if (first["action"].toString() == "page")
+            {
+                const auto* target = rack.getPerformance().findPage (first["target"].toString());
+                resolved = target != nullptr;
+                name = target != nullptr ? target->name : first["targetName"].toString();
+                if (name.isEmpty()) name = "Page";
+                on = target != nullptr && target->pageId == page->pageId;
+            }
+            else
+            {
+                name = sequenceDefinition (first)["title"].toString();
+                if (name.isEmpty()) name = "Sequence";
+            }
+        }
+        else if (const auto* live = liveOf (slot))
+        {
+            assigned = true;
+            resolved = live->resolved;
+            name = live->displayName.isNotEmpty() ? live->displayName : live->shortLabel;
+            on = slot->latched || live->position >= 0.5f;
+        }
+        view.flags = (assigned ? 2 : 0) | (assigned && ! resolved ? 4 : 0);
+        view.position = on ? 127 : 0;
+        view.label = text.empty() ? ctrl49::fitWidgetLabel (name.toStdString(), w) : text;
+        return view;
+    };
+
+    const auto& parts = rack.getPerformance().parts;
+    for (const auto& widget : page->screenLayout)
+    {
+        if (widget.kind == ctrl49::WidgetKind::strip)
+        {
+            for (const auto& tile : ctrl49::stripTiles (widget))
+                out.push_back (switchTile (tile.x, tile.y, tile.w, tile.h, tile.index, {}));
+            continue;
+        }
+        if (widget.kind == ctrl49::WidgetKind::pad && widget.controlKind == "switch")
+        {
+            out.push_back (switchTile (widget.x, widget.y, widget.w, widget.h, widget.controlIndex, widget.text));
+            continue;
+        }
+        ctrl49::LayoutWidgetView view;
+        view.kind = widget.kind;
+        view.x = widget.x;
+        view.y = widget.y;
+        view.w = widget.w;
+        view.h = widget.h;
+        view.label = widget.text;
+        if (widget.kind == ctrl49::WidgetKind::label)
+        {
+            if (view.label.empty()) view.label = page->name.toStdString();
+        }
+        else if (widget.kind == ctrl49::WidgetKind::divider)
+        {
+            view.label.clear();
+        }
+        else if (widget.kind == ctrl49::WidgetKind::envelope)
+        {
+            // Its four stages, each the slot behind its control: drawn once any is assigned.
+            for (const auto& stage : widget.stages)
+            {
+                const auto* live = stage.empty() ? nullptr : liveOf (slotOf (juce::String (stage.kind), stage.index));
+                if (live != nullptr)
+                    view.flags |= 2 | (live->resolved ? 0 : 4);
+                view.valueText += (char) (live != nullptr ? byteOf (live->position) : 0);
+            }
+        }
+        else if (widget.kind == ctrl49::WidgetKind::meter)
+        {
+            // The master, or the rack's nth part: a part that is gone is drawn empty.
+            const bool master = widget.meterPart < 0;
+            const auto* part = ! master && widget.meterPart < parts.size() ? &parts.getReference (widget.meterPart) : nullptr;
+            const bool there = master || part != nullptr;
+            const auto levels = there && levelOf ? levelOf (master ? juce::String ("@master") : part->partId)
+                                                 : std::array<int, 2> { 0, 0 };
+            if (view.label.empty())
+            {
+                // A part is called what it plays (screenLayout.js, meterPartName, has the same rule).
+                juce::String name ("Master");
+                if (part != nullptr)
+                    name = part->pluginName.isNotEmpty() ? part->pluginName
+                         : part->panelProfileName.isNotEmpty() ? part->panelProfileName
+                         : part->midiOutputName.isNotEmpty() ? part->midiOutputName
+                         : "Part " + juce::String (widget.meterPart + 1);
+                else if (! master)
+                    name = {};
+                view.label = ctrl49::fitWidgetLabel (name.toStdString(), juce::jmax (widget.w, 36));
+            }
+            view.flags = there ? 2 : 0;
+            view.position = juce::jlimit (0, 127, levels[0]);
+            view.valueText = std::string (1, (char) juce::jlimit (0, 127, levels[1]));
+        }
+        else if (! widget.controlKind.empty())
+        {
+            const juce::String kind (widget.controlKind);
+            const auto* slot = slotOf (kind, widget.controlIndex);
+            if (const auto* live = liveOf (slot))
+            {
+                view.flags = 2 | (live->resolved ? 0 : 4);
+                // A pad is on while it is latched, or held.
+                view.position = widget.kind == ctrl49::WidgetKind::pad ? (slot->latched || live->position >= 0.5f ? 127 : 0)
+                                                                       : byteOf (live->position);
+                view.valueText = live->valueText.toStdString();
+                if (view.label.empty())
+                    view.label = ctrl49::fitWidgetLabel ((live->displayName.isNotEmpty() ? live->displayName : live->shortLabel).toStdString(), widget.w);
+            }
+            if (kind == "encoder" && widget.controlIndex == activeEncoder)
+                view.flags |= 1;
+        }
+        out.push_back (std::move (view));
+    }
+    return out;
+}
+
+bool InstrumentHostService::pageShowsMeters (const juce::String& pageId) const
+{
+    const auto* page = rack.getPerformance().findPage (pageId);
+    return page != nullptr && std::any_of (page->screenLayout.begin(), page->screenLayout.end(),
+                                           [] (const auto& widget) { return widget.kind == ctrl49::WidgetKind::meter; });
 }
 
 bool InstrumentHostService::moveSurfaceFader (const juce::String& pageId, int faderIndex, float position,
@@ -20646,6 +20887,25 @@ juce::String InstrumentHostService::surfaceChordTitle (int bank) const
          + (name.isNotEmpty() ? " " + name : juce::String());
 }
 
+int InstrumentHostService::switchLight (const juce::String& pageId, int index)
+{
+    const auto* page = rack.getPerformance().findPage (pageId);
+    const auto* slot = page != nullptr ? page->findSurfaceSlot ("switch", index, 0) : nullptr;
+    if (slot == nullptr)
+        return ctrl49::kSwitchLightNone;
+    if (slot->commandSteps.size() > 0)
+    {
+        const auto& first = slot->commandSteps[0];
+        return first["action"].toString() == "page" && first["target"].toString() == pageId
+                 ? ctrl49::kSwitchLightHere : ctrl49::kSwitchLightSet;
+    }
+    if (slot->binding.isEmpty())
+        return ctrl49::kSwitchLightNone;
+    const auto binding = slot->binding;
+    const bool on = slot->latched || (bindingResolves (binding) && controlBindingPosition (binding) >= 0.5f);
+    return on ? ctrl49::kSwitchLightHere : ctrl49::kSwitchLightSet;
+}
+
 int InstrumentHostService::padLight (const juce::String& pageId, int padIndex) const
 {
     const auto* page = rack.getPerformance().findPage (pageId);
@@ -20676,10 +20936,11 @@ bool InstrumentHostService::pressSurfaceControl (const juce::String& pageId, con
                                                  int index, bool down)
 {
     const auto* page = rack.getPerformance().findPage (pageId);
-    if (page == nullptr || (kind != "pad" && kind != "button"))
+    if (page == nullptr || (kind != "pad" && kind != "button" && kind != "switch"))
         return false;
     const auto* slot = page->findSurfaceSlot (kind, index, kind == "pad" ? page->activePadLayer (index) : 0);
-    if (kind == "pad" && slot && slot->commandSteps.size() > 0)
+    // A pad and a switch above one can run a sequence; "Show page" is the switch's usual one.
+    if ((kind == "pad" || kind == "switch") && slot && slot->commandSteps.size() > 0)
     {
         if (down) queueCommandSequence (slot->commandSteps, pageId + "/" + slot->slotId);
         if (slot->binding.isEmpty()) return true;
@@ -24984,9 +25245,10 @@ void InstrumentHostService::drainParameterEvents()
     // is hidden prevents old audio from flashing on reopening. The graph only accumulates
     // atomic peaks; all JSON allocation and event delivery happens here, at UI rate.
     const auto meterReadings = rack.drainMeters();
-    if (surfaceMetersPage)
+    if (surfaceMetersPage || layoutMetersShown.load())
     {
-        // The CTRL49's METERS page takes these at its own rate: keep the loudest until it does.
+        // The CTRL49's METERS page, or a control page with meters on its screen, takes these at
+        // its own rate: keep the loudest until it does.
         const std::scoped_lock lock (surfaceMeterLock);
         for (const auto& reading : meterReadings)
         {
@@ -25989,6 +26251,7 @@ juce::var InstrumentHostService::buildStatePayload()
             pg->setProperty("layoutBindings",page.panelBindings);
         }
         pg->setProperty ("envelopeLayout", page.envelopeLayout);
+        if (! page.screenLayout.empty()) pg->setProperty ("screenLayout", screenLayoutToVar (page.screenLayout));
         pg->setProperty ("presetRecordId", page.presetRecordId);
         pg->setProperty ("presetName", page.presetName);
         pg->setProperty ("slots",  slots);

@@ -1,6 +1,7 @@
 #include "Ctrl49SurfaceBroker.h"
 #include "Ctrl49LuaStrip.h"
 #include "Ctrl49RackDisplay.h"
+#include "Ctrl49ScreenLayout.h"
 #include "Ctrl49PerformanceDisplay.h"
 #include "Ctrl49StagePages.h"
 #include "../InstrumentHost/DeskBanks.h"
@@ -700,6 +701,7 @@ void Ctrl49SurfaceBroker::tick()
 
             pumpInput (true);
             paintPads();
+            paintSwitches();
 
             if (now - lastDisplayMs >= options.displayIntervalMs)
             {
@@ -1590,8 +1592,19 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         if (action->switchChanged && action->switchSlot >= 0 && action->switchSlot < 8)
         {
             const auto slot = (std::size_t) action->switchSlot;
+            // Let go before the long press stepped the pad's layer: a short press, which does
+            // what the page gave this switch (a page to go to, a sequence, a parameter). It fires
+            // on the release because until then nobody knows it is not a long press.
+            const bool shortPress = ! action->switchDown && switchDownAt[slot] >= 0.0 && ! switchFired[slot];
             switchDownAt[slot] = action->switchDown ? options.now() : -1.0;
             switchFired[slot] = false;
+            if (shortPress && reducer.page() < controlPages)
+            {
+                const auto pageId = performance.pages.getReference (reducer.page()).pageId;
+                const int index = (int) slot + 1;      // switch N sits above pad N, 1..8
+                if (service.pressSurfaceControl (pageId, "switch", index, true))
+                    service.pressSurfaceControl (pageId, "switch", index, false);
+            }
         }
 
         if(action->padChanged && juce::isPositiveAndBelow(action->pad-1,8))
@@ -2414,12 +2427,51 @@ void Ctrl49SurfaceBroker::forgetPadState()
     greenLights.fill(-1);
     yellowLights.fill(-1);
     blueLights.fill (-1);
+    switchLights.fill (-1);
 }
 
 bool Ctrl49SurfaceBroker::onMainDesk() const
 {
     return reducer.page() == pages().meters && chooserGroup < 0 && deskMix.isEmpty()
         && deskChannel.isEmpty() && finderTarget.isEmpty();
+}
+
+void Ctrl49SurfaceBroker::paintSwitches()
+{
+    if (session == nullptr)
+        return;
+    // While Time Division is held the keyboard lights the division on these; what was sent is
+    // no longer what shows, so everything is sent again once it is let go.
+    if (reducer.timeDivisionHeld())
+    {
+        switchesHeldByDivision = true;
+        return;
+    }
+    if (std::exchange (switchesHeldByDivision, false))
+        switchLights.fill (-1);
+
+    const auto& performance = service.getRackHost().getPerformance();
+    const auto page = reducer.page();
+    const bool onControlPage = page < pages().control && page < performance.pages.size();
+    const auto pageId = onControlPage ? performance.pages.getReference (page).pageId : juce::String();
+    for (int index = 1; index <= 8; ++index)
+    {
+        // Off every other page, a switch the control page lit is put out; one never lit is
+        // left to the keyboard.
+        auto& sent = switchLights[(std::size_t) (index - 1)];
+        const int level = onControlPage ? service.switchLight (pageId, index) : (sent > 0 ? (int) kSwitchLightNone : sent);
+        if (level < 0 || level == sent)
+            continue;
+        try
+        {
+            session->setLedLevel (kLedSwitchFirst + index - 1, level);
+            sent = level;
+        }
+        catch (const std::exception&)
+        {
+            return;   // not ready yet: tried again on the next tick
+        }
+    }
 }
 
 void Ctrl49SurfaceBroker::paintPads()
@@ -2608,6 +2660,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     const auto performancePage = layout.performance;
 
     Bytes labels, state, stage;
+    bool layoutMeters = false;      // a control page with meters on its screen is showing
     std::string stageCall;
     if (reducer.page()!=layout.lineCheck)
     {
@@ -3494,8 +3547,30 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         // With each knob's value as the plug-in writes it, and which page of how many: the page
         // shows "2.40 kHz" rather than 88, and the page number in its bottom strip.
         state = buildRackStatePayload (reducer.activeSlot(), views, reducer.page() + 1, controlPages);
-        if (page.envelopeLayout) state.push_back (1);
+        // A laid-out page: where its widgets sit after the labels, what they show after the
+        // values (Ctrl49ScreenLayout.h). Without one, the ADSR page says it is one.
+        // Meters on it read the rack's peaks since the last redraw, as the METERS page does.
+        layoutMeters = service.pageShowsMeters (page.pageId);
+        host::InstrumentHostService::SurfaceMeters meters;
+        if (layoutMeters)
+            meters = service.takeSurfaceMeters();
+        const auto widgets = service.surfaceLayoutViews (page.pageId, reducer.activeSlot(),
+            [&meters] (const juce::String& id) -> std::array<int, 2>
+            {
+                if (id == "@master")
+                    return { metersLevelByte (meters.masterLeft), metersLevelByte (meters.masterRight) };
+                for (const auto& reading : meters.parts)
+                    if (reading.id == id)
+                        return { metersLevelByte (reading.left), metersLevelByte (reading.right) };
+                return { 0, 0 };
+            });
+        if (! widgets.empty())
+            appendLayoutValues (state, widgets, appendLayoutLabels (labels, widgets));
+        else if (page.envelopeLayout)
+            state.push_back (1);
     }
+
+    service.showLayoutMeters (layoutMeters);
 
     // Only bytes that changed travel — the display link is slow and redraws flicker.
     if (toHardware && session != nullptr)
@@ -3526,6 +3601,9 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
                 session->callLua ("set_labels", labels, false);
                 lastLabels = labels;
                 lastStage.clear();
+                // The labels carry a laid-out page's widgets, and receiving them starts every
+                // widget at nothing: the values follow, changed or not, and with them the redraw.
+                lastState.clear();
             }
             if (! state.empty() && state != lastState)
             {

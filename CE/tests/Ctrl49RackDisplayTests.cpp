@@ -7,6 +7,7 @@
 // encoder delta before the reducer's own bookkeeping absorbs it, and the page-changed flag.
 
 #include "ControlSurface/Ctrl49RackDisplay.h"
+#include "ControlSurface/Ctrl49ScreenLayout.h"
 #include "ControlSurface/SurfaceBrowse.h"
 #include "ControlSurface/Ctrl49PerformanceDisplay.h"
 #include "ControlSurface/Ctrl49Reducer.h"
@@ -366,6 +367,122 @@ int main()
 
         check (browseSlotViews ({}, 0, 12)[0].label.empty(),
                "an empty list draws an empty page rather than nothing at all");
+    }
+
+    // --- a laid-out control page --------------------------------------------------------
+    // Shared with CE/web/test/ctrl49ScreenLayout.test.js ("the bytes"): the same two widgets.
+    {
+        std::vector<LayoutWidgetView> widgets (2);
+        widgets[0] = { WidgetKind::dial, 16, 40, 80, 80, "VCF freq", 3, 64, "2.4 kHz" };
+        widgets[1] = { WidgetKind::label, 16, 252, 120, 12, "FILTER", 0, 0, "" };
+
+        Bytes laidOut { 1, 'x' };
+        const auto count = appendLayoutLabels (laidOut, widgets);
+        const Bytes fixedGolden { 1, 'x',  76, 1, 2,
+                                  1, 4, 10, 20, 20, 8, 'V', 'C', 'F', ' ', 'f', 'r', 'e', 'q',
+                                  4, 4, 63, 30, 3, 6, 'F', 'I', 'L', 'T', 'E', 'R' };
+        check (count == 2 && laidOut == fixedGolden,
+               "a layout after the labels: the mark, the version, how many, then each widget's kind, place in fours and label");
+
+        Bytes moving { 9 };
+        appendLayoutValues (moving, widgets, count);
+        const Bytes movingGolden { 9,  2, 2,  3, 64, 7, '2', '.', '4', ' ', 'k', 'H', 'z',  0, 0, 0 };
+        check (moving == movingGolden, "its values after the knobs': each widget's flags, position and text");
+
+        std::vector<LayoutWidgetView> many (40, LayoutWidgetView { WidgetKind::label, 0, 0, 200, 12, std::string (40, 'x'), 0, 0, "" });
+        Bytes full (640, std::uint8_t { 'a' });
+        const auto fitted = appendLayoutLabels (full, many);
+        check (fitted == 7 && full.size() == 640 + 3 + 7 * 22 && full.size() <= kMaxLayoutLabelPayload,
+               "a layout too long for the frame sends the widgets that fit, each label capped at sixteen characters");
+        Bytes fewer;
+        appendLayoutValues (fewer, many, fitted);
+        check (fewer.size() == 2 + 7 * 3 && fewer[1] == 7, "and its values carry as many");
+        Bytes all;
+        check (appendLayoutLabels (all, many) == kMaxLayoutWidgets, "never more than twenty-four widgets");
+
+        const auto dial = sanitizedWidget (WidgetKind::dial, 13, 261, 10, 10, "encoder", 3, "");
+        check (dial.x == 12 && dial.y == 192 && dial.w == 64 && dial.h == 80 && dial.controlKind == "encoder" && dial.controlIndex == 3,
+               "a dial is put on the grid, inside the screen, at least a ring and its name");
+        const auto bar = sanitizedWidget (WidgetKind::bar, 470, -9, 30, 500, "wheel", 0, "");
+        check (bar.x == 448 && bar.y == 0 && bar.w == 32 && bar.h == 272 && bar.controlKind.empty(),
+               "a bar is clipped to the screen, and a control that is no control is dropped");
+        const auto label = sanitizedWidget (WidgetKind::label, 0, 0, 100, 14, "encoder", 0, "x");
+        check (label.h == 16 && label.controlKind.empty() && label.text == "x", "a label has no control");
+        WidgetKind kind {};
+        check (widgetKindFromName ("value", kind) && kind == WidgetKind::value && ! widgetKindFromName ("sprite", kind),
+               "a widget's kind is one of four names");
+        // An envelope, a pad, a meter and a line: the vector ctrl49ScreenLayout.test.js pins too.
+        {
+            std::vector<LayoutWidgetView> more {
+                { WidgetKind::envelope, 8, 32, 208, 100, "Amp", 2, 0, std::string ({ (char) 32, (char) 64, (char) 127, (char) 0 }) },
+                { WidgetKind::pad, 240, 32, 56, 40, "Hold", 2, 127, "On" },
+                { WidgetKind::meter, 400, 32, 20, 120, "Master", 2, 100, std::string (1, (char) 124) },
+                { WidgetKind::divider, 8, 160, 464, 4, "", 0, 0, "" } };
+            Bytes fixed, moving;
+            const auto kept = appendLayoutLabels (fixed, more);
+            appendLayoutValues (moving, more, kept);
+            const Bytes wantFixed { 76, 1, 4,  5, 2, 8, 52, 25, 3, 'A', 'm', 'p',  6, 60, 8, 14, 10, 4, 'H', 'o', 'l', 'd',
+                                    7, 100, 8, 5, 30, 6, 'M', 'a', 's', 't', 'e', 'r',  8, 2, 40, 116, 1, 0 };
+            const Bytes wantMoving { 2, 4,  2, 0, 4, 32, 64, 127, 0,  2, 127, 2, 'O', 'n',  2, 100, 1, 124,  0, 0, 0 };
+            check (kept == 4 && fixed == wantFixed, "an envelope, a pad, a meter and a line travel as kinds 5 to 8");
+            check (moving == wantMoving, "an envelope's four stages and a meter's right level ride in the text, zeros included");
+
+            const auto pad = sanitizedWidget (WidgetKind::pad, 0, 0, 4, 4, "pad", 3, "");
+            const auto line = sanitizedWidget (WidgetKind::divider, 0, 0, 1, 1, "encoder", 0, "");
+            const auto env = sanitizedWidget (WidgetKind::envelope, 0, 0, 8, 8, "fader", 0, "");
+            WidgetKind named = WidgetKind::dial;
+            check (pad.w == 24 && pad.h == 20 && pad.controlKind == "pad" && pad.controlIndex == 3, "a pad is the face of one control");
+            check (line.w == 4 && line.h == 4 && line.controlKind.empty() && env.w == 64 && env.h == 40 && env.controlKind.empty(),
+                   "a line has no control, and an envelope has its four stages in place of one");
+            check (widgetKindFromName ("envelope", named) && named == WidgetKind::envelope
+                     && widgetKindFromName ("meter", named) && named == WidgetKind::meter && ! widgetKindFromName ("scope", named),
+                   "the new kinds have names");
+        }
+
+        // A page strip: the switches above the pads, sent as pad tiles side by side. The vector
+        // ctrl49ScreenLayout.test.js ("a page strip's bytes") pins too.
+        {
+            LayoutWidget strip;
+            strip.kind = WidgetKind::strip;
+            strip.x = 8; strip.y = 216; strip.w = 232; strip.h = 40;
+            setStripRun (strip, 1, 3);
+            const auto tiles = stripTiles (strip);
+            check (tiles.size() == 3 && tiles[0].x == 12 && tiles[1].x == 88 && tiles[2].x == 164
+                     && tiles[0].w == 72 && tiles[2].index == 3 && tiles[0].h == 40,
+                   "a strip's tiles: on the grid, a gap apart, the room left over shared at both ends");
+            LayoutWidget full = strip;
+            full.w = 464; full.h = 48;
+            setStripRun (full, 1, 8);
+            const auto eight = stripTiles (full);
+            check (eight.size() == 8 && eight[0].x == 16 && eight[7].x == 408 && eight[7].w == 52 && eight[7].index == 8,
+                   "all eight across the foot, as the web lays them out");
+            LayoutWidget late = strip;
+            setStripRun (late, 7, 5);
+            check (late.stripFirst == 7 && late.stripCount == 2, "no switch past the eighth");
+
+            std::vector<LayoutWidgetView> faces {
+                { WidgetKind::pad, tiles[0].x, tiles[0].y, tiles[0].w, tiles[0].h, "Osc", 2, 0, "" },
+                { WidgetKind::pad, tiles[1].x, tiles[1].y, tiles[1].w, tiles[1].h, "Filter", 2, 127, "" },
+                { WidgetKind::pad, tiles[2].x, tiles[2].y, tiles[2].w, tiles[2].h, "Old FX", 6, 0, "" } };
+            Bytes fixed, moving;
+            appendLayoutValues (moving, faces, appendLayoutLabels (fixed, faces));
+            const Bytes wantFixed { 76, 1, 3,  6, 3, 54, 18, 10, 3, 'O', 's', 'c',
+                                    6, 22, 54, 18, 10, 6, 'F', 'i', 'l', 't', 'e', 'r',
+                                    6, 41, 54, 18, 10, 6, 'O', 'l', 'd', ' ', 'F', 'X' };
+            const Bytes wantMoving { 2, 3,  2, 0, 0,  2, 127, 0,  6, 0, 0 };
+            check (fixed == wantFixed && moving == wantMoving, "a strip travels as the pad tiles the keyboard already draws");
+
+            const auto small = sanitizedWidget (WidgetKind::strip, 0, 0, 8, 8, "fader", 0, "");
+            WidgetKind named = WidgetKind::dial;
+            check (small.w == 64 && small.h == 20 && widgetKindFromName ("strip", named) && named == WidgetKind::strip,
+                   "a strip has a name, and is no smaller than a row of tiles can be drawn");
+        }
+
+        check (fitWidgetLabel ("VCF resonance", 80) == "VCF resonance" && fitWidgetLabel ("ADSR attack", 44) == "attack"
+                 && fitWidgetLabel ("LFO depth to osc A/B", 80) == "to osc A/B" && fitWidgetLabel ("Oscillator", 28) == "Osci"
+                 && fitWidgetLabel ("  ", 80).empty()
+                 && fitWidgetLabel ("A very long name for a very wide widget", 464).size() == 16,
+               "a name is fitted to its widget: leading words go first, then it is cut");
     }
 
     std::printf (failures == 0 ? "\nALL PASSED\n" : "\nFAILURES: %d\n", failures);

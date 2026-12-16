@@ -343,6 +343,40 @@ try {
   await nameInput.press('Enter');
   assert.equal(await tabs.getByRole('button', { name: 'Tyrell Filters' }).getAttribute('aria-pressed'), 'true');
   assert.match(await pageLabel(), /2\s*\/\s*2\s*Tyrell Filters/);
+  // A page's own layout: its widgets where they were put, in place of the eight knobs. With
+  // nothing assigned there is nothing to lay out; a layout given to the page is drawn, and
+  // "Standard screen" takes it away again.
+  const layoutTools = card.getByRole('group', { name: 'Screen layout', exact: true });
+  const layOut = layoutTools.getByRole('button', { name: 'Lay out screen', exact: true });
+  assert.equal(await layOut.isDisabled(), true, 'a page with nothing assigned has nothing to lay out');
+  // With nothing assigned a widget is drawn unlit, as an empty knob is: a bar is its track, a
+  // shade above the background. Count what is brighter than the background where the bar goes.
+  const count = (c) => {
+    const { data } = c.getContext('2d').getImageData(8, 40, 40, 220);
+    let drawn = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 60) drawn += 1;
+    return drawn;
+  };
+  const drawnAtLeft = () => host.evaluate(`(${count})(document.querySelector('[data-testid=ctrl49-screen-canvas]'))`);
+  const before = await drawnAtLeft();
+  await host.evaluate(async () => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    let state; store.hostState.subscribe((value) => { state = value; })();
+    const page = state.rack.pages.find((p) => p.name === 'Tyrell Filters');
+    store.setScreenLayout(page.pageId, { version: 1, widgets: [
+      { kind: 'label', x: 8, y: 4, w: 464, h: 20 },
+      { kind: 'bar', x: 8, y: 40, w: 40, h: 220, control: { kind: 'fader', index: 0 } },
+      { kind: 'dial', x: 360, y: 60, w: 80, h: 80, control: { kind: 'encoder', index: 0 } },
+    ] });
+  });
+  const standard = layoutTools.getByRole('button', { name: 'Standard screen', exact: true });
+  await standard.waitFor();
+  await host.waitForFunction(`(${count})(document.querySelector('[data-testid=ctrl49-screen-canvas]')) >= ${before + 1500}`);
+  assert.equal(await card.getByTestId('ctrl49-screen-failure').count(), 0);
+  await standard.click();
+  await standard.waitFor({ state: 'detached' });
+  await host.waitForFunction(`(${count})(document.querySelector('[data-testid=ctrl49-screen-canvas]')) <= ${before + 100}`);
+
   await card.getByRole('button', { name: 'Clips & Scenes', exact: true }).click();
   await host.waitForFunction(() => document.querySelector('[data-testid=ctrl49-page]').innerText === 'Clips & Scenes');
 

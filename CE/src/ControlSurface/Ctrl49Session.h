@@ -113,6 +113,9 @@ public:
     void setAllPadsRgb (int red, int green, int blue);
     void showNavigationGroup (int group);
     void setActivePadBank (int bank);  // lights exactly one of the four bank LEDs
+    // One LED's level, 0..127 (04/05). The small switches above the pads are ids 19..26 (S1..S8),
+    // the CCs they send; see kLedSwitchFirst.
+    void setLedLevel (int id, int level);
 
     // The set_intro call for one frame of the loading page's intro (Ctrl49SessionOptions::playIntro).
     // Pure; exposed for tests.

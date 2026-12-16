@@ -5029,6 +5029,7 @@ int main (int argc, char** argv)
         root.getChildFile ("gotharman-tiny-ld.ceditor-device.json"),
         root.getChildFile ("radikal-delta-cep-a.ceditor-device.json"),
         root.getChildFile ("kodamo-mask1.ceditor-device.json"),
+        root.getChildFile ("shorepine-amyboard.ceditor-device.json"),
         root.getChildFile ("gamechanger-auto-chorus.ceditor-device.json"),
         root.getChildFile ("gamechanger-auto-delay.ceditor-device.json"),
         root.getChildFile ("gamechanger-auto-reverb.ceditor-device.json"),

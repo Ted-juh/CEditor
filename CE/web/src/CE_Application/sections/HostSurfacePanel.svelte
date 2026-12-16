@@ -40,6 +40,7 @@
   import ControllerPageManager from './ControllerPageManager.svelte';
   let managerGroup = $state(-1);
   import Ctrl49ScreenCard from './Ctrl49ScreenCard.svelte';
+  import ScreenLayoutEditor from './ScreenLayoutEditor.svelte';
   import {
     hostSurface, hostSurfaceLayout, requestSurfaceLayout, hostState, hostMidiActivity,
     hostMidiLearn, cancelMidiLearn, clearControlSlotMidi,
@@ -50,8 +51,9 @@
     setControlSlotOptions, focusRackPart,
     setUserSurface, clearUserSurface, learnUserSurface, finishUserSurfaceLearn,
     swapSurfaceAssignments, previewPageCopy, addControlPage, removeControlPage, renameControlPage, generateControlPages, ctrl49Screen, surfaceStatusText,
-    showControlPage, setControlPagePreset,
+    showControlPage, setControlPagePreset, setSwitchPage, copySwitchesToAllPages,
   } from '../stores/instrumentHost.js';
+  import { switchFace } from '../screen/screenLayout.js';
 
   let zoom = $state('');        // '' = the whole instrument, else a region id
   let asked = $state(false);
@@ -66,6 +68,11 @@
 
   let layout = $derived($hostSurfaceLayout);
   let region = $derived(layout.regions.find((r) => r.id === zoom) ?? null);
+  // 'screen' is no region of the keyboard: it is the page's own screen, laid out by hand
+  // (ScreenLayoutEditor). The editor's, so a player has no such tab.
+  let screenTab = $derived(zoom === 'screen');
+  let screenEditor = $state();
+  $effect(() => { if (zoom === 'screen' && ($hostState.player === true || !$hostState.rack.pages.length)) zoom = ''; });
 
   // The viewBox: the whole unit, or the box around the region you picked. One number pair
   // drives everything below, which is why zooming needs no second drawing.
@@ -115,7 +122,7 @@
   });
 
   const kindLabel = {
-    encoder: 'Encoder', pad: 'Pad', fader: 'Fader', button: 'Button',
+    encoder: 'Encoder', pad: 'Pad', fader: 'Fader', button: 'Button', switch: 'Switch',
     wheel: 'Wheel', keys: 'Keys', display: 'Screen', dial: 'Dial',
   };
 
@@ -163,7 +170,9 @@
     if ($ctrl49Screen.pageKind === 'control' && index < pages.length) pageId = pages[index].pageId;
   });
 
-  const stageControls = $derived($ctrl49Screen.received && $ctrl49Screen.pageKind !== 'control' ? stageSlots($ctrl49Screen) : null);
+  // The Screen tab lays out the chosen page whatever the keyboard is showing, so there the
+  // encoders are the page's and not a stage page's.
+  const stageControls = $derived(zoom !== 'screen' && $ctrl49Screen.received && $ctrl49Screen.pageKind !== 'control' ? stageSlots($ctrl49Screen) : null);
   const slotFor = (control) => {
     if (stageControls && control.kind === 'encoder') {
       const item = stageControls[control.index];
@@ -182,9 +191,20 @@
   // index. Encoders have a slot from the day the page was made; the rest get one minted the
   // first time something lands on them, so "no slot yet" is not "cannot be assigned".
   const addressable = (control) =>
-    control.index >= 0 && ['encoder', 'fader', 'pad', 'button'].includes(control.kind);
+    control.index >= 0 && ['encoder', 'fader', 'pad', 'button', 'switch'].includes(control.kind);
   // Pressed rather than moved: momentary or latching.
-  const pressable = (control) => control.kind === 'pad' || control.kind === 'button';
+  const pressable = (control) => control.kind === 'pad' || control.kind === 'button' || control.kind === 'switch';
+  // A switch above a pad: what a short press of it does on this page (a page to go to, most
+  // often), as its tile on the screen says it.
+  const faceOf = (control) => switchFace(slotFor(control), page, pages);
+  const switchTarget = (control) => {
+    const first = slotFor(control)?.commandSteps?.[0];
+    return first?.action === 'page' ? first.target ?? '' : '';
+  };
+  // This page's eight switches in a line: "S1 Osc · S2 Filter · …".
+  const switchSummary = $derived(layout.controls.filter((c) => c.kind === 'switch' && c.index > 0)
+    .sort((a, b) => a.index - b.index)
+    .map((c) => `S${c.index} ${switchFace(surfaceControlSlot(page, c), page, pages).name || 'free'}`).join(' · '));
 
   // A pad's layers on this page (count, and the one it is playing); one layer for any other.
   // The faders share one set of layers, stepped together by Bank ◀ ▶.
@@ -363,7 +383,11 @@
   function endPointerDrag(event) {
     if (event.pointerId !== pointerDrag?.id) return;
     if (pointerDrag.active) {
-      const control = controlUnderPointer(event);
+      // On the Screen tab the screen says what was dropped on first: a widget's box names only
+      // its first control, and an envelope's quarter is a stage, a strip's tile a switch. Let go
+      // over an empty place, a parameter makes a dial there.
+      const control = (screenTab ? screenEditor?.controlForDrop(event.clientX, event.clientY) : null)
+        ?? controlUnderPointer(event);
       if (control) attachDraggedParameter(control);
     }
     cancelPointerDrag();
@@ -656,7 +680,7 @@
       {/if}
     </div>
   {:else}
-    <div class="surface-body" class:player>
+    <div class="surface-body" class:screen-tab={screenTab} class:player>
       <!-- The drag source, beside the drawing rather than a tab away. A player has nothing to
            drag: what is on its controls is the show's. -->
       {#if !player}
@@ -665,8 +689,12 @@
         <HostPartPicker parts={$hostState.rack.parts} partId={focusedPart?.partId ?? ''}
           label="INSTRUMENT" ariaLabel="Parameter source instrument"
           onchange={(id) => focusRackPart(id, { followEditor: false })} />
-        {#if !focusedPart?.hasInstrument}
-          <div class="empty-hint">Focus a part with an instrument to see its parameters.</div>
+        <!-- A hardware part has parameters once a device profile is imported into it: the host's
+             registry lists them, and Auto pages already took them from there. -->
+        {#if !focusedPart?.hasInstrument && !focusedPart?.panelProfileName}
+          <div class="empty-hint">{focusedPart?.hardware
+            ? 'Import a device profile into this hardware part (Rack, Routing) to see its parameters.'
+            : 'Focus a part with an instrument to see its parameters.'}</div>
         {:else}
           <label class="parameter-search"><Search size={14} /><input type="search" placeholder="Search parameters…" bind:value={paramQuery}
                  aria-label="Search this instrument's parameters" /></label>
@@ -721,8 +749,8 @@
       {/if}
 
       <!-- Fit the authored geometry within the available canvas; drag feedback never resizes it. -->
-      <section class="controller-canvas" aria-label="Controller mapping">
-        <div class="panel-heading"><strong>{region?.label || 'Whole controller'}</strong>
+      <section class="controller-canvas" class:screen-tab={screenTab} aria-label="Controller mapping">
+        <div class="panel-heading"><strong>{screenTab ? `Screen · ${page?.name ?? ''}` : region?.label || 'Whole controller'}</strong>
           <span>{mappedCount} mapped</span></div>
         <div class="region-tabs" aria-label="Controller regions">
           <button type="button" class:active={!zoom} data-testid="surface-back"
@@ -733,7 +761,22 @@
                     title={`${r.addressable} of ${r.count} controls can be assigned`}
                     onclick={() => (zoom = zoom === r.id ? '' : r.id)}>{r.label}</button>
           {/each}
+          {#if page && !player}
+            <button type="button" class:active={screenTab} aria-pressed={screenTab} data-testid="surface-region-screen"
+                    title="Lay out this page's screen on the keyboard"
+                    onclick={() => { zoom = screenTab ? '' : 'screen'; selectedControlId = ''; }}>Screen</button>
+          {/if}
         </div>
+        {#if screenTab && page}
+          <ScreenLayoutEditor bind:this={screenEditor} {page} number={pages.indexOf(page) + 1} count={pages.length}
+                              skin={$hostState.surfacePages?.skin ?? 0}
+                              controls={layout.controls.filter(addressable)}
+                              parts={$hostState.rack.parts} {pages}
+                              targetControlId={hoveredId} paramDragging={!!$hostParamDrag.parameterId}
+                              onselect={(control) => { selectedControlId = control?.controlId ?? ''; clearArmed = false; }}
+                              onparamover={dragOver}
+                              onparamdrop={(event, control) => { if (control) attachDraggedParameter(control); }} />
+        {:else}
         <div class="canvas-stage">
       <div class="surface-plate" style={`--surface-aspect:${visibleAspect};aspect-ratio:${visibleAspect}`}>
         {#each layout.controls as control (control.controlId)}
@@ -797,7 +840,9 @@
             <!-- What the knob DOES, when it does anything: the whole reason for drawing it
                  rather than listing it. The physical label stays underneath for the ones
                  that drive nothing. The keybed and the screen draw their own faces. -->
-            {#if slot?.assigned}
+            {#if control.kind === 'switch' && slot?.commandSteps?.length}
+              <span class="ctl-assigned switch-goes">{faceOf(control).name}</span>
+            {:else if slot?.assigned}
               <span class="ctl-assigned">{slot.displayName}</span>
               <HostPickupIndicator direction={slot.pickupDirection} />
             {:else if control.kind !== 'keys' && control.kind !== 'display'}
@@ -817,12 +862,14 @@
         {/each}
       </div>
         </div>
+        {/if}
         <div class="canvas-caption" role="status" title={$hostParamDrag.name}>
           {player ? 'Select a control to see what it does in this show'
             : $hostParamDrag.parameterId ? `Drop ${$hostParamDrag.name || 'parameter'} onto a control`
+            : screenTab ? 'Select a widget to inspect its control · drop a parameter on the screen to map'
             : 'Select a control to inspect · drop a parameter to map'}
         </div>
-        <div class="surface-regions">
+        <div class="surface-regions" hidden={screenTab}>
           <span class="state-key"><i class="empty"></i>Empty</span>
           <span class="state-key"><i class="mapped"></i>Mapped</span>
           <span class="state-key"><i class="problem"></i>Unresolved</span>
@@ -853,7 +900,6 @@
               <!-- The faders' layers: one set for the whole bank. Choosing one here is what
                    Bank ◀ ▶ does on the keyboard, and the faders pick their new parameters up
                    where they are rather than jumping them. -->
-              {#key [page?.pageId,selectedControl.index,layers.active].join("/")}<CommandSequenceEditor owner={{ownerKind:"pad",ownerId:page?.pageId,index:selectedControl.index,layer:layers.active}} steps={selectedSlot?.commandSteps}/>{/key}
               <div class="pad-layer-editor" data-testid="surface-fader-layers">
                 {#if !player}
                 <div class="layer-count">Fader layers
@@ -872,6 +918,38 @@
                   </div>
                   <p class="dim layer-hint">Bank ◀ ▶ on the keyboard steps every fader to its previous or next layer.</p>
                 {/if}
+              </div>
+            {/if}
+            {#if selectedControl.kind === 'switch'}
+              <!-- The small switch above a pad. A short press does what this page gives it — a
+                   page to go to, most often — and a long press still steps the pad's layer. -->
+              <div class="switch-editor" data-testid="surface-switch-editor">
+                <label class="switch-page">Short press goes to
+                  <select data-testid="surface-switch-page" disabled={player}
+                          value={switchTarget(selectedControl)}
+                          onchange={(e) => setSwitchPage(page?.pageId ?? '', selectedControl.index,
+                            pages.find((p) => p.pageId === e.currentTarget.value) ?? null)}>
+                    <option value="">{(slotFor(selectedControl)?.commandSteps?.length ?? 0) > 0 && !switchTarget(selectedControl)
+                      ? `a sequence (${faceOf(selectedControl).name})` : 'nothing'}</option>
+                    {#each pages as target (target.pageId)}
+                      <option value={target.pageId}>{target.name}{target.pageId === page?.pageId ? ' (this page)' : ''}</option>
+                    {/each}
+                  </select>
+                </label>
+                {#if switchTarget(selectedControl) === page?.pageId}
+                  <p class="dim layer-hint">On this page the switch is lit: it is where you are.</p>
+                {/if}
+                {#if !player}
+                  {#key [page?.pageId, selectedControl.index].join('/')}<CommandSequenceEditor owner={{ ownerKind: 'switch', ownerId: page?.pageId, index: selectedControl.index }} steps={slotFor(selectedControl)?.commandSteps} />{/key}
+                {/if}
+                <p class="dim layer-hint">Hold it to step pad {selectedControl.index}'s layer, as always. With Time Division held it picks a division.</p>
+                <div class="switch-all">
+                  <span data-testid="surface-switch-summary">{switchSummary}</span>
+                  {#if !player && pages.length > 1}
+                    <button type="button" data-testid="surface-switch-copy" onclick={() => copySwitchesToAllPages(page?.pageId ?? '')}
+                            title="Every other page gets these eight switches as they are here">Copy these switches to all pages</button>
+                  {/if}
+                </div>
               </div>
             {/if}
             {#if selectedControl.kind === 'pad'}
@@ -1315,6 +1393,20 @@
     position: absolute; bottom: -1px; font-size: clamp(6px, 34cqw, 12px);
   }
 
+  /* A switch above a pad: a small cap, ringed in orange while a short press goes somewhere. */
+  .ctl.switch .body {
+    inset: 8%; border-radius: max(2px, 18cqh);
+    background: linear-gradient(180deg, #3a3d42 0%, #26282c 100%);
+    box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #000c;
+  }
+  .ctl.switch .ctl-label { font-size: clamp(5px, 40cqh, 11px); color: #c5ccd2; }
+  .ctl.switch .switch-goes { font-size: clamp(5px, 32cqh, 10px); white-space: nowrap; color: #ffb45a; overflow: visible; }
+  .surface-plate .ctl.switch:has(.switch-goes) .body { box-shadow: 0 0 0 1px #ff9408, 0 1px 2px #000c; }
+  .switch-editor { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .switch-page { display: flex; flex-direction: column; gap: 3px; }
+  .switch-all { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--host-text-soft); }
+  .switch-all button { align-self: flex-start; }
+
   /* Button: a raised rubber cap with its legend printed on it. */
   .ctl.button .body {
     inset: 6%; border-radius: max(2px, 18cqh);
@@ -1455,9 +1547,14 @@
   .state-key i.mapped { background: #5fcf8c; box-shadow: 0 0 4px #5fcf8c; }
   .state-key i.problem { background: #e06868; box-shadow: 0 0 4px #e06868; }
   .state-key i.moving { background: #ffd15c; box-shadow: 0 0 4px #ffd15c; }
+  /* The Screen tab is as tall as the screen it holds, whatever the dock gave the drawing. */
+  .controller-canvas.screen-tab { height: auto; }
+  .surface-body.screen-tab { flex: none; }
+  .surface-regions[hidden] { display: none; }
   @container (max-width: 900px) {
     .surface-body { flex: none; grid-template-columns: minmax(170px, .7fr) minmax(240px, 1.3fr); }
     .param-column, .controller-canvas { height: 330px; box-sizing: border-box; }
+    .controller-canvas.screen-tab { height: auto; }
     .control-inspector { grid-column: 1 / -1; overflow: visible; }
     .inspector-actions { grid-template-columns: 1fr 1fr; }
     .page-picker { margin-left: 0; }

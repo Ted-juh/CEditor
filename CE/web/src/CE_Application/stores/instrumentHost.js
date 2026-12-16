@@ -69,6 +69,7 @@ import { rackLabelPayload, rackStatePayload, performanceLabelPayload, performanc
          soundcheckPayload, layersPayload, discoverPayload, discoverFirstRow, cuePayload,
          changesPayload, channelPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
          ARP_MODE_NAMES } from '../screen/ctrl49Payloads.js';
+import { sanitizeLayout, layoutViews, appendLayoutLabels, appendLayoutValues } from '../screen/screenLayout.js';
 import { receiveHostMeters, resetHostMeters } from './hostMeters.js';
 import {
   RESPONSE_CURVES, normalizeResponseCurvePoints,
@@ -680,6 +681,31 @@ function mockStageScreen(kind, state, cursor, library) {
   }) };
 }
 
+/** What a control page sends the keyboard's page program: its title and eight labels, and its
+    values, with the page's own layout after each when it has one. The preview draws from this,
+    and so does the Controller's Screen tab while a widget is being dragged. `turned` holds the
+    positions of knobs turned in the preview, by "pageId/slotId". */
+export function controlPageScreen(page, { active = -1, turned = {}, number = 1, count = 1, parts = [],
+                                          levelOf = () => [0, 0], pages = [] } = {}) {
+  const positionOf = (slot) => turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0;
+  const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
+    label: slot.shortLabel || slot.displayName,
+    position: Math.round(positionOf(slot) * 127),
+    assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
+  }));
+  const labels = rackLabelPayload(page.name, slots);
+  const laidOut = sanitizeLayout(page.screenLayout);
+  const values = rackStatePayload(active, slots, { number, count, envelopeLayout: page.envelopeLayout && !laidOut });
+  if (laidOut) {
+    // A laid-out page: its widgets after the labels, their values after the knobs'.
+    // `parts` are the rack's, for a meter's name; `levelOf` its levels (the mock has no audio);
+    // `pages` the rack's, for the page a switch on the strip goes to.
+    const views = layoutViews(laidOut, page, { activeEncoder: active, positionOf, parts, levelOf, pages });
+    appendLayoutValues(values, views, appendLayoutLabels(labels, views));
+  }
+  return { labels, values };
+}
+
 export function mockSurfaceScreen(state, cursor, library) {
   const pages = Array.isArray(state?.rack?.pages) ? state.rack.pages : [];
   const stage = mockStagePages(state, cursor.directKind);
@@ -687,13 +713,10 @@ export function mockSurfaceScreen(state, cursor, library) {
   const pageIndex = Math.max(0, Math.min(pageCount - 1, cursor.page));
   if (pageIndex < pages.length) {
     const page = pages[pageIndex];
-    const slots = (page.slots ?? []).slice(0, 8).map((slot) => ({
-      label: slot.shortLabel || slot.displayName,
-      position: Math.round((cursor.turned[`${page.pageId}/${slot.slotId}`] ?? slot.value ?? 0) * 127),
-      assigned: slot.assigned, resolved: slot.resolved, valueText: slot.valueText ?? '',
-    }));
-    return { labels: rackLabelPayload(page.name, slots),
-             values: rackStatePayload(cursor.active, slots, { number: pageIndex + 1, count: pages.length, envelopeLayout: page.envelopeLayout }),
+    const { labels, values } = controlPageScreen(page, { active: cursor.active, turned: cursor.turned,
+                                                         number: pageIndex + 1, count: pages.length,
+                                                         parts: state?.rack?.parts ?? [], pages });
+    return { labels, values,
              call: '', payload: [], pageIndex, pageCount, pageKind: 'control', pageId: page.pageId,
              onKeyboard: false, received: true };
   }
@@ -1168,7 +1191,7 @@ export function emptySurfaceLayout() {
 // returns to the whole instrument.
 const SURFACE_REGIONS = [
   { id: 'encoders',  label: 'Encoders',  kinds: ['encoder'] },
-  { id: 'pads',      label: 'Pads',      kinds: ['pad'] },
+  { id: 'pads',      label: 'Pads',      kinds: ['pad', 'switch'] },
   { id: 'faders',    label: 'Faders',    kinds: ['fader'] },
   { id: 'buttons',   label: 'Buttons',   kinds: ['button', 'dial'] },
   { id: 'keys',      label: 'Keys',      kinds: ['keys', 'wheel'] },
@@ -1277,7 +1300,7 @@ export function padColourCss(slot, layer) {
 export function surfaceControlSlot(page, control, layer) {
   if (!page || !control) return null;
   const kind = String(control.kind ?? '');
-  if (kind !== 'encoder' && kind !== 'fader' && kind !== 'pad' && kind !== 'button') return null;
+  if (kind !== 'encoder' && kind !== 'fader' && kind !== 'pad' && kind !== 'button' && kind !== 'switch') return null;
   const index = Number(control.index);
   if (!Number.isInteger(index) || index < 0) return null;
   const wanted = kind === 'pad' ? (Number.isInteger(layer) ? layer : padLayers(page, index).active)
@@ -1316,6 +1339,10 @@ export function mockSurfaceLayout() {
     controls.push({ controlId: `pad-${i + 1}`, kind: 'pad', label: `${i + 1}`,
                     x: 0.787 + (i % 4) * 0.044, y: i >= 4 ? 0.38 : 0.289,
                     w: 0.037, h: 0.08, index: i + 1 });
+    // The small switch above each pad (SurfaceProfile.cpp, button-division-N): S1-S8.
+    controls.push({ controlId: `button-division-${i + 1}`, kind: 'switch', label: `S${i + 1}`,
+                    x: 0.794 + (i % 4) * 0.044, y: i >= 4 ? 0.348 : 0.257,
+                    w: 0.022, h: 0.028, index: i + 1 });
     controls.push({ controlId: `button-b${i + 1}`, kind: 'button', label: `B${i + 1}`,
                     x: 0.174 + i * 0.0345, y: 0.384, w: 0.024, h: 0.04, index: i });
   }
@@ -5322,6 +5349,7 @@ export function normalizeHostState(payload) {
         usedBy: Array.isArray(page?.usedBy)?page.usedBy:[],
         layoutName: String(page?.layoutName ?? ''), layoutControls: page?.layoutControls ?? [],
         layoutBindings: page?.layoutBindings ?? {}, envelopeLayout: page?.envelopeLayout === true,
+        screenLayout: sanitizeLayout(page?.screenLayout),
         generatedForPartId: String(page?.generatedForPartId ?? ''),
         // A page made for one preset: loading it shows this page (see setControlPagePreset).
         presetRecordId: String(page?.presetRecordId ?? ''),
@@ -5332,10 +5360,10 @@ export function normalizeHostState(payload) {
           // Which control on the surface: kind and index in the layout's own terms. Absent
           // means an encoder at its place among the encoders, which is what every page
           // saved before faders and pads had slots of their own means by "slot N".
-          kind: ['encoder', 'fader', 'pad', 'button'].includes(slot?.kind) ? slot.kind : 'encoder',
+          kind: ['encoder', 'fader', 'pad', 'button', 'switch'].includes(slot?.kind) ? slot.kind : 'encoder',
           index: Number.isInteger(slot?.index) && slot.index >= 0 ? slot.index
-            : (['fader', 'pad', 'button'].includes(slot?.kind) ? -1
-               : all.slice(0, position).filter((s) => !['fader', 'pad', 'button'].includes(s?.kind)).length),
+            : (['fader', 'pad', 'button', 'switch'].includes(slot?.kind) ? -1
+               : all.slice(0, position).filter((s) => !['fader', 'pad', 'button', 'switch'].includes(s?.kind)).length),
           assigned: slot?.assigned === true,
           partId: String(slot?.partId ?? ''),
           parameterId: String(slot?.parameterId ?? ''),
@@ -6284,6 +6312,11 @@ function applyMockEdit(state, payload) {
     if (ownerKind === 'song') dest = songs.find(s=>s.itemId===ownerId);
     if (ownerKind === 'scene') dest = next.performance.scenes.find(s=>s.sceneId===ownerId);
     if (ownerKind === 'section') dest = (songId ? songs.find(s=>s.itemId===songId)?.sections : next.performance.arrangement.items)?.find(s=>s.itemId===ownerId);
+    if (ownerKind === 'switch') {
+      const page = next.rack.pages.find(p=>p.pageId===ownerId);
+      dest = page?.slots.find(s=>s.kind==='switch' && s.index===index);
+      if (page && !dest && index >= 1 && index <= 8) {dest={slotId:surfaceSlotId('switch',index),kind:'switch',index,layer:0}; page.slots.push(dest);}
+    }
     if (ownerKind === 'pad') {
       const page = next.rack.pages.find(p=>p.pageId===ownerId);
       dest = page?.slots.find(s=>s.kind==='pad' && s.index===index && s.layer===layer);
@@ -7594,6 +7627,32 @@ function applyMockEdit(state, payload) {
     if (page) page.name = String(payload.name ?? page.name);
     return next;
   }
+  if (cmd === 'copySwitchesToAllPages') {
+    const source = next.rack.pages.find((p) => p.pageId === payload.pageId);
+    if (!source) return next;
+    const used = (slot) => slot && (slot.assigned || (slot.commandSteps?.length ?? 0) > 0);
+    for (const page of next.rack.pages) {
+      if (page === source) continue;
+      for (let index = 1; index <= 8; index += 1) {
+        const from = source.slots.find((s) => s.kind === 'switch' && s.index === index);
+        let to = page.slots.find((s) => s.kind === 'switch' && s.index === index);
+        if (!to && used(from)) {
+          to = { ...from, slotId: surfaceSlotId('switch', index) };
+          page.slots.push(to);
+        } else if (to) {
+          Object.assign(to, used(from) ? { ...from, slotId: to.slotId, latched: false }
+            : { assigned: false, partId: '', parameterId: '', displayName: '', shortLabel: '', commandSteps: [] });
+        }
+        if (to) to.commandSteps = used(from) ? JSON.parse(JSON.stringify(from.commandSteps ?? [])) : [];
+      }
+    }
+    return next;
+  }
+  if (cmd === 'setScreenLayout') {
+    const page = next.rack.pages.find((p) => p.pageId === payload.pageId);
+    if (page) page.screenLayout = sanitizeLayout(payload.layout);
+    return next;
+  }
   if (cmd === 'assignControlSlot' || cmd === 'clearControlSlot' || cmd === 'setControlSlotOptions') {
     const page = next.rack.pages.find((p) => p.pageId === payload.pageId);
     const slot = page?.slots.find((s) => s.slotId === payload.slotId);
@@ -7689,7 +7748,7 @@ function applyMockEdit(state, payload) {
     // ordinary slot command does the rest — exactly the native shape.
     const kind = String(payload.kind ?? '');
     const index = Number(payload.index);
-    if (!['encoder', 'fader', 'pad', 'button'].includes(kind) || !Number.isInteger(index) || index < 0)
+    if (!['encoder', 'fader', 'pad', 'button', 'switch'].includes(kind) || !Number.isInteger(index) || index < 0)
       return next;
     // No page named and none to land on: the first drop mints one, as native does. The
     // page-add returns a NEW state, so everything after works on whichever holds the page.
@@ -9337,7 +9396,9 @@ export function initInstrumentHostBridge() {
   onInstrumentHostState((payload) => {
     const next = normalizeHostState(payload);
     if (next.rack.performanceId !== get(hostState).rack.performanceId) { resetHostMeters(); hostLayerNote.set(null); }
+    const refresh = registryStaleAfterState(get(hostState), next, get(hostParameters).partId);
     hostState.set(next);
+    if (refresh) requestParameters(refresh);
     if (payload.confirmRackReady && next.rack.performanceId)
       send({ cmd: 'confirmRackReady', performanceId: next.rack.performanceId });
   });
@@ -10730,6 +10791,19 @@ export const setMidiInputEnabled = (id, enabled) => send({ cmd: 'setMidiInputEna
 /** Read Mackie Control / HUI ports as controls (faders, B-buttons, Bank, transport), or hand
     them back to the instruments as plain MIDI. */
 export const setMackieSection = (enabled) => send({ cmd: 'setMackieSection', enabled });
+/**
+ * The part whose parameter list is on screen, when a new state gives it another device profile:
+ * its list is then the old one, and nothing else asks again (the list is asked for when the
+ * focused part changes, not when the part does). An imported profile left the Controller's
+ * parameter column as it was until another part had been looked at. '' when the list still holds.
+ */
+export function registryStaleAfterState(previous, next, registryPartId) {
+  const id = String(registryPartId ?? '');
+  if (!id) return '';
+  const profileOf = (state) => state?.rack?.parts?.find((part) => part.partId === id)?.panelProfileName ?? '';
+  const now = next?.rack?.parts?.find((part) => part.partId === id);
+  return now && profileOf(previous) !== profileOf(next) ? id : '';
+}
 export function requestParameters(partId) {
   const id = String(partId ?? '');
   if (!id) return;
@@ -10934,6 +11008,14 @@ export const addControlPage = (name) => send(name ? { cmd: 'addControlPage', nam
 export const generateControlPages = (partId) => send({ cmd: 'generateControlPages', partId });
 export const removeControlPage = (pageId) => send({ cmd: 'removeControlPage', pageId });
 export const renameControlPage = (pageId, name) => send({ cmd: 'renameControlPage', pageId, name });
+/** Where a control page's widgets sit on the keyboard's screen (screen/screenLayout.js); null
+    puts the page back on the standard eight-knob screen. */
+export const setScreenLayout = (pageId, layout) => send({ cmd: 'setScreenLayout', pageId, layout: sanitizeLayout(layout) });
+/** Every other page gets this page's eight switches, S1-S8, as they are here. */
+export const copySwitchesToAllPages = (pageId) => send({ cmd: 'copySwitchesToAllPages', pageId });
+/** What a short press of switch N (1..8) does on a page: go to `targetPageId`, or nothing. */
+export const setSwitchPage = (pageId, index, target) => setCommandSequence({ ownerKind: 'switch', ownerId: pageId, index },
+  target ? [{ action: 'page', when: 'now', target: target.pageId, targetName: target.name ?? '' }] : []);
 export const assignControlSlot = (pageId, slotId, partId, parameterId) =>
   send({ cmd: 'assignControlSlot', pageId, slotId, partId, parameterId });
 /** Assign straight onto a physical control — a fader or a pad gets a slot minted for it the

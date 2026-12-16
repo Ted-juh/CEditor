@@ -633,6 +633,19 @@ public:
     /** The display projection for one page — empty for an unknown pageId. */
     juce::Array<SurfaceSlot> surfaceSlots (const juce::String& pageId) const;
 
+    /** What each widget of a page's screen layout shows now (Ctrl49ScreenLayout.h): the label,
+        position and text of the control it is the face of, on the layer that control is playing.
+        Empty for a page with no layout, which is drawn the standard way. `activeEncoder` is the
+        encoder turned last, 0-based. */
+    using LayoutLevels = std::function<std::array<int, 2> (const juce::String& meterId)>;
+    std::vector<ctrl49::LayoutWidgetView> surfaceLayoutViews (const juce::String& pageId, int activeEncoder,
+                                                              const LayoutLevels& levelOf = {}) const;
+    /** True for a page whose layout has a meter on it. The surface says while it shows one
+        (showLayoutMeters), and the peaks are then kept for it as for the METERS page; `levelOf`
+        above gives a meter's left and right level, 0..127, by its id ("@master" or a part's). */
+    bool pageShowsMeters (const juce::String& pageId) const;
+    void showLayoutMeters (bool shown)           { layoutMetersShown.store (shown); }
+
     /** Relative encoder movement: moves the slot's position by delta/127 through the
         binding's range and inversion, wrapped in a begin/end gesture. Relative behavior is
         what makes page and Performance changes jump-free — there is no stale absolute
@@ -650,6 +663,12 @@ public:
         layer of a pad that has several (so the layer still reads), and dark for a plain empty
         pad. An assignment that no longer resolves is dim red. */
     int padLight (const juce::String& pageId, int padIndex) const;
+
+    /** How bright switch `index` (S1..S8, above pad `index`) is on the keyboard, 0..127: full
+        when a short press of it goes to this page, the one showing (or its parameter is on),
+        low when it does anything else, dark when the page gives it nothing. The same rule as
+        its tile on the screen (screenLayout.js, switchFace). */
+    int switchLight (const juce::String& pageId, int index);
 
     /** A pad struck (down) or released on the surface's own port: drives the slot on the pad's
         active layer the way a learned note would — momentary follows the pad, a latching pad
@@ -2016,6 +2035,7 @@ private:
     bool surfaceCuePage = false;
     bool surfaceChangesPage = false;
     bool surfaceMetersPage = false;
+    std::atomic<bool> layoutMetersShown { false };
     bool surfaceLivePage = false;
     // The loudest peak per meter id since the METERS page last took them (takeSurfaceMeters),
     // filled by the pump from the readings it drains for the app.

@@ -17,6 +17,103 @@ namespace
     }
 }
 
+std::vector<ctrl49::LayoutWidget> screenLayoutFromVar (const juce::var& layout)
+{
+    std::vector<ctrl49::LayoutWidget> out;
+    const auto* widgets = layout["widgets"].getArray();
+    if (widgets == nullptr)
+        return out;
+    for (const auto& w : *widgets)
+    {
+        ctrl49::WidgetKind kind;
+        if (out.size() == ctrl49::kMaxLayoutWidgets
+            || ! w.isObject() || ! ctrl49::widgetKindFromName (w["kind"].toString().toStdString(), kind))
+            continue;
+        const auto control = w["control"];
+        const auto index = control["index"];
+        auto widget = ctrl49::sanitizedWidget (kind, (double) w["x"], (double) w["y"], (double) w["w"], (double) w["h"],
+                                               control["kind"].toString().toStdString(),
+                                               index.isInt() || index.isInt64() ? (int) index : -1,
+                                               w["text"].isString() ? w["text"].toString().substring (0, (int) ctrl49::kMaxWidgetLabel).toStdString()
+                                                                    : std::string());
+        if (kind == ctrl49::WidgetKind::envelope)
+            if (const auto* stages = w["controls"].getArray())
+                for (int i = 0; i < juce::jmin (4, stages->size()); ++i)
+                {
+                    const auto& stage = stages->getReference (i);
+                    const auto at = stage["index"];
+                    widget.stages[(size_t) i] = ctrl49::sanitizedControl (stage["kind"].toString().toStdString(),
+                                                                         at.isInt() || at.isInt64() ? (int) at : -1);
+                }
+        if (kind == ctrl49::WidgetKind::strip)
+            ctrl49::setStripRun (widget, w["first"].isVoid() ? 1 : (int) w["first"],
+                                 w["count"].isVoid() ? ctrl49::kSwitchCount : (int) w["count"]);
+        if (kind == ctrl49::WidgetKind::meter)
+        {
+            const auto source = w["source"];
+            const auto at = source["index"];
+            if (source["kind"].toString() == "part" && (at.isInt() || at.isInt64())
+                && (int) at >= 0 && (int) at < ctrl49::kMaxMeterPart)
+                widget.meterPart = (int) at;
+        }
+        out.push_back (std::move (widget));
+    }
+    return out;
+}
+
+juce::var screenLayoutToVar (const std::vector<ctrl49::LayoutWidget>& layout)
+{
+    juce::Array<juce::var> widgets;
+    for (const auto& w : layout)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("kind", ctrl49::widgetKindName (w.kind));
+        o->setProperty ("x", w.x);
+        o->setProperty ("y", w.y);
+        o->setProperty ("w", w.w);
+        o->setProperty ("h", w.h);
+        if (w.controlKind.size() > 0)
+        {
+            auto* c = new juce::DynamicObject();
+            c->setProperty ("kind", juce::String (w.controlKind));
+            c->setProperty ("index", w.controlIndex);
+            o->setProperty ("control", juce::var (c));
+        }
+        if (w.text.size() > 0)
+            o->setProperty ("text", juce::String::fromUTF8 (w.text.c_str()));
+        if (w.kind == ctrl49::WidgetKind::envelope)
+        {
+            juce::Array<juce::var> stages;
+            for (const auto& stage : w.stages)
+            {
+                if (stage.empty()) { stages.add (juce::var()); continue; }
+                auto* c = new juce::DynamicObject();
+                c->setProperty ("kind", juce::String (stage.kind));
+                c->setProperty ("index", stage.index);
+                stages.add (juce::var (c));
+            }
+            o->setProperty ("controls", stages);
+        }
+        if (w.kind == ctrl49::WidgetKind::strip)
+        {
+            o->setProperty ("first", w.stripFirst);
+            o->setProperty ("count", w.stripCount);
+        }
+        if (w.kind == ctrl49::WidgetKind::meter)
+        {
+            auto* source = new juce::DynamicObject();
+            source->setProperty ("kind", w.meterPart >= 0 ? "part" : "master");
+            if (w.meterPart >= 0) source->setProperty ("index", w.meterPart);
+            o->setProperty ("source", juce::var (source));
+        }
+        widgets.add (juce::var (o));
+    }
+    auto* out = new juce::DynamicObject();
+    out->setProperty ("version", (int) ctrl49::kLayoutVersion);
+    out->setProperty ("widgets", widgets);
+    return juce::var (out);
+}
+
 ControlPage ControlPage::create (const juce::String& name, int numSlots)
 {
     ControlPage page;
@@ -813,6 +910,7 @@ juce::var Performance::toVar() const
             pg->setProperty("panelBindings",page.panelBindings);
         }
         if (page.envelopeLayout) pg->setProperty ("envelopeLayout", true);
+        if (! page.screenLayout.empty()) pg->setProperty ("screenLayout", screenLayoutToVar (page.screenLayout));
         if (page.presetRecordId.isNotEmpty())
         {
             pg->setProperty ("presetRecordId", page.presetRecordId);
@@ -1872,6 +1970,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
             page.panelLayout = pg["panelLayout"];
             page.panelBindings = pg["panelBindings"];
             page.envelopeLayout = (bool) pg.getProperty ("envelopeLayout", false);
+            page.screenLayout = screenLayoutFromVar (pg["screenLayout"]);
             page.presetRecordId = pg.getProperty ("presetRecordId", {}).toString();
             page.presetName = pg.getProperty ("presetName", {}).toString();
 
@@ -1891,7 +1990,7 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
                     // which is the join those pages were built on and must keep.
                     {
                         const auto kind = s.getProperty ("kind", {}).toString();
-                        slot.kind = (kind == "fader" || kind == "pad" || kind == "button")
+                        slot.kind = (kind == "fader" || kind == "pad" || kind == "button" || kind == "switch")
                                       ? kind : juce::String ("encoder");
                         const auto index = (int) s.getProperty ("index", -1);
                         if (index >= 0)

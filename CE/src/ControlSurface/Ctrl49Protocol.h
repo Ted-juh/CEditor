@@ -154,6 +154,15 @@ inline constexpr std::uint8_t kLedPadBankA = 0x2A;
 inline constexpr std::uint8_t kLedPadBankB = 0x2B;
 inline constexpr std::uint8_t kLedPadBankC = 0x2C;
 inline constexpr std::uint8_t kLedPadBankD = 0x2D;
+// The eight small switches above the pads, S1..S8: ids 19..26, the CCs they send. The firmware's
+// LED table has 19-26 as a row of eight (tools/ctrl49/README.md, the device functions); not yet
+// seen lit by 04/05 on a keyboard.
+inline constexpr std::uint8_t kLedSwitchFirst = 19;
+// How bright a switch is: one that goes to the page showing (or a parameter that is on), one
+// that does something else, and one that does nothing.
+inline constexpr std::uint8_t kSwitchLightHere = 0x7F;
+inline constexpr std::uint8_t kSwitchLightSet  = 0x18;
+inline constexpr std::uint8_t kSwitchLightNone = 0x00;
 inline constexpr std::uint8_t kLedOn  = 0x7F;
 inline constexpr std::uint8_t kLedOff = 0x00;
 

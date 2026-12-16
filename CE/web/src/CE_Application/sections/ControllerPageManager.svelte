@@ -1,10 +1,11 @@
 <script>
   import HostPageLayout from './HostPageLayout.svelte';
+  import PageMap from './PageMap.svelte';
   let pendingRemoval=$state('');
   import {renameShortcutBank, removeControlPage, hostState, setControllerNavigation, renameControlPage, addControlPage, addEnvelopePage} from '../stores/instrumentHost.js';
   import {controllerPages, groups} from '../screen/controllerPages.js';
   let {close, initialGroup = 0} = $props();
-  let group = $state(0), bank = $state(0), editing = $state(false), dragged = $state('');
+  let group = $state(0), bank = $state(0), editing = $state(false), mapping = $state(false), dragged = $state('');
   let panel;
   let initialized = false;
   $effect(() => { if (!initialized) { group = initialGroup; initialized = true; panel?.scrollIntoView({block:'nearest'}); } });
@@ -66,7 +67,9 @@
     </tr>
   {/each}</tbody></table>
   <footer>{#if !group}<button onclick={()=>addControlPage()}>+ Surface page</button><button onclick={addEnvelopePage}>+ ADSR page</button>{/if}
-    <button aria-pressed={editing} onclick={()=>editing=!editing}>Edit shortcuts</button></footer>
+    <button aria-pressed={editing} onclick={()=>editing=!editing}>Edit shortcuts</button>
+    {#if !group}<button aria-pressed={mapping} data-testid="page-map-toggle" title="Each page as a box, each switch above the pads that goes to another page as an arrow" onclick={()=>mapping=!mapping}>Page map</button>{/if}</footer>
+  {#if mapping && !group}<PageMap />{/if}
   {#if editing}
     <div class="banks">
       {#if group===0 && banks.length}

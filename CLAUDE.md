@@ -145,7 +145,7 @@ The node suite takes about three and a half minutes here. `validate-script-expor
 failure, but do not read a run full of skips as coverage.
 
 `npm run test:browser` additionally drives Playwright over the built bundle and the editor's dev
-server: 112 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
+server: 113 checks, run by `browser-checks/runAll.mjs`, which reports every failure rather than the
 first (`node browser-checks/runAll.mjs effectsTab` runs one). CI runs them on Windows, in a job of
 their own beside the web tests and the C++ build; run them locally when you touch rendering, the
 docks, the player inbound path or the learn chips.
@@ -634,6 +634,7 @@ node tools/profiles/modor/make-profiles.mjs --check
 node tools/profiles/gotharman/make-profiles.mjs --check
 node tools/profiles/radikal/make-profiles.mjs --check
 node tools/profiles/kodamo/make-profiles.mjs --check
+node tools/profiles/shorepine/make-profiles.mjs --check
 node tools/profiles/catalogue.mjs --check     # docs/device-profile-library.md; if stale, also `npm run docs:help`
 node CE/dpd/tools/from-legacy.mjs --check     # every profile converts to the DPD model the Designer opens, and emits back
 ```

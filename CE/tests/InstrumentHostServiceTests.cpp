@@ -5722,6 +5722,139 @@ void testTryAsPlayer()
            "and back in the editor, pages are made again");
 }
 
+// A control page's own screen: where its dials, bars, values and labels sit on the CTRL49's display.
+void testScreenLayoutOfAControlPage()
+{
+    std::cout << "\na control page keeps a layout for the keyboard's screen" << std::endl;
+
+    const auto dir = freshDataDir ("screen-layout");
+    seedCatalog (dir);
+    juce::String pageId;
+    const auto widget = [] (const char* kind, int x, int y, int w, int h, const char* controlKind, int controlIndex)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("kind", kind);
+        object->setProperty ("x", x);
+        object->setProperty ("y", y);
+        object->setProperty ("w", w);
+        object->setProperty ("h", h);
+        if (controlKind != nullptr)
+        {
+            auto* control = new juce::DynamicObject();
+            control->setProperty ("kind", controlKind);
+            control->setProperty ("index", controlIndex);
+            object->setProperty ("control", juce::var (control));
+        }
+        return juce::var (object);
+    };
+    const auto layoutOf = [] (std::initializer_list<juce::var> widgets)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("version", 1);
+        object->setProperty ("widgets", juce::Array<juce::var> (widgets));
+        return juce::var (object);
+    };
+
+    {
+        Harness h (dir);
+        h.cmd ("getState");
+        h.cmd ("addControlPage", { { "name", "Filter" } });
+        pageId = h.service->getRackHost().getPerformance().pages.getReference (0).pageId;
+        check (h.service->surfaceLayoutViews (pageId, 0).empty(), "a new page has none, and shows the eight knobs");
+
+        h.cmd ("setScreenLayout", { { "pageId", pageId },
+                                    { "layout", layoutOf ({ widget ("label", 8, 4, 464, 20, nullptr, 0),
+                                                            widget ("dial", 21, 43, 10, 10, "encoder", 2),
+                                                            widget ("bar", 440, 40, 32, 200, "fader", 8),
+                                                            widget ("teapot", 0, 0, 40, 40, nullptr, 0) }) } });
+        const auto& layout = h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout;
+        check (layout.size() == 3, "a layout is kept, without the widget of a kind nobody draws");
+        check (layout.size() == 3 && layout[1].x == 20 && layout[1].y == 44 && layout[1].w == 64 && layout[1].h == 80,
+               "a widget lands on the grid and is no smaller than it can be drawn");
+
+        const auto views = h.service->surfaceLayoutViews (pageId, 2);
+        check (views.size() == 3 && views[0].label == "Filter", "a label with no words of its own shows the page's name");
+        check (views.size() == 3 && views[1].flags == 1 && views[1].label.empty(),
+               "a dial on an unassigned encoder is drawn empty, and still shows which knob was turned last");
+
+        const auto* pagesState = h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {}).getArray();
+        check (pagesState != nullptr && pagesState->size() == 1
+                 && pagesState->getReference (0).getProperty ("screenLayout", {}).getProperty ("widgets", {}).size() == 3,
+               "and the state carries it to the editor");
+    }
+    {
+        Harness h (dir);
+        h.cmd ("getState");
+        const auto* page = h.service->getRackHost().getPerformance().findPage (pageId);
+        check (page != nullptr && page->screenLayout.size() == 3 && page->screenLayout[2].controlKind == "fader"
+                 && page->screenLayout[2].controlIndex == 8,
+               "it is saved with the rack and comes back");
+
+        // An envelope's four stages, a meter's source, a pad and a line.
+        const auto control = [] (const char* kind, int index)
+        {
+            auto* object = new juce::DynamicObject();
+            object->setProperty ("kind", kind);
+            object->setProperty ("index", index);
+            return juce::var (object);
+        };
+        auto envelope = widget ("envelope", 8, 32, 208, 100, "encoder", 0);
+        envelope.getDynamicObject()->setProperty ("controls", juce::Array<juce::var> { control ("fader", 0), control ("fader", 1), juce::var(), control ("wheel", 0) });
+        auto master = widget ("meter", 400, 32, 20, 120, nullptr, 0);
+        auto second = widget ("meter", 424, 32, 20, 120, nullptr, 0);
+        {
+            auto* source = new juce::DynamicObject();
+            source->setProperty ("kind", "part");
+            source->setProperty ("index", 5);
+            second.getDynamicObject()->setProperty ("source", juce::var (source));
+        }
+        h.cmd ("setScreenLayout", { { "pageId", pageId },
+                                    { "layout", layoutOf ({ envelope, master, second, widget ("pad", 240, 32, 56, 40, "pad", 2),
+                                                            widget ("divider", 8, 160, 464, 4, "encoder", 0) }) } });
+        const auto& more = h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout;
+        check (more.size() == 5 && more[0].controlKind.empty() && more[0].stages[0].kind == "fader" && more[0].stages[1].index == 1
+                 && more[0].stages[2].empty() && more[0].stages[3].empty(),
+               "an envelope keeps a control for each stage, and none where it was given none or one nobody has");
+        check (more.size() == 5 && more[1].meterPart == -1 && more[2].meterPart == 5 && more[3].controlKind == "pad"
+                 && more[3].controlIndex == 2 && more[4].controlKind.empty(),
+               "a meter keeps its source, a pad its control, and a line nothing");
+        check (h.service->pageShowsMeters (pageId) && ! h.service->pageShowsMeters ("nobody"), "a page with a meter says so");
+
+        const auto shown = h.service->surfaceLayoutViews (pageId, 0, [] (const juce::String& id) -> std::array<int, 2>
+        {
+            return id == "@master" ? std::array<int, 2> { 100, 124 } : std::array<int, 2> { 9, 9 };
+        });
+        check (shown.size() == 5 && shown[0].flags == 0 && shown[0].valueText == std::string (4, '\0'),
+               "an envelope with nothing assigned is four stages at rest");
+        check (shown.size() == 5 && shown[1].label == "Master" && shown[1].flags == 2 && shown[1].position == 100
+                 && shown[1].valueText == std::string (1, (char) 124),
+               "the master's meter reads the levels it is handed");
+        check (shown.size() == 5 && shown[2].flags == 0 && shown[2].position == 0 && shown[2].label.empty(),
+               "a meter of a part the rack has not got is drawn empty");
+        check (shown.size() == 5 && shown[3].flags == 0 && shown[3].position == 0 && shown[4].label.empty(),
+               "a pad with nothing on it is off");
+
+        const auto* widgetsState = h.emits.lastState()->getProperty ("rack", {}).getProperty ("pages", {}).getArray()
+                                      ->getReference (0).getProperty ("screenLayout", {}).getProperty ("widgets", {}).getArray();
+        check (widgetsState != nullptr && widgetsState->size() == 5
+                 && widgetsState->getReference (0).getProperty ("controls", {}).size() == 4
+                 && widgetsState->getReference (0).getProperty ("controls", {})[1].getProperty ("index", -1) == juce::var (1)
+                 && widgetsState->getReference (0).getProperty ("controls", {})[2].isVoid()
+                 && widgetsState->getReference (2).getProperty ("source", {}).getProperty ("kind", {}).toString() == "part",
+               "and the state carries the stages and the source to the editor");
+
+        h.cmd ("setTryAsPlayer", { { "on", true } });
+        h.cmd ("setScreenLayout", { { "pageId", pageId }, { "layout", juce::var() } });
+        check (h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout.size() == 5
+                 && h.emits.lastError().contains ("HoSTage editor"),
+               "a player shows it and cannot change it");
+        h.cmd ("setTryAsPlayer", { { "on", false } });
+        h.cmd ("setScreenLayout", { { "pageId", pageId }, { "layout", juce::var() } });
+        check (h.service->getRackHost().getPerformance().findPage (pageId)->screenLayout.empty(),
+               "and without a layout the page is the eight knobs again");
+    }
+}
+
 // Each built product keeps its own data (HostageManifest.h): the folder is named by the
 // product's appId from hostage.json, which also becomes a path — so only a real GUID gets in.
 void testHostageManifest()
@@ -8111,6 +8244,78 @@ void testCtrl49Broker()
         check (std::abs (cutoff() - 0.0f) < 0.01f, "and lets go when released");
 
         h.cmd ("removeControlPage", { { "pageId", pageId } });
+        broker.tick();
+    }
+
+    // -- the switches above the pads, lit for where they go ---------------------------------
+    //
+    // A switch that goes to the page showing is lit full, one that does anything else low, one
+    // the page gives nothing dark (04/05, ids 19..26). A short press goes, and the lights follow.
+    {
+        h.cmd ("addControlPage", { { "name", "Here" } });
+        h.cmd ("addControlPage", { { "name", "There" } });
+        const auto& model = h.service->getRackHost().getPerformance();
+        const auto here = model.pages.getReference (model.pages.size() - 2).pageId;
+        const auto there = model.pages.getReference (model.pages.size() - 1).pageId;
+        const auto goTo = [] (const juce::String& target)
+        {
+            return juce::JSON::parse ("[{\"action\":\"page\",\"when\":\"now\",\"target\":\"" + target + "\"}]");
+        };
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", here }, { "index", 1 }, { "steps", goTo (here) } });
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", here }, { "index", 2 }, { "steps", goTo (there) } });
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", there }, { "index", 1 }, { "steps", goTo (here) } });
+        const auto lit = [&fake] (std::size_t from, int index, int level)
+        {
+            const auto frame = ceditor::ctrl49::buildLedLevel ((std::uint8_t) (ceditor::ctrl49::kLedSwitchFirst + index - 1), (std::uint8_t) level);
+            const std::scoped_lock scoped (fake.lock);
+            return std::find (fake.frames.begin() + (long) std::min (from, fake.frames.size()), fake.frames.end(), frame) != fake.frames.end();
+        };
+        const auto sentSoFar = [&fake] { const std::scoped_lock scoped (fake.lock); return fake.frames.size(); };
+        const auto pageShown = [&] { return model.pages.getReference (juce::jmin (broker.currentPage(), model.pages.size() - 1)).pageId; };
+
+        auto start = sentSoFar();
+        h.cmd ("showControlPage", { { "pageId", here } });
+        broker.tick();
+        broker.tick();
+        check (pageShown() == here, "the keys are on the page with the switches");
+        check (h.service->switchLight (here, 1) == ceditor::ctrl49::kSwitchLightHere
+                 && h.service->switchLight (here, 2) == ceditor::ctrl49::kSwitchLightSet
+                 && h.service->switchLight (here, 3) == ceditor::ctrl49::kSwitchLightNone,
+               "a switch to this page is full, one to another page low, an empty one dark");
+        check (lit (start, 1, 0x7F) && lit (start, 2, 0x18), "and the keyboard is sent those levels (S3 was dark already, so is not sent)");
+
+        start = sentSoFar();
+        fakeNow += 150.0;
+        broker.tick();
+        check (! lit (start, 1, 0x7F) && ! lit (start, 2, 0x18), "a light that has not changed is not sent again");
+
+        // S2: a short press, let go before the hold, goes to There, and the lights follow.
+        start = sentSoFar();
+        fake.feed (0xB0, 19 + 1, 0x7F);
+        broker.tick();
+        fakeNow += 120.0;
+        fake.feed (0xB0, 19 + 1, 0x00);
+        broker.tick();
+        h.service->drainParameterEvents();
+        for (int i = 0; i < 4; ++i) { fakeNow += 120.0; broker.tick(); }
+        check (pageShown() == there, "a short press of S2 goes to There");
+        check (lit (start, 1, 0x18) && lit (start, 2, 0), "on There, S1 goes elsewhere and S2 does nothing");
+
+        // Time Division held: the keyboard has the lights; let go, they are sent again.
+        fake.feed (0xB0, 0x39, 0x7F);
+        broker.tick();
+        start = sentSoFar();
+        h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", there }, { "index", 4 }, { "steps", goTo (there) } });
+        fakeNow += 120.0;
+        broker.tick();
+        check (! lit (start, 4, 0x7F), "nothing is lit while Time Division is held");
+        fake.feed (0xB0, 0x39, 0x00);
+        fakeNow += 120.0;
+        broker.tick();
+        check (lit (start, 4, 0x7F) && lit (start, 1, 0x18), "and every switch is sent again once it is let go");
+
+        h.cmd ("removeControlPage", { { "pageId", here } });
+        h.cmd ("removeControlPage", { { "pageId", there } });
         broker.tick();
     }
 
@@ -16397,6 +16602,64 @@ void testCommandSequences()
            "scene and pad sequences survive a fresh host session");
 }
 
+// The switches above the pads (S1..S8): a page gives each a short press of its own, most often
+// a page to go to, which the Controller's switch inspector and the page map write as a one-step
+// sequence; "copy these switches to all pages" puts one strip on every page.
+void testPageSwitches()
+{
+    const auto dir = freshDataDir ("page-switches");
+    juce::String first, second, third;
+    {
+        Harness h (dir);
+        h.cmd ("addControlPage", {{"name","Osc"}});
+        h.cmd ("addControlPage", {{"name","Filter"}});
+        h.cmd ("addControlPage", {{"name","Amp env"}});
+        const auto& model = h.service->getRackHost().getPerformance();
+        const auto n = model.pages.size();
+        first = model.pages.getReference (n - 3).pageId;
+        second = model.pages.getReference (n - 2).pageId;
+        third = model.pages.getReference (n - 1).pageId;
+        const auto goTo = [] (const juce::String& target)
+        {
+            return juce::JSON::parse ("[{\"action\":\"page\",\"when\":\"now\",\"target\":\"" + target + "\"}]");
+        };
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",1},{"steps",goTo (first)}});
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",3},{"steps",goTo (third)}});
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",9},{"steps",goTo (first)}});
+        const auto* page = model.findPage (second);
+        const auto* s1 = page ? page->findSurfaceSlot ("switch", 1, 0) : nullptr;
+        check (s1 && s1->commandSteps.size() == 1 && page->findSurfaceSlot ("switch", 9, 0) == nullptr,
+               "a switch keeps a sequence of its own, S1..S8 and no ninth");
+
+        h.service->consumeSurfacePageRequest();
+        check (h.service->pressSurfaceControl (second, "switch", 3, true), "a short press of a switch runs what it does");
+        h.service->pressSurfaceControl (second, "switch", 3, false);
+        h.service->drainParameterEvents();
+        check (h.service->consumeSurfacePageRequest() == third, "and the page it goes to is asked for on the keyboard");
+        check (! h.service->pressSurfaceControl (second, "switch", 2, true), "a switch that does nothing is not taken");
+
+        h.cmd ("copySwitchesToAllPages", {{"pageId",second}});
+        for (const auto& id : { first, third })
+        {
+            const auto* other = model.findPage (id);
+            const auto* copied = other ? other->findSurfaceSlot ("switch", 3, 0) : nullptr;
+            check (copied && copied->commandSteps.size() == 1
+                     && copied->commandSteps[0].getProperty ("target", {}).toString() == third,
+                   "copying puts the same switches on every other page");
+        }
+        h.cmd ("setCommandSequence", {{"ownerKind","switch"},{"ownerId",second},{"index",3},{"steps",juce::var (juce::Array<juce::var>())}});
+        h.cmd ("copySwitchesToAllPages", {{"pageId",second}});
+        const auto* cleared = model.findPage (first) ? model.findPage (first)->findSurfaceSlot ("switch", 3, 0) : nullptr;
+        check (cleared == nullptr || cleared->commandSteps.size() == 0, "and a switch the page leaves unused is cleared on the others");
+    }
+    Harness reopened (dir);
+    reopened.cmd ("getState");
+    const auto* saved = reopened.service->getRackHost().getPerformance().findPage (second);
+    const auto* s1 = saved ? saved->findSurfaceSlot ("switch", 1, 0) : nullptr;
+    check (s1 && s1->commandSteps.size() == 1 && s1->commandSteps[0].getProperty ("target", {}).toString() == first,
+           "a switch's page survives a fresh host session");
+}
+
 void testFeedbackFinder()
 {
     using ceditor::host::FeedbackFinder;
@@ -20462,6 +20725,7 @@ int main (int argc, char* argv[])
     testUnreadableLibraryIsNotOverwritten();
     testPractice();
     testCommandSequences();
+    testPageSwitches();
     testFeedbackFinder();
     testLiveInputPart();
     testBuildEditHistory();
@@ -20509,6 +20773,7 @@ int main (int argc, char* argv[])
     testAuditionerClosureOutlivesTheService();
     testClosingWhileTheAuditionerWaits();
     testFailedPresetLoadKeepsThePart();
+    testScreenLayoutOfAControlPage();
 
     std::cout << (failures == 0 ? "\nALL PASSED" : "\nFAILURES: " + std::to_string (failures)) << std::endl;
     return failures == 0 ? 0 : 1;

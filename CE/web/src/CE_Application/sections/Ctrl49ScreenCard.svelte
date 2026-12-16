@@ -28,7 +28,8 @@
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
   import { ctrl49Screen, hostSurface, hostState, surfaceInput, setPartMixer, setBusLevel, setReturnLevel, setMonitorSend, setMasterLevel, setControlSlotValue, surfaceStatusText,
            showControlPage, addEnvelopePage, removeControlPage, renameControlPage, showSurfaceStagePage, layersOnSurface, soundcheckOnSurface, discoverOnSurface, cueOnSurface, changesOnSurface,
-           metersOnSurface, liveOnSurface, setControlScreenSkin } from '../stores/instrumentHost.js';
+           metersOnSurface, liveOnSurface, setControlScreenSkin, setScreenLayout } from '../stores/instrumentHost.js';
+  import { layoutFromAssignments } from '../screen/screenLayout.js';
   import { stageSlots } from '../screen/ctrl49StageSlots.js';
   import { createCtrl49Screen } from '../screen/ctrl49Runtime.js';
   import { readLayersPayload, readSoundcheckPayload, readDiscoverPayload, readCuePayload, readChangesPayload,
@@ -431,6 +432,20 @@
         {#each skinNames as name, index}<option value={index}>{name}</option>{/each}
       </select>
     </label>
+    <!-- A page's own screen: its controls laid out as dials and bars where they were placed,
+         in place of the eight knobs every page gets. Step one makes the layout from what is
+         assigned; placing by hand comes with the Controller's Screen tab. -->
+    {#if activePage && !activePage.envelopeLayout && !$hostState.player && !$hostState.stageLocked}
+      <div class="layout-tools" role="group" aria-label="Screen layout" data-testid="ctrl49-layout-tools">
+        {#if activePage.screenLayout}
+          <button type="button" title="Show this page as the standard eight knobs again"
+                  onclick={() => setScreenLayout(activePage.pageId, null)}>Standard screen</button>
+        {/if}
+        <button type="button" disabled={!layoutFromAssignments(activePage)}
+                title="Draw a dial for each assigned encoder and a bar for each assigned fader"
+                onclick={() => setScreenLayout(activePage.pageId, layoutFromAssignments(activePage))}>{activePage.screenLayout ? 'Lay out again' : 'Lay out screen'}</button>
+      </div>
+    {/if}
     <span class="status" class:live={$hostSurface.state === 'connected'} data-testid="ctrl49-screen-status">{status}</span>
   </div>
 
@@ -694,6 +709,7 @@
     --host-text: #fff;
     background: var(--host-surface-raised); color: var(--host-text); border-color: var(--host-line);
   }
+  .layout-tools { display: inline-flex; flex: none; align-items: center; gap: 4px; }
   .adsr-tools { display: inline-flex; flex: none; align-items: center; gap: 4px; }
   .adsr-tools span { margin-left: 2px; }
   .page-tools, .page-strip { display: flex; align-items: center; gap: 6px; }
