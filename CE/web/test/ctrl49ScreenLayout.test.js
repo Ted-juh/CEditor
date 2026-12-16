@@ -562,3 +562,15 @@ test('an envelope goes on the faders named attack, decay, sustain and release', 
   assert.deepEqual(template.make({ pageId: 'q', slots: [] }).widgets.find((w) => w.kind === 'envelope').controls, [F(0), F(1), F(2), F(3)],
     'and with nothing named, faders 1 to 4 as before');
 });
+
+test('editing: a dial made for a dropped parameter takes a control with nothing on it first', async () => {
+  const { addWidget } = await import('../src/CE_Application/screen/screenLayout.js');
+  // Encoder 1 is assigned but no widget shows it; encoder 2 has nothing. The editor passes the
+  // empty ones first (controlsToFill), and that order is kept.
+  const encoders = Array.from({ length: 8 }, (_, index) => ({ kind: 'encoder', index }));
+  const preferred = [...encoders.filter((c) => c.index !== 0), encoders[0], { kind: 'fader', index: 8 }, { kind: 'fader', index: 0 }];
+  const made = addWidget({ widgets: [] }, 'dial', { controls: preferred, at: { x: 100, y: 100 } });
+  assert.deepEqual(made.layout.widgets[0].control, { kind: 'encoder', index: 1 }, 'not encoder 1 because it comes first by number');
+  const bar = addWidget({ widgets: [] }, 'bar', { controls: preferred });
+  assert.deepEqual(bar.layout.widgets[0].control, { kind: 'fader', index: 0 }, 'the master fader still after the eight');
+});

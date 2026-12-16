@@ -73,6 +73,44 @@ try {
   assert.ok(/Osc/.test(text) && /Amp env/.test(text), `the strip's tiles name the pages (${text})`);
   await shot('2-strip');
 
+  // A parameter dropped on a tile goes to that tile's switch, and on an envelope's quarter to
+  // that stage; not to the first switch or the first stage, which the widget's own box names.
+  await page.getByTestId('screen-add-envelope').click();
+  const placed = await page.evaluate(async (pageId) => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    const { stripTiles } = await import('/src/CE_Application/screen/screenLayout.js');
+    let state; store.hostState.subscribe((value) => { state = value; })();
+    const widgets = state.rack.pages.find((p) => p.pageId === pageId).screenLayout.widgets;
+    const strip = widgets.find((w) => w.kind === 'strip'), envelope = widgets.find((w) => w.kind === 'envelope');
+    return { tile: stripTiles(strip)[4], envelope };
+  }, filter);
+  const stageBox = await page.locator('[data-screen-stage]').boundingBox();
+  const onStage = (x, y) => [stageBox.x + (x * stageBox.width) / 480, stageBox.y + (y * stageBox.height) / 272];
+  const dropParam = async (name, [x, y]) => {
+    const chip = await page.getByTestId('surface-param').filter({ hasText: name }).first().boundingBox();
+    await page.mouse.move(chip.x + chip.width / 2, chip.y + chip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(chip.x + chip.width / 2 + 30, chip.y + chip.height / 2 + 30, { steps: 4 });
+    await page.mouse.move(x, y, { steps: 8 });
+    await page.mouse.up();
+  };
+  const slotOn = (kind, index) => page.evaluate(async ([pageId, kind, index]) => {
+    const store = await import('/src/CE_Application/stores/instrumentHost.js');
+    let state; store.hostState.subscribe((value) => { state = value; })();
+    const slot = state.rack.pages.find((p) => p.pageId === pageId)?.slots?.find((s) => s.kind === kind && s.index === index);
+    return slot?.assigned ? slot.parameterId : '';
+  }, [filter, kind, index]);
+  await dropParam('Cutoff', onStage(placed.tile.x + placed.tile.w / 2, placed.tile.y + placed.tile.h / 2));
+  await page.waitForTimeout(300);
+  assert.deepEqual([await slotOn('switch', 5), await slotOn('switch', 1)], ['cutoff', ''],
+    'dropped on S5\'s tile, the parameter is S5\'s, not S1\'s');
+  const env = placed.envelope;
+  await dropParam('Wave', onStage(env.x + env.w * 0.875, env.y + env.h / 2));
+  await page.waitForTimeout(300);
+  const release = env.controls[3], attack = env.controls[0];
+  assert.deepEqual([await slotOn(release.kind, release.index), await slotOn(attack.kind, attack.index)], ['wave', ''],
+    'dropped on the envelope\'s last quarter, the parameter is the release stage\'s, not the attack\'s');
+
   // Copy Filter's switches to every page.
   await page.getByTestId('surface-region-pads').click().catch(() => {});
   await page.getByTestId('surface-button-division-3').click();

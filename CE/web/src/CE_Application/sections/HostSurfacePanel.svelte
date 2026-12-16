@@ -383,9 +383,11 @@
   function endPointerDrag(event) {
     if (event.pointerId !== pointerDrag?.id) return;
     if (pointerDrag.active) {
-      // On the Screen tab a parameter let go over an empty place makes a dial there.
-      const control = controlUnderPointer(event)
-        ?? (screenTab ? screenEditor?.controlForDrop(event.clientX, event.clientY) : null);
+      // On the Screen tab the screen says what was dropped on first: a widget's box names only
+      // its first control, and an envelope's quarter is a stage, a strip's tile a switch. Let go
+      // over an empty place, a parameter makes a dial there.
+      const control = (screenTab ? screenEditor?.controlForDrop(event.clientX, event.clientY) : null)
+        ?? controlUnderPointer(event);
       if (control) attachDraggedParameter(control);
     }
     cancelPointerDrag();

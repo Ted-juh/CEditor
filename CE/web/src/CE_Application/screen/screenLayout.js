@@ -336,8 +336,10 @@ function freeControls(layout, controls, widgetKind) {
     .filter(Boolean).map((c) => `${c.kind}/${c.index}`));
   const free = (controls ?? []).filter((c) => CONTROL_KINDS.includes(c.kind) && c.index >= 0 && !shown.has(`${c.kind}/${c.index}`));
   const preferred = widgetKind === 'pad' ? ['pad', 'button', 'switch'] : widgetKind === 'bar' || widgetKind === 'envelope' ? ['fader', 'encoder'] : ['encoder', 'fader'];
-  // The master fader's index is 8 and it comes after the eight.
-  const of = (kind) => free.filter((c) => c.kind === kind).sort((a, b) => a.index - b.index);
+  // In the order given: the caller puts first what it would rather fill (the editor, a control
+  // nothing is assigned to, so a dial made for a dropped parameter does not take one that has a
+  // parameter already). The master fader's index is 8 and it comes after the eight.
+  const of = (kind) => free.filter((c) => c.kind === kind).sort((a, b) => (a.index >= 8) - (b.index >= 8));
   const rest = free.filter((c) => !preferred.includes(c.kind));
   return [...preferred.flatMap(of), ...(widgetKind === 'pad' ? [] : rest)].map((c) => ({ kind: c.kind, index: c.index }));
 }
