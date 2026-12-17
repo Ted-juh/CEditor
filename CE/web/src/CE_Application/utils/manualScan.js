@@ -8,7 +8,7 @@
 //
 //   conditionScan(gray)             the page made readable: straightened, its text brought to the size
 //                                    the recogniser reads best, and its ink separated from the paper
-//   readScannedPage(gray, engine)   { lines, width, height, image, angle, scale, words }: the page as S1's lines
+//   readScannedPage(gray, engine)   { lines, width, height, image, angle, scale, curl, words }: the page as S1's lines
 //   scanNotes(rows, pages)          what the reading of a picture knew about each row, said in its notes
 //   tesseractEngine(worker, psm)    the engine, over a tesseract.js worker (Node's or the browser's)
 //
@@ -19,9 +19,12 @@
 //      into sharp rows. A crooked page read as it is gives lines that drift from one row to the next.
 //   3. The size: characters made about as tall as they are at 300 dpi, which is what the recogniser was
 //      trained on. A photograph's text may be any size.
-//   4. Specks the size of dust are taken out; they read as full stops and quotes.
-// A page that is curled (a phone photograph of an open book) is not flattened: its lines bend, and
-// the rows near the spine may come apart. The review screen shows the page beside each row for that.
+//   4. A curled page (a phone photograph of an open book) flattened: its lines bow, and a bowed row
+//      read as it is comes apart, or worse, takes its number from the row beside it. The bow is
+//      measured from the characters themselves (measureCurl): along a run of letters their bottoms
+//      should lie level, so one smooth shift of the page up and down that levels every run at once
+//      is fitted to all of them, and undone. A page that is not curled is left exactly as it was.
+//   5. Specks the size of dust are taken out; they read as full stops and quotes.
 //
 // And what a picture gets wrong, which is mostly numbers. A recogniser reads words by what words look
 // like, and "9" in a column of numbers comes back as "©" and "0" as "O". So every word that looks like
@@ -274,11 +277,170 @@ export function measureSkew(blobs) {
   return Math.round(best * 100) / 100;
 }
 
+// --- Page curl ---------------------------------------------------------------------------------------
+
+/** The bow's terms: across the page to the 1st, 2nd and 3rd power, each scaled by 1, v and v² down it. */
+const CURL_TERMS = [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]];
+/** How much bow is worth undoing, as a share of a character's height: less reads well as it is. */
+const CURL_WORTH = 0.2;
+
+function curlTerms(u, v) {
+  return CURL_TERMS.map(([p, q]) => (u ** p) * (v ** q));
+}
+
+/** Solve a small symmetric system, Gaussian elimination with partial pivoting. Null if singular. */
+function solve(a, b) {
+  const n = b.length;
+  const m = a.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c += 1) {
+    let pivot = c;
+    for (let r = c + 1; r < n; r += 1) if (Math.abs(m[r][c]) > Math.abs(m[pivot][c])) pivot = r;
+    if (Math.abs(m[pivot][c]) < 1e-12) return null;
+    [m[c], m[pivot]] = [m[pivot], m[c]];
+    for (let r = 0; r < n; r += 1) {
+      if (r === c) continue;
+      const f = m[r][c] / m[c][c];
+      for (let k = c; k <= n; k += 1) m[r][k] -= f * m[c][k];
+    }
+  }
+  return m.map((row, i) => row[n] / row[i]);
+}
+
 /**
- * The page made readable: `{ ink, gray, angle, scale, blobs }`. `ink` is black and white, straightened
+ * Runs of characters side by side on one line: each a list of glyph blobs, left to right. A blob
+ * joins the run whose last character it follows closely, beside it and level with it; a table's
+ * cells are runs of their own, which is all the fit needs.
+ */
+function letterRuns(glyphs, size) {
+  const runs = [];
+  for (const g of [...glyphs].sort((a, b) => a.x0 - b.x0)) {
+    let best = null;
+    let bestDy = Infinity;
+    for (const run of runs) {
+      const last = run.at(-1);
+      const gap = g.x0 - last.x1;
+      if (gap < -0.3 * size || gap > 1.5 * size) continue;
+      const dy = Math.abs((g.y0 + g.y1) / 2 - (last.y0 + last.y1) / 2);
+      if (dy <= 0.45 * size && dy < bestDy) { best = run; bestDy = dy; }
+    }
+    if (best) best.push(g);
+    else runs.push([g]);
+  }
+  return runs.filter((run) => run.length >= 4);
+}
+
+/**
+ * How the page bows: `{ amount, coef, size }`, the shift down the page at (x, y) being
+ * `curlShift(coef, x, y, width, height)`, nothing at the page's middle column. `amount` is the
+ * largest shift anywhere, in pixels, 0 where there is too little text to tell or the bow is
+ * within CURL_WORTH of a character's height, or where the fit does not level the runs much more than
+ * they already are (`measured` then says how much bow it found).
+ */
+export function measureCurl(blobs, width, height) {
+  const all = glyphBlobs(blobs);
+  const size = median(all.map((b) => b.y1 - b.y0 + 1));
+  const none = { amount: 0, coef: null, size };
+  if (!size || all.length < 40) return none;
+  const glyphs = all.filter((b) => {
+    const bh = b.y1 - b.y0 + 1;
+    return bh >= size * 0.5 && bh <= size * 1.6;
+  });
+  const runs = letterRuns(glyphs, size);
+  // Each point: its run, where it is, and its bottom. The run's own level is not known and is taken
+  // out by measuring every bottom from its run's mean: what is left is the bow and the descenders.
+  let points = runs.flatMap((run, r) => run.map((g) => ({
+    run: r, u: ((g.x0 + g.x1) / 2 - width / 2) / (width / 2), v: (g.y0 + g.y1) / 2 / height, y: g.y1,
+  })));
+  if (points.length < 40) return none;
+  const n = CURL_TERMS.length;
+  let coef = null;
+  let before = 0;
+  let after = 0;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const byRun = new Map();
+    for (const p of points) {
+      const t = curlTerms(p.u, p.v);
+      const acc = byRun.get(p.run) ?? { count: 0, y: 0, t: new Array(n).fill(0) };
+      acc.count += 1;
+      acc.y += p.y;
+      for (let i = 0; i < n; i += 1) acc.t[i] += t[i];
+      byRun.set(p.run, acc);
+    }
+    const ata = Array.from({ length: n }, () => new Array(n).fill(0));
+    const atb = new Array(n).fill(0);
+    const rows = points.map((p) => {
+      const acc = byRun.get(p.run);
+      const t = curlTerms(p.u, p.v).map((x, i) => x - acc.t[i] / acc.count);
+      return { p, t, y: p.y - acc.y / acc.count };
+    });
+    for (const { t, y } of rows) {
+      for (let i = 0; i < n; i += 1) {
+        atb[i] += t[i] * y;
+        for (let j = 0; j < n; j += 1) ata[i][j] += t[i] * t[j];
+      }
+    }
+    // A touch of ridge: a page of short runs says little about the far corners, and a cubic left free
+    // there flings them.
+    for (let i = 0; i < n; i += 1) ata[i][i] += points.length * 1e-4;
+    coef = solve(ata, atb);
+    if (!coef) return none;
+    const residual = rows.map(({ t, y }) => y - t.reduce((sum, x, i) => sum + x * coef[i], 0));
+    before = Math.sqrt(rows.reduce((sum, { y }) => sum + y * y, 0) / rows.length);
+    after = Math.sqrt(residual.reduce((sum, r) => sum + r * r, 0) / rows.length);
+    // Descenders and stray marks are what sits far off the fit: drop them and fit again.
+    const keep = rows.filter((_, i) => Math.abs(residual[i]) <= Math.max(0.25 * size, 2 * after));
+    if (keep.length === rows.length || keep.length < 40) break;
+    points = keep.map(({ p }) => p);
+  }
+  let amount = 0;
+  for (let gy = 0; gy <= 10; gy += 1) {
+    for (let gx = 0; gx <= 20; gx += 1) {
+      amount = Math.max(amount, Math.abs(curlShift(coef, (gx / 20) * width, (gy / 10) * height, width, height)));
+    }
+  }
+  if (amount < CURL_WORTH * size || after > before * 0.7) return { ...none, measured: amount };
+  return { amount: Math.round(amount), coef, size };
+}
+
+/** The bow's shift down the page at (x, y), in pixels. */
+export function curlShift(coef, x, y, width, height) {
+  if (!coef) return 0;
+  const t = curlTerms((x - width / 2) / (width / 2), y / height);
+  return t.reduce((sum, value, i) => sum + value * coef[i], 0);
+}
+
+/**
+ * The page with its bow undone: every column moved up or down so the lines run level, and as much
+ * paper added above and below as the bow moved anything, so nothing near the edge is cut off.
+ */
+export function flattenCurl(img, curl, { fill = 255 } = {}) {
+  if (!curl?.coef || !curl.amount) return img;
+  const { width: w, height: h, data } = img;
+  const pad = Math.ceil(curl.amount) + 2;
+  const out = grayImage(w, h + 2 * pad, fill);
+  for (let x = 0; x < w; x += 1) {
+    for (let oy = 0; oy < h + 2 * pad; oy += 1) {
+      const y = oy - pad;
+      // Where the level line at y was on the photograph: y plus the bow there, found by stepping onto it.
+      let sy = y + curlShift(curl.coef, x, y, w, h);
+      sy = y + curlShift(curl.coef, x, sy, w, h);
+      const y0 = Math.floor(sy);
+      if (y0 < 0 || y0 + 1 >= h) continue;
+      const f = sy - y0;
+      out.data[oy * w + x] = data[y0 * w + x] * (1 - f) + data[(y0 + 1) * w + x] * f;
+    }
+  }
+  return out;
+}
+
+/**
+ * The page made readable: `{ ink, gray, angle, scale, curl, blobs }`. `ink` is black and white, straightened
  * and sized, with dust taken out: what the recogniser reads. `gray` is the same page before its ink was
  * separated: what the review screen shows, so the two line up pixel for pixel. `angle` is the turn it
- * was given and `scale` the size, both for the record; `blobs` the marks of ink on `ink`.
+ * was given and `scale` the size, both for the record; `curl` the most its flattening moved any of it,
+ * in pixels, 0 where the page lay flat (and where it is not 0, the angle is only part of the
+ * straightening: a bow and a turn cannot be told apart, and the bow's fit levels what the turn left);
+ * `blobs` the marks of ink on `ink`.
  */
 export function conditionScan(gray) {
   // Grain first: a scanner's noise and a photograph's are finer than any stroke, and left in they
@@ -293,11 +455,19 @@ export function conditionScan(gray) {
   scale = Math.min(4, Math.max(0.4, scale));
   const skew = measureSkew(blobs);
   const angle = Math.abs(skew) >= 0.1 ? -skew : 0;
-  const shaped = angle || scale !== 1 ? transformGray(soft, { degrees: angle, scale, fill: paperShade(soft) }) : soft;
-  const ink = sauvola(shaped, { radius: TARGET_GLYPH, k: SAUVOLA_K });
+  let shaped = angle || scale !== 1 ? transformGray(soft, { degrees: angle, scale, fill: paperShade(soft) }) : soft;
+  let ink = sauvola(shaped, { radius: TARGET_GLYPH, k: SAUVOLA_K });
   // Dust: blobs a good deal smaller than a full stop at this size. What is left is the page's ink.
-  const marks = inkBlobs(ink, { dropBelow: Math.round((TARGET_GLYPH / 10) ** 2) });
-  return { ink, gray: shaped, angle, scale, blobs: marks };
+  const dust = Math.round((TARGET_GLYPH / 10) ** 2);
+  let marks = inkBlobs(ink, { dropBelow: dust });
+  // Curl, measured on the page once it is straightened and sized, so the bow is all that is left to fit.
+  const curl = measureCurl(marks, ink.width, ink.height);
+  if (curl.amount) {
+    shaped = flattenCurl(shaped, curl, { fill: paperShade(shaped) });
+    ink = sauvola(shaped, { radius: TARGET_GLYPH, k: SAUVOLA_K });
+    marks = inkBlobs(ink, { dropBelow: dust });
+  }
+  return { ink, gray: shaped, angle, scale, curl: curl.amount, blobs: marks };
 }
 
 /** Sauvola's k: how far below its neighbourhood a pixel must be to be ink. Low, for faded print. */
@@ -538,10 +708,10 @@ const asDigits = (text) => [...text].map((c) => LOOKS_LIKE_DIGIT[c] ?? c).join('
 /**
  * A page from its picture, as S1's lines. `gray` is the page (from a PDF drawn at about 300 dpi, or an
  * image file); `engine` reads it (tesseractEngine). Returns `{ lines, width, height, image, angle,
- * scale, words }`, where `image` is the conditioned page the lines' boxes are measured on.
+ * scale, curl, words }`, where `image` is the conditioned page the lines' boxes are measured on.
  */
 export async function readScannedPage(gray, engine, { signal = null } = {}) {
-  const { ink, gray: shown, angle, scale, blobs } = conditionScan(gray);
+  const { ink, gray: shown, angle, scale, curl, blobs } = conditionScan(gray);
   if (signal?.aborted) throw abortError();
   // The black and white page, not the grey: measured on charts spoiled every way test/manualScan.test.js
   // spoils them, the recogniser read the grey worse in each, and a faded one hardly at all.
@@ -615,7 +785,7 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
     }
     if (changed) line.text = line.cells.map((cell) => cell.text).join('   ');
   }
-  return { lines, width: ink.width, height: ink.height, image: shown, angle, scale, words: words.length, numbersChecked: checked };
+  return { lines, width: ink.width, height: ink.height, image: shown, angle, scale, curl, words: words.length, numbersChecked: checked };
 }
 
 function abortError() {

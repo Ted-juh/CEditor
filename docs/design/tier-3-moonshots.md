@@ -164,7 +164,16 @@ read on request, from the same review screen. What was built, against the plan a
 
 - *Conditioning: grain smoothed, Sauvola (k = 0.15, after measuring 0.3 break faded strokes apart),
   deskew from the bottoms of the characters' ink, text scaled to the height ten-point type has at
-  300 dpi, specks dropped. **No dewarp**: a curled page is read as it is, and its review shows it.*
+  300 dpi, specks dropped.*
+- *Dewarp, added the same day: the bow is measured from the characters themselves. Runs of letters
+  side by side on a line should lie level, so one smooth shift down the page (cubic across it, times
+  quadratic down it) is fitted by least squares to all the runs' bottoms at once, each run's own level
+  taken out, descenders dropped in two more passes. It is undone only where it is worth a fifth of a
+  character's height and levels the runs much better than they were, so a flat page is never touched.
+  On the chart test, curled 40 to 180 pixels at the foot with and without a turn, every name and CC
+  read (unflattened: as few as 5 of 12, and one CC wrong); a fold, a crease and the sideways squeeze
+  toward the spine are not modelled. A bow and a turn cannot be told apart from the print, so a
+  flattened page's review says "flattened" rather than quoting an angle.*
 - *Table recovery is S1's own, fed the recogniser's word boxes: the page is OCR'd as one block of
   lines (PSM 6; the sparse mode dropped a chart's lone single digits) and S1 rebuilds the rows and
   columns from where the words are. Per-cell OCR is done only where it pays, for numbers.*

@@ -64,8 +64,9 @@ function random(seed) {
  * `paper` (the paper's grey), `light` (a shadow across the page, this dark at its darkest), and
  * `noise` (grain, this many levels either way). Seeded, so a test sees the same picture every run.
  */
-export function spoil(gray, { rotate = 0, blur = 0, scale = 1, contrast = 1, paper = 255, light = 0, noise = 0, seed = 7 } = {}) {
-  let img = rotate || scale !== 1 ? transformGray(gray, { degrees: rotate, scale }) : gray;
+export function spoil(gray, { rotate = 0, blur = 0, scale = 1, contrast = 1, paper = 255, light = 0, noise = 0, seed = 7, curl = 0 } = {}) {
+  let img = curl ? curlPage(gray, curl) : gray;
+  img = rotate || scale !== 1 ? transformGray(img, { degrees: rotate, scale }) : img;
   if (blur > 1) img = boxBlur(img, Math.round(blur));
   const out = grayImage(img.width, img.height, 0);
   const rand = random(seed);
@@ -78,6 +79,31 @@ export function spoil(gray, { rotate = 0, blur = 0, scale = 1, contrast = 1, pap
       let level = ink * paper * shade;
       if (noise) level += (rand() * 2 - 1) * noise;
       out.data[y * img.width + x] = level;
+    }
+  }
+  return out;
+}
+
+/**
+ * A page photographed open in a book: its lines bow, by nothing at the middle of the page and by
+ * `amount` pixels at its sides, more toward the foot than the head, as a page curls off the spine.
+ * The bow is the one a curled page shows to a camera above it; the sideways squeeze toward the spine
+ * is left out.
+ */
+export function curlPage(img, amount) {
+  const { width: w, height: h } = img;
+  const out = grayImage(w, h, 255);
+  for (let y = 0; y < h; y += 1) {
+    const t = 0.4 + 0.6 * (y / h);
+    for (let x = 0; x < w; x += 1) {
+      const u = (x - w / 2) / (w / 2);
+      // Lines bend down toward the sides: what is at (x, y) on the photograph was at y - shift.
+      const sy = y - amount * u * u * t;
+      const y0 = Math.floor(sy);
+      const f = sy - y0;
+      const a = y0 >= 0 && y0 < h ? img.data[y0 * w + x] : 255;
+      const b = y0 + 1 >= 0 && y0 + 1 < h ? img.data[(y0 + 1) * w + x] : 255;
+      out.data[y * w + x] = a * (1 - f) + b * f;
     }
   }
   return out;

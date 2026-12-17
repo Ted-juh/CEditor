@@ -221,7 +221,7 @@
         // The picture is the page now: its lines measured on it, and it shown in its place.
         const pages = manual.pages.map((p) => (p.number === number ? {
           ...p, scanned: true, width: page.width, height: page.height, lines: page.lines,
-          picture: { url, angle: page.angle, scale: page.scale },
+          picture: { url, angle: page.angle, scale: page.scale, curl: page.curl },
         } : p));
         manual = { ...manual, pages };
         pictures.delete(number);
@@ -515,7 +515,7 @@
               {/each}
             {/if}
           </div>
-          {#if page.picture}<div class="mi-pagenote dim">Read from the picture{page.picture.angle ? `, straightened by ${Math.abs(page.picture.angle).toFixed(1)}°` : ''}. This is the page as the reader saw it.</div>
+          {#if page.picture}<div class="mi-pagenote dim">Read from the picture{page.picture.curl ? ', flattened where the page bowed' : page.picture.angle ? `, straightened by ${Math.abs(page.picture.angle).toFixed(1)}°` : ''}. This is the page as the reader saw it.</div>
           {:else}<div class="mi-pagenote">A picture, not read yet.</div>{/if}
         {:else if manual.kind === 'pdf'}
           <div class="mi-sheet">

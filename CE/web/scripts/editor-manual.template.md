@@ -2076,8 +2076,9 @@ Device Profile**. Its screens are listed on the left:
   (8 for B, 0 for D) fits between its neighbours, and said. A name misread with a look-alike letter
   ("Oscl" for "Osc1", "Fiiter" for "Filter") is put right where exactly one spelling is a word that
   other device profiles use, and the row says what was read; a name can still be misread in other
-  ways, so read the names against the page. A curled page (a photograph of an open book) is not flattened, and
-  very small or blurred print reads poorly: a scan at 300 dpi reads best.
+  ways, so read the names against the page. A page that bows off the spine (a photograph of an open
+  book) is flattened before it is read, and the page shown says so; one that is also creased or folded
+  is not. Very small or blurred print reads poorly: a scan at 300 dpi reads best.
 
   **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
   **Capture** on a list of what came from the manual. Each parameter is named in turn: press

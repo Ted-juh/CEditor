@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
-  conditionScan, encodePgm, grayImage, inkBlobs, paperShade, readScannedPage, renderPdfPageGray,
+  conditionScan, encodePgm, grayImage, inkBlobs, measureCurl, paperShade, readScannedPage, renderPdfPageGray,
   sauvola, scanNotes, tesseractEngine, transformGray,
 } from '../src/CE_Application/utils/manualScan.js';
 import { candidatesToModel, closeManual, findCandidates, readManualPdf } from '../src/CE_Application/utils/manualImport.js';
@@ -34,13 +34,17 @@ const CHART = [
 ].map(([cc, name, range = '0-127', values = '']) => ({ cc, name, range, values }));
 
 // How a scanner and a phone spoil a page. "phone": a photograph at 150 dpi, turned, soft, faded,
-// yellowed, in a shadow and grainy; "fax": 105 dpi and soft, past what the recogniser reads well.
+// yellowed, in a shadow and grainy; "fax": 105 dpi and soft, past what the recogniser reads well;
+// "curled": a page bowing off a book's spine, its sides 90 pixels lower than its middle at the foot,
+// as it is (read unflattened it lost two names and three CCs) and photographed crooked as well.
 const SPOILED = {
   clean: {},
   turned: { rotate: 2.2 },
   faded: { contrast: 0.35, paper: 215, noise: 25, light: 0.5 },
   phone: { rotate: -1.5, scale: 0.5, blur: 3, contrast: 0.6, paper: 230, light: 0.35, noise: 18 },
   fax: { scale: 0.35, blur: 2 },
+  curled: { curl: 90 },
+  'curled and turned': { curl: 130, rotate: 1.5, noise: 12, paper: 235 },
 };
 
 let ocr = null;
@@ -100,6 +104,20 @@ test('a crooked page is straightened by the turn its baselines show', () => {
     assert.ok(Math.abs(angle + turn) <= 0.3, `turned ${turn} degrees, straightened by ${angle}`);
   }
   assert.equal(conditionScan(gray).angle, 0, 'a straight page is left as it is');
+});
+
+test('a curled page is flattened by the bow its lines show, and a flat one left as it was', () => {
+  const { gray } = drawChart(CHART, { dpi: 300 });
+  assert.equal(conditionScan(gray).curl, 0, 'a flat page');
+  assert.equal(conditionScan(spoil(gray, { rotate: 2.2 })).curl, 0, 'a crooked page is turned, not bent');
+  assert.equal(conditionScan(spoil(gray, { contrast: 0.35, paper: 215, noise: 25, light: 0.5 })).curl, 0, 'a faded one');
+  for (const curl of [60, 130]) {
+    const page = conditionScan(spoil(gray, { curl, rotate: 1 }));
+    assert.ok(page.curl > curl * 0.8, `curled ${curl}: flattened by ${page.curl}`);
+    // Flattened, the lines run level: what is left to find is less than is worth undoing.
+    const again = measureCurl(page.blobs, page.ink.width, page.ink.height);
+    assert.equal(again.amount, 0, `curled ${curl}: ${again.measured?.toFixed(1)} pixels of bow left`);
+  }
 });
 
 test('text is brought to the size the recogniser reads, and left alone near it', () => {
@@ -202,9 +220,9 @@ for (const [name, spoiling] of Object.entries(SPOILED)) {
     const { gray } = drawChart(CHART, { dpi: 300 });
     const { rows, read } = await readPicture(spoil(gray, spoiling));
     const { named, numbered, wrong } = score(rows, CHART);
-    t.diagnostic(`${name}: turned back ${read.angle}\u00b0, scaled ${read.scale.toFixed(2)}; ${rows.length} rows, ${named} names and ${numbered} CCs of ${CHART.length} exactly`);
+    t.diagnostic(`${name}: turned back ${read.angle}\u00b0, flattened ${read.curl}, scaled ${read.scale.toFixed(2)}; ${rows.length} rows, ${named} names and ${numbered} CCs of ${CHART.length} exactly`);
     assert.deepEqual(wrong, [], 'nothing wrong that the row does not say');
-    const want = { clean: [12, 12], turned: [12, 12], faded: [12, 12], phone: [7, 7], fax: [0, 0] }[name];
+    const want = { clean: [12, 12], turned: [12, 12], faded: [12, 12], phone: [7, 7], fax: [0, 0], curled: [11, 11], 'curled and turned': [11, 10] }[name];
     assert.ok(named >= want[0], `${named} names read exactly`);
     assert.ok(numbered >= want[1], `${numbered} CCs read exactly`);
   });

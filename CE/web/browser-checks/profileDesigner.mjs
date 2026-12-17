@@ -25,6 +25,7 @@
  *   - From the manual, pictures (utils/manualScan.js, utils/manualOcr.js): a scanned PDF's page read
  *     when asked, by the recogniser the editor carries and nothing fetched from anywhere else, shown
  *     straightened with its rows lit on it; photographs of two pages opened together, read as two
+ *     pages in their names' order, the curled one (a photograph of a book) flattened
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -564,7 +565,7 @@ await check('From the manual: added to a profile already open, only the names it
 // A chart as a scanner gives one: a picture of the page, a little crooked, on greyish paper.
 const SCANNED_ROWS = [[5, 'Glide Time'], [7, 'Volume'], [14, 'Osc Shape'], [71, 'Resonance'], [74, 'Filter Cutoff'], [102, 'Delay Feedback']]
   .map(([cc, name]) => ({ cc, name, range: '0-127', values: '' }));
-const scanned = (rows, seed) => spoil(drawChart(rows, { dpi: 200 }).gray, { rotate: 1.3, noise: 8, paper: 238, seed });
+const scanned = (rows, seed, curl = 0) => spoil(drawChart(rows, { dpi: 200 }).gray, { rotate: 1.3, noise: 8, paper: 238, seed, curl });
 
 await check('From the manual, pictures: a scanned PDF read on this computer, straightened, its rows lit on it', async () => {
   const { page, errors, requested } = await open('no-such-profile');
@@ -601,11 +602,12 @@ await check('From the manual, pictures: a scanned PDF read on this computer, str
   await page.close();
 });
 
-await check('From the manual, pictures: two photographs opened together are two pages, read together', async () => {
+await check('From the manual, pictures: two photographs opened together are two pages, read together, a curled one flattened', async () => {
   const { page, errors } = await open('no-such-profile');
   await page.locator('.tnode', { hasText: 'From the manual' }).click();
   await page.setInputFiles('.screen.active .mi-open input[type=file]', [
-    { name: 'chart-2.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(3), 5)) },
+    // The second a phone's photograph of a book: the page bows off the spine.
+    { name: 'chart-2.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(3), 5, 30)) },
     { name: 'chart-1.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(0, 3), 4)) },
   ]);
   await page.waitForSelector('.screen.active .mi-pictures');
@@ -619,6 +621,9 @@ await check('From the manual, pictures: two photographs opened together are two 
   const at = (name) => rows.findIndex((r) => r.includes(name));
   assert.ok(at('Glide Time') >= 0 && at('Filter Cutoff') > at('Glide Time'), `rows: ${rows.join(' | ')}`);
   assert.match(rows[at('Filter Cutoff')], /p\.2/);
+  assert.ok(at('Delay Feedback') > at('Filter Cutoff'), 'the curled page read in full');
+  await page.locator('.screen.active .mi-row', { hasText: 'Filter Cutoff' }).click();
+  assert.match(await page.locator('.screen.active .mi-pagenote').textContent(), /flattened where the page bowed/);
   assert.deepEqual(errors, []);
   await page.close();
 });
