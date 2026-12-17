@@ -64,3 +64,22 @@ export function circle(cx, cy, r) {
     'h',
   ].join(' ');
 }
+
+/**
+ * A PDF of text, as a word processor writes a manual: `pages` a list of pages, each a list of runs
+ * `{ x, y, text, size }` (y from the top of the page, as a reader measures it), set in Helvetica.
+ * For test/manualImport.test.js.
+ */
+export function textPdf(pages, { width = 595, height = 842, title = '' } = {}) {
+  const objects = ['CATALOG', 'PAGES', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+  const add = (body) => { objects.push(body); return objects.length; };
+  const escape = (s) => String(s).replace(/[\\()]/g, (c) => `\\${c}`);
+  const pageRefs = pages.map((runs) => {
+    const content = runs.map(({ x, y, text, size = 10 }) => `BT /F1 ${size} Tf 1 0 0 1 ${x} ${height - y} Tm (${escape(text)}) Tj ET`).join('\n');
+    const contentRef = add(stream('', content));
+    return add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${contentRef} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+  });
+  objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[1] = `<< /Type /Pages /Kids [${pageRefs.map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+  return buildPdf(objects, title ? { Title: title } : null);
+}

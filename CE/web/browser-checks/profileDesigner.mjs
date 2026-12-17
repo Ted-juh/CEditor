@@ -18,6 +18,10 @@
  *     of its own, and takes it back
  *   - a hand-made DPD profile (roland-gaia-dpd) still opens from the bundled library
  *   - a profile with no model opens empty and says so, without an error
+ *   - From the manual (utils/manualImport.js): a PDF manual opened through the file input is drawn,
+ *     each row read from it lit on the page where it was found; a row picked in the list is the one
+ *     lit; a name corrected and a row unticked reach the profile started from them, and a manual
+ *     added to a profile already open adds the names it does not have
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -26,6 +30,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { textPdf } from '../test/support/pdfFixture.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
 // The engine profiles, served where the page asks for them (./profiles/<id>.ceditor-device.json).
@@ -247,6 +252,119 @@ await check('roland-gaia-dpd: a hand-made DPD profile opens from the bundled lib
 await check('a profile with no model opens empty, without an error', async () => {
   const { page, errors } = await open('no-such-profile');
   await page.waitForTimeout(500);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// A manual as a word processor writes one: a control change chart, a heading over each group, a
+// row's options on lines of their own, the chart carrying on over a page break.
+const MANUAL = Buffer.from(textPdf([[
+  { x: 50, y: 40, text: 'Control Change List', size: 16 },
+  { x: 50, y: 70, text: 'CC#' }, { x: 90, y: 70, text: 'Parameter' }, { x: 300, y: 70, text: 'Range' }, { x: 360, y: 70, text: 'Values' },
+  { x: 50, y: 92, text: 'OSCILLATOR', size: 12 },
+  { x: 50, y: 108, text: '9' }, { x: 90, y: 108, text: 'Osc Tpye' }, { x: 300, y: 108, text: '0-2' }, { x: 360, y: 108, text: '0: Saw' },
+  { x: 360, y: 121, text: '1: Square' }, { x: 360, y: 134, text: '2: Triangle' },
+  { x: 50, y: 147, text: '14' }, { x: 90, y: 147, text: 'Osc Shape' }, { x: 300, y: 147, text: '0-127' },
+  { x: 50, y: 166, text: 'FILTER', size: 12 },
+  { x: 50, y: 182, text: '74' }, { x: 90, y: 182, text: 'Cutoff' }, { x: 300, y: 182, text: '0-127' },
+  { x: 50, y: 195, text: '71' }, { x: 90, y: 195, text: 'Resonance' }, { x: 300, y: 195, text: '0-127' },
+], [
+  { x: 50, y: 50, text: '77' }, { x: 90, y: 50, text: 'Spice' }, { x: 300, y: 50, text: '0-127' },
+  { x: 50, y: 63, text: '20' }, { x: 90, y: 63, text: 'Env Amount' }, { x: 300, y: 63, text: '0-127' },
+]], { title: 'Test Synth MIDI Implementation' }));
+
+async function openManual(page) {
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'test-synth.pdf', mimeType: 'application/pdf', buffer: MANUAL });
+  // Drawn, and its rows lit on it.
+  await page.waitForSelector('.screen.active .mi-hl', { timeout: 30000 });
+}
+
+await check('From the manual: a PDF drawn with its rows lit where they were read, one picked, corrected, and a profile started from them', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await openManual(page);
+  const text = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  assert.match(text, /6 rows read/);
+  assert.match(text, /test-synth\.pdf · 2 pages/);
+  // Page 1: four rows, each a box on the drawn page, in the order they run down it.
+  assert.equal(await page.locator('.screen.active .mi-hl').count(), 4, 'a box a row on page 1');
+  const canvas = await page.locator('.screen.active .mi-sheet canvas').boundingBox();
+  assert.ok(canvas.width > 300 && canvas.height > 400, `the page drawn ${canvas.width}x${canvas.height}`);
+  const boxes = await page.locator('.screen.active .mi-hl').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, left: r.left, width: r.width })));
+  assert.ok(boxes.every((b, i) => i === 0 || b.top > boxes[i - 1].top), 'the boxes run down the page');
+  assert.ok(boxes.every((b) => b.left >= canvas.x - 4 && b.left < canvas.x + canvas.width * 0.2), 'each box starts at its row');
+  // Was the page drawn at all? Text is dark pixels in the box of its row.
+  const inked = await page.evaluate(() => {
+    const c = document.querySelector('.screen.active .mi-sheet canvas');
+    const ctx = c.getContext('2d');
+    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 128) dark += 1;
+    return dark;
+  });
+  assert.ok(inked > 500, `${inked} dark pixels: the text is drawn`);
+
+  // Picking "Cutoff" in the list lights its box, and the box sits on its line of the page.
+  await page.locator('.screen.active .mi-row', { hasText: 'Cutoff' }).click();
+  const sel = await page.locator('.screen.active .mi-hl.sel').boundingBox();
+  assert.ok(Math.abs(sel.y - boxes[2].top) < 3, 'the box lit is the third row\'s');
+  assert.match(await page.locator('.screen.active .mi-raw').textContent(), /74\s+Cutoff\s+0-127/);
+  // And the other way: the box for the first row picks it in the list.
+  await page.locator('.screen.active .mi-hl').first().click();
+  assert.match(await page.locator('.screen.active .mi-row.sel').textContent(), /Osc Tpye/);
+  assert.match(await page.locator('.screen.active .mi-row.sel').textContent(), /3 options/);
+  // The misprint corrected, and Osc Shape left out.
+  await page.fill('#mi-edit-name', 'Osc Type');
+  await page.locator('.screen.active .mi-row', { hasText: 'Osc Shape' }).locator('input[type=checkbox]').uncheck();
+  // The chart's second page: its rows, the break flagged.
+  await page.locator('.screen.active .mi-nav[aria-label="Next page"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.screen.active .mi-hl').length === 2);
+  await page.locator('.screen.active .mi-row', { hasText: 'Spice' }).click();
+  assert.match(await page.locator('.screen.active .mi-notes').textContent(), /Continues the table from page 1/);
+
+  await page.fill('.screen.active .mi-label input', 'Test Synth');
+  await page.locator('.screen.active button', { hasText: 'Start the profile from 5 parameters' }).click();
+  await page.waitForFunction(() => /Test Synth/.test(document.querySelector('.crumb')?.textContent ?? ''));
+  assert.match(await page.textContent('.profilecard'), /5 params/);
+  assert.match(await page.textContent('.screen.active'), /Came through:.*5 parameter names/s);
+  await page.locator('.tnode', { hasText: 'Parameters' }).click();
+  const params = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  for (const name of ['Osc Type', 'Cutoff', 'Resonance', 'Spice', 'Env Amount']) assert.match(params, new RegExp(name), `${name} in the profile`);
+  assert.doesNotMatch(params, /Osc Tpye|Osc Shape/);
+  if (process.env.CE_MANUAL_SHOT) {
+    await page.locator('.tnode', { hasText: 'From the manual' }).click();
+    await page.locator('.screen.active .mi-row', { hasText: 'Spice' }).click();
+    await page.locator('.screen.active .mi-nav[aria-label="Previous page"]').click();
+    await page.locator('.screen.active .mi-row', { hasText: 'Osc Type' }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: process.env.CE_MANUAL_SHOT });
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual: a plain-text transcription, its rows lit on its lines', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = 'CONTROL CHANGE\n74\tCutoff\t0-127\n71\tResonance\t0-127\n\nSome prose that is not a row.\n';
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'chart.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await page.waitForSelector('.screen.active .mi-tline.hit');
+  assert.equal(await page.locator('.screen.active .mi-tline.hit').count(), 2);
+  await page.locator('.screen.active .mi-row', { hasText: 'Resonance' }).click();
+  assert.match(await page.locator('.screen.active .mi-tline.sel').textContent(), /3\s*71\s+Resonance/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual: added to a profile already open, only the names it does not have', async () => {
+  const { page, errors } = await open('arturia-microfreak');
+  await shown(page, 15000);
+  const before = Number(/(\d+) params/.exec(await page.textContent('.profilecard'))[1]);
+  await openManual(page);
+  // The MicroFreak has a Spice already; the other five are new to it.
+  await page.locator('.screen.active button', { hasText: 'Add 6 to this profile' }).click();
+  assert.match(await page.textContent('.screen.active'), /Added 5 parameters to this profile; 1 it already has by name/);
+  assert.equal(Number(/(\d+) params/.exec(await page.textContent('.profilecard'))[1]), before + 5);
   assert.deepEqual(errors, []);
   await page.close();
 });

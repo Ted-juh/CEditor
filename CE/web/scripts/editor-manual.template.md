@@ -2048,6 +2048,16 @@ Device Profile**. Its screens are listed on the left:
 - **Presets** — the synth's banks and presets: how to recall them, their names, and your own preset
   library, which can be exported as JSON or a `.syx` file.
 - **Detect devices** — finds synths that can describe themselves over MIDI 2.0 (MIDI-CI).
+- **From the manual** — reads parameter names, their groups, option labels and CC numbers from the
+  synth's manual: a PDF with text in it, or a plain-text transcription. The page is shown beside what
+  was read from it, each row lit where it was found; pick a row to check it against the page, correct
+  it, or untick it to leave it out. Rows the reader doubts (a CC number that does not exist, a table
+  carrying on over a page break, a row printed twice) say why, and the ones it cannot trust start
+  unticked. **Start the profile from these** makes a new profile of the ticked rows; on a profile that
+  already has parameters, **Add to this profile** adds the ones it does not have by name. Nothing read
+  from a manual is marked verified, every parameter says which page and line it came from, and no SysEx
+  addresses or encodings are read. A page that is only a picture (a scan with no text in it) is
+  counted and skipped.
 
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.

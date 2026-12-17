@@ -34,7 +34,7 @@ There is already a **house pattern** for this, and it has been used twice:
 | `import-ins.mjs` | Cakewalk `.ins` | `structural-only` | Built |
 | `import-midici.mjs` | MIDI-CI Property Exchange | `partial` | Built (offline) |
 | [Ctrlr harvest](ctrlr-import-plan.md) | `.panel` / `.bpanelz` | `partial` | Designed |
-| **Manual import** | **PDF / text** | **`partial`, every row a candidate** | **This document** |
+| **Manual import** | **PDF / text** | **`structural-only`, every row a candidate** | **S1 built** (`utils/manualImport.js`) |
 
 The pattern is fixed and it is a good one: a Layer-2 importer never claims more than it knows. The
 `.ins` importer's own header says it plainly — *"encodes ONLY names + CC maps + bank-select; no
@@ -144,7 +144,11 @@ Constraints, in order of importance:
 
 ### Stages
 
-**S1 — Names and labels only, from text.** Embedded text layers and clean tables → parameter names,
+**S1 — Names and labels only, from text.** *(Built, 2026-12-17: `utils/manualImport.js` and the
+Designer's **From the manual** screen, the assisted-transcription UI below included; held by
+`test/manualImport.test.js`, whose answer key reads back charts printed from the repository's 231
+CC profiles, 13,509 of their 13,523 rows found and none read wrongly, and by
+`browser-checks/profileDesigner.mjs`. Not yet: the handoff into Capture, S3.)* Embedded text layers and clean tables → parameter names,
 groups, enum labels, CC numbers. No addresses, no codecs. Lands `structural-only`. Cheap, safe, and
 it removes most of the typing for anything with a text-bearing manual.
 

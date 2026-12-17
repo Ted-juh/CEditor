@@ -14,6 +14,7 @@
   import DpdPresetsScreen from './dpd/DpdPresetsScreen.svelte';
   import DpdShareImpactScreen from './dpd/DpdShareImpactScreen.svelte';
   import DpdCaptureScreen from './dpd/DpdCaptureScreen.svelte';
+  import DpdManualImportScreen from './dpd/DpdManualImportScreen.svelte';
   import dpdLibrary from '../generated/dpd/dpdLibrary.json';
   import dpdProfileMap from '../generated/dpdProfileMap.json';
   import { resolveParams, resolveModel } from '../generated/dpd/resolve.mjs';
@@ -262,6 +263,7 @@
   let nav = $derived([
     { group: 'Profile', items: [
       { id: 'detect', icon: '◉', label: 'Detect devices' },
+      { id: 'manual', icon: '❏', label: 'From the manual' },
       { id: 'overview', icon: '◉', label: 'Overview' },
       { id: 'params', icon: '▦', label: 'Parameters', count: rowCount },
       { id: 'capture', icon: '◎', label: 'Capture' },
@@ -279,17 +281,18 @@
     ] },
   ]);
 
-  const realScreens = new Set(['detect', 'params', 'overview', 'device', 'messages', 'dumps', 'advanced', 'presets', 'share', 'capture']);
+  const realScreens = new Set(['detect', 'manual', 'params', 'overview', 'device', 'messages', 'dumps', 'advanced', 'presets', 'share', 'capture']);
 
   // Adopt a model discovered via MIDI-CI (or any source) into the editable working copy.
   // Deliberately NOT flagged as a new document: this replaces the contents of the
   // profile already open rather than opening another one, so it stays undoable —
   // picking the wrong device off a scan is exactly the mistake Ctrl+Z is for.
-  function adoptModel(m) {
+  // `stay`: keep the screen that adopted it (the manual importer shows what came through first).
+  function adoptModel(m, { stay = false } = {}) {
     if (!m) return;
     model = m;
     appliedSavedFor = profileId; // don't let the saved-source effect clobber the adopted model
-    activeScreen = 'params';
+    if (!stay) activeScreen = 'params';
   }
 </script>
 
@@ -333,7 +336,8 @@
 
     <div class="stage">
       {#if !model}
-        <div class="screen active">
+        <!-- With no model yet, a profile starts from a device (Detect devices) or its manual. -->
+        <div class={['screen', activeScreen !== 'manual' && 'active']}>
           <DpdDiscoveryScreen onPick={adoptModel} />
         </div>
       {:else}
@@ -370,6 +374,10 @@
         </div>
 
       {/if}
+      <!-- Outside the branch above: the manual under review stays open when it starts the model. -->
+      <div class={['screen', activeScreen === 'manual' && 'active']}>
+        <DpdManualImportScreen {model} shown={activeScreen === 'manual'} onAdopt={adoptModel} />
+      </div>
     </div>
   </div>
 
