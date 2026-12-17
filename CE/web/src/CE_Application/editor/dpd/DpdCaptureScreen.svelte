@@ -36,6 +36,7 @@
   } from '../../utils/manualVerify.js';
   import { activePanel, updatePanel } from '../../stores/panels.js';
   import { CONFIDENCE } from '../../utils/captureInference.js';
+  import { OUTCOME, harvestIntoModel, harvestSummary, harvestable, markWritten, stillWritten } from '../../utils/captureHarvest.js';
   import { cinfo, cwarn } from '../../stores/console.js';
 
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
@@ -143,6 +144,24 @@
   });
 
   let harvest = $derived(session ? sessionHarvest(session) : null);
+
+  // --- Into the profile (utils/captureHarvest.js) ------------------------------------------------
+  // What the session learned, written into the model this Designer edits: a controller as a
+  // parameter's wires, dump bytes as a parameter and its place in that dump's layout. The model is
+  // the Designer's, so Undo takes it back out and Save to engine keeps it. What is not written says
+  // why, under the button, until the next time.
+  let toWrite = $derived((session?.learned ?? []).filter((entry) => harvestable(entry, model)).length);
+  let lastHarvest = $state(null);
+  function writeIntoProfile() {
+    if (!model || !session || !toWrite) return;
+    const { model: next, results } = harvestIntoModel($state.snapshot(model), session);
+    model.scopes = next.scopes;
+    if (next.dumps) model.dumps = next.dumps;
+    persist(markWritten(session, results, { now: new Date().toISOString() }));
+    lastHarvest = results.filter((r) => r.outcome !== OUTCOME.written)
+      .map((r) => ({ ...r, label: session.learned[r.index]?.label ?? '' }));
+    cinfo(`[capture] Into the profile: ${harvestSummary(results.filter((r) => r.outcome !== OUTCOME.written))}.`);
+  }
   let baselineAge = $derived(session ? baselineAgeHours(session, new Date().toISOString()) : null);
   let baselineAgeLabel = $derived(
     baselineAge === null ? ''
@@ -546,6 +565,8 @@
         <button class="btn small" onclick={() => persist(undoLast(session))}><Undo2 size={11} /> Undo last</button>
         <button class="btn small" onclick={() => (pasting = !pasting)}>Name from a list</button>
         <button class="btn small" onclick={copyReport}>{reportCopied ? 'Copied' : 'Copy report'}</button>
+        <button class="btn small primary add-to-profile" disabled={!model || !toWrite} onclick={writeIntoProfile}>
+          {toWrite ? `Add ${toWrite} to the profile` : 'Nothing new to add'}</button>
       </div>
       <ul class="learned">
         {#each session.learned as entry, index (entry.id + index)}
@@ -554,6 +575,7 @@
             <b>{entry.label}</b>
             <code>{entry.kind}{entry.offsets?.length ? ` @ ${entry.offsets.join(',')}` : ''}</code>
             <span class="pill">{CONFIDENCE_LABEL[entry.confidence] ?? entry.confidence}</span>
+            {#if stillWritten(entry, model)}<span class="pill in-profile" title={entry.written.id}>in the profile</span>{/if}
           </li>
         {/each}
       </ul>
@@ -590,11 +612,27 @@
           {/if}
         </div>
       {/if}
+      {#if lastHarvest}
+        <div class="harvested">
+          <p class="note">Into the profile: {harvestSummary(lastHarvest)}. Undo takes it back out;
+            Save to engine keeps it.</p>
+          <ul>
+            {#each lastHarvest as r (r.index)}
+              <li data-outcome={r.outcome}>
+                <b>{r.label}</b>
+                <span>{r.outcome === OUTCOME.added ? 'added' : r.outcome === OUTCOME.extended ? 'added to the parameter already there'
+                  : r.outcome === OUTCOME.confirmed ? 'confirms the profile' : 'not added'}: {r.why}</span>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
       {#if harvest.candidates.length}
         <p class="note warn"><TriangleAlert size={11} />
-          {harvest.candidates.length} of these are still guesses. They land as draft rows, not as
-          parameters — a profile that is 95% right and does not say which 5% is worse than no
-          profile, because you debug your <i>synth</i> for an evening before suspecting the tool.</p>
+          {harvest.candidates.length} of these are still guesses, and are not added to the profile:
+          capture them again until they are probable, or confirm them on the synth. A profile that is
+          95% right and does not say which 5% is worse than no profile, because you debug your
+          <i>synth</i> for an evening before suspecting the tool.</p>
       {/if}
     </section>
   {/if}
@@ -670,6 +708,10 @@
   }
   .hypothesis.weak { border-color: #4A3A24; background: #201C14; }
   .hypothesis .pill { align-self: flex-start; }
+  .pill.in-profile { color: #6FCF97; border-color: #2F5E44; }
+  .harvested ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11px; }
+  .harvested li span { color: #999; margin-left: 6px; }
+  .harvested li[data-outcome='skipped'] b { color: #F2C94C; }
   .hypothesis b { font-size: 13px; color: #7BB3E5; }
   .hypothesis p { margin: 0; font-size: 11px; line-height: 1.55; color: #AAA; }
 

@@ -2098,6 +2098,17 @@ Device Profile**. Its screens are listed on the left:
   header or the checksum, so the offset it finds is the one the dump's layout on **Bulk dumps** uses.
   Learn the controls in one dump per session.
 
+  **Adding what Capture learned.** **Add to the profile** on the **Learned** card writes what the
+  session kept into the profile you are editing. A controller becomes a parameter that sends and
+  receives it; bytes in a dump become a parameter and its place in that dump's layout, read from the
+  dump (Capture cannot know the message that sets it alone). A name the profile already has gets the
+  controller, or the place in the dump, added to that parameter. If the profile already gives that
+  controller or that byte to a parameter of the same name, the profile is confirmed, and a parameter
+  kept with **I wrote the value back** ticked is marked confirmed on the hardware. If it gives it to
+  another parameter, nothing is written: decide which is right on the Parameters screen. Guesses, and
+  bytes Capture could not read as one value, are not added either. The card lists each one with the
+  reason. Undo takes the additions back out, and **Save to engine** keeps them.
+
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.
 
@@ -2114,8 +2125,8 @@ what the device says about itself.
 > but not other profiles you import. Apart from lists of choices, a parameter can only be edited as text
 > on the **Advanced** screen. **Capture** checks the names from a manual and learns new controllers from
 > a synth that sends them, and learns where a control sits in a dump from one that answers the
-> profile's dump requests. What a session learns is kept in its report rather than added to the
-> profile. The preset library is kept on this computer only.
+> profile's dump requests. A choice learned from a synth is added as a number: name its choices on the
+> Parameters screen. The preset library is kept on this computer only.
 
 ## 7. Testing your panel
 
@@ -3575,8 +3586,7 @@ CEditor is a beta. Things to know before you rely on it:
   you give an exported plugin to others, you must offer its source. Your `.cepanel` designs are your
   own.
 - **The Device Profile Designer is partly built.** It edits the profiles it was built with, new ones
-  and ones found over MIDI-CI, not other imported profiles, and what Capture learns stays in its
-  report rather than being added to the profile. See
+  and ones found over MIDI-CI, not other imported profiles. See
   [chapter 6](#6-describing-a-synth-device-profiles).
 - **One device for some tools.** The Device tool, Detect devices and Presets work only with the device
   called **mainSynth**.

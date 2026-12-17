@@ -289,6 +289,22 @@ a browser check that learns offset 20 of the patch common dump through the scree
 the round-trip verify of SysEx candidates read from a manual (it needs the learned offset turned back
 into an address), and a session's harvest is not written into the model.
 
+**The harvest, written, 2026-12-17.** `utils/captureHarvest.js` writes a session's confirmed and
+probable entries into the Designer's model (**Add to the profile**, on the Learned card): a controller
+as a parameter with write and rxLive wires, dump bytes as a parameter read from the dump
+(`access.source: bulkDump`, no address or wire, since the message that sets it alone is not known)
+and a layout entry at the learned offset, named by the resolved id the dump's other fields use, in
+the scope and instance they point into. The codec is the one the bytes showed (u7, u8, u14, nibbles,
+a bit range); `multi`, `scattered`, `packed` and `inconsistent` are not written, because a wrong
+codec writes wrong values. A controller or offset already held by a parameter of the same name
+confirms it (and stamps `verifiedOnHardware` when the entry was confirmed); held by another, nothing
+is written and the card says which. Candidates and conflicts are not written, so the old promise
+that candidates "land as draft rows" is withdrawn: the model has no draft row. An entry records
+where it went (`written`), and counts as written only while that parameter is still in the model, so
+an undone harvest can be made again. A sweep's `signed` is now kept on the learned entry. Held by
+`test/captureHarvest.test.js` (written models validate, emit for the engine and round-trip their
+dump) and by both Capture browser checks.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 

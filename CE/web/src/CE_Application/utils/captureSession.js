@@ -304,6 +304,7 @@ export function acceptHypothesis(session, { id = '', label = '', group = '', ver
     controller: hypothesis.controller ?? null,
     range: hypothesis.range ?? null,
     valueType: hypothesis.valueType ?? null,
+    signed: hypothesis.signed === true,
     confidence,
     provenance: learnProvenance({ ...hypothesis, confidence }, { at: now, sessionId: session.id }),
   }];

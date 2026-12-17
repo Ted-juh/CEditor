@@ -402,10 +402,18 @@ await check('From the manual, then the synth: each name checked on the hardware,
   await screen.locator('button', { hasText: 'Start capturing' }).click();
   await sweep(80);
   await screen.locator('.hypothesis:not(.verdict)', { hasText: /cc 80 moved/ }).waitFor();
-  // What was kept is in the profile: the drawer's wire is the synth's controller.
+  // Named, kept, and added to the profile as a parameter on the controller the synth sent.
+  await screen.locator('button', { hasText: 'Name it' }).click();
+  await screen.locator('input[placeholder^="Name"]').fill('Drive');
+  await screen.locator('button', { hasText: 'Keep it' }).click();
+  await screen.locator('.add-to-profile', { hasText: 'Add 1 to the profile' }).click();
+  await screen.locator('.harvested li[data-outcome="added"]', { hasText: 'Drive' }).waitFor();
+  await screen.locator('.learned .in-profile').waitFor();
+  assert.equal(await screen.locator('.add-to-profile').textContent(), 'Nothing new to add');
   await page.locator('.tnode', { hasText: 'Parameters' }).click();
   const params = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
   assert.match(params, /Cutoff/);
+  assert.match(params, /Drive.*CC 80|CC 80.*Drive/);
   if (process.env.CE_VERIFY_SHOT) {
     await page.locator('.tnode', { hasText: 'Capture' }).click();
     await page.waitForTimeout(200);
@@ -452,6 +460,14 @@ await check('Capture asks the synth for the profile\'s dump and learns a control
   await screen.locator('.hypothesis', { hasText: new RegExp(`one byte at offset ${entry.offset}\\b`) }).waitFor();
   const sent = await page.evaluate(() => window.__sentToSynth);
   assert.equal(sent.length, 6, 'one request a dump, and nothing else');
+  // The profile already maps that byte: named as the profile names it and confirmed, it confirms it.
+  const holder = Object.values(gaia.scopes).flatMap((sc) => sc.parameters).find((p) => p.id === entry.param);
+  await screen.locator('button', { hasText: 'Name it' }).click();
+  await screen.locator('input[placeholder^="Name"]').fill(holder.name);
+  await screen.locator('label.check input').check();
+  await screen.locator('button', { hasText: 'Keep it' }).click();
+  await screen.locator('.add-to-profile').click();
+  await screen.locator('.harvested li[data-outcome="confirmed"]', { hasText: new RegExp(`offset ${entry.offset} of Patch Common is already ${holder.name}`) }).waitFor();
   assert.ok(sent.every((hex) => hex === 'F0 41 10 00 00 41 11 10 00 00 00 00 00 00 3D 33 F7'), sent.join(' | '));
   if (process.env.CE_DUMP_SHOT) await page.screenshot({ path: process.env.CE_DUMP_SHOT });
   assert.deepEqual(errors, []);
