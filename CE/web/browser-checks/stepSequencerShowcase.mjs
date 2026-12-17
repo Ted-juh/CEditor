@@ -53,7 +53,11 @@ async function open(name, { seqs = {} } = {}) {
 const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
-/** Every `every` ms for `ms`, what each named sequencer draws. */
+/**
+ * Every `every` ms for `ms`, what each named sequencer draws. Asked for every frame (20 ms or less), it
+ * snaps on each frame the page draws, not on a timer: a busy page runs a 16 ms timer late, 200 ms apart
+ * under load here, and a state drawn for a frame or two between was not seen (2026-12-17).
+ */
 const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
@@ -64,13 +68,20 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       if (!svg) return;
       const all = (q) => [...svg.querySelectorAll(q)];
       const head = svg.querySelector('.seq-playhead');
+      // Which cell an element is drawn over: its own x and y, the first of its parts that has them, or,
+      // a shaped cell's light being a path, the translate that places it.
+      const cellOf = (n) => {
+        const at = n.hasAttribute('x') ? n : n.querySelector('[x]');
+        return at ? `${at.getAttribute('x')},${at.getAttribute('y')}` : (n.getAttribute('transform') ?? '');
+      };
       const num = (n, a) => Number(n?.getAttribute(a) ?? NaN);
       out[i].push({
         t: Math.round(performance.now() - t0),
         step: svg.dataset.seqStep === '' ? null : Number(svg.dataset.seqStep), demo: svg.dataset.seqDemo === '1',
         head: head ? { tag: head.tagName, x: head.tagName === 'line' ? num(head, 'x1') : num(head, 'x') } : null,
         rings: all('rect.seq-playhead').length, comet: all('.seq-comet').map((r) => Number(r.getAttribute('opacity'))),
-        flash: all('.seq-flash').length, pop: all('[data-seq-pop]').length, ripple: all('.seq-ripple').map((c) => num(c, 'r')),
+        flash: all('.seq-flash').length, pop: all('[data-seq-pop]').length,
+        flashAt: all('.seq-flash').map(cellOf), popAt: all('[data-seq-pop]').map(cellOf), ripple: all('.seq-ripple').map((c) => num(c, 'r')),
         rowLit: all('.seq-row-lit').map((t) => t.textContent), beatFlash: all('.seq-beat-flash').length,
         downbeat: all('.seq-downbeat').length, downbeatGlow: all('.seq-downbeat-glow').length, sweep: all('.seq-sweep').length,
         heights: [...new Set(all('rect[rx="2"]').map((r) => Math.round(num(r, 'height'))))].length,
@@ -80,11 +91,18 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
+/**
+ * Whether some cell is seen in a sample's `field` (the cells flashing, or popping) and later not. Cell
+ * by cell, not by how many: a step every 140 ms and a pop of 280 overlap, so the count of cells popping
+ * is nought for one frame in two steps, and a run sampled at the wrong moments never sees it.
+ */
+const comesAndGoes = (run, field) => run.some((s, i) => s[field].some((cell) => cell && run.slice(i + 1).some((later) => !later[field].includes(cell))));
 const steps = (run) => new Set(run.map((s) => s.step).filter((s) => s !== null));
 const pattern = (id) => page.evaluate(async (id) => {
   const { panels, activePanelId } = await window.__ceImport('/src/CE_Application/stores/panels.js');
@@ -172,8 +190,8 @@ try {
     const run = await sample([ids.Flash, ids.Pop, ids.Ripple, ids.Decay, ids.RowLight], 2500, 16);
     await shot('seq-3-trigger');
     check('Trigger: lit cells flash and pop as their step plays, and decay over the gate', () => {
-      assert.ok(run[0].some((s) => s.flash > 0) && run[0].some((s) => s.flash === 0), 'flash comes and goes');
-      assert.ok(run[1].some((s) => s.pop > 0) && run[1].some((s) => s.pop === 0), 'pop comes and goes');
+      assert.ok(comesAndGoes(run[0], 'flashAt'), 'flash comes and goes');
+      assert.ok(comesAndGoes(run[1], 'popAt'), 'pop comes and goes');
       assert.ok(run[3].some((s) => s.flash > 0), 'decay');
     });
     check('Trigger: a ring spreads from each lit cell; the rows that play light their names', () => {
@@ -238,7 +256,9 @@ try {
     });
     const from = await cellAt(ids.PaintTrail, 1, 5);
     const to = await cellAt(ids.PaintTrail, 1, 11);
-    const painting = sample([ids.PaintTrail], 900, 20);
+    // Long enough for the drag however long its ten moves take, and its outlines after: sampled for
+    // 900 ms, a drag on a busy page was still painting when the sampling stopped (CI, 2026-12-10 and 16).
+    const painting = sample([ids.PaintTrail], 2400, 20);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 10 });
