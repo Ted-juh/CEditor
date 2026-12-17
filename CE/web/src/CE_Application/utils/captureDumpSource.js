@@ -22,6 +22,18 @@
  */
 import { buildRequests, buildDumpRequests } from '../generated/dpd/emit-legacy-core.mjs';
 import { unpack8to7 } from '../generated/dpd/codecs.mjs';
+import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
+
+/**
+ * True for an inbound message from the device role `role`, or for any when no role is given. The
+ * engine's inbound store carries every mapped device's input (a payload names its `deviceRole`, the
+ * default role when it does not), and a capture listens to one synth: a second synth's controller
+ * or dump arriving while this one is learned would be learned as this one's.
+ */
+export function fromDevice(message, role = null) {
+  if (!role) return true;
+  return String(message?.deviceRole ?? DEFAULT_DEVICE_ROLE) === String(role);
+}
 
 /** How long a dump the synth is asked for may take, unless its request says. */
 export const ASKED_TIMEOUT_MS = 4000;
@@ -170,12 +182,13 @@ export function dumpCollector(source) {
  * Ask for one dump and wait for it. Resolves the payload, or null when nothing whole arrived.
  *
  * `send(hex)` puts the request on the wire and returns false when it could not (no app, no port).
- * `inbound` is a store of the engine's midiInputMessage payloads. Its current value is skipped: a
- * store replays its last message on subscribing, and that one was answered before anyone asked.
+ * `inbound` is a store of the engine's midiInputMessage payloads, of which only `role`'s are read
+ * (fromDevice). Its current value is skipped: a store replays its last message on subscribing, and
+ * that one was answered before anyone asked.
  * A request that times out is sent again up to its retries, starting the collection over, since a
  * half-arrived bank and the start of the next answer must not be glued together.
  */
-export function collectDump(source, { send = null, inbound, setTimer = setTimeout, clearTimer = clearTimeout, log = null } = {}) {
+export function collectDump(source, { send = null, inbound, role = null, setTimer = setTimeout, clearTimer = clearTimeout, log = null } = {}) {
   return new Promise((resolve) => {
     let collector = dumpCollector(source);
     let attempts = 0;
@@ -217,7 +230,7 @@ export function collectDump(source, { send = null, inbound, setTimer = setTimeou
 
     unsubscribe = inbound.subscribe((message) => {
       if (first) { first = false; return; }
-      if (finished || !message?.hex || (message.messageType && message.messageType !== 'sysex')) return;
+      if (finished || !message?.hex || (message.messageType && message.messageType !== 'sysex') || !fromDevice(message, role)) return;
       if (collector.take(message.hex) && collector.done) finish(collector.payload());
     });
     first = false;

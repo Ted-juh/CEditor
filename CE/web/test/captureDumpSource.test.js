@@ -11,10 +11,10 @@ import fs from 'node:fs';
 import { writable } from 'svelte/store';
 
 import {
-  SENT_BY_HAND_TIMEOUT_MS, bytesOfHex, collectDump, dumpCollector, dumpSources, dumpVariables, hexOf,
+  SENT_BY_HAND_TIMEOUT_MS, bytesOfHex, collectDump, dumpCollector, dumpSources, dumpVariables, fromDevice, hexOf,
   messageData, tokensToBytes,
 } from '../src/CE_Application/utils/captureDumpSource.js';
-import { addBaseline, beginCapture, newSession, readyToCapture, recordDump, acceptHypothesis, CAPTURE_MODE } from '../src/CE_Application/utils/captureSession.js';
+import { addBaseline, beginCapture, newSession, readyToCapture, recordDump, acceptHypothesis, retakeBaselines, CAPTURE_MODE } from '../src/CE_Application/utils/captureSession.js';
 import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
 import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
 import { checksumOf, pack8to7 } from '../src/CE_Application/generated/dpd/codecs.mjs';
@@ -183,4 +183,38 @@ test('a dump of several messages is their data end to end, and only its own mess
   assert.equal(c.done, true);
   assert.equal(c.take('F0 43 00 09 F7'), false, 'nothing past the last message');
   assert.deepEqual(c.payload(), [1, 2, 3]);
+});
+
+test('a dump is taken from the profiled synth\'s device role only, not from a second synth answering too', async () => {
+  // Two GAIAs on two roles answer the same request; the second's data differs at one byte.
+  const ours = fakeGaia(gaia);
+  const other = fakeGaia(gaia);
+  other.state.common[20] = 99;
+  const source = dumpSources(gaia).find((s) => s.id === 'common');
+  const inbound = writable(null);
+  const answer = (synth, deviceRole) => (hex) => {
+    const stop = synth.inbound.subscribe((m) => { if (m?.messageType === 'sysex') inbound.set({ ...m, ...(deviceRole ? { deviceRole } : {}) }); });
+    synth.send(hex);
+    stop();
+  };
+  const send = (hex) => { answer(other, 'secondSynth')(hex); answer(ours, null)(hex); return true; };
+  const t = clock();
+  const payload = await collectDump(source, { send, inbound, role: 'mainSynth', ...t });
+  assert.deepEqual(payload, ours.state.common, 'the role\'s own answer, an unnamed role being the default one');
+  // Without a role, the first whole answer is taken, whoever sent it: the bug this guards.
+  const t2 = clock();
+  assert.deepEqual(await collectDump(source, { send, inbound, ...t2 }), other.state.common);
+  assert.equal(fromDevice({ deviceRole: 'secondSynth' }, 'mainSynth'), false);
+  assert.equal(fromDevice({}, 'mainSynth'), true);
+  assert.equal(fromDevice({ deviceRole: 'secondSynth' }), true);
+});
+
+test('retaking a dump session\'s baselines keeps it from fitting a checksum its data never carries', () => {
+  let session = newSession({ mode: CAPTURE_MODE.dump, profileId: 'gaia', now: 'now', dumpId: 'common' });
+  session = { ...session, learned: [{ id: 'kept' }], baselines: [[1, 2, 3]], mask: [0] };
+  const again = retakeBaselines(session);
+  assert.equal(again.checksum, false);
+  assert.deepEqual(again.baselines, []);
+  assert.deepEqual(again.learned, [{ id: 'kept' }], 'what was learned stays');
+  assert.equal(retakeBaselines(newSession({ mode: CAPTURE_MODE.dump, now: 'now' })).checksum, null, 'a session with no named dump may still fit one');
 });

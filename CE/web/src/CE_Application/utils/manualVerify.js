@@ -29,6 +29,7 @@
 
 import { attributeLiveMovement, analyseSweep } from './captureInference.js';
 import { expressionEventsFromHex } from './midiNoteInput.js';
+import { learnedWire } from './captureHarvest.js';
 import { EMPTY_NRPN_STATE, applyNrpnEvents } from './nrpn.js';
 
 /** What a verdict is called. */
@@ -133,7 +134,7 @@ export function controllerLabel({ kind, number }) {
 
 /**
  * What the synth said about `item` (a `verifyList` entry), from the messages heard while the person
- * moved it: `{ verdict, heard: { kind, number } | null, range, why }`.
+ * moved it: `{ verdict, heard: { kind, number, channel } | null, range, why }`.
  */
 export function judge(item, messages) {
   // A sweep has to travel; a switch only as far as its positions go. The capture session's bar of 8
@@ -147,7 +148,7 @@ export function judge(item, messages) {
       why: (messages?.length ?? 0) ? attribution.why : 'nothing arrived from the synth yet',
     };
   }
-  const heard = { kind: attribution.hit.kind, number: attribution.hit.controller };
+  const heard = { kind: attribution.hit.kind, number: attribution.hit.controller, channel: attribution.hit.channel ?? null };
   const sweep = analyseSweep(attribution.hit.values);
   const range = { min: sweep.min, max: sweep.max };
   if (attribution.ambiguous) return { verdict: VERDICT.unclear, heard, range, why: attribution.why };
@@ -170,12 +171,12 @@ export function judge(item, messages) {
  * received live, and its provenance stamped with the day it was confirmed. A copy; the screen puts
  * it in the model. Only for a verdict the person kept.
  */
-export function verifiedParameter(parameter, outcome, { today = new Date().toISOString().slice(0, 10) } = {}) {
+export function verifiedParameter(parameter, outcome, { today = new Date().toISOString().slice(0, 10), deviceChannel = 1 } = {}) {
   if (!outcome?.heard || ![VERDICT.agrees, VERDICT.differs, VERDICT.found].includes(outcome.verdict)) return parameter;
-  const { kind, number } = outcome.heard;
-  const wire = kind === 'nrpn'
-    ? { msg: 'nrpn', nrpn: `${hex2(Math.floor(number / 128))} ${hex2(number % 128)}` }
-    : { msg: 'cc', cc: number };
+  const { kind, number, channel } = outcome.heard;
+  // Heard on a channel other than the device's, the wire keeps that channel (captureHarvest.wireChannel).
+  const wire = learnedWire({ kind, controller: number, channel }, { deviceChannel });
+  if (!wire) return parameter;
   const next = JSON.parse(JSON.stringify(parameter));
   next.wires = [{ dir: 'write', ...wire }, { dir: 'rxLive', ...wire }];
   delete next.rxLive;

@@ -254,6 +254,8 @@
   let sendRaw = $derived(midiOut ?? (isJuceAvailable() ? triggerRawMidiAction : null));
   let captureRole = $derived(Object.entries($deviceRoleMappings ?? {})
     .find(([, mapping]) => mapping?.profileId === profileId)?.[0] ?? DEFAULT_DEVICE_ROLE);
+  // The channel the role's synth is set to: a controller learned on it needs no channel of its own.
+  let captureChannel = $derived(Number($deviceRoleMappings?.[captureRole]?.variables?.channel) || 1);
   let captureDumps = $derived(activeScreen === 'capture' && merged
     ? dumpSources(merged, { variables: $deviceRoleMappings?.[captureRole]?.variables }) : []);
   function sendCaptureRequest(hex) {
@@ -264,7 +266,7 @@
   function requestCaptureDump(dumpId) {
     const source = captureDumps.find((d) => d.id === dumpId);
     if (!source) return Promise.resolve(null);
-    return collectDump(source, { send: sendCaptureRequest, inbound: latestMidiInputMessage, log: cwarn });
+    return collectDump(source, { send: sendCaptureRequest, inbound: latestMidiInputMessage, role: captureRole, log: cwarn });
   }
 
   // Export the new-DPD model as a portable JSON file.
@@ -397,7 +399,8 @@
           <DpdShareImpactScreen {model} {merged} {profileId} shown={activeScreen === 'share'} />
         </div>
         <div class={['screen', activeScreen === 'capture' && 'active']}>
-          <DpdCaptureScreen {model} {profileId} dumps={captureDumps} requestDump={requestCaptureDump}
+          <DpdCaptureScreen {model} {profileId} role={captureRole} deviceChannel={captureChannel}
+            dumps={captureDumps} requestDump={requestCaptureDump}
             deviceDumps={!!sendRaw && captureDumps.length > 0} />
         </div>
 

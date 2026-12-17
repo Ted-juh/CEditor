@@ -41,7 +41,7 @@ test('the synth agrees, disagrees, or says what the chart did not', () => {
   const [cutoff, resonance, glide] = verifyList(model());
   const agrees = judge(cutoff, hear(sweep(74)));
   assert.equal(agrees.verdict, VERDICT.agrees);
-  assert.deepEqual(agrees.heard, { kind: 'cc', number: 74 });
+  assert.deepEqual(agrees.heard, { kind: 'cc', number: 74, channel: 1 });
   assert.deepEqual(agrees.range, { min: 0, max: 127 });
   assert.match(agrees.why, /CC 74, from 0 to 127, as the manual says/);
 
@@ -51,7 +51,7 @@ test('the synth agrees, disagrees, or says what the chart did not', () => {
 
   const found = judge(glide, hear(sweep(5)));
   assert.equal(found.verdict, VERDICT.found);
-  assert.deepEqual(found.heard, { kind: 'cc', number: 5 });
+  assert.deepEqual(found.heard, { kind: 'cc', number: 5, channel: 1 });
 });
 
 test('idle chatter beside a sweep does not take it; two controls ganged or a nudge settle nothing', () => {
@@ -108,6 +108,13 @@ test('a kept verdict marks the parameter verified with the synth\'s controller, 
   assert.equal(glide.access.write, true);
   assert.deepEqual(glide.encoding, { type: 'u7' });
   assert.deepEqual(glide.range, { min: 0, max: 127 });
+
+  // Moved on channel 3 of a synth set to channel 1: the wire says channel 3, as it was heard.
+  const onThree = sweep(72).map((hex) => `B2${hex.slice(2)}`);
+  const part = verifiedParameter(m.scopes[list[1].scope].parameters[list[1].index], judge(list[1], hear(onThree)), { today: '2026-12-17' });
+  assert.deepEqual(part.wires[0], { dir: 'write', msg: 'cc', cc: 72, channel: 3 });
+  const own = verifiedParameter(m.scopes[list[1].scope].parameters[list[1].index], judge(list[1], hear(onThree)), { today: '2026-12-17', deviceChannel: 3 });
+  assert.deepEqual(own.wires[0], { dir: 'write', msg: 'cc', cc: 72 });
 
   // Nothing kept from a verdict that settled nothing.
   const lfo = m.scopes[list[3].scope].parameters[list[3].index];

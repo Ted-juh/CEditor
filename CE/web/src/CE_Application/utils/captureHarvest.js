@@ -157,15 +157,30 @@ function namedFor(model, entry, offset, startFor = () => 0) {
 }
 
 /** The wire a learned controller is: `{ msg: 'cc', cc }` or `{ msg: 'nrpn', nrpn: 'MSB LSB' }`, or null. */
-export function learnedWire(entry) {
+export function learnedWire(entry, { deviceChannel = 1 } = {}) {
   const number = Number(entry?.controller);
   if (!Number.isInteger(number) || number < 0) return null;
-  if (entry.kind === 'cc' && number <= 127) return { msg: 'cc', cc: number };
-  if (entry.kind === 'nrpn' && number < 16384) return { msg: 'nrpn', nrpn: `${hex2(Math.floor(number / 128))} ${hex2(number % 128)}` };
+  const channel = wireChannel(entry.channel, deviceChannel);
+  const on = channel ? { channel } : {};
+  if (entry.kind === 'cc' && number <= 127) return { msg: 'cc', cc: number, ...on };
+  if (entry.kind === 'nrpn' && number < 16384) return { msg: 'nrpn', nrpn: `${hex2(Math.floor(number / 128))} ${hex2(number % 128)}`, ...on };
   return null;
 }
 
-const sameWire = (a, b) => a && b && a.msg === b.msg && (a.msg === 'cc' ? a.cc === b.cc : a.nrpn === b.nrpn);
+/**
+ * The channel a learned controller's wire names, or null for the device's own. A wire without one
+ * is sent on the channel the person gave the synth's device role ($channel), which is right for a
+ * controller the synth sent there and would be wrong for one it sent elsewhere (a part on a channel
+ * of its own): that one keeps the channel it was heard on. Channels are 1-16, as parsed.
+ */
+export function wireChannel(channel, deviceChannel = 1) {
+  const heard = Number(channel);
+  if (!Number.isInteger(heard) || heard < 1 || heard > 16) return null;
+  return heard === (Number(deviceChannel) || 1) ? null : heard;
+}
+
+const sameWire = (a, b) => a && b && a.msg === b.msg && (a.msg === 'cc' ? a.cc === b.cc : a.nrpn === b.nrpn)
+  && String(a.channel ?? '') === String(b.channel ?? '');
 const controllerWires = (p) => [...(p?.wires ?? []), ...(p?.rxLive ? [p.rxLive] : [])].filter((w) => w?.msg === 'cc' || w?.msg === 'nrpn');
 
 /**
@@ -308,10 +323,10 @@ function valueTypeOf(entry, range) {
   return 'continuous';
 }
 
-function harvestLive(model, entry, today) {
-  const wire = learnedWire(entry);
+function harvestLive(model, entry, today, deviceChannel) {
+  const wire = learnedWire(entry, { deviceChannel });
   if (!wire) return { outcome: OUTCOME.skipped, why: `a ${entry.kind} the profile cannot write as a wire` };
-  const label = wire.msg === 'cc' ? `CC ${wire.cc}` : `NRPN ${wire.nrpn}`;
+  const label = `${wire.msg === 'cc' ? `CC ${wire.cc}` : `NRPN ${wire.nrpn}`}${wire.channel ? ` on channel ${wire.channel}` : ''}`;
   const all = everyParameter(model);
   const onWire = all.find(({ p }) => controllerWires(p).some((w) => sameWire(w, wire)));
   if (onWire) {
@@ -449,7 +464,7 @@ function harvestDump(model, entry, today, learned) {
  * the model is the truth: Undo in the Designer takes a written parameter back out, and the entry
  * can then be written again.
  */
-export function stillWritten(entry, model) {
+export function stillWritten(entry, model, { deviceChannel = 1 } = {}) {
   const at = entry?.written;
   if (!at?.scope || !at?.id) return false;
   if (!model?.scopes?.[at.scope]?.parameters?.some((p) => p.id === at.id)) return false;
@@ -459,29 +474,29 @@ export function stillWritten(entry, model) {
     const dump = (model.dumps ?? []).find((d) => d.id === entry.dump);
     return !!dump?.layout?.some((e) => e.offset === entry.offsets?.[0]);
   }
-  const wire = learnedWire(entry);
+  const wire = learnedWire(entry, { deviceChannel });
   return !wire || everyParameter(model).some(({ p }) => controllerWires(p).some((w) => sameWire(w, wire)));
 }
 
 /** True for an entry a harvest would try to write into `model`. */
-export function harvestable(entry, model) {
-  return !stillWritten(entry, model) && (entry?.confidence === CONFIDENCE.confirmed || entry?.confidence === CONFIDENCE.probable);
+export function harvestable(entry, model, { deviceChannel = 1 } = {}) {
+  return !stillWritten(entry, model, { deviceChannel }) && (entry?.confidence === CONFIDENCE.confirmed || entry?.confidence === CONFIDENCE.probable);
 }
 
 /**
  * The session's learned entries in a copy of `model`. `{ model, results }`; see the header.
  * `today` is an ISO date, injected so a test is deterministic.
  */
-export function harvestIntoModel(model, session, { today = new Date().toISOString().slice(0, 10) } = {}) {
+export function harvestIntoModel(model, session, { today = new Date().toISOString().slice(0, 10), deviceChannel = 1 } = {}) {
   const next = JSON.parse(JSON.stringify(model ?? {}));
   next.scopes ??= {};
   const results = (session?.learned ?? []).map((entry, index) => {
-    if (stillWritten(entry, next)) return { index, outcome: OUTCOME.written, scope: entry.written.scope, id: entry.written.id, why: 'already in the profile' };
+    if (stillWritten(entry, next, { deviceChannel })) return { index, outcome: OUTCOME.written, scope: entry.written.scope, id: entry.written.id, why: 'already in the profile' };
     if (entry.confidence === CONFIDENCE.candidate) return { index, outcome: OUTCOME.skipped, why: 'still a guess: capture it again, or confirm it on the synth' };
     if (entry.confidence === CONFIDENCE.conflict) return { index, outcome: OUTCOME.skipped, why: 'in conflict with another parameter: settle it first' };
-    if (!harvestable(entry, next)) return { index, outcome: OUTCOME.skipped, why: 'not a parameter' };
+    if (!harvestable(entry, next, { deviceChannel })) return { index, outcome: OUTCOME.skipped, why: 'not a parameter' };
     const result = entry.dump ? harvestDump(next, entry, today, session.learned)
-      : entry.controller != null ? harvestLive(next, entry, today)
+      : entry.controller != null ? harvestLive(next, entry, today, deviceChannel)
         : { outcome: OUTCOME.skipped, why: 'learned from a dump with no record of which: capture it again' };
     return { index, ...result };
   });

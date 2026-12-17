@@ -25,8 +25,9 @@
     chooseMode, discardHypothesis, newSession, readyToCapture, recordDump, sessionHarvest,
     sessionSummary, toConfirm, undoLast, BASELINE_COUNT, ECHO_WINDOW_MS,
     applyPastedNames, namesFromPaste, sessionReport, recordMessages,
-    baselineAgeHours, normalizeCaptureSession, touchCaptureSession,
+    baselineAgeHours, normalizeCaptureSession, touchCaptureSession, retakeBaselines as retakenBaselines,
   } from '../../utils/captureSession.js';
+  import { fromDevice } from '../../utils/captureDumpSource.js';
   import { onDestroy, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { latestMidiInputMessage } from '../../stores/deviceProfileStores.js';
@@ -44,7 +45,7 @@
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
   // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
   // supplies both; `deviceDumps` says a dump can be had at all (a port to ask on).
-  let { model, profileId = '', requestDump = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
+  let { model, profileId = '', role = null, deviceChannel = 1, requestDump = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
 
   // SAVE AND RESUME (S5), and the panel document is where a session lives — beside `deviceSession`,
   // so it survives whatever the panel survives and travels between machines with the file.
@@ -95,16 +96,7 @@
    */
   function retakeBaselines() {
     resumed = false;
-    persist({
-      ...session,
-      state: CAPTURE_STATE.setup,
-      baselines: [],
-      mask: [],
-      checksum: null,
-      observations: [],
-      messages: [],
-      hypothesis: null,
-    });
+    persist(retakenBaselines(session));
   }
 
   let name = $state('');
@@ -132,7 +124,7 @@
   $effect(() => {
     let last = untrack(() => get(latestMidiInputMessage));
     return latestMidiInputMessage.subscribe((payload) => {
-      if (!payload?.hex || payload === last) return;
+      if (!payload?.hex || payload === last || !fromDevice(payload, role)) return;
       last = payload;
       const next = listenTo(passive, payload.hex);
       passive = { nrpn: next.nrpn, messages: [] };
@@ -155,11 +147,11 @@
   // In a dump session, what a manual's address table printed at the byte that moved.
   let fromManual = $derived(session?.dumpId && session?.state === CAPTURE_STATE.confirm && session?.hypothesis?.offsets?.length
     ? manualAtOffset(model, session.hypothesis.offsets[0], { dumpId: session.dumpId, learned: session.learned }) : []);
-  let toWrite = $derived((session?.learned ?? []).filter((entry) => harvestable(entry, model)).length);
+  let toWrite = $derived((session?.learned ?? []).filter((entry) => harvestable(entry, model, { deviceChannel })).length);
   let lastHarvest = $state(null);
   function writeIntoProfile() {
     if (!model || !session || !toWrite) return;
-    const { model: next, results } = harvestIntoModel($state.snapshot(model), session);
+    const { model: next, results } = harvestIntoModel($state.snapshot(model), session, { deviceChannel });
     model.scopes = next.scopes;
     if (next.dumps) model.dumps = next.dumps;
     persist(markWritten(session, results, { now: new Date().toISOString() }));
@@ -298,7 +290,7 @@
     if (!listening) return;
     let last = untrack(() => get(latestMidiInputMessage));
     return latestMidiInputMessage.subscribe((payload) => {
-      if (!payload?.hex || payload === last) return;
+      if (!payload?.hex || payload === last || !fromDevice(payload, role)) return;
       last = payload;
       heard = listenTo(untrack(() => heard), payload.hex);
     });
@@ -315,7 +307,7 @@
   function keepVerdict() {
     if (!checking || !outcome?.heard) return;
     const list = model.scopes[checking.scope].parameters;
-    list[checking.index] = verifiedParameter(list[checking.index], outcome);
+    list[checking.index] = verifiedParameter(list[checking.index], outcome, { deviceChannel });
     stopListening();
   }
   function skipThis() {
@@ -596,7 +588,7 @@
             <b>{entry.label}</b>
             <code>{entry.kind}{entry.offsets?.length ? ` @ ${entry.offsets.join(',')}` : ''}</code>
             <span class="pill">{CONFIDENCE_LABEL[entry.confidence] ?? entry.confidence}</span>
-            {#if stillWritten(entry, model)}<span class="pill in-profile" title={entry.written.id}>in the profile</span>{/if}
+            {#if stillWritten(entry, model, { deviceChannel })}<span class="pill in-profile" title={entry.written.id}>in the profile</span>{/if}
           </li>
         {/each}
       </ul>

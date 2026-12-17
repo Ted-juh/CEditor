@@ -105,6 +105,24 @@ export function newSession({ mode = CAPTURE_MODE.dump, profileId = '', now = nul
 }
 
 /**
+ * The session with its perishable half dropped — baselines, mask, checksum, what was being
+ * learned — and what was learned kept, back at setup. A dump session's checksum stays false: its
+ * data never carries one, and a null would let the next setup fit one to a data byte (newSession).
+ */
+export function retakeBaselines(session) {
+  return {
+    ...session,
+    state: CAPTURE_STATE.setup,
+    baselines: [],
+    mask: [],
+    checksum: session?.dumpId ? false : null,
+    observations: [],
+    messages: [],
+    hypothesis: null,
+  };
+}
+
+/**
  * Coerce whatever a panel file carried into a usable session, or null.
  *
  * S5's save/resume, and the panel document is where it lives — beside `deviceSession`, so a session
@@ -302,6 +320,8 @@ export function acceptHypothesis(session, { id = '', label = '', group = '', ver
     offsets: hypothesis.offsets ?? [],
     size: hypothesis.size ?? null,
     controller: hypothesis.controller ?? null,
+    // The channel it was heard on, 1-16: a part on a channel of its own is not the device's.
+    channel: hypothesis.channel ?? null,
     range: hypothesis.range ?? null,
     valueType: hypothesis.valueType ?? null,
     signed: hypothesis.signed === true,

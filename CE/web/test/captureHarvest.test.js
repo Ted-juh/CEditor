@@ -11,6 +11,7 @@ import fs from 'node:fs';
 
 import {
   ADDRESS, OUTCOME, addressOffset, dumpStart, harvestIntoModel, harvestSummary, learnedCodec, learnedWire, manualAtOffset, markWritten, offsetAddress,
+  stillWritten, wireChannel,
 } from '../src/CE_Application/utils/captureHarvest.js';
 import { candidatesToModel } from '../src/CE_Application/utils/manualImport.js';
 import { verifyList } from '../src/CE_Application/utils/manualVerify.js';
@@ -311,4 +312,33 @@ test('whole addresses and a manual\'s within-block ones are counted apart', () =
   // The GAIA's own parameters carry whole addresses: its common dump is the block at 10 00 00 00.
   assert.deepEqual(dumpStart(model, 'common', [], 4), { start: addressOffset('10 00 00 00'), from: 'profile' });
   assert.deepEqual(dumpStart(model, 'common', [], 2), { start: 0, from: null });
+});
+
+test('a controller heard on a channel other than the device\'s keeps that channel in its wires', () => {
+  const before = fresh();
+  const { model, results } = harvestIntoModel(before, session(
+    live('Part Level', 85, { channel: 5 }),
+    live('Grit', 80, { channel: 1 }),
+  ), { today: TODAY });
+  assert.deepEqual(results.map((r) => r.outcome), [OUTCOME.added, OUTCOME.added]);
+  const level = all(model).find((p) => p.name === 'Part Level');
+  assert.deepEqual(level.wires, [{ dir: 'write', msg: 'cc', cc: 85, channel: 5 }, { dir: 'rxLive', msg: 'cc', cc: 85, channel: 5 }]);
+  const grit = all(model).find((p) => p.name === 'Grit');
+  assert.deepEqual(grit.wires[0], { dir: 'write', msg: 'cc', cc: 80 }, 'the device\'s own channel is left to the role');
+  assert.deepEqual(errorsOf(model), errorsOf(before));
+  const legacy = buildLegacyProfile(resolveModel(model, library), { legacyId: 'test-synth' });
+  assert.ok(legacy.parameters.some((p) => p.id === level.id), 'the engine gets it');
+
+  // A synth set to channel 5: CC 85 there is its own, and CC 80 on 1 is not.
+  const onFive = harvestIntoModel(fresh(), session(live('Part Level', 85, { channel: 5 }), live('Grit', 80, { channel: 1 })), { today: TODAY, deviceChannel: 5 }).model;
+  assert.deepEqual(all(onFive).find((p) => p.name === 'Part Level').wires[0], { dir: 'write', msg: 'cc', cc: 85 });
+  assert.deepEqual(all(onFive).find((p) => p.name === 'Grit').wires[0], { dir: 'write', msg: 'cc', cc: 80, channel: 1 });
+
+  // Written is written on its own channel: the same CC on another channel is a different control.
+  const entry = { ...live('Part Level', 85, { channel: 5 }), written: { scope: scopeOf(model, level), id: level.id } };
+  assert.equal(stillWritten(entry, model), true);
+  assert.equal(stillWritten({ ...entry, channel: 6 }, model), false);
+  assert.equal(wireChannel(null), null);
+  assert.equal(wireChannel(17), null);
+  assert.deepEqual(learnedWire({ kind: 'nrpn', controller: 129, channel: 3 }), { msg: 'nrpn', nrpn: '01 01', channel: 3 });
 });
