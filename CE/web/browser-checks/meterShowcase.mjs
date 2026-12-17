@@ -136,9 +136,16 @@ try {
   await page.mouse.click(...(await centre(ids.TapSweep)));
   await page.mouse.move(5, 5);
   const tap = groupOf(await frames(1100), 0);
+  // Back where it was, waited for rather than read off the recording's last frame: the recording's
+  // 1100 ms start before the click, and a click that landed late on a busy runner left the 900 ms
+  // sweep a few degrees short when it ended (CI, 2026-12-17). A needle that never returns still fails.
+  const tapBack = await page.waitForFunction(({ sel, rest }) => {
+    const indicator = document.querySelector(sel)?.querySelector('[data-part="indicator"]');
+    return indicator?.outerHTML.replace(/\s+/g, ' ') === rest;
+  }, { sel: inPreview(ids.TapSweep), rest: tapRest }, { timeout: 2500, polling: 'raf' }).then(() => true, () => false);
   check('Needle: a click sends Tap sweep up and back to where it was', () => {
     assert.ok(looks(tap) > 6, `${looks(tap)} needles`);
-    assert.equal(tap.at(-1).indicator, tapRest, 'back on the level');
+    assert.ok(tapBack, `back on the level: ${tap.at(-1).indicator?.match(/rotate\([^)]*\)/)?.[0]} at the end, ${tapRest.match(/rotate\([^)]*\)/)?.[0]} before`);
   });
   await kit.settle(300);
   const dropAt = await centre(ids.DropOut);

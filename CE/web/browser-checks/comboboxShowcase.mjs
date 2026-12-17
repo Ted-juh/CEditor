@@ -64,7 +64,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const menu = [...document.querySelectorAll('.panel-combobox-menu')].find((m) => m.dataset.controlId === id);
       const block = menu?.querySelector('.cb-glide-block');
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         words: glyphs?.textContent ?? '',
         cbm: !!cbm, playing: cbm?.dataset.cbPlaying === '1', chosen: Number(cbm?.dataset.cbChosen ?? -9),
         flash: Number(el.querySelector('.cbm-flash')?.style.opacity ?? -1),
@@ -80,8 +80,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: [...el.getAnimations({ subtree: true }), ...(menu?.getAnimations({ subtree: true }) ?? [])].filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty ?? 'x'),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -121,11 +124,13 @@ try {
     check('Demo: nothing is sent while it chooses', () => assert.deepEqual(sent, []));
     await openList(ids.Step);
     const held = await sample([ids.Step], 1600, 80);
+    await kit.armHand();
     await closeList();
     const back = await sample([ids.Step], 3600, 80);
+    const handAt = await kit.lastHand();
     check('Demo: the list opened takes it over, and a while after it closes the Demo chooses again', () => {
       assert.ok(held[0].every((s) => s.menu && !s.playing) && distinct(held[0], 'words') === 1, JSON.stringify(held[0].map((s) => [s.menu, s.playing, s.words])));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing));
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing));
     });
   }
 

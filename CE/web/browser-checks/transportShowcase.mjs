@@ -59,7 +59,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const all = (q) => [...svg.querySelectorAll(q)];
       const texts = all('text').map((t) => t.textContent.trim());
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         demo: svg.dataset.trDemo === '1', running: svg.dataset.trRunning === '1', beats: Number(svg.dataset.trBeats),
         flash: Number(svg.querySelector('.tr-flash')?.getAttribute('opacity') ?? 0),
         lit: all('.tr-lamp').findIndex((c) => c.dataset.lit === '1'), lamps: all('.tr-lamp').length,
@@ -74,8 +74,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -123,10 +126,12 @@ try {
       for (const r of real) assert.ok(r.every((s) => !s.demo), JSON.stringify(r[0]));
       assert.ok(real[0].at(-1).beats > real[0][0].beats, 'and it moves');
     });
+    await kit.armHand();
     await pressPlay(ids.Run);
     const back = await sample([ids.Run], 2800, 80);
+    const handAt = await kit.lastHand();
     check('Demo: Stop, and two seconds on the Demo runs again', () => {
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => !s.demo) && back[0].at(-1).demo);
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => !s.demo) && back[0].at(-1).demo);
     });
   }
 

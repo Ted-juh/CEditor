@@ -60,7 +60,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const box = el.getBoundingClientRect();
       const rect = (q) => { const n = el.querySelector(q); if (!n) return null; const r = n.getBoundingClientRect(); return { x: r.x - box.x, y: r.y - box.y, w: r.width, h: r.height }; };
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         value: input?.value ?? '', focused: document.activeElement === input,
         tim: !!tim, playing: tim?.dataset.tiPlaying === '1', lit: tim?.dataset.tiLit === '1',
         ring: op('.tim-ring'), lineScale: el.querySelector('.tim-line') ? getComputedStyle(el.querySelector('.tim-line')).transform : '',
@@ -72,8 +72,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty ?? 'x'),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -111,12 +114,14 @@ try {
     check('Demo: nothing is sent while it types', () => assert.deepEqual(sent, []));
     await clickInto(ids.Type);
     const held = await sample([ids.Type], 1500, 80);
+    await kit.armHand();
     await page.mouse.click(30, 30);
     await wait(80);
     const back = await sample([ids.Type], 3600, 80);
+    const handAt = await kit.lastHand();
     check('Demo: a hand in the field takes it over, the field its own again, and a while after it leaves the Demo types', () => {
       assert.ok(held[0].every((s) => s.focused && !s.playing && s.value === ''), JSON.stringify(held[0].map((s) => [s.focused, s.playing, s.value])));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing && s.value));
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing && s.value));
     });
   }
 

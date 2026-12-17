@@ -417,6 +417,30 @@ class Kit {
 
   forgetSent() { return this.page.evaluate(() => { if (window.__midiOut) window.__midiOut.length = 0; }); }
 
+  /**
+   * From now, note when the page last sees a hand: a pointer pressed, moved or let go, or a key. A Demo
+   * waits a while after the hand before it moves again, and that wait is timed from here, as the page
+   * saw it: timed from when the sampling after it began, a busy page that began late saw the Demo come
+   * back inside the wait (the wheel's check, CI, 2026-12-17). Read with `lastHand()`.
+   */
+  armHand() {
+    return this.page.evaluate(() => {
+      window.__lastHand = null;
+      if (window.__handNoted) return;
+      window.__handNoted = true;
+      for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup']) {
+        document.addEventListener(type, () => { window.__lastHand = performance.now(); }, true);
+      }
+    });
+  }
+
+  /** When the page last saw a hand since `armHand()`, on the page's own clock (performance.now). */
+  async lastHand() {
+    const at = await this.page.evaluate(() => window.__lastHand);
+    if (typeof at !== 'number') throw new Error('lastHand(): the page saw no hand since armHand()');
+    return at;
+  }
+
   /** Take the backend away again. `reopen()` reloads the page, which removes it anyway; this is for
    *  checks that carry on afterwards and should not be running against a half-real bridge. */
   async unwire() {

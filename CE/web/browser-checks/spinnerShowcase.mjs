@@ -61,7 +61,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const spm = el.querySelector('.spm');
       const fill = el.querySelector('.spm-bar-fill');
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         value: field('valueField'), low: field('lowField'), high: field('highField'),
         spm: !!spm, playing: spm?.dataset.spPlaying === '1',
         flash: el.querySelector('.spm-flash')?.dataset.spAt ?? '', thrown: el.querySelector('.spm-thrown')?.textContent ?? '',
@@ -71,8 +71,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName ?? 'x'),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -113,11 +116,13 @@ try {
     await page.mouse.move(b.x + b.width - 8, b.y + b.height / 2);
     await page.mouse.down();
     const held = await sample([ids.Count], 900, 60);
+    await kit.armHand();
     await page.mouse.up();
     const back = await sample([ids.Count], 3600, 80);
+    const handAt = await kit.lastHand();
     check('Number Demo: a hand pressing it takes over, and a while after it lets go the Demo counts again', () => {
       assert.ok(held[0].every((s) => !s.playing), JSON.stringify(held[0].map((s) => [s.playing, s.value])));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing), `${before} ${JSON.stringify(back[0].map((s) => s.value))}`);
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing), `${before} ${JSON.stringify(back[0].map((s) => s.value))}`);
     });
 
     ids = await open('Range', 'Demo');

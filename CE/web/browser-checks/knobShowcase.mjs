@@ -313,15 +313,21 @@ try {
     assert.equal(glided, 0.9);
   });
 
-  // Detent: a pulse on the pointer for a new step, none within one.
-  const pulses = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} [data-pointer]`)].reduce((n, el) => n + el.getAnimations().filter((a) => a.playState === 'running').length, 0), inPreview(ids.Detent));
-  await setValue(ids.Detent, 7);
-  await page.waitForTimeout(40);
-  const stepped = await pulses();
-  await kit.settle(400);
-  await setValue(ids.Detent, 7.3);
-  await page.waitForTimeout(40);
-  const within = await pulses();
+  // Detent: a pulse on the pointer for a new step, none within one. Counted as they start, not as they
+  // run: a pulse is 160 ms, and looked for once 40 ms after the value was set, a busy page had finished
+  // it, or not drawn it yet, by the time it was looked at (CI, 2026-12-17: "0").
+  const pulsesOn = async (value) => {
+    await page.evaluate((sel) => {
+      window.__detentPulses = 0;
+      window.__detentCount = (e) => { if (e.target.closest?.(sel) && e.target.closest('[data-pointer]')) window.__detentPulses += 1; };
+      document.addEventListener('animationstart', window.__detentCount, true);
+    }, inPreview(ids.Detent));
+    await setValue(ids.Detent, value);
+    await kit.settle(400);
+    return page.evaluate(() => { document.removeEventListener('animationstart', window.__detentCount, true); return window.__detentPulses; });
+  };
+  const stepped = await pulsesOn(7);
+  const within = await pulsesOn(7.3);
   check('Turning: Detent pulses the pointer on a new step, and not within one', () => {
     assert.ok(stepped >= 1, `${stepped}`);
     assert.equal(within, 0);

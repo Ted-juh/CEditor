@@ -66,7 +66,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       // The set's knob the canvas hosts under the macro's own drawing: where it draws its value.
       const knob = [...el.querySelectorAll('svg[data-drawn]')].find((n) => !n.classList.contains('macro'))?.dataset.drawn ?? '';
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         demo: svg.dataset.mcDemo, held: svg.dataset.mcHeld === '1', drawn: Number(svg.dataset.drawn),
         readout: all(':scope > text').map((x) => x.textContent.trim()).find((x) => /^\d+$/.test(x)) ?? '',
         // Each lane's track and fill, in turn: the fills' share of their tracks, and what each lane reads.
@@ -86,8 +86,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -137,11 +140,13 @@ try {
     check('Demo: nothing is sent while it turns', () => assert.deepEqual(sent, []));
     await turn(ids.Sweep, -30, { release: false });
     const holding = await sample([ids.Sweep], 300, 50);
+    await kit.armHand();
     await page.mouse.up();
     const back = await sample([ids.Sweep], 2800, 80);
+    const handAt = await kit.lastHand();
     check('Demo: a hand on the knob takes over, and two seconds after it lets go the Demo turns it again', () => {
       assert.ok(holding[0].every((s) => s.held && s.demo === ''), JSON.stringify(holding[0][0]));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => s.demo === '') && back[0].at(-1).demo === 'sweep');
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => s.demo === '') && back[0].at(-1).demo === 'sweep');
     });
   }
 

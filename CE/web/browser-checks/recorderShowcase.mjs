@@ -60,7 +60,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       if (!svg) return;
       const all = (q) => [...svg.querySelectorAll(q)];
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         demo: svg.dataset.rcDemo, state: svg.dataset.rcState, held: svg.dataset.rcHeld === '1',
         notes: all(':scope > rect[rx="1.5"]').length,
         head: Number(svg.querySelector(':scope > line[stroke-width="1.5"]')?.getAttribute('x1') ?? NaN),
@@ -74,8 +74,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -117,11 +120,13 @@ try {
     check('Demo: nothing is sent while it plays', () => assert.deepEqual(sent, []));
     await click(ids.Play);
     const holding = await sample([ids.Play], 300, 50);
+    await kit.armHand();
     await click(ids.Play);
     const back = await sample([ids.Play], 2800, 80);
+    const handAt = await kit.lastHand();
     check('Demo: a hand arming the recorder takes over, and two seconds after it disarms it the Demo plays again', () => {
       assert.ok(holding[0].every((s) => s.held && s.demo === '' && s.state !== 'idle'), JSON.stringify(holding[0][0]));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => s.demo === '') && back[0].at(-1).demo === 'play', JSON.stringify(back[0].at(-1)));
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => s.demo === '') && back[0].at(-1).demo === 'play', JSON.stringify(back[0].at(-1)));
     });
   }
 

@@ -250,9 +250,11 @@ try {
   {
     const [rest] = await now([ids.Stretch]);
     const target = option(rest, 'opt_5');
-    await startFrames([ids.Stretch], 900);
+    // Recorded from before the click, so long enough for a click that lands late on a busy runner to
+    // see the 420 ms draw-in end (meterShowcase's sweep, by 200 ms too little, CI 2026-12-17).
+    await startFrames([ids.Stretch], 1600);
     await page.mouse.click(target.x, target.y);
-    const run = groupOf(await frames(900), 0);
+    const run = groupOf(await frames(1600), 0);
     const widths = run.map((f) => f.thumb.width);
     check('Thumb: Stretch reaches ahead to the new option before its back edge follows', () => {
       assert.ok(Math.max(...widths) > rest.thumb.width * 2, `${rest.thumb.width.toFixed(0)}: ${fmt(widths)}`);

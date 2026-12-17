@@ -64,7 +64,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const scroll = lb.querySelector('.listbox-scroll');
       const m = /translateY\((-?[\d.]+)px\)/.exec(scroll?.style.transform ?? '');
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         playing: lb.dataset.lbPlaying === '1', hover: Number(lb.dataset.lbHover), pick: Number(lb.dataset.lbPick),
         hovered: hov, hovClasses: hovRow ? [...hovRow.classList].filter((c) => c.startsWith('hov-')) : [],
         hovTransform: hovRow ? getComputedStyle(hovRow).transform : '', hovShadow: hovRow ? getComputedStyle(hovRow).boxShadow : '',
@@ -82,8 +82,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName ?? a.transitionProperty ?? 'x'),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -122,11 +125,13 @@ try {
     const b = await page.locator(`${inPreview(ids.Browse)} .listbox`).first().boundingBox();
     await page.mouse.move(b.x + b.width / 2, b.y + 30);
     const held = await sample([ids.Browse], 1500, 80);
+    await kit.armHand();
     await page.mouse.move(b.x - 60, b.y - 60);
     const back = await sample([ids.Browse], 3600, 80);
+    const handAt = await kit.lastHand();
     check('Demo: a pointer over the list takes it over, and a while after it leaves the Demo browses again', () => {
       assert.ok(held[0].slice(3).every((s) => !s.playing), JSON.stringify(held[0].map((s) => [s.playing, s.hover])));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing));
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => !s.playing) && back[0].some((s) => s.playing));
     });
   }
 

@@ -79,8 +79,11 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
         canvasHash: (() => { const c = el.querySelector('canvas'); if (!c) return ''; const d = c.toDataURL(); let h = 0; for (let k = 0; k < d.length; k += 97) h = (h * 31 + d.charCodeAt(k)) >>> 0; return String(h); })(),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(inPreview), ms, every });
@@ -118,10 +121,10 @@ try {
   // --- Power & Backlight -------------------------------------------------------------------------
   ids = await open('Power & Backlight');
   await trustScripts();
-  // The splash's top row, every time the page redraws it. A letter is drawn for 45 ms
-  // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late:
-  // 90-130 ms apart under load here, and on CI they saw neither CE nor CE- (2026-12-14 and 12-17).
-  // Seen as the page changes it, no letter drawn is missed.
+  // The splash's top row, every time the page redraws it, and when. A letter is drawn for 45 ms
+  // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late, so
+  // they saw neither CE nor CE- (CI, 2026-12-14 and 12-17); seen as the page changes it, no letter
+  // drawn is missed.
   const typing = page.evaluate((sel) => new Promise((resolve) => {
     const seen = [];
     const top = () => {
@@ -131,7 +134,7 @@ try {
         const chars = cell.querySelectorAll('.lcd-char');
         return chars.length ? chars[chars.length - 1].textContent : ' ';
       }).join('').trim();
-      if (seen.at(-1) !== text) seen.push(text);
+      if (seen.at(-1)?.text !== text) seen.push({ text, at: performance.now() });
     };
     const watch = new MutationObserver(top);
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -180,7 +183,18 @@ try {
   });
   check('Power: Boot splash types CE-1 and holds it, then the screen', () => {
     const run = power[3];
-    assert.ok(typed.includes('CE') && typed.includes('CE-'), `typed a letter at a time: ${typed.join(' / ')}`);
+    // The splash is drawn from how long it has run, so a page that draws no frame while the top row is
+    // typed goes from nothing to CE-1: C, CE and CE- are drawn for 135 ms between them, starting
+    // 220 ms in, as Preview may still be opening (CI, 2026-12-17: "/ CE-1 /"). As with Power on, that
+    // is held to the page's frames: no partial row is allowed only if no frame was drawn for that long.
+    const order = typed.map((s) => s.text);
+    const partial = order.filter((text) => ['C', 'CE', 'CE-'].includes(text));
+    // How long before CE-1 was drawn the page last drew a frame (8 ms for the frame CE-1 is drawn in).
+    const done = typed.find((s) => s.text === 'CE-1')?.at ?? -Infinity;
+    const stall = done - Math.max(-Infinity, ...frames.filter((at) => at < done - 8));
+    if (!partial.length) console.log(`  ..  Boot splash: no letter seen typed; the page drew no frame for ${Math.round(stall)} ms before CE-1`);
+    assert.ok(partial.length ? partial.every((text, i) => !i || text.length > partial[i - 1].length) : stall >= 130,
+      `typed a letter at a time: ${order.join(' / ')} (no frame for ${Math.round(stall)} ms before CE-1)`);
     assert.ok(run.some((s) => s.rows[0].trim() === 'CE-1' && s.rows[1].trim() === 'VERSION 2.0'), 'held');
     assert.equal(run.at(-1).rows[0].trim(), 'P01 INIT VOICE');
   });
@@ -277,25 +291,33 @@ try {
     const times = (list) => list.filter((at) => at >= downAt && at <= upAt);
     const gap = (list) => list.slice(1).reduce((most, at, i) => Math.max(most, at - list[i]), 0);
     const still = Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at)))));
-    return { run, still, late: run.filter((s) => s.at > downAt + 600 && s.at < upAt), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
+    // From when the value had been still QUIET_MS (180 ms), the screen is right to play: the first
+    // such moment in the turn, by the hand's moves or by the page's own frames.
+    const settles = (list) => list.slice(1).map((at, i) => (at - list[i] >= 180 ? list[i] + 180 : Infinity));
+    const quietAt = Math.min(Infinity, ...settles(times(moves)), ...settles(times(run.map((s) => s.at))));
+    const late = run.filter((s) => s.at > downAt + 600 && s.at < upAt);
+    return { run, still, late, turning: late.filter((s) => s.at < quietAt - 20), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
   };
   // A turn is a run of changes each closer than QUIET_MS (180 ms) to the last, and a page that went
   // longer than that without a move, or without running, has let the value settle mid-turn, which the
   // screen rightly plays: on CI, three checks at once, it did. So a turn the machine broke is turned
   // again, back the other way, up to four times, and the checks are of the first it did not break.
+  // If every turn is broken (CI, 2026-12-17: four in a row, still for 267 ms), the one kept is the one
+  // with most of its turn before the break, and "nothing while it turns" is held up to the break.
   const turnByHand = async (knob, lcd) => {
-    let turned;
+    let best;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      turned = await turnOnce(knob, lcd, attempt % 2 ? -1 : 1);
-      if (turned.still < 120) break;
+      const turned = await turnOnce(knob, lcd, attempt % 2 ? -1 : 1);
+      if (!best || turned.turning.length > best.turning.length) best = turned;
+      if (turned.still < 120) return turned;
     }
-    return turned;
+    return best;
   };
   for (const [knob, lcd, label] of [['DecodeKnob', 'Decode', 'Decode'], ['TypeOverKnob', 'TypeOver', 'Type over']]) {
     const turned = await turnByHand(knob, lcd);
     check(`${label}: a value turned by hand plays nothing while it turns, then once as it settles`, () => {
       assert.ok(turned.steps > 6, `the value moved: ${turned.steps} readings`);
-      assert.ok(turned.late.length && turned.late.every((s) => !s.fx.length), `nothing while it turns (the page still for ${turned.still} ms at most): ${turned.late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turned.turning.length >= 3 && turned.turning.every((s) => !s.fx.length), `nothing while it turns (the page still for ${turned.still} ms at most; ${turned.turning.length} frames before it): ${turned.turning.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(turned.after.some((s) => s.fx.includes('glyph')), `then once: ${turned.after.map((s) => s.fx.length).join(' ')}`);
       assert.ok(!turned.after.at(-1).fx.length, 'and settles');
     });
