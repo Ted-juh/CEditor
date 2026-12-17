@@ -24,7 +24,13 @@
 //      measured from the characters themselves (measureCurl): along a run of letters their bottoms
 //      should lie level, so one smooth shift of the page up and down that levels every run at once
 //      is fitted to all of them, and undone. A page that is not curled is left exactly as it was.
-//   5. Specks the size of dust are taken out; they read as full stops and quotes.
+//      The same fit takes a page falling into a book's spine and a page folded, whose bend is sharp.
+//      A bow slopes rows as a turn does, so the page's real turn is read from its columns, which a bow
+//      leaves standing (measureLean), and the lean a mistaken turn left is sheared out.
+//   5. Creases: a fold's shadow struck across the print is divided out along the rows (evenPaper), and
+//      what is left of a line, a thin crease or a table's rule, taken out where it is not a letter's
+//      stroke (removeLines). Only on a page where a line is found.
+//   6. Specks the size of dust are taken out; they read as full stops and quotes.
 //
 // And what a picture gets wrong, which is mostly numbers. A recogniser reads words by what words look
 // like, and "9" in a column of numbers comes back as "©" and "0" as "O". So every word that looks like
@@ -283,6 +289,13 @@ export function measureSkew(blobs) {
 const CURL_TERMS = [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]];
 /** How much bow is worth undoing, as a share of a character's height: less reads well as it is. */
 const CURL_WORTH = 0.2;
+/**
+ * How far apart two characters may be and still be read as one run, for the bow, in characters' heights.
+ * Far enough to cross a table's gap between cells: the cells of a row share a baseline, and a cell
+ * alone is a few letters, too short to show much of the bow (at 1.5, a page bowed 40 pixels went
+ * unflattened).
+ */
+const CURL_REACH = 8;
 
 function curlTerms(u, v) {
   return CURL_TERMS.map(([p, q]) => (u ** p) * (v ** q));
@@ -311,7 +324,7 @@ function solve(a, b) {
  * joins the run whose last character it follows closely, beside it and level with it; a table's
  * cells are runs of their own, which is all the fit needs.
  */
-function letterRuns(glyphs, size) {
+function letterRuns(glyphs, size, reach = 1.5) {
   const runs = [];
   for (const g of [...glyphs].sort((a, b) => a.x0 - b.x0)) {
     let best = null;
@@ -319,7 +332,7 @@ function letterRuns(glyphs, size) {
     for (const run of runs) {
       const last = run.at(-1);
       const gap = g.x0 - last.x1;
-      if (gap < -0.3 * size || gap > 1.5 * size) continue;
+      if (gap < -0.3 * size || gap > reach * size) continue;
       const dy = Math.abs((g.y0 + g.y1) / 2 - (last.y0 + last.y1) / 2);
       if (dy <= 0.45 * size && dy < bestDy) { best = run; bestDy = dy; }
     }
@@ -345,7 +358,7 @@ export function measureCurl(blobs, width, height) {
     const bh = b.y1 - b.y0 + 1;
     return bh >= size * 0.5 && bh <= size * 1.6;
   });
-  const runs = letterRuns(glyphs, size);
+  const runs = letterRuns(glyphs, size, CURL_REACH);
   // Each point: its run, where it is, and its bottom. The run's own level is not known and is taken
   // out by measuring every bottom from its run's mean: what is left is the bow and the descenders.
   let points = runs.flatMap((run, r) => run.map((g) => ({
@@ -402,6 +415,163 @@ export function measureCurl(blobs, width, height) {
   return { amount: Math.round(amount), coef, size };
 }
 
+/**
+ * How far a page's columns lean: `x` moves by `lean` pixels for every pixel down. Cells of a table start
+ * (and numbers end) at one x down the page, so the lean is the one that, taken off, stacks the starts
+ * of the most runs of letters into the fewest places. 0 where there are too few runs to say.
+ */
+export function measureLean(blobs) {
+  const all = glyphBlobs(blobs);
+  const size = median(all.map((b) => b.y1 - b.y0 + 1));
+  if (!size) return 0;
+  const glyphs = all.filter((b) => {
+    const bh = b.y1 - b.y0 + 1;
+    return bh >= size * 0.5 && bh <= size * 1.6;
+  });
+  const runs = letterRuns(glyphs, size);
+  if (runs.length < 6) return 0;
+  const edges = runs.flatMap((run) => {
+    const y = run.reduce((sum, g) => sum + (g.y0 + g.y1) / 2, 0) / run.length;
+    return [{ x: run[0].x0, y }, { x: run.at(-1).x1, y }];
+  });
+  const bin = Math.max(2, size * 0.4);
+  const sharpness = (lean) => {
+    const counts = new Map();
+    for (const e of edges) {
+      const k = Math.round((e.x - lean * e.y) / bin);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    let sum = 0;
+    for (const c of counts.values()) sum += c * c;
+    return sum;
+  };
+  let best = 0;
+  let bestScore = sharpness(0);
+  for (let lean = -0.2; lean <= 0.2; lean += 0.0005) {
+    const score = sharpness(lean);
+    if (score > bestScore) { best = lean; bestScore = score; }
+  }
+  return Math.round(best * 10000) / 10000;
+}
+
+/** The page with its columns stood up: every row moved sideways by `lean` pixels a pixel down. */
+export function shearRows(img, lean, { fill = 255 } = {}) {
+  if (!lean) return img;
+  const { width: w, height: h, data } = img;
+  const out = grayImage(w, h, fill);
+  for (let y = 0; y < h; y += 1) {
+    // Whole pixels, as flattenCurl moves them.
+    const dx = Math.round(lean * (y - h / 2));
+    for (let x = 0; x < w; x += 1) {
+      const sx = x + dx;
+      if (sx < 0 || sx >= w) continue;
+      out.data[y * w + x] = data[y * w + sx];
+    }
+  }
+  return out;
+}
+
+/**
+ * Long straight strokes taken out of a black-and-white page (ink 0, paper 255): a crease's shadow
+ * across the print, and a table's rules with it. A line is a run of ink along a row longer than
+ * `reach` pixels, far longer than any letter's; a character the line runs through keeps its ink where
+ * one of its strokes crosses (ink just above the line and just below it), and loses the rest of the
+ * line. A rule is no loss: the importer finds columns from where the words are. Returns a copy, and
+ * how many pixels it took out; the page as it was, and 0, where what looked like lines was mostly
+ * letters.
+ */
+export function removeLines(ink, { reach = 2 * TARGET_GLYPH } = {}) {
+  const { width: w, height: h, data } = ink;
+  const line = new Uint8Array(w * h);
+  let found = 0;
+  for (let y = 0; y < h; y += 1) {
+    let x = 0;
+    while (x < w) {
+      if (data[y * w + x] !== 0) { x += 1; continue; }
+      let end = x;
+      while (end < w && data[y * w + end] === 0) end += 1;
+      if (end - x >= reach) {
+        for (let i = x; i < end; i += 1) line[y * w + i] = 1;
+        found += end - x;
+      }
+      x = end;
+    }
+  }
+  if (!found) return { ink, removed: 0 };
+  const out = grayImage(w, h, 255);
+  out.data.set(data);
+  let removed = 0;
+  for (let x = 0; x < w; x += 1) {
+    let y = 0;
+    while (y < h) {
+      if (!line[y * w + x]) { y += 1; continue; }
+      let end = y;
+      while (end < h && line[end * w + x]) end += 1;
+      // A stroke crossing the line: ink on both sides of it. Then it is the letter's.
+      const above = y > 0 && data[(y - 1) * w + x] === 0;
+      const below = end < h && data[end * w + x] === 0;
+      if (!(above && below)) {
+        for (let i = y; i < end; i += 1) out.data[i * w + x] = 255;
+        removed += end - y;
+      }
+      y = end;
+    }
+  }
+  // A line is paper on both sides nearly everywhere along it: a crease or a rule loses nearly all of
+  // what was marked (95 to 99 per cent, measured). Long runs that are mostly letters are print run
+  // together, a blurred fax's words, and are left as they were (16 per cent would have gone, all of it
+  // out of letters).
+  if (removed < found * 0.6) return { ink, removed: 0 };
+  return { ink: out, removed };
+}
+
+/** A running max or min along rows (dx 1) or columns, `r` pixels either side. */
+function runningExtreme(img, r, dx, max) {
+  const { width: w, height: h, data } = img;
+  const out = grayImage(w, h, 0);
+  const lines = dx ? h : w;
+  const length = dx ? w : h;
+  const at = dx ? (line, i) => line * w + i : (line, i) => i * w + line;
+  const values = new Float32Array(length);
+  // A monotonic queue: each pixel in and out once.
+  const queue = new Int32Array(length);
+  for (let line = 0; line < lines; line += 1) {
+    for (let i = 0; i < length; i += 1) values[i] = data[at(line, i)];
+    let head = 0;
+    let tail = 0;
+    let next = 0;
+    for (let i = 0; i < length; i += 1) {
+      for (; next < Math.min(length, i + r + 1); next += 1) {
+        while (tail > head && (max ? values[queue[tail - 1]] <= values[next] : values[queue[tail - 1]] >= values[next])) tail -= 1;
+        queue[tail++] = next;
+      }
+      while (queue[head] < i - r) head += 1;
+      out.data[at(line, i)] = values[queue[head]];
+    }
+  }
+  return out;
+}
+
+/**
+ * The page's paper made even along its rows: each pixel divided by the paper beside it on its row,
+ * found by closing the row (the lightest within `r` either side, then the darkest of those). Along a
+ * row there is paper between letters within a character's height either way, so the print goes; a
+ * crease's shadow, which runs across the page and changes only down it, stays in the paper found, and
+ * is divided out of letters and paper alike. Thresholded as it was, a crease twenty pixels across took
+ * the top half of every letter it crossed; closed in both directions, the closing filled the crease in
+ * with the paper above and below it and never saw it. A table's rules go the same way, which is no loss.
+ */
+export function evenPaper(img, { r = Math.round(TARGET_GLYPH / 2) } = {}) {
+  const closed = runningExtreme(runningExtreme(img, r, 1, true), r, 1, false);
+  const paper = paperShade(img);
+  const out = grayImage(img.width, img.height, 0);
+  for (let i = 0; i < img.data.length; i += 1) {
+    const bg = Math.max(1, closed.data[i]);
+    out.data[i] = Math.min(255, (img.data[i] / bg) * paper);
+  }
+  return out;
+}
+
 /** The bow's shift down the page at (x, y), in pixels. */
 export function curlShift(coef, x, y, width, height) {
   if (!coef) return 0;
@@ -424,10 +594,12 @@ export function flattenCurl(img, curl, { fill = 255 } = {}) {
       // Where the level line at y was on the photograph: y plus the bow there, found by stepping onto it.
       let sy = y + curlShift(curl.coef, x, y, w, h);
       sy = y + curlShift(curl.coef, x, sy, w, h);
-      const y0 = Math.floor(sy);
-      if (y0 < 0 || y0 + 1 >= h) continue;
-      const f = sy - y0;
-      out.data[oy * w + x] = data[y0 * w + x] * (1 - f) + data[(y0 + 1) * w + x] * f;
+      // Whole pixels: a column moved by a fraction is a column blurred, and a bow is a few pixels a
+      // character at most, so the steps rounding leaves are under half a pixel. Blurred, a page bowed
+      // into the spine read "CC#" as "CCit" on the half of it that had not moved at all.
+      const y0 = Math.round(sy);
+      if (y0 < 0 || y0 >= h) continue;
+      out.data[oy * w + x] = data[y0 * w + x];
     }
   }
   return out;
@@ -438,9 +610,8 @@ export function flattenCurl(img, curl, { fill = 255 } = {}) {
  * and sized, with dust taken out: what the recogniser reads. `gray` is the same page before its ink was
  * separated: what the review screen shows, so the two line up pixel for pixel. `angle` is the turn it
  * was given and `scale` the size, both for the record; `curl` the most its flattening moved any of it,
- * in pixels, 0 where the page lay flat (and where it is not 0, the angle is only part of the
- * straightening: a bow and a turn cannot be told apart, and the bow's fit levels what the turn left);
- * `blobs` the marks of ink on `ink`.
+ * in pixels, 0 where the page lay flat. On a curled page `angle` is the turn its columns say, which
+ * its rows cannot: a bow slopes them as a turn does; `blobs` the marks of ink on `ink`.
  */
 export function conditionScan(gray) {
   // Grain first: a scanner's noise and a photograph's are finer than any stroke, and left in they
@@ -462,12 +633,32 @@ export function conditionScan(gray) {
   let marks = inkBlobs(ink, { dropBelow: dust });
   // Curl, measured on the page once it is straightened and sized, so the bow is all that is left to fit.
   const curl = measureCurl(marks, ink.width, ink.height);
+  let turned = angle;
   if (curl.amount) {
     shaped = flattenCurl(shaped, curl, { fill: paperShade(shaped) });
     ink = sauvola(shaped, { radius: TARGET_GLYPH, k: SAUVOLA_K });
     marks = inkBlobs(ink, { dropBelow: dust });
+    // The flattening only moves the page up and down, so it levels a turn's rows but not its columns:
+    // a bow taken for a turn leaves the columns leaning by what was turned too far. The lean is that
+    // error, and the page's real turn is what was turned less it.
+    const lean = measureLean(marks);
+    if (Math.abs(lean) >= 0.002) {
+      shaped = shearRows(shaped, lean, { fill: paperShade(shaped) });
+      ink = sauvola(shaped, { radius: TARGET_GLYPH, k: SAUVOLA_K });
+      marks = inkBlobs(ink, { dropBelow: dust });
+      turned = angle + (Math.atan(lean) * 180) / Math.PI;
+    }
+    turned = Math.abs(turned) < 0.1 ? 0 : Math.round(turned * 100) / 100;
   }
-  return { ink, gray: shaped, angle, scale, curl: curl.amount, blobs: marks };
+  // Last, the creases: their shadows taken off the paper (evenPaper), and what is left of a line, a
+  // thin crease or a table's rule, taken out (removeLines). Measured above with them in, which does no
+  // harm (a rule is level where the print is), and taken out of what the recogniser reads only.
+  // Only where a line was found: a page with none is read as it was.
+  if (removeLines(ink).removed) {
+    ink = removeLines(sauvola(evenPaper(shaped), { radius: TARGET_GLYPH, k: SAUVOLA_K })).ink;
+    marks = inkBlobs(ink, { dropBelow: dust });
+  }
+  return { ink, gray: shaped, angle: turned, scale, curl: curl.amount, blobs: marks };
 }
 
 /** Sauvola's k: how far below its neighbourhood a pixel must be to be ink. Low, for faded print. */

@@ -297,9 +297,14 @@ const HEADER_WORDS = [
   ['address', /^(?:address|offset|start\s*address|addr\.?)$/i],
 ];
 
-// A trailing mark is let go: a picture's "CC#" comes back as "CC\u00bb" as often as not.
+// A trailing mark is let go: a picture's "CC#" comes back as "CC\u00bb" as often as not. And the
+// recogniser's other ways with it: a thin stroke before the # ("CCi#", "CC|#"), the # read as "it" or
+// "H" ("CCit", "CCH"), a C doubled ("ccC#"). Each of those, met on a picture of a chart, left every
+// number in it stuck to its name. A header is only taken as one on a line of headers, so none of
+// these spellings is taken for a header word on its own.
+const CC_MANGLED = /^c{2,3}\s*(?:[il1|!]?\s*#|[il1|!]?t|h)$/i;
 const headerType = (text) => {
-  const plain = norm(text);
+  const plain = CC_MANGLED.test(norm(text)) ? 'CC#' : norm(text);
   const bare = plain.replace(/[^A-Za-z0-9#.)]+$/, '');
   return HEADER_WORDS.find(([, re]) => re.test(plain) || (bare && re.test(bare)))?.[0] ?? null;
 };

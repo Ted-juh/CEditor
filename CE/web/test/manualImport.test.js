@@ -246,6 +246,14 @@ test('a plain-text transcription: tab or space separated, CC numbers marked or u
   assert.deepEqual(rows.map((r) => [r.name, r.cc]), [['Cutoff', 74], ['Resonance', 71], ['Filter Drive', null]]);
 });
 
+test('a CC header the recogniser mangled ("CCi#", "CCit", "ccC#") still names its column', () => {
+  for (const header of ['CCi#', 'CCl#', 'CC|#', 'CCit', 'CCH', 'ccC#', 'CC#']) {
+    const text = ['Control Change List', `${header}    Parameter    Range`, '5    Glide Time    0-127', '7    Volume    0-127'].join('\n');
+    const { rows } = findCandidates(readManualText(text).pages);
+    assert.deepEqual(rows.map((r) => [r.name, r.cc]), [['Glide Time', 5], ['Volume', 7]], header);
+  }
+});
+
 test('no imported parameter is ever emitted as verified', async () => {
   const manual = await readPdf(textPdf([[{ x: 50, y: 30, text: 'Control Change List', size: 16 }, ...chartRuns([{ cc: 74, name: 'Cutoff', range: '0-127' }, { cc: 64, name: 'Sustain', options: [{ value: 0, label: 'Off' }, { value: 64, label: 'On' }] }])]]));
   const bytes = new Uint8Array([1, 2, 3]);

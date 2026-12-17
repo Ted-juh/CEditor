@@ -2076,9 +2076,10 @@ Device Profile**. Its screens are listed on the left:
   (8 for B, 0 for D) fits between its neighbours, and said. A name misread with a look-alike letter
   ("Oscl" for "Osc1", "Fiiter" for "Filter") is put right where exactly one spelling is a word that
   other device profiles use, and the row says what was read; a name can still be misread in other
-  ways, so read the names against the page. A page that bows off the spine (a photograph of an open
-  book) is flattened before it is read, and the page shown says so; one that is also creased or folded
-  is not. Very small or blurred print reads poorly: a scan at 300 dpi reads best.
+  ways, so read the names against the page. A page that bows off the spine, falls into it or is folded
+  (a photograph of an open book) is flattened before it is read, and the page shown says so and how far
+  it was turned; a crease's shadow across the print is taken out. Very small or blurred print reads
+  poorly: a scan at 300 dpi reads best.
 
   **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
   **Capture** on a list of what came from the manual. Each parameter is named in turn: press
@@ -2119,6 +2120,13 @@ Device Profile**. Its screens are listed on the left:
   is believed: the address is changed to the byte that moved, and the card says what the manual
   printed. A parameter from the manual with an address and no controller says so on **Check them on
   the synth**: skip it there and learn it from a dump.
+
+  Not every dump starts at its block's first address: one may leave out the patch name, so its byte 0
+  is the manual's `00 10`. Capture works out where a dump starts from the fields it already places
+  (each one's address less its position), or from two learned bytes that are off from the manual by the
+  same amount; the card then says where the dump starts. One byte off on its own is still taken for a
+  misprint, as before. Whole addresses (`10 00 00 0B`) and a manual's addresses within a block
+  (`00 0B`) are counted apart.
 
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.

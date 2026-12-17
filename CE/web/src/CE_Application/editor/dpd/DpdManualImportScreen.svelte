@@ -515,7 +515,7 @@
               {/each}
             {/if}
           </div>
-          {#if page.picture}<div class="mi-pagenote dim">Read from the picture{page.picture.curl ? ', flattened where the page bowed' : page.picture.angle ? `, straightened by ${Math.abs(page.picture.angle).toFixed(1)}°` : ''}. This is the page as the reader saw it.</div>
+          {#if page.picture}<div class="mi-pagenote dim">Read from the picture{page.picture.angle ? `, straightened by ${Math.abs(page.picture.angle).toFixed(1)}°` : ''}{page.picture.curl ? `${page.picture.angle ? ' and' : ','} flattened where the page bowed` : ''}. This is the page as the reader saw it.</div>
           {:else}<div class="mi-pagenote">A picture, not read yet.</div>{/if}
         {:else if manual.kind === 'pdf'}
           <div class="mi-sheet">

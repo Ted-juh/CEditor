@@ -171,9 +171,30 @@ read on request, from the same review screen. What was built, against the plan a
   taken out, descenders dropped in two more passes. It is undone only where it is worth a fifth of a
   character's height and levels the runs much better than they were, so a flat page is never touched.
   On the chart test, curled 40 to 180 pixels at the foot with and without a turn, every name and CC
-  read (unflattened: as few as 5 of 12, and one CC wrong); a fold, a crease and the sideways squeeze
-  toward the spine are not modelled. A bow and a turn cannot be told apart from the print, so a
-  flattened page's review says "flattened" rather than quoting an angle.*
+  read (unflattened: as few as 5 of 12, and one CC wrong). Two refinements the same day: runs reach
+  across a table's gaps (eight characters' heights), since a cell alone is too short to show a bow and
+  a page bowed 40 pixels went unflattened; and pixels move whole, since a fractional move blurs every
+  column and a page bowed into the spine then read "CC#" as "CCit" on its half that had not moved.*
+- *The turn of a curled page: a bow slopes rows as a turn does, so the skew from the baselines takes
+  part of the bow for a turn (4.8 degrees on an unturned page). The flattening moves the page only up
+  and down, which levels the rows of a turn but leaves its columns leaning by what was turned too far.
+  So the lean is measured, as the one that stacks the starts and ends of the runs of letters into the
+  fewest places, sheared out, and the reported turn corrected by it: within half a degree on every
+  test page. (A first attempt read the turn off the bow's own slope at the page's middle, and was up
+  to a degree and a half out.)*
+- *A page falling into the spine at its right, a fold (a sharp bend), and the squeeze toward the spine:
+  the first two are flattened by the same fit, every name and CC read; the squeeze, up to 200 pixels,
+  costs nothing and is not undone.*
+- *Creases: a fold's shadow across the print. Its shade is divided out along the rows (a closing along
+  each row, half a character either way, finds the paper; a closing in both directions filled the
+  crease in with the paper above and below it), and a line left, a thin crease or a table's rule, is
+  taken out of the thresholded page where it is not a stroke of a letter (ink above and below). Only
+  where a line is found, and only where a line is mostly paper on both sides: a blurred fax's words
+  run together into strokes as long, and are letters. A shadow twenty pixels across used to take
+  the top half of every letter it crossed; all the test's creases now read in full.*
+- *The "CC#" header was the weak point all of this kept finding: "CCi#", "CCit", "ccC#", each of which
+  left every number in the chart stuck to its name. The importer now takes that family of spellings,
+  on a line of headers only.*
 - *Table recovery is S1's own, fed the recogniser's word boxes: the page is OCR'd as one block of
   lines (PSM 6; the sparse mode dropped a chart's lone single digits) and S1 rebuilds the rows and
   columns from where the words are. Per-cell OCR is done only where it pays, for numbers.*

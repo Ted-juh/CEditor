@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
-  conditionScan, encodePgm, grayImage, inkBlobs, measureCurl, paperShade, readScannedPage, renderPdfPageGray,
+  conditionScan, encodePgm, evenPaper, grayImage, inkBlobs, measureCurl, paperShade, removeLines, readScannedPage, renderPdfPageGray,
   sauvola, scanNotes, tesseractEngine, transformGray,
 } from '../src/CE_Application/utils/manualScan.js';
 import { candidatesToModel, closeManual, findCandidates, readManualPdf } from '../src/CE_Application/utils/manualImport.js';
@@ -36,7 +36,11 @@ const CHART = [
 // How a scanner and a phone spoil a page. "phone": a photograph at 150 dpi, turned, soft, faded,
 // yellowed, in a shadow and grainy; "fax": 105 dpi and soft, past what the recogniser reads well;
 // "curled": a page bowing off a book's spine, its sides 90 pixels lower than its middle at the foot,
-// as it is (read unflattened it lost two names and three CCs) and photographed crooked as well.
+// as it is (read unflattened it lost two names and three CCs) and photographed crooked as well;
+// "into the spine": a book's page falling away into the gutter at its right, squeezed toward it as
+// well; "folded": a sharp bend, the part past it dropping in a straight line; "creased": a fold's
+// shadow twenty pixels across struck through the print (it took the top half off every letter it
+// crossed, and "Resonance" with them), and a thinner one on a turned and grainy page.
 const SPOILED = {
   clean: {},
   turned: { rotate: 2.2 },
@@ -45,6 +49,10 @@ const SPOILED = {
   fax: { scale: 0.35, blur: 2 },
   curled: { curl: 90 },
   'curled and turned': { curl: 130, rotate: 1.5, noise: 12, paper: 235 },
+  'into the spine': { spine: 120, squeeze: 120, rotate: 1 },
+  folded: { fold: { at: 0.45, drop: 120 } },
+  creased: { crease: { y: 0.6, slope: -0.03, dark: 0.6, width: 10 } },
+  'creased and turned': { crease: { y: 0.3, slope: 0.08, dark: 0.5, width: 8 }, rotate: 1, noise: 10, paper: 235 },
 };
 
 let ocr = null;
@@ -106,18 +114,48 @@ test('a crooked page is straightened by the turn its baselines show', () => {
   assert.equal(conditionScan(gray).angle, 0, 'a straight page is left as it is');
 });
 
-test('a curled page is flattened by the bow its lines show, and a flat one left as it was', () => {
+test('a curled page is flattened by the bow its lines show and turned by what its columns show; a flat one left as it was', () => {
   const { gray } = drawChart(CHART, { dpi: 300 });
   assert.equal(conditionScan(gray).curl, 0, 'a flat page');
   assert.equal(conditionScan(spoil(gray, { rotate: 2.2 })).curl, 0, 'a crooked page is turned, not bent');
   assert.equal(conditionScan(spoil(gray, { contrast: 0.35, paper: 215, noise: 25, light: 0.5 })).curl, 0, 'a faded one');
-  for (const curl of [60, 130]) {
-    const page = conditionScan(spoil(gray, { curl, rotate: 1 }));
+  for (const [curl, turn] of [[40, 3], [60, 1], [90, 0], [130, -2]]) {
+    const page = conditionScan(spoil(gray, { curl, rotate: turn }));
     assert.ok(page.curl > curl * 0.8, `curled ${curl}: flattened by ${page.curl}`);
+    // The turn its columns say, not the one its bowed rows looked like (up to 6 degrees off).
+    assert.ok(Math.abs(page.angle + turn) <= 0.5, `curled ${curl}, turned ${turn}: straightened by ${page.angle}`);
     // Flattened, the lines run level: what is left to find is less than is worth undoing.
     const again = measureCurl(page.blobs, page.ink.width, page.ink.height);
     assert.equal(again.amount, 0, `curled ${curl}: ${again.measured?.toFixed(1)} pixels of bow left`);
   }
+});
+
+test('a line through the print is taken out, and the strokes of the letters it crosses kept', () => {
+  // A letter H, its bar level with a line that runs across the page through it.
+  const ink = grayImage(300, 60, 255);
+  const dot = (x, y) => { ink.data[y * 300 + x] = 0; };
+  for (let y = 10; y < 50; y += 1) for (const x of [100, 101, 102, 103, 130, 131, 132, 133]) dot(x, y);
+  for (let y = 28; y < 33; y += 1) for (let x = 0; x < 300; x += 1) dot(x, y);
+  const { ink: out, removed } = removeLines(ink);
+  const at = (x, y) => out.data[y * 300 + x];
+  assert.ok(removed > 0);
+  assert.equal(at(20, 30), 255, 'the line beside the letter is gone');
+  assert.equal(at(115, 30), 255, 'and between its strokes');
+  assert.equal(at(101, 30), 0, 'the strokes it crossed are whole');
+  assert.equal(at(131, 30), 0);
+  // A page of print with no line has nothing taken out.
+  const { gray } = drawChart(CHART, { dpi: 300 });
+  assert.equal(removeLines(conditionScan(gray).ink).removed, 0);
+});
+
+test('a crease\'s shadow is divided out along the rows: the letters under it as dark as anywhere', () => {
+  const { gray } = drawChart(CHART, { dpi: 300 });
+  const creased = spoil(gray, { crease: { y: 0.5, dark: 0.6, width: 10 } });
+  const even = evenPaper(creased);
+  const row = Math.round(gray.height * 0.5);
+  // Paper under the crease's darkest row, beside the print, comes back to the paper's shade.
+  assert.ok(creased.data[row * gray.width + 20] < 120, 'dark under the crease');
+  assert.ok(even.data[row * gray.width + 20] > 230, `${even.data[row * gray.width + 20]} after`);
 });
 
 test('text is brought to the size the recogniser reads, and left alone near it', () => {
@@ -222,7 +260,8 @@ for (const [name, spoiling] of Object.entries(SPOILED)) {
     const { named, numbered, wrong } = score(rows, CHART);
     t.diagnostic(`${name}: turned back ${read.angle}\u00b0, flattened ${read.curl}, scaled ${read.scale.toFixed(2)}; ${rows.length} rows, ${named} names and ${numbered} CCs of ${CHART.length} exactly`);
     assert.deepEqual(wrong, [], 'nothing wrong that the row does not say');
-    const want = { clean: [12, 12], turned: [12, 12], faded: [12, 12], phone: [7, 7], fax: [0, 0], curled: [11, 11], 'curled and turned': [11, 10] }[name];
+    const want = { clean: [12, 12], turned: [12, 12], faded: [12, 12], phone: [7, 7], fax: [0, 0], curled: [11, 11], 'curled and turned': [11, 10],
+      'into the spine': [11, 11], folded: [11, 11], creased: [11, 11], 'creased and turned': [11, 11] }[name];
     assert.ok(named >= want[0], `${named} names read exactly`);
     assert.ok(numbered >= want[1], `${numbered} CCs read exactly`);
   });

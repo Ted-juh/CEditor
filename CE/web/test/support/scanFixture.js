@@ -63,9 +63,16 @@ function random(seed) {
  * resolution, 0.5 halves it), `contrast` (ink this much of the way to the paper's shade, 1 untouched),
  * `paper` (the paper's grey), `light` (a shadow across the page, this dark at its darkest), and
  * `noise` (grain, this many levels either way). Seeded, so a test sees the same picture every run.
+ * The shape of the paper first: `curl` (curlPage), `spine`, `fold`, `squeeze` (bookPage) and
+ * `crease` (creased).
  */
-export function spoil(gray, { rotate = 0, blur = 0, scale = 1, contrast = 1, paper = 255, light = 0, noise = 0, seed = 7, curl = 0 } = {}) {
+export function spoil(gray, {
+  rotate = 0, blur = 0, scale = 1, contrast = 1, paper = 255, light = 0, noise = 0, seed = 7, curl = 0,
+  spine = 0, fold = null, squeeze = 0, crease = null,
+} = {}) {
   let img = curl ? curlPage(gray, curl) : gray;
+  if (spine || fold || squeeze) img = bookPage(img, { spine, fold, squeeze });
+  if (crease) img = creased(img, crease);
   img = rotate || scale !== 1 ? transformGray(img, { degrees: rotate, scale }) : img;
   if (blur > 1) img = boxBlur(img, Math.round(blur));
   const out = grayImage(img.width, img.height, 0);
@@ -104,6 +111,58 @@ export function curlPage(img, amount) {
       const a = y0 >= 0 && y0 < h ? img.data[y0 * w + x] : 255;
       const b = y0 + 1 >= 0 && y0 + 1 < h ? img.data[(y0 + 1) * w + x] : 255;
       out.data[y * w + x] = a * (1 - f) + b * f;
+    }
+  }
+  return out;
+}
+
+/**
+ * A page of a book photographed with its spine at the right: the paper falls away into the gutter,
+ * so its lines drop by up to `spine` pixels over the right half, steeply at the end; a `fold`
+ * (`{ at, drop }`: a fraction of the width, and pixels) is a sharp bend there, everything past it
+ * dropping in a straight line to `drop` at the edge; and `squeeze` pulls what is near the spine in by
+ * up to that many pixels, the paper seen ever more edge-on.
+ */
+export function bookPage(img, { spine = 0, fold = null, squeeze = 0 } = {}) {
+  const { width: w, height: h } = img;
+  const out = grayImage(w, h, 255);
+  const sample = (sx, sy) => {
+    const x0 = Math.floor(sx);
+    const y0 = Math.floor(sy);
+    if (x0 < 0 || y0 < 0 || x0 + 1 >= w || y0 + 1 >= h) return 255;
+    const fx = sx - x0;
+    const fy = sy - y0;
+    const at = (x, y) => img.data[y * w + x];
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+  };
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const t = x / w;
+      let drop = 0;
+      if (spine && t > 0.5) drop += spine * ((t - 0.5) / 0.5) ** 3;
+      if (fold && t > fold.at) drop += fold.drop * (t - fold.at) / (1 - fold.at);
+      // What is at x on the photograph was further toward the spine on the page.
+      const sx = x + squeeze * t ** 3;
+      out.data[y * w + x] = sample(sx, y - drop);
+    }
+  }
+  return out;
+}
+
+/**
+ * A crease across the page: a dark line `{ y, slope, dark, width }` (a fraction of the height where it
+ * crosses the middle, its rise across the page as a fraction of the width, how dark at its darkest as
+ * a fraction, and how wide in pixels) with a lighter edge beside it, as a fold flattened out again shows.
+ */
+export function creased(img, { y: at = 0.5, slope = 0, dark = 0.35, width = 6 } = {}) {
+  const { width: w, height: h } = img;
+  const out = grayImage(w, h, 255);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const line = at * h + slope * (x - w / 2);
+      const d = (y - line) / width;
+      const shade = 1 - dark * Math.exp(-d * d) + dark * 0.4 * Math.exp(-((d - 1.5) ** 2));
+      out.data[y * w + x] = Math.max(0, Math.min(255, img.data[y * w + x] * shade));
     }
   }
   return out;
