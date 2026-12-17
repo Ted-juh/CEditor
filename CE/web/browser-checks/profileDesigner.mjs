@@ -474,6 +474,67 @@ await check('Capture asks the synth for the profile\'s dump and learns a control
   await page.close();
 });
 
+await check('A manual\'s address map checked by a dump: the name offered at the byte that moved, the address agreeing, and undone', async () => {
+  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.ceditor-device.json'), 'utf8'))).model, dpdLibrary);
+  const common = gaia.dumps.find((d) => d.id === 'common');
+  const source = dumpSources(gaia).find((d) => d.id === 'common');
+  const data = Array.from({ length: common.message.payload.size }, (_, i) => (i * 7) % 100);
+  const answer = () => {
+    const body = [...source.prefix, ...data];
+    const cs = common.message.checksum;
+    return { [hexOf(source.request)]: [hexOf([...body, checksumOf(cs.type, body.slice(cs.fromOffset, cs.toOffset + 1)), 0xF7])] };
+  };
+  const { page, errors } = await open('roland-gaia-sh01', '&synth=1');
+  await shown(page, 20000);
+  // Two rows of an address map, at bytes the GAIA's own profile leaves unmapped (46 and 47).
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const map = [
+    'Patch Common',
+    '+------+-----------+------------------------------------+',
+    '| 00 2E | 0aaa aaaa | Secret Level             (0 - 127) |',
+    '| 00 2F | 0aaa aaaa | Secret Depth             (0 - 127) |',
+    '+------+-----------+------------------------------------+',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'map.txt', mimeType: 'text/plain', buffer: Buffer.from(map) });
+  await page.locator('.screen.active button', { hasText: 'Add 2 to this profile' }).click();
+
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const screen = page.locator('.screen.active');
+  await screen.locator('.dump-choice select').selectOption('common');
+  await page.evaluate((book) => { window.__answerBook = book; }, answer());
+  await screen.locator('button', { hasText: 'Start a session' }).click();
+  for (let i = 1; i <= 3; i += 1) {
+    await screen.locator('button', { hasText: 'Take a baseline dump' }).click();
+    await screen.locator('.pill', { hasText: `${i}/3` }).waitFor();
+  }
+  await screen.locator('button', { hasText: 'Start capturing' }).click();
+  for (const [n, value] of [[1, 0], [2, 64], [3, 127]]) {
+    data[46] = value;
+    await page.evaluate((book) => { window.__answerBook = book; }, answer());
+    await screen.locator('button', { hasText: 'Captured' }).click();
+    await screen.locator('.note.inline', { hasText: `${n} observation` }).waitFor();
+  }
+  await screen.locator('.hypothesis', { hasText: /one byte at offset 46\b/ }).waitFor();
+  await screen.locator('button', { hasText: 'Name it' }).click();
+  // The manual's name for the byte that moved, offered; Secret Depth is at 47, and is not.
+  const offered = screen.locator('.from-manual');
+  assert.match((await offered.textContent()).replace(/\s+/g, ' '), /puts this at 00 2E, offset 46 of the dump/);
+  assert.equal(await offered.locator('button').count(), 1);
+  await offered.locator('button', { hasText: 'Secret Level' }).click();
+  assert.equal(await screen.locator('input[placeholder^="Name"]').inputValue(), 'Secret Level');
+  await screen.locator('label.check input').check();
+  await screen.locator('button', { hasText: 'Keep it' }).click();
+  await screen.locator('.add-to-profile', { hasText: 'Add 1 to the profile' }).click();
+  await screen.locator('.harvested li[data-outcome="extended"] [data-address="agrees"]').waitFor();
+  await screen.locator('.learned .in-profile').waitFor();
+  // Undo takes the field back out of the dump, and it can be added again.
+  await page.evaluate(() => window.__undo());
+  await screen.locator('.add-to-profile', { hasText: 'Add 1 to the profile' }).waitFor();
+  assert.equal(await screen.locator('.learned .in-profile').count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 await check('From the manual: a plain-text transcription, its rows lit on its lines', async () => {
   const { page, errors } = await open('no-such-profile');
   await page.locator('.tnode', { hasText: 'From the manual' }).click();

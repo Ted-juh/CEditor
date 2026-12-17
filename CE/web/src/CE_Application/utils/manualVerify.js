@@ -73,7 +73,7 @@ function spanOf(parameter) {
 
 /**
  * The parameters still to be checked on the hardware, in the order the manual gave them:
- * `[{ scope, index, id, name, group, wire, page, span }]`.
+ * `[{ scope, index, id, name, group, wire, page, span, address }]`.
  */
 export function verifyList(model) {
   const out = [];
@@ -83,6 +83,7 @@ export function verifyList(model) {
       out.push({
         scope, index, id: parameter.id, name: parameter.name ?? parameter.id, group: parameter.group ?? '',
         wire: wireController(parameter), page: parameter.source?.page ?? null, span: spanOf(parameter),
+        address: parameter.address ?? null,
       });
     });
   }

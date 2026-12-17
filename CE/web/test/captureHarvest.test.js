@@ -9,7 +9,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { OUTCOME, harvestIntoModel, harvestSummary, learnedCodec, learnedWire, markWritten } from '../src/CE_Application/utils/captureHarvest.js';
+import {
+  ADDRESS, OUTCOME, addressOffset, harvestIntoModel, harvestSummary, learnedCodec, learnedWire, manualAtOffset, markWritten, offsetAddress,
+} from '../src/CE_Application/utils/captureHarvest.js';
+import { candidatesToModel } from '../src/CE_Application/utils/manualImport.js';
+import { verifyList } from '../src/CE_Application/utils/manualVerify.js';
 import { CONFIDENCE } from '../src/CE_Application/utils/captureInference.js';
 import { newProfileModel } from '../src/CE_Application/editor/dpd/dpdNewProfile.js';
 import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
@@ -164,6 +168,14 @@ test('an offset the dump already maps: the same name confirms it, another is not
   assert.match(results[1].why, new RegExp(`offset ${mapped.offset} of .* is already ${holder.name} in the profile`));
 });
 
+test('a byte inside a wider field is that field\'s: the patch name\'s twelve bytes', () => {
+  const before = gaiaModel();
+  const name = before.dumps.find((d) => d.id === 'common').layout.find((e) => e.offset === 0);
+  const { results } = harvestIntoModel(before, session(fromDump('Something', 'common', [5])));
+  assert.equal(results[0].outcome, OUTCOME.skipped);
+  assert.match(results[0].why, new RegExp(`offset 5 of .* is already ${holderOf(before, name.param).name}`));
+});
+
 test('a name the profile has, missing from the dump, gets its place there', () => {
   const before = gaiaModel();
   const common = before.dumps.find((d) => d.id === 'common');
@@ -174,6 +186,10 @@ test('a name the profile has, missing from the dump, gets its place there', () =
   assert.equal(results[0].outcome, OUTCOME.extended, results[0].why);
   const entry = model.dumps.find((d) => d.id === 'common').layout.find((e) => e.offset === removed.offset);
   assert.equal(entry.param, `${scopeOf(before, holder)}.${holder.id}`);
+  // Undone, the parameter is still there and its place in the dump is not: it can be added again.
+  const s1 = markWritten(session(fromDump(holder.name, 'common', [removed.offset])), results);
+  assert.equal(harvestIntoModel(model, s1).results[0].outcome, OUTCOME.written);
+  assert.equal(harvestIntoModel(before, s1).results[0].outcome, OUTCOME.extended);
 });
 
 test('codecs: one byte, two, nibbles, and bits; nothing for a shape Capture could not read', () => {
@@ -186,4 +202,74 @@ test('codecs: one byte, two, nibbles, and bits; nothing for a shape Capture coul
   assert.equal(learnedCodec({ kind: 'scattered', offsets: [1, 9] }), null);
   assert.equal(learnedWire({ kind: 'cc', controller: 128 }), null);
   assert.deepEqual(learnedWire({ kind: 'nrpn', controller: 129 }), { msg: 'nrpn', nrpn: '01 01' });
+});
+
+// --- A manual's addresses, checked against a dump ----------------------------------------------------
+
+/** What the importer makes of an address map with two blocks, and a dump of the first block. */
+function manualWithDump() {
+  const row = (group, name, bytes, line) => ({ accepted: true, name, group, address: { bytes }, page: 4, line });
+  const { profile } = candidatesToModel([
+    row('Patch Common', 'Level', [0x00, 0x0B], 1),
+    row('Patch Common', 'Pan', [0x00, 0x0C], 2),
+    row('Patch Common', 'Arp Grid', [0x01, 0x05], 3),
+    row('Tone', 'Level', [0x00, 0x10], 4),
+  ], { label: 'Address Synth' });
+  profile.dumps = [{
+    id: 'common', name: 'Patch Common',
+    message: { matcher: { prefix: ['F0', '41', '10', '12'], suffix: ['F7'] }, payload: { offset: 4, size: 140 } },
+    layout: [],
+  }];
+  return profile;
+}
+
+test('an address is the offset of its byte in its block\'s dump, seven bits a byte', () => {
+  assert.equal(addressOffset('00 0B'), 11);
+  assert.equal(addressOffset('01 05'), 133);
+  assert.equal(addressOffset('00 80'), null, 'not a 7-bit address');
+  assert.equal(offsetAddress(133, 2), '01 05');
+  assert.equal(offsetAddress(11, 4), '00 00 00 0B');
+});
+
+test('what the manual puts at the byte that moved: one name per block that has that address', () => {
+  const model = manualWithDump();
+  assert.deepEqual(manualAtOffset(model, 11).map((m) => `${m.group} · ${m.name}`), ['Patch Common · Level']);
+  assert.deepEqual(manualAtOffset(model, 133).map((m) => m.name), ['Arp Grid']);
+  assert.deepEqual(manualAtOffset(model, 50), []);
+  // The verify card knows a parameter with no controller has an address to learn from a dump.
+  assert.equal(verifyList(model).find((e) => e.name === 'Pan').address, '00 0C');
+});
+
+test('the dump agrees with the manual\'s address: the parameter gets its place, and is confirmed', () => {
+  const before = manualWithDump();
+  const { model, results } = harvestIntoModel(before, session(
+    fromDump('Level', 'common', [11], 'u7', { group: 'Patch Common', confidence: CONFIDENCE.confirmed }),
+  ), { today: TODAY });
+  assert.equal(results[0].outcome, OUTCOME.extended, results[0].why);
+  assert.equal(results[0].address, ADDRESS.agrees);
+  assert.match(results[0].why, /where the manual's address 00 0B puts it/);
+  const level = all(model).find((p) => p.group === 'Patch Common' && p.name === 'Level');
+  assert.equal(level.provenance.verifiedOnHardware, TODAY);
+  assert.equal(level.address, '00 0B');
+  assert.deepEqual(model.dumps[0].layout, [{ param: `global.${level.id}`, offset: 11 }]);
+  const tone = all(model).find((p) => p.group === 'Tone');
+  assert.equal(tone.provenance.verifiedOnHardware, null, 'the other block\'s Level is not this one');
+  assert.deepEqual(errorsOf(model), errorsOf(before));
+  assert.ok(buildLegacyProfile(resolveModel(model, library), { legacyId: 'address-synth' }).dumpDefinitions[0].mappings.length === 1);
+});
+
+test('the dump disagrees: the synth is believed, the address rewritten, and both are said', () => {
+  const { model, results } = harvestIntoModel(manualWithDump(), session(fromDump('Pan', 'common', [13])), { today: TODAY });
+  assert.equal(results[0].address, ADDRESS.differs);
+  assert.match(results[0].why, /the manual printed 00 0C, the synth puts it at 00 0D, and the synth is believed/);
+  const pan = all(model).find((p) => p.name === 'Pan');
+  assert.equal(pan.address, '00 0D');
+  assert.equal(pan.provenance.verifiedOnHardware, null, 'probable, so not confirmed on the hardware');
+});
+
+test('a name the manual repeats is told apart by the offset when no group was given', () => {
+  const { model, results } = harvestIntoModel(manualWithDump(), session(fromDump('level', 'common', [16])));
+  assert.equal(results[0].address, ADDRESS.agrees, results[0].why);
+  const tone = all(model).find((p) => p.group === 'Tone');
+  assert.equal(model.dumps[0].layout[0].param, `global.${tone.id}`);
 });

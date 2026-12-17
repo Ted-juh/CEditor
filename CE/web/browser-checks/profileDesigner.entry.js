@@ -7,6 +7,10 @@
 import { mount } from 'svelte';
 import DeviceProfileDesignerV2 from '../src/CE_Application/editor/DeviceProfileDesignerV2.svelte';
 import { latestMidiInputMessage, profileSources } from '../src/CE_Application/stores/deviceProfiles.js';
+import { undo } from '../src/CE_Application/stores/history.js';
+
+// Edit > Undo, as the app's menu and Ctrl+Z call it.
+window.__undo = () => undo();
 
 // What a synth on the device's MIDI input sends, as the engine hands it over (midiInputMessage).
 window.__synthSends = (hex) => latestMidiInputMessage.set({ ok: true, deviceRole: 'mainSynth', messageType: 'cc', hex, timestampSeconds: performance.now() / 1000 });

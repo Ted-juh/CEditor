@@ -22,6 +22,13 @@
  *   - a controller or an offset the profile already gives to ANOTHER parameter. Two parameters on
  *     one controller is a profile that fights itself; the person decides which is right.
  *
+ * A MANUAL'S ADDRESS (S4 of the manual importer) is a candidate until a dump says otherwise. Bytes
+ * learned at offset N and named as a parameter that has a printed address are the check: the
+ * address read as an offset in its block's dump (7 bits a byte, "00 0B" is 11) agrees, and the
+ * parameter gets its place in the dump; or it does not, and the synth is believed, the address
+ * rewritten to the offset's and both said. `manualAtOffset` is the other half: the names a manual
+ * puts at the offset Capture found, offered when the moving byte is named.
+ *
  * ALREADY THERE is not a conflict. A learned controller or offset that the profile already gives a
  * parameter of the same name is the profile confirmed, and a confirmed entry stamps that parameter
  * verifiedOnHardware. A learned entry whose name the profile has, with no controller or no place in
@@ -45,6 +52,60 @@ export const OUTCOME = {
 const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 const norm = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const slug = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'parameter';
+
+/** What a dump said about a manual's printed address. */
+export const ADDRESS = { agrees: 'agrees', differs: 'differs' };
+
+const toBytes = (hex) => String(hex ?? '').trim().split(/\s+/).filter(Boolean).map((h) => parseInt(h, 16));
+
+/**
+ * A relative address as the offset of its byte in a dump of its block: "00 0B" is 11, "01 05" is
+ * 133. Seven bits a byte, the arithmetic of the address maps the manual importer reads (S4), which
+ * counts addresses the same way (manualImport addressValue). Null for anything that is not one.
+ */
+export function addressOffset(hex) {
+  const bytes = toBytes(hex);
+  if (!bytes.length || bytes.some((b) => !Number.isInteger(b) || b < 0 || b > 0x7F)) return null;
+  return bytes.reduce((n, b) => n * 128 + b, 0);
+}
+
+/** The other way: an offset as an address of `width` bytes. */
+export function offsetAddress(offset, width = 2) {
+  const bytes = [];
+  let rest = offset;
+  for (let i = 0; i < Math.max(1, width); i += 1) { bytes.unshift(rest % 128); rest = Math.floor(rest / 128); }
+  return bytes.map(hex2).join(' ');
+}
+
+/**
+ * The parameters read from a manual whose printed address is this offset: what to suggest naming a
+ * dump's moving byte. One per block the address table has, typically, since every block counts from
+ * 00 00; the group says which. `[{ scope, id, name, group, address }]`.
+ */
+export function manualAtOffset(model, offset) {
+  if (!Number.isInteger(offset)) return [];
+  return everyParameter(model)
+    .filter(({ p }) => p.provenance?.importedFrom === 'manual' && p.address && addressOffset(p.address) === offset)
+    .map(({ scope, p }) => ({ scope, id: p.id, name: p.name ?? p.id, group: p.group ?? '', address: p.address }));
+}
+
+/**
+ * The parameter a learned entry names. A manual repeats names from block to block ("Level" in each
+ * tone), so the group is asked first, and then the one whose printed address is where Capture found
+ * the bytes; failing both, the first of that name.
+ */
+function namedFor(model, entry, offset) {
+  let found = everyParameter(model).filter(({ p }) => norm(p.name ?? p.id) === norm(entry.label));
+  if (found.length > 1 && entry.group) {
+    const inGroup = found.filter(({ p }) => norm(p.group) === norm(entry.group));
+    if (inGroup.length) found = inGroup;
+  }
+  if (found.length > 1 && Number.isInteger(offset)) {
+    const there = found.filter(({ p }) => p.address && addressOffset(p.address) === offset);
+    if (there.length) found = there;
+  }
+  return found[0] ?? null;
+}
 
 /** The wire a learned controller is: `{ msg: 'cc', cc }` or `{ msg: 'nrpn', nrpn: 'MSB LSB' }`, or null. */
 export function learnedWire(entry) {
@@ -127,6 +188,24 @@ function targetOfDump(refs, dump) {
   return { scope, instance: Number(instance) };
 }
 
+/**
+ * How many bytes a layout field covers, as the dump engine counts them (dumps.mjs naturalSize): its
+ * own size, else its codec's, else its parameter's encoding's. A patch name is twelve bytes by its
+ * parameter's text encoding and says so nowhere in the layout.
+ */
+function fieldWidth(e, param) {
+  if (Number.isInteger(e.size) && e.size > 0) return e.size;
+  const codec = e.codec ?? param?.encoding ?? { type: 'u7' };
+  switch (codec.type) {
+    case 'u14': case 'u14-lsb': return 2;
+    case 'nibbles': return codec.bytes ?? 2;
+    case 'bitslice': return Math.max(0, ...(codec.slices ?? []).map((slice) => slice.byte ?? 0)) + 1;
+    case 'text-ascii': return codec.length ?? 1;
+    case 'text-nibbled-ascii': return 2 * (codec.length ?? 1);
+    default: return 1;
+  }
+}
+
 /** The scope a controller learned live goes in: the global one, else the first. Made if none. */
 function liveScope(model) {
   const scopes = Object.entries(model.scopes ?? {});
@@ -195,7 +274,7 @@ function harvestLive(model, entry, today) {
   }
   const range = entry.range && Number.isFinite(entry.range.min) && Number.isFinite(entry.range.max) && entry.range.max > entry.range.min
     ? { min: entry.range.min, max: entry.range.max } : null;
-  const named = all.find(({ p }) => norm(p.name ?? p.id) === norm(entry.label));
+  const named = namedFor(model, entry, null);
   if (named) {
     if (controllerWires(named.p).length) {
       return { outcome: OUTCOME.skipped, scope: named.scope, id: named.p.id, why: `${named.p.name ?? named.p.id} already has another controller; the synth sent ${label}` };
@@ -235,7 +314,8 @@ function harvestDump(model, entry, today) {
   dump.layout ??= [];
   const refs = refIndex(model);
   const span = entry.offsets;
-  const clash = dump.layout.find((e) => Number.isInteger(e.offset) && span.some((o) => o >= e.offset && o < e.offset + (e.size ?? (e.codec?.type === 'u14' || e.codec?.type === 'u14-lsb' ? 2 : 1))));
+  const clash = dump.layout.find((e) => Number.isInteger(e.offset)
+    && span.some((o) => o >= e.offset && o < e.offset + fieldWidth(e, parameterOfRef(model, refs, e.param)?.p)));
   if (clash) {
     const holder = parameterOfRef(model, refs, clash.param);
     const name = holder?.p.name ?? holder?.p.id ?? clash.param;
@@ -258,15 +338,35 @@ function harvestDump(model, entry, today) {
     ...(codec.size > 1 ? { size: codec.size } : {}),
     ...(codec.codec ? { codec: codec.codec } : {}),
   });
-  const named = everyParameter(model).find(({ p }) => norm(p.name ?? p.id) === norm(entry.label));
+  const named = namedFor(model, entry, offset);
   if (named) {
     if (dump.layout.some((e) => parameterOfRef(model, refs, e.param)?.p === named.p)) {
       return { outcome: OUTCOME.skipped, scope: named.scope, id: named.p.id, why: `${named.p.name ?? named.p.id} already has a place in ${dump.name ?? dump.id}; Capture found ${at}` };
     }
     dump.layout.push(layoutEntry(named.scope, named.p.id));
     named.p.encoding ??= codec.encoding;
+    // A manual's address table printed where this parameter is. The dump says where it is.
+    const printed = named.p.address ? addressOffset(named.p.address) : null;
+    if (printed === null) {
+      stamp(named.p, entry, today);
+      return { outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, why: `${at} added to ${named.p.name ?? named.p.id}` };
+    }
+    if (printed === offset) {
+      stamp(named.p, entry, today);
+      return {
+        outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, address: ADDRESS.agrees,
+        why: `${at} added to ${named.p.name ?? named.p.id}, where the manual's address ${named.p.address} puts it`,
+      };
+    }
+    // The synth is believed, as with a controller: the page can be misread or misprinted, or be for
+    // another firmware. The address is rewritten to the one the offset is, in as many bytes.
+    const was = named.p.address;
+    named.p.address = offsetAddress(offset, toBytes(was).length);
     stamp(named.p, entry, today);
-    return { outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, why: `${at} added to ${named.p.name ?? named.p.id}` };
+    return {
+      outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, address: ADDRESS.differs,
+      why: `${at} added to ${named.p.name ?? named.p.id}; the manual printed ${was}, the synth puts it at ${named.p.address}, and the synth is believed`,
+    };
   }
   const scope = target?.scope ?? liveScope(model);
   const id = freshId(model, scope, entry);
@@ -298,7 +398,15 @@ function harvestDump(model, entry, today) {
 export function stillWritten(entry, model) {
   const at = entry?.written;
   if (!at?.scope || !at?.id) return false;
-  return !!model?.scopes?.[at.scope]?.parameters?.some((p) => p.id === at.id);
+  if (!model?.scopes?.[at.scope]?.parameters?.some((p) => p.id === at.id)) return false;
+  // What was written is the dump's field or the controller, not only the parameter: one added to a
+  // parameter already there leaves that parameter behind when it is undone.
+  if (entry.dump) {
+    const dump = (model.dumps ?? []).find((d) => d.id === entry.dump);
+    return !!dump?.layout?.some((e) => e.offset === entry.offsets?.[0]);
+  }
+  const wire = learnedWire(entry);
+  return !wire || everyParameter(model).some(({ p }) => controllerWires(p).some((w) => sameWire(w, wire)));
 }
 
 /** True for an entry a harvest would try to write into `model`. */

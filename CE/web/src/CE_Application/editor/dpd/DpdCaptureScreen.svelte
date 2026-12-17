@@ -36,7 +36,9 @@
   } from '../../utils/manualVerify.js';
   import { activePanel, updatePanel } from '../../stores/panels.js';
   import { CONFIDENCE } from '../../utils/captureInference.js';
-  import { OUTCOME, harvestIntoModel, harvestSummary, harvestable, markWritten, stillWritten } from '../../utils/captureHarvest.js';
+  import {
+    ADDRESS, OUTCOME, harvestIntoModel, harvestSummary, harvestable, manualAtOffset, markWritten, stillWritten,
+  } from '../../utils/captureHarvest.js';
   import { cinfo, cwarn } from '../../stores/console.js';
 
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
@@ -150,6 +152,9 @@
   // parameter's wires, dump bytes as a parameter and its place in that dump's layout. The model is
   // the Designer's, so Undo takes it back out and Save to engine keeps it. What is not written says
   // why, under the button, until the next time.
+  // In a dump session, what a manual's address table printed at the byte that moved.
+  let fromManual = $derived(session?.dumpId && session?.state === CAPTURE_STATE.confirm && session?.hypothesis?.offsets?.length
+    ? manualAtOffset(model, session.hypothesis.offsets[0]) : []);
   let toWrite = $derived((session?.learned ?? []).filter((entry) => harvestable(entry, model)).length);
   let lastHarvest = $state(null);
   function writeIntoProfile() {
@@ -350,7 +355,9 @@
       {:else}
         <p class="lead">Move <b class="vname">{checking.group ? `${checking.group} · ` : ''}{checking.name}</b> on the synth,
           from one end to the other.
-          {#if checking.wire}The manual says <b>{controllerLabel(checking.wire)}</b>.{:else}The manual printed no
+          {#if checking.wire}The manual says <b>{controllerLabel(checking.wire)}</b>.{:else if checking.address}The
+            manual printed no controller for it, but an address, <b>{checking.address}</b>: if the synth sends
+            nothing when it moves, skip it and learn it from a dump below, naming it {checking.name}.{:else}The manual printed no
             controller for it: the synth will say which.{/if}
           {#if checking.page}<span class="vmeta">(page {checking.page})</span>{/if}</p>
         {#if !bridged}
@@ -534,6 +541,20 @@
       <div class="card-head"><h3>Confirm</h3></div>
       <p class="lead">{session.hypothesis?.why}</p>
 
+      {#if fromManual.length}
+        <!-- The manual's address table, asked the other way round: what does it put at the byte that
+             moved? Usually one name per block (every block counts from 00 00); the group says which. -->
+        <div class="from-manual">
+          <p class="note">The manual's address table puts {fromManual.length === 1 ? 'this' : 'these'} at
+            {fromManual[0].address}, offset {session.hypothesis.offsets[0]} of the dump:</p>
+          <div class="row">
+            {#each fromManual as m (m.scope + m.id)}
+              <button class="btn small" onclick={() => { name = m.name; group = m.group; }}>{m.group ? `${m.group} · ` : ''}{m.name}</button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
       <div class="row">
         <input class="field" placeholder="Name — e.g. Filter Cutoff" bind:value={name} />
         <input class="field short" placeholder="Group" bind:value={group} />
@@ -622,6 +643,7 @@
                 <b>{r.label}</b>
                 <span>{r.outcome === OUTCOME.added ? 'added' : r.outcome === OUTCOME.extended ? 'added to the parameter already there'
                   : r.outcome === OUTCOME.confirmed ? 'confirms the profile' : 'not added'}: {r.why}</span>
+                {#if r.address}<span class="pill" data-address={r.address}>{r.address === ADDRESS.agrees ? 'the manual\'s address agrees' : 'the manual\'s address was wrong'}</span>{/if}
               </li>
             {/each}
           </ul>
@@ -709,6 +731,9 @@
   .hypothesis.weak { border-color: #4A3A24; background: #201C14; }
   .hypothesis .pill { align-self: flex-start; }
   .pill.in-profile { color: #6FCF97; border-color: #2F5E44; }
+  .pill[data-address='agrees'] { color: #6FCF97; border-color: #2F5E44; margin-left: 6px; }
+  .pill[data-address='differs'] { color: #F2C94C; border-color: #6A5520; margin-left: 6px; }
+  .from-manual { margin: 4px 0 8px; }
   .harvested ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11px; }
   .harvested li span { color: #999; margin-left: 6px; }
   .harvested li[data-outcome='skipped'] b { color: #F2C94C; }

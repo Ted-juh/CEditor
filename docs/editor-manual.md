@@ -2109,6 +2109,16 @@ Device Profile**. Its screens are listed on the left:
   bytes Capture could not read as one value, are not added either. The card lists each one with the
   reason. Undo takes the additions back out, and **Save to engine** keeps them.
 
+  **A manual's addresses, checked by a dump.** The addresses read from a manual's address table are
+  only what the page printed. In a dump session, when Capture has found the byte that moved, **Name it**
+  shows what the manual puts at that byte (its address counted as a position in the dump: `00 2E` is
+  byte 46) as a button with the manual's group and name. Pick it, keep it, and **Add to the profile**:
+  if the address agrees, the parameter gets its place in the dump and the card says *the manual's
+  address agrees*. If you name a manual parameter whose printed address is somewhere else, the synth
+  is believed: the address is changed to the byte that moved, and the card says what the manual
+  printed. A parameter from the manual with an address and no controller says so on **Check them on
+  the synth**: skip it there and learn it from a dump.
+
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.
 
