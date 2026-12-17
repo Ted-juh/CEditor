@@ -179,9 +179,20 @@ try {
   await page.mouse.click(...(await centre(ids.Knock)));
   await page.mouse.move(5, 5);
   const knock = groupOf(await frames(600), 0).map((g) => g.width - knockRest.width);
+  // Settled is read once the knock has stopped, not at the end of the 600 ms window: on a busy page
+  // the click came late into it, and the window ended mid-knock (CI, 2026-12-14; 4x CPU throttling).
+  // Stopped: the same width read twice 200 ms apart, within three seconds.
+  let knockAfter = (await now([ids.Knock]))[0].width - knockRest.width;
+  for (let tries = 0; tries < 15; tries += 1) {
+    await page.waitForTimeout(200);
+    const next = (await now([ids.Knock]))[0].width - knockRest.width;
+    const still = Math.abs(next - knockAfter) < 0.05;
+    knockAfter = next;
+    if (still) break;
+  }
   check('Attention: a click knocks Knock, and it settles', () => {
     assert.ok(Math.max(...knock.map(Math.abs)) > 0.5, fmt(knock));
-    assert.ok(Math.abs(knock.at(-1)) < 0.3);
+    assert.ok(Math.abs(knockAfter) < 0.3, `${fmt(knock)}, then ${knockAfter.toFixed(2)}`);
   });
   await trustScripts();
   const lookRest = (await now([ids.LookHere]))[0];

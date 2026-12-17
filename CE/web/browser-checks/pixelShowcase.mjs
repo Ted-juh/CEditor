@@ -257,19 +257,27 @@ try {
       const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
       const times = (list) => list.filter((x) => x >= downAt && x <= upAt);
       const gap = (list) => list.slice(1).reduce((most, x, i) => Math.max(most, x - list[i]), 0);
-      return { run, downAt, upAt, settled, still: Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at))))) };
+      // From when the value had been still QUIET_MS (180 ms), the screen is right to play: the first
+      // such moment in the turn, by the hand's moves or by the page's own frames (as lcdShowcase).
+      const settles = (list) => list.slice(1).map((x, i) => (x - list[i] >= 180 ? list[i] + 180 : Infinity));
+      const quietAt = Math.min(Infinity, ...settles(times(moves)), ...settles(times(run.map((s) => s.at))));
+      const late = run.filter((s) => s.at > downAt + 500 && s.at < upAt);
+      return { run, downAt, upAt, settled, late, turning: late.filter((s) => s.at < quietAt - 20), still: Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at))))) };
     };
+    // If every turn is broken by a page that stood still past QUIET_MS (CI, 2026-12-14: 143 ms between
+    // samples and the retype already playing; 4x CPU throttling, four in a row), the one kept is the one
+    // with most of its turn before the break, and "nothing while it turns" is held up to the break.
     let turn;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      turn = await turnOnce(attempt % 2 ? -1 : 1);
-      if (turn.still < 120) break;
+      const turned = await turnOnce(attempt % 2 ? -1 : 1);
+      if (!turn || turned.turning.length > turn.turning.length) turn = turned;
+      if (turned.still < 120) { turn = turned; break; }
     }
-    const { run: turned, downAt, upAt, still, settled } = turn;
+    const { run: turned, upAt, still, settled, turning } = turn;
     check('Type over: a value turned by hand plays nothing while it turns, then once as it settles', () => {
-      const late = turned.filter((s) => s.at > downAt + 500 && s.at < upAt);
       const after = turned.filter((s) => s.at >= upAt);
       assert.ok(distinct(turned.filter((s) => s.at < upAt), 'lit') > 3, 'the value moved');
-      assert.ok(late.length && late.every((s) => !s.fx.length), `nothing while it turns (the page still for ${still} ms at most): ${late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turning.length >= 3 && turning.every((s) => !s.fx.length), `nothing while it turns (the page still for ${still} ms at most; ${turning.length} frames before it): ${turning.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(after.some((s) => s.fx.includes('change:type')), 'then once');
       assert.ok(settled, 'and settles');
     });

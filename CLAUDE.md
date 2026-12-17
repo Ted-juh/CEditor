@@ -175,8 +175,11 @@ set after the first load), and the frames come 50 to 150 ms apart as they do on 
 passes quietly and fails there almost always reads the page on a timer, starts sampling after it
 has acted, or gives an animation a fixed window that a slow turn uses up. Make it watch every frame
 in the page, wait for its sampler to begin, and sample until a moment the page records. On
-2026-12-17 it found three such checks CI had not yet failed on: the LCD's SAVE flash, and the LCD's
-and pixel display's turns by hand.
+2026-12-17 a whole run at 4 failed seven checks of 114; each was fixed, and so were the LCD's SAVE
+flash and turn by hand, found the same way. Run only one suite at a time under it: two runAll runs
+side by side share the dev-server ports, and each fails the other's checks at boot. One is still
+open: sliderShowcase's Together, whose followers end at 0 or 1 rather than at the leader's value
+under throttling, which looks like the scene their leader scrubs playing through instead.
 
 **The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
 `runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through

@@ -132,13 +132,17 @@ try {
     ids = await open('Paths');
     await kit.preview(true);
     await kit.settle(300);
-    const run = await sample([ids.PathArc, ids.LapFlash, ids.HubPulse, ids.EdgeTicks], 4000, 25);
+    // Every frame: the hub's pulse is strongest the instant the cycle begins and falls away over 15% of
+    // it (hubPulseAt), so a 25 ms timer a busy page runs late read it after most of the rise.
+    const run = await sample([ids.PathArc, ids.LapFlash, ids.HubPulse, ids.EdgeTicks], 4000, 16);
     await shot('orbit-2-paths');
     check('Paths: each ring lit for a stretch behind its satellite', () => assert.ok(run[0].every((s) => s.arcs === 3)));
     check('Paths: a ring flashes as its satellite comes round, and not between', () => assert.ok(run[1].some((s) => s.laps) && run[1].some((s) => !s.laps)));
     check('Paths: the hub pulses as the cycle begins', () => {
       const r = run[2].flatMap((s) => s.hub);
-      assert.ok(Math.max(...r) > 12 && Math.min(...r) < 8, `${Math.min(...r)}..${Math.max(...r)}`);
+      // A pulse is the hub half again its resting size (8 and under): over 12 when a frame falls on its
+      // first instant; a busy page's first frame after it (4x CPU throttling: 11.99) reads less.
+      assert.ok(Math.max(...r) > 11 && Math.min(...r) < 8, `${Math.min(...r)}..${Math.max(...r)}`);
     });
     check('Paths: ticks round the edge lit as satellites pass', () => {
       assert.ok(run[3].every((s) => s.ticks === 36) && run[3].some((s) => s.lit > 0) && distinct(run[3], 'lit') > 2);

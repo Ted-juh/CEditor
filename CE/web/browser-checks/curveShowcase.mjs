@@ -175,8 +175,13 @@ try {
 
   if (want('curve')) {
     ids = await open('Curve');
+    // Watched from before Preview opens: started after kit.preview(), which waits for the page and then
+    // 110 ms more, a busy runner's sample began with the curve half let out (CI, 2026-12-17: 0.56 and
+    // 0.73). A display is sampled from the first frame it is in Preview; a second more covers the
+    // opening the sample now includes.
+    const sampling = sample([ids.DrawOn, ids.Morph, ids.Ghost, ids.LineGlow], 5600, 25);
     await kit.preview(true);
-    const opening = await sample([ids.DrawOn, ids.Morph, ids.Ghost, ids.LineGlow], 4600, 25);
+    const opening = await sampling;
     await shot('curve-2-curve');
     check('Curve: Draw on lets the curve out from the left as Preview starts', () => {
       const run = opening[0];
