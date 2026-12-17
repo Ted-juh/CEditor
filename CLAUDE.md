@@ -169,6 +169,15 @@ in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDIT
 runs either one at a time, as before; any other number sets the workers. A worker's port is
 5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.
 
+**To see CI's runner here, slow the page: `CEDITOR_CPU_THROTTLE=4`.** Every check that boots
+through `behaviourKit.mjs` then runs its page's CPU four times slower (Chrome's own throttling,
+set after the first load), and the frames come 50 to 150 ms apart as they do on CI. A check that
+passes quietly and fails there almost always reads the page on a timer, starts sampling after it
+has acted, or gives an animation a fixed window that a slow turn uses up. Make it watch every frame
+in the page, wait for its sampler to begin, and sample until a moment the page records. On
+2026-12-17 it found three such checks CI had not yet failed on: the LCD's SAVE flash, and the LCD's
+and pixel display's turns by hand.
+
 **The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
 `runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through
 `behaviourKit.mjs` used to start a server of its own and compile the editor afresh, about 20 s

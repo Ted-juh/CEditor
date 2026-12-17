@@ -73,6 +73,14 @@ export async function boot({ width = 1700, height = 1000, controlSet = '' } = {}
   // worker's own dependency cache too: on CI's runner that went past Playwright's 30 s default.
   await page.goto(url, { waitUntil: 'networkidle', timeout: DEV_SERVER_FIRST_LOAD_MS });
   await page.waitForSelector('.app', { timeout: 60000 });
+  // CEDITOR_CPU_THROTTLE=4 runs the page's CPU four times slower from here (after the first load,
+  // which would otherwise take minutes): CI's runner, here, for a check that passes on a quiet machine
+  // and fails there. At 4 the frames come 50 to 150 ms apart while a panel opens.
+  const throttle = Number(process.env.CEDITOR_CPU_THROTTLE);
+  if (throttle > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+  }
   await page.waitForTimeout(150);
 
   // One tap on every note the panel plays, installed before anything is inserted.
