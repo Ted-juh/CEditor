@@ -200,8 +200,10 @@ nothing; a switch needs only its own positions' travel. **Keep** is the person s
 control I moved", and is the only thing that stamps `verifiedOnHardware`. The same inbound stream
 makes the screen's live mode (Mode A) work in the Designer, where no `deviceTransmits` was ever passed:
 a synth that has sent a controller since the screen opened transmits on edit. Held by
-`test/manualVerify.test.js` and a browser check that drives it with a simulated synth. Not built: the
-round-trip verify of candidate addresses, which needs a dump source the Designer does not pass yet.)*
+`test/manualVerify.test.js` and a browser check that drives it with a simulated synth. The Designer
+now passes Capture a dump source ([capture plan](capture-session-plan.md), 2026-12-17), so a synth that
+sends nothing on edit is learned from its dumps. Not built: checking a candidate address against the
+offset a dump shows moving.)*
 
 **S4 — Address tables.** Parse the SysEx address table format most vendors use, with monotonic-column
 and block-size repair. Candidates only, and worth it only where the source is text or a clean scan —

@@ -270,9 +270,24 @@ device's inbound stream (`latestMidiInputMessage`, NRPNs reassembled), counts a 
 the evidence that the synth transmits on edit, and feeds a live session's capture step; the session
 is written to the panel at each step rather than once per message. Verify mode for a profile read
 from a manual is the card above the session ([tier-3 §1, S3](tier-3-moonshots.md)). The
-"Name from a list" box offers the manual's names. Still not wired: a dump source, so dump capture and
-the round-trip verify of SysEx candidates do not run in the Designer, and a session's harvest is not
-written into the model.
+"Name from a list" box offers the manual's names. Still not wired then: a dump source.
+
+**A dump source, 2026-12-17.** `utils/captureDumpSource.js` lists the model's own framed dumps (a
+matcher and a layout), each with the request that asks for it, resolved for the device role's
+variables (a GAIA set to device id 17 is asked as 17 and its answer matched as 17). The Designer passes
+them with `requestDump(id)`, which sends the request through `triggerRawMidiAction` on the role mapped
+to the profile and collects the answer off `latestMidiInputMessage`, every message of it, retrying on
+the request's timeout. A dump the model has no request for is still offered: the person sends it from
+the synth's menu and Capture waits 30 s. The session fixes its dump (`dumpId`) at the start, and a
+learned entry records it. What Capture diffs is the dump's DATA, unpacked, without header or
+checksum, so an offset learned is the layout's own offset; and because there is no checksum in it, a
+session on a known dump fits none (`checksum: false`). That last part is a fix, not a nicety: over
+three identical baselines `fitChecksum` found a "checksum" in the last bytes of a GAIA's data by
+coincidence, and the parameter there would never have been learned. Held by
+`test/captureDumpSource.test.js` (a fake GAIA answering its own requests, among other messages) and
+a browser check that learns offset 20 of the patch common dump through the screen. Still not built:
+the round-trip verify of SysEx candidates read from a manual (it needs the learned offset turned back
+into an address), and a session's harvest is not written into the model.
 
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.

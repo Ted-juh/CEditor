@@ -2089,6 +2089,15 @@ Device Profile**. Its screens are listed on the left:
   parameter as read from the manual. This needs the synth's MIDI input mapped under its device role,
   and the synth must send a controller when its controls move.
 
+  **Learning from dumps.** A synth that sends nothing when its controls move can still be learned in
+  **Capture**, if the profile describes one of its dumps. Choose the dump under **Compare** before
+  **Start a session**; Capture asks the synth for it on the port mapped under the profile's device role
+  (with that role's device id), takes three baselines with nothing touched, then one dump after each
+  move of a control. A dump the profile has no request for is listed as *sent from the synth*: send it
+  from the synth's own menu each time Capture waits. Capture compares the dump's data only, without the
+  header or the checksum, so the offset it finds is the one the dump's layout on **Bulk dumps** uses.
+  Learn the controls in one dump per session.
+
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.
 
@@ -2103,9 +2112,9 @@ what the device says about itself.
 > **Not finished yet:** the Device Profile Designer can show and edit the three profiles it was built
 > with — Generic MIDI CC, Roland GAIA SH-01 and Yamaha AN1x — profiles found over MIDI-CI and new ones,
 > but not other profiles you import. Apart from lists of choices, a parameter can only be edited as text
-> on the **Advanced** screen. **Capture** works with a synth that sends a controller when a control
-> moves: it checks the names from a manual and learns new controllers. Learning from dumps does not work
-> in the Designer yet, and what a session learns is kept in its report rather than added to the
+> on the **Advanced** screen. **Capture** checks the names from a manual and learns new controllers from
+> a synth that sends them, and learns where a control sits in a dump from one that answers the
+> profile's dump requests. What a session learns is kept in its report rather than added to the
 > profile. The preset library is kept on this computer only.
 
 ## 7. Testing your panel
@@ -3566,8 +3575,8 @@ CEditor is a beta. Things to know before you rely on it:
   you give an exported plugin to others, you must offer its source. Your `.cepanel` designs are your
   own.
 - **The Device Profile Designer is partly built.** It edits the profiles it was built with, new ones
-  and ones found over MIDI-CI, not other imported profiles, and Capture learns only from a synth that
-  sends controllers, not from dumps. See
+  and ones found over MIDI-CI, not other imported profiles, and what Capture learns stays in its
+  report rather than being added to the profile. See
   [chapter 6](#6-describing-a-synth-device-profiles).
 - **One device for some tools.** The Device tool, Detect devices and Presets work only with the device
   called **mainSynth**.

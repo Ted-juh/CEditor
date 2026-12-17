@@ -38,7 +38,10 @@
   import { CONFIDENCE } from '../../utils/captureInference.js';
   import { cinfo, cwarn } from '../../stores/console.js';
 
-  let { model, profileId = '', requestDump = null, deviceTransmits = false, deviceDumps = false } = $props();
+  // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
+  // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
+  // supplies both; `deviceDumps` says a dump can be had at all (a port to ask on).
+  let { model, profileId = '', requestDump = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
 
   // SAVE AND RESUME (S5), and the panel document is where a session lives — beside `deviceSession`,
   // so it survives whatever the panel survives and travels between machines with the file.
@@ -51,6 +54,13 @@
   // Set when this session came off disk rather than being started here. Drives the banner, and
   // cleared the moment the baselines are retaken.
   let resumed = $state(false);
+
+  // Which dump a session compares. Every baseline and observation must be the same one: two dumps'
+  // offsets are two different maps. Asked-for dumps first, since nobody has to find a menu for them.
+  let dumpChoice = $state('');
+  let chosenDump = $derived(dumps.find((d) => d.id === dumpChoice)
+    ?? dumps.find((d) => d.askable) ?? dumps[0] ?? null);
+  let sessionDump = $derived(session?.dumpId ? (dumps.find((d) => d.id === session.dumpId) ?? null) : null);
 
   $effect(() => {
     const panel = $activePanel;
@@ -195,10 +205,12 @@
     const generation = ++dumpGeneration;
     dumpPending = true;
     try {
-      const payload = await requestDump();
+      const payload = await requestDump(session?.dumpId ?? chosenDump?.id ?? null);
       if (generation !== dumpGeneration) return null;
       if (!Array.isArray(payload) || payload.length === 0) {
-        cwarn('[capture] The device did not answer the dump request.');
+        cwarn(sessionDump && !sessionDump.askable
+          ? `[capture] No "${sessionDump.name}" dump arrived. Send it from the synth's own menu while Capture waits.`
+          : '[capture] The device did not answer the dump request.');
         return null;
       }
       return payload;
@@ -215,7 +227,8 @@
 
   function start() {
     resumed = false;
-    persist(newSession({ mode: modeChoice.mode, profileId, now: new Date().toISOString() }));
+    const dumpId = modeChoice.mode === CAPTURE_MODE.live ? null : (chosenDump?.id ?? null);
+    persist(newSession({ mode: modeChoice.mode, profileId, now: new Date().toISOString(), dumpId }));
     cinfo(`[capture] ${modeChoice.why}`);
   }
 
@@ -406,6 +419,21 @@
           transmission, which looks exactly like success.</p>
       {/if}
 
+      {#if modeChoice.mode !== CAPTURE_MODE.live && modeChoice.mode !== CAPTURE_MODE.none && dumps.length}
+        <label class="dump-choice">
+          <span>Compare</span>
+          <select class="field" value={chosenDump?.id ?? ''} onchange={(e) => (dumpChoice = e.currentTarget.value)}>
+            {#each dumps as d (d.id)}
+              <option value={d.id}>{d.name}{d.askable ? '' : ' (sent from the synth)'}</option>
+            {/each}
+          </select>
+        </label>
+        <p class="note">{chosenDump?.askable
+          ? `Capture asks the synth for its ${chosenDump.name} dump each time, and compares one with the next.`
+          : `${chosenDump?.name}: ${chosenDump?.why}. Capture waits for it each time.`}
+          Learn the controls that live in this dump; another dump is another session.</p>
+      {/if}
+
       <button class="btn primary" disabled={modeChoice.mode === CAPTURE_MODE.none} onclick={start}>
         <Radio size={12} /> Start a session
       </button>
@@ -424,7 +452,8 @@
       {#if session.mode === CAPTURE_MODE.live}
         <p class="note">This synth sends when its controls move, so there is nothing to baseline.</p>
       {:else}
-        <button class="btn" disabled={dumpPending} onclick={baseline}>{dumpPending ? 'Waiting for dump…' : 'Take a baseline dump'}</button>
+        {#if sessionDump}<p class="note">Comparing the <b>{sessionDump.name}</b> dump.</p>{/if}
+        <button class="btn" disabled={dumpPending} onclick={baseline}>{dumpPending ? (sessionDump && !sessionDump.askable ? 'Send the dump from the synth…' : 'Waiting for dump…') : 'Take a baseline dump'}</button>
       {/if}
 
       {#if session.mask.length}
@@ -457,7 +486,7 @@
         {#if session.mode === CAPTURE_MODE.live}
           <span class="note inline">{session.messages?.length ?? 0} message{(session.messages?.length ?? 0) === 1 ? '' : 's'} heard</span>
         {:else}
-          <button class="btn primary" disabled={dumpPending} onclick={captured}>{dumpPending ? 'Waiting for dump…' : 'Captured'}</button>
+          <button class="btn primary" disabled={dumpPending} onclick={captured}>{dumpPending ? (sessionDump && !sessionDump.askable ? 'Send the dump from the synth…' : 'Waiting for dump…') : 'Captured'}</button>
           <span class="note inline">{session.observations.length} observation{session.observations.length === 1 ? '' : 's'}</span>
         {/if}
         {#if session.observations.length || session.messages?.length}
@@ -595,7 +624,8 @@
 
   .lead { color: #BBB; font-size: 12px; line-height: 1.6; margin: 0 0 10px; }
   .note { color: #888; font-size: 11px; line-height: 1.55; margin: 8px 0; }
-  .note.inline { margin: 0; }
+  /* The Designer's notes are boxes (dpdScreens.css); a count beside a button is not one. */
+  .dpd-screen .note.inline { margin: 0; padding: 0; border: 0; background: none; }
   /* The Designer's shared note is a flex row of an icon and a text block (dpdScreens.css); these are
      sentences, and as flex items each run of text and each <b> stood in a column of its own. */
   .dpd-screen p.note:not(.warn) { display: block; }
@@ -615,6 +645,8 @@
     font-family: inherit; font-size: 12px; padding: 4px 8px; flex: 1; min-width: 0;
   }
   .field.short { flex: 0 0 120px; }
+  .dump-choice { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 11px; color: #999; }
+  .dump-choice select { flex: 0 1 280px; }
   .field:focus { outline: none; border-color: #5B9BD5; }
 
   .btn {
@@ -637,6 +669,7 @@
     display: flex; flex-direction: column; gap: 5px; margin: 8px 0;
   }
   .hypothesis.weak { border-color: #4A3A24; background: #201C14; }
+  .hypothesis .pill { align-self: flex-start; }
   .hypothesis b { font-size: 13px; color: #7BB3E5; }
   .hypothesis p { margin: 0; font-size: 11px; line-height: 1.55; color: #AAA; }
 

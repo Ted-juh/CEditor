@@ -35,10 +35,15 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { imagePdf, textPdf } from '../test/support/pdfFixture.js';
 import { drawChart, pngOf, spoil } from '../test/support/scanFixture.js';
+import { dumpSources, hexOf } from '../src/CE_Application/utils/captureDumpSource.js';
+import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
+import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
+import { checksumOf } from '../src/CE_Application/generated/dpd/codecs.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
 // The engine profiles, served where the page asks for them (./profiles/<id>.ceditor-device.json).
 const PROFILES = join(dirname(fileURLToPath(import.meta.url)), '../../profiles/test');
+const dpdLibrary = JSON.parse(await readFile(new URL('../src/CE_Application/generated/dpd/dpdLibrary.json', import.meta.url), 'utf8'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 const server = createServer(async (req, res) => {
@@ -55,14 +60,14 @@ const browser = await chromium.launch({ ...chromiumLaunchOptions(), args: ['--no
 const failures = [];
 const base = `http://127.0.0.1:${server.address().port}/profileDesigner.html`;
 
-async function open(profile) {
+async function open(profile, extra = '') {
   const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
   const errors = [];
   const requested = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404 \(Not Found\)/i.test(m.text())) errors.push(m.text()); });
   page.on('request', (r) => requested.push(r.url()));
-  await page.goto(`${base}?profile=${encodeURIComponent(profile)}`);
+  await page.goto(`${base}?profile=${encodeURIComponent(profile)}${extra}`);
   await page.waitForFunction(() => window.__designerMounted === true);
   return { page, errors, requested };
 }
@@ -406,6 +411,49 @@ await check('From the manual, then the synth: each name checked on the hardware,
     await page.waitForTimeout(200);
     await page.screenshot({ path: process.env.CE_VERIFY_SHOT });
   }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('Capture asks the synth for the profile\'s dump and learns a control from the answers', async () => {
+  // The GAIA's patch common dump, as the synth would frame it: header, data, Roland checksum, F7.
+  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.ceditor-device.json'), 'utf8'))).model, dpdLibrary);
+  const common = gaia.dumps.find((d) => d.id === 'common');
+  const source = dumpSources(gaia).find((d) => d.id === 'common');
+  const entry = common.layout.find((e) => e.offset >= 20 && !e.codec && !e.size);
+  const data = Array.from({ length: common.message.payload.size }, (_, i) => (i * 7) % 100);
+  const answer = () => {
+    const body = [...source.prefix, ...data];
+    const cs = common.message.checksum;
+    return { [hexOf(source.request)]: [hexOf([...body, checksumOf(cs.type, body.slice(cs.fromOffset, cs.toOffset + 1)), 0xF7])] };
+  };
+
+  const { page, errors } = await open('roland-gaia-sh01', '&synth=1');
+  await shown(page, 20000);
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const screen = page.locator('.screen.active');
+  assert.match(await screen.locator('.mode').textContent(), /Mode: dump/);
+  await screen.locator('.dump-choice select').selectOption('common');
+  assert.match(await screen.textContent(), /asks the synth for its Patch Common dump each time/);
+  await page.evaluate((book) => { window.__answerBook = book; }, answer());
+  await screen.locator('button', { hasText: 'Start a session' }).click();
+  assert.match(await screen.textContent(), /Comparing the Patch Common dump/);
+  for (let i = 1; i <= 3; i += 1) {
+    await screen.locator('button', { hasText: 'Take a baseline dump' }).click();
+    await screen.locator('.pill', { hasText: `${i}/3` }).waitFor();
+  }
+  await screen.locator('button', { hasText: 'Start capturing' }).click();
+  for (const [n, value] of [[1, 0], [2, 64], [3, 127]]) {
+    data[entry.offset] = value;
+    await page.evaluate((book) => { window.__answerBook = book; }, answer());
+    await screen.locator('button', { hasText: 'Captured' }).click();
+    await screen.locator('.note.inline', { hasText: `${n} observation` }).waitFor();
+  }
+  await screen.locator('.hypothesis', { hasText: new RegExp(`one byte at offset ${entry.offset}\\b`) }).waitFor();
+  const sent = await page.evaluate(() => window.__sentToSynth);
+  assert.equal(sent.length, 6, 'one request a dump, and nothing else');
+  assert.ok(sent.every((hex) => hex === 'F0 41 10 00 00 41 11 10 00 00 00 00 00 00 3D 33 F7'), sent.join(' | '));
+  if (process.env.CE_DUMP_SHOT) await page.screenshot({ path: process.env.CE_DUMP_SHOT });
   assert.deepEqual(errors, []);
   await page.close();
 });

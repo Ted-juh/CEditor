@@ -32,7 +32,14 @@
 
   import { modelToEmbed } from './dpd/saveEmbed.js';
   import { deepClone } from '../utils/deepClone.js';
-  let { profileId = '' } = $props();
+  import { dumpSources, collectDump } from '../utils/captureDumpSource.js';
+  import { isJuceAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
+  import { deviceRoleMappings, latestMidiInputMessage } from '../stores/deviceProfiles.js';
+  import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
+  import { cwarn } from '../stores/console.js';
+  // `midiOut` sends one raw message ({ deviceRole, actionId, message, dryRun }) and is the app's
+  // bridge unless a host page stands in for the synth (browser-checks/profileDesigner.entry.js).
+  let { profileId = '', midiOut = null } = $props();
 
   // Map an engine profileId to a new-DPD model: direct id, or via the legacy->dpd backlink map.
   function resolveDpdId(pid) {
@@ -240,6 +247,26 @@
 
   let activeScreen = $state('params');
 
+  // --- Capture's dump source: the profile's own dumps, asked for on its device role's port. ---
+  // The role is the one this profile is mapped to on the MIDI tab (its port, its device id); a
+  // profile mapped to none asks on the main synth's. Worked out only while Capture is showing: a
+  // FANTOM has 441 dumps and nobody else needs them.
+  const sendRaw = midiOut ?? (isJuceAvailable() ? triggerRawMidiAction : null);
+  let captureRole = $derived(Object.entries($deviceRoleMappings ?? {})
+    .find(([, mapping]) => mapping?.profileId === profileId)?.[0] ?? DEFAULT_DEVICE_ROLE);
+  let captureDumps = $derived(activeScreen === 'capture' && merged
+    ? dumpSources(merged, { variables: $deviceRoleMappings?.[captureRole]?.variables }) : []);
+  function sendCaptureRequest(hex) {
+    // The bridge answers only when it could not send ({ status }), and says nothing when it did.
+    const refused = sendRaw?.({ deviceRole: captureRole, actionId: 'capture_dump_request', message: hex, dryRun: false });
+    return !!sendRaw && !refused?.status;
+  }
+  function requestCaptureDump(dumpId) {
+    const source = captureDumps.find((d) => d.id === dumpId);
+    if (!source) return Promise.resolve(null);
+    return collectDump(source, { send: sendCaptureRequest, inbound: latestMidiInputMessage, log: cwarn });
+  }
+
   // Export the new-DPD model as a portable JSON file.
   function exportProfile() {
     if (!model) return;
@@ -370,7 +397,8 @@
           <DpdShareImpactScreen {model} {merged} {profileId} shown={activeScreen === 'share'} />
         </div>
         <div class={['screen', activeScreen === 'capture' && 'active']}>
-          <DpdCaptureScreen {model} {profileId} />
+          <DpdCaptureScreen {model} {profileId} dumps={captureDumps} requestDump={requestCaptureDump}
+            deviceDumps={!!sendRaw && captureDumps.length > 0} />
         </div>
 
       {/if}

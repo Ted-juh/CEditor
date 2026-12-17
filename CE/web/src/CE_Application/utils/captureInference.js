@@ -282,7 +282,8 @@ export function classifyDiff(observations, { checksum = null, payloadLength = 0 
       size: 1,
       confidence: enough ? CONFIDENCE.probable : CONFIDENCE.candidate,
       why: `one byte at offset ${offset}, values ${Math.min(...values)}–${Math.max(...values)}`
-        + (checksum ? ', checksum moved with it' : ', no checksum in this dump') + unionNote,
+        // false: the dump's checksum was taken off with its header, and says nothing either way.
+        + (checksum ? ', checksum moved with it' : checksum === false ? '' : ', no checksum in this dump') + unionNote,
       observedValues: values,
     };
   }
