@@ -118,6 +118,25 @@ try {
   // --- Power & Backlight -------------------------------------------------------------------------
   ids = await open('Power & Backlight');
   await trustScripts();
+  // The splash's top row, every time the page redraws it. A letter is drawn for 45 ms
+  // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late:
+  // 90-130 ms apart under load here, and on CI they saw neither CE nor CE- (2026-12-14 and 12-17).
+  // Seen as the page changes it, no letter drawn is missed.
+  const typing = page.evaluate((sel) => new Promise((resolve) => {
+    const seen = [];
+    const top = () => {
+      const line = document.querySelector(sel)?.querySelector('.lcd-line');
+      if (!line) return;
+      const text = [...line.querySelectorAll('.lcd-cell')].map((cell) => {
+        const chars = cell.querySelectorAll('.lcd-char');
+        return chars.length ? chars[chars.length - 1].textContent : ' ';
+      }).join('').trim();
+      if (seen.at(-1) !== text) seen.push(text);
+    };
+    const watch = new MutationObserver(top);
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    setTimeout(() => { watch.disconnect(); resolve(seen); }, 3000);
+  }), `.preview-surface [data-control-id="${ids.BootSplash}"]`);
   // Watched from before Preview opens, so the first frames are seen.
   const powering = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.BootSplash], 3000, 30);
   // And the page's frames, to tell a row skipped by a busy machine from a row drawn out of turn.
@@ -129,6 +148,7 @@ try {
   }));
   await kit.preview(true);
   const power = (await powering).map((run) => run.filter((s) => s.rows.length));
+  const typed = await typing;
   const frames = await framing;
   await shot('lcd-power');
   check('Power: Power on comes up dark, then its rows from the top', () => {
@@ -160,7 +180,7 @@ try {
   });
   check('Power: Boot splash types CE-1 and holds it, then the screen', () => {
     const run = power[3];
-    assert.ok(run.some((s) => s.rows[0].trim() === 'CE' || s.rows[0].trim() === 'CE-'), 'typed a letter at a time');
+    assert.ok(typed.includes('CE') && typed.includes('CE-'), `typed a letter at a time: ${typed.join(' / ')}`);
     assert.ok(run.some((s) => s.rows[0].trim() === 'CE-1' && s.rows[1].trim() === 'VERSION 2.0'), 'held');
     assert.equal(run.at(-1).rows[0].trim(), 'P01 INIT VOICE');
   });
