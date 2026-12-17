@@ -2079,7 +2079,8 @@ Device Profile**. Its screens are listed on the left:
   ways, so read the names against the page. A page that bows off the spine, falls into it or is folded
   (a photograph of an open book) is flattened before it is read, and the page shown says so and how far
   it was turned; a crease's shadow across the print is taken out. Very small or blurred print reads
-  poorly: a scan at 300 dpi reads best.
+  poorly, and on a page whose print is too small to trust (a fax, a photograph from across the room)
+  the numbers are left out and each row says so: the names still come in. A scan at 300 dpi reads best.
 
   **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
   **Capture** on a list of what came from the manual. Each parameter is named in turn: press

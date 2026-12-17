@@ -194,7 +194,19 @@ read on request, from the same review screen. What was built, against the plan a
   the top half of every letter it crossed; all the test's creases now read in full.*
 - *The "CC#" header was the weak point all of this kept finding: "CCi#", "CCit", "ccC#", each of which
   left every number in the chart stuck to its name. The importer now takes that family of spellings,
-  on a line of headers only.*
+  on a line of headers only. And, after Windows CI read a chart drawn in Arial, the general answer:
+  under a CC chart's title, a short header cell with a C or # in it, left of the name column, is the CC
+  column however it was read (Inter's reading found one more spelling, and seven charts' numbers stuck
+  to their names). Not elsewhere: a patch list's "No." is not a controller.*
+- *Two holes in "never silently wrong" that the faces found (CE_SCAN_FONT draws the test charts in
+  another face; Liberation Sans here, Arial on Windows, DejaVu Sans, Inter and FreeSans tried). A
+  number whose leading digit ran into the next one: one blob straddling the box drawn round the digits
+  read, "102" as "02", both readings agreeing (Windows, a fax-quality chart, Delay Feedback as CC 2).
+  Ink reaching out of a number's box now counts as ink not read. And plain substitutions on a coarse
+  page: "20" for 80 and "4" for 7, agreed by both readings at confidences right readings had too. No
+  second look tells those apart, so on a page enlarged 2.2 times or more (characters under about
+  fourteen pixels on the picture) the numbers are left out and each row says why. With both, a search
+  over fax-like pages in four faces finds none wrong, and the scan tests pass in all four.*
 - *Table recovery is S1's own, fed the recogniser's word boxes: the page is OCR'd as one block of
   lines (PSM 6; the sparse mode dropped a chart's lone single digits) and S1 rebuilds the rows and
   columns from where the words are. Per-cell OCR is done only where it pays, for numbers.*

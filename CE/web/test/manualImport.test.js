@@ -254,6 +254,17 @@ test('a CC header the recogniser mangled ("CCi#", "CCit", "ccC#") still names it
   }
 });
 
+test('under a CC chart\'s title, an unread header cell over the numbers is the CC column; elsewhere it is not', () => {
+  const chart = (title, header) => [title, `${header}    Parameter    Range`, '100    Tune    0-127', '101    Pitch    0-127'].join('\n');
+  for (const header of ['C0#', 'ccC', 'Cc&']) {
+    const { rows } = findCandidates(readManualText(chart('Control Change List', header)).pages);
+    assert.deepEqual(rows.map((r) => [r.name, r.cc]), [['Tune', 100], ['Pitch', 101]], header);
+  }
+  // A patch list's "No." column is not a controller.
+  const { rows } = findCandidates(readManualText(['Preset List', 'No.    Name    Category', '1    Brass    Brass', '2    Strings    Pad'].join('\n')).pages);
+  assert.ok(rows.every((r) => r.cc == null), JSON.stringify(rows.map((r) => [r.name, r.cc])));
+});
+
 test('no imported parameter is ever emitted as verified', async () => {
   const manual = await readPdf(textPdf([[{ x: 50, y: 30, text: 'Control Change List', size: 16 }, ...chartRuns([{ cc: 74, name: 'Cutoff', range: '0-127' }, { cc: 64, name: 'Sustain', options: [{ value: 0, label: 'Off' }, { value: 64, label: 'On' }] }])]]));
   const bytes = new Uint8Array([1, 2, 3]);

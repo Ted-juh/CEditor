@@ -10,6 +10,15 @@ const require = createRequire(import.meta.url);
 const { createCanvas } = require('@napi-rs/canvas');
 
 /**
+ * The face charts are set in: the system's sans-serif unless CE_SCAN_FONT names one. It differs by
+ * machine (Liberation Sans on the Linux containers, Arial on Windows: the same widths, drawn
+ * differently), and the recogniser reads each a little differently. A reading that fails only on CI
+ * cannot be had here exactly; reading the same pages in other faces (CE_SCAN_FONT="DejaVu Sans",
+ * "Inter", "FreeSans") finds the same kinds of failure.
+ */
+const FAMILY = process.env.CE_SCAN_FONT ? `"${process.env.CE_SCAN_FONT}", sans-serif` : 'sans-serif';
+
+/**
  * A chart as a grey picture. `rows`: [{ cc, name, range, values }] under a header of CC#, Parameter,
  * Range and Values; `dpi` the resolution it is drawn at (text set at `pt` points); `title` above it.
  * Returns `{ gray, columns }`, the columns' x in pixels.
@@ -27,16 +36,16 @@ export function drawChart(rows, { title = 'Control Change List', dpi = 300, pt =
   g.textBaseline = 'alphabetic';
   const columns = { cc: px(18), name: px(60), range: px(250), values: px(310) };
   let y = px(pt * 2.4);
-  g.font = `bold ${px(pt * 1.5)}px sans-serif`;
+  g.font = `bold ${px(pt * 1.5)}px ${FAMILY}`;
   g.fillText(title, columns.cc, y);
   y += lineHeight * 1.5;
-  g.font = `${px(pt)}px sans-serif`;
+  g.font = `${px(pt)}px ${FAMILY}`;
   if (header) {
     // `header`: true for a CC chart's, or the four column titles of another table.
     const titles = Array.isArray(header) ? header : ['CC#', 'Parameter', 'Range', 'Values'];
-    g.font = `bold ${px(pt)}px sans-serif`;
+    g.font = `bold ${px(pt)}px ${FAMILY}`;
     titles.forEach((text, i) => { if (text) g.fillText(text, Object.values(columns)[i], y); });
-    g.font = `${px(pt)}px sans-serif`;
+    g.font = `${px(pt)}px ${FAMILY}`;
     y += lineHeight;
   }
   for (const row of rows) {

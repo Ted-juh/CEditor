@@ -450,14 +450,29 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-/** A header line's columns, or null: two or more cells naming columns, one of them a name or a CC. */
-function readHeader(cells) {
+/**
+ * A header line's columns, or null: two or more cells naming columns, one of them a name or a CC.
+ *
+ * Under a control change chart's title (`ccContext`), a short cell with a C or a # in it, left of the
+ * name column, is the CC column's header however it was read. Spelling out the recogniser's misreadings
+ * of "CC#" did not end them (each face it was tried in found another: "CCit", "ccC#", and in Inter one
+ * that left every number in a chart stuck to its name, "100 Tune"). Only there: a patch list's "No." is
+ * not a controller, and a page that is not a CC chart keeps its unread header cell unread.
+ */
+function readHeader(cells, { ccContext = false } = {}) {
   if (cells.length < 2) return null;
   const columns = [];
+  const unread = [];
   for (const cell of cells) {
     const type = headerType(cell.text);
     if (type) columns.push({ type, x0: cell.x0, x1: cell.x1 });
     else if (/\d/.test(cell.text)) return null;
+    else unread.push(cell);
+  }
+  const nameColumn = columns.find((c) => c.type === 'name');
+  if (ccContext && nameColumn && !columns.some((c) => c.type === 'cc')) {
+    const cc = unread.find((cell) => cell.x1 <= nameColumn.x0 && cell.text.length <= 6 && /[c#]/i.test(cell.text));
+    if (cc) columns.unshift({ type: 'cc', x0: cc.x0, x1: cc.x1 });
   }
   if (columns.length < 2 || !columns.some((c) => c.type === 'name' || c.type === 'cc')) return null;
   if (!columns.some((c) => c.type === 'name')) {
@@ -549,7 +564,7 @@ export function findCandidates(pages) {
       const cells = tableCells(line.cells).map((cell) => ({ ...cell, text: norm(cell.text) })).filter((cell) => cell.text);
       if (!cells.length) continue;
 
-      const columns = readHeader(cells);
+      const columns = readHeader(cells, { ccContext });
       if (columns) {
         header = columns;
         if (columns.some((c) => c.type === 'cc')) ccContext = true;

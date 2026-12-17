@@ -858,7 +858,12 @@ function moreThanRead(word, blobs, digitWidth, { hex = false } = {}) {
   return marks.length > digits;
 }
 
-/** Whether such a mark, as tall as a digit, stands on the word's line within a character of it. */
+/**
+ * Whether such a mark, as tall as a digit, stands on the word's line within a character of it, or
+ * reaches out of the word's box: two digits run together into one mark, and the box drawn round only
+ * the one read ("102" read as "02", its 1 joined to the 0: on Windows, a fax-quality chart's Delay
+ * Feedback came back as CC 2 with both readings agreeing).
+ */
 function inkBeside([x0, y0, x1, y1], marks) {
   const h = Math.max(1, y1 - y0);
   return marks.some((b) => {
@@ -866,9 +871,19 @@ function inkBeside([x0, y0, x1, y1], marks) {
     if (bh < h * 0.45 || bh > h * 1.4) return false;
     const overlap = Math.min(b.y1, y1) - Math.max(b.y0, y0);
     if (overlap < bh * 0.6) return false;
-    return (b.x1 < x0 && x0 - b.x1 <= h * 0.8) || (b.x0 > x1 && b.x0 - x1 <= h * 0.8);
+    return (b.x1 < x0 && x0 - b.x1 <= h * 0.8) || (b.x0 > x1 && b.x0 - x1 <= h * 0.8)
+      || (b.x0 < x0 - h * 0.2 && b.x1 > x0) || (b.x1 > x1 + h * 0.2 && b.x0 < x1);
   });
 }
+
+/**
+ * How far a page's print may have been enlarged and its numbers still be trusted. Past it the
+ * characters were under twelve or so pixels tall on the picture (a fax, a photograph from across the
+ * room), where an 8 and a 2, a 7 and a 4, are a few pixels apart: both readings agreed on "20" for 80
+ * and "4" for 7, at confidences right readings had too, and no second look tells them apart. The names
+ * still come out; the numbers are left out, and each row says why.
+ */
+const COARSE_SCALE = 2.2;
 
 // What an address cell looks like as first read: two to four pairs of hex digits or their look-alikes.
 const ADDRESS_LOOK = /^(?:[0-9A-Fa-fOoQIli|SsZzG]{2}\s?){2,4}[hH]?$/;
@@ -926,7 +941,10 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
       const sure = second.length ? Math.min(...second.map((w) => w.confidence)) : 0;
       scan.number = { first: word.text, second: again, confidence: Math.round(sure) };
       const plain = /^[-+]?\d+(?:-[-+]?\d+)?$/.test(word.text.replace(/[\u2013\u2212]/g, '-'));
-      if (inkBeside(word.bbox, unread) || moreThanRead(word, blobs, digitWidth)) {
+      if (scale >= COARSE_SCALE) {
+        scan.number.verdict = 'unreadable';
+        scan.number.coarse = true;
+      } else if (inkBeside(word.bbox, unread) || moreThanRead(word, blobs, digitWidth)) {
         // More ink than the digits read: a digit the reading lost ("113" read as "13", "11" as "1"
         // where the two ran together), which a second look at the same box does not see either.
         scan.number.verdict = 'unreadable';
@@ -963,7 +981,12 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
       if (words.length && ADDRESS_LOOK.test(first) && /[0-9]/.test(first)) {
         if (signal?.aborted) throw abortError();
         const read = [];
-        for (const w of words) read.push(await hexAgain(w, ink, engine, blobs, unread, digitWidth));
+        for (const w of words) {
+          if (scale >= COARSE_SCALE) {
+            w.number = { first: w.text, second: '', confidence: 0, hex: true, verdict: 'unreadable', coarse: true };
+            read.push(null);
+          } else read.push(await hexAgain(w, ink, engine, blobs, unread, digitWidth));
+        }
         cell.text = read.includes(null) ? '?' : read.join(' ');
         changed = true;
         continue;
@@ -1008,6 +1031,7 @@ export function scanNotes(rows, pages) {
       const n = w.number;
       if (!n || n.verdict === 'agree') continue;
       if (n.verdict === 'corrected') row.notes.push(`Read \u201c${n.first}\u201d at first and \u201c${n.second}\u201d as a number: check it against the page.`);
+      else if (n.coarse) row.notes.push(`The picture's print is too small for its numbers to be trusted (\u201c${n.first}\u201d was read), so it was left out: type it in from the page, or read a sharper scan (300 dpi reads best).`);
       else if (n.lost) row.notes.push(`A number reads \u201c${n.first}\u201d, but there is ink beside it that was not read: a digit may be missing, so it was left out. Type it in from the page if the row needs it.`);
       else row.notes.push(`A number could not be read for certain (\u201c${n.first}\u201d${n.second && n.second !== n.first ? `, or \u201c${n.second}\u201d` : ''}), so it was left out: type it in from the page if the row needs it.`);
     }
