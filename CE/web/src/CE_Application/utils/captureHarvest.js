@@ -29,6 +29,16 @@
  * rewritten to the offset's and both said. `manualAtOffset` is the other half: the names a manual
  * puts at the offset Capture found, offered when the moving byte is named.
  *
+ * WHERE A DUMP STARTS. A Roland dump starts at its block's first address, so offset N is address N;
+ * a dump that starts further in (one that leaves out a block's name, or one made of the second half
+ * of a block) puts every address the same distance off. `dumpStart` is that distance, from what the
+ * profile already holds: each field of the dump whose parameter has an address says where offset 0
+ * is, and the most of them agreeing is believed. It is asked for addresses of one length: a
+ * profile's own are often whole (four bytes, "10 00 00 0B", where offset 0 is the block's address)
+ * and a manual's map counts within the block (two, "00 0B"), and the one says nothing of the other. Bytes learned in the session count too, but a
+ * distance other than 0 needs two of them saying it: one name off by one is a misprint as likely as
+ * a dump that starts elsewhere, and two off by the same amount are not a coincidence.
+ *
  * ALREADY THERE is not a conflict. A learned controller or offset that the profile already gives a
  * parameter of the same name is the profile confirmed, and a confirmed entry stamps that parameter
  * verifiedOnHardware. A learned entry whose name the profile has, with no controller or no place in
@@ -78,14 +88,53 @@ export function offsetAddress(offset, width = 2) {
 }
 
 /**
+ * Where offset 0 of a dump is, in addresses `width` bytes long: `{ start, from }`, `from` saying what
+ * said so ('profile': fields the dump already places; 'session': bytes learned; null: nothing did, and
+ * the dump is taken to start at the block's first address). `learned` is the session's learned entries.
+ */
+export function dumpStart(model, dumpId, learned = [], width = 2) {
+  const dump = (model?.dumps ?? []).find((d) => d.id === dumpId);
+  if (!dump) return { start: 0, from: null };
+  const refs = refIndex(model);
+  const tally = (list) => {
+    const counts = new Map();
+    for (const d of list) counts.set(d, (counts.get(d) ?? 0) + 1);
+    // The most agreeing; a tie goes to the block's first address, then to the nearer.
+    return [...counts].sort((a, b) => b[1] - a[1] || (a[0] === 0 ? -1 : b[0] === 0 ? 1 : Math.abs(a[0]) - Math.abs(b[0])))[0] ?? null;
+  };
+  const wide = (hex) => (toBytes(hex).length === width ? addressOffset(hex) : null);
+  const placed = (dump.layout ?? []).flatMap((e) => {
+    const address = wide(parameterOfRef(model, refs, e.param)?.p.address);
+    return address !== null && Number.isInteger(e.offset) ? [address - e.offset] : [];
+  });
+  const fromProfile = tally(placed);
+  if (fromProfile) return { start: fromProfile[0], from: 'profile' };
+  const heard = learned.filter((e) => e?.dump === dumpId && Number.isInteger(e.offsets?.[0])).flatMap((e) => {
+    const named = namedFor(model, e, null);
+    const address = wide(named?.p.address);
+    return address !== null ? [address - e.offsets[0]] : [];
+  });
+  const fromSession = tally(heard);
+  if (fromSession && (fromSession[0] === 0 || fromSession[1] >= 2)) return { start: fromSession[0], from: 'session' };
+  return { start: 0, from: null };
+}
+
+/**
  * The parameters read from a manual whose printed address is this offset: what to suggest naming a
  * dump's moving byte. One per block the address table has, typically, since every block counts from
- * 00 00; the group says which. `[{ scope, id, name, group, address }]`.
+ * 00 00; the group says which. `dumpId` and `learned` say where the dump starts (dumpStart).
+ * `[{ scope, id, name, group, address }]`.
  */
-export function manualAtOffset(model, offset) {
+export function manualAtOffset(model, offset, { dumpId = null, learned = [] } = {}) {
   if (!Number.isInteger(offset)) return [];
+  const starts = new Map();
+  const startFor = (hex) => {
+    const width = toBytes(hex).length;
+    if (!starts.has(width)) starts.set(width, dumpId ? dumpStart(model, dumpId, learned, width).start : 0);
+    return starts.get(width);
+  };
   return everyParameter(model)
-    .filter(({ p }) => p.provenance?.importedFrom === 'manual' && p.address && addressOffset(p.address) === offset)
+    .filter(({ p }) => p.provenance?.importedFrom === 'manual' && p.address && addressOffset(p.address) === offset + startFor(p.address))
     .map(({ scope, p }) => ({ scope, id: p.id, name: p.name ?? p.id, group: p.group ?? '', address: p.address }));
 }
 
@@ -94,14 +143,14 @@ export function manualAtOffset(model, offset) {
  * tone), so the group is asked first, and then the one whose printed address is where Capture found
  * the bytes; failing both, the first of that name.
  */
-function namedFor(model, entry, offset) {
+function namedFor(model, entry, offset, startFor = () => 0) {
   let found = everyParameter(model).filter(({ p }) => norm(p.name ?? p.id) === norm(entry.label));
   if (found.length > 1 && entry.group) {
     const inGroup = found.filter(({ p }) => norm(p.group) === norm(entry.group));
     if (inGroup.length) found = inGroup;
   }
   if (found.length > 1 && Number.isInteger(offset)) {
-    const there = found.filter(({ p }) => p.address && addressOffset(p.address) === offset);
+    const there = found.filter(({ p }) => p.address && addressOffset(p.address) === offset + startFor(p.address));
     if (there.length) found = there;
   }
   return found[0] ?? null;
@@ -304,7 +353,7 @@ function harvestLive(model, entry, today) {
   return { outcome: OUTCOME.added, scope, id, why: `${label}` };
 }
 
-function harvestDump(model, entry, today) {
+function harvestDump(model, entry, today, learned) {
   const dump = (model.dumps ?? []).find((d) => d.id === entry.dump);
   if (!dump) return { outcome: OUTCOME.skipped, why: `the profile has no dump "${entry.dump}" any more` };
   const codec = learnedCodec(entry);
@@ -338,11 +387,15 @@ function harvestDump(model, entry, today) {
     ...(codec.size > 1 ? { size: codec.size } : {}),
     ...(codec.codec ? { codec: codec.codec } : {}),
   });
-  const named = namedFor(model, entry, offset);
+  // Where the dump starts, from the fields already there and the session's other bytes.
+  const startOf = (hex) => dumpStart(model, dump.id, learned, toBytes(hex).length);
+  const named = namedFor(model, entry, offset, (hex) => startOf(hex).start);
   if (named) {
     if (dump.layout.some((e) => parameterOfRef(model, refs, e.param)?.p === named.p)) {
       return { outcome: OUTCOME.skipped, scope: named.scope, id: named.p.id, why: `${named.p.name ?? named.p.id} already has a place in ${dump.name ?? dump.id}; Capture found ${at}` };
     }
+    // Where the dump starts, asked before this field is in it: a field always agrees with itself.
+    const { start, from } = named.p.address ? startOf(named.p.address) : { start: 0, from: null };
     dump.layout.push(layoutEntry(named.scope, named.p.id));
     named.p.encoding ??= codec.encoding;
     // A manual's address table printed where this parameter is. The dump says where it is.
@@ -351,21 +404,22 @@ function harvestDump(model, entry, today) {
       stamp(named.p, entry, today);
       return { outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, why: `${at} added to ${named.p.name ?? named.p.id}` };
     }
-    if (printed === offset) {
+    const startsAt = start && from ? `, the dump starting at address ${offsetAddress(start, toBytes(named.p.address).length)}` : '';
+    if (printed === offset + start) {
       stamp(named.p, entry, today);
       return {
         outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, address: ADDRESS.agrees,
-        why: `${at} added to ${named.p.name ?? named.p.id}, where the manual's address ${named.p.address} puts it`,
+        why: `${at} added to ${named.p.name ?? named.p.id}, where the manual's address ${named.p.address} puts it${startsAt}`,
       };
     }
     // The synth is believed, as with a controller: the page can be misread or misprinted, or be for
     // another firmware. The address is rewritten to the one the offset is, in as many bytes.
     const was = named.p.address;
-    named.p.address = offsetAddress(offset, toBytes(was).length);
+    named.p.address = offsetAddress(offset + start, toBytes(was).length);
     stamp(named.p, entry, today);
     return {
       outcome: OUTCOME.extended, scope: named.scope, id: named.p.id, address: ADDRESS.differs,
-      why: `${at} added to ${named.p.name ?? named.p.id}; the manual printed ${was}, the synth puts it at ${named.p.address}, and the synth is believed`,
+      why: `${at} added to ${named.p.name ?? named.p.id}; the manual printed ${was}, the synth puts it at ${named.p.address}${startsAt}, and the synth is believed`,
     };
   }
   const scope = target?.scope ?? liveScope(model);
@@ -426,7 +480,7 @@ export function harvestIntoModel(model, session, { today = new Date().toISOStrin
     if (entry.confidence === CONFIDENCE.candidate) return { index, outcome: OUTCOME.skipped, why: 'still a guess: capture it again, or confirm it on the synth' };
     if (entry.confidence === CONFIDENCE.conflict) return { index, outcome: OUTCOME.skipped, why: 'in conflict with another parameter: settle it first' };
     if (!harvestable(entry, next)) return { index, outcome: OUTCOME.skipped, why: 'not a parameter' };
-    const result = entry.dump ? harvestDump(next, entry, today)
+    const result = entry.dump ? harvestDump(next, entry, today, session.learned)
       : entry.controller != null ? harvestLive(next, entry, today)
         : { outcome: OUTCOME.skipped, why: 'learned from a dump with no record of which: capture it again' };
     return { index, ...result };

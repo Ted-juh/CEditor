@@ -251,7 +251,7 @@
   // The role is the one this profile is mapped to on the MIDI tab (its port, its device id); a
   // profile mapped to none asks on the main synth's. Worked out only while Capture is showing: a
   // FANTOM has 441 dumps and nobody else needs them.
-  const sendRaw = midiOut ?? (isJuceAvailable() ? triggerRawMidiAction : null);
+  let sendRaw = $derived(midiOut ?? (isJuceAvailable() ? triggerRawMidiAction : null));
   let captureRole = $derived(Object.entries($deviceRoleMappings ?? {})
     .find(([, mapping]) => mapping?.profileId === profileId)?.[0] ?? DEFAULT_DEVICE_ROLE);
   let captureDumps = $derived(activeScreen === 'capture' && merged

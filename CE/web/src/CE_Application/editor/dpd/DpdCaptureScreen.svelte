@@ -154,7 +154,7 @@
   // why, under the button, until the next time.
   // In a dump session, what a manual's address table printed at the byte that moved.
   let fromManual = $derived(session?.dumpId && session?.state === CAPTURE_STATE.confirm && session?.hypothesis?.offsets?.length
-    ? manualAtOffset(model, session.hypothesis.offsets[0]) : []);
+    ? manualAtOffset(model, session.hypothesis.offsets[0], { dumpId: session.dumpId, learned: session.learned }) : []);
   let toWrite = $derived((session?.learned ?? []).filter((entry) => harvestable(entry, model)).length);
   let lastHarvest = $state(null);
   function writeIntoProfile() {

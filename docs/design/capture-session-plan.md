@@ -318,6 +318,16 @@ from its layout entry alone, so the bytes of a twelve-character patch name looke
 was the parameter's presence, so undoing a field added to a parameter already there left it marked
 written. Both fixed, and an Undo is now driven in the browser check that walks the whole flow.
 
+**A dump that starts further in, 2026-12-17.** The seven-bit reading above assumed offset 0 is the
+block's first address. `dumpStart(model, dumpId, learned, width)` now says where it is: each layout
+entry whose parameter has an address of that many bytes gives address less offset, and the most
+agreeing wins (a tie goes to 0); failing those, the session's learned bytes named as addressed
+parameters do the same, but a start other than 0 needs two of them, since one name off by one is as
+likely a misprint. Widths are kept apart because a profile's own addresses are often whole (the
+GAIA's are four bytes, `10 00 00 0B`, and give its block's address as the start) while a manual's map
+counts within the block. The start is taken before the entry's own field is added (it would always
+agree with itself), and `manualAtOffset` takes the dump and the session's bytes to offer the right name.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 

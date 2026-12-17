@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {
-  ADDRESS, OUTCOME, addressOffset, harvestIntoModel, harvestSummary, learnedCodec, learnedWire, manualAtOffset, markWritten, offsetAddress,
+  ADDRESS, OUTCOME, addressOffset, dumpStart, harvestIntoModel, harvestSummary, learnedCodec, learnedWire, manualAtOffset, markWritten, offsetAddress,
 } from '../src/CE_Application/utils/captureHarvest.js';
 import { candidatesToModel } from '../src/CE_Application/utils/manualImport.js';
 import { verifyList } from '../src/CE_Application/utils/manualVerify.js';
@@ -207,12 +207,13 @@ test('codecs: one byte, two, nibbles, and bits; nothing for a shape Capture coul
 // --- A manual's addresses, checked against a dump ----------------------------------------------------
 
 /** What the importer makes of an address map with two blocks, and a dump of the first block. */
-function manualWithDump() {
+function manualWithDump(shift = 0) {
   const row = (group, name, bytes, line) => ({ accepted: true, name, group, address: { bytes }, page: 4, line });
+  const at = (n) => [Math.floor((n + shift) / 128), (n + shift) % 128];
   const { profile } = candidatesToModel([
-    row('Patch Common', 'Level', [0x00, 0x0B], 1),
-    row('Patch Common', 'Pan', [0x00, 0x0C], 2),
-    row('Patch Common', 'Arp Grid', [0x01, 0x05], 3),
+    row('Patch Common', 'Level', at(0x0B), 1),
+    row('Patch Common', 'Pan', at(0x0C), 2),
+    row('Patch Common', 'Arp Grid', at(0x85), 3),
     row('Tone', 'Level', [0x00, 0x10], 4),
   ], { label: 'Address Synth' });
   profile.dumps = [{
@@ -272,4 +273,42 @@ test('a name the manual repeats is told apart by the offset when no group was gi
   assert.equal(results[0].address, ADDRESS.agrees, results[0].why);
   const tone = all(model).find((p) => p.group === 'Tone');
   assert.equal(model.dumps[0].layout[0].param, `global.${tone.id}`);
+});
+
+// --- A dump that does not start at its block's first address -----------------------------------------
+
+test('a dump that starts further in: two bytes off by the same amount say where, and agree', () => {
+  // The block's name (sixteen bytes) is not in this dump, so its offset 0 is address 00 10.
+  const before = manualWithDump(16);
+  const s = session(fromDump('Level', 'common', [11], 'u7', { group: 'Patch Common' }), fromDump('Pan', 'common', [12]));
+  assert.deepEqual(dumpStart(before, 'common', s.learned), { start: 16, from: 'session' });
+  const { model, results } = harvestIntoModel(before, s, { today: TODAY });
+  assert.deepEqual(results.map((r) => r.address), [ADDRESS.agrees, ADDRESS.agrees], results.map((r) => r.why).join(' / '));
+  assert.match(results[0].why, /where the manual's address 00 1B puts it, the dump starting at address 00 10/);
+  assert.equal(all(model).find((p) => p.name === 'Pan').address, '00 1C', 'the manual kept');
+  // Once placed, the dump's own fields say where it starts, and the manual is offered at the right byte.
+  assert.deepEqual(dumpStart(model, 'common'), { start: 16, from: 'profile' });
+  assert.deepEqual(manualAtOffset(model, 133, { dumpId: 'common' }).map((m) => m.name), ['Arp Grid']);
+  assert.deepEqual(manualAtOffset(model, 133 + 16, { dumpId: 'common' }), [], 'not where it would be from the block\'s start');
+});
+
+test('one byte off on its own is a misprint as likely as a dump starting elsewhere: the synth is believed', () => {
+  const before = manualWithDump(16);
+  const s = session(fromDump('Pan', 'common', [12]));
+  assert.deepEqual(dumpStart(before, 'common', s.learned), { start: 0, from: null });
+  const { model, results } = harvestIntoModel(before, s, { today: TODAY });
+  assert.equal(results[0].address, ADDRESS.differs);
+  assert.equal(all(model).find((p) => p.name === 'Pan').address, '00 0C');
+  // A dump the profile already places at its block's start keeps a lone disagreement a misprint too.
+  const placed = manualWithDump();
+  const level = all(placed).find((p) => p.group === 'Patch Common' && p.name === 'Level');
+  placed.dumps[0].layout.push({ param: `global.${level.id}`, offset: 11 });
+  assert.deepEqual(dumpStart(placed, 'common', session(fromDump('Pan', 'common', [20]), fromDump('Arp Grid', 'common', [141])).learned), { start: 0, from: 'profile' });
+});
+
+test('whole addresses and a manual\'s within-block ones are counted apart', () => {
+  const model = gaiaModel();
+  // The GAIA's own parameters carry whole addresses: its common dump is the block at 10 00 00 00.
+  assert.deepEqual(dumpStart(model, 'common', [], 4), { start: addressOffset('10 00 00 00'), from: 'profile' });
+  assert.deepEqual(dumpStart(model, 'common', [], 2), { start: 0, from: null });
 });
