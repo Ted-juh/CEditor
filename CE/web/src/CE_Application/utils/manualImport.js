@@ -3,10 +3,11 @@
 //
 // What S1 reads, and from what. A manual whose PDF carries text (made by a word processor, or a scan
 // somebody already ran OCR over), or a plain-text transcription of one. From it: parameter names,
-// their groups, the labels of their options, and the CC numbers of a control change chart. Nothing
-// else: no SysEx addresses, no encodings, no dumps. A page that is only a picture is counted and
-// left until it is read as one (S2, manualScan.js, gives it lines like a text page's and marks it
-// `scanned`), and an address table gives its names and nothing of its bytes.
+// their groups, the labels of their options, and the CC numbers of a control change chart; and (S4)
+// the addresses of a SysEx address table, as candidates the table's own order has checked
+// (settleAddresses). Nothing else: no encodings, no message formats, no dumps. A page that is only a
+// picture is counted and left until it is read as one (S2, manualScan.js, gives it lines like a text
+// page's and marks it `scanned`).
 //
 // The rule the design makes non-negotiable, held by test/manualImport.test.js: a manual import never
 // writes a confirmed parameter. Every row is a candidate carrying the page, line and table it was
@@ -364,6 +365,42 @@ function readSlashOptions(text) {
 }
 
 const ADDRESS_CELL = /^(?:[0-9a-f]{2}\s?){2,4}h?$/i;
+
+// S4: the address a table prints beside a name, as a CANDIDATE (docs/design/tier-3-moonshots.md §1).
+// Hex is the worst thing a picture can carry: O, I, l, S, Z and G are the glyphs 0, 1, 5, 2 and 6 are
+// taken for, and no confidence score tells them apart. On a page read from a picture those are put
+// back here, as the column's charset would; the column's order then checks every one of them
+// (settleAddresses, below), and what it cannot vouch for is left out, with a note, never guessed.
+const HEX_LOOK_ALIKES = { O: '0', o: '0', Q: '0', I: '1', l: '1', i: '1', '|': '1', S: '5', s: '5', Z: '2', z: '2', G: '6' };
+const SCANNED_ADDRESS_CELL = /^(?:[0-9a-fA-FOoQIli|SsZzG]{2}\s?){2,4}[hH]?$/;
+
+/**
+ * "00 01", "0x10 00 01", "001Ah" or, from a picture, "O0 0l": `{ bytes, read, mended }` or null.
+ * `mended`: the look-alike glyphs put back, [[read, now]]. Only on a page read from a picture: in a
+ * text layer an O is what the manual printed. A byte over 7F is no SysEx address byte.
+ */
+export function readAddress(text, { scanned = false } = {}) {
+  const read = norm(text);
+  if (!(scanned ? SCANNED_ADDRESS_CELL : ADDRESS_CELL).test(read)) return null;
+  // At least one real hex digit, or "SOS" and "lO1Z" are words.
+  if (!/[0-9]/.test(read)) return null;
+  const mended = [];
+  const glyphs = [...read.replace(/[hH]$/, '').replace(/\s+/g, '')].map((ch) => {
+    if (/[0-9a-fA-F]/.test(ch)) return ch.toUpperCase();
+    const now = HEX_LOOK_ALIKES[ch];
+    mended.push([ch, now]);
+    return now;
+  });
+  const hex = glyphs.join('');
+  if (hex.length % 2 || hex.length < 4 || hex.length > 8) return null;
+  const bytes = hex.match(/../g).map((pair) => parseInt(pair, 16));
+  if (bytes.some((b) => b > 0x7f)) return null;
+  return { bytes, read, mended, scanned };
+}
+
+const addressHex = (bytes) => bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+/** An address as one number, each byte seven bits, as SysEx counts them. */
+const addressValue = (bytes) => bytes.reduce((n, b) => n * 128 + b, 0);
 const BIT_PATTERN = /^[01][01a-z]{3}\s?[01a-z]{4}$/;
 const isBitPattern = (s) => BIT_PATTERN.test(norm(s)) && /[a-z]/.test(norm(s));
 const isBorder = (text) => /^[\s+\-=_|.:*~]+$/.test(text);
@@ -516,7 +553,8 @@ export function findCandidates(pages) {
         continue;
       }
 
-      const row = header ? rowUnderHeader(cells, header) : rowByLooks(cells, text, ccContext);
+      const scanned = !!page.scanned;
+      const row = header ? rowUnderHeader(cells, header, { scanned }) : rowByLooks(cells, text, ccContext, { scanned });
 
       if (!row) {
         // Options on a line of their own continue the row above them.
@@ -557,6 +595,7 @@ export function findCandidates(pages) {
         slashOptions: row.slashOptions, description: row.description ?? '', table: table || group,
         text, bbox: line.bbox, notes: [...(row.notes ?? [])], accepted: true,
         ...(row.optionsText ? { firstOptions: row.optionsText } : {}),
+        ...(row.address ? { address: row.address } : {}),
       };
       if (firstOnPage && previous && previous.page === page.number - 1 && rows.length) {
         candidate.notes.push(`Continues the table from page ${previous.page}: check that no row was lost at the page break.`);
@@ -568,11 +607,12 @@ export function findCandidates(pages) {
     }
   }
   for (const row of rows) settle(row);
-  markRepeats(rows);
-  return { rows, tables: [...tables] };
+  const declared = settleAddresses(rows);
+  markRepeats(declared);
+  return { rows: declared, tables: [...tables] };
 }
 
-function rowUnderHeader(cells, header) {
+function rowUnderHeader(cells, header, { scanned = false } = {}) {
   const by = {};
   for (const cell of cells) {
     const column = columnOf(cell, header);
@@ -597,15 +637,21 @@ function rowUnderHeader(cells, header) {
   const slashOptions = options ? null : (valueCells.map(readSlashOptions).find(Boolean) ?? null);
   const description = (by.desc ?? []).filter((t) => !readOptions(t) && !readSlashOptions(t) && !readRange(t)).join(' ');
   if (cc == null && !range && !options && !slashOptions && !by.address && !unread) return null;
-  return { name, cc: cc?.n ?? null, range, options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description };
+  const address = by.address ? readAddress(by.address.join(' '), { scanned }) : null;
+  const notes = by.address && !address
+    ? [`The address \u201c${by.address.join(' ')}\u201d could not be read as one: left out. Type it in from the page if the row needs it.`] : [];
+  return { name, cc: cc?.n ?? null, range, options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description, address, notes };
 }
 
-function rowByLooks(cells, text, ccContext) {
+function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
   let list = cells;
   const notes = [];
-  // An address table: the address and its bit pattern are dropped (S1 reads no bytes), the name kept.
-  const addressRow = list.some((c) => isBitPattern(c.text)) || ADDRESS_CELL.test(list[0].text);
-  if (addressRow) list = list.filter((c) => !isBitPattern(c.text) && !(ADDRESS_CELL.test(c.text)));
+  // An address table: the address read as a candidate (S4), its bit pattern dropped, the name kept.
+  // A "#" before the address is Roland's mark for a value over several bytes.
+  const first = list[0].text.replace(/^#\s*/, '');
+  const address = readAddress(first, { scanned });
+  const addressRow = list.some((c) => isBitPattern(c.text)) || !!address;
+  if (addressRow) list = list.filter((c, i) => !isBitPattern(c.text) && !(i === 0 && address));
 
   // "CC74 Cutoff" or "CC#74: Cutoff" in one cell.
   const joined = /^(?:cc\s*#?|#)\s*(\d{1,3})\s*[:\-.)]?\s+([a-z].*)$/i.exec(list[0]?.text ?? '');
@@ -648,12 +694,120 @@ function rowByLooks(cells, text, ccContext) {
   if (cc == null && !range && !options && !slashOptions && !addressRow) return null;
   if (addressRow && cc == null && !range && !options && rest.length < 1) return null;
   if (!cc && !addressRow && rest.length < 2) return null;
-  return finishRow({ cc: cc?.n ?? null, name, range, options, optionsText, slashOptions, description, group: before[0]?.text ?? '', notes, addressRow });
+  return finishRow({ cc: cc?.n ?? null, name, range, options, optionsText, slashOptions, description, group: before[0]?.text ?? '', notes, addressRow, address });
 }
 
 function finishRow(row) {
-  if (row.addressRow) row.notes.push('Read from an address table: the name only. Its address is not read from the page.');
+  if (row.addressRow && !row.address) row.notes.push('Read from an address table, whose address could not be read as one: the name only.');
+  delete row.addressRow;
+  if (!row.address) delete row.address;
   return row;
+}
+
+/** "Total Size" and its kin: not a parameter, the size the table declares for its block. */
+const DECLARES_SIZE = /^(?:total\s*size|size|block\s*size|total)$/i;
+
+/**
+ * The addresses of each table checked against one another, in place; the rows returned without the
+ * lines that only declare a size.
+ *
+ * An address column runs one way: each row's address is past the one above it. A row whose address
+ * does not fit between its neighbours is a misprint or a misread, and which is not ours to say, so:
+ *
+ *   - From a picture, one look-alike glyph swapped (8 and B, 0 and D, 6 and b, 1 and 7) is tried, and
+ *     taken only when exactly one swap fits. Said in the row's notes either way.
+ *   - Otherwise the address is left out, with the printed one in a note. The name is still good.
+ *
+ * A table that declares its size ("Total Size 00 00 00 40") is checked against it too: an address at
+ * or past the end of its own block is left out. Every address kept is a candidate, unverified like
+ * the rest of what a manual says; Capture's dump confirms it.
+ */
+function settleAddresses(rows) {
+  const SWAPS = { 8: ['B'], B: ['8'], 0: ['D'], D: ['0'], 6: ['B'], 1: ['7'], 7: ['1'] };
+  // A block is in order on its own. An address map starts again for each block: under the block's
+  // heading ("Patch Common", "Tone 1"), after a line declaring the block's size, or at 00 00 (which a
+  // heading in body type, unseen as one, still leaves). Each block is checked alone.
+  const out = [];
+  const blocks = [];
+  let block = null;
+  let key = null;
+  for (const row of rows) {
+    const rowKey = `${row.table}\u0000${row.group}`;
+    if (row.address && row.cc == null && DECLARES_SIZE.test(norm(row.name))) {
+      if (block && rowKey === key) block.size = addressValue(row.address.bytes);
+      block = null;
+      continue;
+    }
+    out.push(row);
+    if (!row.address) continue;
+    if (!block || rowKey !== key || addressValue(row.address.bytes) === 0) {
+      block = [];
+      blocks.push(block);
+      key = rowKey;
+    }
+    block.push(row);
+  }
+  const drop = (row, why) => {
+    row.notes.push(`${why} \u201c${row.address.read}\u201d was left out: type it in from the page if the row needs it.`);
+    delete row.address;
+  };
+  for (const table of blocks) {
+    // The rows whose addresses run in order, as many as can: the longest increasing run through the
+    // column. One misread row then stands out alone, rather than condemning the right row below it.
+    const values = table.map((row) => addressValue(row.address.bytes));
+    const longest = values.map(() => 1);
+    const from = values.map(() => -1);
+    values.forEach((v, i) => {
+      for (let j = 0; j < i; j += 1) {
+        if (values[j] < v && longest[j] + 1 > longest[i]) { longest[i] = longest[j] + 1; from[i] = j; }
+      }
+    });
+    const inOrder = new Set();
+    for (let i = longest.indexOf(Math.max(...longest)); i >= 0; i = from[i]) inOrder.add(i);
+    table.forEach((row, i) => {
+      if (inOrder.has(i)) return;
+      const below = [...inOrder].filter((j) => j < i);
+      const above = [...inOrder].filter((j) => j > i);
+      const low = below.length ? values[Math.max(...below)] : -1;
+      const high = above.length ? values[Math.min(...above)] : Infinity;
+      const fits = (v) => v > low && v < high;
+      // Only between two rows that are in order: at a block's end "anything larger" fits too much.
+      if (row.address.scanned && below.length && above.length) {
+        const hex = row.address.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join('');
+        const tries = new Set();
+        [...hex].forEach((ch, at) => {
+          for (const other of SWAPS[ch] ?? []) {
+            const next = hex.slice(0, at) + other + hex.slice(at + 1);
+            const bytes = next.match(/../g).map((pair) => parseInt(pair, 16));
+            if (bytes.every((b) => b <= 0x7f) && fits(addressValue(bytes))) tries.add(next);
+          }
+        });
+        if (tries.size === 1) {
+          const [next] = tries;
+          row.address.bytes = next.match(/../g).map((pair) => parseInt(pair, 16));
+          row.notes.push(`The address read \u201c${row.address.read}\u201d is out of order with the rows around it; `
+            + `${addressHex(row.address.bytes)}, one look-alike digit swapped, is the only reading that fits. Check it against the page.`);
+          return;
+        }
+      }
+      drop(row, 'The address is out of order with the rows around it, so');
+    });
+    if (Number.isFinite(table.size)) {
+      for (const row of table) {
+        if (row.address && addressValue(row.address.bytes) >= table.size) {
+          drop(row, `The table declares ${table.size} bytes and this address is past them, so`);
+        }
+      }
+    }
+  }
+  for (const row of out) {
+    if (!row.address) continue;
+    if (row.address.mended.length) {
+      row.notes.push(`The address was read \u201c${row.address.read}\u201d: ${row.address.mended.map(([a, b]) => `${a} as ${b}`).join(', ')}, as an address column only holds hex digits.`);
+    }
+    row.notes.push(`Address ${addressHex(row.address.bytes)}, as the table prints it: a candidate until a dump from the device confirms it.`);
+  }
+  return out;
 }
 
 /** What the reader concluded about a row on its own, said in its notes; doubtful rows unticked. */
@@ -800,6 +954,9 @@ function rowToParameter(row, doc, taken) {
       }),
     } : {}),
     ...(row.cc != null ? { encoding: { type: 'u7' }, wires: [{ dir: 'write', msg: 'cc', cc: row.cc }] } : {}),
+    // S4: the table's address, relative to its block as the table prints it. No wire: the message
+    // that carries it (its header, its checksum) is the device's to show, in a dump.
+    ...(row.address ? { address: addressHex(row.address.bytes) } : {}),
     access: { read: false, write: row.cc != null },
     ...(row.description ? { description: row.description } : {}),
     source: { doc, page: row.page, line: row.line, ...(row.table ? { table: row.table } : {}) },
@@ -869,6 +1026,7 @@ export function addCandidatesToModel(model, rows, source = {}) {
 
 function summarise(rows) {
   const cc = rows.filter((row) => row.cc != null).length;
+  const addresses = rows.filter((row) => row.address).length;
   const withOptions = rows.filter((row) => (row.options?.length ?? 0) >= 2).length;
   const groups = new Set(rows.map((row) => row.group).filter(Boolean)).size;
   return {
@@ -877,10 +1035,12 @@ function summarise(rows) {
       `${groups} groups`,
       `${cc} CC numbers`,
       `${withOptions} parameters with option labels`,
+      ...(addresses ? [`${addresses} SysEx addresses, as candidates`] : []),
     ],
     needsYou: [
       'Confirm each parameter on the hardware: nothing read from a manual is verified',
-      'SysEx addresses, encodings and dumps (S1 reads none)',
+      addresses ? 'The SysEx message itself (its header and checksum), encodings and dumps: a dump from the device confirms the addresses'
+        : 'SysEx addresses, encodings and dumps',
       ...(rows.length > cc ? [`${rows.length - cc} names with no CC: their messages come from the hardware`] : []),
     ],
   };

@@ -36,7 +36,8 @@
     "test:everything": "node scripts/all-test-runs.mjs",
     "test:browser": "vite build --config browser-checks/vite.config.mjs && node browser-checks/runAll.mjs",
     "gen:panel-validator": "node scripts/generate-panel-validator.mjs",
-    "gen:runtime-tables": "node scripts/generate-runtime-tables.mjs"
+    "gen:runtime-tables": "node scripts/generate-runtime-tables.mjs",
+    "gen:name-vocabulary": "node scripts/generate-name-vocabulary.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

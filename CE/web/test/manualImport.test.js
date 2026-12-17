@@ -154,7 +154,7 @@ test('a page that is only a picture is counted and left to S2, not guessed at', 
   assert.equal(manual.pages[1].lines.length, 0);
 });
 
-test('an address table gives its names and none of its bytes', () => {
+test('an address table gives its names, and its addresses as candidates (S4)', () => {
   const text = [
     'Patch Parameter Address Map',
     '+------+-----------+------------------------------------+',
@@ -167,12 +167,69 @@ test('an address table gives its names and none of its bytes', () => {
   const { rows } = findCandidates(readManualText(text).pages);
   assert.deepEqual(rows.map((r) => [r.name, r.cc, r.range?.max]), [['Filter Cutoff', null, 127], ['Filter Resonance', null, 127], ['Filter Type', null, 3]]);
   assert.deepEqual(rows[2].options.map((o) => o.label), ['LPF', 'HPF', 'BPF', 'PKG']);
-  const { ok, profile } = candidatesToModel(rows, { label: 'Address table' });
+  assert.match(rows[0].notes.join(' '), /Address 00 01, as the table prints it: a candidate/);
+  const { ok, profile, summary } = candidatesToModel(rows, { label: 'Address table' });
   assert.equal(ok, true);
+  assert.deepEqual(profile.scopes.global.parameters.map((p) => p.address), ['00 01', '00 02', '00 03']);
   for (const p of profile.scopes.global.parameters) {
-    assert.equal(p.address, undefined, `${p.name}: S1 writes no address`);
-    assert.equal(p.wires, undefined, `${p.name}: and no message`);
+    assert.equal(p.wires, undefined, `${p.name}: no message: the device shows its own`);
+    assert.equal(p.provenance.verifiedOnHardware, null);
   }
+  assert.ok(summary.cameThrough.includes('3 SysEx addresses, as candidates'));
+});
+
+test('an address out of order is left out, the table\'s size is not a parameter, and each block counts from its own start', () => {
+  const text = [
+    'Parameter Address Map',
+    'Patch Common',
+    '| 00 00 | 0aaa aaaa | Level          (0 - 127) |',
+    '| 00 01 | 0aaa aaaa | Pan            (0 - 127) |',
+    '| 00 09 | 0aaa aaaa | Portamento     (0 - 127) |',
+    '| 00 03 | 0aaa aaaa | Bend Range     (0 - 24) |',
+    '| 00 04 | 0aaa aaaa | Mono           (0 - 1) |',
+    '| 00 07 | 0aaa aaaa | Tempo          (0 - 127) |',
+    '| 00 00 00 06 | Total Size |',
+    'Tone 1',
+    '| 00 00 | 0aaa aaaa | Tone Level     (0 - 127) |',
+    '| 00 01 | 0aaa aaaa | Tone Pan       (0 - 127) |',
+  ].join('\n');
+  const { rows } = findCandidates(readManualText(text).pages);
+  const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+  assert.equal(rows.some((r) => /total size/i.test(r.name)), false, 'a size, not a parameter');
+  assert.deepEqual(by.Level.address.bytes, [0, 0]);
+  assert.equal(by.Portamento.address, undefined, 'out of order, and a text layer is not second-guessed');
+  assert.match(by.Portamento.notes.join(' '), /out of order.*\u201c00 09\u201d was left out/);
+  assert.deepEqual(by['Bend Range'].address.bytes, [0, 3], 'the row below a misprint is not condemned with it');
+  assert.equal(by.Tempo.address, undefined, 'past the six bytes the block declares');
+  assert.match(by.Tempo.notes.join(' '), /declares 6 bytes/);
+  assert.deepEqual(by['Tone Level'].address.bytes, [0, 0], 'a new block starts again');
+});
+
+test('an address read off a picture: look-alikes put back, one misread digit settled by its column, never guessed', () => {
+  const page = (cells) => ({ number: 1, width: 600, height: 800, scanned: true, imageOnly: true, lines: cells.map((texts, i) => ({
+    line: i + 1, text: texts.join('  '), size: 10, bbox: [10, 20 * i, 500, 20 * i + 12],
+    cells: texts.map((t, j) => ({ text: t, x0: 10 + j * 150, x1: 10 + j * 150 + 100 })),
+  })) });
+  const { rows } = findCandidates([page([
+    ['Tone Address Map'],
+    ['O0 0l', '0aaa aaaa', 'Cutoff (0 - 127)'],
+    ['00 02', '0aaa aaaa', 'Resonance (0 - 127)'],
+    ['00 0B', '0aaa aaaa', 'Drive (0 - 127)'],
+    ['00 09', '0aaa aaaa', 'Attack (0 - 127)'],
+    ['00 0A', '0aaa aaaa', 'Decay (0 - 127)'],
+    ['00 0D', '0aaa aaaa', 'Sustain (0 - 127)'],
+    ['00 0C', '0aaa aaaa', 'Release (0 - 127)'],
+  ])]);
+  const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+  assert.deepEqual(by.Cutoff.address.bytes, [0, 1]);
+  assert.match(by.Cutoff.notes.join(' '), /read \u201cO0 0l\u201d: O as 0, l as 1/);
+  // 0B between 02 and 09 does not fit; 08, an 8 for a B, is the one swap that does.
+  assert.deepEqual(by.Drive.address.bytes, [0, 8]);
+  assert.match(by.Drive.notes.join(' '), /only reading that fits/);
+  // 0D before 0C fits neither way round with one swap that is the only one: left out.
+  const kept = [by.Sustain, by.Release].filter((r) => r.address);
+  assert.equal(kept.length, 1);
+  assert.match([by.Sustain, by.Release].find((r) => !r.address).notes.join(' '), /out of order/);
 });
 
 test('a plain-text transcription: tab or space separated, CC numbers marked or under a CC heading', () => {
@@ -344,4 +401,77 @@ test('the answer key: charts printed from the repository\'s CC profiles read bac
   if (process.env.SHOW_MISSED) t.diagnostic(missed.join("\n"));
   assert.ok(flagged <= printed * 0.01, `${flagged} of ${printed} rows read differently and flagged`);
   assert.ok(found / printed >= 0.98, `${found} of ${printed} rows found; first missed: ${missed.slice(0, 10).join('; ')}`);
+});
+
+// --- The address answer key (S4) -----------------------------------------------------------------------
+
+const bytesOf = (hex) => hex.trim().split(/\s+/).map((b) => parseInt(b, 16));
+const seven = (bytes) => bytes.reduce((n, b) => n * 128 + b, 0);
+const unseven = (n, length) => Array.from({ length }, (_, i) => Math.floor(n / 128 ** (length - 1 - i)) % 128);
+const hexOf = (bytes) => bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+
+/**
+ * A Roland profile's parameters as its manual prints them: a table a block, headed by the block's name,
+ * each row the offset from the block's start, its bit pattern and its name, the block's size last.
+ */
+function addressTables(profile) {
+  const blocks = new Map();
+  for (const p of profile.parameters ?? []) {
+    if (!p.address || !p.group || !/^[\x20-\x7e]+$/.test(p.name) || p.name.length > 30) continue;
+    const list = blocks.get(p.group) ?? [];
+    list.push({ name: p.name, value: seven(bytesOf(p.address)), size: p.length ?? p.size ?? 1, range: p.range });
+    blocks.set(p.group, list);
+  }
+  const lines = ['Parameter Address Map'];
+  const expected = [];
+  for (const [group, list] of blocks) {
+    list.sort((a, b) => a.value - b.value);
+    const base = list[0].value;
+    const names = new Set();
+    const rows = list.filter((p) => !names.has(p.name) && names.add(p.name)).slice(0, 40);
+    const width = rows.at(-1).value - base > 127 * 128 ? 3 : 2;
+    lines.push('', group.toUpperCase(), '+------+-----------+------------------------------------+');
+    for (const p of rows) {
+      const offset = unseven(p.value - base, width);
+      const range = p.range && Number.isFinite(p.range.min) ? `(${p.range.min} - ${p.range.max})` : '';
+      lines.push(`| ${hexOf(offset)} | 0aaa aaaa | ${p.name.padEnd(30)} ${range} |`);
+      expected.push({ group: group.toUpperCase(), name: p.name, address: hexOf(offset) });
+    }
+    const last = rows.at(-1);
+    lines.push(`| ${hexOf(unseven(last.value - base + last.size, 4))} | Total Size |`);
+  }
+  return { text: lines.join('\n'), expected };
+}
+
+test('the address answer key: the Roland profiles\' address maps, printed as their manuals print them, read back', (t) => {
+  const files = readdirSync(PROFILES).filter((f) => /^roland-.*\.ceditor-device\.json$/.test(f)).sort().filter((_, i) => i % 4 === 0);
+  let printed = 0;
+  let exact = 0;
+  const wrong = [];
+  for (const file of files) {
+    const profile = JSON.parse(readFileSync(path.join(PROFILES, file), 'utf8'));
+    const { text, expected } = addressTables(profile);
+    if (!expected.length) continue;
+    const { rows } = findCandidates(readManualText(text).pages);
+    // In the order printed: a block's heading is not always read as one (seven words, a "·"), and the
+    // same name is printed in every part's block.
+    let at = 0;
+    for (const want of expected) {
+      printed += 1;
+      const found = rows.findIndex((r, i) => i >= at && r.name === want.name);
+      if (found < 0) continue;
+      at = found + 1;
+      const row = rows[found];
+      if (!row?.address) continue;
+      const got = hexOf(row.address.bytes);
+      if (got === want.address) exact += 1;
+      else wrong.push(`${file} ${want.group} ${want.name}: ${got} for ${want.address}`);
+    }
+    // Every row the reader made from these tables is one of the profile's: a size line is no parameter.
+    assert.equal(rows.filter((r) => /total size/i.test(r.name)).length, 0, file);
+  }
+  t.diagnostic(`${files.length} manuals, ${printed} addresses printed, ${exact} read exactly, ${wrong.length} wrong`);
+  assert.ok(printed > 500, `${printed} addresses printed`);
+  assert.deepEqual(wrong.slice(0, 10), [], `${wrong.length} addresses wrong`);
+  assert.ok(exact / printed >= 0.97, `${exact} of ${printed}`);
 });

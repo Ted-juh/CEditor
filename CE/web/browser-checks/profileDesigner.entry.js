@@ -6,7 +6,10 @@
  */
 import { mount } from 'svelte';
 import DeviceProfileDesignerV2 from '../src/CE_Application/editor/DeviceProfileDesignerV2.svelte';
-import { profileSources } from '../src/CE_Application/stores/deviceProfiles.js';
+import { latestMidiInputMessage, profileSources } from '../src/CE_Application/stores/deviceProfiles.js';
+
+// What a synth on the device's MIDI input sends, as the engine hands it over (midiInputMessage).
+window.__synthSends = (hex) => latestMidiInputMessage.set({ ok: true, deviceRole: 'mainSynth', messageType: 'cc', hex, timestampSeconds: performance.now() / 1000 });
 
 const profileId = new URLSearchParams(location.search).get('profile') ?? '';
 mount(DeviceProfileDesignerV2, { target: document.getElementById('host'), props: { profileId } });

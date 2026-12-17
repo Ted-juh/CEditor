@@ -34,7 +34,7 @@ There is already a **house pattern** for this, and it has been used twice:
 | `import-ins.mjs` | Cakewalk `.ins` | `structural-only` | Built |
 | `import-midici.mjs` | MIDI-CI Property Exchange | `partial` | Built (offline) |
 | [Ctrlr harvest](ctrlr-import-plan.md) | `.panel` / `.bpanelz` | `partial` | Designed |
-| **Manual import** | **PDF / text / scan** | **`structural-only`, every row a candidate** | **S1 and S2 built** (`utils/manualImport.js`, `utils/manualScan.js`) |
+| **Manual import** | **PDF / text / scan** | **`structural-only`, every row a candidate** | **S1 to S4 built** (`utils/manualImport.js`, `utils/manualScan.js`, `utils/nameRepair.js`, `utils/manualVerify.js`) |
 
 The pattern is fixed and it is a good one: a Layer-2 importer never claims more than it knows. The
 `.ins` importer's own header says it plainly — *"encodes ONLY names + CC maps + bank-select; no
@@ -148,7 +148,7 @@ Constraints, in order of importance:
 Designer's **From the manual** screen, the assisted-transcription UI below included; held by
 `test/manualImport.test.js`, whose answer key reads back charts printed from the repository's 231
 CC profiles, 13,509 of their 13,523 rows found and none read wrongly, and by
-`browser-checks/profileDesigner.mjs`. Not yet: the handoff into Capture, S3.)* Embedded text layers and clean tables → parameter names,
+`browser-checks/profileDesigner.mjs`. The handoff into Capture, S3, is below.)* Embedded text layers and clean tables → parameter names,
 groups, enum labels, CC numbers. No addresses, no codecs. Lands `structural-only`. Cheap, safe, and
 it removes most of the typing for anything with a text-bearing manual.
 
@@ -178,15 +178,46 @@ read on request, from the same review screen. What was built, against the plan a
   crooked 240-dpi scans: 487 of 534 names and 479 CCs read exactly, **none silently wrong**. The
   "fax" page reads little, and what it does not read it flags. A name can still be misread with
   confidence ("Oscl" for "Osc1"); the review screen is the check for that.*
-- *Not done: the column charsets for hex (S4's), and any vocabulary repair of names.)*
+- *Vocabulary repair, built 2026-12-17 (`utils/nameRepair.js`): a word of a name read off a picture
+  that no profile uses is mended where exactly one spelling, by swapping at most two look-alike glyphs
+  (l/1/I, O/0, S/5, B/8, Z/2, G/6), is a word two or more of the repository's profiles use
+  (`generated/parameterVocabulary.json`, 2,308 words, `npm run gen:name-vocabulary`). A word that is a
+  word, or a number, is never touched; every mend says what was read. On the answer key, measured with
+  each chart's own profile left out of the vocabulary: 493 names exact rather than 487, none that was
+  read right changed.)*
 
 **S3 — Verification handoff.** Feed the extracted names, and any candidate addresses, into the
 Capture Session's verify mode (Mode C), so the flow is *import → verify → done* rather than
 *import → hope*.
 
+*(Built 2026-12-17, for a synth that transmits on edit: `utils/manualVerify.js` and a card at the top
+of the Designer's **Capture** screen, reached from **Check them on the synth** once the rows are in
+the profile. Each parameter from the manual is named in turn; the person moves it end to end; the
+controller that travelled furthest (`captureInference.attributeLiveMovement`, NRPNs reassembled
+first) **agrees** with the chart, **differs** from it (the synth is believed, both numbers shown), or
+is **found** for a name the chart printed none for. Two controllers together, or a nudge, settle
+nothing; a switch needs only its own positions' travel. **Keep** is the person saying "that was the
+control I moved", and is the only thing that stamps `verifiedOnHardware`. The same inbound stream
+makes the screen's live mode (Mode A) work in the Designer, where no `deviceTransmits` was ever passed:
+a synth that has sent a controller since the screen opened transmits on edit. Held by
+`test/manualVerify.test.js` and a browser check that drives it with a simulated synth. Not built: the
+round-trip verify of candidate addresses, which needs a dump source the Designer does not pass yet.)*
+
 **S4 — Address tables.** Parse the SysEx address table format most vendors use, with monotonic-column
 and block-size repair. Candidates only, and worth it only where the source is text or a clean scan —
 on a poor photograph the hardware is a better and faster oracle than the page.
+
+*(Built 2026-12-17, in `manualImport.js` (`readAddress`, `settleAddresses`) and `manualScan.js`. An
+address map's rows give their address as a candidate (`parameter.address`, relative to the block, no
+wire: the message is the device's to show). Each block (a heading, a size line, or a restart at 00 00
+starts one) is checked by its longest increasing run: a row off it is left out with a note, or on a
+picture put right only where exactly one look-alike swap (8/B, 0/D, 1/7) fits between two in-order
+neighbours. A declared "Total Size" is no parameter, and an address past it is left out. On a picture
+every word of an address cell is read again with the hex charset, the space allowed: measured, that
+read every address of a drawn map right at confidence 72-95, where a single-word or raw-line read gave
+"0008" for "00 0B" every time. Held by an answer key printing the address maps of 19 Roland profiles
+as their manuals do, 41,102 of 41,134 addresses read exactly and none wrongly, and by a drawn address
+map read off a picture, 12 of 15 clean and 9 turned, none wrong, the rest left out and said.)*
 
 **S5 — The awkward fraction.** Optional model-assisted extraction for irregular layouts and bad
 photographs, with citations and schema validation.

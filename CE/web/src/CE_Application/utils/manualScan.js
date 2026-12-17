@@ -46,6 +46,9 @@ export const WORD_UNSURE = 70;
 export const WORD_DOUBTFUL = 45;
 /** A second reading of a number is taken over the first only at this confidence or above. */
 const DIGITS_SURE = 75;
+// How sure the hex reading of an address must be, besides agreeing with the first: right readings of a
+// drawn address map came back at 72 to 95 (see tesseractEngine).
+const HEX_SURE = 70;
 
 // --- Images ---------------------------------------------------------------------------------------
 
@@ -386,16 +389,22 @@ export async function renderPdfPageGray(doc, number, { dpi = 300, createCanvas, 
 
 /**
  * An engine over a tesseract.js worker (`createWorker('eng', OEM.LSTM_ONLY, ...)`), as readScannedPage
- * wants one: `recognize(pgm, { digits })` gives `{ words: [{ text, confidence, bbox, baseline, size }] }`.
+ * wants one: `recognize(pgm, { digits, hex })` gives `{ words: [{ text, confidence, bbox, baseline, size }] }`.
  * `psm` is tesseract.js's PSM table. The worker is the caller's to make and to end.
  */
 export function tesseractEngine(worker, psm) {
   let mode = null;
-  const setMode = async (digits) => {
-    const want = digits ? 'digits' : 'page';
+  const setMode = async (digits, hex) => {
+    const want = hex ? 'hex' : digits ? 'digits' : 'page';
     if (mode === want) return;
     mode = want;
-    await worker.setParameters(digits
+    await worker.setParameters(hex
+      // An address column's charset (S4): the hex digits and the space between bytes, so a B stays a B.
+      // Measured on a drawn address map (2026-12-17): as one line with the space allowed, every address
+      // read right at 72-95; without the space, the same right reading at 0-29; and as one word or a
+      // raw line, "00 0B" came back "0008" for each B, the one misreading nobody would see.
+      ? { tessedit_char_whitelist: '0123456789ABCDEF ', tessedit_pageseg_mode: psm.SINGLE_LINE, user_defined_dpi: '300' }
+      : digits
       ? { tessedit_char_whitelist: '0123456789-+', tessedit_pageseg_mode: psm.SINGLE_LINE, user_defined_dpi: '300' }
       // The page as one block of lines. The modes that look for prose's paragraphs and columns, or
       // for scattered words, drop a chart's lone digits: a "7" alone in its column reads as a speck.
@@ -403,8 +412,8 @@ export function tesseractEngine(worker, psm) {
       : { tessedit_char_whitelist: '', tessedit_pageseg_mode: psm.SINGLE_BLOCK, user_defined_dpi: '300' });
   };
   return {
-    async recognize(pgm, { digits = false } = {}) {
-      await setMode(digits);
+    async recognize(pgm, { digits = false, hex = false } = {}) {
+      await setMode(digits, hex);
       const { data } = await worker.recognize(pgm, {}, { text: false, blocks: true });
       return { words: wordsFromBlocks(data?.blocks ?? []) };
     },
@@ -479,10 +488,10 @@ function pageDigitWidth(words) {
  * Whether a number's box holds more than its digits: room for most of another digit (two digits that
  * ran together read as one), or more marks of ink a digit tall than digits read.
  */
-function moreThanRead(word, blobs, digitWidth) {
+function moreThanRead(word, blobs, digitWidth, { hex = false } = {}) {
   const [x0, y0, x1, y1] = word.bbox;
   const h = Math.max(1, y1 - y0);
-  const digits = (word.text.match(/[0-9]/g) ?? []).length || 1;
+  const digits = (word.text.match(hex ? /[0-9A-Fa-f]/g : /[0-9]/g) ?? []).length || 1;
   if (/^\d+$/.test(word.text) && (x1 - x0) / h > (digits + 0.6) * digitWidth) return true;
   const marks = (blobs ?? []).filter((b) => b.x0 >= x0 - 1 && b.x1 <= x1 + 1 && b.y0 >= y0 - 1 && b.y1 <= y1 + 1 && b.y1 - b.y0 + 1 >= h * 0.45);
   return marks.length > digits;
@@ -498,6 +507,30 @@ function inkBeside([x0, y0, x1, y1], marks) {
     if (overlap < bh * 0.6) return false;
     return (b.x1 < x0 && x0 - b.x1 <= h * 0.8) || (b.x0 > x1 && b.x0 - x1 <= h * 0.8);
   });
+}
+
+// What an address cell looks like as first read: two to four pairs of hex digits or their look-alikes.
+const ADDRESS_LOOK = /^(?:[0-9A-Fa-fOoQIli|SsZzG]{2}\s?){2,4}[hH]?$/;
+const HEX_ALIKE = { O: '0', o: '0', Q: '0', I: '1', l: '1', i: '1', '|': '1', S: '5', s: '5', Z: '2', z: '2', G: '6' };
+const asHex = (text) => [...text].map((c) => HEX_ALIKE[c] ?? c).join('').toUpperCase().replace(/H$/, '');
+
+/**
+ * One word of an address read again as hex digits: its hex, or null when the two readings differ,
+ * the second is unsure, or there is more ink than was read. The word's number verdict says so, so
+ * the row's notes do (scanNotes).
+ */
+async function hexAgain(word, ink, engine, blobs, unread, digitWidth) {
+  const [x0, y0, x1, y1] = word.bbox;
+  const pad = Math.round((y1 - y0) * 0.6) + 4;
+  const second = (await engine.recognize(encodePgm(cropGray(ink, [x0 - 2, y0 - 2, x1 + 2, y1 + 2], pad)), { hex: true })).words;
+  const again = second.map((w) => w.text).join('').replace(/\s+/g, '').toUpperCase();
+  const sure = second.length ? Math.min(...second.map((w) => w.confidence)) : 0;
+  const first = asHex(word.text);
+  const lost = inkBeside(word.bbox, unread) || moreThanRead({ ...word, text: first }, blobs, digitWidth, { hex: true });
+  const fine = !lost && again === first.replace(/\s+/g, '') && (sure >= HEX_SURE || /^[0-9]+$/.test(word.text));
+  word.number = { first: word.text, second: again, confidence: Math.round(sure), hex: true,
+    verdict: fine ? (first === word.text.toUpperCase() ? 'agree' : 'corrected') : 'unreadable', ...(lost ? { lost } : {}) };
+  return fine ? first : null;
 }
 
 const asDigits = (text) => [...text].map((c) => LOOKS_LIKE_DIGIT[c] ?? c).join('').replace(/[\u2013\u2212]/g, '-');
@@ -555,20 +588,33 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
     runs.push({ text, x0, x1, y: word.baseline, size: Math.max(4, word.size), scan });
   }
   const lines = linesFromRuns(runs, { width: ink.width });
-  lines.forEach((line, i) => {
+  for (const [i, line] of lines.entries()) {
     line.line = i + 1;
     // Sizes in points, as a text PDF's are, so a page of each in one manual agree on what a heading is.
     line.size /= PIXELS_PER_POINT;
-    // A number that could not be read is not used where it stands alone in its cell, as a CC does:
-    // the cell is left saying so. Inside a name ("LFO 1 Wave") it stays as read, and the row says so.
     let changed = false;
     for (const cell of line.cells) {
-      const alone = (line.scan ?? []).some((w) => w.number?.verdict === 'unreadable' && w.text === cell.text
+      const words = (line.scan ?? []).filter((w) => w.bbox[0] >= cell.x0 - 2 && w.bbox[2] <= cell.x1 + 2);
+      // An address (S4): read again in the hex digits alone, every word of it. A digits-only second
+      // look turns a B into an 8 with confidence, which in an address is the one mistake nobody sees.
+      // A digit in it, too: "EQ Bass" is two words of hex-shaped letters, and a name.
+      const first = words.map((w) => w.text).join(' ');
+      if (words.length && ADDRESS_LOOK.test(first) && /[0-9]/.test(first)) {
+        if (signal?.aborted) throw abortError();
+        const read = [];
+        for (const w of words) read.push(await hexAgain(w, ink, engine, blobs, unread, digitWidth));
+        cell.text = read.includes(null) ? '?' : read.join(' ');
+        changed = true;
+        continue;
+      }
+      // A number that could not be read is not used where it stands alone in its cell, as a CC does:
+      // the cell is left saying so. Inside a name ("LFO 1 Wave") it stays as read, and the row says so.
+      const alone = words.some((w) => w.number?.verdict === 'unreadable' && w.text === cell.text
         && Math.abs(w.bbox[0] - cell.x0) < 2 && Math.abs(w.bbox[2] - cell.x1) < 2);
       if (alone) { cell.text = '?'; changed = true; }
     }
     if (changed) line.text = line.cells.map((cell) => cell.text).join('   ');
-  });
+  }
   return { lines, width: ink.width, height: ink.height, image: shown, angle, scale, words: words.length, numbersChecked: checked };
 }
 

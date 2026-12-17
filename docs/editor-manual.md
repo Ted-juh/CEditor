@@ -2055,8 +2055,13 @@ Device Profile**. Its screens are listed on the left:
   carrying on over a page break, a row printed twice) say why, and the ones it cannot trust start
   unticked. **Start the profile from these** makes a new profile of the ticked rows; on a profile that
   already has parameters, **Add to this profile** adds the ones it does not have by name. Nothing read
-  from a manual is marked verified, every parameter says which page and line it came from, and no SysEx
-  addresses or encodings are read.
+  from a manual is marked verified, and every parameter says which page and line it came from.
+
+  **SysEx address tables.** Where the manual has a parameter address map (an address, a bit pattern
+  and a name on each row), each row's address is read too, as a candidate. A table's addresses run in
+  order, so an address out of order with the rows around it is left out and the row says so; so is
+  one past the size a table declares for its block ("Total Size"). Encodings and the SysEx message
+  itself (its header and checksum) are not read: a dump from the device confirms the addresses.
 
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from
@@ -2066,9 +2071,23 @@ Device Profile**. Its screens are listed on the left:
   Names the reader was unsure of are flagged, and the doubtful ones start unticked. Every number is
   read twice, the second time as digits only: where the two readings disagree, or there is more ink
   beside a number than was read (a digit lost), the number is left out and the row says so, so a CC is
-  never guessed from a picture. A name can still be misread with confidence ("Oscl" for "Osc1"), so
-  read the names against the page. A curled page (a photograph of an open book) is not flattened, and
+  never guessed from a picture. An address is read a second time as hex digits only, so a B stays a
+  B; one misread digit that leaves it out of order is put right only where a single look-alike swap
+  (8 for B, 0 for D) fits between its neighbours, and said. A name misread with a look-alike letter
+  ("Oscl" for "Osc1", "Fiiter" for "Filter") is put right where exactly one spelling is a word that
+  other device profiles use, and the row says what was read; a name can still be misread in other
+  ways, so read the names against the page. A curled page (a photograph of an open book) is not flattened, and
   very small or blurred print reads poorly: a scan at 300 dpi reads best.
+
+  **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
+  **Capture** on a list of what came from the manual. Each parameter is named in turn: press
+  **Listen**, move that control on the synth from one end to the other, and Capture says what the synth
+  sent. If it is the controller the manual printed, the manual is right; if it is another, the synth is
+  believed (the page can be misread or misprinted) and both numbers are shown; if the manual printed
+  none, the synth's is taken. **Keep** marks the parameter confirmed on the hardware with that
+  controller; two controllers moving together, or a nudge, settle nothing. **Skip this one** leaves a
+  parameter as read from the manual. This needs the synth's MIDI input mapped under its device role,
+  and the synth must send a controller when its controls move.
 
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.
@@ -2084,8 +2103,10 @@ what the device says about itself.
 > **Not finished yet:** the Device Profile Designer can show and edit the three profiles it was built
 > with — Generic MIDI CC, Roland GAIA SH-01 and Yamaha AN1x — profiles found over MIDI-CI and new ones,
 > but not other profiles you import. Apart from lists of choices, a parameter can only be edited as text
-> on the **Advanced** screen. The **Capture** screen, meant to learn a parameter by moving it on the
-> synth, does not work yet. The preset library is kept on this computer only.
+> on the **Advanced** screen. **Capture** works with a synth that sends a controller when a control
+> moves: it checks the names from a manual and learns new controllers. Learning from dumps does not work
+> in the Designer yet, and what a session learns is kept in its report rather than added to the
+> profile. The preset library is kept on this computer only.
 
 ## 7. Testing your panel
 
@@ -3545,7 +3566,8 @@ CEditor is a beta. Things to know before you rely on it:
   you give an exported plugin to others, you must offer its source. Your `.cepanel` designs are your
   own.
 - **The Device Profile Designer is partly built.** It edits the profiles it was built with, new ones
-  and ones found over MIDI-CI, not other imported profiles, and Capture does not work. See
+  and ones found over MIDI-CI, not other imported profiles, and Capture learns only from a synth that
+  sends controllers, not from dumps. See
   [chapter 6](#6-describing-a-synth-device-profiles).
 - **One device for some tools.** The Device tool, Detect devices and Presets work only with the device
   called **mainSynth**.

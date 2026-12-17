@@ -18,8 +18,9 @@
   import {
     SCAN_EXTENSIONS, grayFromRgba, readScannedPage, renderPdfPageGray, scanNotes, shrinkGray,
   } from '../../utils/manualScan.js';
+  import { repairNames } from '../../utils/nameRepair.js';
 
-  let { model = null, shown = true, onAdopt } = $props();
+  let { model = null, shown = true, onAdopt, onVerify } = $props();
 
   let manual = $state.raw(null);
   let fileName = $state('');
@@ -187,6 +188,7 @@
   }
 
   let unreadPictures = $derived((manual?.pages ?? []).filter((p) => p.imageOnly && !p.scanned).map((p) => p.number));
+  let vocabulary = null;
   let readPictures = $derived((manual?.pages ?? []).filter((p) => p.scanned).map((p) => p.number));
 
   /** Reads the pages that are pictures, `numbers`, one after another, until done or stopped. */
@@ -204,6 +206,8 @@
         const { startRecogniser } = await import('../../utils/manualOcr.js');
         recogniser = await startRecogniser();
       }
+      // The words other profiles use, to mend a name read with a look-alike glyph (nameRepair.js).
+      vocabulary ??= new Set((await import('../../generated/parameterVocabulary.json')).default);
       for (const number of numbers) {
         if (stopped || opened !== forManual) break;
         ocr = { ...ocr, page: number, status: `Reading page ${number}` };
@@ -239,7 +243,7 @@
    */
   function refreshRows(fresh) {
     const kept = new Map(rows.filter((r) => !fresh.includes(r.page)).map((r) => [r.key, $state.snapshot(r)]));
-    const found = scanNotes(findCandidates(manual.pages).rows, manual.pages);
+    const found = repairNames(scanNotes(findCandidates(manual.pages).rows, manual.pages), vocabulary);
     rows = found.map((r) => kept.get(r.key) ?? r);
     if (!selectedKey || !rows.some((r) => r.key === selectedKey)) {
       const first = rows.find((r) => r.page === pageNumber) ?? rows[0];
@@ -583,7 +587,8 @@
             onkeydown={() => {}}
           >
             <input type="checkbox" bind:checked={row.accepted} onclick={(e) => e.stopPropagation()} aria-label={`Use ${row.name}`} />
-            <span class={['mi-cc', row.cc == null && 'none']}>{row.cc != null ? `CC ${row.cc}` : 'name'}</span>
+            <span class={['mi-cc', row.cc == null && !row.address && 'none']}>{row.cc != null ? `CC ${row.cc}`
+              : row.address ? row.address.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') : 'name'}</span>
             <span class="mi-name">{row.name}{#if row.group}<span class="mi-group">{row.group}</span>{/if}</span>
             <span class="mi-sum">{summaryOf(row)}</span>
             {#if row.notes.length}<span class="mi-doubt" title={row.notes.join('\n')}>!</span>{/if}
@@ -635,13 +640,19 @@
         <div class="mi-came"><b>Came through:</b> {result.summary.cameThrough.join(' · ')}</div>
         <div class="mi-came"><b>Needs you:</b> {result.summary.needsYou.join(' · ')}</div>
       {/if}
+      {#if result.ok && onVerify}
+        <!-- S3: import, then verify, then done, rather than import and hope. -->
+        <div class="mi-came"><button class="asbtn primary mi-verify" onclick={() => onVerify()}>Check them on the synth</button>
+          Move each control on the hardware and Capture confirms its controller, or finds it.</div>
+      {/if}
     </div></div>
   {/if}
 {:else if !reading}
   <div class="note"><span>ⓘ</span><div>
     <b>What this reads:</b> the text a PDF carries (one made by a word processor, or a scan somebody already ran through OCR), plain-text transcriptions, and pictures of pages: a scanned PDF or photographs, read on this computer when you ask.
-    It finds control change charts and tables of parameters, and takes their <b>names, groups, option labels and CC numbers</b>.
-    It reads <b>no SysEx addresses or encodings</b>: those come from the hardware, where a misread digit cannot reach the profile.
+    It finds control change charts and tables of parameters, and takes their <b>names, groups, option labels and CC numbers</b>,
+    and from a SysEx address table <b>its addresses, as candidates</b>: checked against the column's order, left out where that cannot vouch for them, and confirmed by a dump from the device.
+    It reads <b>no encodings and no message formats</b>: those come from the hardware.
   </div></div>
 {/if}
 

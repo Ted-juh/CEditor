@@ -32,11 +32,10 @@ export function drawChart(rows, { title = 'Control Change List', dpi = 300, pt =
   y += lineHeight * 1.5;
   g.font = `${px(pt)}px sans-serif`;
   if (header) {
+    // `header`: true for a CC chart's, or the four column titles of another table.
+    const titles = Array.isArray(header) ? header : ['CC#', 'Parameter', 'Range', 'Values'];
     g.font = `bold ${px(pt)}px sans-serif`;
-    g.fillText('CC#', columns.cc, y);
-    g.fillText('Parameter', columns.name, y);
-    g.fillText('Range', columns.range, y);
-    g.fillText('Values', columns.values, y);
+    titles.forEach((text, i) => { if (text) g.fillText(text, Object.values(columns)[i], y); });
     g.font = `${px(pt)}px sans-serif`;
     y += lineHeight;
   }

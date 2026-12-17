@@ -347,6 +347,69 @@ await check('From the manual: a PDF drawn with its rows lit where they were read
   await page.close();
 });
 
+await check('From the manual, then the synth: each name checked on the hardware, the synth believed where the chart differs', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await openManual(page);
+  await page.fill('.screen.active .mi-label input', 'Test Synth');
+  await page.locator('.screen.active button', { hasText: 'Start the profile from 6 parameters' }).click();
+  await page.waitForFunction(() => /Test Synth/.test(document.querySelector('.crumb')?.textContent ?? ''));
+  await page.locator('.screen.active .mi-verify').click();
+  const card = page.locator('.screen.active .card.verify');
+  await card.waitFor();
+  const sweep = async (cc, top = 127, step = 9) => {
+    for (let v = 0; v <= top; v += step) await page.evaluate(([c, x]) => window.__synthSends(`B0 ${c.toString(16)} ${x.toString(16)}`), [cc, v]);
+    await page.evaluate(([c, x]) => window.__synthSends(`B0 ${c.toString(16)} ${x.toString(16)}`), [cc, top]);
+  };
+  const said = async () => (await card.textContent()).replace(/\s+/g, ' ');
+  assert.match(await said(), /0 of 6 confirmed/);
+  assert.match(await said(), /Move OSCILLATOR · Osc Tpye on the synth.*The manual says CC 9/);
+  // A message from before Listen is not one that moved since.
+  await page.evaluate(() => window.__synthSends('B0 09 02'));
+  await card.locator('button', { hasText: 'Listen' }).click();
+  await card.locator('.verdict[data-verdict="nothing"]', { hasText: 'Waiting for the synth' }).waitFor();
+  // The three-way switch: three positions are a reading.
+  for (const v of [0, 1, 2]) await page.evaluate((x) => window.__synthSends(`B0 09 0${x}`), v);
+  await card.locator('.verdict[data-verdict="agrees"]').waitFor();
+  assert.match(await said(), /The manual is right.*CC 9, from 0 to 2, as the manual says/);
+  await card.locator('button', { hasText: 'keep CC 9' }).click();
+  assert.match(await said(), /1 of 6 confirmed/);
+  // Osc Shape: skipped. Cutoff: the synth sends 75 where the chart printed 74, and is believed.
+  await card.locator('button', { hasText: 'Skip this one' }).click();
+  assert.match(await said(), /Move FILTER · Cutoff/);
+  await card.locator('button', { hasText: 'Listen' }).click();
+  await sweep(75);
+  await card.locator('.verdict[data-verdict="differs"]').waitFor();
+  assert.match(await said(), /The synth disagrees with the manual.*sent CC 75.*the manual says CC 74/);
+  await card.locator('button', { hasText: 'keep CC 75' }).click();
+  // Resonance: two controllers moving together settle nothing, and nothing is offered to keep.
+  await card.locator('button', { hasText: 'Listen' }).click();
+  for (let v = 0; v <= 127; v += 16) {
+    await page.evaluate((x) => { window.__synthSends(`B0 47 ${x.toString(16)}`); window.__synthSends(`B0 48 ${x.toString(16)}`); }, v);
+  }
+  await card.locator('.verdict[data-verdict="unclear"]').waitFor();
+  assert.equal(await card.locator('button', { hasText: /keep CC/ }).count(), 0);
+  assert.match(await said(), /2 of 6 confirmed/);
+  // The synth has sent controllers, so a session below can learn the rest live, with no dump.
+  await card.locator('button', { hasText: 'Stop listening' }).click();
+  const screen = page.locator('.screen.active');
+  assert.match(await screen.locator('.mode').textContent(), /Mode: live/);
+  await screen.locator('button', { hasText: 'Start a session' }).click();
+  await screen.locator('button', { hasText: 'Start capturing' }).click();
+  await sweep(80);
+  await screen.locator('.hypothesis:not(.verdict)', { hasText: /cc 80 moved/ }).waitFor();
+  // What was kept is in the profile: the drawer's wire is the synth's controller.
+  await page.locator('.tnode', { hasText: 'Parameters' }).click();
+  const params = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  assert.match(params, /Cutoff/);
+  if (process.env.CE_VERIFY_SHOT) {
+    await page.locator('.tnode', { hasText: 'Capture' }).click();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: process.env.CE_VERIFY_SHOT });
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 await check('From the manual: a plain-text transcription, its rows lit on its lines', async () => {
   const { page, errors } = await open('no-such-profile');
   await page.locator('.tnode', { hasText: 'From the manual' }).click();

@@ -263,6 +263,17 @@ Juno.
 `test/captureInference.test.js` (the answer key). S1, S2, S3 and S4; S5's ergonomics are partly
 there — undo-last and a session summary — and save/resume and the manual-name paste are not.
 
+**In the Designer, 2026-12-17.** Until now the Designer mounted this screen with no `requestDump`, no
+`deviceTransmits` and no `deviceDumps`, so it always answered "cannot be learned", and nothing fed
+`recordMessages`: live capture existed in the state machine and nowhere on screen. It now reads the
+device's inbound stream (`latestMidiInputMessage`, NRPNs reassembled), counts a controller arriving as
+the evidence that the synth transmits on edit, and feeds a live session's capture step; the session
+is written to the panel at each step rather than once per message. Verify mode for a profile read
+from a manual is the card above the session ([tier-3 §1, S3](tier-3-moonshots.md)). The
+"Name from a list" box offers the manual's names. Still not wired: a dump source, so dump capture and
+the round-trip verify of SysEx candidates do not run in the Designer, and a session's harvest is not
+written into the model.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 

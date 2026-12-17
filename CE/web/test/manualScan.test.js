@@ -17,6 +17,8 @@ import {
   sauvola, scanNotes, tesseractEngine, transformGray,
 } from '../src/CE_Application/utils/manualScan.js';
 import { candidatesToModel, closeManual, findCandidates, readManualPdf } from '../src/CE_Application/utils/manualImport.js';
+import { buildVocabulary, repairNames } from '../src/CE_Application/utils/nameRepair.js';
+import { profileNames } from '../scripts/generate-name-vocabulary.mjs';
 import { drawChart, localOcrWorker, spoil } from './support/scanFixture.js';
 import { imagePdf } from './support/pdfFixture.js';
 
@@ -267,10 +269,24 @@ test('the answer key: charts from the repository\'s CC profiles, as slightly cro
   let printed = 0;
   let named = 0;
   let numbered = 0;
+  let mended = 0;
   const wrong = [];
+  const marred = [];
+  const allNames = profileNames(PROFILES);
   for (const [file, chart] of charts) {
     const { gray } = drawChart(chart, { dpi: 240 });
     const { rows } = await readPicture(spoil(gray, { rotate: 0.8, noise: 10, paper: 240, light: 0.15, seed: printed + 1 }));
+    // Mended against the words of every OTHER profile: this chart's own names would be the answer.
+    const vocabulary = buildVocabulary(allNames.filter((entry) => entry.file !== file).map((entry) => entry.names));
+    const before = rows.map((row) => row.name);
+    repairNames(rows, vocabulary);
+    rows.forEach((row, i) => {
+      if (row.name === before[i]) return;
+      if (chart.some((entry) => entry.name === row.name)) mended += 1;
+      // A name read right and then changed is the one failure a mend may not have.
+      if (chart.some((entry) => entry.name === before[i])) marred.push(`${file}: ${before[i]} -> ${row.name}`);
+      assert.ok(row.notes.some((note) => /^Read \u201c.*other profiles use/.test(note)), `${row.name} says what was read`);
+    });
     const s = score(rows, chart);
     printed += chart.length;
     named += s.named;
@@ -281,10 +297,41 @@ test('the answer key: charts from the repository\'s CC profiles, as slightly cro
       if (missed.length) t.diagnostic(`${file}: ${missed.map((e) => `${e.cc} ${e.name} [${rows.find((r) => distance(r.name.toLowerCase(), e.name.toLowerCase()) <= 4)?.name ?? '-'}]`).join('; ')}`);
     }
   }
-  t.diagnostic(`${charts.length} charts, ${printed} rows printed: ${named} names and ${numbered} CCs read exactly, ${wrong.length} silently wrong`);
+  t.diagnostic(`${charts.length} charts, ${printed} rows printed: ${named} names and ${numbered} CCs read exactly, ${wrong.length} silently wrong; ${mended} names mended, ${marred.length} marred`);
   assert.ok(charts.length >= 10, `${charts.length} charts`);
+  assert.deepEqual(marred, [], 'a name read right is never changed');
   assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} rows silently wrong`);
   // Measured at 91% names and 90% CCs here (2026-12-17); the margin is for another platform's fonts.
   assert.ok(named / printed >= 0.85, `${named} of ${printed} names read exactly`);
   assert.ok(numbered / printed >= 0.82, `${numbered} of ${printed} CCs read exactly with their names`);
+});
+
+// --- Addresses off a picture (S4) ------------------------------------------------------------------------
+
+const ADDRESSES = [
+  ['00 00', 'Patch Level'], ['00 01', 'Patch Pan'], ['00 08', 'Osc Wave'], ['00 0B', 'Osc Pitch'], ['00 0D', 'Osc Detune'],
+  ['00 10', 'Filter Type'], ['00 1B', 'Filter Cutoff'], ['00 1D', 'Resonance'], ['00 28', 'Env Attack'], ['00 2B', 'Env Decay'],
+  ['00 3D', 'Env Sustain'], ['00 4B', 'Env Release'], ['00 5D', 'Lfo Rate'], ['00 6B', 'Lfo Depth'], ['01 00', 'Delay Level'],
+].map(([cc, name]) => ({ cc, name, range: '0-127', values: '' }));
+
+test('an address table off a picture: every address read is the one printed, or is left out and says so', async (t) => {
+  // Measured 2026-12-17: 12 of 15 clean and 9 turned, the rest left out (a D the hex reading was
+  // unsure of, mostly). How many is the lesser half; that none is wrong is the rule.
+  const least = { clean: 11, turned: 7 };
+  for (const [kind, how] of Object.entries({ clean: {}, turned: { rotate: 1.6, noise: 10, paper: 236 } })) {
+    const { gray } = drawChart(ADDRESSES, { title: 'Patch Parameter Address Map', header: ['Address', 'Parameter', 'Range', ''] });
+    const { rows } = await readPicture(spoil(gray, { ...how, seed: 7 }));
+    let read = 0;
+    for (const want of ADDRESSES) {
+      const row = rows.find((r) => r.name === want.name);
+      if (!row?.address) continue;
+      const got = row.address.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+      assert.equal(got, want.cc, `${kind}: ${want.name} read ${got} for ${want.cc}`);
+      read += 1;
+    }
+    // A row that came back without its address says why.
+    for (const row of rows.filter((r) => !r.address)) assert.match(row.notes.join(' '), /address|left out/i, `${kind}: ${row.name}`);
+    t.diagnostic(`${kind}: ${read} of ${ADDRESSES.length} addresses read, none wrong`);
+    assert.ok(read >= least[kind], `${kind}: ${read} of ${ADDRESSES.length}`);
+  }
 });
