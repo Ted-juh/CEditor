@@ -132,9 +132,12 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && distinct(run, (s) => s.line) === 1, `${distinct(run, (s) => s.line)} curves`);
     });
     const before = await Promise.all([ids.Sweep, ids.BandTour, ids.ShapeCycle].map(stored));
+    // Watched from before Preview opens: the tour has the first band in hand for the first 1.8 s and
+    // the second from 2.3 s (demoTour), and a sample begun after kit.preview() and 300 ms more on a busy
+    // runner missed the first, whose turn did not come round again inside it (CI, 2026-12-14 and 12-17).
+    const sampling = sample([ids.Sweep, ids.BandTour, ids.ShapeCycle], 6000, 40);
     await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.Sweep, ids.BandTour, ids.ShapeCycle], 5200, 40);
+    const run = await sampling;
     await shot('curve-1-demo');
     const after = await Promise.all([ids.Sweep, ids.BandTour, ids.ShapeCycle].map(stored));
     check('Demo: a filter is swept, an equaliser toured and a waveform cycled, each by itself', () => {
