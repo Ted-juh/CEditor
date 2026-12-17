@@ -84,7 +84,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         return node ? lit : 0;
       };
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         v: Number(body?.dataset.wheelValue ?? NaN), held: body?.dataset.wheelHeld === '1',
         lift: body?.getAttribute('transform') ?? '',
         notch: notch ? notch.getBoundingClientRect().y : null,
@@ -144,6 +144,9 @@ try {
     await bend(ids.SwellMod, -40, { release: false });
     await kit.settle(200);
     const holding = await sample([ids.SwellMod], 400, 40);
+    // When the hand let go, as the page saw it: the Demo's wait is counted from there, not from when the
+    // sampling after it began, which a busy page starts late (CI, 2026-12-17: "still for a moment").
+    await page.evaluate(() => { window.__letGo = null; document.addEventListener('pointerup', () => { window.__letGo = performance.now(); }, { capture: true, once: true }); });
     await page.mouse.up();
     const byHand = await writes();
     check('Demo: a hand takes the wheel over, and the bound parameter is written', () => {
@@ -151,9 +154,15 @@ try {
       assert.ok(byHand > after, `${byHand} writes, ${after} before`);
     });
     const back = await sample([ids.SwellMod], 3200, 40);
+    const letGo = await page.evaluate(() => window.__letGo);
     check('Demo: let go, it waits, then the Demo takes it again', () => {
-      assert.ok(values(back[0].filter((s) => s.t < 1200)) <= 2, 'still for a moment');
-      assert.ok(values(back[0].filter((s) => s.t > 2300)) > 5, 'then moving');
+      // DEMO_RESUME_MS (1500) after the hand lets go, eased in over DEMO_BLEND_MS (600).
+      const since = (s) => s.at - letGo;
+      assert.ok(letGo !== null && back[0][0].at >= letGo, 'the release was seen');
+      const still = back[0].filter((s) => since(s) < 1200);
+      if (still.length < 3) console.log(`  ..  Demo: the first sample came ${Math.round(back[0][0].at - letGo)} ms after the release; ${still.length} in its wait`);
+      assert.ok(values(still) <= 2, `still for a moment: ${values(still)} values in ${still.length} samples`);
+      assert.ok(values(back[0].filter((s) => since(s) > 2300)) > 5, 'then moving');
     });
   }
 

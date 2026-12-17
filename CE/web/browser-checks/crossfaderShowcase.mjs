@@ -80,7 +80,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         return node ? lit : 0;
       };
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         v: Number(svg.dataset.xfadeMix), held: svg.dataset.xfadeHeld === '1', demo: svg.dataset.xfadeDemo === '1',
         lift: svg.querySelector('.xfade-handle')?.getAttribute('transform') ?? '',
         handleX: (() => { const r = svg.querySelector('.xfade-handle')?.getBoundingClientRect(); return r ? r.x + r.width / 2 : null; })(),
@@ -148,6 +148,9 @@ try {
     await drag(ids.Drift, 0.5, 0.15, { release: false });
     await kit.settle(200);
     const holding = await sample([ids.Drift], 400, 40);
+    // When the hand let go, as the page saw it: the Demo's wait is counted from there, not from when the
+    // sampling after it began, which a busy page starts late (the wheel's check failed so on CI, 2026-12-17).
+    await page.evaluate(() => { window.__letGo = null; document.addEventListener('pointerup', () => { window.__letGo = performance.now(); }, { capture: true, once: true }); });
     await page.mouse.up();
     const byHand = await writes();
     check('Demo: a hand takes the handle over, and the bound parameter is written', () => {
@@ -155,17 +158,22 @@ try {
       assert.ok(byHand > after, `${byHand} writes, ${after} before`);
     });
     const back = await sample([ids.Drift], 3000, 40);
+    const letGo = await page.evaluate(() => window.__letGo);
     check('Demo: let go, it waits, then the Demo takes it again', () => {
-      assert.ok(values(back[0].filter((s) => s.t < 1100)) <= 2, 'still for a moment');
+      const since = (s) => s.at - letGo;
+      assert.ok(letGo !== null && back[0][0].at >= letGo, 'the release was seen');
+      const still = back[0].filter((s) => since(s) < 1100);
+      if (still.length < 3) console.log(`  ..  Demo: the first sample came ${Math.round(back[0][0].at - letGo)} ms after the release; ${still.length} in its wait`);
+      assert.ok(values(still) <= 2, `still for a moment: ${values(still)} values in ${still.length} samples`);
       // The Demo waits DEMO_RESUME_MS (1500) and eases in over DEMO_BLEND_MS (600) from where the hand
       // left the handle (0.15) to its own drift, which never comes below 0.24. Counted from the ease, not
       // after it: the drift is a slow swing, and a window of its own lands on a turning point in about one
       // phase in six, drawing two values (0.60, 0.61) while the Demo plays as it should. Where it falls
       // depends on how long the check took to get there, and on CI it fell there on every run of main
       // from 2026-12-14 on.
-      const after = back[0].filter((s) => s.t > 1600);
+      const after = back[0].filter((s) => since(s) > 1600);
       assert.ok(values(after) > 3, `then moving: ${values(after)} values`);
-      const drifting = back[0].filter((s) => s.t > 2300);
+      const drifting = back[0].filter((s) => since(s) > 2300);
       assert.ok(drifting.length && drifting.every((s) => s.demo && s.v > 0.2), `and the Demo's own: ${drifting.map((s) => s.v.toFixed(2)).join(' ')}`);
     });
   }
