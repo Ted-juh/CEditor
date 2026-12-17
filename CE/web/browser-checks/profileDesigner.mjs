@@ -22,6 +22,9 @@
  *     each row read from it lit on the page where it was found; a row picked in the list is the one
  *     lit; a name corrected and a row unticked reach the profile started from them, and a manual
  *     added to a profile already open adds the names it does not have
+ *   - From the manual, pictures (utils/manualScan.js, utils/manualOcr.js): a scanned PDF's page read
+ *     when asked, by the recogniser the editor carries and nothing fetched from anywhere else, shown
+ *     straightened with its rows lit on it; photographs of two pages opened together, read as two
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -30,7 +33,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { textPdf } from '../test/support/pdfFixture.js';
+import { imagePdf, textPdf } from '../test/support/pdfFixture.js';
+import { drawChart, pngOf, spoil } from '../test/support/scanFixture.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
 // The engine profiles, served where the page asks for them (./profiles/<id>.ceditor-device.json).
@@ -365,6 +369,68 @@ await check('From the manual: added to a profile already open, only the names it
   await page.locator('.screen.active button', { hasText: 'Add 6 to this profile' }).click();
   assert.match(await page.textContent('.screen.active'), /Added 5 parameters to this profile; 1 it already has by name/);
   assert.equal(Number(/(\d+) params/.exec(await page.textContent('.profilecard'))[1]), before + 5);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// A chart as a scanner gives one: a picture of the page, a little crooked, on greyish paper.
+const SCANNED_ROWS = [[5, 'Glide Time'], [7, 'Volume'], [14, 'Osc Shape'], [71, 'Resonance'], [74, 'Filter Cutoff'], [102, 'Delay Feedback']]
+  .map(([cc, name]) => ({ cc, name, range: '0-127', values: '' }));
+const scanned = (rows, seed) => spoil(drawChart(rows, { dpi: 200 }).gray, { rotate: 1.3, noise: 8, paper: 238, seed });
+
+await check('From the manual, pictures: a scanned PDF read on this computer, straightened, its rows lit on it', async () => {
+  const { page, errors, requested } = await open('no-such-profile');
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const pdf = Buffer.from(imagePdf([scanned(SCANNED_ROWS, 3)], { dpi: 200 }));
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'scanned.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await page.waitForSelector('.screen.active .mi-pictures');
+  assert.match((await page.textContent('.screen.active')).replace(/\s+/g, ' '), /This page is a picture with no text/);
+  assert.equal(await page.locator('.screen.active .mi-row').count(), 0, 'nothing read until asked');
+  await page.locator('.screen.active button', { hasText: 'Read page 1 from the picture' }).click();
+  // The reader starts (its worker, its engine and its English, from the build) and reads the page.
+  await page.waitForSelector('.screen.active .mi-picnote', { timeout: 120000 });
+  const text = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  assert.match(text, /Page 1 was read from a picture/);
+  for (const name of ['Glide Time', 'Volume', 'Resonance', 'Filter Cutoff']) assert.match(text, new RegExp(name), `${name} read`);
+  // The page shown is the picture as the reader saw it, straightened, and the rows' boxes lie on it.
+  const pic = await page.locator('.screen.active .mi-pic').boundingBox();
+  assert.ok(pic.width > 300, `the picture shown ${pic.width} wide`);
+  assert.match(await page.locator('.screen.active .mi-pagenote').textContent(), /straightened by 1\.[2-4]\u00b0/);
+  const boxes = await page.locator('.screen.active .mi-hl').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, left: r.left, bottom: r.bottom })));
+  assert.ok(boxes.length >= 5, `${boxes.length} rows lit`);
+  assert.ok(boxes.every((b) => b.top >= pic.y - 2 && b.bottom <= pic.y + pic.height + 2 && b.left >= pic.x - 4), 'each box on the picture');
+  assert.ok(boxes.every((b, i) => i === 0 || b.top > boxes[i - 1].top), 'the boxes run down the page');
+  // The row picked says where it came from.
+  await page.locator('.screen.active .mi-row', { hasText: 'Resonance' }).click();
+  assert.match(await page.locator('.screen.active .mi-from').textContent(), /Read from the picture of page 1/);
+  if (process.env.CE_SCAN_SHOT) await page.screenshot({ path: process.env.CE_SCAN_SHOT });
+  await page.locator('.screen.active button', { hasText: /Start the profile from \d+ parameters/ }).click();
+  await page.waitForFunction(() => /\d+ params/.test(document.querySelector('.profilecard')?.textContent ?? ''));
+  // Nothing was fetched from anywhere but the page's own server.
+  const elsewhere = requested.filter((url) => !/^(?:http:\/\/127\.0\.0\.1:|blob:|data:)/.test(url));
+  assert.deepEqual(elsewhere, [], 'no request leaves the computer');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, pictures: two photographs opened together are two pages, read together', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', [
+    { name: 'chart-2.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(3), 5)) },
+    { name: 'chart-1.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(0, 3), 4)) },
+  ]);
+  await page.waitForSelector('.screen.active .mi-pictures');
+  assert.match((await page.textContent('.screen.active')).replace(/\s+/g, ' '), /chart-1\.png and 1 more · 2 pages/);
+  assert.ok((await page.locator('.screen.active .mi-pic').boundingBox()).width > 300, 'the photograph shown before it is read');
+  await page.locator('.screen.active button', { hasText: 'Read all 2 picture pages' }).click();
+  await page.waitForSelector('.screen.active .mi-picnote', { timeout: 120000 });
+  await page.locator('.screen.active .mi-seg button', { hasText: 'All pages' }).click();
+  const rows = await page.locator('.screen.active .mi-row').allTextContents();
+  // In page order, the pages in the order of their names.
+  const at = (name) => rows.findIndex((r) => r.includes(name));
+  assert.ok(at('Glide Time') >= 0 && at('Filter Cutoff') > at('Glide Time'), `rows: ${rows.join(' | ')}`);
+  assert.match(rows[at('Filter Cutoff')], /p\.2/);
   assert.deepEqual(errors, []);
   await page.close();
 });

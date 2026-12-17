@@ -1,8 +1,12 @@
 <script>
-  // From the manual — S1 of reading a profile out of its maker's manual (utils/manualImport.js;
-  // docs/design/tier-3-moonshots.md §1). Assisted transcription, not extraction: the page on the
-  // left, what was read from it on the right, each row lit on the page where it was found, so a
-  // misread is fixed by a glance at the page rather than found later on the synth.
+  // From the manual — S1 and S2 of reading a profile out of its maker's manual (utils/manualImport.js,
+  // utils/manualScan.js; docs/design/tier-3-moonshots.md §1). Assisted transcription, not extraction:
+  // the page on the left, what was read from it on the right, each row lit on the page where it was
+  // found, so a misread is fixed by a glance at the page rather than found later on the synth.
+  //
+  // A page that is a picture (a scanned PDF's, or a photograph opened as an image) is read when asked:
+  // it takes a few seconds a page, and of a manual's two hundred pictures only the chart's are wanted.
+  // Once read, the page is shown as the reader saw it, straightened, so its rows' boxes sit on it.
   //
   // Nothing here is verified. Every parameter it makes is marked imported, cites its page and line,
   // and stays unverified until the hardware confirms it.
@@ -11,6 +15,9 @@
     addCandidatesToModel, candidatesToModel, closeManual, findCandidates, readManualPdf, readManualText,
     readOptions, readRange, sha256Hex,
   } from '../../utils/manualImport.js';
+  import {
+    SCAN_EXTENSIONS, grayFromRgba, readScannedPage, renderPdfPageGray, scanNotes, shrinkGray,
+  } from '../../utils/manualScan.js';
 
   let { model = null, shown = true, onAdopt } = $props();
 
@@ -28,30 +35,68 @@
   let label = $state('');
   let result = $state(null);
   let dragging = $state(false);
+  // Reading pictures: `{ page, done, of, status }` while it runs.
+  let ocr = $state(null);
 
   const LIST_LIMIT = 400;
+  /** How wide a page read from a picture is kept for showing. */
+  const SHOWN_WIDTH = 1400;
+  const isImageFile = (file) => SCAN_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext)) || /^image\//.test(file.type);
+
+  // Not state: the pictures of an image manual's pages until each is read, the recogniser once
+  // started, the stop for a reading under way, and the shown pages' object URLs.
+  let pictures = new Map();
+  let recogniser = null;
+  let stopReading = null;
+  let pictureUrls = [];
+  // Counts the files opened, so a reading under way knows when its manual has been put away.
+  let opened = 0;
 
   // --- Opening a manual ---------------------------------------------------------------------------
 
-  async function openFile(file) {
+  async function openFiles(list) {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
+    // Photographs of a chart's pages, opened together, are one manual of that many pages.
+    if (files.length > 1 && files.every(isImageFile)) return openFile(files.sort((p, q) => p.name.localeCompare(q.name, undefined, { numeric: true })));
+    return openFile(files[0]);
+  }
+
+  async function openFile(fileOrFiles) {
+    const files = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
+    const file = files[0];
     if (!file) return;
     error = '';
     result = null;
     reading = { page: 0, of: 0 };
+    stopReading?.();
+    opened += 1;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const isPdf = /\.pdf$/i.test(file.name) || String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-';
-      const next = isPdf
-        ? await readManualPdf(bytes, { onProgress: (page, of) => { reading = { page, of }; } })
-        : readManualText(new TextDecoder().decode(bytes));
+      let images = null;
+      let next;
+      if (isPdf) next = await readManualPdf(bytes, { onProgress: (page, of) => { reading = { page, of }; } });
+      else if (isImageFile(file)) {
+        images = [];
+        for (const [i, f] of files.entries()) {
+          reading = { page: i + 1, of: files.length };
+          images.push(await decodePicture(f));
+        }
+        next = pictureManual(images);
+        // Each picture shown as it is until it is read, smaller.
+        for (const [i, gray] of images.entries()) next.pages[i].preview = await pictureUrl(shrinkGray(gray, SHOWN_WIDTH));
+      } else next = readManualText(new TextDecoder().decode(bytes));
       if (!next.ok) {
         error = next.error || 'This file could not be read.';
         return;
       }
       closeManual(manual);
+      forgetPictures(next.pages.map((p) => p.preview).filter(Boolean));
+      pictures = new Map((images ?? []).map((gray, i) => [i + 1, gray]));
       manual = next;
-      fileName = file.name;
-      sha256 = await sha256Hex(bytes);
+      fileName = files.length > 1 ? `${file.name} and ${files.length - 1} more` : file.name;
+      sha256 = files.length > 1 ? '' : await sha256Hex(bytes);
       rows = findCandidates(next.pages).rows;
       label = next.title || file.name.replace(/\.[^.]+$/, '');
       const first = rows[0];
@@ -68,17 +113,139 @@
   }
 
   function pick(event) {
-    openFile(event.currentTarget.files?.[0]);
+    openFiles(event.currentTarget.files);
     event.currentTarget.value = '';
   }
 
   function drop(event) {
     event.preventDefault();
     dragging = false;
-    openFile(event.dataTransfer?.files?.[0]);
+    openFiles(event.dataTransfer?.files);
   }
 
-  $effect(() => () => closeManual(untrack(() => manual)));
+  $effect(() => () => {
+    closeManual(untrack(() => manual));
+    stopReading?.();
+    forgetPictures();
+    recogniser?.stop();
+    recogniser = null;
+  });
+
+  // --- Pictures -----------------------------------------------------------------------------------
+
+  /** An image file as a grey picture, turned the way the camera says it was held. */
+  async function decodePicture(file) {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = blankCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0);
+      return grayFromRgba(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+    } catch (e) {
+      throw new Error(`${file.name} is not a picture this can open (${e?.message ?? e})`);
+    } finally {
+      bitmap.close?.();
+    }
+  }
+
+  function blankCanvas(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+
+  /** Image files as a manual whose every page is a picture, not yet read. */
+  function pictureManual(images) {
+    const pages = images.map((gray, i) => ({ number: i + 1, width: gray.width, height: gray.height, imageOnly: true, lines: [] }));
+    return { ok: true, kind: 'image', doc: null, pages, pageCount: pages.length, imageOnlyPages: pages.map((p) => p.number), title: '' };
+  }
+
+  /** A grey picture as an object URL of a PNG, for showing. */
+  async function pictureUrl(gray) {
+    const canvas = blankCanvas(gray.width, gray.height);
+    const ctx = canvas.getContext('2d');
+    const rgba = ctx.createImageData(gray.width, gray.height);
+    for (let i = 0, j = 0; i < gray.data.length; i += 1, j += 4) {
+      rgba.data[j] = rgba.data[j + 1] = rgba.data[j + 2] = gray.data[i];
+      rgba.data[j + 3] = 255;
+    }
+    ctx.putImageData(rgba, 0, 0);
+    const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
+    const url = URL.createObjectURL(blob);
+    pictureUrls.push(url);
+    return url;
+  }
+
+  /** Lets go of the shown pictures, but for `keep`, and of the pictures not yet read. */
+  function forgetPictures(keep = []) {
+    for (const url of pictureUrls) if (!keep.includes(url)) URL.revokeObjectURL(url);
+    pictureUrls = pictureUrls.filter((url) => keep.includes(url));
+    pictures = new Map();
+  }
+
+  let unreadPictures = $derived((manual?.pages ?? []).filter((p) => p.imageOnly && !p.scanned).map((p) => p.number));
+  let readPictures = $derived((manual?.pages ?? []).filter((p) => p.scanned).map((p) => p.number));
+
+  /** Reads the pages that are pictures, `numbers`, one after another, until done or stopped. */
+  async function readPicturePages(numbers) {
+    if (!manual || ocr || !numbers.length) return;
+    const forManual = opened;
+    const controller = new AbortController();
+    let stopped = false;
+    stopReading = () => { stopped = true; controller.abort(); };
+    error = '';
+    ocr = { page: numbers[0], done: 0, of: numbers.length, status: 'Starting the reader (the first time takes a moment)' };
+    const read = [];
+    try {
+      if (!recogniser) {
+        const { startRecogniser } = await import('../../utils/manualOcr.js');
+        recogniser = await startRecogniser();
+      }
+      for (const number of numbers) {
+        if (stopped || opened !== forManual) break;
+        ocr = { ...ocr, page: number, status: `Reading page ${number}` };
+        const source = manual.kind === 'pdf'
+          ? (await renderPdfPageGray(manual.doc, number, { createCanvas: blankCanvas })).gray
+          : pictures.get(number);
+        if (!source) continue;
+        const page = await readScannedPage(source, recogniser.engine, { signal: controller.signal });
+        if (stopped || opened !== forManual) break;
+        const url = await pictureUrl(shrinkGray(page.image, SHOWN_WIDTH));
+        // The picture is the page now: its lines measured on it, and it shown in its place.
+        const pages = manual.pages.map((p) => (p.number === number ? {
+          ...p, scanned: true, width: page.width, height: page.height, lines: page.lines,
+          picture: { url, angle: page.angle, scale: page.scale },
+        } : p));
+        manual = { ...manual, pages };
+        pictures.delete(number);
+        read.push(number);
+        ocr = { ...ocr, done: ocr.done + 1 };
+        refreshRows(read);
+      }
+    } catch (e) {
+      if (e?.name !== 'AbortError') error = `The picture could not be read: ${e?.message ?? e}`;
+    } finally {
+      ocr = null;
+      stopReading = null;
+    }
+  }
+
+  /**
+   * The rows again, with the pages just read from pictures in them. A row on any other page keeps
+   * what was done to it here (ticked, renamed, its CC typed in).
+   */
+  function refreshRows(fresh) {
+    const kept = new Map(rows.filter((r) => !fresh.includes(r.page)).map((r) => [r.key, $state.snapshot(r)]));
+    const found = scanNotes(findCandidates(manual.pages).rows, manual.pages);
+    rows = found.map((r) => kept.get(r.key) ?? r);
+    if (!selectedKey || !rows.some((r) => r.key === selectedKey)) {
+      const first = rows.find((r) => r.page === pageNumber) ?? rows[0];
+      selectedKey = first?.key ?? null;
+    }
+  }
 
   // --- What is shown ------------------------------------------------------------------------------
 
@@ -157,7 +324,7 @@
   let renderTask = null;
   let drawn = $state('');
   $effect(() => {
-    const doc = manual?.kind === 'pdf' ? manual.doc : null;
+    const doc = manual?.kind === 'pdf' && !page?.picture ? manual.doc : null;
     const number = pageNumber;
     const width = Math.max(200, Math.floor(viewerWidth) - 2);
     const canvas = canvasEl;
@@ -255,7 +422,7 @@
 </script>
 
 <div class="shead"><h1>From the manual</h1></div>
-<p class="sub">Read parameter names, groups, option labels and CC numbers from a manual's text, then check each one against the page it came from. Everything read here stays marked <b>unverified</b> until it is confirmed on the hardware.</p>
+<p class="sub">Read parameter names, groups, option labels and CC numbers from a manual, its text or a picture of its pages, then check each one against the page it came from. Everything read here stays marked <b>unverified</b> until it is confirmed on the hardware.</p>
 
 <div
   class={['mi-drop', dragging && 'over']}
@@ -266,9 +433,9 @@
 >
   <label class="asbtn primary mi-open">
     {manual ? 'Open another manual…' : 'Open a manual…'}
-    <input type="file" accept=".pdf,.txt,application/pdf,text/plain" hidden onchange={pick} />
+    <input type="file" accept={['.pdf', '.txt', ...SCAN_EXTENSIONS, 'application/pdf', 'text/plain'].join(',')} multiple hidden onchange={pick} />
   </label>
-  <span class="mi-hint">A PDF with text in it, or a plain-text transcription. Or drop one here.</span>
+  <span class="mi-hint">A PDF (with text, or scanned), a plain-text transcription, or photographs of the pages. Or drop them here.</span>
   {#if manual}
     <span class="mi-file" title={sha256 ? `SHA-256 ${sha256}` : ''}>{fileName} · {pageCount} {pageCount === 1 ? 'page' : 'pages'}</span>
   {/if}
@@ -282,10 +449,26 @@
 {/if}
 
 {#if manual && !reading}
-  {#if manual.imageOnlyPages.length}
-    <div class="note warn"><span>!</span><div>
-      <b>{manual.imageOnlyPages.length} of {pageCount} pages are pictures with no text</b> (a scan or a photograph), so nothing was read from them.
-      {#if manual.imageOnlyPages.length === pageCount}Many scanned manuals carry a text layer from whoever archived them; this one does not. Reading the page itself is the next stage, not this one.{/if}
+  {#if ocr}
+    <div class="note mi-ocr" role="status"><span>⟳</span><div>
+      <b>{ocr.status}…</b> {ocr.of > 1 ? `${ocr.done} of ${ocr.of} pages read.` : ''}
+      <button class="mi-stop" onclick={() => stopReading?.()}>Stop</button>
+    </div></div>
+  {:else if unreadPictures.length}
+    <div class="note warn mi-pictures"><span>!</span><div>
+      <b>{unreadPictures.length === pageCount ? (pageCount === 1 ? 'This page is a picture' : `All ${pageCount} pages are pictures`) : `${unreadPictures.length} of ${pageCount} pages are pictures`} with no text</b>{readPictures.length ? ' still unread' : ''} (a scan or a photograph).
+      {#if manual.kind === 'pdf' && unreadPictures.length === pageCount}Many scanned manuals carry a text layer from whoever archived them; this one does not.{/if}
+      They can be read from the picture, a few seconds a page, on this computer: nothing is sent anywhere. Read only the pages with the chart on them if you can.
+      <div class="mi-readbtns">
+        {#if page?.imageOnly && !page.scanned}<button class="asbtn primary" onclick={() => readPicturePages([pageNumber])}>Read page {pageNumber} from the picture</button>{/if}
+        {#if unreadPictures.length > 1 || !(page?.imageOnly && !page.scanned)}<button class="asbtn" onclick={() => readPicturePages(unreadPictures)}>Read {unreadPictures.length === 1 ? `page ${unreadPictures[0]}` : `all ${unreadPictures.length} picture pages`}</button>{/if}
+      </div>
+    </div></div>
+  {/if}
+  {#if readPictures.length && !ocr}
+    <div class="note mi-picnote"><span>ⓘ</span><div>
+      <b>{readPictures.length === 1 ? `Page ${readPictures[0]} was` : `${readPictures.length} pages were`} read from a picture.</b>
+      Check each row against the page: the words the reader was unsure of are flagged, and a number it could not read the same way twice is left out rather than guessed. A name can still be misread with confidence, so read the names.
     </div></div>
   {/if}
   {#if !rows.length}
@@ -311,7 +494,26 @@
         <button class="mi-nav wide" onclick={() => nextPageWithRows(1)} title="The next page with rows on it">rows ›</button>
       </div>
       <div class="mi-viewer" bind:this={viewerEl} bind:clientWidth={viewerWidth}>
-        {#if manual.kind === 'pdf'}
+        {#if page?.picture || page?.preview}
+          <div class="mi-sheet">
+            <img class="mi-pic" src={page.picture?.url ?? page.preview} alt={`Page ${pageNumber}`} style={`width:${Math.max(200, Math.floor(viewerWidth) - 2)}px`} />
+            {#if page.picture}
+              {#each pageRows as row (row.key)}
+                {#if box(row)}
+                  <button
+                    class={['mi-hl', row.key === selectedKey && 'sel', !row.accepted && 'out', row.notes.length && 'doubt']}
+                    style={box(row)}
+                    title={`${row.name}${row.cc != null ? ` · CC ${row.cc}` : ''}`}
+                    aria-label={`Row ${row.name}`}
+                    onclick={() => select(row, { scroll: false })}
+                  ></button>
+                {/if}
+              {/each}
+            {/if}
+          </div>
+          {#if page.picture}<div class="mi-pagenote dim">Read from the picture{page.picture.angle ? `, straightened by ${Math.abs(page.picture.angle).toFixed(1)}°` : ''}. This is the page as the reader saw it.</div>
+          {:else}<div class="mi-pagenote">A picture, not read yet.</div>{/if}
+        {:else if manual.kind === 'pdf'}
           <div class="mi-sheet">
             <canvas bind:this={canvasEl}></canvas>
             {#if drawn === `${pageNumber}`}
@@ -328,7 +530,7 @@
               {/each}
             {/if}
           </div>
-          {#if page?.imageOnly}<div class="mi-pagenote">No text on this page: a picture. Nothing was read from it.</div>{/if}
+          {#if page?.imageOnly}<div class="mi-pagenote">No text on this page: a picture, not read yet.</div>{/if}
         {:else}
           <div class="mi-text">
             {#each page?.lines ?? [] as line (line.line)}
@@ -397,7 +599,7 @@
 
       {#if selected}
         <div class="mi-edit">
-          <div class="mi-from">Read from page {selected.page}, line {selected.line}{#if selected.table}{` · ${selected.table}`}{/if}</div>
+          <div class="mi-from">Read from {selected.scanned ? 'the picture of ' : ''}page {selected.page}, line {selected.line}{#if selected.table}{` · ${selected.table}`}{/if}</div>
           <div class="mi-raw" title="The line as the manual prints it">{selected.text}</div>
           <div class="mi-grid">
             <label>Name<input id="mi-edit-name" bind:value={selected.name} /></label>
@@ -437,7 +639,7 @@
   {/if}
 {:else if !reading}
   <div class="note"><span>ⓘ</span><div>
-    <b>What this reads:</b> the text a PDF carries (one made by a word processor, or a scan somebody already ran through OCR) and plain-text transcriptions.
+    <b>What this reads:</b> the text a PDF carries (one made by a word processor, or a scan somebody already ran through OCR), plain-text transcriptions, and pictures of pages: a scanned PDF or photographs, read on this computer when you ask.
     It finds control change charts and tables of parameters, and takes their <b>names, groups, option labels and CC numbers</b>.
     It reads <b>no SysEx addresses or encodings</b>: those come from the hardware, where a misread digit cannot reach the profile.
   </div></div>
@@ -472,6 +674,12 @@
   .mi-hl.out{border-style:dashed;border-color:rgba(120,120,120,.6);background:rgba(120,120,120,.08)}
   .mi-hl.sel{border:2px solid #0a84ff;background:rgba(10,132,255,.18);box-shadow:0 0 0 3px rgba(10,132,255,.25)}
   .mi-pagenote{padding:8px 12px;font-size:12px;color:var(--amber);background:var(--bg-2)}
+  .mi-pagenote.dim{color:var(--txt-faint)}
+  .mi-pic{display:block;height:auto}
+  .mi-readbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .mi-readbtns .asbtn{margin:0}
+  .mi-stop{margin-left:10px;background:var(--bg);border:1px solid var(--line-2);border-radius:5px;color:var(--txt);font-size:11.5px;padding:2px 9px;cursor:pointer}
+  .mi-stop:hover{border-color:var(--amber);color:var(--amber)}
   .mi-text{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.55;color:#20242b;background:#fbfaf6;min-height:100%;padding:8px 0}
   .mi-tline{display:block;width:100%;text-align:left;white-space:pre;padding:0 12px 0 0;border:0;background:none;color:inherit;font:inherit}
   .mi-tline .ln{display:inline-block;width:44px;text-align:right;margin-right:12px;color:#9aa0a8;user-select:none}

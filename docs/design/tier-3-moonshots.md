@@ -34,7 +34,7 @@ There is already a **house pattern** for this, and it has been used twice:
 | `import-ins.mjs` | Cakewalk `.ins` | `structural-only` | Built |
 | `import-midici.mjs` | MIDI-CI Property Exchange | `partial` | Built (offline) |
 | [Ctrlr harvest](ctrlr-import-plan.md) | `.panel` / `.bpanelz` | `partial` | Designed |
-| **Manual import** | **PDF / text** | **`structural-only`, every row a candidate** | **S1 built** (`utils/manualImport.js`) |
+| **Manual import** | **PDF / text / scan** | **`structural-only`, every row a candidate** | **S1 and S2 built** (`utils/manualImport.js`, `utils/manualScan.js`) |
 
 The pattern is fixed and it is a good one: a Layer-2 importer never claims more than it knows. The
 `.ins` importer's own header says it plainly — *"encodes ONLY names + CC maps + bank-select; no
@@ -157,6 +157,28 @@ charsets — aimed at the **name column only**. This is the stage that reaches t
 is actually for, and deliberately still touches no addresses. It is also where the *assisted
 transcription* UI belongs (below), because with a human glancing at the crops this stage is already
 good enough to ship.
+
+*(Built, 2026-12-17: `utils/manualScan.js`, with tesseract.js 7 and its English model carried in the
+editor's build, `utils/manualOcr.js`; nothing is fetched and nothing leaves the computer. The page is
+read on request, from the same review screen. What was built, against the plan above:*
+
+- *Conditioning: grain smoothed, Sauvola (k = 0.15, after measuring 0.3 break faded strokes apart),
+  deskew from the bottoms of the characters' ink, text scaled to the height ten-point type has at
+  300 dpi, specks dropped. **No dewarp**: a curled page is read as it is, and its review shows it.*
+- *Table recovery is S1's own, fed the recogniser's word boxes: the page is OCR'd as one block of
+  lines (PSM 6; the sparse mode dropped a chart's lone single digits) and S1 rebuilds the rows and
+  columns from where the words are. Per-cell OCR is done only where it pays, for numbers.*
+- *Every word that is a number, or looks like one misread ("O3", "©"), is read a second time alone with
+  a digits-only charset. Both agree: kept. The second puts right a look-alike, confidently: kept,
+  with a note. Otherwise, or where the box holds more ink than its digits (two 1s that ran
+  together, a digit outside the box no word took in), the number is **left out** and the row says
+  so. That last check came from the answer key: "113" read as "13" the same way twice.*
+- *Held by `test/manualScan.test.js`: synthetic scans of a chart turned, faded, photographed (150 dpi,
+  shadow, grain) and faxed (105 dpi), and charts from 19 of the repository's CC profiles as slightly
+  crooked 240-dpi scans: 487 of 534 names and 479 CCs read exactly, **none silently wrong**. The
+  "fax" page reads little, and what it does not read it flags. A name can still be misread with
+  confidence ("Oscl" for "Osc1"); the review screen is the check for that.*
+- *Not done: the column charsets for hex (S4's), and any vocabulary repair of names.)*
 
 **S3 — Verification handoff.** Feed the extracted names, and any candidate addresses, into the
 Capture Session's verify mode (Mode C), so the flow is *import → verify → done* rather than

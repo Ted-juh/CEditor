@@ -5,7 +5,8 @@
 // somebody already ran OCR over), or a plain-text transcription of one. From it: parameter names,
 // their groups, the labels of their options, and the CC numbers of a control change chart. Nothing
 // else: no SysEx addresses, no encodings, no dumps. A page that is only a picture is counted and
-// left alone (S2 reads those), and an address table gives its names and nothing of its bytes.
+// left until it is read as one (S2, manualScan.js, gives it lines like a text page's and marks it
+// `scanned`), and an address table gives its names and nothing of its bytes.
 //
 // The rule the design makes non-negotiable, held by test/manualImport.test.js: a manual import never
 // writes a confirmed parameter. Every row is a candidate carrying the page, line and table it was
@@ -118,6 +119,15 @@ export function linesFromTextItems(items, { width = 0, transform = [1, 0, 0, -1,
     if (Math.abs(ey - sy) > Math.abs(ex - sx) && Math.abs(ey - sy) > size) continue;
     runs.push({ text, x0: Math.min(sx, ex), x1: Math.max(sx, ex), y: sy, size });
   }
+  return linesFromRuns(runs, { width });
+}
+
+/**
+ * Runs of text placed on a page, `{ text, x0, x1, y, size }` (y the baseline, down the page), as
+ * lines of cells: what pdf.js gives, and what a page read from a picture gives (manualScan.js).
+ * A run may carry `scan` (what the reading of a picture knew about it); a line keeps its runs'.
+ */
+export function linesFromRuns(runs, { width = 0 } = {}) {
   const whole = groupLines(runs);
   // A strip of nothing down the middle is a page set in two columns, or only the gap between a
   // table's columns. Read both ways, and split only where that gives the more row-shaped lines.
@@ -198,9 +208,11 @@ function groupLines(runs) {
     const cells = cellsFromRuns(group.runs.sort((p, q) => p.x0 - q.x0), group.size);
     const x0 = Math.min(...group.runs.map((r) => r.x0));
     const x1 = Math.max(...group.runs.map((r) => r.x1));
+    const scan = group.runs.filter((r) => r.scan).map((r) => r.scan);
     return {
       line: 0, text: cells.map((cell) => cell.text).join('   '), cells, size: group.size,
       bbox: [x0, group.y - group.size * 0.9, x1, group.y + group.size * 0.3],
+      ...(scan.length ? { scan } : {}),
     };
   });
 }
@@ -276,7 +288,7 @@ const CC_CONTEXT = /control\s*change|\bcc\s*(?:#|no|number|list|chart|map|assign
 const OTHER_CONTEXT = /\bn?rpn\b|system\s*exclusive|\bsysex\b|exclusive\s*message|address\s*map|parameter\s*address|program\s*change|note\s*(?:on|number)|bank\s*select\s*list|(?:patch|program|preset)\s*(?:list|names)/i;
 
 const HEADER_WORDS = [
-  ['cc', /^(?:midi\s*)?(?:cc|cc\s*#|cc\s*no\.?|cc\s*num(?:ber)?|control(?:ler)?\s*(?:#|no\.?|num(?:ber)?)|ctrl\.?\s*(?:#|no\.?)?|controller|control\s*change|#)$/i],
+  ['cc', /^(?:midi\s*)?(?:ccs?|cc\s*#|cc\s*no\.?|cc\s*num(?:ber)?|control(?:ler)?\s*(?:#|no\.?|num(?:ber)?)|ctrl\.?\s*(?:#|no\.?)?|controller|control\s*change|#)$/i],
   ['name', /^(?:parameters?|parameter\s*name|name|function|control(?:ler)?\s*name|destination|assign(?:ed)?\s*(?:to|parameter))$/i],
   ['range', /^(?:range|values?|value\s*range|data|data\s*range|setting|settings|min\s*-\s*max|min\s*\/\s*max)$/i],
   ['group', /^(?:section|group|category|module|block|area)$/i],
@@ -284,7 +296,12 @@ const HEADER_WORDS = [
   ['address', /^(?:address|offset|start\s*address|addr\.?)$/i],
 ];
 
-const headerType = (text) => HEADER_WORDS.find(([, re]) => re.test(norm(text)))?.[0] ?? null;
+// A trailing mark is let go: a picture's "CC#" comes back as "CC\u00bb" as often as not.
+const headerType = (text) => {
+  const plain = norm(text);
+  const bare = plain.replace(/[^A-Za-z0-9#.)]+$/, '');
+  return HEADER_WORDS.find(([, re]) => re.test(plain) || (bare && re.test(bare)))?.[0] ?? null;
+};
 
 /** A controller number, as charts print one: 74, CC74, CC#74, #74, 74 (4Ah), 4AH, 0x4A. */
 export function readControllerNumber(text) {
@@ -481,7 +498,8 @@ export function findCandidates(pages) {
   };
 
   for (const page of pages ?? []) {
-    if (page.imageOnly) { previous = null; continue; }
+    // A picture is read only once its page has been read from the picture (manualScan.js).
+    if (page.imageOnly && !page.scanned) { previous = null; continue; }
     let firstOnPage = true;
     for (const line of page.lines) {
       const text = norm(line.text);
@@ -565,8 +583,11 @@ function rowUnderHeader(cells, header) {
   if (!nameText || !looksLikeName(nameAndRange(nameText).name)) return null;
   const { name, range: nameRange } = nameAndRange(nameText);
   const ccText = (by.cc ?? []).join(' ');
-  const cc = ccText ? readControllerNumber(ccText) : null;
-  if (ccText && !cc) return null;
+  // "?": a number a picture of the page could not be read for certain (manualScan.js). The row is
+  // still a row; only its number is wanting.
+  const unread = ccText === '?';
+  const cc = ccText && !unread ? readControllerNumber(ccText) : null;
+  if (ccText && !cc && !unread) return null;
   // A chart may have a Range and a Values column both: each cell is read on its own, then joined.
   const valueCells = [...(by.range ?? []), ...(by.desc ?? [])];
   const range = valueCells.map(readRange).find(Boolean) ?? readRange((by.range ?? []).join(' ')) ?? nameRange;
@@ -575,7 +596,7 @@ function rowUnderHeader(cells, header) {
   const options = optionsText ? readOptions(optionsText, { minimum: 1 }) : readOptions(valueCells.join(', '));
   const slashOptions = options ? null : (valueCells.map(readSlashOptions).find(Boolean) ?? null);
   const description = (by.desc ?? []).filter((t) => !readOptions(t) && !readSlashOptions(t) && !readRange(t)).join(' ');
-  if (cc == null && !range && !options && !slashOptions && !by.address) return null;
+  if (cc == null && !range && !options && !slashOptions && !by.address && !unread) return null;
   return { name, cc: cc?.n ?? null, range, options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description };
 }
 
@@ -730,14 +751,29 @@ const unverified = () => ({
 });
 
 /** The document a model's parameters cite: `{ file, sha256, title }` as `sources` lists one. */
-function sourceEntry({ file = '', sha256 = '', title = '' } = {}) {
+function sourceEntry({ file = '', sha256 = '', title = '', pictures = [] } = {}) {
+  const read = pictures.length
+    ? ` ${pictures.length === 1 ? 'Page' : 'Pages'} ${listPages(pictures)} ${pictures.length === 1 ? 'was' : 'were'} a picture, read by OCR (S2).`
+    : '';
   return {
     type: 'manual',
     ...(title ? { title } : {}),
     ...(file ? { file } : {}),
     ...(sha256 ? { sha256 } : {}),
-    notes: 'Read by the manual importer (S1): names, groups, option labels and CC numbers only. Nothing in it is verified on hardware.',
+    notes: `Read by the manual importer (S1): names, groups, option labels and CC numbers only.${read} Nothing in it is verified on hardware.`,
   };
+}
+
+/** Page numbers as a reader writes them: "3, 5-8 and 12". */
+function listPages(numbers) {
+  const sorted = [...new Set(numbers)].sort((p, q) => p - q);
+  const spans = [];
+  for (const n of sorted) {
+    const last = spans[spans.length - 1];
+    if (last && n === last[1] + 1) last[1] = n; else spans.push([n, n]);
+  }
+  const parts = spans.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
 }
 
 function rowToParameter(row, doc, taken) {
@@ -779,7 +815,7 @@ const acceptedRows = (rows) => (rows ?? []).filter((row) => row.accepted && norm
  * The accepted rows as a new DPD model: `{ ok, profile, summary: { cameThrough, needsYou }, errors }`.
  * `source`: `{ label, file, sha256, title }`, the device's name and the document it was read from.
  */
-export function candidatesToModel(rows, { label = '', file = '', sha256 = '', title = '' } = {}) {
+export function candidatesToModel(rows, { label = '', file = '', sha256 = '', title = '', pictures = [] } = {}) {
   const chosen = acceptedRows(rows);
   const taken = new Set();
   const parameters = chosen.map((row) => rowToParameter(row, 0, taken));
@@ -790,7 +826,7 @@ export function candidatesToModel(rows, { label = '', file = '', sha256 = '', ti
     version: '0.1.0',
     kind: 'model',
     label: name,
-    sources: [sourceEntry({ file, sha256, title })],
+    sources: [sourceEntry({ file, sha256, title, pictures })],
     scopes: { global: { kind: 'global', label: 'Parameters', instances: 1, parameters } },
     provenance: unverified(),
     completeness: 'structural-only',

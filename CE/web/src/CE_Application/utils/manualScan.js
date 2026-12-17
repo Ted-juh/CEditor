@@ -1,0 +1,609 @@
+// manualScan.js — S2 of reading a device profile out of its maker's manual: the pages that are only a
+// picture (docs/design/tier-3-moonshots.md §1, "When the manual is a photograph").
+//
+// A scan or a photograph of a page is conditioned, read by an OCR engine word by word, and handed to
+// S1 (manualImport.js) as the same lines of cells a text PDF gives, so the chart is understood by the
+// same reader and reviewed on the same screen. What is new here is the picture, and what a picture
+// can get wrong.
+//
+//   conditionScan(gray)             the page made readable: straightened, its text brought to the size
+//                                    the recogniser reads best, and its ink separated from the paper
+//   readScannedPage(gray, engine)   { lines, width, height, image, angle, scale, words }: the page as S1's lines
+//   scanNotes(rows, pages)          what the reading of a picture knew about each row, said in its notes
+//   tesseractEngine(worker, psm)    the engine, over a tesseract.js worker (Node's or the browser's)
+//
+// The conditioning, in the order that matters:
+//   1. Ink from paper by Sauvola's threshold, a local one: old paper yellows unevenly and a phone puts a
+//      shadow across the page, and one threshold for a whole page loses one side of it.
+//   2. The skew, from the bottoms of the characters: turned the right way, a page's baselines pile up
+//      into sharp rows. A crooked page read as it is gives lines that drift from one row to the next.
+//   3. The size: characters made about as tall as they are at 300 dpi, which is what the recogniser was
+//      trained on. A photograph's text may be any size.
+//   4. Specks the size of dust are taken out; they read as full stops and quotes.
+// A page that is curled (a phone photograph of an open book) is not flattened: its lines bend, and
+// the rows near the spine may come apart. The review screen shows the page beside each row for that.
+//
+// And what a picture gets wrong, which is mostly numbers. A recogniser reads words by what words look
+// like, and "9" in a column of numbers comes back as "©" and "0" as "O". So every word that looks like
+// a number is read a second time, alone and as digits only: where both readings agree it stands, where
+// the second puts right a first that was no number at all it stands with a note, and where they
+// disagree it is not used, and the row says so. A controller number from a picture is never guessed.
+// Names are left as read: a misread name is plain to see beside the page, and the rows whose words the
+// recogniser was unsure of say which.
+
+import { linesFromRuns } from './manualImport.js';
+
+/** Image files the importer opens as pages. */
+export const SCAN_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'];
+
+/** What the conditioning brings a character's median height to, in pixels: ten-point text at 300 dpi. */
+const TARGET_GLYPH = 30;
+/** A page read from a picture is measured in pixels of text at about 300 dpi: 300/72 to a point. */
+const PIXELS_PER_POINT = 300 / 72;
+/** Below this the recogniser was unsure of a word, and the row says so. */
+export const WORD_UNSURE = 70;
+/** Below this the row starts unticked: a name this doubtful is worth a look before it is used. */
+export const WORD_DOUBTFUL = 45;
+/** A second reading of a number is taken over the first only at this confidence or above. */
+const DIGITS_SURE = 75;
+
+// --- Images ---------------------------------------------------------------------------------------
+
+/** A grey image, `{ width, height, data }`, one byte a pixel, 0 black. */
+export function grayImage(width, height, fill = 255) {
+  const data = new Uint8ClampedArray(width * height);
+  if (fill) data.fill(fill);
+  return { width, height, data };
+}
+
+/** RGBA pixels (a canvas's) as grey, by luminance; transparent counts as paper. */
+export function grayFromRgba(rgba, width, height) {
+  const out = grayImage(width, height, 0);
+  for (let i = 0, j = 0; i < out.data.length; i += 1, j += 4) {
+    const a = rgba[j + 3] / 255;
+    const y = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
+    out.data[i] = y * a + 255 * (1 - a);
+  }
+  return out;
+}
+
+/**
+ * The image turned by `degrees` (clockwise on the page, y down) about its centre and scaled by `scale`,
+ * the corners the turn uncovers filled with `fill`: the page's own paper, or they would be a hard edge
+ * of white the threshold reads as a band of ink.
+ */
+export function transformGray(img, { degrees = 0, scale = 1, fill = 255 } = {}) {
+  const { width: w, height: h, data } = img;
+  const t = (degrees * Math.PI) / 180;
+  const cos = Math.cos(t);
+  const sin = Math.sin(t);
+  // The whole of the turned page stays in the picture: the box grows by what the turn adds.
+  const ow = Math.max(1, Math.round((Math.abs(w * cos) + Math.abs(h * sin)) * scale));
+  const oh = Math.max(1, Math.round((Math.abs(w * sin) + Math.abs(h * cos)) * scale));
+  const out = grayImage(ow, oh, fill);
+  const cx = w / 2;
+  const cy = h / 2;
+  const ox = ow / 2;
+  const oy = oh / 2;
+  for (let y = 0; y < oh; y += 1) {
+    const dy = (y + 0.5 - oy) / scale;
+    for (let x = 0; x < ow; x += 1) {
+      const dx = (x + 0.5 - ox) / scale;
+      // Where this pixel came from: the inverse turn.
+      const sx = dx * cos + dy * sin + cx - 0.5;
+      const sy = -dx * sin + dy * cos + cy - 0.5;
+      const x0 = Math.floor(sx);
+      const y0 = Math.floor(sy);
+      if (x0 < -1 || y0 < -1 || x0 >= w || y0 >= h) continue;
+      const fx = sx - x0;
+      const fy = sy - y0;
+      const at = (px, py) => (px < 0 || py < 0 || px >= w || py >= h ? fill : data[py * w + px]);
+      const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+      const bottom = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+      out.data[y * ow + x] = top * (1 - fy) + bottom * fy;
+    }
+  }
+  return out;
+}
+
+/** A smaller copy, no wider than `maxWidth`, for showing (box-averaged). */
+export function shrinkGray(img, maxWidth) {
+  if (img.width <= maxWidth) return img;
+  const f = img.width / maxWidth;
+  const ow = maxWidth;
+  const oh = Math.max(1, Math.round(img.height / f));
+  const out = grayImage(ow, oh, 0);
+  for (let y = 0; y < oh; y += 1) {
+    const y0 = Math.floor(y * f);
+    const y1 = Math.min(img.height, Math.max(y0 + 1, Math.floor((y + 1) * f)));
+    for (let x = 0; x < ow; x += 1) {
+      const x0 = Math.floor(x * f);
+      const x1 = Math.min(img.width, Math.max(x0 + 1, Math.floor((x + 1) * f)));
+      let sum = 0;
+      for (let yy = y0; yy < y1; yy += 1) for (let xx = x0; xx < x1; xx += 1) sum += img.data[yy * img.width + xx];
+      out.data[y * ow + x] = sum / ((y1 - y0) * (x1 - x0));
+    }
+  }
+  return out;
+}
+
+/**
+ * Ink and paper by Sauvola's threshold: a pixel is ink where it is darker than its neighbourhood's mean
+ * by enough, given how much the neighbourhood varies. Paper stays paper under a shadow or a stain, as
+ * long as the stain is smoother than the print. 0 ink, 255 paper. Column sums slide down the page, so
+ * it needs memory for a row rather than for the page.
+ */
+export function sauvola(img, { radius = 15, k = 0.3, range = 128 } = {}) {
+  const { width: w, height: h, data } = img;
+  const out = grayImage(w, h, 255);
+  const colSum = new Float64Array(w);
+  const colSq = new Float64Array(w);
+  const addRow = (y, sign) => {
+    if (y < 0 || y >= h) return;
+    const base = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const v = data[base + x];
+      colSum[x] += sign * v;
+      colSq[x] += sign * v * v;
+    }
+  };
+  for (let y = 0; y < radius; y += 1) addRow(y, 1);
+  for (let y = 0; y < h; y += 1) {
+    addRow(y + radius, 1);
+    addRow(y - radius - 1, -1);
+    const rows = Math.min(h - 1, y + radius) - Math.max(0, y - radius) + 1;
+    let sum = 0;
+    let sq = 0;
+    for (let x = 0; x < Math.min(w, radius); x += 1) { sum += colSum[x]; sq += colSq[x]; }
+    for (let x = 0; x < w; x += 1) {
+      if (x + radius < w) { sum += colSum[x + radius]; sq += colSq[x + radius]; }
+      if (x - radius - 1 >= 0) { sum -= colSum[x - radius - 1]; sq -= colSq[x - radius - 1]; }
+      const n = rows * (Math.min(w - 1, x + radius) - Math.max(0, x - radius) + 1);
+      const mean = sum / n;
+      const sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+      const threshold = mean * (1 + k * (sd / range - 1));
+      if (data[y * w + x] < threshold) out.data[y * w + x] = 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * The blobs of ink in a black-and-white image: `{ x0, y0, x1, y1, area }` for each run of touching ink
+ * (eight ways). `dropBelow` paints blobs smaller than that many pixels back to paper as it goes.
+ */
+export function inkBlobs(bin, { dropBelow = 0 } = {}) {
+  const { width: w, height: h, data } = bin;
+  const seen = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  const blobs = [];
+  const members = [];
+  for (let start = 0; start < w * h; start += 1) {
+    if (data[start] !== 0 || seen[start]) continue;
+    let top = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    let x0 = w;
+    let y0 = h;
+    let x1 = -1;
+    let y1 = -1;
+    members.length = 0;
+    while (top) {
+      const p = stack[--top];
+      members.push(p);
+      const px = p % w;
+      const py = (p - px) / w;
+      if (px < x0) x0 = px;
+      if (px > x1) x1 = px;
+      if (py < y0) y0 = py;
+      if (py > y1) y1 = py;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = py + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = px + dx;
+          if (nx < 0 || nx >= w) continue;
+          const q = ny * w + nx;
+          if (data[q] === 0 && !seen[q]) { seen[q] = 1; stack[top++] = q; }
+        }
+      }
+    }
+    if (members.length < dropBelow) {
+      for (const p of members) data[p] = 255;
+      continue;
+    }
+    blobs.push({ x0, y0, x1, y1, area: members.length });
+  }
+  return blobs;
+}
+
+/** The blobs that are the size and shape of a character, not a rule, a picture or a speck. */
+function glyphBlobs(blobs) {
+  return blobs.filter((b) => {
+    const bw = b.x1 - b.x0 + 1;
+    const bh = b.y1 - b.y0 + 1;
+    return bh >= 4 && bh <= 300 && bw <= bh * 3 && bw >= 1 && b.area >= 6;
+  });
+}
+
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((p, q) => p - q);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+/**
+ * How far the page's text is turned, in degrees (clockwise, y down), from the bottoms of its
+ * characters: projected across the page at the right angle they fall into a few sharp rows. Searched
+ * over ±8 degrees, coarse then fine. 0 where there is too little text to tell.
+ */
+export function measureSkew(blobs) {
+  const glyphs = glyphBlobs(blobs);
+  if (glyphs.length < 20) return 0;
+  const size = median(glyphs.map((b) => b.y1 - b.y0 + 1));
+  const bin = Math.max(1, size / 6);
+  const points = glyphs.map((b) => [(b.x0 + b.x1) / 2, b.y1]);
+  const score = (degrees) => {
+    const t = (degrees * Math.PI) / 180;
+    const sin = Math.sin(t);
+    const cos = Math.cos(t);
+    const counts = new Map();
+    for (const [x, y] of points) {
+      // Where the point lands, measured down the page as it would be once turned back by `degrees`.
+      const key = Math.round((y * cos - x * sin) / bin);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    let sum = 0;
+    for (const c of counts.values()) sum += c * c;
+    return sum;
+  };
+  let best = 0;
+  let bestScore = -1;
+  for (let d = -8; d <= 8.0001; d += 0.25) {
+    const s = score(d);
+    if (s > bestScore) { bestScore = s; best = d; }
+  }
+  const coarse = best;
+  for (let d = coarse - 0.25; d <= coarse + 0.25001; d += 0.025) {
+    const s = score(d);
+    if (s > bestScore) { bestScore = s; best = d; }
+  }
+  return Math.round(best * 100) / 100;
+}
+
+/**
+ * The page made readable: `{ ink, gray, angle, scale, blobs }`. `ink` is black and white, straightened
+ * and sized, with dust taken out: what the recogniser reads. `gray` is the same page before its ink was
+ * separated: what the review screen shows, so the two line up pixel for pixel. `angle` is the turn it
+ * was given and `scale` the size, both for the record; `blobs` the marks of ink on `ink`.
+ */
+export function conditionScan(gray) {
+  // Grain first: a scanner's noise and a photograph's are finer than any stroke, and left in they
+  // break faint strokes apart at the threshold and scatter specks between them.
+  const soft = smoothGray(gray);
+  // A first look, to measure: the ink's blobs give the text's size and its skew.
+  const blobs = inkBlobs(sauvola(soft, { radius: 25, k: SAUVOLA_K }));
+  const glyph = median(glyphBlobs(blobs).filter((b) => b.y1 - b.y0 >= 5).map((b) => b.y1 - b.y0 + 1));
+  let scale = glyph ? TARGET_GLYPH / glyph : 1;
+  // Near enough is left alone: every resampling softens the print a little.
+  if (scale > 0.75 && scale < 1.25) scale = 1;
+  scale = Math.min(4, Math.max(0.4, scale));
+  const skew = measureSkew(blobs);
+  const angle = Math.abs(skew) >= 0.1 ? -skew : 0;
+  const shaped = angle || scale !== 1 ? transformGray(soft, { degrees: angle, scale, fill: paperShade(soft) }) : soft;
+  const ink = sauvola(shaped, { radius: TARGET_GLYPH, k: SAUVOLA_K });
+  // Dust: blobs a good deal smaller than a full stop at this size. What is left is the page's ink.
+  const marks = inkBlobs(ink, { dropBelow: Math.round((TARGET_GLYPH / 10) ** 2) });
+  return { ink, gray: shaped, angle, scale, blobs: marks };
+}
+
+/** Sauvola's k: how far below its neighbourhood a pixel must be to be ink. Low, for faded print. */
+const SAUVOLA_K = 0.15;
+
+/** The paper's shade: the grey that most of a page is, which on a page of print is its lighter end. */
+export function paperShade(img) {
+  const counts = new Uint32Array(256);
+  const step = Math.max(1, Math.floor(img.data.length / 200000));
+  let n = 0;
+  for (let i = 0; i < img.data.length; i += step) { counts[img.data[i]] += 1; n += 1; }
+  let seen = 0;
+  for (let v = 0; v < 256; v += 1) {
+    seen += counts[v];
+    if (seen >= n * 0.8) return v;
+  }
+  return 255;
+}
+
+/** Each pixel the mean of the nine round it. */
+export function smoothGray(img) {
+  const { width: w, height: h, data } = img;
+  const across = new Float32Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const l = x > 0 ? data[row + x - 1] : data[row + x];
+      const r = x < w - 1 ? data[row + x + 1] : data[row + x];
+      across[row + x] = (l + data[row + x] + r) / 3;
+    }
+  }
+  const out = grayImage(w, h, 0);
+  for (let y = 0; y < h; y += 1) {
+    const up = (y > 0 ? y - 1 : y) * w;
+    const down = (y < h - 1 ? y + 1 : y) * w;
+    for (let x = 0; x < w; x += 1) out.data[y * w + x] = (across[up + x] + across[y * w + x] + across[down + x]) / 3;
+  }
+  return out;
+}
+
+/** The image as a binary PGM, a format every build of the recogniser reads. */
+export function encodePgm(img) {
+  const head = new TextEncoder().encode(`P5\n${img.width} ${img.height}\n255\n`);
+  const out = new Uint8Array(head.length + img.data.length);
+  out.set(head);
+  out.set(img.data, head.length);
+  return out;
+}
+
+/** A piece of the image, `[x0, y0, x1, y1]`, with `pad` pixels of paper round it. */
+export function cropGray(img, [x0, y0, x1, y1], pad = 0) {
+  const ax = Math.max(0, Math.floor(x0));
+  const ay = Math.max(0, Math.floor(y0));
+  const bx = Math.min(img.width, Math.ceil(x1));
+  const by = Math.min(img.height, Math.ceil(y1));
+  const w = Math.max(1, bx - ax);
+  const h = Math.max(1, by - ay);
+  const out = grayImage(w + pad * 2, h + pad * 2, 255);
+  for (let y = 0; y < h; y += 1) {
+    out.data.set(img.data.subarray((ay + y) * img.width + ax, (ay + y) * img.width + ax + w), (y + pad) * out.width + pad);
+  }
+  return out;
+}
+
+/**
+ * A PDF page drawn as grey at `dpi`: `{ gray, dpi }`. `createCanvas(width, height)` gives a canvas pdf.js
+ * can draw into (the page's own, an OffscreenCanvas, or Node's @napi-rs/canvas in the tests). A page
+ * so large that `dpi` would pass `maxPixels` is drawn at the resolution that fits, and says which.
+ */
+export async function renderPdfPageGray(doc, number, { dpi = 300, createCanvas, maxPixels = 25e6 } = {}) {
+  const page = await doc.getPage(number);
+  try {
+    const base = page.getViewport({ scale: 1 });
+    let scale = dpi / 72;
+    if (base.width * base.height * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (base.width * base.height));
+    const viewport = page.getViewport({ scale });
+    const width = Math.max(1, Math.ceil(viewport.width));
+    const height = Math.max(1, Math.ceil(viewport.height));
+    const canvas = createCanvas(width, height);
+    await page.render({ canvas, viewport, background: '#ffffff' }).promise;
+    const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+    return { gray: grayFromRgba(data, width, height), dpi: scale * 72 };
+  } finally {
+    page.cleanup?.();
+  }
+}
+
+// --- The recogniser -------------------------------------------------------------------------------
+
+/**
+ * An engine over a tesseract.js worker (`createWorker('eng', OEM.LSTM_ONLY, ...)`), as readScannedPage
+ * wants one: `recognize(pgm, { digits })` gives `{ words: [{ text, confidence, bbox, baseline, size }] }`.
+ * `psm` is tesseract.js's PSM table. The worker is the caller's to make and to end.
+ */
+export function tesseractEngine(worker, psm) {
+  let mode = null;
+  const setMode = async (digits) => {
+    const want = digits ? 'digits' : 'page';
+    if (mode === want) return;
+    mode = want;
+    await worker.setParameters(digits
+      ? { tessedit_char_whitelist: '0123456789-+', tessedit_pageseg_mode: psm.SINGLE_LINE, user_defined_dpi: '300' }
+      // The page as one block of lines. The modes that look for prose's paragraphs and columns, or
+      // for scattered words, drop a chart's lone digits: a "7" alone in its column reads as a speck.
+      // Only the words' places are used, and S1 rebuilds the lines and columns from those.
+      : { tessedit_char_whitelist: '', tessedit_pageseg_mode: psm.SINGLE_BLOCK, user_defined_dpi: '300' });
+  };
+  return {
+    async recognize(pgm, { digits = false } = {}) {
+      await setMode(digits);
+      const { data } = await worker.recognize(pgm, {}, { text: false, blocks: true });
+      return { words: wordsFromBlocks(data?.blocks ?? []) };
+    },
+  };
+}
+
+function wordsFromBlocks(blocks) {
+  const words = [];
+  for (const block of blocks) {
+    for (const paragraph of block.paragraphs ?? []) {
+      for (const line of paragraph.lines ?? []) {
+        const height = line.rowAttributes?.row_height || (line.bbox.y1 - line.bbox.y0);
+        const base = line.baseline;
+        for (const word of line.words ?? []) {
+          const text = String(word.text ?? '').trim();
+          if (!text) continue;
+          const mid = (word.bbox.x0 + word.bbox.x1) / 2;
+          let baseline = word.bbox.y1;
+          if (base?.has_baseline !== false && base && base.x1 !== base.x0) {
+            baseline = base.y0 + ((base.y1 - base.y0) * (mid - base.x0)) / (base.x1 - base.x0);
+          }
+          words.push({
+            text, confidence: Number(word.confidence) || 0,
+            bbox: [word.bbox.x0, word.bbox.y0, word.bbox.x1, word.bbox.y1], baseline, size: height,
+          });
+        }
+      }
+    }
+  }
+  return words;
+}
+
+// --- A page from its picture ----------------------------------------------------------------------
+
+// Glyphs a recogniser reading words gives for a digit.
+const LOOKS_LIKE_DIGIT = { O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', i: '1', '!': '1', ']': '1', '[': '1', Z: '2', z: '2', S: '5', s: '5', $: '5', G: '6', b: '6', B: '8', '&': '8', g: '9', q: '9', '\u00a9': '9', '\u00ae': '8', '\u00a7': '5' };
+
+/** A word that is a number, or a number misread: digits, signs, a range's dash, and digits' look-alikes. */
+function numberLike(text) {
+  if (text.length > 9) return false;
+  if (!/^[-+\u2013\u2212]?[0-9A-Za-z|!$&\u00a9\u00ae\u00a7[\]]+(?:[-\u2013\u2212][-+]?[0-9A-Za-z|!$&\u00a9\u00ae\u00a7[\]]+)?$/.test(text)) return false;
+  const chars = [...text.replace(/[-+\u2013\u2212]/g, '')];
+  const digits = chars.filter((c) => /[0-9]/.test(c)).length;
+  const alike = chars.filter((c) => !/[0-9]/.test(c) && LOOKS_LIKE_DIGIT[c]).length;
+  // All of it a digit or a look-alike, and a word of letters ("Saw", "Off") is a word.
+  if (digits + alike !== chars.length) return false;
+  if (!digits) return chars.length === 1 && /[O|\u00a9\u00ae\u00a7$&!]/.test(chars[0]);
+  return true;
+}
+
+/** The marks of ink no word was read from, the size of a character: what the reading left out. */
+function unreadInk(blobs, words) {
+  const boxes = words.map((w) => w.bbox);
+  return (blobs ?? []).filter((b) => {
+    const h = b.y1 - b.y0 + 1;
+    if (h < 6 || b.x1 - b.x0 + 1 > h * 2) return false;
+    return !boxes.some(([x0, y0, x1, y1]) => b.x0 >= x0 - 2 && b.x1 <= x1 + 2 && b.y0 >= y0 - 2 && b.y1 <= y1 + 2);
+  });
+}
+
+/**
+ * How wide a digit is on this page, for its height: from the numbers of two digits or more, the
+ * median. Type differs (a typewriter's digits are wide), so it is measured, not assumed.
+ */
+function pageDigitWidth(words) {
+  const ratios = words.filter((w) => /^\d{2,3}$/.test(w.text))
+    .map((w) => (w.bbox[2] - w.bbox[0]) / (w.text.length * Math.max(1, w.bbox[3] - w.bbox[1])));
+  return ratios.length >= 3 ? median(ratios) : 0.72;
+}
+
+/**
+ * Whether a number's box holds more than its digits: room for most of another digit (two digits that
+ * ran together read as one), or more marks of ink a digit tall than digits read.
+ */
+function moreThanRead(word, blobs, digitWidth) {
+  const [x0, y0, x1, y1] = word.bbox;
+  const h = Math.max(1, y1 - y0);
+  const digits = (word.text.match(/[0-9]/g) ?? []).length || 1;
+  if (/^\d+$/.test(word.text) && (x1 - x0) / h > (digits + 0.6) * digitWidth) return true;
+  const marks = (blobs ?? []).filter((b) => b.x0 >= x0 - 1 && b.x1 <= x1 + 1 && b.y0 >= y0 - 1 && b.y1 <= y1 + 1 && b.y1 - b.y0 + 1 >= h * 0.45);
+  return marks.length > digits;
+}
+
+/** Whether such a mark, as tall as a digit, stands on the word's line within a character of it. */
+function inkBeside([x0, y0, x1, y1], marks) {
+  const h = Math.max(1, y1 - y0);
+  return marks.some((b) => {
+    const bh = b.y1 - b.y0 + 1;
+    if (bh < h * 0.45 || bh > h * 1.4) return false;
+    const overlap = Math.min(b.y1, y1) - Math.max(b.y0, y0);
+    if (overlap < bh * 0.6) return false;
+    return (b.x1 < x0 && x0 - b.x1 <= h * 0.8) || (b.x0 > x1 && b.x0 - x1 <= h * 0.8);
+  });
+}
+
+const asDigits = (text) => [...text].map((c) => LOOKS_LIKE_DIGIT[c] ?? c).join('').replace(/[\u2013\u2212]/g, '-');
+
+/**
+ * A page from its picture, as S1's lines. `gray` is the page (from a PDF drawn at about 300 dpi, or an
+ * image file); `engine` reads it (tesseractEngine). Returns `{ lines, width, height, image, angle,
+ * scale, words }`, where `image` is the conditioned page the lines' boxes are measured on.
+ */
+export async function readScannedPage(gray, engine, { signal = null } = {}) {
+  const { ink, gray: shown, angle, scale, blobs } = conditionScan(gray);
+  if (signal?.aborted) throw abortError();
+  // The black and white page, not the grey: measured on charts spoiled every way test/manualScan.test.js
+  // spoils them, the recogniser read the grey worse in each, and a faded one hardly at all.
+  const { words } = await engine.recognize(encodePgm(ink));
+  const unread = unreadInk(blobs, words);
+  const digitWidth = pageDigitWidth(words);
+  const runs = [];
+  let checked = 0;
+  for (const word of words) {
+    const scan = { text: word.text, confidence: Math.round(word.confidence), bbox: word.bbox };
+    let text = word.text;
+    if (numberLike(word.text)) {
+      if (signal?.aborted) throw abortError();
+      checked += 1;
+      const [x0, y0, x1, y1] = word.bbox;
+      const pad = Math.round((y1 - y0) * 0.6) + 4;
+      // The word alone, with paper round it, as digits only.
+      const piece = cropGray(ink, [x0 - 2, y0 - 2, x1 + 2, y1 + 2], pad);
+      const second = (await engine.recognize(encodePgm(piece), { digits: true })).words;
+      const again = second.map((w) => w.text).join('');
+      const sure = second.length ? Math.min(...second.map((w) => w.confidence)) : 0;
+      scan.number = { first: word.text, second: again, confidence: Math.round(sure) };
+      const plain = /^[-+]?\d+(?:-[-+]?\d+)?$/.test(word.text.replace(/[\u2013\u2212]/g, '-'));
+      if (inkBeside(word.bbox, unread) || moreThanRead(word, blobs, digitWidth)) {
+        // More ink than the digits read: a digit the reading lost ("113" read as "13", "11" as "1"
+        // where the two ran together), which a second look at the same box does not see either.
+        scan.number.verdict = 'unreadable';
+        scan.number.lost = true;
+      } else if (plain && again === asDigits(word.text)) {
+        scan.number.verdict = 'agree';
+      } else if (again && asDigits(word.text) === again && sure >= DIGITS_SURE) {
+        // "O3" read again as "03": the look-alike put right, and said so.
+        scan.number.verdict = 'corrected';
+        text = again;
+      } else if (again && sure >= DIGITS_SURE && !/[0-9]/.test(word.text)) {
+        // A lone mark the first reading could not place ("\u00a9") that is plainly a digit alone.
+        scan.number.verdict = 'corrected';
+        text = again;
+      } else {
+        scan.number.verdict = 'unreadable';
+      }
+    }
+    const [x0, , x1] = word.bbox;
+    runs.push({ text, x0, x1, y: word.baseline, size: Math.max(4, word.size), scan });
+  }
+  const lines = linesFromRuns(runs, { width: ink.width });
+  lines.forEach((line, i) => {
+    line.line = i + 1;
+    // Sizes in points, as a text PDF's are, so a page of each in one manual agree on what a heading is.
+    line.size /= PIXELS_PER_POINT;
+    // A number that could not be read is not used where it stands alone in its cell, as a CC does:
+    // the cell is left saying so. Inside a name ("LFO 1 Wave") it stays as read, and the row says so.
+    let changed = false;
+    for (const cell of line.cells) {
+      const alone = (line.scan ?? []).some((w) => w.number?.verdict === 'unreadable' && w.text === cell.text
+        && Math.abs(w.bbox[0] - cell.x0) < 2 && Math.abs(w.bbox[2] - cell.x1) < 2);
+      if (alone) { cell.text = '?'; changed = true; }
+    }
+    if (changed) line.text = line.cells.map((cell) => cell.text).join('   ');
+  });
+  return { lines, width: ink.width, height: ink.height, image: shown, angle, scale, words: words.length, numbersChecked: checked };
+}
+
+function abortError() {
+  const error = new Error('Stopped');
+  error.name = 'AbortError';
+  return error;
+}
+
+/**
+ * What reading a picture knew about each row, said in its notes: words it was unsure of, and numbers
+ * it read twice. Rows from text pages are left as they are. Changes `rows` in place and returns them.
+ */
+export function scanNotes(rows, pages) {
+  const byPage = new Map((pages ?? []).filter((page) => page.scanned).map((page) => [page.number, page]));
+  for (const row of rows ?? []) {
+    const page = byPage.get(row.page);
+    if (!page) continue;
+    row.scanned = true;
+    // The row's own line and the option lines it took in, by its box.
+    const lines = page.lines.filter((line) => line.line === row.line
+      || (row.bbox && line.bbox && line.bbox[1] >= row.bbox[1] - 1 && line.bbox[3] <= row.bbox[3] + 1));
+    const words = lines.flatMap((line) => line.scan ?? []);
+    const unsure = words.filter((w) => !w.number && w.confidence < WORD_UNSURE && /[A-Za-z]/.test(w.text));
+    if (unsure.length) {
+      row.notes.push(`Hard to read on the picture: ${unsure.map((w) => `\u201c${w.text}\u201d`).join(', ')}. Check the spelling against the page.`);
+      if (unsure.some((w) => w.confidence < WORD_DOUBTFUL)) row.accepted = false;
+    }
+    for (const w of words) {
+      const n = w.number;
+      if (!n || n.verdict === 'agree') continue;
+      if (n.verdict === 'corrected') row.notes.push(`Read \u201c${n.first}\u201d at first and \u201c${n.second}\u201d as a number: check it against the page.`);
+      else if (n.lost) row.notes.push(`A number reads \u201c${n.first}\u201d, but there is ink beside it that was not read: a digit may be missing, so it was left out. Type it in from the page if the row needs it.`);
+      else row.notes.push(`A number could not be read for certain (\u201c${n.first}\u201d${n.second && n.second !== n.first ? `, or \u201c${n.second}\u201d` : ''}), so it was left out: type it in from the page if the row needs it.`);
+    }
+  }
+  return rows;
+}

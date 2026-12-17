@@ -161,6 +161,14 @@ export function embedPlayerBundle({ web = fileURLToPath(new URL('.', import.meta
   };
 }
 
+// The OCR worker the manual importer reads pictures with (utils/manualOcr.js) fetches its language as
+// `<folder>/eng.traineddata.gz`, a name tesseract.js builds itself, so that one file keeps its name, in
+// a folder of its own. Every other file is named the way Vite names it.
+export function keepOcrLanguageName(asset) {
+  const names = asset.names ?? (asset.name ? [asset.name] : []);
+  return names.includes('eng.traineddata.gz') ? 'assets/ocr/[name][extname]' : 'assets/[name]-[hash][extname]';
+}
+
 export default defineConfig(({ command }) => ({
   plugins: [workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
   define: {
@@ -290,6 +298,7 @@ export default defineConfig(({ command }) => ({
         manualChunks: {
           svelte: ['svelte'],
         },
+        assetFileNames: keepOcrLanguageName,
       },
     },
   },

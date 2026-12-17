@@ -2056,8 +2056,19 @@ Device Profile**. Its screens are listed on the left:
   unticked. **Start the profile from these** makes a new profile of the ticked rows; on a profile that
   already has parameters, **Add to this profile** adds the ones it does not have by name. Nothing read
   from a manual is marked verified, every parameter says which page and line it came from, and no SysEx
-  addresses or encodings are read. A page that is only a picture (a scan with no text in it) is
-  counted and skipped.
+  addresses or encodings are read.
+
+  **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
+  photographs of the pages, opened together as one manual) is read when you ask: **Read page N from
+  the picture**, or **Read all picture pages**. It takes a few seconds a page, on your computer;
+  nothing is sent anywhere. Read only the pages with the chart on them if the manual is long. The page
+  is straightened and cleaned up first, and then shown as the reader saw it, with each row lit on it.
+  Names the reader was unsure of are flagged, and the doubtful ones start unticked. Every number is
+  read twice, the second time as digits only: where the two readings disagree, or there is more ink
+  beside a number than was read (a digit lost), the number is left out and the row says so, so a CC is
+  never guessed from a picture. A name can still be misread with confidence ("Oscl" for "Osc1"), so
+  read the names against the page. A curled page (a photograph of an open book) is not flattened, and
+  very small or blurred print reads poorly: a scan at 300 dpi reads best.
 
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.
