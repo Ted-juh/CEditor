@@ -291,25 +291,33 @@ try {
     const times = (list) => list.filter((at) => at >= downAt && at <= upAt);
     const gap = (list) => list.slice(1).reduce((most, at, i) => Math.max(most, at - list[i]), 0);
     const still = Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at)))));
-    return { run, still, late: run.filter((s) => s.at > downAt + 600 && s.at < upAt), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
+    // From when the value had been still QUIET_MS (180 ms), the screen is right to play: the first
+    // such moment in the turn, by the hand's moves or by the page's own frames.
+    const settles = (list) => list.slice(1).map((at, i) => (at - list[i] >= 180 ? list[i] + 180 : Infinity));
+    const quietAt = Math.min(Infinity, ...settles(times(moves)), ...settles(times(run.map((s) => s.at))));
+    const late = run.filter((s) => s.at > downAt + 600 && s.at < upAt);
+    return { run, still, late, turning: late.filter((s) => s.at < quietAt - 20), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
   };
   // A turn is a run of changes each closer than QUIET_MS (180 ms) to the last, and a page that went
   // longer than that without a move, or without running, has let the value settle mid-turn, which the
   // screen rightly plays: on CI, three checks at once, it did. So a turn the machine broke is turned
   // again, back the other way, up to four times, and the checks are of the first it did not break.
+  // If every turn is broken (CI, 2026-12-17: four in a row, still for 267 ms), the one kept is the one
+  // with most of its turn before the break, and "nothing while it turns" is held up to the break.
   const turnByHand = async (knob, lcd) => {
-    let turned;
+    let best;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      turned = await turnOnce(knob, lcd, attempt % 2 ? -1 : 1);
-      if (turned.still < 120) break;
+      const turned = await turnOnce(knob, lcd, attempt % 2 ? -1 : 1);
+      if (!best || turned.turning.length > best.turning.length) best = turned;
+      if (turned.still < 120) return turned;
     }
-    return turned;
+    return best;
   };
   for (const [knob, lcd, label] of [['DecodeKnob', 'Decode', 'Decode'], ['TypeOverKnob', 'TypeOver', 'Type over']]) {
     const turned = await turnByHand(knob, lcd);
     check(`${label}: a value turned by hand plays nothing while it turns, then once as it settles`, () => {
       assert.ok(turned.steps > 6, `the value moved: ${turned.steps} readings`);
-      assert.ok(turned.late.length && turned.late.every((s) => !s.fx.length), `nothing while it turns (the page still for ${turned.still} ms at most): ${turned.late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turned.turning.length >= 3 && turned.turning.every((s) => !s.fx.length), `nothing while it turns (the page still for ${turned.still} ms at most; ${turned.turning.length} frames before it): ${turned.turning.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(turned.after.some((s) => s.fx.includes('glyph')), `then once: ${turned.after.map((s) => s.fx.length).join(' ')}`);
       assert.ok(!turned.after.at(-1).fx.length, 'and settles');
     });
