@@ -102,8 +102,11 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && !String(a.animationName ?? '').startsWith('env-')).map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(inPreview), ms, every });

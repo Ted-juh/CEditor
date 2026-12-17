@@ -79,8 +79,11 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
         canvasHash: (() => { const c = el.querySelector('canvas'); if (!c) return ''; const d = c.toDataURL(); let h = 0; for (let k = 0; k < d.length; k += 97) h = (h * 31 + d.charCodeAt(k)) >>> 0; return String(h); })(),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(inPreview), ms, every });

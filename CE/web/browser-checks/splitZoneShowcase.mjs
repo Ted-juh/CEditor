@@ -59,7 +59,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const all = (q) => [...svg.querySelectorAll(q)];
       const num = (n, a) => Number(n.getAttribute(a));
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         demo: svg.dataset.szDemo, held: svg.dataset.szHeld === '1', note: svg.dataset.szNote, split: svg.dataset.szSplit,
         lines: all('.szm-route').length, flash: all('.szm-flash').length,
         thrown: all('.szm-thrown').map((t) => t.textContent.trim()), landing: all('.szm-landing').length,
@@ -68,8 +68,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -117,11 +120,13 @@ try {
     check('Demo: nothing is sent while it moves', () => assert.deepEqual(sent, []));
     await drag(ids.Play, { release: false });
     const holding = await sample([ids.Play], 300, 50);
+    await kit.armHand();
     await page.mouse.up();
     const back = await sample([ids.Play], 2800, 80);
+    const handAt = await kit.lastHand();
     check('Demo: a key pressed takes over, and two seconds after it is let go the Demo plays again', () => {
       assert.ok(holding[0].every((s) => s.held && s.demo === ''), JSON.stringify(holding[0][0]));
-      assert.ok(back[0].filter((s) => s.t < 1500).every((s) => s.demo === '') && back[0].at(-1).demo === 'play');
+      assert.ok(back[0].filter((s) => s.at - handAt < 1500).every((s) => s.demo === '') && back[0].at(-1).demo === 'play');
     });
   }
 

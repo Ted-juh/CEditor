@@ -70,7 +70,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const num = (n, a) => Number(n.getAttribute(a));
       const body = svg.querySelector('.wheel-body');
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         value: body?.dataset.wheelValue ?? '', held: body?.dataset.wheelHeld === '1', finger: body?.dataset.wheelFinger === '1',
         rings: all('.wheel-touch-ring').length, trail: all('.wheel-trail').length, glow: all('.wheel-touch-glow').length, hand: all('.wheel-finger').length,
         bend: svg.querySelector('.wheel-bend-light')?.getAttribute('opacity') ?? '', rail: Math.round(num(svg.querySelector('.wheel-rail') ?? svg, 'width')),
@@ -79,8 +79,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), labels: ids.map((id) => Object.fromEntries(Object.entries(attached[id] ?? {}).map(([what, labelId]) => [what, where(labelId)]))), ms, every });
@@ -125,11 +128,13 @@ try {
     check('Demo: nothing is sent while it touches', () => assert.deepEqual(sent, []));
     await drag(ids.Tap, { release: false });
     const holding = await sample([ids.Tap], 300, 50);
+    await kit.armHand();
     await page.mouse.up();
     const back = await sample([ids.Tap], 3600, 80);
+    const handAt = await kit.lastHand();
     check('Demo: a real finger takes over, and a while after it lifts the Demo touches again', () => {
       assert.ok(holding[0].every((s) => s.held && !s.hand), JSON.stringify(holding[0][0]));
-      assert.ok(back[0].filter((s) => s.t < 1300).every((s) => !s.hand) && back[0].some((s) => s.hand));
+      assert.ok(back[0].filter((s) => s.at - handAt < 1300).every((s) => !s.hand) && back[0].some((s) => s.hand));
     });
   }
 

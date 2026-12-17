@@ -94,8 +94,11 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && !String(a.animationName ?? '').startsWith('px-')).map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(inPreview), ms, every });
@@ -292,7 +295,24 @@ try {
     await page.waitForFunction(({ sel, was }) => { const v = document.querySelector(sel)?.getAttribute('aria-valuenow'); return v != null && v !== was; },
       { sel: inPreview(ids.PeakHoldKnob), was: restingKnob }, { timeout: 15000, polling: 16 });
     const elementNames = ['Marquee', 'Blink', 'SmoothBars', 'PeakHold', 'SlideIn', 'BounceIn', 'TestSignal', 'SmoothBarsKnob'];
+    // The smooth bar, the peak bar and the knob are watched as they change, every frame a bar draws:
+    // the sampler's reads, sixty-odd ms apart on a busy page and 500 at worst (2026-12-17), saw an
+    // ease of 300 ms as one jump whether the bar eased or not.
+    await page.evaluate(({ bar, peak, knob }) => {
+      const log = window.__pxEase = [];
+      const watch = (sel, attrs, key) => {
+        const el = document.querySelector(sel);
+        new MutationObserver(() => {
+          const node = key === 'knob' ? el : el.querySelector('canvas.lcd-graphic');
+          log.push({ key, v: node?.getAttribute(attrs[0]), sig: node?.getAttribute(attrs[1] ?? ''), at: performance.now() });
+        }).observe(el, { attributes: true, subtree: true, attributeFilter: attrs });
+      };
+      watch(bar, ['data-px-lit'], 'lit');
+      watch(peak, ['data-px-lit', 'data-px-sig'], 'peak');
+      watch(knob, ['aria-valuenow'], 'knob');
+    }, { bar: inPreview(ids.SmoothBars), peak: inPreview(ids.PeakHold), knob: inPreview(ids.SmoothBarsKnob) });
     const elements = await sample(elementNames.map((n) => ids[n]), 5000, 30);
+    const easeLog = await page.evaluate(() => window.__pxEase);
     await shot('px-elements');
     check('Every element: a long line scrolls; everything blinks', () => {
       assert.ok(distinct(elements[0], 'lit') > 6, `marquee: ${distinct(elements[0], 'lit')} frames`);
@@ -305,20 +325,19 @@ try {
       // changes once. Counted jump by jump, the jumps read off the knob in the same samples: a count over
       // five seconds measured the machine (13 lengths on three checks at once where it draws 20 alone;
       // with five, 8 changes where it wanted 10, 2026-12-10), as frames it did not draw hid the steps.
-      const bar = elements[2];
-      const knob = elements[7];
-      const jumps = knob.filter((s, i) => i && s.knob !== knob[i - 1].knob).map((s) => s.t);
-      const perJump = jumps.map((from, j) => {
-        const span = bar.filter((s) => s.t >= from && s.t < (jumps[j + 1] ?? Infinity));
-        return span.filter((s, i) => i && s.lit !== span[i - 1].lit).length;
-      });
-      assert.ok(jumps.length >= 3 && perJump.filter((n) => n >= 2).length >= 2, `smooth: changes per jump of the knob ${perJump.join(' ')}`);
+      // The lengths are every one the bar drew (watched, above), so the jump is one change and an ease
+      // at least two: a bar that jumps draws one new length per jump however fast the page draws.
+      const lit = easeLog.filter((e) => e.key === 'lit').filter((e, i, all) => i === 0 || e.v !== all[i - 1].v);
+      const jumps = easeLog.filter((e) => e.key === 'knob').map((e) => e.at);
+      const perJump = jumps.map((from, j) => lit.filter((e) => e.at >= from && e.at < (jumps[j + 1] ?? Infinity)).length);
+      assert.ok(jumps.length >= 3 && perJump.filter((n) => n >= 3).length >= 2, `smooth: lengths drawn per jump of the knob ${perJump.join(' ')}`);
       // A peak is a line of dots that holds, then falls on its own: the frame changes while the bar
       // stands still, which a bar without one never does. Counted as those changes, not as frames
       // over a time: CI's runner drew 13 different frames in five seconds where this machine drew 20,
-      // and a count of frames measured the runner.
-      const run = elements[3];
-      const falls = run.filter((s, i) => i && s.sig !== run[i - 1].sig && s.lit === run[i - 1].lit).length;
+      // and a count of frames measured the runner. Every frame drawn (watched, above), since the
+      // sampler's reads on a busy page fell either side of a fall (2026-12-17).
+      const run = easeLog.filter((e) => e.key === 'peak').filter((e, i, all) => i === 0 || e.sig !== all[i - 1].sig);
+      const falls = run.filter((e, i) => i && e.v === run[i - 1].v).length;
       assert.ok(falls >= 2, `peak: ${falls} changes with the bar still, of ${distinct(run, 'sig')} frames`);
     });
     check('Every element: on a page shown, the elements slide in and bounce in, one after another', () => {

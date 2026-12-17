@@ -559,7 +559,10 @@
       // Smoothing (attack/release) + peak-hold ballistics.
       let state = widgetState.get(w.id);
       if (!state) { state = { display: w.frac, peak: w.frac, peakAt: 0 }; widgetState.set(w.id, state); }
-      const k = Math.min(1, (dtMs / 1000) * 14);
+      // The exact step of an exponential ease at 14 per second, not its first-order guess
+      // `dt * 14`: that reached 1 at a 71 ms frame, so a machine drawing slower than 14 frames a
+      // second jumped every smoothed bar to its value (a busy CI runner, 2026-12-17).
+      const k = 1 - Math.exp(-(dtMs / 1000) * 14);
       state.display = w.smooth ? state.display + (w.frac - state.display) * k : w.frac;
       if (Math.abs(state.display - w.frac) < 0.003) state.display = w.frac;
       if (w.peakHold) {

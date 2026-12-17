@@ -81,7 +81,7 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       const all = (q) => [...svg.querySelectorAll(q)];
       const puck = one('.puck');
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: Math.round(performance.now() - t0), at: performance.now(),
         x: Number(svg.dataset.joyX), y: Number(svg.dataset.joyY), held: svg.dataset.joyHeld === '1',
         puck: puck?.getAttribute('transform') ?? '',
         lines: Number(one('.trail[data-segments]')?.dataset.segments ?? 0), widths: Number(one('.trail[data-widths]')?.dataset.widths ?? 0),
@@ -98,8 +98,11 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
-    if (performance.now() - t0 < ms) setTimeout(snap, every);
-    else resolve(out);
+    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
+    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
+    if (performance.now() - t0 >= ms) resolve(out);
+    else if (every <= 20) requestAnimationFrame(snap);
+    else setTimeout(snap, every);
   };
   snap();
 }), { sels: ids.map(where), ms, every });
@@ -171,6 +174,7 @@ try {
     await page.mouse.move(from.x + 40, from.y - 30, { steps: 8 });
     await kit.settle(150);
     const holding = await sample([ids.Circle], 400, 40);
+    await kit.armHand();
     await page.mouse.up();
     const writesByHand = await writes();
     check('Demo: a hand takes the puck over, and the bound parameter is written', () => {
@@ -178,9 +182,12 @@ try {
       assert.ok(writesByHand > writesAfter, `${writesByHand} writes after, ${writesAfter} before`);
     });
     const after = await sample([ids.Circle], 3200, 40);
+    const handAt = await kit.lastHand();
     check('Demo: let go, the puck waits where the hand left it, then the demo takes it again', () => {
-      const early = after[0].filter((s) => s.t < 1200);
-      const late = after[0].filter((s) => s.t > 2500);
+      // Timed from the release, not from when sampling began: reading the writes first can start
+      // the sample late, and the wait then ended inside the "first second".
+      const early = after[0].filter((s) => s.at - handAt < 1200);
+      const late = after[0].filter((s) => s.at - handAt > 2500);
       assert.ok(positions(early) <= 2, `${positions(early)} positions in the first second`);
       assert.ok(positions(late) > 5, `${positions(late)} positions after it came back`);
     });
