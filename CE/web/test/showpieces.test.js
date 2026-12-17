@@ -346,7 +346,14 @@ test('the Storm\'s wind leans the rain both ways about the still air in the midd
   }
 });
 
-test('the Storm\'s script: the pointer\'s speed over the sky is the wind, a click there lightning, and each instrument is written only when its reading changes', () => {
+test('the Storm\'s script: the pointer\'s speed over the sky is the wind, a click there lightning, and each instrument is written only when its reading changes', (t) => {
+  // A heavy storm strikes by itself now and then (Math.random() < (rain - 0.65) * 0.12 a tick), and a
+  // strike says FLASH on the second row: at 0.9, about one run in seventeen read FLASH where this
+  // waits for DOWNPOUR (a local run on 2026-12-15, CI on 12-17). The draws are fixed here, at no strike;
+  // the click's distance is the only other draw, and every distance is held below.
+  const random = Math.random;
+  Math.random = () => 0.5;
+  t.after(() => { Math.random = random; });
   const panel = collectionPanel('showpieces', 'storm');
   let clock = 1000;
   const { calls, actions, watches, timers, listeners } = runScript(STORM_SCRIPT, () => clock);
