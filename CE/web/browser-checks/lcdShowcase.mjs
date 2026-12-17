@@ -118,10 +118,10 @@ try {
   // --- Power & Backlight -------------------------------------------------------------------------
   ids = await open('Power & Backlight');
   await trustScripts();
-  // The splash's top row, every time the page redraws it. A letter is drawn for 45 ms
-  // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late:
-  // 90-130 ms apart under load here, and on CI they saw neither CE nor CE- (2026-12-14 and 12-17).
-  // Seen as the page changes it, no letter drawn is missed.
+  // The splash's top row, every time the page redraws it, and when. A letter is drawn for 45 ms
+  // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late, so
+  // they saw neither CE nor CE- (CI, 2026-12-14 and 12-17); seen as the page changes it, no letter
+  // drawn is missed.
   const typing = page.evaluate((sel) => new Promise((resolve) => {
     const seen = [];
     const top = () => {
@@ -131,7 +131,7 @@ try {
         const chars = cell.querySelectorAll('.lcd-char');
         return chars.length ? chars[chars.length - 1].textContent : ' ';
       }).join('').trim();
-      if (seen.at(-1) !== text) seen.push(text);
+      if (seen.at(-1)?.text !== text) seen.push({ text, at: performance.now() });
     };
     const watch = new MutationObserver(top);
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -180,7 +180,18 @@ try {
   });
   check('Power: Boot splash types CE-1 and holds it, then the screen', () => {
     const run = power[3];
-    assert.ok(typed.includes('CE') && typed.includes('CE-'), `typed a letter at a time: ${typed.join(' / ')}`);
+    // The splash is drawn from how long it has run, so a page that draws no frame while the top row is
+    // typed goes from nothing to CE-1: C, CE and CE- are drawn for 135 ms between them, starting
+    // 220 ms in, as Preview may still be opening (CI, 2026-12-17: "/ CE-1 /"). As with Power on, that
+    // is held to the page's frames: no partial row is allowed only if no frame was drawn for that long.
+    const order = typed.map((s) => s.text);
+    const partial = order.filter((text) => ['C', 'CE', 'CE-'].includes(text));
+    // How long before CE-1 was drawn the page last drew a frame (8 ms for the frame CE-1 is drawn in).
+    const done = typed.find((s) => s.text === 'CE-1')?.at ?? -Infinity;
+    const stall = done - Math.max(-Infinity, ...frames.filter((at) => at < done - 8));
+    if (!partial.length) console.log(`  ..  Boot splash: no letter seen typed; the page drew no frame for ${Math.round(stall)} ms before CE-1`);
+    assert.ok(partial.length ? partial.every((text, i) => !i || text.length > partial[i - 1].length) : stall >= 130,
+      `typed a letter at a time: ${order.join(' / ')} (no frame for ${Math.round(stall)} ms before CE-1)`);
     assert.ok(run.some((s) => s.rows[0].trim() === 'CE-1' && s.rows[1].trim() === 'VERSION 2.0'), 'held');
     assert.equal(run.at(-1).rows[0].trim(), 'P01 INIT VOICE');
   });
