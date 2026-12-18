@@ -30,6 +30,8 @@
  *     messages gives their shapes, each lit on its lines when picked, and added to the profile they
  *     show on Message shapes as from the manual and unconfirmed, until Capture asks the synth with
  *     one and its answer fits them
+ *   - From the manual, dumps (utils/manualDump.js): a table of a dump's bytes read as parameters at
+ *     their place, the packing proved by the manual's own count, and the dump added with its layout
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -614,6 +616,62 @@ await check('From the manual, message format: the shapes a manual explains, lit 
   assert.match(await card.textContent(), /Marked 2 message shapes confirmed on the synth/);
   await page.locator('.tnode', { hasText: 'Message shapes' }).click();
   assert.doesNotMatch(await page.locator('.screen.active').textContent(), /unconfirmed/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, dumps: a dump\'s table laid out, its packing proved by the manual\'s count, and the dump added', async () => {
+  const { page, errors } = await open('arturia-microfreak');
+  await shown(page, 15000);
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = [
+    'Request Program Transmit',
+    'Status      Description',
+    '1111 0000   System Exclusive (SysEx)',
+    '0000 0001   DSI ID',
+    '0010 1010   XR ID',
+    '0000 0101   Request Program Transmit',
+    '0000 00vv   Bank Number, 0 - 1',
+    '0vvv vvvv   Program Number, 0 - 127',
+    '1111 0111   End of Exclusive (EOX)',
+    'Program Data Dump',
+    'Status      Description',
+    '1111 0000   System Exclusive (SysEx)',
+    '0000 0001   DSI ID',
+    '0010 1010   XR ID',
+    '0000 0010   Program Data',
+    '0000 00vv   Bank Number, 0 - 1',
+    '0vvv vvvv   Program Number, 0 - 127',
+    '0vvv vvvv   16 bytes expanded to 19 MIDI bytes in "packed MS bit" format',
+    '1111 0111   End of Exclusive (EOX)',
+    'Program Parameter Data',
+    'Param  NRPN     Range    Description',
+    '0      0        0 - 120  Osc Frequency, in semitones',
+    '1      5        0 - 254  Mod Amount; -127 to +127',
+    '2      9        0 - 127  Level',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'xr.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await page.waitForSelector('.screen.active .mi-row');
+  // Each row at its byte of the dump, with the NRPN that sets it live.
+  await page.locator('.screen.active .mi-row', { hasText: 'Mod Amount' }).click();
+  assert.match(await page.locator('.screen.active .mi-place').textContent(), /Byte 1 .*NRPN 5/);
+  await page.locator('.screen.active button', { hasText: 'Add 3 to this profile' }).click();
+  assert.match(await page.textContent('.screen.active'), /3 placed in the Program Parameter Data dump/);
+
+  await page.locator('.screen.active .mi-view-format').click();
+  const card = page.locator('.screen.active .mi-dec-dumps');
+  assert.match(await card.textContent(), /✓ packing proved by the manual's count/);
+  assert.match(await card.textContent(), /16 bytes are 19 packed seven in eight/);
+  assert.match(await card.textContent(), /3 values laid out from Program Parameter Data/);
+  // Not packed goes against the count.
+  await card.locator('select[aria-label="Dump packing"]').selectOption('none');
+  assert.match(await card.textContent(), /✗/);
+  await card.locator('select[aria-label="Dump packing"]').selectOption('msb-low-first');
+  assert.match(await page.locator('.screen.active .mi-add-format').textContent(), /1 dump/);
+  await page.locator('.screen.active .mi-add-format').click();
+  assert.match(await page.textContent('.screen.active'), /Added 2 message shapes and 1 dump to this profile/);
+  await page.locator('.tnode', { hasText: 'Bulk dumps' }).click();
+  assert.match(await page.locator('.screen.active').textContent(), /program/i);
   assert.deepEqual(errors, []);
   await page.close();
 });

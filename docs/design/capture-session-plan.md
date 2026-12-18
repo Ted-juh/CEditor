@@ -429,3 +429,21 @@ past.
 **The human's answer is the only thing that confirms anything.** A hypothesis reaches `probable` on
 three consistent observations and no further. The Confirm step's checkbox — "I wrote the value back
 and the synth did the thing" — is what makes it `confirmed`, and the provenance block records which.
+
+**Dumps from the manual, 2026-12-18.** `utils/manualDump.js`. A dump's diagram (the format reader's)
+says where the data starts and how long it is; a table elsewhere says what each byte is. They are
+tied by what the manual says first ("see 3.1"), then by the data's label (GDATA), then by a Korg
+NOTE naming its TABLE, then by shared words of names and titles. Where the manual's reference and
+its label disagree (the Blofeld's GLBD points at 3.6, its table is 3.2) the label wins and the dump
+says so. Three layouts were found and are read: indexed tables with a name column (Waldorf), Param
+and NRPN columns with runs of bytes in one row ("120 - 135", the Mopho's sequencer steps, laid out a
+step a byte), and ASCII tables with bit fields, +offsets and tables placed inside others (Korg).
+Packing is a decision with proof: the manual's counts ("256 bytes expanded to 293", "20Bytes …
+=> 23Bytes") either fit seven-in-eight or do not, and its diagram of the eighth byte says which end
+the first byte's top bit goes. Not packing, where the counts say packed, is shown as contradicted.
+On the real manuals: the Blofeld's sound dump lays out 287 fields, 256 of the hand-made profile's
+258 at the same byte (the other two: a value and its name run together in the PDF, and the name
+left out as text); the Mopho's 105 NRPNs all found, its program and edit-buffer dumps packed and
+round-tripping; the microKORG's program dump, with its two timbres from TABLE 2, round-tripping.
+The diagrams written down a table a byte a row are no longer read as parameter rows as well.
+

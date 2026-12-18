@@ -2105,6 +2105,18 @@ Device Profile**. Its screens are listed on the left:
   # rows) are written as nibbles. Values split another way are read back only, unless you choose how
   those of two bytes go: seven bits a byte, high or low byte first.
 
+  **Dumps.** Where the manual has a table of what each byte of a dump holds (Waldorf's *Index, Range,
+  Value, Parameter*, Sequential's *Param, NRPN, Range*, Korg's *TABLE 1: PROGRAM PARAMETER*), each
+  row comes in under **Parameters** with its byte in the dump, and the NRPN that sets it live where
+  the table gives one. A table placed inside another (Korg's *VOICE1 DATA … (TABLE 2)*) comes in once
+  for each place, under that place's name. Text bytes (a patch name) are left out. The **Dumps** card
+  shows each dump message the manual describes: where its data starts, how long it is, its checksum,
+  the request that asks for it, and how many values were placed in it. Most makers pack eight-bit
+  data into MIDI's seven bits, seven bytes in eight. The card reads that from the manual's own
+  counts (*256 bytes expanded to 293*) and its diagram of the eighth byte, and marks a packing that
+  does not fit them. A dump from the synth in **Capture** proves the order. **Add** writes each dump
+  with its layout, in either order with the parameters.
+
   Where the manual prints a message two different ways, the message says so. **Add … to this
   profile** adds the ticked messages as message shapes, and sets an ID only where the profile has
   none: an ID it already has is kept. A message the profile already has, built the same way (often

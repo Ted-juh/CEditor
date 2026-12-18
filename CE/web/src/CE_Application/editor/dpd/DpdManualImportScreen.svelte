@@ -21,7 +21,7 @@
   } from '../../utils/manualScan.js';
   import { repairNames } from '../../utils/nameRepair.js';
   import { formatPlan, formatToModel, readMessageFormat, shapeChecksum } from '../../utils/manualFormat.js';
-  import { checksumDecision, chosenChecksum, longDecision, shownDecision } from '../../utils/formatDecisions.js';
+  import { checksumDecision, chosenChecksum, chosenPacking, dumpDecision, longDecision, shownDecision } from '../../utils/formatDecisions.js';
 
   let { model = null, merged = null, shown = true, onAdopt, onVerify } = $props();
 
@@ -283,6 +283,7 @@
     const before = $state.snapshot(chosenShapes);
     format = readMessageFormat(pages);
     checksumChoice = null;
+    packChoice = null;
     litLine = null;
     chosenShapes = Object.fromEntries(format.shapes.map((sh) => [sh.id, before[sh.id] ?? true]));
     if (!format.shapes.some((sh) => sh.id === selectedShape)) selectedShape = null;
@@ -414,10 +415,12 @@
   let checksumChoice = $state(null);
   let valueShown = $state('printed');
   let valueLong = $state('');
+  let packChoice = $state(null);
   let litLine = $state(null);
   let decision = $derived(format && shapeCount ? checksumDecision(format, { choice: checksumChoice, merged: merged ?? model }) : null);
   let shownDec = $derived(shownDecision(rows, { choice: valueShown }));
   let longDec = $derived(longDecision(rows, { choice: valueLong || null }));
+  let dumpDec = $derived(format ? dumpDecision(format, { choice: packChoice, rows }) : null);
   let decided = $derived(format && decision ? { ...format, checksum: chosenChecksum(format, decision) } : format);
   const valuesChosen = () => ({ shown: valueShown !== 'sent', long: valueLong || null });
   const VERDICT_WORDS = { proved: 'proved', contradicted: 'the manual disagrees with itself', words: 'from the manual\'s words', unknown: 'not said', read: 'read from the tables', open: 'yours to choose', chosen: 'chosen' };
@@ -443,6 +446,9 @@
     ? new Set(Array.from({ length: Math.max(1, (shapeShown.shape.lastLine ?? shapeShown.shape.line) - shapeShown.shape.line + 1) }, (_, k) => shapeShown.shape.line + k))
     : view === 'format' && !shapeShown && litLine?.page === pageNumber ? new Set([litLine.line]) : new Set());
   let toAdd = $derived((plan?.shapes ?? []).filter((p) => p.status !== 'same' && chosenShapes[p.shape.id]).length);
+  let dumpsToAdd = $derived((plan?.dumps ?? []).filter((d) => d.status === 'add' && chosenShapes[d.dump.shape]).length);
+  /** A list read as a sentence: a, b and c. */
+  const inWords = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '');
   let idsToSet = $derived(takeIds ? Object.values(plan?.ids ?? {}).filter((e) => e.status === 'add').length : 0);
   const hex = (bytes) => (bytes ?? []).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
   const ID_NAMES = { manufacturerId: 'Manufacturer', modelId: 'Model ID', deviceId: 'Device ID' };
@@ -464,7 +470,7 @@
   function addFormat() {
     const chosen = Object.entries($state.snapshot(chosenShapes)).filter(([, on]) => on).map(([id]) => id);
     const out = formatToModel($state.snapshot(model), merged ?? model, decided, {
-      chosen, ids: takeIds, source: { file: fileName, sha256, title: manual?.title || label },
+      chosen, ids: takeIds, source: { file: fileName, sha256, title: manual?.title || label }, packOrder: chosenPacking(dumpDec),
     });
     if (!out.ok) {
       result = { ok: false, text: `The model did not validate: ${out.errors.slice(0, 3).join('; ')}` };
@@ -473,11 +479,12 @@
     onAdopt?.(out.model, { stay: true });
     const parts = [];
     if (out.added) parts.push(`${out.added} message ${out.added === 1 ? 'shape' : 'shapes'}`);
+    if (out.dumps) parts.push(`${out.dumps} ${out.dumps === 1 ? 'dump' : 'dumps'}`);
     if (idsToSet) parts.push(`${idsToSet === 1 ? 'an ID' : `${idsToSet} IDs`}`);
     result = {
       ok: true,
       format: true,
-      text: `${parts.length ? `Added ${parts.join(' and ')} to this profile, marked unconfirmed` : 'Nothing new to add'}${out.same ? `; ${out.same} the profile already has` : ''}.${linkedText(out.linked, out.model)} Ctrl+Z undoes it.`,
+      text: `${parts.length ? `Added ${inWords(parts)} to this profile, marked unconfirmed` : 'Nothing new to add'}${out.same ? `; ${out.same} the profile already has` : ''}.${linkedText(out.linked, out.model)} Ctrl+Z undoes it.`,
     };
   }
 
@@ -514,6 +521,12 @@
   let modelParamCount = $derived(Object.values(model?.scopes ?? {}).reduce((n, s) => n + (s.parameters?.length ?? 0), 0));
   const source = () => ({ label, file: fileName, sha256, title: manual?.title ?? '' });
 
+  /** The dumps a profile's manual-read layouts are in, by name. */
+  function dumpsText(next) {
+    const names = (next?.dumps ?? []).filter((d) => d.manualTable).map((d) => d.name ?? d.id);
+    return names.length === 1 ? `the ${names[0]} dump` : `its dumps (${names.join(', ')})`;
+  }
+
   /** How many address map parameters now send, and through which message. */
   function linkedText(linked, next) {
     if (!linked) return '';
@@ -541,7 +554,7 @@
     onAdopt?.(out.model, { stay: true });
     result = {
       ok: true,
-      text: `Added ${out.added} parameters to this profile${out.skipped ? `; ${out.skipped} it already has by name were left as they were` : ''}.${linkedText(out.linked, out.model)} Ctrl+Z undoes it.`,
+      text: `Added ${out.added} parameters to this profile${out.skipped ? `; ${out.skipped} it already has by name were left as they were` : ''}.${linkedText(out.linked, out.model)}${out.laid ? ` ${out.laid} placed in ${dumpsText(out.model)}.` : ''} Ctrl+Z undoes it.`,
     };
   }
 </script>
@@ -764,8 +777,9 @@
             onkeydown={() => {}}
           >
             <input type="checkbox" bind:checked={row.accepted} onclick={(e) => e.stopPropagation()} aria-label={`Use ${row.name}`} />
-            <span class={['mi-cc', row.cc == null && !row.address && 'none']}>{row.cc != null ? `CC ${row.cc}`
-              : row.address ? row.address.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') : 'name'}</span>
+            <span class={['mi-cc', row.cc == null && !row.address && !row.dump && 'none']}>{row.cc != null ? `CC ${row.cc}`
+              : row.address ? row.address.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')
+                : row.dump ? `byte ${row.dump.offset}${row.dump.bits ? ` b${row.dump.bits.to === row.dump.bits.from ? row.dump.bits.from : `${row.dump.bits.from}–${row.dump.bits.to}`}` : ''}` : 'name'}</span>
             <span class="mi-name">{row.name}{#if row.group}<span class="mi-group">{row.group}</span>{/if}</span>
             <span class="mi-sum">{summaryOf(row)}</span>
             {#if row.notes.length}<span class="mi-doubt" title={row.notes.join('\n')}>!</span>{/if}
@@ -782,6 +796,7 @@
       {#if selected}
         <div class="mi-edit">
           <div class="mi-from">Read from {selected.scanned ? 'the picture of ' : ''}page {selected.page}, line {selected.line}{#if selected.table}{` · ${selected.table}`}{/if}</div>
+          {#if selected.dump}<div class="mi-from mi-place">Byte {selected.dump.offset}{selected.dump.size ? ` and ${selected.dump.offset + 1}` : ''}{selected.dump.bits ? `, bits ${selected.dump.bits.from} to ${selected.dump.bits.to}` : ''} of the dump's data{selected.nrpn != null ? ` · NRPN ${selected.nrpn}` : ''}</div>{/if}
           <div class="mi-raw" title="The line as the manual prints it">{selected.text}</div>
           <div class="mi-grid">
             <label>Name<input id="mi-edit-name" bind:value={selected.name} /></label>
@@ -804,8 +819,8 @@
 
   <div class="mi-finish">
     {#if view === 'format'}
-      <button class="asbtn primary mi-add-format" onclick={addFormat} disabled={!toAdd && !idsToSet}>
-        {toAdd || idsToSet ? `Add ${[toAdd && `${toAdd} ${toAdd === 1 ? 'message' : 'messages'}`, idsToSet && (idsToSet === 1 ? 'an ID' : `${idsToSet} IDs`)].filter(Boolean).join(' and ')} to this profile` : 'The profile has all of this'}
+      <button class="asbtn primary mi-add-format" onclick={addFormat} disabled={!toAdd && !idsToSet && !dumpsToAdd}>
+        {toAdd || idsToSet || dumpsToAdd ? `Add ${inWords([toAdd && `${toAdd} ${toAdd === 1 ? 'message' : 'messages'}`, dumpsToAdd && `${dumpsToAdd} ${dumpsToAdd === 1 ? 'dump' : 'dumps'}`, idsToSet && (idsToSet === 1 ? 'an ID' : `${idsToSet} IDs`)].filter(Boolean))} to this profile` : 'The profile has all of this'}
       </button>
     {:else}
     <label class="mi-label">Device<input bind:value={label} placeholder="The synth's name" /></label>
@@ -898,6 +913,40 @@
         </ul>
       </section>
     {/if}
+    {#if dumpDec?.count}
+      <section class={['mi-dec', 'mi-dec-dumps', dumpDec.verdict]}>
+        <div class="mi-dec-head"><b>Dumps</b><span class={['mi-verdict', dumpDec.verdict]}>{dumpDec.verdict === 'proved' ? '✓ ' : dumpDec.verdict === 'contradicted' ? '✗ ' : ''}{dumpDec.verdict === 'proved' ? 'packing proved by the manual\'s counts' : VERDICT_WORDS[dumpDec.verdict]}</span></div>
+        {#if dumpDec.options.length > 1}
+          <select class="mi-dec-pick" value={dumpDec.chosen} onchange={(e) => { packChoice = e.currentTarget.value; }} aria-label="Dump packing">
+            {#each dumpDec.options as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
+          </select>
+        {/if}
+        {#if dumpDec.words.length}
+          <div class="mi-dec-said">The manual says:
+            {#each dumpDec.words as w (`${w.page}:${w.line}`)}{@render lineLink(w.page, w.line, w.text)}{/each}
+          </div>
+        {/if}
+        <ul class="mi-dec-ev">
+          {#each dumpDec.counts as c (`${c.page}:${c.line}`)}
+            <li class={c.fits ? 'ok' : 'no'}>{c.fits ? '✓' : '✗'} {c.unpacked} bytes {c.fits ? `are ${c.packed} packed seven in eight: ${c.groups} groups of eight${c.rest ? `, and ${c.rest + 1} bytes for the last ${c.rest}` : ''}` : `would be ${c.groups * 8 + (c.rest ? c.rest + 1 : 0)} packed seven in eight, not ${c.packed}`}.
+              {@render lineLink(c.page, c.line, c.text)}</li>
+          {/each}
+          {#if dumpDec.diagram}<li class={dumpDec.chosen === dumpDec.diagram.order ? 'ok' : 'no'}>{dumpDec.chosen === dumpDec.diagram.order ? '✓' : '✗'} The diagram of the eighth byte puts the first byte's top bit {dumpDec.diagram.order === 'msb-low-first' ? 'lowest' : 'highest'}.
+            {@render lineLink(dumpDec.diagram.page, dumpDec.diagram.line, dumpDec.diagram.text)}</li>{/if}
+          {#if dumpDec.chosen !== 'none'}<li class="none">A dump from the synth, in Capture, proves the order.</li>{/if}
+          {#each dumpDec.dumps as d (d.id)}
+            {@const st = plan?.dumps?.find((x) => x.dump.id === d.id)?.status}
+            <li class={['mi-dump', st === 'bank' || !d.table ? 'none' : 'ok']}>
+              <b>{d.name}</b> ({d.shape}){d.payload.size != null ? `: data from byte ${d.payload.offset}, ${d.payload.size} bytes` : ''}{d.wire != null && d.packed && dumpDec.chosen !== 'none' ? `, ${d.wire} sent` : ''}{d.checksum ? `, checksum after it` : ''}{d.request ? `, asked for with ${d.request}` : ''}.
+              {#if d.table}{d.laid} {d.laid === 1 ? 'value' : 'values'} laid out from <button class="mi-said inline" onclick={() => showLine(d.table.page, d.table.line)}>{d.table.title || `the table on page ${d.table.page}`}</button>.{/if}
+              {#if st === 'same'} The profile already has it.{:else if st === 'bank'} A bank of programs: not added.{/if}
+              {#each d.evidence as e, k (k)}<span class={['mi-dump-ev', e.ok ? 'ok' : 'no']}>{e.ok ? '✓' : '✗'} {e.text}</span>{/each}
+              {#each d.notes as n, k (k)}<span class="mi-dump-ev none">{n}</span>{/each}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {#if longDec.count}
       <section class={['mi-dec', 'mi-dec-long', longDec.verdict]}>
         <div class="mi-dec-head"><b>Values over one byte</b><span class={['mi-verdict', longDec.verdict]}>{VERDICT_WORDS[longDec.verdict]}</span></div>
@@ -983,6 +1032,8 @@
   .mi-verdict{font-size:10.5px;color:var(--txt-faint);border:1px solid var(--line-2);border-radius:9px;padding:0 6px}
   .mi-verdict.proved{color:var(--accent);border-color:var(--accent-dim)}
   .mi-verdict.contradicted,.mi-verdict.open{color:var(--amber);border-color:var(--amber-dim)}
+  .mi-dump-ev{display:block;margin-left:12px;color:var(--txt-faint)}
+  .mi-dump-ev.no{color:var(--amber)}
   .mi-dec-pick{align-self:flex-start;max-width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--line-2);border-radius:5px;font-size:11.5px;padding:2px 4px}
   .mi-dec-said{color:var(--txt-faint);display:flex;flex-direction:column;gap:2px}
   .mi-said{background:none;border:0;padding:0;color:var(--txt-dim);text-align:left;cursor:pointer;font-size:11.5px;font-family:inherit}

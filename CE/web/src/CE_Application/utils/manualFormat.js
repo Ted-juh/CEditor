@@ -24,6 +24,7 @@
 import { CHECKSUM_ALGORITHMS, computeChecksum } from './checksums.js';
 import { validateProfile } from '../generated/dpd/validate.mjs';
 import { linkToFormat } from './manualImport.js';
+import { readDumps, readPacking, trimLayout } from './manualDump.js';
 
 const validate = (model) => { const { ok, errors } = validateProfile(model); return { ok, errors }; };
 
@@ -248,7 +249,13 @@ function firstByte(raw) {
   // typo in one column makes them, the diagrams across a line agree with the hex).
   const concrete = cells.filter((c) => c.t.kind === 'byte' || c.t.kind === 'nibble');
   const binary = (c) => c && /^[01a-z]{8}$/.test(c.w);
-  const pick = (binary(concrete[0]) && concrete[1]?.n === concrete[0].n + 1 && !binary(concrete[1]) ? concrete[1] : concrete[0])
+  // A placeholder in binary (0vvv vvvv) followed by a bare number is the data, and the number is the
+  // start of its description (16 bytes expanded to 19): a twin in hex is written as one (43H, (40)).
+  const lead = cells[0];
+  const placeholderFirst = lead && binary(lead) && lead.t.kind !== 'byte' && lead.t.kind !== 'nibble'
+    && concrete[0]?.n === lead.n + 1 && !/^(?:\$|0x|\()|[Hh]\)?$/.test(concrete[0].w);
+  const pick = (placeholderFirst ? lead : null)
+    ?? (binary(concrete[0]) && concrete[1]?.n === concrete[0].n + 1 && !binary(concrete[1]) ? concrete[1] : concrete[0])
     ?? cells.find((c) => notation(c.w))
     ?? cells[0];
   if (!pick) {
@@ -743,7 +750,7 @@ export function readMessageFormat(pages) {
     ...(differs.has(d) ? { differs: differs.get(d) } : {}),
   }));
   nameShapes(shapes);
-  return {
+  const format = {
     manufacturer: vendor ? { bytes: vendor.manufacturer, name: vendor.manufacturerName } : null,
     deviceId: vendor?.deviceNibble != null ? { nibble: vendor.deviceNibble } : null,
     modelId: stated ?? (modelFromDiagrams ? { bytes: modelFromDiagrams, from: 'diagram' } : null),
@@ -755,6 +762,10 @@ export function readMessageFormat(pages) {
     checksum,
     hints,
   };
+  // The dumps among the shapes, with where each value sits and how the data is packed (manualDump.js).
+  format.packing = readPacking(pages);
+  format.dumps = readDumps(pages, format, { packing: format.packing });
+  return format;
 }
 
 /**
@@ -843,8 +854,16 @@ export function formatPlan(merged, format) {
   const manufacturerId = format?.manufacturer ? hexBytes(format.manufacturer.bytes) : null;
   const modelId = format?.modelId?.bytes?.length ? hexBytes(format.modelId.bytes) : null;
   const { deviceId } = deviceBytes(format);
+  // Each dump the shapes carry: added with its shape, unless the profile has one framed the same, or
+  // it is a bank of programs (its layout is the program's, repeated; not one a profile lays out).
+  const haveDumps = merged?.dumps ?? [];
+  const dumps = (format?.dumps ?? []).map((d) => {
+    const same = haveDumps.find((h) => h.message?.matcher?.prefix && sameTemplate(h.message.matcher.prefix, d.prefix, model));
+    return { dump: d, status: d.kind === 'bank' ? 'bank' : d.payload.size == null ? 'unsized' : same ? 'same' : 'add', with: same?.id ?? null };
+  });
   return {
     shapes,
+    dumps,
     ids: {
       manufacturerId: { value: manufacturerId, status: compare(manufacturerId, merged?.manufacturerId), has: merged?.manufacturerId ?? null },
       modelId: { value: modelId, status: compare(modelId, merged?.modelId), has: merged?.modelId ?? null },
@@ -861,9 +880,10 @@ export function formatPlan(merged, format) {
  * Parameters read from the manual's address map are then linked to the change message (linkToFormat).
  * `{ ok, model, added, same, kept, linked, errors }`.
  */
-export function formatToModel(model, merged, format, { chosen = [], ids = true, source = {} } = {}) {
+export function formatToModel(model, merged, format, { chosen = [], ids = true, source = {}, packOrder = undefined } = {}) {
   const next = JSON.parse(JSON.stringify(model ?? {}));
   const plan = formatPlan(merged ?? next, format);
+  plan.packing = format?.packing ?? null;
   next.sources ??= [];
   let doc = next.sources.findIndex((d) => (source.sha256 && d.sha256 === source.sha256) || (!source.sha256 && source.file && d.file === source.file));
   const pages = [...new Set(plan.shapes.filter((p) => chosen.includes(p.shape.id)).map((p) => p.shape.page))].sort((a, b) => a - b);
@@ -891,13 +911,15 @@ export function formatToModel(model, merged, format, { chosen = [], ids = true, 
   const taken = new Set([...(merged?.messageShapes ?? []), ...next.messageShapes].map((s) => s.id));
   let added = 0;
   let same = 0;
+  const shapeIds = new Map();
   for (const p of plan.shapes) {
     if (!chosen.includes(p.shape.id)) continue;
-    if (p.status === 'same') { same += 1; continue; }
+    if (p.status === 'same') { same += 1; shapeIds.set(p.shape.id, p.with); continue; }
     let id = p.status === 'clash' ? `${p.shape.id}-manual` : p.shape.id;
     for (let n = 2; taken.has(id); n += 1) id = `${p.status === 'clash' ? `${p.shape.id}-manual` : p.shape.id}-${n}`;
     taken.add(id);
     const checksum = shapeChecksum(p.shape, format.checksum);
+    shapeIds.set(p.shape.id, id);
     next.messageShapes.push({
       id,
       kind: 'sysex',
@@ -911,8 +933,57 @@ export function formatToModel(model, merged, format, { chosen = [], ids = true, 
     });
     added += 1;
   }
+  const dumps = addDumps(next, plan, { chosen, ids: shapeIds, doc, packOrder });
   // The parameters already read from the manual's address map, sent through its change message now
   // that the profile has one.
   const linked = linkToFormat(next, { messageShapes: [...next.messageShapes, ...(merged?.messageShapes ?? [])] });
-  return { model: next, added, same, kept, linked, ...validate(next) };
+  return { model: next, added, same, kept, linked, dumps, ...validate(next) };
+}
+
+/**
+ * The dumps of the chosen shapes, framed as the manual draws them, in place on `model`: the bytes that
+ * name each, where its data starts and how much there is, packed or not (`packOrder`: the order the
+ * user chose, else the manual's; `null` for none), its checksum, and the request that asks for it.
+ * A dump the parameters of its table were already laid out in (manualImport.js's layDumps) is
+ * framed; a second dump of the same table gets a copy of that layout. The number framed.
+ */
+export function addDumps(model, plan, { chosen = [], ids = new Map(), doc = 0, packOrder = undefined } = {}) {
+  let framed = 0;
+  model.dumps ??= [];
+  for (const { dump: d, status } of plan.dumps ?? []) {
+    if (status !== 'add' || !chosen.includes(d.shape)) continue;
+    const order = packOrder === undefined ? (d.packed ? (plan.packing?.order ?? 'msb-low-first') : null) : packOrder;
+    const wire = d.payload.size == null ? null : order ? packedSize(d.payload.size) : d.payload.size;
+    const checksum = d.checksum && wire != null ? { ...d.checksum, toOffset: d.payload.offset + wire - 1, byteOffset: d.payload.offset + wire } : null;
+    const message = {
+      matcher: { prefix: d.prefix, suffix: ['F7'] },
+      payload: { offset: d.payload.offset, size: d.payload.size, ...(order ? { pack: { type: 'packed8to7', packOrder: order, groupSize: 7 } } : {}) },
+      ...(checksum ? { checksum } : {}),
+      completion: { messages: 1, ...(wire != null ? { bytes: d.payload.offset + wire + (checksum ? 1 : 0) + 1 } : {}) },
+    };
+    const key = d.table ? `${d.table.page}:${d.table.line}` : null;
+    const waiting = key ? model.dumps.find((x) => x.manualTable === key && !x.message) : null;
+    const framedLike = key ? model.dumps.find((x) => x.manualTable === key && x.message) : null;
+    const taken = new Set(model.dumps.map((x) => x.id));
+    let id = d.id;
+    for (let n = 2; taken.has(id) && waiting?.id !== id; n += 1) id = `${d.id}-${n}`;
+    const fields = {
+      name: d.name, kind: d.kind, message,
+      ...(d.request && ids.get(d.request) ? { requestShape: ids.get(d.request) } : {}),
+      source: { doc, page: d.page, line: d.line },
+      provenance: { source: 'imported', verifiedRoundTrip: false, verifiedFullDump: false, verifiedOnHardware: null, confirmations: 0, contributors: [], importedFrom: 'manual' },
+    };
+    const dump = waiting ?? { id, ...(key ? { manualTable: key } : {}), layout: framedLike ? JSON.parse(JSON.stringify(framedLike.layout ?? [])) : [] };
+    Object.assign(dump, waiting ? { id: taken.has(id) && waiting.id !== id ? waiting.id : id } : {}, fields);
+    if (!waiting) model.dumps.push(dump);
+    trimLayout(dump);
+    framed += 1;
+  }
+  if (!model.dumps.length) delete model.dumps;
+  return framed;
+}
+
+/** The bytes `n` eight-bit bytes take packed seven at a time with their top bits in an eighth. */
+function packedSize(n) {
+  return Math.floor(n / 7) * 8 + (n % 7 ? (n % 7) + 1 : 0);
 }

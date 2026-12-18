@@ -210,3 +210,50 @@ export function longDecision(rows, { choice = null } = {}) {
     verdict: !list.length ? 'unknown' : other.length ? (choice ? 'chosen' : 'open') : 'read',
   };
 }
+
+const PACK_OPTIONS = [
+  { key: 'none', label: 'Not packed: seven bits of data a byte' },
+  { key: 'msb-low-first', label: 'Seven bytes in eight, the first byte\u2019s top bit lowest' },
+  { key: 'msb-high-first', label: 'Seven bytes in eight, the first byte\u2019s top bit highest' },
+];
+
+/**
+ * The manual's dumps, and how their data is packed, as a decision: which packing (none, or seven
+ * eight-bit bytes in eight MIDI bytes, their top bits gathered in the first one way round or the
+ * other), and what proves it. The manual's counts ("256 bytes expanded to 293") prove seven in eight
+ * or contradict it; the order is read from its diagram of the eighth byte, and only a dump from the
+ * synth proves that. `rows`: the review's rows, counted for each dump's table.
+ */
+export function dumpDecision(format, { choice = null, rows = [] } = {}) {
+  const dumps = format?.dumps ?? [];
+  const packing = format?.packing ?? { packed: false, words: [], counts: [], diagram: null, order: null };
+  const anyPacked = dumps.some((d) => d.packed);
+  const read = anyPacked ? (packing.order ?? 'msb-low-first') : 'none';
+  const chosen = choice ?? read;
+  const fits = packing.counts.filter((c) => c.fits);
+  const misfits = packing.counts.filter((c) => !c.fits);
+  let verdict;
+  if (!dumps.length) verdict = 'unknown';
+  else if (chosen === 'none') verdict = fits.length ? 'contradicted' : 'read';
+  else if (!fits.length && !packing.diagram) verdict = 'chosen';
+  else if (packing.diagram && chosen !== packing.diagram.order) verdict = 'contradicted';
+  else verdict = fits.length ? 'proved' : 'read';
+  const laid = (d) => (d.table ? (rows ?? []).filter((r) => r.accepted !== false && r.dump?.table === `${d.table.page}:${d.table.line}`).length : 0);
+  return {
+    count: dumps.length,
+    options: anyPacked || packing.words.length ? PACK_OPTIONS : PACK_OPTIONS.slice(0, 1),
+    chosen,
+    read,
+    verdict,
+    words: packing.words.slice(0, 4),
+    diagram: packing.diagram,
+    counts: [...fits, ...misfits.filter((c) => c.unpacked >= 64)].map((c) => ({ ...c, groups: Math.floor(c.unpacked / 7), rest: c.unpacked % 7 })),
+    dumps: dumps.map((d) => ({ ...d, laid: laid(d) })),
+  };
+}
+
+/** The pack order formatToModel takes from a dump decision: undefined left to the manual, null for none. */
+export function chosenPacking(decision) {
+  if (!decision?.count) return undefined;
+  return decision.chosen === 'none' ? null : decision.chosen;
+}

@@ -40,6 +40,8 @@
 
 import { validateProfile } from '../generated/dpd/validate.mjs';
 import { addressColumns, describeBlock, deviceAddress, lineKey, readAddressMap } from './addressMap.js';
+import { dumpCandidates, trimLayout } from './manualDump.js';
+import { findMessages } from './manualFormat.js';
 
 /** The files it reads, for a file dialog. */
 export const MANUAL_EXTENSIONS = ['.pdf', '.txt'];
@@ -571,6 +573,16 @@ function nameAndRange(text) {
  */
 export function findCandidates(pages) {
   const rows = [];
+  // A table of where each value sits in a dump ("3  0..127  -64..+63  Osc 1 Detune"): its rows read
+  // by manualDump.js, each carrying its place; the lines they came from are not read again here.
+  const fromDumps = dumpCandidates(pages ?? []);
+  const dumpLines = new Set(fromDumps.map((row) => `${row.page}:${row.line}`));
+  // A message diagram written down a table a byte a row (1111 0000  System Exclusive) is the format's,
+  // read by manualFormat.js: its rows are bytes of a message, not parameters.
+  const diagramLines = new Set();
+  for (const m of findMessages(pages ?? [])) {
+    for (let l = m.line; l <= (m.lastLine ?? m.line); l += 1) diagramLines.add(`${m.page}:${l}`);
+  }
   // An address map set in two columns is read a column at a time, and its blocks found: where each
   // starts, and which block each parameter row is in (addressMap.js). The tables of blocks are not
   // parameters.
@@ -704,9 +716,11 @@ export function findCandidates(pages) {
     }
   }
   for (const row of rows) settle(row);
-  const declared = settleAddresses(rows);
+  const declared = settleAddresses(rows).filter((row) => !dumpLines.has(`${row.page}:${row.line}`)
+    && !(row.cc == null && diagramLines.has(`${row.page}:${row.line}`)));
   markRepeats(declared);
-  return { rows: declared, tables: [...tables] };
+  for (const row of fromDumps) tables.add(row.table);
+  return { rows: [...declared, ...fromDumps], tables: [...tables] };
 }
 
 function rowUnderHeader(cells, header, { scanned = false } = {}) {
@@ -1097,6 +1111,8 @@ function rowToParameter(row, doc, taken, values = VALUE_DEFAULTS) {
       }),
     } : {}),
     ...(row.cc != null ? { encoding: { type: 'u7' }, wires: [{ dir: 'write', msg: 'cc', cc: row.cc }] } : {}),
+    // A dump table's NRPN column ("Param  NRPN  Range"): the number that sets the value live.
+    ...(row.cc == null && row.nrpn != null ? { wires: [{ dir: 'write', msg: 'nrpn', nrpn: `${hex2(row.nrpn >> 7)} ${hex2(row.nrpn & 0x7f)}` }] } : {}),
     // S4: the table's address, relative to its block as the table prints it; the block's start is
     // its scope's base. No wire until the profile has the message that carries it (linkToFormat).
     ...(row.address ? { address: addressHex(row.address.bytes) } : {}),
@@ -1106,7 +1122,7 @@ function rowToParameter(row, doc, taken, values = VALUE_DEFAULTS) {
       ? { encoding: { type: 'nibbles', bytes: row.spread.bytes }, size: row.spread.bytes }
       : values.long && row.spread.bytes === 2 ? { encoding: { type: values.long }, size: 2 }
         : { size: row.spread.bytes, wires: [] }) : {}),
-    access: { read: false, write: row.cc != null },
+    access: { read: false, write: row.cc != null || row.nrpn != null },
     ...(row.description ? { description: row.description } : {}),
     source: { doc, page: row.page, line: row.line, ...(row.table ? { table: row.table } : {}) },
     provenance: unverified(),
@@ -1189,6 +1205,46 @@ export function linkToFormat(model, merged = model) {
   return linked;
 }
 
+const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+
+/**
+ * Each place a row read from a dump table has (`row.dump`), laid out in the model's dumps for that
+ * table, in place: in every dump that names the table (`manualTable`), or in one made to hold it until
+ * the manual's dump message is added (manualFormat.js fills in its framing). `placed`: `[{ row, param }]`,
+ * `param` the resolved id the layout names. The number laid out.
+ */
+export function layDumps(model, placed, doc = 0) {
+  let laid = 0;
+  model.dumps ??= [];
+  for (const { row, param } of placed) {
+    if (!row.dump) continue;
+    let dumps = model.dumps.filter((d) => d.manualTable === row.dump.table);
+    if (!dumps.length) {
+      const taken = new Set(model.dumps.map((d) => d.id));
+      const base = slug(row.dump.title || 'dump');
+      let id = base;
+      for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+      const made = { id, name: row.dump.title || 'Dump', kind: 'patch', manualTable: row.dump.table, source: { doc, page: row.page }, layout: [], provenance: unverified() };
+      model.dumps.push(made);
+      dumps = [made];
+    }
+    for (const dump of dumps) {
+      dump.layout ??= [];
+      if (dump.layout.some((e) => e.param === param)) continue;
+      dump.layout.push({ param, offset: row.dump.offset, ...(row.dump.size ? { size: row.dump.size } : {}), ...(row.dump.codec ? { codec: row.dump.codec } : {}) });
+      laid += 1;
+    }
+  }
+  for (const dump of model.dumps) {
+    dump.layout?.sort((a, b) => a.offset - b.offset);
+    if (dump.message) trimLayout(dump);
+  }
+  return laid;
+}
+
+/** The key a scope has in the model, for a parameter's resolved id ("global.osc-1-detune"). */
+const scopeKeyOf = (scopes, scope) => Object.keys(scopes).find((k) => scopes[k] === scope);
+
 const acceptedRows = (rows) => (rows ?? []).filter((row) => row.accepted && norm(row.name) && !(row.cc != null && row.cc > 127));
 
 /**
@@ -1199,7 +1255,13 @@ export function candidatesToModel(rows, { label = '', file = '', sha256 = '', ti
   const chosen = acceptedRows(rows);
   const taken = new Set();
   const scopes = { global: { kind: 'global', label: 'Parameters', instances: 1, parameters: [] } };
-  for (const row of chosen) scopeFor(scopes, row).parameters.push(rowToParameter(row, 0, taken, values));
+  const placed = [];
+  for (const row of chosen) {
+    const scope = scopeFor(scopes, row);
+    const parameter = rowToParameter(row, 0, taken, values);
+    scope.parameters.push(parameter);
+    if (row.dump) placed.push({ row, param: `${scopeKeyOf(scopes, scope)}.${parameter.id}` });
+  }
   if (!scopes.global.parameters.length && Object.keys(scopes).length > 1) delete scopes.global;
   const name = norm(label) || norm(title) || String(file).replace(/\.[^.]+$/, '') || 'Device from its manual';
   const profile = {
@@ -1213,6 +1275,7 @@ export function candidatesToModel(rows, { label = '', file = '', sha256 = '', ti
     provenance: unverified(),
     completeness: 'structural-only',
   };
+  if (placed.length) layDumps(profile, placed, 0);
   const { ok, errors } = validateProfile(profile);
   return { ok, profile, summary: summarise(chosen), errors };
 }
@@ -1232,27 +1295,42 @@ export function addCandidatesToModel(model, rows, source = {}, { merged = null, 
   // By name; a row in an address map block by its name within that block, as a "Level" is in many.
   const existing = new Set();
   const taken = new Set();
+  // A parameter of a scope of one, by name and group: a dump table's row names it in the layout.
+  const known = new Map();
   const nameOf = (name) => norm(name).toLowerCase();
-  for (const scope of Object.values(next.scopes)) {
+  for (const [key, scope] of Object.entries(next.scopes)) {
     for (const p of scope.parameters ?? []) {
       existing.add(nameOf(p.name ?? p.id));
       existing.add(`${nameOf(scope.label)}\u0000${nameOf(p.name ?? p.id)}`);
       taken.add(p.id);
+      if ((scope.instances ?? 1) === 1) known.set(`${nameOf(p.group)}\u0000${nameOf(p.name ?? p.id)}`, `${key}.${p.id}`);
     }
   }
   let added = 0;
   let skipped = 0;
+  const placed = [];
   for (const row of acceptedRows(rows)) {
-    const known = row.address && row.block ? `${nameOf(row.block.name)}\u0000${nameOf(row.name)}` : nameOf(row.name);
-    if (existing.has(known)) { skipped += 1; continue; }
-    existing.add(known);
-    scopeFor(next.scopes, row).parameters.push(rowToParameter(row, doc, taken, values));
+    const name = row.address && row.block ? `${nameOf(row.block.name)}\u0000${nameOf(row.name)}`
+      : row.dump && row.group ? `${nameOf(row.group)}\u0000${nameOf(row.name)}` : nameOf(row.name);
+    if (existing.has(name)) {
+      skipped += 1;
+      // Already in the profile: its place in the dump is still the table's to give.
+      const id = row.dump && known.get(`${nameOf(row.group)}\u0000${nameOf(row.name)}`);
+      if (id) placed.push({ row, param: id });
+      continue;
+    }
+    existing.add(name);
+    const scope = scopeFor(next.scopes, row);
+    const parameter = rowToParameter(row, doc, taken, values);
+    scope.parameters.push(parameter);
+    if (row.dump) placed.push({ row, param: `${scopeKeyOf(next.scopes, scope)}.${parameter.id}` });
     added += 1;
   }
+  const laid = placed.length ? layDumps(next, placed, doc) : 0;
   // Sent through the change message the profile already has, its own or one it inherits.
   const linked = linkToFormat(next, merged ?? next);
   const { ok, errors } = validateProfile(next);
-  return { ok, model: next, added, skipped, linked, errors };
+  return { ok, model: next, added, skipped, linked, laid, errors };
 }
 
 function summarise(rows) {
