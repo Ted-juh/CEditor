@@ -177,9 +177,10 @@ has acted, or gives an animation a fixed window that a slow turn uses up. Make i
 in the page, wait for its sampler to begin, and sample until a moment the page records. On
 2026-12-17 a whole run at 4 failed seven checks of 114; each was fixed, and so were the LCD's SAVE
 flash and turn by hand, found the same way. Run only one suite at a time under it: two runAll runs
-side by side share the dev-server ports, and each fails the other's checks at boot. One is still
-open: sliderShowcase's Together, whose followers end at 0 or 1 rather than at the leader's value
-under throttling, which looks like the scene their leader scrubs playing through instead.
+side by side share the dev-server ports, and each fails the other's checks at boot. The last of
+them, sliderShowcase's Together (followers ending at 1 rather than at the leader's 0.9), was a
+product bug: a scene following a value by spring was stepped once a frame, and diverged at frames
+over about 59 ms. `utils/sceneClock.js` now takes a long frame in steps of 16 ms.
 
 **The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
 `runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through
