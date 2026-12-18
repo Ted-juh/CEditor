@@ -51,8 +51,8 @@ test('Roland: diagrams across a line, the model ID in words, the checksum proven
   assert.equal(format.manufacturer.name, 'Roland');
   assert.deepEqual(format.modelId.bytes, [0x14]);
   assert.equal(format.addressBytes, 3);
-  assert.deepEqual(shape(format, 0x12).template, ['F0', '41', '$deviceId', '14', '12', '$address', '$encodedValue', '$checksum', 'F7']);
-  assert.deepEqual(shape(format, 0x11).template, ['F0', '41', '$deviceId', '14', '11', '$address', '$size', '$checksum', 'F7']);
+  assert.deepEqual(shape(format, 0x12).template, ['F0', '41', '$deviceId', '$modelId', '12', '$address', '$encodedValue', '$checksum', 'F7']);
+  assert.deepEqual(shape(format, 0x11).template, ['F0', '41', '$deviceId', '$modelId', '11', '$address', '$size', '$checksum', 'F7']);
   assert.equal(shape(format, 0x11).request, true);
   assert.equal(format.checksum.type, 'roland-7bit');
   assert.equal(format.checksum.proof, 'example');
@@ -133,9 +133,9 @@ test('Korg: a ruled table with a global channel, no checksum', () => {
   ]);
   assert.equal(format.manufacturer.name, 'Korg');
   const request = shape(format, 0x10);
-  assert.deepEqual(request.template, ['F0', '42', '$deviceId', '58', '10', 'F7']);
+  assert.deepEqual(request.template, ['F0', '42', '$deviceId', '$modelId', '10', 'F7']);
   assert.equal(request.request, true);
-  assert.deepEqual(shape(format, 0x41).template, ['F0', '42', '$deviceId', '58', '41', '$address', '$encodedValue', 'F7']);
+  assert.deepEqual(shape(format, 0x41).template, ['F0', '42', '$deviceId', '$modelId', '41', '$address', '$encodedValue', 'F7']);
   assert.deepEqual(format.modelId.bytes, [0x58]);
   assert.equal(format.checksum.type, 'none');
 });
@@ -173,7 +173,7 @@ test('Waldorf: an indexed table with $ values, a data block by its range, a sum 
   assert.equal(format.manufacturer.name, 'Waldorf');
   assert.deepEqual(format.modelId.bytes, [0x13]);
   const request = shape(format, 0x00);
-  assert.deepEqual(request.template.slice(0, 5), ['F0', '3E', '13', '$deviceId', '00']);
+  assert.deepEqual(request.template.slice(0, 5), ['F0', '3E', '$modelId', '$deviceId', '00']);
   const dump = shape(format, 0x10);
   assert.ok(dump.template.includes('$encodedValue'));
   assert.equal(dump.template.at(-2), '$checksum');
@@ -198,8 +198,175 @@ test('Sequential: binary split in nibbles, a one-byte manufacturer ID, no checks
   ]);
   assert.equal(format.manufacturer.name, 'Sequential');
   assert.deepEqual(format.modelId.bytes, [0x23]);
-  assert.deepEqual(format.shapes[0].template.slice(0, 4), ['F0', '01', '23', '02']);
+  assert.deepEqual(format.shapes[0].template.slice(0, 4), ['F0', '01', '$modelId', '02']);
   assert.equal(format.checksum.type, 'none');
+});
+
+// The layouts below are the ones real manuals were found to use (GAIA SH-01, FA-06, MX49, Motif ES,
+// microKORG, Mopho, Blofeld): written afresh here in the same form, not copied.
+
+test('a two-column page is read a column at a time, and a diagram set as a table wraps before its F7', () => {
+  // A text PDF gives lines across the whole page: the left column's lines fall between the right's.
+  const cell = (text, x0) => ({ text, x0, x1: x0 + text.length * 5 });
+  const lines = [
+    [cell('Status', 310), cell('Data byte', 370), cell('Status', 500)],
+    [cell('llH', 40), cell('Master Volume lower byte', 100)],
+    [cell('F0H', 310), cell('41H, dev, 00H, 00H, 41H, 12H, aaH, bbH,', 370), cell('F7H', 500)],
+    [cell('mmH', 40), cell('Master Volume upper byte', 100)],
+    [cell('ccH, ddH, eeH, ... ffH, sum', 370)],
+    [cell('F7H', 40), cell('EOX', 100)],
+    [cell('Byte', 310), cell('Explanation', 370)],
+    [cell('F0H', 40), cell('7FH, 7FH, 04H, 01H, llH, mmH', 100), cell('F7H', 250)],
+    [cell('dev', 310), cell('Device ID', 370)],
+    [cell('Byte', 40), cell('Remarks', 100)],
+    [cell('aaH', 310), cell('Address MSB', 370)],
+    [cell('F0H', 40), cell('Exclusive status', 100)],
+  ].map((cells, i) => ({ line: i + 1, text: cells.map((c) => c.text).join('   '), cells }));
+  const format = readMessageFormat([{ number: 5, lines }, page(6, 'Example: F0 41 10 00 00 41 12 01 00 00 03 01 7B F7')]);
+  assert.equal(format.addressBytes, 4);
+  assert.deepEqual(format.shapes[0].template, ['F0', '41', '$deviceId', '$modelId', '12', '$address', '$encodedValue', '$checksum', 'F7']);
+  assert.deepEqual(format.modelId.bytes, [0, 0, 0x41]);
+  assert.equal(format.checksum.proof, 'example');
+});
+
+test('Yamaha: a legend names the bytes, a byte table gives the model ID, the kind of message is in the device byte', () => {
+  const format = readMessageFormat([
+    page(54, [
+      '|   |   F0H 43H 0nH 7FH 1AH bhH blH ahH amH alH ddH....ddH ccH F7H',
+      '|   F0H 43H 1nH 7FH 1AH ahH amH alH ddH.....ddH F7H',
+    ].join('\n')),
+    page(55, [
+      '(3-6-6) PARAMETER REQUEST',
+      '11110000   F0   Exclusive Status',
+      '01000011   43   YAMAHA ID',
+      '0011nnnn   3n   Device Number',
+      '01111111   7F   Model ID',
+      '00011011   1A   Model ID',
+      '0aaaaaaa   aaaaaaa   Address High',
+      '0aaaaaaa   aaaaaaa   Address Mid',
+      '0aaaaaaa   aaaaaaa   Address Low',
+      '11110111   F7   End of Exclusive',
+      'The Check sum is the value that results in a value of 0 for the lower 7 bits when the Byte Count, Start Address,',
+      'Data and Check sum itself are added.',
+    ].join('\n')),
+    page(57, [
+      'Bulk Dump   F0, 43, 0n, id, id, bh, bl, ah, am, al, dt, …, cc, F7',
+      'id: Model ID',
+      'bh: Byte Count High',
+      'dt: Data',
+      'cc: Check Sum of Data',
+    ].join('\n')),
+  ]);
+  // The binary column says 1B where the hex says 1A: the hex, which the diagrams agree with, wins.
+  assert.deepEqual(format.modelId.bytes, [0x7f, 0x1a]);
+  const dump = format.shapes.find((s) => s.deviceHigh === 0x00);
+  assert.deepEqual(dump.template, ['F0', '43', '$deviceId', '$modelId', '$size', '$address', '$encodedValue', '$checksum', 'F7']);
+  assert.equal(dump.request, false);
+  const change = format.shapes.find((s) => s.deviceHigh === 0x10);
+  assert.deepEqual(change.template, ['F0', '43', '$deviceId', '$modelId', '$address', '$encodedValue', 'F7']);
+  const request = format.shapes.find((s) => s.deviceHigh === 0x30);
+  assert.equal(request.request, true);
+  assert.equal(format.addressBytes, 3);
+  assert.equal(format.checksum.type, 'roland-7bit');
+  assert.equal(format.checksum.proof, 'words');
+});
+
+test('Korg: the header in one row, a function a table, a fixed byte after the command', () => {
+  const format = readMessageFormat([page(1, [
+    '(5) PROGRAM WRITE REQUEST                                          R',
+    '+----------------+--------------------------------------------------+',
+    '| F0,42,3g,58    | EXCLUSIVE HEADER                                 |',
+    '| 0001 0001 (11) | PROGRAM WRITE REQUEST                  11H       |',
+    '| 0000 0000 (00) |                                                  |',
+    '| 0ppp pppp (pp) | Destination Program No.(0~127)                   |',
+    '| 1111 0111 (F7) | EOX                                              |',
+    '+----------------+--------------------------------------------------+',
+    '(6) CURRENT PROGRAM DATA DUMP                                    R/T',
+    '| F0,42,3g,58    | EXCLUSIVE HEADER                                 |',
+    '| 0100 0000 (40) | CURRENT PROGRAM DATA DUMP              40H       |',
+    '| 0ddd dddd (dd) | Data                                  (NOTE 1,5) |',
+    '|     :          |  :                                               |',
+    '| 1111 0111 (F7) | EOX                                              |',
+  ].join('\n'))]);
+  assert.deepEqual(format.modelId.bytes, [0x58]);
+  assert.deepEqual(shape(format, 0x11).template, ['F0', '42', '$deviceId', '$modelId', '11', '00', '$slot', 'F7']);
+  assert.equal(shape(format, 0x11).commandName, 'PROGRAM WRITE REQUEST');
+  assert.deepEqual(shape(format, 0x40).template, ['F0', '42', '$deviceId', '$modelId', '40', '$encodedValue', 'F7']);
+  assert.equal(format.checksum.type, 'none');
+});
+
+test('Waldorf: the device ID after the model ID, a data block by name, a table over a page break, a disagreement kept', () => {
+  const format = readMessageFormat([
+    page(3, [
+      'So the full format of a SNDR Dump is:',
+      'F0h, 3Eh, 13h, DEV, 00h, BB, NN, CHK, F7',
+      'Index Label Value   Description',
+      '0   EXC   F0h   Marks Start of SysEx',
+      '1   IDW   3Eh   Waldorf Music ID',
+      '2   IDE   13h   Blofeld ID',
+      '3   DEV   Device ID',
+      '4   IDM   00h   here SNDR (Sound request)',
+      '5   BB   see above   Location',
+      '6   NN   see above   Location',
+      '8   EOX   F7h   End of SysEx',
+      'Note that the checksum is omitted here.',
+      'So the actual Format is:',
+      'F0h, 3Eh, 13h, DEV, 20h, LL, HH, PP, XX, F7h',
+      'Index Label Value   Description',
+      '0   EXC   F0h   Marks Start of SysEx',
+      '1   IDW   3Eh   Waldorf Music ID',
+    ].join('\n')),
+    page(4, [
+      '2   IDE   13h   Blofeld ID',
+      '3   DEV   Device ID',
+      '4   IDM   20h   here SNDP (Sound Parameter change)',
+      '5   LL   see above   Location',
+      '6   HH   see above   Parameter index high byte',
+      '7   PP   see above   Parameter index low byte',
+      '8   XX   see 3.1   New Parameter value',
+      '9   EOX   F7h   End of Exclusive',
+      'So the full format of a SNDD Dump is:',
+      'F0h, 3Eh, 13h, DEV, 10h, BB, NN, --SDATA--, CHK, F7h',
+      '390   CHK   SDATA & 7Fh   Checksum',
+    ].join('\n')),
+  ]);
+  assert.deepEqual(format.modelId.bytes, [0x13]);
+  const request = shape(format, 0x00);
+  assert.deepEqual(request.template, ['F0', '3E', '$modelId', '$deviceId', '00', '$slot', 'F7']);
+  assert.equal(request.request, true);
+  // The format line prints a checksum the table leaves out; which one the synth wants is its to say.
+  assert.deepEqual(request.differs.template.slice(-2), ['$checksum', 'F7']);
+  assert.deepEqual(shape(format, 0x20).template, ['F0', '3E', '$modelId', '$deviceId', '20', '$slot', '$address', '$encodedValue', 'F7']);
+  assert.deepEqual(shape(format, 0x10).template, ['F0', '3E', '$modelId', '$deviceId', '10', '$bb', '$nn', '$encodedValue', '$checksum', 'F7']);
+  assert.equal(format.checksum.type, 'sum-7bit');
+});
+
+test('Sequential: binary with letters in nibbles (0vvv vvvv), a packed data block', () => {
+  const format = readMessageFormat([page(49, [
+    'Program Data Dump',
+    'Status   Description',
+    '1111 0000   System Exclusive (SysEx)',
+    '0000 0001   DSI ID',
+    '0010 0101   Mopho ID',
+    '0000 0010   Program Data',
+    '0000 00vv   Bank Number, 0 - 2',
+    '0vvv vvvv   Program Number, 0 - 127',
+    '0vvv vvvv   256 bytes expanded to 293 MIDI bytes in "packed MS bit" format (see',
+    'page 44.)',
+    '1111 0111   End of Exclusive (EOX)',
+    'Request Program Edit Buffer Dump',
+    'Status   Description',
+    '1111 0000   System Exclusive (SysEx)',
+    '0000 0001   DSI ID',
+    '0010 0101   Mopho ID',
+    '0000 0110   Request Program Edit Buffer Transmit',
+    '1111 0111   End of Exclusive (EOX)',
+  ].join('\n'))]);
+  assert.deepEqual(shape(format, 0x02).template, ['F0', '01', '$modelId', '02', '$bank', '$slot', '$encodedValue', 'F7']);
+  // A table with nothing to fill in is a diagram, not an example.
+  assert.deepEqual(shape(format, 0x06).template, ['F0', '01', '$modelId', '06', 'F7']);
+  assert.equal(shape(format, 0x06).request, true);
+  assert.equal(format.examples.length, 0);
 });
 
 test('a page of prose and parameter tables gives no message format', () => {

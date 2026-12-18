@@ -49,6 +49,8 @@ export function readByteToken(raw) {
   let t = String(raw ?? '').trim().replace(/[,;]+$/, '').replace(/^[(\[]|[)\]]$/g, '');
   if (!t) return null;
   if (MORE.test(t)) return { kind: 'more', text: t };
+  // A block named in place of its bytes (--SDATA--, <data>): a run of data.
+  if (/^(?:-{1,3}[A-Za-z]{2,}-{1,3}|<[A-Za-z ]{2,}>)$/.test(t)) return { kind: 'placeholder', name: 'data', text: t, block: true };
   if (CHECKSUM_WORDS.test(t)) return { kind: 'checksum', text: t };
   if (/^[01a-z]{8}$/.test(t) && (t.match(/[01]/g) ?? []).length >= 3 && /^[01]/.test(t)) {
     if (/^[01]{8}$/.test(t)) return { kind: 'byte', value: parseInt(t, 2), text: t };
@@ -64,7 +66,11 @@ export function readByteToken(raw) {
     return { kind: 'placeholder', name: bare.toLowerCase(), text: raw };
   }
   if (/^[0-9A-F][g-z]$/.test(bare)) return { kind: 'nibble', high: parseInt(bare[0], 16) << 4, name: bare[1], text: raw };
-  if (/^[a-z]{2}$/.test(bare) || /^\$[a-z]{2}$/i.test(String(raw).trim())) return { kind: 'placeholder', name: bare.toLowerCase(), text: raw };
+  // Two letters name a byte when they carry an H or a $ (ssH, $xx), or double a letter (aa, nn): a bare
+  // pair of letters is otherwise a word (to, be, of).
+  if (/^[a-z]{2}$/i.test(bare)) return { kind: 'placeholder', name: bare.toLowerCase(), text: raw, bare: bare === t && !/^\$/.test(String(raw).trim()) };
+  // A binary column's twin in letters (aaaaaaa beside 0aaaaaaa).
+  if (/^([a-z])\1{6}$/.test(bare)) return { kind: 'placeholder', name: bare.slice(0, 2), text: raw };
   if (/^(?:dev|devid|id|mdl|model|cmd)$/i.test(bare)) return { kind: 'placeholder', name: bare.toLowerCase(), text: raw };
   return null;
 }
@@ -72,8 +78,9 @@ export function readByteToken(raw) {
 // A table's ruling (| and +---+) is not part of a byte, and binary is often printed in nibbles (1111 0000).
 const tokensOf = (text) => String(text ?? '')
   .replace(/[|]|\+-[-+]*\+?/g, ' ')
-  .replace(/\b([01]{4}) ([01a-z]{4})\b/g, '$1$2')
+  .replace(/\b([01][01a-z]{3}) ([01a-z]{4})\b/g, '$1$2')
   .replace(/([0-9A-F]{2}H)(?=[0-9A-F]{2}H)/g, '$1 ')
+  .replace(/(\w)(\.{2,}|…)(?=\w)/g, '$1 $2 ')
   .split(/[\s,]+/).filter(Boolean);
 /** A table row that only carries the column on down (| | |, :, ⋮): more of the same bytes. */
 const isContinuation = (text) => /^[\s|:.⋮]+$/.test(text ?? '') && /[|:⋮]|\.{2,}/.test(text);
@@ -94,13 +101,48 @@ function messageRun(tokens) {
 }
 
 /**
+ * A page set in two columns, read a column at a time: the lines of a text PDF run across the whole
+ * page, so a diagram in the right column comes interleaved with the left column's lines. The gutter
+ * is a strip near the middle that (almost) no cell crosses; null when there is none.
+ */
+export function pageColumns(page) {
+  const lines = page.lines ?? [];
+  const cells = lines.flatMap((l) => (l.cells ?? []).filter((c) => Number.isFinite(c.x0) && Number.isFinite(c.x1)));
+  if (cells.length < 12) return null;
+  const left = Math.min(...cells.map((c) => c.x0));
+  const right = Math.max(...cells.map((c) => c.x1));
+  const span = right - left;
+  if (!(span > 0)) return null;
+  // The widest strip with the fewest cells across it, split at its middle.
+  let best = null;
+  let run = null;
+  const step = span / 200;
+  for (let x = left + span * 0.3; x <= left + span * 0.7 + step; x += step) {
+    const crossing = x > left + span * 0.7 ? Infinity : cells.filter((c) => c.x0 < x && c.x1 > x).length;
+    const l = cells.filter((c) => c.x1 <= x).length;
+    const r = cells.filter((c) => c.x0 >= x).length;
+    const usable = crossing <= cells.length * 0.03 && l >= cells.length * 0.2 && r >= cells.length * 0.2;
+    if (usable && run && run.crossing === crossing) { run.to = x; continue; }
+    if (run && (!best || run.crossing < best.crossing || (run.crossing === best.crossing && run.to - run.from > best.to - best.from))) best = run;
+    run = usable ? { from: x, to: x, crossing } : null;
+  }
+  if (!best) return null;
+  best.x = (best.from + best.to) / 2;
+  const side = (keep) => lines.map((l) => {
+    const kept = (l.cells ?? []).filter((c) => keep(c));
+    return kept.length ? { ...l, text: kept.map((c) => c.text).join('   '), cells: kept } : null;
+  }).filter(Boolean);
+  return [...side((c) => c.x0 < best.x), ...side((c) => c.x0 >= best.x)];
+}
+
+/**
  * The byte diagrams and example messages on the pages: a run from F0 to F7 written across one line
  * (or wrapped onto the next two), or down a table a byte a row (Yamaha's and Korg's way: the byte in
  * hex and binary, what it is beside it). An example is a run with every byte given; a diagram has
  * placeholders. Each keeps its page and line, and a diagram written down a table keeps each byte's
  * words, which say what it is.
  */
-export function findMessages(pages) {
+export function findMessages(pages, { legend = () => null } = {}) {
   const found = [];
   for (const page of pages ?? []) {
     const lines = page.lines ?? [];
@@ -113,6 +155,16 @@ export function findMessages(pages) {
         let run = across.run;
         let open = across.open;
         let last = i;
+        // A diagram set as a table (status | data bytes | status) wraps its middle cell onto the next
+        // line after the closing F7 has been printed: F0H | 41H, dev, ... bbH, | F7H, then ccH, ... sum.
+        for (let j = i + 1; !open && j < Math.min(lines.length, i + 3); j += 1) {
+          const more = tokensOf(lines[j].text).map(readByteToken);
+          if (more.length < 2 || more.some((t) => !t) || more.some((t) => isF0(t) || isF7(t))) break;
+          const endCell = (lines[i].cells ?? []).at(-1)?.text?.trim();
+          if (!(more.at(-1).kind === 'checksum' || (endCell && isF7(readByteToken(endCell))))) break;
+          run = [...run.slice(0, -1), ...more, run.at(-1)];
+          last = j;
+        }
         for (let j = i + 1; open && j < Math.min(lines.length, i + 3); j += 1) {
           const more = tokensOf(lines[j].text).map(readByteToken);
           if (!more.length || more.some((t) => !t)) break;
@@ -123,16 +175,18 @@ export function findMessages(pages) {
         }
         const bytes = run.filter((t) => t.kind !== 'more');
         if (!open && bytes.length >= 5 && bytes.filter((t) => t.kind === 'byte').length >= 2) {
-          found.push(describe({ page: page.number, line: lines[i].line, lastLine: lines[last].line, tokens: run, labels: null, text: lines.slice(i, last + 1).map((l) => l.text).join(' ') }));
+          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[last].line, tokens: run, labels: null, text: lines.slice(i, last + 1).map((l) => l.text).join(' ') }));
           i = last;
           continue;
         }
       }
-      // Down a table: this row's first byte F0, then a byte a row until F7.
-      const first = firstByte(raw);
+      // Down a table: this row's first byte F0, then a byte a row until F7. Korg's tables give the
+      // header in the first row (F0,42,3g,58 | EXCLUSIVE HEADER).
+      const header = across?.open && across.run.length >= 2 && across.run.length < 5 && /\bF0H?\s*,/i.test(lines[i].text) ? across.run : null;
+      const first = header ? { token: header[0], rest: '' } : firstByte(raw);
       if (isF0(first?.token)) {
-        const run = [first.token];
-        const labels = [first.rest];
+        const run = header ? [...header] : [first.token];
+        const labels = header ? header.map(() => '') : [first.rest];
         let gap = 0;
         let j = i + 1;
         for (; j < lines.length && run.length < 64; j += 1) {
@@ -146,7 +200,7 @@ export function findMessages(pages) {
           if (isF7(row.token)) break;
         }
         if (isF7(run.at(-1)) && run.length >= 5) {
-          found.push(describe({ page: page.number, line: lines[i].line, lastLine: lines[j].line, tokens: run, labels, text: lines.slice(i, j + 1).map((l) => l.text).join('\n') }));
+          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[j].line, tokens: run, labels, text: lines.slice(i, j + 1).map((l) => l.text).join('\n') }));
           i = j;
         }
       }
@@ -164,8 +218,9 @@ export function findMessages(pages) {
 function firstByte(raw) {
   if (!raw.length) return null;
   // A whole message across the line is not a table row.
+  // A whole message across the line is not a table row: a row gives one byte, in one or two notations.
   const read = raw.map(readByteToken);
-  if (read.length > 3 && read.every(Boolean)) return null;
+  if (read.slice(0, 4).filter((t) => t && (t.kind === 'byte' || t.kind === 'nibble')).length > 2) return null;
   let k = 0;
   let range = false;
   const head = raw.slice(1, 4).map(readByteToken);
@@ -175,16 +230,25 @@ function firstByte(raw) {
     k = 1;
   } else if (/^[a-z]\)$|^\(\d+\)$|^byte$/i.test(raw[0])) k = 1;
   const cells = raw.slice(k, k + 3).map((w, n) => ({ w, n: k + n, t: readByteToken(w) })).filter((c) => c.t && c.t.kind !== 'more');
-  const pick = cells.find((c) => c.t.kind === 'byte' || c.t.kind === 'nibble')
+  // Printed in binary and in hex, the hex is the one people check (and where the two disagree, as a
+  // typo in one column makes them, the diagrams across a line agree with the hex).
+  const concrete = cells.filter((c) => c.t.kind === 'byte' || c.t.kind === 'nibble');
+  const binary = (c) => c && /^[01a-z]{8}$/.test(c.w);
+  const pick = (binary(concrete[0]) && concrete[1]?.n === concrete[0].n + 1 && !binary(concrete[1]) ? concrete[1] : concrete[0])
     ?? cells.find((c) => notation(c.w))
     ?? cells[0];
   if (!pick) {
+    // A row whose value did not survive (a PDF that printed 0 0 Data) still says it is the data.
+    if (/^data:?$/i.test(raw.filter((w) => !/^\d+$/.test(w)).join(' '))) return { token: { kind: 'placeholder', name: 'dd', text: raw.join(' ') }, rest: 'Data' };
     if (range) return { token: { kind: 'placeholder', name: 'data', text: raw[0], run: true }, rest: raw.slice(1).join(' '), more: true };
     return null;
   }
-  if (pick.t.kind === 'checksum' && raw.length > pick.n + 3 && !/sum/i.test(pick.w)) return null;
+  if (pick.t.kind === 'checksum' && raw.length > pick.n + 3 && !/sum/i.test(pick.w) && !/check\s*-?\s*sum/i.test(raw.join(' '))) return null;
+  // A bare pair of letters starts a row only when it doubles a letter (aa, nn); else it is a word (to, be).
+  if (pick.t.bare && pick.t.name[0] !== pick.t.name[1]) return null;
   // The words around the byte, without its other notation.
-  const twin = (n) => n <= pick.n + 1 && cells.some((c) => c.n === n && c.t.kind !== 'checksum');
+  const writtenAsByte = (w) => /^(?:[01a-z]{8}|0x[0-9a-f]{2}|\$[0-9a-z]{2}|[0-9A-F]{2}H?|[0-9A-F][a-z]H?|[a-z]{2}H|([a-z])\1{6})$/i.test(w) && !/^(?:id|to|of|on|in|is|it|at|be|by|or|an|as|no)$/i.test(w);
+  const twin = (n) => n <= pick.n + 1 && cells.some((c) => c.n === n && c.t.kind !== 'checksum' && writtenAsByte(c.w));
   const rest = raw.filter((w, n) => n >= k && n !== pick.n && !twin(n)).join(' ');
   return { token: pick.t, rest };
 }
@@ -198,7 +262,9 @@ function firstByte(raw) {
  */
 export function describe(found) {
   const tokens = found.tokens.filter((t) => t.kind !== 'more');
-  const example = tokens.every((t) => t.kind === 'byte');
+  // A message printed with every byte given is an example; a byte table is a diagram either way (a
+  // request has nothing to fill in).
+  const example = !found.labels && tokens.every((t) => t.kind === 'byte');
   const roles = new Array(tokens.length).fill(null);
   roles[0] = 'start';
   roles[tokens.length - 1] = 'end';
@@ -214,15 +280,29 @@ export function describe(found) {
   }
   // A byte table's words for each byte, lined up with the bytes (a continuation row has none).
   const labels = found.labels ? found.labels.filter((_, k) => found.tokens[k].kind !== 'more') : null;
-  const label = (k) => (labels?.[k] ?? '').toLowerCase();
+  // Else a legend beside the diagram (bh: Byte Count High, cc: Check Sum) says what a named byte is.
+  const label = (k) => (labels?.[k] || (tokens[k]?.name && found.legend?.get(tokens[k].name)) || '').toLowerCase();
   const DEVICE = /device|channel|dev\.?\s*(?:id|no)/;
-  if (tokens[i]?.kind === 'nibble' || (tokens[i]?.kind === 'placeholder' && /^(?:dev|devid|id|n|nn)$/.test(tokens[i].name)) || DEVICE.test(label(i))) {
+  const isDevice = (k) => tokens[k]?.kind === 'nibble' || (tokens[k]?.kind === 'placeholder' && /^(?:dev|devid|id|n|nn)$/.test(tokens[k].name)) || DEVICE.test(label(k));
+  let deviceAt = -1;
+  if (isDevice(i)) {
     roles[i] = 'deviceId';
+    deviceAt = i;
     i += 1;
   }
   const fixedStart = i;
   while (i < tokens.length - 1 && tokens[i].kind === 'byte') i += 1;
-  const fixed = tokens.slice(fixedStart, i).map((t) => t.value);
+  // Waldorf puts the device ID after the model ID (F0 3E 13 DEV 10): the bytes before it are the
+  // model, those after it end in the command.
+  if (deviceAt < 0 && i > fixedStart && isDevice(i) && tokens[i + 1]?.kind === 'byte') {
+    roles[i] = 'deviceId';
+    deviceAt = i;
+    i += 1;
+    while (i < tokens.length - 1 && tokens[i].kind === 'byte') i += 1;
+  }
+  const fixedAt = [];
+  for (let k = fixedStart; k < i; k += 1) if (k !== deviceAt) fixedAt.push(k);
+  const fixed = fixedAt.map((k) => tokens[k].value);
   // In an example every byte is given, so where the fixed part ends is not shown; it is matched to a
   // diagram for that (fitChecksum).
   let command = null;
@@ -230,17 +310,21 @@ export function describe(found) {
   if (!example && fixed.length) {
     command = fixed.at(-1);
     modelId = fixed.slice(0, -1);
-    for (let k = fixedStart; k < i; k += 1) roles[k] = k === i - 1 ? 'command' : 'model';
+    for (const k of fixedAt) roles[k] = k === i - 1 ? 'command' : deviceAt > fixedStart && k > deviceAt ? 'fixed' : 'model';
     // A byte table names them itself: a device ID printed as its default (DEV $00), a byte count, the
     // command by what it does.
-    for (let k = fixedStart; k < i; k += 1) {
+    for (const k of fixedAt) {
       if (DEVICE.test(label(k))) roles[k] = 'deviceId';
       else if (/model/.test(label(k))) roles[k] = 'model';
       else if (/byte\s*count|\bsize\b|length/.test(label(k))) roles[k] = 'size';
       else if (/command|function|status|request|data\s*set|parameter\s*change|dump|message\s*id|\bmsg\b|format\s*(?:no|number)/.test(label(k))) roles[k] = 'command';
     }
-    modelId = fixed.filter((_, n) => roles[fixedStart + n] === 'model');
-    const commands = fixed.filter((_, n) => roles[fixedStart + n] === 'command');
+    // A byte after the one the table calls the command, and named nothing itself, is a fixed byte.
+    const named = (k) => labels && labels[k];
+    const commandAt = roles.findIndex((r, k) => r === 'command' && k >= fixedStart && k < i && named(k) && /command|function|request|dump|change|set|msg|message/.test(label(k)));
+    if (commandAt >= 0) for (const k of fixedAt) if (k > commandAt && !named(k)) roles[k] = 'fixed';
+    modelId = fixedAt.filter((k) => roles[k] === 'model').map((k) => tokens[k].value);
+    const commands = fixedAt.filter((k) => roles[k] === 'command').map((k) => tokens[k].value);
     command = commands.length ? commands.at(-1) : null;
   }
   // The placeholders after the fixed part.
@@ -252,15 +336,25 @@ export function describe(found) {
   if (!example) {
     for (let k = i; k < tail; k += 1) {
       if (tokens[k].kind === 'byte') { roles[k] = 'fixed'; continue; }
-      if (/address|offset|parameter\s*(?:group|#|no\b|number)|param(?:eter)?\s*(?:no|#)/.test(label(k))) roles[k] = 'address';
+      const name = tokens[k].name ?? '';
+      const group = /^([a-z])[hml]$/.test(name) ? name[0] : null;
+      if (tokens[k].block) roles[k] = 'data';
+      else if (/model/.test(label(k))) roles[k] = 'model';
+      else if (/address|offset|parameter\s*(?:group|#|no\b|number|index)|param(?:eter)?\s*(?:no|#)/.test(label(k))) roles[k] = 'address';
       else if (/size|count|length/.test(label(k))) roles[k] = 'size';
-      else if (/data|value/.test(label(k))) roles[k] = 'data';
+      else if (/data|value|\bbytes\b.*(?:expanded|packed|format)|packed/.test(label(k))) roles[k] = 'data';
       else if (/bank/.test(label(k))) roles[k] = 'bank';
-      else if (/(?:program|patch|voice|sound|preset|performance)\s*(?:no\b|number|#)/.test(label(k))) roles[k] = 'slot';
+      else if (/(?:program|patch|voice|sound|preset|performance)\s*(?:no\b|number|#)|\blocation\b/.test(label(k))) roles[k] = 'slot';
+      // Parts printed high, middle and low (ahH amH alH, bhH blH): the address and the byte count.
+      else if (group === 'a') roles[k] = 'address';
+      else if (group === 'b' || group === 's') roles[k] = 'size';
       else if (dataFrom >= 0) roles[k] = k < dataFrom ? 'address' : 'data';
       else roles[k] = null;
     }
     if (checksumAt > 0) roles[checksumAt] = 'checksum';
+    // A byte named cc (or cs, ck) after the data, just before F7, is the checksum when nothing else is.
+    const lastK = tokens.length - 2;
+    if (checksumAt < 0 && dataFrom >= 0 && lastK > dataFrom && /^(?:cc|cs|ck)$/.test(tokens[lastK].name ?? '')) roles[lastK] = 'checksum';
   }
   return {
     page: found.page,
@@ -277,8 +371,8 @@ export function describe(found) {
     deviceNibble: tokens.find((t, k) => roles[k] === 'deviceId' && t.kind === 'nibble')?.high ?? null,
     modelId,
     command,
-    checksumAt: checksumAt > 0 ? checksumAt : null,
-    hasMore: moreAt > 0,
+    checksumAt: roles.indexOf('checksum') > 0 ? roles.indexOf('checksum') : null,
+    hasMore: moreAt > 0 || tokens.some((t) => t.block),
   };
 }
 
@@ -315,9 +409,9 @@ export function templateOf(diagram) {
     const role = diagram.roles[k];
     const prev = out.at(-1);
     // A device ID or checksum printed as a value (DEV $00, CHK $7F) is still the part, not that value.
-    if (t.kind === 'byte' && role !== 'deviceId' && role !== 'checksum') { out.push(hex2(t.value)); return; }
+    if (t.kind === 'byte' && role !== 'deviceId' && role !== 'checksum' && role !== 'model') { out.push(hex2(t.value)); return; }
     const name = role === 'deviceId' ? '$deviceId' : role === 'address' ? '$address' : role === 'data' ? '$encodedValue'
-      : role === 'size' ? '$size' : role === 'checksum' ? '$checksum' : role === 'slot' ? '$slot' : role === 'bank' ? '$bank'
+      : role === 'size' ? '$size' : role === 'checksum' ? '$checksum' : role === 'slot' ? '$slot' : role === 'bank' ? '$bank' : role === 'model' ? '$modelId'
       : `$${t.name ?? 'byte'}`;
     // A part runs over several bytes in the diagram and is one variable in the template.
     if (prev !== name || name === '$deviceId') out.push(name);
@@ -326,9 +420,9 @@ export function templateOf(diagram) {
 }
 
 const KEYWORDS = [
-  ['roland-7bit', /two'?s\s*comp(?:lement|\.)|2'?s\s*comp(?:lement|\.)|128\s*[-–]\s*|subtract(?:ed|ing)?\s+(?:it\s+)?from\s+128|128\s*minus|inverted?\s+and\s+(?:add|plus)/i],
+  ['roland-7bit', /two'?s\s*comp(?:lement|\.)|2'?s\s*comp(?:lement|\.)|value\s*of\s*0\s*for\s*the\s*lower\s*7\s*bits|lower\s*7\s*bits\s*(?:are|is|become|becomes)\s*0|gives?\s*0\s*in\s*the\s*lower\s*7\s*bits|subtract(?:ed|ing)?\s+(?:it\s+)?from\s+128|128\s*minus|inverted?\s+and\s+(?:add|plus)/i],
   ['xor-7bit', /exclusive[\s-]*or|\bxor\b|\beor\b/i],
-  ['sum-7bit', /lower\s*7\s*bits\s*of\s*(?:the\s*)?sum|sum\s*(?:of[^.]*?)?\s*(?:and|&)\s*(?:0x|\$)?7fh?|modulo\s*128|mod\s*128|least\s*significant\s*7\s*bits/i],
+  ['sum-7bit', /lower\s*7\s*bits\s*of\s*(?:the\s*)?sum|(?:sum|data)\b[^.]{0,30}?(?:and|&)\s*(?:0x|\$)?7fh?|modulo\s*128|mod\s*128|least\s*significant\s*7\s*bits/i],
   ['none', /no\s*check\s*sum|without\s*(?:a\s*)?check\s*sum|check\s*sum\s*(?:is\s*)?(?:not\s*used|none)/i],
 ];
 
@@ -336,7 +430,12 @@ const KEYWORDS = [
 export function checksumHints(pages) {
   const hints = [];
   for (const page of pages ?? []) {
-    for (const line of page.lines ?? []) {
+    const lines = page.lines ?? [];
+    // Only words said about the checksum: on a line that names it, or the few lines around one.
+    const near = new Set();
+    lines.forEach((l, i) => { if (/check\s*-?\s*sum|chksum|\bchk\b/i.test(l.text)) for (let j = i - 3; j <= i + 3; j += 1) near.add(j); });
+    for (const [i, line] of lines.entries()) {
+      if (!near.has(i)) continue;
       for (const [id, re] of KEYWORDS) {
         if (re.test(line.text) && !hints.some((h) => h.id === id)) hints.push({ id, page: page.number, line: line.line, text: line.text });
       }
@@ -458,12 +557,15 @@ export function readCommands(pages) {
   const commands = new Map();
   for (const page of pages ?? []) {
     for (const line of page.lines ?? []) {
-      if (!COMMAND_LINE.test(line.text) || /F0H?\b/.test(line.text)) continue;
+      // One command a line: a line naming several (a list of a diagram's bytes) or an example is not one.
+      if (!COMMAND_LINE.test(line.text) || /F0H?\b/.test(line.text) || /example/i.test(line.text)) continue;
+      if ((line.text.match(/\b[0-7][0-9A-F]\s*H\b/g) ?? []).length > 1) continue;
       const byte = line.text.match(/\b([0-7][0-9A-F])\s*H\b/) ?? line.text.match(/\b0x([0-7][0-9A-F])\b/i);
       if (!byte) continue;
       const value = parseInt(byte[1], 16);
       if (commands.has(value)) continue;
-      const name = line.text.replace(byte[0], ' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+      // The name without the table's ruling and the byte in its other notations.
+      const name = tokensOf(line.text.replace(byte[0], ' ')).filter((w) => !readByteToken(w) || /^[A-Za-z]{3,}$/.test(w)).join(' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
       commands.set(value, { value, name, page: page.number, line: line.line });
     }
   }
@@ -487,8 +589,58 @@ export function readModelId(pages) {
  * the address width, the model ID, the commands by name, the printed examples, and the checksum with
  * its proof. Nothing here is confirmed: a message built from it, answered by the synth, does that.
  */
+/** With the model ID known from a byte table: those bytes of a diagram are the model, any after them the command. */
+function splitModel(diagram, model) {
+  if (diagram.labels) return diagram;
+  const fixed = diagram.roles.map((r, k) => (r === 'model' || r === 'command' ? k : -1)).filter((k) => k >= 0);
+  const values = fixed.map((k) => diagram.tokens[k].value);
+  if (values.length < model.length || model.some((b, n) => values[n] !== b)) return diagram;
+  const roles = diagram.roles.slice();
+  fixed.forEach((k, n) => { roles[k] = n < model.length ? 'model' : 'command'; });
+  const rest = values.slice(model.length);
+  return { ...diagram, roles, modelId: model, command: rest.length ? rest.at(-1) : null };
+}
+
+/** A legend beside the diagrams, `bh: Byte Count High`: what each named byte is, by page. */
+export function readLegends(pages) {
+  const byPage = new Map();
+  for (const page of pages ?? []) {
+    const legend = new Map();
+    for (const line of page.lines ?? []) {
+      const m = String(line.text).match(/^\s*([a-z]{1,3})\s*:\s+([A-Za-z].{2,60})$/);
+      if (m && !legend.has(m[1])) legend.set(m[1], m[2].trim());
+    }
+    byPage.set(page.number, legend);
+  }
+  // A diagram reads the legend on its own page and the pages either side.
+  return (number) => {
+    const merged = new Map();
+    for (const n of [number, number - 1, number + 1]) for (const [k, v] of byPage.get(n) ?? []) if (!merged.has(k)) merged.set(k, v);
+    return merged;
+  };
+}
+
 export function readMessageFormat(pages) {
-  const messages = findMessages(pages);
+  const legend = readLegends(pages);
+  // Each page read whole and, if it is set in two columns, a column at a time; whichever finds more.
+  // A byte table may run on over the page break: each page is read with the start of the next one
+  // after it, and keeps only the messages that start on it.
+  const list = pages ?? [];
+  const messages = list.flatMap((page, n) => {
+    const read = (lines) => {
+      const next = list[n + 1];
+      const carry = next ? (pageColumns(next) ?? next.lines ?? []).slice(0, 20).map((l) => ({ ...l, line: (lines.at(-1)?.line ?? 0) + 1000 + l.line })) : [];
+      return findMessages([{ ...page, lines: [...lines, ...carry] }], { legend }).filter((m) => m.line < 1000 + (lines.at(-1)?.line ?? 0));
+    };
+    const whole = read(page.lines ?? []);
+    const columns = pageColumns(page);
+    if (!columns) return whole;
+    const split = read(columns);
+    // The reading that finds more, and on a tie, more of each message (a diagram cut short by the
+    // other column's lines is shorter).
+    const weight = (found) => found.length * 1000 + found.reduce((n, m) => n + m.tokens.length, 0);
+    return weight(split) > weight(whole) ? split : whole;
+  });
   const firstPass = messages.filter((m) => !m.example);
   const width = addressWidth(firstPass);
   const diagrams = firstPass.map((d) => settleRoles(d, width));
@@ -497,10 +649,45 @@ export function readMessageFormat(pages) {
   const commands = readCommands(pages);
   const stated = readModelId(pages);
   const vendor = diagrams.find((d) => d.manufacturer.length && d.manufacturer[0] < 0x7e) ?? null;
-  const own = vendor ? diagrams.filter((d) => d.manufacturer.join() === vendor.manufacturer.join()) : diagrams;
-  const modelFromDiagrams = own.find((d) => d.modelId.length)?.modelId ?? null;
+  const ownRaw = vendor ? diagrams.filter((d) => d.manufacturer.join() === vendor.manufacturer.join()) : diagrams;
+  // The model ID: what a byte table names so, else what the diagrams print most often. A diagram
+  // across a line cannot tell a model byte from a command byte (F0H 43H 1nH 7FH 17H is all model
+  // ID; F0H 41H dev 00H 00H 41H 12H ends in a command), so it takes the split from that.
+  const tally = (list) => {
+    const counts = new Map();
+    for (const m of list) counts.set(m.join(' '), (counts.get(m.join(' ')) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]?.split(' ').filter(Boolean).map(Number) ?? null;
+  };
+  const named = tally(ownRaw.filter((d) => d.labels && d.modelId.length).map((d) => d.modelId));
+  const own = named ? ownRaw.map((d) => splitModel(d, named)) : ownRaw;
+  const modelFromDiagrams = named ?? tally(own.filter((d) => d.modelId.length).map((d) => d.modelId));
   const checksum = fitChecksum(own, examples.filter((e) => !vendor || e.bytes.slice(1, 1 + vendor.manufacturer.length).join() === vendor.manufacturer.join()), hints);
-  const shapes = own.map((d) => ({
+  // A message drawn across a line and again as a byte table is one shape.
+  // Messages for another model of the maker's (a GS or XG message in a synth's manual) are kept
+  // apart: they are not this device's format.
+  const main = (modelFromDiagrams ?? []).join(' ');
+  const isOther = (d) => d.modelId.length > 0 && main && d.modelId.join(' ') !== main;
+  const seen = new Set();
+  // A message drawn across a line and then set out as a byte table: the table names its bytes, so
+  // it stands for both.
+  const sameMessage = (a, b) => a.command === b.command && a.modelId.join() === b.modelId.join() && (a.deviceNibble ?? -1) === (b.deviceNibble ?? -1) && Math.abs(a.page - b.page) <= 1;
+  const tableFor = (d) => own.find((t) => t.labels && sameMessage(d, t) && (t.page > d.page || t.line >= d.line));
+  // Where the two disagree (Waldorf's format line prints a checksum its table leaves out), the shape
+  // says so: which one the synth follows is for it to show.
+  const differs = new Map();
+  for (const d of own) {
+    const t = !d.labels && tableFor(d);
+    // Named differently (BB NN beside Location) is the same message; a byte or a checksum more is not.
+    const sign = (x) => `${templateOf(x).filter((w) => !w.startsWith('$')).join(' ')}|${x.roles.includes('checksum')}`;
+    if (t && sign(t) !== sign(d) && !differs.has(t)) differs.set(t, { page: d.page, line: d.line, text: d.text, template: templateOf(d) });
+  }
+  const unique = own.filter((d) => !isOther(d)).filter((d) => d.labels || !tableFor(d)).filter((d) => {
+    const key = `${d.deviceNibble ?? ''}|${templateOf(d).join(' ')}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const shapes = unique.map((d) => ({
     page: d.page,
     line: d.line,
     text: d.text,
@@ -508,7 +695,12 @@ export function readMessageFormat(pages) {
     commandName: d.command != null ? commands.get(d.command)?.name ?? null : null,
     template: templateOf(d),
     roles: d.roles,
-    request: d.roles.includes('size') || (d.command != null && /request|rq/i.test(commands.get(d.command)?.name ?? '')),
+    // A message that carries no data asks for it: an address and a size (RQ1), an address alone, a
+    // bank and program, or a command the manual calls a request.
+    request: !d.roles.includes('data') && (d.roles.some((r) => r === 'address' || r === 'size' || r === 'slot' || r === 'bank')
+      || /request|rq\d/i.test(`${commands.get(d.command)?.name ?? ''} ${(d.labels ?? []).join(' ')}`)),
+    deviceHigh: d.deviceNibble,
+    ...(differs.has(d) ? { differs: differs.get(d) } : {}),
   }));
   return {
     manufacturer: vendor ? { bytes: vendor.manufacturer, name: vendor.manufacturerName } : null,
@@ -516,6 +708,7 @@ export function readMessageFormat(pages) {
     modelId: stated ?? (modelFromDiagrams ? { bytes: modelFromDiagrams, from: 'diagram' } : null),
     addressBytes: width,
     shapes,
+    otherModels: own.filter(isOther).map((d) => ({ page: d.page, line: d.line, text: d.text, modelId: d.modelId })),
     commands: [...commands.values()],
     examples: examples.map((e) => ({ page: e.page, line: e.line, text: e.text, bytes: e.bytes })),
     checksum,
