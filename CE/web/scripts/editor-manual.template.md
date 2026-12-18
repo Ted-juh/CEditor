@@ -2117,17 +2117,6 @@ Device Profile**. Its screens are listed on the left:
   does not fit them. A dump from the synth in **Capture** proves the order. **Add** writes each dump
   with its layout, in either order with the parameters.
 
-  **Asking Claude to read it.** Where the manual explains the checksum or the dump packing in words
-  this reader does not know, and nothing proves a choice, **Ask Claude to read it…** sends the
-  passages about it to Claude with your own Anthropic API key (from the Claude Console). It first
-  shows exactly what will be sent: those passages, the message diagrams and the list of choices.
-  Nothing is sent until you press **Send**, and nothing else is sent: not the rest of the manual,
-  not the profile. Claude picks one choice from the list and quotes the sentence that decides it.
-  An answer that picks something not on the list, or quotes something that was not sent, is not
-  used. One that passes is set as the choice, and the examples and counts the manual prints, and
-  the synth in **Capture**, judge it as they judge any other. Tick **Keep the key on this
-  computer** to store the key for next time; otherwise it is kept until the editor closes.
-
   Where the manual prints a message two different ways, the message says so. **Add … to this
   profile** adds the ticked messages as message shapes, and sets an ID only where the profile has
   none: an ID it already has is kept. A message the profile already has, built the same way (often

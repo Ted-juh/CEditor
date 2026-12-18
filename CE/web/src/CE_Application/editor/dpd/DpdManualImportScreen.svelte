@@ -22,7 +22,6 @@
   import { repairNames } from '../../utils/nameRepair.js';
   import { formatPlan, formatToModel, readMessageFormat, shapeChecksum } from '../../utils/manualFormat.js';
   import { checksumDecision, chosenChecksum, chosenPacking, dumpDecision, longDecision, shownDecision } from '../../utils/formatDecisions.js';
-  import { askClaude, askRequest, storedKey, storeKey } from '../../utils/manualAsk.js';
 
   let { model = null, merged = null, shown = true, onAdopt, onVerify } = $props();
 
@@ -285,8 +284,6 @@
     format = readMessageFormat(pages);
     checksumChoice = null;
     packChoice = null;
-    asking = null;
-    answers = {};
     litLine = null;
     chosenShapes = Object.fromEntries(format.shapes.map((sh) => [sh.id, before[sh.id] ?? true]));
     if (!format.shapes.some((sh) => sh.id === selectedShape)) selectedShape = null;
@@ -426,32 +423,6 @@
   let dumpDec = $derived(format ? dumpDecision(format, { choice: packChoice, rows }) : null);
   let decided = $derived(format && decision ? { ...format, checksum: chosenChecksum(format, decision) } : format);
   const valuesChosen = () => ({ shown: valueShown !== 'sent', long: valueLong || null });
-  // Asking Claude to read a part the manual explains in words this reader does not know
-  // (utils/manualAsk.js), with the user's own key. The request is shown before it is sent, and only
-  // Send sends it; the answer is a choice from the same list, then judged as any other choice is.
-  let asking = $state(null);
-  let answers = $state({});
-  let apiKey = $state(storedKey());
-  let keepKey = $state(!!storedKey());
-  let sending = $state(false);
-  function openAsk(part, options) {
-    const request = askRequest(part, { pages: manual?.pages ?? [], format, options });
-    asking = request ? { part, request } : { part, request: null };
-  }
-  async function sendAsk() {
-    if (!asking?.request || sending) return;
-    storeKey(keepKey ? apiKey : '');
-    sending = true;
-    const { part, request } = asking;
-    const out = await askClaude(request, { apiKey, client: globalThis.__claudeClient ?? null });
-    sending = false;
-    answers = { ...answers, [part]: out };
-    if (out.ok && out.choice !== 'none-fits') {
-      if (part === 'checksum') checksumChoice = out.choice;
-      if (part === 'packing') packChoice = out.choice;
-    }
-    if (out.ok) asking = null;
-  }
   const VERDICT_WORDS = { proved: 'proved', contradicted: 'the manual disagrees with itself', words: 'from the manual\'s words', unknown: 'not said', read: 'read from the tables', open: 'yours to choose', chosen: 'chosen' };
   const byteHex = (n) => (n == null ? '?' : n.toString(16).toUpperCase().padStart(2, '0'));
   /** Light one line of the manual: go to its page, and mark it on the text or the picture. */
@@ -927,7 +898,6 @@
             <button class="mi-dec-use" onclick={() => { checksumChoice = decision.closest.key; }}>Use it</button></li>{/if}
           {#if decision.fitAll.length > 1}<li class="none">{decision.fitAll.length} answers fit every example: a message the synth sends tells them apart.</li>{/if}
         </ul>
-        {@render askPart('checksum', decision.verdict !== 'proved', decision.options)}
       </section>
     {/if}
     {#if shownDec.count}
@@ -975,7 +945,6 @@
             </li>
           {/each}
         </ul>
-        {@render askPart('packing', dumpDec.verdict !== 'proved', dumpDec.options)}
       </section>
     {/if}
     {#if longDec.count}
@@ -995,41 +964,6 @@
       </section>
     {/if}
   </div>
-{/snippet}
-
-{#snippet askPart(part, open, options)}
-  {@const answer = answers[part]}
-  {#if answer}
-    <div class={['mi-ask-answer', answer.ok ? 'ok' : 'no']}>
-      {#if answer.ok}
-        Claude read: <b>{answer.label}</b>. {answer.reason}
-        {@render lineLink(answer.page, answer.line, answer.quote)}
-        <span class="mi-ask-note">A reading, not proof: the examples above and the synth in Capture judge it.</span>
-      {:else}Not used: {answer.error}{/if}
-    </div>
-  {/if}
-  {#if asking?.part === part}
-    <div class="mi-ask">
-      {#if !asking.request}
-        <p>The manual has no passage about this to send.</p>
-        <button class="mi-ask-open" onclick={() => { asking = null; }}>Close</button>
-      {:else}
-        <p>Claude ({asking.request.model}) is asked to pick one of the options above from these passages, and to quote the sentence that decides it. This text is sent to api.anthropic.com with your API key, and nothing else: not the rest of the manual, not the profile.</p>
-        <details open><summary>What is sent ({asking.request.prompt.length} characters, {asking.request.passages.length} {asking.request.passages.length === 1 ? 'passage' : 'passages'})</summary>
-          <pre class="mi-ask-text">{asking.request.system}
-
-{asking.request.prompt}</pre></details>
-        <label class="mi-ask-key">Your Anthropic API key<input type="password" autocomplete="off" bind:value={apiKey} placeholder="sk-ant-…" aria-label="Anthropic API key" /></label>
-        <label class="mi-ask-keep"><input type="checkbox" bind:checked={keepKey} /> Keep the key on this computer</label>
-        <div class="mi-ask-btns">
-          <button class="asbtn primary mi-ask-send" onclick={sendAsk} disabled={sending || (!apiKey && !globalThis.__claudeClient)}>{sending ? 'Asking…' : 'Send'}</button>
-          <button class="asbtn" onclick={() => { asking = null; }}>Cancel</button>
-        </div>
-      {/if}
-    </div>
-  {:else if open && options.length > 1}
-    <button class="mi-ask-open" onclick={() => openAsk(part, options)}>Ask Claude to read it…</button>
-  {/if}
 {/snippet}
 
 {#snippet idStatus(entry)}
@@ -1111,17 +1045,6 @@
   .mi-dec-ev li.none{color:var(--txt-faint)}
   .mi-dec-ev .mi-said{display:block;margin-left:12px;color:var(--txt-faint)}
   .mi-dec-ev .mi-said.inline{display:inline;margin-left:0}
-  .mi-ask{border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
-  .mi-ask p{margin:0;color:var(--txt-faint)}
-  .mi-ask-text{max-height:220px;overflow:auto;white-space:pre-wrap;font-size:11px;margin:4px 0 0;padding:6px;background:var(--bg-2, rgba(0,0,0,.2));border-radius:6px}
-  .mi-ask-key{display:flex;flex-direction:column;gap:3px}
-  .mi-ask-key input{font:inherit;padding:3px 6px}
-  .mi-ask-keep{display:flex;align-items:center;gap:6px;color:var(--txt-faint)}
-  .mi-ask-btns{display:flex;gap:8px}
-  .mi-ask-open{align-self:flex-start;font-size:10.5px;padding:0 6px;background:var(--bg);color:var(--txt);border:1px solid var(--line-2);border-radius:4px;cursor:pointer}
-  .mi-ask-answer{display:flex;flex-direction:column;gap:3px}
-  .mi-ask-answer.no{color:var(--warn, #e0a040)}
-  .mi-ask-note{color:var(--txt-faint)}
   .mi-dec-use{margin-left:6px;font-size:10.5px;padding:0 6px;background:var(--bg);color:var(--txt);border:1px solid var(--line-2);border-radius:4px;cursor:pointer}
   .mi-shape{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px}
   .mi-shape:hover{background:var(--panel-2)}

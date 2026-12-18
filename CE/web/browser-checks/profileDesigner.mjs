@@ -30,8 +30,6 @@
  *     messages gives their shapes, each lit on its lines when picked, and added to the profile they
  *     show on Message shapes as from the manual and unconfirmed, until Capture asks the synth with
  *     one and its answer fits them
- *   - From the manual, asking Claude (utils/manualAsk.js): what would be sent shown first, nothing
- *     sent until Send, and the answer taken as a choice from the list, through a stand-in client
  *   - From the manual, dumps (utils/manualDump.js): a table of a dump's bytes read as parameters at
  *     their place, the packing proved by the manual's own count, and the dump added with its layout
  */
@@ -674,49 +672,6 @@ await check('From the manual, dumps: a dump\'s table laid out, its packing prove
   assert.match(await page.textContent('.screen.active'), /Added 2 message shapes and 1 dump to this profile/);
   await page.locator('.tnode', { hasText: 'Bulk dumps' }).click();
   assert.match(await page.locator('.screen.active').textContent(), /program/i);
-  assert.deepEqual(errors, []);
-  await page.close();
-});
-
-await check('From the manual, asking Claude: what is sent shown first, sent only on Send, and the answer taken as a choice the examples then judge', async () => {
-  const { page, errors } = await open('arturia-microfreak');
-  await shown(page, 15000);
-  await page.locator('.tnode', { hasText: 'From the manual' }).click();
-  const text = [
-    'SYSTEM EXCLUSIVE',
-    'Parameter Change',
-    'F0H 2FH 0nH 21H 12H aaH bbH ccH ddH ... eeH sum F7H',
-    'aa bb cc : parameter address',
-    'dd ... ee : value',
-    'Error checking',
-    'The byte before F7H is formed by adding the address and value bytes together,',
-    'negating the total, and keeping only its lowest seven bits.',
-  ].join('\n');
-  // A stand-in for the API: it keeps what it was sent, and answers with a choice and its quote.
-  await page.evaluate(() => {
-    window.__sent = [];
-    window.__claudeClient = { beta: { messages: { create: async (body) => {
-      window.__sent.push(body);
-      return { model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ choice: 'roland-7bit|address', quote: 'negating the total, and keeping only its lowest seven bits.', page: 1, line: 8, reason: 'The sum negated, low seven bits, from the address.' }) }] };
-    } } } };
-  });
-  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'xr.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
-  await page.waitForSelector('.screen.active .mi-shape');
-  const sum = page.locator('.screen.active .mi-dec-checksum');
-  await sum.locator('.mi-ask-open').click();
-  const panel = sum.locator('.mi-ask');
-  assert.match(await panel.locator('.mi-ask-text').textContent(), /p\.1 l\.8: negating the total/);
-  assert.equal(await page.evaluate(() => window.__sent.length), 0, 'nothing sent before Send');
-  const shownText = await panel.locator('.mi-ask-text').textContent();
-  await panel.locator('.mi-ask-send').click();
-  await sum.locator('.mi-ask-answer.ok').waitFor();
-  const sent = await page.evaluate(() => window.__sent);
-  assert.equal(sent.length, 1);
-  // What was sent is what was shown.
-  assert.equal(`${sent[0].system}\n\n${sent[0].messages[0].content}`, shownText);
-  assert.match(sent[0].messages[0].content, /negating the total/);
-  assert.match(await sum.locator('.mi-ask-answer').textContent(), /Claude read: Roland/);
-  assert.equal(await sum.locator('select[aria-label=Checksum]').inputValue(), 'roland-7bit|address');
   assert.deepEqual(errors, []);
   await page.close();
 });
