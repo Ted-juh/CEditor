@@ -7,19 +7,35 @@
 # node_modules\.ceditor-lockfile.sha256, written only after npm ci succeeds: a folder with no record
 # (one installed by hand, or by an older script) is installed afresh once, and a failed install is
 # tried again next time. npm ci empties node_modules first, so the record cannot outlive it.
+#
+# Hashed, read and written with .NET alone, not Get-FileHash: on Windows PowerShell 5.1 with a changed
+# PSModulePath that is "not recognized" (package-installer.ps1's Get-Sha256Hex says why), and here it
+# would stop every build before the frontend, dependencies current or not.
+function Get-WebLockfileHash([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+    }
+    finally {
+        $stream.Dispose()
+        $sha.Dispose()
+    }
+}
+
 function Get-WebDependencyState([string]$WebRoot) {
     $lockfile = Join-Path $WebRoot "package-lock.json"
     $modules = Join-Path $WebRoot "node_modules"
     $record = Join-Path $modules ".ceditor-lockfile.sha256"
-    $hash = (Get-FileHash -LiteralPath $lockfile -Algorithm SHA256).Hash
+    $hash = Get-WebLockfileHash $lockfile
 
     if (-not (Test-Path -LiteralPath $modules)) {
         return @{ Current = $false; Hash = $hash; Record = $record; Reason = "node_modules is missing" }
     }
-    if (-not (Test-Path -LiteralPath $record)) {
+    if (-not [System.IO.File]::Exists($record)) {
         return @{ Current = $false; Hash = $hash; Record = $record; Reason = "node_modules has no record of the lockfile it was installed from" }
     }
-    if ((Get-Content -LiteralPath $record -Raw).Trim() -ne $hash) {
+    if ([System.IO.File]::ReadAllText($record).Trim() -ne $hash) {
         return @{ Current = $false; Hash = $hash; Record = $record; Reason = "package-lock.json has changed since the last install" }
     }
     return @{ Current = $true; Hash = $hash; Record = $record; Reason = "" }
@@ -43,5 +59,5 @@ function Sync-WebDependencies([string]$WebRoot) {
     finally {
         Pop-Location
     }
-    Set-Content -LiteralPath $state.Record -Value $state.Hash -NoNewline -Force
+    [System.IO.File]::WriteAllText($state.Record, $state.Hash)
 }

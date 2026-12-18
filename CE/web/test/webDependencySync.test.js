@@ -22,10 +22,14 @@ test('both build scripts install the web packages through the lockfile check', (
 
 test('the check compares the lockfile with a record written only after npm ci succeeds', () => {
   const text = script('Sync-WebDependencies.ps1');
-  assert.match(text, /Get-FileHash -LiteralPath \$lockfile -Algorithm SHA256/);
-  assert.match(text, /node_modules\\?"?[^\n]*\.ceditor-lockfile\.sha256|"\.ceditor-lockfile\.sha256"/);
+  assert.match(text, /\$hash = Get-WebLockfileHash \$lockfile/);
+  assert.match(text, /function Get-WebLockfileHash[\s\S]*\[System\.Security\.Cryptography\.SHA256\]::Create\(\)/);
+  // .NET, as package-installer.ps1's Get-Sha256Hex: Windows PowerShell 5.1 with a changed PSModulePath
+  // has no Get-FileHash, and the check runs before every build.
+  assert.doesNotMatch(text, /Get-FileHash -/, 'no Get-FileHash call: it is not always there on Windows PowerShell');
+  assert.match(text, /"\.ceditor-lockfile\.sha256"/);
   const install = text.indexOf("Invoke-Logged 'npm ci'");
   const failed = text.indexOf('throw "npm ci failed."');
-  const record = text.indexOf('Set-Content -LiteralPath $state.Record');
+  const record = text.indexOf('WriteAllText($state.Record');
   assert.ok(install > 0 && failed > install && record > failed, 'the record is written after npm ci has succeeded');
 });
