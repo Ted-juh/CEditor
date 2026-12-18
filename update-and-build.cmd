@@ -29,7 +29,7 @@ if errorlevel 1 (
 
 echo.
 echo Building installer with a fresh UI bundle...
-call "%~dp0build-ceditor.cmd"
+call "%~dp0build-ceditor.cmd" %*
 set "EC=%errorlevel%"
 if not "%EC%"=="0" (
     echo.
