@@ -3,7 +3,10 @@ param(
     [string]$Configuration = "Release",
     [string]$Version = "",
     [string]$WebView2InstallerPath = "",
-    [switch]$StageOnly
+    [switch]$StageOnly,
+    # Which checks to run on the way (Invoke-BuildChecks.ps1): build-ceditor.cmd asks.
+    [ValidateSet("None", "Quick", "All")]
+    [string]$Checks = "None"
 )
 
 Set-StrictMode -Version Latest
@@ -67,6 +70,7 @@ function Find-InnoCompiler {
 
 . (Join-Path $PSScriptRoot "Invoke-Logged.ps1")
 . (Join-Path $PSScriptRoot "Sync-WebDependencies.ps1")
+. (Join-Path $PSScriptRoot "Invoke-BuildChecks.ps1")
 
 function Reset-Directory([string]$Path) {
     $resolved = [System.IO.Path]::GetFullPath($Path)
@@ -124,6 +128,8 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
     finally {
         Pop-Location
     }
+
+    Invoke-NativeChecks -BuildDir $buildDir -Vcvars $vcvars -Configuration $Configuration -Checks $Checks
 }
 
 # SHA-256 of a file as lowercase hex, straight from .NET. Not Get-FileHash: in Windows PowerShell
@@ -401,6 +407,7 @@ Reset-Directory $stageDir
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 
 Build-Frontend -RepoRoot $repoRoot
+Invoke-WebChecks -WebRoot (Join-Path $repoRoot "CE\web") -Checks $Checks
 Build-And-Stage-Native -RepoRoot $repoRoot -StageDir $stageDir -Configuration $Configuration
 Archive-PrivateWorkerSymbols -BuildDir (Join-Path $repoRoot "build\package\build") `
     -SymbolsRoot $privateSymbolsDir -Version $Version -Configuration $Configuration
@@ -417,3 +424,6 @@ if ($StageOnly) {
 
 Compile-InnoInstaller -RepoRoot $repoRoot -StageDir $stageDir -OutputDir $outputDir -Version $Version
 Write-Host "Installer output directory: $outputDir"
+if ($Checks -ne "None") {
+    Write-Host "Checks ($Checks): all passed."
+}

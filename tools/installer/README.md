@@ -42,6 +42,14 @@ From the repo root:
 powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1
 ```
 
+`build-ceditor.cmd` at the repository root runs this script and asks first whether to run the
+checks: **N** (or no answer in 30 seconds) builds as before, **Q** runs the node tests before the
+native build and the C++ tests (ctest, in the tree the installer build compiles) after it, and **A**
+adds the browser checks (with `--changed`, as CI runs them) and the component checks. A failed check
+stops the build before anything is packaged. `build-ceditor.cmd none|quick|all` answers without the
+question, and `update-and-build.cmd` passes the word on. Called directly, the script takes
+`-Checks None|Quick|All` (default `None`); `tools/scripts/Invoke-BuildChecks.ps1` holds the details.
+
 What the script does:
 
 1. Runs `npm ci` in `CE/web` when `package-lock.json` has changed since the last install (or
