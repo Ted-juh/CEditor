@@ -42,7 +42,7 @@ export const MANUFACTURERS = {
 
 const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 const CHECKSUM_WORDS = /^(?:sum|chksum|chksm|chk|checksum|cs|check|ck|cks)$/i;
-const MORE = /^(?:\.{2,}|…|:|~|-{2,}|etc\.?)$/;
+const MORE = /^(?:\.{2,}|\u2026|:|~|-{2,}|etc\.?)$/;
 
 /**
  * One byte of a diagram or an example, as a manual prints it: F0H, 41h, 0x41, 41, 0nH (a channel in
@@ -85,10 +85,10 @@ const tokensOf = (text) => String(text ?? '')
   .replace(/[|]|\+-[-+]*\+?/g, ' ')
   .replace(/\b([01][01a-z]{3}) ([01a-z]{4})\b/g, '$1$2')
   .replace(/([0-9A-F]{2}H)(?=[0-9A-F]{2}H)/g, '$1 ')
-  .replace(/(\w)(\.{2,}|…)(?=\w)/g, '$1 $2 ')
+  .replace(/(\w)(\.{2,}|\u2026)(?=\w)/g, '$1 $2 ')
   .split(/[\s,]+/).filter(Boolean);
 /** A table row that only carries the column on down (| | |, :, ⋮): more of the same bytes. */
-const isContinuation = (text) => /^[\s|:.⋮]+$/.test(text ?? '') && /[|:⋮]|\.{2,}/.test(text);
+const isContinuation = (text) => /^[\s|:.\u22EE]+$/.test(text ?? '') && /[|:\u22EE]|\.{2,}/.test(text);
 const isF0 = (tok) => tok?.kind === 'byte' && tok.value === 0xf0;
 const isF7 = (tok) => tok?.kind === 'byte' && tok.value === 0xf7;
 
@@ -240,8 +240,8 @@ function firstByte(raw) {
   let range = false;
   const head = raw.slice(1, 4).map(readByteToken);
   const notation = (w) => /^(?:\$|0x)|[Hh]$|^[01a-z]{8}$/.test(w ?? '');
-  if (/^\d+(?:\s*[-–]\s*\d+)?$/.test(raw[0]) && (!readByteToken(raw[0]) || head.some((t, n) => t && notation(raw[n + 1])))) {
-    range = /[-–]/.test(raw[0]);
+  if (/^\d+(?:\s*[-\u2013]\s*\d+)?$/.test(raw[0]) && (!readByteToken(raw[0]) || head.some((t, n) => t && notation(raw[n + 1])))) {
+    range = /[-\u2013]/.test(raw[0]);
     k = 1;
   } else if (/^[a-z]\)$|^\(\d+\)$|^byte$/i.test(raw[0])) k = 1;
   const cells = raw.slice(k, k + 3).map((w, n) => ({ w, n: k + n, t: readByteToken(w) })).filter((c) => c.t && c.t.kind !== 'more');

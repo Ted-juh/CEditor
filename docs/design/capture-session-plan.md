@@ -447,3 +447,15 @@ left out as text); the Mopho's 105 NRPNs all found, its program and edit-buffer 
 round-tripping; the microKORG's program dump, with its two timbres from TABLE 2, round-tripping.
 The diagrams written down a table a byte a row are no longer read as parameter rows as well.
 
+**Asking Claude, 2026-12-18.** `utils/manualAsk.js`. For the prose the short lists cannot match.
+The design held: the model does not read the format, it turns a paragraph into one key from the list
+the screen already offers, or says none fits, and quotes the sentence that decides it. Its answer
+is refused unless the key is on the list and the quote is in what was sent, at the page and line it
+names; a passing answer becomes the choice and meets the same judges as a click would (the printed
+examples, the counts, the synth). What is sent is built first and shown whole: the lines that name
+the part with three either side, and for a checksum the message diagrams, about six thousand
+characters at most. The user's own key, sent only on Send; the SDK is loaded only then, so the
+editor's start and the player's bundle carry none of it. Structured output holds the answer to the
+list's keys; a refusal, a cut-off answer or a key the API refuses comes back in words. Not run
+against the live API here, for want of a key: the tests and the browser check stand a client in.
+
