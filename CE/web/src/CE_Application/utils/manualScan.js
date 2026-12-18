@@ -929,6 +929,26 @@ const BYTE_RUN = /^(?:[0-9A-FOQIl|SZG]{2}){2,4}$/;
  * A line that is a message diagram or an example of one: it starts a SysEx message (F0, as read) and
  * has at least four bytes in it. The format reader (manualFormat.js) takes its template from it.
  */
+/**
+ * A message diagram's part names put right where a letter was read for another:
+ * - one letter between two named with two ("ssH tH uuH"): a letter lost from it;
+ * - the low part of a high, middle and low set ("bh, bi" for bh, bl): an l read as an i, a 1 or a bar.
+ * Anything else is left as read; a name nobody prints is for the message reader to leave out.
+ */
+export function mendPartNames(read) {
+  const out = read.slice();
+  const doubled = (t) => /^([a-z])\1[Hh]?,?$/.test(t ?? '');
+  for (let k = 1; k < out.length - 1; k++) {
+    if (/^[a-z][Hh]?,?$/.test(out[k]) && doubled(out[k - 1]) && doubled(out[k + 1])) out[k] = out[k][0] + out[k];
+  }
+  const high = new Set(out.map((t) => /^([a-z])[hm][Hh]?,?$/.exec(t ?? '')?.[1]).filter(Boolean));
+  for (let k = 0; k < out.length; k++) {
+    const m = /^([a-z])[i1I|!j]([Hh]?,?)$/.exec(out[k] ?? '');
+    if (m && high.has(m[1])) out[k] = `${m[1]}l${m[2]}`;
+  }
+  return out;
+}
+
 const diagramLine = (words) => words.some((w) => STARTS.test(core(w.text))) && words.filter((w) => BYTE_LOOK.test(core(w.text))).length >= 4;
 
 /** A word with the comma after it left off: Yamaha prints a message as F0, 43, 1n, ... F7. */
@@ -1098,12 +1118,7 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
           }
           if (tail && read.length > at && read.at(-1) !== '?') read[read.length - 1] += tail;
         }
-        // A part named with one letter between two named with two ("ssH tH uuH"): a letter lost from it.
-        const doubled = (t) => /^([a-z])\1[Hh]?,?$/.test(t ?? '');
-        for (let k = 1; k < read.length - 1; k++) {
-          if (/^[a-z][Hh]?,?$/.test(read[k]) && doubled(read[k - 1]) && doubled(read[k + 1])) read[k] = read[k][0] + read[k];
-        }
-        if (words.length) cell.text = read.join(' ');
+        if (words.length) cell.text = mendPartNames(read).join(' ');
       }
       line.text = line.cells.map((cell) => cell.text).join('   ');
       continue;

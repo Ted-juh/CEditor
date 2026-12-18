@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
-  conditionScan, encodePgm, evenPaper, grayImage, inkBlobs, measureCurl, paperShade, removeLines, readScannedPage, renderPdfPageGray,
+  conditionScan, encodePgm, evenPaper, grayImage, inkBlobs, measureCurl, mendPartNames, paperShade, removeLines, readScannedPage, renderPdfPageGray,
   sauvola, scanNotes, tesseractEngine, transformGray,
 } from '../src/CE_Application/utils/manualScan.js';
 import { candidatesToModel, closeManual, findCandidates, readManualPdf } from '../src/CE_Application/utils/manualImport.js';
@@ -436,6 +436,16 @@ const DIAGRAM_PAGES = {
     'n: Device Number',
   ],
 };
+
+// Arial on Windows, through a phone's photo, read Yamaha's bl as bi: a byte the message does not have.
+test('a part name read with a look-alike letter is put back only where the naming beside it says what it was', () => {
+  const line = (t) => mendPartNames(t.split(' ')).join(' ');
+  assert.equal(line('F0, 43, 0n, 7F, 1C, bh, bi, ah, am, a1, dt, cc, F7'), 'F0, 43, 0n, 7F, 1C, bh, bl, ah, am, al, dt, cc, F7');
+  assert.equal(line('F0H 41H dev 14H 11H aaH bbH ccH ssH tH uuH sum F7H'), 'F0H 41H dev 14H 11H aaH bbH ccH ssH ttH uuH sum F7H');
+  // With no high or middle part beside it, an i is left as read.
+  assert.equal(line('F0, 43, 1n, 7F, 1C, bi, dt, F7'), 'F0, 43, 1n, 7F, 1C, bi, dt, F7');
+  assert.equal(line('F0, 43, 1n, 7F, 1C, ah, di, F7'), 'F0, 43, 1n, 7F, 1C, ah, di, F7');
+});
 
 test('message diagrams off a picture: every message read is the one printed, or is left out', async (t) => {
   // Measured 2026-12-18 in four faces (Liberation Sans, DejaVu Sans, FreeSans, Inter): each clean page
