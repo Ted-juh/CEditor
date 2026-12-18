@@ -38,6 +38,11 @@
   let dragging = $state(false);
   // Reading pictures: `{ page, done, of, status }` while it runs.
   let ocr = $state(null);
+  // The pages to read from their pictures, as typed: null until typed, when they follow the page shown
+  // (from) and the last page (to). A scanned manual's chart is a few pages near the back (a D-50's
+  // owner's manual: pages 108 to 124 of 124), and one page at a time or all of them were the choices.
+  let rangeFrom = $state(null);
+  let rangeTo = $state(null);
 
   const LIST_LIMIT = 400;
   /** How wide a page read from a picture is kept for showing. */
@@ -103,6 +108,8 @@
       const first = rows[0];
       selectedKey = first?.key ?? null;
       pageNumber = first?.page ?? 1;
+      rangeFrom = null;
+      rangeTo = null;
       scope = 'page';
       show = 'all';
       search = '';
@@ -188,6 +195,14 @@
   }
 
   let unreadPictures = $derived((manual?.pages ?? []).filter((p) => p.imageOnly && !p.scanned).map((p) => p.number));
+  /** A typed page number, whole and inside the manual; null for one left empty. */
+  const pageIn = (value) => {
+    const n = Math.round(Number(value));
+    return value === '' || value == null || !Number.isFinite(n) ? null : Math.min(Math.max(n, 1), pageCount || 1);
+  };
+  let rangeStart = $derived(Math.min(rangeFrom ?? pageNumber, rangeTo ?? pageCount));
+  let rangeEnd = $derived(Math.max(rangeFrom ?? pageNumber, rangeTo ?? pageCount));
+  let unreadInRange = $derived(unreadPictures.filter((n) => n >= rangeStart && n <= rangeEnd));
   let vocabulary = null;
   let readPictures = $derived((manual?.pages ?? []).filter((p) => p.scanned).map((p) => p.number));
 
@@ -462,9 +477,16 @@
     <div class="note warn mi-pictures"><span>!</span><div>
       <b>{unreadPictures.length === pageCount ? (pageCount === 1 ? 'This page is a picture' : `All ${pageCount} pages are pictures`) : `${unreadPictures.length} of ${pageCount} pages are pictures`} with no text</b>{readPictures.length ? ' still unread' : ''} (a scan or a photograph).
       {#if manual.kind === 'pdf' && unreadPictures.length === pageCount}Many scanned manuals carry a text layer from whoever archived them; this one does not.{/if}
-      They can be read from the picture, a few seconds a page, on this computer: nothing is sent anywhere. Read only the pages with the chart on them if you can.
+      They can be read from the picture, a few seconds a page, on this computer: nothing is sent anywhere. Read only the pages with the chart on them: give their first and last page below.
       <div class="mi-readbtns">
         {#if page?.imageOnly && !page.scanned}<button class="asbtn primary" onclick={() => readPicturePages([pageNumber])}>Read page {pageNumber} from the picture</button>{/if}
+        {#if unreadPictures.length > 1}
+          <span class="mi-range">
+            Pages <input class="mi-pageno mi-from-page" type="number" min="1" max={pageCount} value={rangeStart} onchange={(e) => { rangeFrom = pageIn(e.currentTarget.value); }} aria-label="Read from page" />
+            to <input class="mi-pageno mi-to-page" type="number" min="1" max={pageCount} value={rangeEnd} onchange={(e) => { rangeTo = pageIn(e.currentTarget.value); }} aria-label="Read to page" />
+            <button class="asbtn mi-read-range" disabled={!unreadInRange.length} onclick={() => readPicturePages(unreadInRange)}>Read {unreadInRange.length === 1 ? `page ${unreadInRange[0]}` : `these ${unreadInRange.length} pages`}</button>
+          </span>
+        {/if}
         {#if unreadPictures.length > 1 || !(page?.imageOnly && !page.scanned)}<button class="asbtn" onclick={() => readPicturePages(unreadPictures)}>Read {unreadPictures.length === 1 ? `page ${unreadPictures[0]}` : `all ${unreadPictures.length} picture pages`}</button>{/if}
       </div>
     </div></div>
@@ -689,6 +711,7 @@
   .mi-pic{display:block;height:auto}
   .mi-readbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   .mi-readbtns .asbtn{margin:0}
+  .mi-range{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--txt-dim)}
   .mi-stop{margin-left:10px;background:var(--bg);border:1px solid var(--line-2);border-radius:5px;color:var(--txt);font-size:11.5px;padding:2px 9px;cursor:pointer}
   .mi-stop:hover{border-color:var(--amber);color:var(--amber)}
   .mi-text{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.55;color:#20242b;background:#fbfaf6;min-height:100%;padding:8px 0}

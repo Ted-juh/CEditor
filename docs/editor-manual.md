@@ -2065,8 +2065,10 @@ Device Profile**. Its screens are listed on the left:
 
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from
-  the picture**, or **Read all picture pages**. It takes a few seconds a page, on your computer;
-  nothing is sent anywhere. Read only the pages with the chart on them if the manual is long. The page
+  the picture**, a range of pages (**Pages** *from* **to** *to*, which start at the page shown and the
+  last page), or **Read all picture pages**. It takes a few seconds a page, on your computer; nothing
+  is sent anywhere. Read only the pages with the chart on them if the manual is long: a D-50's
+  owner's manual has its SysEx pages at 108 to 124 of 124. The page
   is straightened and cleaned up first, and then shown as the reader saw it, with each row lit on it.
   Names the reader was unsure of are flagged, and the doubtful ones start unticked. Every number is
   read twice, the second time as digits only: where the two readings disagree, or there is more ink

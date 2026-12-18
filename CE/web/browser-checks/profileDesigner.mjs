@@ -602,7 +602,7 @@ await check('From the manual, pictures: a scanned PDF read on this computer, str
   await page.close();
 });
 
-await check('From the manual, pictures: two photographs opened together are two pages, read together, a curled one flattened', async () => {
+await check('From the manual, pictures: two photographs opened together are two pages, a range of them read, a curled one flattened', async () => {
   const { page, errors } = await open('no-such-profile');
   await page.locator('.tnode', { hasText: 'From the manual' }).click();
   await page.setInputFiles('.screen.active .mi-open input[type=file]', [
@@ -613,8 +613,16 @@ await check('From the manual, pictures: two photographs opened together are two 
   await page.waitForSelector('.screen.active .mi-pictures');
   assert.match((await page.textContent('.screen.active')).replace(/\s+/g, ' '), /chart-1\.png and 1 more · 2 pages/);
   assert.ok((await page.locator('.screen.active .mi-pic').boundingBox()).width > 300, 'the photograph shown before it is read');
-  await page.locator('.screen.active button', { hasText: 'Read all 2 picture pages' }).click();
+  // A range first: from page 2 to the last, so page 2 alone, and page 1 left unread.
+  await page.fill('.screen.active .mi-from-page', '2');
+  await page.locator('.screen.active .mi-from-page').dispatchEvent('change');
+  assert.equal(await page.inputValue('.screen.active .mi-to-page'), '2', 'to the last page');
+  await page.locator('.screen.active .mi-read-range', { hasText: 'Read page 2' }).click();
   await page.waitForSelector('.screen.active .mi-picnote', { timeout: 120000 });
+  assert.match((await page.textContent('.screen.active .mi-pictures')).replace(/\s+/g, ' '), /1 of 2 pages are pictures with no text still unread/);
+  await page.locator('.screen.active .mi-readbtns button', { hasText: /^Read page 1\b/ }).first().click();
+  await page.waitForSelector('.screen.active .mi-pictures', { state: 'detached', timeout: 120000 });
+  await page.waitForSelector('.screen.active .mi-picnote');
   await page.locator('.screen.active .mi-seg button', { hasText: 'All pages' }).click();
   const rows = await page.locator('.screen.active .mi-row').allTextContents();
   // In page order, the pages in the order of their names.
