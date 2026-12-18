@@ -26,6 +26,9 @@
  *     when asked, by the recogniser the editor carries and nothing fetched from anywhere else, shown
  *     straightened with its rows lit on it; photographs of two pages opened together, read as two
  *     pages in their names' order, the curled one (a photograph of a book) flattened
+ *   - From the manual, message format (utils/manualFormat.js): a manual that explains its SysEx
+ *     messages gives their shapes, each lit on its lines when picked, and added to the profile they
+ *     show on Message shapes as from the manual and unconfirmed
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -545,6 +548,39 @@ await check('From the manual: a plain-text transcription, its rows lit on its li
   assert.equal(await page.locator('.screen.active .mi-tline.hit').count(), 2);
   await page.locator('.screen.active .mi-row', { hasText: 'Resonance' }).click();
   assert.match(await page.locator('.screen.active .mi-tline.sel').textContent(), /3\s*71\s+Resonance/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, message format: the shapes a manual explains, lit on their lines, added unconfirmed', async () => {
+  const { page, errors } = await open('arturia-microfreak');
+  await shown(page, 15000);
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = [
+    'MIDI IMPLEMENTATION',
+    '1. Data Set 1 DT1 (12H)',
+    'F0H 41H 0nH 14H 12H aaH bbH ccH ddH ... eeH sum F7H',
+    'The model ID of the D-50 is 14H.',
+    '2. Request Data 1 RQ1 (11H)',
+    'F0H 41H 0nH 14H 11H aaH bbH ccH ssH ttH uuH sum F7H',
+    'Example: F0 41 00 14 12 00 00 00 18 68 F7',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'd50.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  // No parameter rows on it, so the screen opens on what it does have.
+  await page.waitForSelector('.screen.active .mi-shape');
+  assert.match(await page.textContent('.screen.active .mi-view-format'), /Message format\s*2/);
+  const ids = await page.locator('.screen.active .mi-fmt-ids').textContent();
+  assert.match(ids, /Roland/);
+  assert.match(ids, /Model ID\s*14/);
+  assert.match(ids, /✓ gives the printed example/);
+  await page.locator('.screen.active .mi-shape', { hasText: 'rq1' }).click();
+  assert.match(await page.locator('.screen.active .mi-tline.fmt').textContent(), /6\s*F0H 41H 0nH 14H 11H/);
+  await page.locator('.screen.active .mi-add-format').click();
+  assert.match(await page.textContent('.screen.active'), /Added 2 message shapes.*to this profile, marked unconfirmed/);
+  await page.locator('.tnode', { hasText: 'Message shapes' }).click();
+  const shapes = page.locator('.screen.active .layoutbox');
+  assert.match(await shapes.filter({ hasText: 'DT1' }).textContent(), /from the manual, p\.1 · unconfirmed/);
+  assert.match(await shapes.filter({ hasText: 'RQ1' }).textContent(), /F0 41/);
   assert.deepEqual(errors, []);
   await page.close();
 });

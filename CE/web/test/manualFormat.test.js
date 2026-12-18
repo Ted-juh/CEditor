@@ -9,8 +9,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readByteToken, readMessageFormat, findMessages } from '../src/CE_Application/utils/manualFormat.js';
+import { readByteToken, readMessageFormat, findMessages, formatPlan, formatToModel, shapeChecksum } from '../src/CE_Application/utils/manualFormat.js';
 import { computeChecksum } from '../src/CE_Application/utils/checksums.js';
+import { newProfileModel } from '../src/CE_Application/editor/dpd/dpdNewProfile.js';
+import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
+import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
+import { validateProfile } from '../src/CE_Application/generated/dpd/validate.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const page = (number, text) => ({ number, lines: text.split('\n').map((t, i) => ({ line: i + 1, text: t })) });
@@ -399,4 +403,98 @@ test('Roland: the printed examples of every profiled synth prove the checksum', 
     proven += 1;
   }
   assert.ok(proven >= 40, `only ${proven} synths had an example to prove with`);
+});
+
+// --- Into a profile ---------------------------------------------------------------------------------
+
+const library = JSON.parse(fs.readFileSync(path.resolve(here, '../src/CE_Application/generated/dpd/dpdLibrary.json'), 'utf8'));
+const d50 = () => readMessageFormat([
+  page(108, [
+    '1. Data Set 1 DT1 (12H)',
+    'F0H 41H 0nH 14H 12H aaH bbH ccH ddH ... eeH sum F7H',
+    'The model ID of the D-50 is 14H.',
+    '2. Request Data 1 RQ1 (11H)',
+    'F0H 41H 0nH 14H 11H aaH bbH ccH ssH ttH uuH sum F7H',
+  ].join('\n')),
+  page(109, [
+    'The checksum is the value which, when added to the address and data, gives 0 in the lower 7 bits.',
+    'Example: set the Upper Partial 1 WG Pitch Coarse to 24',
+    'F0 41 00 14 12 00 00 00 18 68 F7',
+  ].join('\n')),
+]);
+
+test('a manual\'s format goes into a new profile as unconfirmed shapes that cite their page, and builds its example', () => {
+  const format = d50();
+  assert.deepEqual(format.shapes.map((s) => s.id), ['dt1', 'rq1']);
+  const plain = newProfileModel(library, { id: 'roland.d50', name: 'D-50' });
+  const merged = resolveModel(plain, library);
+  const out = formatToModel(plain, merged, format, { chosen: ['dt1', 'rq1'], source: { file: 'D-50.pdf', title: 'D-50 Owner\'s Manual' } });
+  assert.equal(out.ok, true, out.errors.join('; '));
+  assert.equal(out.added, 2);
+  assert.equal(out.model.manufacturerId, '41');
+  assert.equal(out.model.modelId, '14');
+  const dt1 = out.model.messageShapes.find((s) => s.id === 'dt1');
+  assert.deepEqual(dt1.checksum, { type: 'roland-7bit', from: '$address', to: '$encodedValue' });
+  assert.equal(dt1.provenance.source, 'imported');
+  assert.equal(dt1.provenance.verifiedOnHardware, null);
+  const doc = out.model.sources[dt1.source.doc];
+  assert.equal(doc.file, 'D-50.pdf');
+  assert.match(doc.notes, /page 108/);
+  assert.equal(dt1.source.page, 108);
+  assert.deepEqual(out.model.messageShapes.find((s) => s.id === 'rq1').checksum, { type: 'roland-7bit', from: '$address', to: '$size' });
+  // The shape, filled as the engine fills it, is the manual's own example byte for byte.
+  const values = { $deviceId: ['00'], $modelId: ['14'], $address: ['00', '00', '00'], $encodedValue: ['18'] };
+  const parts = dt1.template.map((t) => values[t] ?? [t]);
+  const range = parts.slice(dt1.template.indexOf(dt1.checksum.from), dt1.template.indexOf(dt1.checksum.to) + 1).flat().map((b) => parseInt(b, 16));
+  const sum = computeChecksum(dt1.checksum.type, range).toString(16).toUpperCase().padStart(2, '0');
+  assert.equal(parts.flat().map((t) => (t === '$checksum' ? sum : t)).join(' '), 'F0 41 00 14 12 00 00 00 18 68 F7');
+  // The resolved profile has them, and the file still validates against the schema's enums.
+  assert.equal(resolveModel(out.model, library).messageShapes.length, 2);
+  assert.equal(validateProfile(out.model).ok, true);
+});
+
+test('what a profile already has is left as it is: a shape built the same, and an ID it has', () => {
+  // The repository's GAIA profile writes its model ID out in each shape; the manual's $modelId is the same message.
+  const gaia = legacyToDpd(JSON.parse(fs.readFileSync(path.resolve(here, '../../profiles/test/roland-gaia.ceditor-device.json'), 'utf8'))).model;
+  const format = readMessageFormat([page(4, [
+    'Data Set 1 DT1 (12H)',
+    'F0H 41H dev 00H 00H 41H 12H aaH bbH ccH ddH eeH ... ffH sum F7H',
+    'Request Data 1 RQ1 (11H)',
+    'F0H 41H dev 00H 00H 41H 11H aaH bbH ccH ddH ssH ttH uuH vvH sum F7H',
+    'Model ID 00H 00H 41H',
+  ].join('\n'))]);
+  const plan = formatPlan(resolveModel(gaia, library), format);
+  assert.deepEqual(plan.shapes.map((p) => [p.shape.id, p.status, p.with]), [['dt1', 'same', 'dt1'], ['rq1', 'same', 'rq1']]);
+  const out = formatToModel(gaia, resolveModel(gaia, library), format, { chosen: ['dt1', 'rq1'] });
+  assert.equal(out.added, 0);
+  assert.equal(out.same, 2);
+  // A device ID the profile has is never changed, whatever the manual says.
+  const changed = formatPlan({ deviceId: '7F', messageShapes: [] }, { ...format, shapes: [], modelId: null });
+  assert.equal(changed.ids.deviceId.value, null);
+  const korg = readMessageFormat([page(1, [
+    'EXCLUSIVE HEADER',
+    '| F0,42,3g,58    | EXCLUSIVE HEADER   |',
+    '| 0100 0000 (40) | CURRENT PROGRAM DATA DUMP |',
+    '| 0vvv vvvv (vv) | Data               |',
+    '| 1111 0111 (F7) | EOX                |',
+  ].join('\n'))]);
+  const kept = formatToModel({ id: 'k', name: 'K', deviceId: '31', parameters: [] }, { deviceId: '31', messageShapes: [] }, korg, { chosen: korg.shapes.map((s) => s.id) });
+  assert.equal(kept.model.deviceId, '31');
+  assert.equal(kept.kept, 1);
+});
+
+test('a Yamaha device byte: the parameter change\'s is the default, a request\'s high digit is written out', () => {
+  const format = readMessageFormat([page(53, [
+    'Bulk Dump        F0H 43H 0nH 7FH 17H bhH blH ahH amH alH ddH ... ccH F7H',
+    'Parameter Change F0H 43H 1nH 7FH 17H ahH amH alH ddH F7H',
+    'Dump Request     F0H 43H 2nH 7FH 17H ahH amH alH F7H',
+    'bh,bl: Byte Count   ah,am,al: Address   cc: Check sum',
+    'The check sum is the value that results in a value of 0 for the lower 7 bits when the Byte Count, Address, Data and Check sum are added.',
+  ].join('\n'))]);
+  const plan = formatPlan({ messageShapes: [] }, format);
+  assert.equal(plan.ids.deviceId.value, '10');
+  const byKind = Object.fromEntries(plan.shapes.map((p) => [p.template[2], p.shape]));
+  assert.ok(byKind.$deviceId, 'the parameter change keeps $deviceId');
+  assert.ok(byKind['00'] && byKind['20'], 'the dump and the request write their device byte out');
+  assert.deepEqual(shapeChecksum(byKind['00'], format.checksum), { type: 'roland-7bit', from: '$size', to: '$encodedValue' });
 });

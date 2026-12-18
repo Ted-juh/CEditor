@@ -2060,8 +2060,22 @@ Device Profile**. Its screens are listed on the left:
   **SysEx address tables.** Where the manual has a parameter address map (an address, a bit pattern
   and a name on each row), each row's address is read too, as a candidate. A table's addresses run in
   order, so an address out of order with the rows around it is left out and the row says so; so is
-  one past the size a table declares for its block ("Total Size"). Encodings and the SysEx message
-  itself (its header and checksum) are not read: a dump from the device confirms the addresses.
+  one past the size a table declares for its block ("Total Size"). Encodings are not read: a dump
+  from the device confirms the addresses.
+
+  **The message format.** Where the manual explains how its SysEx messages are built (Roland's
+  "F0H 41H dev …" lines, Yamaha's and Korg's byte tables, Waldorf's indexed tables), **Message
+  format** beside **Parameters** shows what was read from it: the maker, the model ID, the device ID,
+  how many bytes an address has, the checksum, and each message as a list of bytes and parts
+  (`$address`, `$size`, `$encodedValue`, `$checksum`). Pick a message to see where it is on the page.
+  The checksum says how it was found: from the manual's printed example messages, which the checksum
+  is tried against and must give byte for byte (marked ✓), or from what the manual says about it.
+  Where the manual prints a message two different ways, the message says so. **Add … to this
+  profile** adds the ticked messages as message shapes, and sets an ID only where the profile has
+  none: an ID it already has is kept. A message the profile already has, built the same way (often
+  from its family template), is shown with a ✓ and not added again. Each shape added says which page
+  it came from, and **Message shapes** shows it as *from the manual · unconfirmed* until the device
+  has answered one.
 
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from

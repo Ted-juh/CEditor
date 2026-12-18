@@ -243,7 +243,17 @@
           "description": "Ordered tokens: literal hex bytes or placeholders ($deviceId, $address, $encodedValue, $size, $checksum)."
         },
         "checksum": { "$ref": "#/$defs/checksum" },
-        "delayAfterMs": { "type": ["integer", "null"], "minimum": 0, "description": "A pause after the message; null for none at all (the emitter's default is 20 ms)." }
+        "delayAfterMs": { "type": ["integer", "null"], "minimum": 0, "description": "A pause after the message; null for none at all (the emitter's default is 20 ms)." },
+        "source": {
+          "type": "object",
+          "description": "Where the maker's document prints the message's format, when it was read from one: which of the model's sources and where in it.",
+          "properties": {
+            "doc": { "type": "integer", "minimum": 0 },
+            "page": { "type": "integer", "minimum": 1 },
+            "line": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "provenance": { "$ref": "#/$defs/provenance" }
       }
     },
 

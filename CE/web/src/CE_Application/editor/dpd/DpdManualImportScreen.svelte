@@ -9,7 +9,8 @@
   // Once read, the page is shown as the reader saw it, straightened, so its rows' boxes sit on it.
   //
   // Nothing here is verified. Every parameter it makes is marked imported, cites its page and line,
-  // and stays unverified until the hardware confirms it.
+  // and stays unverified until the hardware confirms it. So does the message format, when the manual
+  // gives one (utils/manualFormat.js): the IDs, and each message's bytes as a profile's message shape.
   import { untrack } from 'svelte';
   import {
     addCandidatesToModel, candidatesToModel, closeManual, findCandidates, readManualPdf, readManualText,
@@ -19,8 +20,9 @@
     SCAN_EXTENSIONS, grayFromRgba, readScannedPage, renderPdfPageGray, scanNotes, shrinkGray,
   } from '../../utils/manualScan.js';
   import { repairNames } from '../../utils/nameRepair.js';
+  import { formatPlan, formatToModel, readMessageFormat, shapeChecksum } from '../../utils/manualFormat.js';
 
-  let { model = null, shown = true, onAdopt, onVerify } = $props();
+  let { model = null, merged = null, shown = true, onAdopt, onVerify } = $props();
 
   let manual = $state.raw(null);
   let fileName = $state('');
@@ -43,6 +45,12 @@
   // owner's manual: pages 108 to 124 of 124), and one page at a time or all of them were the choices.
   let rangeFrom = $state(null);
   let rangeTo = $state(null);
+  // The message format, when the manual gives one: what was read, and which of it to add.
+  let format = $state.raw(null);
+  let view = $state('rows');
+  let chosenShapes = $state({});
+  let takeIds = $state(true);
+  let selectedShape = $state(null);
 
   const LIST_LIMIT = 400;
   /** How wide a page read from a picture is kept for showing. */
@@ -104,6 +112,8 @@
       fileName = files.length > 1 ? `${file.name} and ${files.length - 1} more` : file.name;
       sha256 = files.length > 1 ? '' : await sha256Hex(bytes);
       rows = findCandidates(next.pages).rows;
+      readFormat(next.pages);
+      view = rows.length || !format?.shapes.length ? 'rows' : 'format';
       label = next.title || file.name.replace(/\.[^.]+$/, '');
       const first = rows[0];
       selectedKey = first?.key ?? null;
@@ -260,10 +270,19 @@
     const kept = new Map(rows.filter((r) => !fresh.includes(r.page)).map((r) => [r.key, $state.snapshot(r)]));
     const found = repairNames(scanNotes(findCandidates(manual.pages).rows, manual.pages), vocabulary);
     rows = found.map((r) => kept.get(r.key) ?? r);
+    readFormat(manual.pages);
     if (!selectedKey || !rows.some((r) => r.key === selectedKey)) {
       const first = rows.find((r) => r.page === pageNumber) ?? rows[0];
       selectedKey = first?.key ?? null;
     }
+  }
+
+  /** The format read again: a message ticked or unticked here stays so, and a new one is ticked. */
+  function readFormat(pages) {
+    const before = $state.snapshot(chosenShapes);
+    format = readMessageFormat(pages);
+    chosenShapes = Object.fromEntries(format.shapes.map((sh) => [sh.id, before[sh.id] ?? true]));
+    if (!format.shapes.some((sh) => sh.id === selectedShape)) selectedShape = null;
   }
 
   // --- What is shown ------------------------------------------------------------------------------
@@ -383,6 +402,62 @@
   };
   let rowsByLine = $derived(new Map(pageRows.map((r) => [r.line, r])));
 
+  // --- The message format -------------------------------------------------------------------------
+
+  let shapeCount = $derived(format?.shapes.length ?? 0);
+  let plan = $derived(format && shapeCount ? formatPlan(merged ?? model, format) : null);
+  let shapeShown = $derived(plan?.shapes.find((p) => p.shape.id === selectedShape) ?? null);
+  // The selected message's lines, lit on a page of text.
+  let formatLines = $derived(view === 'format' && shapeShown?.shape.page === pageNumber
+    ? new Set(Array.from({ length: Math.max(1, (shapeShown.shape.lastLine ?? shapeShown.shape.line) - shapeShown.shape.line + 1) }, (_, k) => shapeShown.shape.line + k))
+    : new Set());
+  let toAdd = $derived((plan?.shapes ?? []).filter((p) => p.status !== 'same' && chosenShapes[p.shape.id]).length);
+  let idsToSet = $derived(takeIds ? Object.values(plan?.ids ?? {}).filter((e) => e.status === 'add').length : 0);
+  const hex = (bytes) => (bytes ?? []).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+  const ID_NAMES = { manufacturerId: 'Manufacturer', modelId: 'Model ID', deviceId: 'Device ID' };
+  const CHECKSUM_NAMES = { 'roland-7bit': 'Roland (128 minus the sum)', 'sum-7bit': 'Sum of the bytes, low 7 bits', xor: 'XOR of the bytes', none: 'None' };
+  const kindOf = (sh) => (sh.request ? 'request' : sh.template.includes('$encodedValue') ? (sh.template.includes('$size') || !sh.template.includes('$address') ? 'dump' : 'change') : 'message');
+  let checksumProved = $derived(/example/.test(format?.checksum?.proof ?? '') && !!format.checksum.examples?.length);
+  let checksumProof = $derived.by(() => {
+    const c = format?.checksum;
+    if (!c?.type) return '';
+    if (checksumProved) return `gives the printed example${c.examples?.length === 1 ? '' : 's'} on ${[...new Set((c.examples ?? []).map((e) => `p.${e.page}`))].join(', ')}`;
+    if (c.proof === 'diagrams') return 'no message in the manual has a checksum byte';
+    return c.hint ? `from the manual's words on p.${c.hint.page}` : 'from the manual\'s words';
+  });
+
+  function selectShape(p) {
+    selectedShape = p.shape.id;
+    if (p.shape.page !== pageNumber) goToPage(p.shape.page);
+    // Only the page scrolls to it, not the screen around it.
+    setTimeout(() => {
+      const lit = viewerEl?.querySelector('.mi-hl.fmt, .mi-tline.fmt');
+      if (!lit) return;
+      const offset = lit.getBoundingClientRect().top - viewerEl.getBoundingClientRect().top;
+      if (offset < 0 || offset > viewerEl.clientHeight - 40) viewerEl.scrollTop += offset - 40;
+    }, 50);
+  }
+
+  function addFormat() {
+    const chosen = Object.entries($state.snapshot(chosenShapes)).filter(([, on]) => on).map(([id]) => id);
+    const out = formatToModel($state.snapshot(model), merged ?? model, format, {
+      chosen, ids: takeIds, source: { file: fileName, sha256, title: manual?.title || label },
+    });
+    if (!out.ok) {
+      result = { ok: false, text: `The model did not validate: ${out.errors.slice(0, 3).join('; ')}` };
+      return;
+    }
+    onAdopt?.(out.model, { stay: true });
+    const parts = [];
+    if (out.added) parts.push(`${out.added} message ${out.added === 1 ? 'shape' : 'shapes'}`);
+    if (idsToSet) parts.push(`${idsToSet === 1 ? 'an ID' : `${idsToSet} IDs`}`);
+    result = {
+      ok: true,
+      format: true,
+      text: `${parts.length ? `Added ${parts.join(' and ')} to this profile, marked unconfirmed` : 'Nothing new to add'}${out.same ? `; ${out.same} the profile already has` : ''}. Ctrl+Z undoes it.`,
+    };
+  }
+
   // --- Editing the selected row -------------------------------------------------------------------
 
   const optionsText = (row) => (row?.options ?? []).map((o) => `${o.wire}: ${o.label}`).join('\n');
@@ -497,15 +572,23 @@
       Check each row against the page: the words the reader was unsure of are flagged, and a number it could not read the same way twice is left out rather than guessed. A name can still be misread with confidence, so read the names.
     </div></div>
   {/if}
-  {#if !rows.length}
+  {#if !rows.length && view === 'rows'}
     <div class="note"><span>ⓘ</span><div>No parameter rows were found. The reader looks for a control change chart (a CC number beside a name), and for tables of names with a range or options beside them.</div></div>
   {/if}
 
   <div class="mi-bar">
+    {#if shapeCount}
+      <div class="mi-seg mi-view" role="group" aria-label="What to review">
+        <button class={view === 'rows' && 'on'} onclick={() => { view = 'rows'; result = null; }}>Parameters</button>
+        <button class={['mi-view-format', view === 'format' && 'on']} onclick={() => { view = 'format'; result = null; }}>Message format <b>{shapeCount}</b></button>
+      </div>
+    {/if}
+    {#if view === 'rows'}
     <span class="tag"><b>{rows.length}</b> rows read</span>
     <span class="tag"><b>{acceptedCount}</b> ticked</span>
     <span class="tag"><b>{ccCount}</b> with a CC</span>
     {#if flaggedCount}<button class={['tag', 'mi-tagbtn', show === 'flagged' && 'on']} onclick={() => { show = show === 'flagged' ? 'all' : 'flagged'; scope = 'all'; }}><b>{flaggedCount}</b> to check</button>{/if}
+    {/if}
   </div>
 
   <div class="mi-review">
@@ -523,7 +606,9 @@
         {#if page?.picture || page?.preview}
           <div class="mi-sheet">
             <img class="mi-pic" src={page.picture?.url ?? page.preview} alt={`Page ${pageNumber}`} style={`width:${Math.max(200, Math.floor(viewerWidth) - 2)}px`} />
-            {#if page.picture}
+            {#if page.picture && view === 'format'}
+              {@render shapeBox()}
+            {:else if page.picture}
               {#each pageRows as row (row.key)}
                 {#if box(row)}
                   <button
@@ -542,7 +627,9 @@
         {:else if manual.kind === 'pdf'}
           <div class="mi-sheet">
             <canvas bind:this={canvasEl}></canvas>
-            {#if drawn === `${pageNumber}`}
+            {#if drawn === `${pageNumber}` && view === 'format'}
+              {@render shapeBox()}
+            {:else if drawn === `${pageNumber}`}
               {#each pageRows as row (row.key)}
                 {#if box(row)}
                   <button
@@ -561,7 +648,9 @@
           <div class="mi-text">
             {#each page?.lines ?? [] as line (line.line)}
               {@const row = rowsByLine.get(line.line)}
-              {#if row}
+              {#if view === 'format'}
+                <div class={['mi-tline', formatLines.has(line.line) && 'fmt']}><span class="ln">{line.line}</span>{line.text}</div>
+              {:else if row}
                 <button
                   class={['mi-tline', 'hit', row.key === selectedKey && 'sel', !row.accepted && 'out']}
                   onclick={() => select(row, { scroll: false })}
@@ -576,6 +665,41 @@
     </div>
 
     <!-- What was read -->
+    {#if view === 'format' && plan}
+    <div class="mi-rowscol mi-format">
+      <div class="mi-fmt-ids">
+        {#if format.manufacturer}<div class="mi-fmt-id"><span>Maker</span><b>{format.manufacturer.name}</b><code>{hex(format.manufacturer.bytes)}</code>{@render idStatus(plan.ids.manufacturerId)}</div>{/if}
+        {#if plan.ids.modelId.value}<div class="mi-fmt-id"><span>Model ID</span><code>{plan.ids.modelId.value}</code>{@render idStatus(plan.ids.modelId)}</div>{/if}
+        {#if plan.ids.deviceId.value}<div class="mi-fmt-id"><span>Device ID</span><code>{plan.ids.deviceId.value}</code><i>the channel goes in the low digit</i>{@render idStatus(plan.ids.deviceId)}</div>{/if}
+        {#if format.addressBytes}<div class="mi-fmt-id"><span>Address</span><b>{format.addressBytes} {format.addressBytes === 1 ? 'byte' : 'bytes'}</b></div>{/if}
+        {#if format.checksum?.type}<div class="mi-fmt-id"><span>Checksum</span><b>{CHECKSUM_NAMES[format.checksum.type] ?? format.checksum.type}</b><i class={checksumProved && 'proved'}>{checksumProved ? '✓ ' : ''}{checksumProof}</i></div>{/if}
+        {#if Object.values(plan.ids).some((e) => e.status === 'add')}
+          <label class="mi-use"><input type="checkbox" bind:checked={takeIds} /> Set the IDs this profile does not have yet</label>
+        {/if}
+      </div>
+      <div class="mi-list mi-shapes" aria-label="Messages read from the manual">
+        {#each plan.shapes as p (p.shape.id)}
+          <div class={['mi-shape', selectedShape === p.shape.id && 'sel', p.status === 'same' && 'same', !chosenShapes[p.shape.id] && p.status !== 'same' && 'out']}
+            role="button" tabindex="0" onclick={() => selectShape(p)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectShape(p); } }}>
+            <div class="mi-shape-head">
+              {#if p.status === 'same'}<span class="mi-have" title={`The profile already has this message as ${p.with}`}>✓</span>
+              {:else}<input type="checkbox" bind:checked={chosenShapes[p.shape.id]} onclick={(e) => e.stopPropagation()} aria-label={`Add ${p.shape.id}`} />{/if}
+              <b class="mi-shape-id">{p.shape.id}</b>
+              <span class="mi-kind">{kindOf(p.shape)}</span>
+              {#if p.shape.commandName}<span class="mi-shape-name">{p.shape.commandName}</span>{/if}
+              <span class="mi-pg">p.{p.shape.page}</span>
+            </div>
+            <code class="mi-tokens">{#each p.template as t, k (k)}<span class={t.startsWith('$') ? 'var' : 'lit'}>{t}</span>{/each}</code>
+            {#if shapeChecksum(p.shape, format.checksum)}{@const c = shapeChecksum(p.shape, format.checksum)}<div class="mi-shape-note">Checksum over {c.from} to {c.to}</div>{/if}
+            {#if p.status === 'same'}<div class="mi-shape-note">The profile already has this as <b>{p.with}</b>.</div>
+            {:else if p.status === 'clash'}<div class="mi-shape-note warn">The profile's <b>{p.with}</b> is built differently: this one is added beside it.</div>{/if}
+            {#if p.shape.differs}<div class="mi-shape-note warn">The manual prints this message differently elsewhere on p.{p.shape.differs.page ?? p.shape.page}: check which is right.</div>{/if}
+          </div>
+        {/each}
+        {#if format.otherModels?.length}<div class="mi-empty">{format.otherModels.length} {format.otherModels.length === 1 ? 'message' : 'messages'} for another model ID left out.</div>{/if}
+      </div>
+    </div>
+    {:else}
     <div class="mi-rowscol">
       <div class="mi-filters">
         <div class="mi-seg" role="group" aria-label="Which rows">
@@ -644,15 +768,22 @@
         </div>
       {/if}
     </div>
+    {/if}
   </div>
 
   <div class="mi-finish">
+    {#if view === 'format'}
+      <button class="asbtn primary mi-add-format" onclick={addFormat} disabled={!toAdd && !idsToSet}>
+        {toAdd || idsToSet ? `Add ${[toAdd && `${toAdd} ${toAdd === 1 ? 'message' : 'messages'}`, idsToSet && (idsToSet === 1 ? 'an ID' : `${idsToSet} IDs`)].filter(Boolean).join(' and ')} to this profile` : 'The profile has all of this'}
+      </button>
+    {:else}
     <label class="mi-label">Device<input bind:value={label} placeholder="The synth's name" /></label>
     {#if !model || modelParamCount === 0}
       <button class="asbtn primary" onclick={startFromThese} disabled={!acceptedCount}>Start the profile from {acceptedCount} parameters</button>
     {:else}
       <button class="asbtn primary" onclick={addToProfile} disabled={!acceptedCount}>Add {acceptedCount} to this profile</button>
       <button class="asbtn" onclick={startFromThese} disabled={!acceptedCount} title="Replaces the profile's parameters with these (Ctrl+Z undoes it)">Replace the profile with these</button>
+    {/if}
     {/if}
   </div>
   {#if result}
@@ -662,7 +793,7 @@
         <div class="mi-came"><b>Came through:</b> {result.summary.cameThrough.join(' · ')}</div>
         <div class="mi-came"><b>Needs you:</b> {result.summary.needsYou.join(' · ')}</div>
       {/if}
-      {#if result.ok && onVerify}
+      {#if result.ok && onVerify && !result.format}
         <!-- S3: import, then verify, then done, rather than import and hope. -->
         <div class="mi-came"><button class="asbtn primary mi-verify" onclick={() => onVerify()}>Check them on the synth</button>
           Move each control on the hardware and Capture confirms its controller, or finds it.</div>
@@ -674,9 +805,22 @@
     <b>What this reads:</b> the text a PDF carries (one made by a word processor, or a scan somebody already ran through OCR), plain-text transcriptions, and pictures of pages: a scanned PDF or photographs, read on this computer when you ask.
     It finds control change charts and tables of parameters, and takes their <b>names, groups, option labels and CC numbers</b>,
     and from a SysEx address table <b>its addresses, as candidates</b>: checked against the column's order, left out where that cannot vouch for them, and confirmed by a dump from the device.
-    It reads <b>no encodings and no message formats</b>: those come from the hardware.
+    Where the manual explains how its SysEx messages are built, it reads <b>the message format</b> too: the IDs, each message's bytes, and the checksum, tried against the manual's own examples where it prints any.
+    It reads <b>no encodings</b>: those come from the hardware.
   </div></div>
 {/if}
+
+{#snippet shapeBox()}
+  {#if shapeShown?.shape.page === pageNumber && shapeShown.shape.bbox && box(shapeShown.shape)}
+    <div class="mi-hl sel fmt" style={box(shapeShown.shape)} title={shapeShown.shape.id}></div>
+  {/if}
+{/snippet}
+
+{#snippet idStatus(entry)}
+  {#if entry.status === 'add'}<span class="mi-idst new">new</span>
+  {:else if entry.status === 'same'}<span class="mi-idst">the profile's</span>
+  {:else if entry.status === 'differs'}<span class="mi-idst warn" title="The profile's own value is kept">the profile has {entry.has}</span>{/if}
+{/snippet}
 
 <style>
   .mi-drop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px dashed var(--line-2);border-radius:12px;padding:12px 16px;margin-bottom:16px;max-width:980px}
@@ -720,6 +864,34 @@
   .mi-tline.hit{background:rgba(77,214,160,.14);cursor:pointer}
   .mi-tline.out{background:rgba(120,120,120,.1);text-decoration:line-through;text-decoration-color:rgba(0,0,0,.25)}
   .mi-tline.sel{background:rgba(10,132,255,.2);box-shadow:inset 3px 0 0 #0a84ff}
+  .mi-tline.fmt{background:rgba(10,132,255,.2);box-shadow:inset 3px 0 0 #0a84ff}
+  .mi-hl.fmt{pointer-events:none}
+  .mi-view{margin-right:6px}
+  .mi-view b{margin-left:3px;font-weight:600}
+  .mi-fmt-ids{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+  .mi-fmt-id{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .mi-fmt-id>span:first-child{width:78px;color:var(--txt-faint);font-size:11.5px}
+  .mi-fmt-id code,.mi-tokens{font-family:'JetBrains Mono',monospace;font-size:11.5px}
+  .mi-fmt-id i{font-style:normal;color:var(--txt-faint);font-size:11.5px}
+  .mi-fmt-id i.proved{color:var(--accent)}
+  .mi-idst{font-size:10.5px;color:var(--txt-faint);border:1px solid var(--line-2);border-radius:9px;padding:0 6px}
+  .mi-idst.new{color:var(--accent);border-color:var(--accent-dim)}
+  .mi-idst.warn{color:var(--amber);border-color:var(--amber-dim)}
+  .mi-shape{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px}
+  .mi-shape:hover{background:var(--panel-2)}
+  .mi-shape.sel{background:rgba(10,132,255,.14);box-shadow:inset 3px 0 0 #0a84ff}
+  .mi-shape.out{opacity:.55}
+  .mi-shape-head{display:flex;align-items:center;gap:8px}
+  .mi-shape-id{font-family:'JetBrains Mono',monospace;font-size:12px}
+  .mi-kind{font-size:10.5px;color:var(--blue);border:1px solid var(--line-2);border-radius:9px;padding:0 6px}
+  .mi-shape-name{color:var(--txt-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .mi-shape-head .mi-pg{margin-left:auto}
+  .mi-have{color:var(--accent);width:13px;text-align:center}
+  .mi-tokens{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px 21px}
+  .mi-tokens span{padding:1px 4px;border-radius:3px;background:var(--bg)}
+  .mi-tokens .var{color:var(--accent)}
+  .mi-shape-note{margin:3px 0 0 21px;font-size:11.5px;color:var(--txt-faint)}
+  .mi-shape-note.warn{color:var(--amber)}
 
   .mi-filters{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--bg-2)}
   .mi-seg{display:flex;border:1px solid var(--line-2);border-radius:6px;overflow:hidden}

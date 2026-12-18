@@ -407,7 +407,7 @@
       {/if}
       <!-- Outside the branch above: the manual under review stays open when it starts the model. -->
       <div class={['screen', activeScreen === 'manual' && 'active']}>
-        <DpdManualImportScreen {model} shown={activeScreen === 'manual'} onAdopt={adoptModel} onVerify={() => (activeScreen = 'capture')} />
+        <DpdManualImportScreen {model} {merged} shown={activeScreen === 'manual'} onAdopt={adoptModel} onVerify={() => (activeScreen = 'capture')} />
       </div>
     </div>
   </div>

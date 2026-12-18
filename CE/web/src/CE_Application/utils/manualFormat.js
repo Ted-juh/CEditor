@@ -22,6 +22,9 @@
 // §1). A checksum fitted by a printed example is proven arithmetic, not a proven device.
 
 import { CHECKSUM_ALGORITHMS, computeChecksum } from './checksums.js';
+import { validateProfile } from '../generated/dpd/validate.mjs';
+
+const validate = (model) => { const { ok, errors } = validateProfile(model); return { ok, errors }; };
 
 /** The checksum types a profile can hold (dpd.schema.json), and what each catalogue id is called there. */
 const PROFILE_CHECKSUM = { 'roland-7bit': 'roland-7bit', 'sum-7bit': 'sum-7bit', 'xor-7bit': 'xor' };
@@ -130,9 +133,19 @@ export function pageColumns(page) {
   best.x = (best.from + best.to) / 2;
   const side = (keep) => lines.map((l) => {
     const kept = (l.cells ?? []).filter((c) => keep(c));
-    return kept.length ? { ...l, text: kept.map((c) => c.text).join('   '), cells: kept } : null;
+    if (!kept.length) return null;
+    // The line's box narrowed to its side, so what is found there is lit there.
+    const bbox = l.bbox ? [Math.min(...kept.map((c) => c.x0)), l.bbox[1], Math.max(...kept.map((c) => c.x1)), l.bbox[3]] : l.bbox;
+    return { ...l, text: kept.map((c) => c.text).join('   '), cells: kept, bbox };
   }).filter(Boolean);
   return [...side((c) => c.x0 < best.x), ...side((c) => c.x0 >= best.x)];
+}
+
+/** The box round some lines of a page, leaving out those carried over from the next page. */
+function boxOf(lines) {
+  const boxes = lines.filter((l) => l.bbox && l.line < 1000).map((l) => l.bbox);
+  if (!boxes.length) return null;
+  return [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
 }
 
 /**
@@ -175,7 +188,7 @@ export function findMessages(pages, { legend = () => null } = {}) {
         }
         const bytes = run.filter((t) => t.kind !== 'more');
         if (!open && bytes.length >= 5 && bytes.filter((t) => t.kind === 'byte').length >= 2) {
-          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[last].line, tokens: run, labels: null, text: lines.slice(i, last + 1).map((l) => l.text).join(' ') }));
+          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[last].line, bbox: boxOf(lines.slice(i, last + 1)), tokens: run, labels: null, text: lines.slice(i, last + 1).map((l) => l.text).join(' ') }));
           i = last;
           continue;
         }
@@ -200,7 +213,7 @@ export function findMessages(pages, { legend = () => null } = {}) {
           if (isF7(row.token)) break;
         }
         if (isF7(run.at(-1)) && run.length >= 5) {
-          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[j].line, tokens: run, labels, text: lines.slice(i, j + 1).map((l) => l.text).join('\n') }));
+          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[j].line, bbox: boxOf(lines.slice(i, j + 1)), tokens: run, labels, text: lines.slice(i, j + 1).map((l) => l.text).join('\n') }));
           i = j;
         }
       }
@@ -360,6 +373,7 @@ export function describe(found) {
     page: found.page,
     line: found.line,
     lastLine: found.lastLine,
+    bbox: found.bbox ?? null,
     text: found.text,
     example,
     bytes: example ? tokens.map((t) => t.value) : null,
@@ -474,11 +488,17 @@ function exampleFits(example, diagram) {
   };
   // Where the sum may start: at the address, the size or the data (Roland's runs from the address,
   // a Yamaha dump's from the data after its byte count); the example decides which.
-  const starts = [...new Set(['address', 'size', 'slot', 'data'].map((r) => at(r)).filter((k) => k >= 0))].sort((a, b) => a - b);
+  const byStart = new Map();
+  for (const role of ['address', 'size', 'slot', 'bank', 'data']) {
+    const k = at(role);
+    if (k >= 0 && (!byStart.has(k) || role !== 'data')) byStart.set(k, role);
+  }
+  const starts = [...byStart.keys()].sort((a, b) => a - b);
   return {
     checksum: diagram.checksumAt != null ? diagram.checksumAt + shift : null,
     from: starts[0] ?? null,
     starts,
+    startRoles: starts.map((k) => byStart.get(k)),
     to: (diagram.checksumAt != null ? diagram.checksumAt + shift : ex.length - 1) - 1,
   };
 }
@@ -501,7 +521,9 @@ export function fitChecksum(diagrams, examples, hints = []) {
   if (proven.length) {
     // The earliest start that some algorithm holds for on every example.
     let holding = [];
-    for (const start of proven[0].place.starts) {
+    let fromRole = null;
+    for (const [n, start] of proven[0].place.starts.entries()) {
+      fromRole = proven[0].place.startRoles[n];
       const from = (place) => place.starts[proven[0].place.starts.indexOf(start)] ?? place.from;
       holding = CHECKSUM_ALGORITHMS.filter((a) => a.width === 1).filter((a) => proven.every(({ example, place }) =>
         computeChecksum(a.id, example.bytes.slice(from(place), place.to + 1)) === example.bytes[place.checksum]));
@@ -517,6 +539,7 @@ export function fitChecksum(diagrams, examples, hints = []) {
         type: PROFILE_CHECKSUM[best.id] ?? null,
         label: best.label,
         proof: 'example',
+        fromRole,
         alsoFits: holding.filter((a) => a !== best).map((a) => a.id),
         examples: proven.map(({ example, place }) => ({ page: example.page, line: example.line, text: example.text, from: place.from, to: place.to, at: place.checksum })),
       };
@@ -565,7 +588,9 @@ export function readCommands(pages) {
       const value = parseInt(byte[1], 16);
       if (commands.has(value)) continue;
       // The name without the table's ruling and the byte in its other notations.
-      const name = tokensOf(line.text.replace(byte[0], ' ')).filter((w) => !readByteToken(w) || /^[A-Za-z]{3,}$/.test(w)).join(' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+      // A bullet the PDF gives as a letter (a ❍ in a symbol font reads "m") is not part of the name.
+      const name = tokensOf(line.text.replace(byte[0], ' ')).filter((w) => !readByteToken(w) || /^[A-Za-z]{3,}$/.test(w)).join(' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
+        .replace(/^[a-z]\s+(?=[A-Z])/, '');
       commands.set(value, { value, name, page: page.number, line: line.line });
     }
   }
@@ -589,6 +614,15 @@ export function readModelId(pages) {
  * the address width, the model ID, the commands by name, the printed examples, and the checksum with
  * its proof. Nothing here is confirmed: a message built from it, answered by the synth, does that.
  */
+/** What a diagram's own table calls its command byte ("DATA FORMAT ERROR 26H"), without the byte. */
+function commandLabel(d) {
+  const k = d.roles.indexOf('command');
+  const label = k >= 0 ? d.labels?.[k] : null;
+  if (!label) return null;
+  const words = tokensOf(label).filter((w) => !readByteToken(w) || /^[A-Za-z]{3,}$/.test(w)).join(' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+  return /[A-Za-z]{3,}/.test(words) && !/^(?:command|function)(?:\s*id)?$/i.test(words) ? words : null;
+}
+
 /** With the model ID known from a byte table: those bytes of a diagram are the model, any after them the command. */
 function splitModel(diagram, model) {
   if (diagram.labels) return diagram;
@@ -691,8 +725,10 @@ export function readMessageFormat(pages) {
     page: d.page,
     line: d.line,
     text: d.text,
+    lastLine: d.lastLine,
+    bbox: d.bbox,
     command: d.command,
-    commandName: d.command != null ? commands.get(d.command)?.name ?? null : null,
+    commandName: d.command != null ? commands.get(d.command)?.name ?? commandLabel(d) : null,
     template: templateOf(d),
     roles: d.roles,
     // A message that carries no data asks for it: an address and a size (RQ1), an address alone, a
@@ -702,6 +738,7 @@ export function readMessageFormat(pages) {
     deviceHigh: d.deviceNibble,
     ...(differs.has(d) ? { differs: differs.get(d) } : {}),
   }));
+  nameShapes(shapes);
   return {
     manufacturer: vendor ? { bytes: vendor.manufacturer, name: vendor.manufacturerName } : null,
     deviceId: vendor?.deviceNibble != null ? { nibble: vendor.deviceNibble } : null,
@@ -714,4 +751,160 @@ export function readMessageFormat(pages) {
     checksum,
     hints,
   };
+}
+
+/**
+ * An id for each shape, as a profile names its message shapes: the manual's own short name for the
+ * command where it gives one (DT1, RQ1), else what the message does (dump, change, request), and the
+ * device byte's kind where that is what tells them apart (Yamaha's 0n, 1n, 3n).
+ */
+function nameShapes(shapes) {
+  const taken = new Set();
+  for (const s of shapes) {
+    const words = `${s.commandName ?? ''}`;
+    // A short code in capitals among ordinary words (DT1, SNDR): the manual's own name for it.
+    const caps = /[a-z]/.test(words) ? words.match(/\b[A-Z]{2,4}\d?\b/g) : null;
+    const code = words.match(/\b(?:DT|RQ)\d\b/i)?.[0] ?? caps?.at(-1);
+    const named = words.replace(/[^A-Za-z ]+/g, ' ').trim().split(/\s+/).filter((w) => w.length > 1 && !/^(?:command|id|the|of|data)$/i.test(w)).slice(0, 4).join('-').toLowerCase();
+    const does = s.request ? 'request' : s.roles.includes('data') && s.roles.includes('size') ? 'dump' : s.roles.includes('data') ? (s.roles.includes('address') ? 'change' : 'dump') : 'message';
+    let base = code ? code.toLowerCase() : named || does;
+    if (!code && !named && s.deviceHigh != null && s.deviceHigh !== 0) base = `${does}-${(s.deviceHigh >> 4).toString(16)}n`;
+    let id = base;
+    for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+    taken.add(id);
+    s.id = id;
+  }
+}
+
+const ROLE_VARIABLE = { address: '$address', size: '$size', slot: '$slot', bank: '$bank', data: '$encodedValue' };
+const hexBytes = (bytes) => bytes.map(hex2).join(' ');
+
+/**
+ * The checksum a shape carries, in the profile's terms: its type, and the range it covers from one
+ * of the template's parts to another. The range starts where the printed examples proved it does,
+ * else at the first part after the header (as Roland's, from the address; Yamaha's, from the byte
+ * count). Null when the shape has no checksum byte or the type is not one a profile can hold.
+ */
+export function shapeChecksum(shape, checksum) {
+  const at = shape.template.indexOf('$checksum');
+  if (at < 0 || !checksum?.type || checksum.type === 'none') return null;
+  const parts = shape.template.slice(0, at).filter((t) => Object.values(ROLE_VARIABLE).includes(t));
+  if (!parts.length) return null;
+  const wanted = checksum.fromRole && ROLE_VARIABLE[checksum.fromRole];
+  const from = wanted && parts.includes(wanted) ? wanted : parts[0];
+  return { type: checksum.type, from, to: parts.at(-1) };
+}
+
+/**
+ * The device byte a profile keeps as its default, and what each shape's device byte becomes. Where
+ * the manual gives the device ID as a channel in the low nibble (1nH, 3g), the high nibble is part of
+ * the message: the default is that of the message that changes a parameter (Yamaha's 1n), and a
+ * shape whose high nibble differs prints it with the first channel (20 for 2n), as the profiles do.
+ */
+export function deviceBytes(format) {
+  const shapes = format?.shapes ?? [];
+  const nibbled = shapes.filter((s) => s.deviceHigh != null && s.template.includes('$deviceId'));
+  if (!nibbled.length) return { deviceId: null, literal: new Map() };
+  const change = nibbled.find((s) => !s.request && !s.template.includes('$size')) ?? nibbled[0];
+  const literal = new Map();
+  for (const s of nibbled) if (s.deviceHigh !== change.deviceHigh) literal.set(s, hex2(s.deviceHigh));
+  return { deviceId: hex2(change.deviceHigh), literal };
+}
+
+/** A template as bytes and names, the model ID written out, so 00 00 41 and $modelId compare equal. */
+const spelled = (template, model) => (template ?? []).flatMap((t) => (t === '$modelId' && model ? model.split(/\s+/) : String(t).split(/\s+/))).map((t) => t.toUpperCase());
+const sameTemplate = (a, b, model) => {
+  const x = spelled(a, model);
+  const y = spelled(b, model);
+  return x.length === y.length && x.every((t, i) => t === y[i]);
+};
+
+/**
+ * What adding the chosen parts of a manual's format to a profile would do, without doing it: for
+ * each shape, `add`, or `same` (the profile already has it, often from its family template), or
+ * `clash` (the profile has a shape by that id that is built differently); and for the IDs, whether
+ * each is new, the same, or different from what the profile has.
+ */
+export function formatPlan(merged, format) {
+  const have = merged?.messageShapes ?? [];
+  const { literal } = deviceBytes(format);
+  const model = format?.modelId?.bytes?.length ? hexBytes(format.modelId.bytes) : merged?.modelId ?? null;
+  const shapes = (format?.shapes ?? []).map((s) => {
+    const template = s.template.map((t) => (t === '$deviceId' && literal.has(s) ? literal.get(s) : t));
+    const same = have.find((h) => sameTemplate(h.template ?? [], template, model));
+    const clash = !same && have.find((h) => h.id === s.id);
+    return { shape: s, template, status: same ? 'same' : clash ? 'clash' : 'add', with: same?.id ?? clash?.id ?? null };
+  });
+  const compare = (mine, theirs) => (mine == null ? null : theirs == null || theirs === '' ? 'add' : theirs.toUpperCase() === mine.toUpperCase() ? 'same' : 'differs');
+  const manufacturerId = format?.manufacturer ? hexBytes(format.manufacturer.bytes) : null;
+  const modelId = format?.modelId?.bytes?.length ? hexBytes(format.modelId.bytes) : null;
+  const { deviceId } = deviceBytes(format);
+  return {
+    shapes,
+    ids: {
+      manufacturerId: { value: manufacturerId, status: compare(manufacturerId, merged?.manufacturerId), has: merged?.manufacturerId ?? null },
+      modelId: { value: modelId, status: compare(modelId, merged?.modelId), has: merged?.modelId ?? null },
+      deviceId: { value: deviceId, status: compare(deviceId, merged?.deviceId), has: merged?.deviceId ?? null },
+    },
+  };
+}
+
+/**
+ * The chosen shapes and IDs added to a model, as a copy: each shape marked imported and unverified,
+ * citing its page and line, and its checksum's range in the profile's terms; an ID set only where
+ * the profile (with its family) has none, never changed. `chosen`: the shape ids to add, and `ids`
+ * to set the IDs. The document is the one the model already cites for this file, or appended.
+ * `{ ok, model, added, same, kept, errors }`.
+ */
+export function formatToModel(model, merged, format, { chosen = [], ids = true, source = {} } = {}) {
+  const next = JSON.parse(JSON.stringify(model ?? {}));
+  const plan = formatPlan(merged ?? next, format);
+  next.sources ??= [];
+  let doc = next.sources.findIndex((d) => (source.sha256 && d.sha256 === source.sha256) || (!source.sha256 && source.file && d.file === source.file));
+  const pages = [...new Set(plan.shapes.filter((p) => chosen.includes(p.shape.id)).map((p) => p.shape.page))].sort((a, b) => a - b);
+  const note = `Message format read by the manual importer from page${pages.length === 1 ? '' : 's'} ${pages.join(', ')}: the shapes and IDs it gives are unverified until the device answers a message built from them.`;
+  if (doc < 0) {
+    next.sources.push({
+      type: 'manual',
+      ...(source.title ? { title: source.title } : {}),
+      ...(source.file ? { file: source.file } : {}),
+      ...(source.sha256 ? { sha256: source.sha256 } : {}),
+      notes: note,
+    });
+    doc = next.sources.length - 1;
+  } else {
+    next.sources[doc] = { ...next.sources[doc], notes: `${next.sources[doc].notes ? `${next.sources[doc].notes} ` : ''}${note}` };
+  }
+  let kept = 0;
+  if (ids) {
+    for (const [field, entry] of Object.entries(plan.ids)) {
+      if (entry.status === 'add') next[field] = entry.value;
+      else if (entry.status === 'differs') kept += 1;
+    }
+  }
+  next.messageShapes ??= [];
+  const taken = new Set([...(merged?.messageShapes ?? []), ...next.messageShapes].map((s) => s.id));
+  let added = 0;
+  let same = 0;
+  for (const p of plan.shapes) {
+    if (!chosen.includes(p.shape.id)) continue;
+    if (p.status === 'same') { same += 1; continue; }
+    let id = p.status === 'clash' ? `${p.shape.id}-manual` : p.shape.id;
+    for (let n = 2; taken.has(id); n += 1) id = `${p.status === 'clash' ? `${p.shape.id}-manual` : p.shape.id}-${n}`;
+    taken.add(id);
+    const checksum = shapeChecksum(p.shape, format.checksum);
+    next.messageShapes.push({
+      id,
+      kind: 'sysex',
+      template: p.template,
+      ...(checksum ? { checksum } : {}),
+      source: { doc, page: p.shape.page, line: p.shape.line },
+      provenance: {
+        source: 'imported', verifiedRoundTrip: false, verifiedFullDump: false, verifiedOnHardware: null,
+        confirmations: 0, contributors: [], importedFrom: 'manual',
+      },
+    });
+    added += 1;
+  }
+  return { model: next, added, same, kept, ...validate(next) };
 }
