@@ -66,6 +66,7 @@ function Find-InnoCompiler {
 . (Join-Path $PSScriptRoot "Find-VcRedist.ps1")
 
 . (Join-Path $PSScriptRoot "Invoke-Logged.ps1")
+. (Join-Path $PSScriptRoot "Sync-WebDependencies.ps1")
 
 function Reset-Directory([string]$Path) {
     $resolved = [System.IO.Path]::GetFullPath($Path)
@@ -86,19 +87,7 @@ function Build-Frontend([string]$RepoRoot) {
     # Always rebuild the UI bundle. The previous "skip if dist looks fresh"
     # shortcut caused stale-UI bugs (a pulled fix would never reach the build),
     # so correctness wins over the few seconds saved.
-    if (-not (Test-Path (Join-Path $frontendRoot "node_modules"))) {
-        Write-Host "Installing frontend dependencies (npm ci)..."
-        Push-Location $frontendRoot
-        try {
-            Invoke-Logged 'npm ci'
-            if ($LASTEXITCODE -ne 0) {
-                throw "npm ci failed."
-            }
-        }
-        finally {
-            Pop-Location
-        }
-    }
+    Sync-WebDependencies $frontendRoot
 
     Write-Host "Building frontend bundle (fresh build)..."
     Push-Location $frontendRoot

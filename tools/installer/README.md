@@ -44,7 +44,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1
 
 What the script does:
 
-1. Runs `npm run build` in `CE/web`.
+1. Runs `npm ci` in `CE/web` when `package-lock.json` has changed since the last install (or
+   `node_modules` is missing), then `npm run build`. `tools/scripts/Sync-WebDependencies.ps1` keeps
+   the lockfile's hash in `node_modules\.ceditor-lockfile.sha256` to tell.
 2. Configures CMake with `CEDITOR_DEV_MODE=OFF`.
 3. Builds the Release native app.
 4. Stages the install tree into `build\package\stage\CEditor` using `cmake --install`.
