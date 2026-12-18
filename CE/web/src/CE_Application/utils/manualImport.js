@@ -860,7 +860,8 @@ function settleAddresses(rows) {
   for (const row of rows) {
     const rowKey = `${row.table}\u0000${row.group}`;
     if (row.address && row.cc == null && DECLARES_SIZE.test(norm(row.name))) {
-      if (block && rowKey === key) block.size = addressValue(row.address.bytes);
+      // The size line ends its block; it carries no group of its own, so its table says whose it is.
+      if (block && block.table === row.table) block.size = addressValue(row.address.bytes);
       block = null;
       continue;
     }
@@ -868,6 +869,7 @@ function settleAddresses(rows) {
     if (!row.address) continue;
     if (!block || rowKey !== key || addressValue(row.address.bytes) === 0) {
       block = [];
+      block.table = row.table;
       blocks.push(block);
       key = rowKey;
     }
@@ -919,6 +921,7 @@ function settleAddresses(rows) {
       drop(row, 'The address is out of order with the rows around it, so');
     });
     if (Number.isFinite(table.size)) {
+      for (const row of table) if (row.block) row.block.size = table.size;
       for (const row of table) {
         if (row.address && addressValue(row.address.bytes) >= table.size) {
           drop(row, `The table declares ${table.size} bytes and this address is past them, so`);
@@ -1153,14 +1156,17 @@ function scopeFor(scopes, row) {
     ...(block.stride ? { stride: block.stride } : {}),
     instances: block.instances,
   };
+  // The block's length as the map declares it ("Total Size"), in its addresses' width: its dump's.
+  const size = Number.isFinite(block.size) && block.base ? sevenBitHex(block.size, block.base.split(/\s+/).length) : null;
   const key = slug(block.name);
   for (let n = 1; ; n += 1) {
     const at = n === 1 ? key : `${key}-${n}`;
     const scope = scopes[at];
-    if (!scope) return (scopes[at] = { ...want, parameters: [] });
+    if (!scope) return (scopes[at] = { ...want, ...(size ? { size } : {}), parameters: [] });
     if (scope.label === want.label && scope.base === want.base && scope.stride === want.stride
       && (scope.instances ?? 1) === want.instances) {
       scope.parameters ??= [];
+      if (size && !scope.size) scope.size = size;
       return scope;
     }
   }
@@ -1206,6 +1212,202 @@ export function linkToFormat(model, merged = model) {
 }
 
 const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+
+/** `n` as `width` seven-bit bytes, high first, as an address map writes a size: 61, 4 -> "00 00 00 3D". */
+function sevenBitHex(n, width) {
+  const out = [];
+  for (let i = 0; i < width; i += 1) { out.unshift(hex2(n % 128)); n = Math.floor(n / 128); }
+  return out.join(' ');
+}
+
+const sysexShapes = (model) => (model?.messageShapes ?? []).filter((shape) => shape?.kind === 'sysex' && Array.isArray(shape.template));
+const named = (shape) => shape.template.filter((t) => typeof t === 'string' && t.startsWith('$'));
+
+/**
+ * The message a block arrives in, whole: a bulk dump's shape (`$size`, the byte count, before
+ * `$address` and the data: Yamaha's), else the change message (a Roland DT1 carries a whole block as
+ * well as one value). Null if the profile has neither.
+ */
+export function blockShape(model) {
+  const bulk = sysexShapes(model).find((shape) => {
+    const n = named(shape);
+    return n.includes('$size') && n.includes('$address') && n.includes('$encodedValue')
+      && n.every((t) => t === '$size' || PLACEHOLDERS.has(t));
+  });
+  return bulk ?? changeShape(model);
+}
+
+/**
+ * The message that asks for a block: a shape with `$address` and no data. One with `$size` first
+ * (a Roland RQ1 asks for so many bytes); else, of several, the one whose device byte is the dump's
+ * plus 20 (Yamaha's bulk request, 2n, to its bulk dump's 0n; 3n asks for one parameter).
+ */
+export function blockRequestShape(model, dumpShape) {
+  const asks = sysexShapes(model).filter((shape) => {
+    const n = named(shape);
+    return n.includes('$address') && !n.includes('$encodedValue') && n.every((t) => t === '$size' || PLACEHOLDERS.has(t));
+  });
+  const sized = asks.find((shape) => shape.template.includes('$size'));
+  if (sized) return sized;
+  const device = dumpShape?.template?.[2];
+  if (asks.length > 1 && /^[0-7][0-9A-F]$/i.test(device ?? '')) {
+    const bulk = asks.find((shape) => /^[0-9A-F]{2}$/i.test(shape.template[2]) && parseInt(shape.template[2], 16) === parseInt(device, 16) + 0x20);
+    if (bulk) return bulk;
+  }
+  return asks[0] ?? null;
+}
+
+/**
+ * The block dump's framing for a block starting at `address` (its bytes, hex) of `size` bytes: the
+ * shape's bytes up to the data, with the address (and a bulk dump's byte count, two seven-bit bytes)
+ * written in, where the data starts, and the checksum's range in it. Null when the shape asks for an
+ * ID the profile has not got.
+ */
+export function blockFrame(shape, address, size, modelId) {
+  const modelBytes = modelId ? modelId.split(/\s+/).filter(Boolean) : null;
+  const prefix = [];
+  const at = {};
+  for (const token of shape.template) {
+    if (token === '$encodedValue') break;
+    at[token] = prefix.length;
+    if (token === '$modelId') { if (!modelBytes) return null; prefix.push(...modelBytes); }
+    else if (token === '$address') prefix.push(...address.split(/\s+/));
+    else if (token === '$size') prefix.push(...sevenBitHex(size, 2).split(' '));
+    else if (token === '$checksum') return null;
+    else prefix.push(token);
+  }
+  const offset = prefix.length;
+  const after = shape.template.slice(shape.template.indexOf('$encodedValue') + 1);
+  const hasSum = after.includes('$checksum') && shape.checksum && shape.checksum.type !== 'none';
+  const from = hasSum ? (shape.checksum.from === '$encodedValue' ? offset : at[shape.checksum.from]) : null;
+  return {
+    prefix,
+    payload: { offset, size },
+    ...(hasSum && from != null ? { checksum: { type: shape.checksum.type, fromOffset: from, toOffset: offset + size - 1, byteOffset: offset + size } } : {}),
+    bytes: offset + size + (hasSum ? 1 : 0) + 1,
+  };
+}
+
+/**
+ * A dump for each block of the manual's address map the profile places parameters in (a scope with
+ * a `base`), in place on `model`, once the profile has the message a block arrives in (blockShape,
+ * looked for in `merged`): framed at the block's start, as long as the map declares it ("Total
+ * Size"), else as far as its last parameter reaches; each parameter at its address; one dump an
+ * instance (Tone 1, Tone 2...). With the request that asks for it, where the profile has one. A block
+ * the profile already frames the same is left to it; one framed before (`manualBlock`) gets the
+ * parameters added since. `{ framed, notes }`.
+ */
+export function blockDumps(model, merged = model, { declared = [] } = {}) {
+  const shape = blockShape(merged);
+  const notes = [];
+  if (!shape) return { framed: 0, notes };
+  const ask = blockRequestShape(merged, shape);
+  const modelId = model.modelId ?? merged?.modelId ?? null;
+  let framed = 0;
+  model.dumps ??= [];
+  model.requests ??= [];
+  const filled = (prefix) => prefix.flatMap((t) => (t === '$modelId' && modelId ? modelId.split(/\s+/) : [t])).join(' ').toUpperCase();
+  const toValue = (hex) => addressValue(hex.split(/\s+/).map((b) => parseInt(b, 16)));
+  // A dump framed already: the profile's own (or its family's), or one of these framed another way.
+  const framedAlready = (prefix, marker) => [...(merged?.dumps ?? []), ...model.dumps]
+    .some((d) => d.manualBlock !== marker && d.message?.matcher?.prefix && filled(d.message.matcher.prefix) === filled(prefix));
+  const place = ({ marker, label, name, frame, layout, address, size, width }) => {
+    let dump = model.dumps.find((d) => d.manualBlock === marker);
+    if (!dump) {
+      const taken = new Set(model.dumps.map((d) => d.id));
+      let id = label;
+      for (let n = 2; taken.has(id); n += 1) id = `${label}-${n}`;
+      dump = { id, manualBlock: marker };
+      model.dumps.push(dump);
+    }
+    Object.assign(dump, {
+      name,
+      kind: 'patch',
+      message: {
+        matcher: { prefix: frame.prefix, suffix: ['F7'] },
+        payload: frame.payload,
+        ...(frame.checksum ? { checksum: frame.checksum } : {}),
+        completion: { messages: 1, bytes: frame.bytes },
+      },
+      layout,
+      ...(layout.length ? {} : { frameOnly: true }),
+      provenance: unverified(),
+    });
+    if (layout.length) delete dump.frameOnly;
+    if (ask) {
+      const id = `request-${dump.id}`;
+      const request = {
+        id, name: `Request ${dump.name}`, shape: ask.id, address,
+        ...(ask.template.includes('$size') ? { size: sevenBitHex(size, width) } : {}),
+        response: { kind: 'bulkDump', dump: dump.id },
+      };
+      const index = model.requests.findIndex((r) => r.id === id);
+      if (index >= 0) model.requests[index] = request; else model.requests.push(request);
+      dump.request = id;
+    }
+    framed += 1;
+  };
+  for (const [key, scope] of Object.entries(model.scopes ?? {})) {
+    if (!scope.base) continue;
+    const params = (scope.parameters ?? []).filter((p) => p.address && p.provenance?.importedFrom === 'manual');
+    if (!params.length) continue;
+    const at = (p) => toValue(p.address);
+    // Two parameters on one byte: rows of another block read into this one. Not framed until fixed.
+    const seen = new Set();
+    const twice = params.find((p) => {
+      for (let b = at(p); b < at(p) + (p.size ?? 1); b += 1) {
+        if (seen.has(b)) return true;
+        seen.add(b);
+      }
+      return false;
+    });
+    if (twice) {
+      notes.push(`${scope.label}: ${twice.name ?? twice.id} shares address ${twice.address} with another parameter, so no dump is framed for it. Check which block each row belongs to.`);
+      continue;
+    }
+    const reach = Math.max(...params.map((p) => at(p) + (p.size ?? 1)));
+    const declaredSize = scope.size ? toValue(scope.size) : null;
+    const size = declaredSize ?? reach;
+    if (declaredSize == null) notes.push(`${scope.label}: the map gives no size, so its dump is framed as far as its last parameter (${size} bytes).`);
+    const width = scope.base.split(/\s+/).length;
+    const count = scope.instances ?? 1;
+    const stride = scope.stride ? toValue(scope.stride) : 0;
+    const base = toValue(scope.base);
+    for (let i = 0; i < count; i += 1) {
+      const address = sevenBitHex(base + stride * i, width);
+      const frame = blockFrame(shape, address, size, modelId);
+      if (!frame) { notes.push(`${scope.label}: the dump needs the model ID, which the profile has not got yet.`); break; }
+      const marker = `${key}#${i}`;
+      if (framedAlready(frame.prefix, marker)) continue;
+      const label = count > 1 ? `${key}${i + 1}` : key;
+      // A value split some way the reader cannot name is read back only: not laid out.
+      const layout = params
+        .filter((p) => p.encoding || (p.size ?? 1) === 1)
+        .map((p) => ({ param: `${label}.${p.id}`, offset: at(p) }))
+        .filter((e) => e.offset < size)
+        .sort((a, b) => a.offset - b.offset);
+      place({ marker, label, name: count > 1 ? `${scope.label} ${i + 1}` : scope.label, frame, layout, address, size, width });
+    }
+  }
+  // The blocks a bulk dump table lists (readBlockTable), framed with no layout where no address map
+  // gave their parameters: a dump the device can be asked for, and Capture can learn from.
+  for (const block of declared) {
+    const width = block.base.split(/\s+/).length;
+    const stride = block.stride ? toValue(block.stride) : 0;
+    for (let i = 0; i < (block.instances ?? 1); i += 1) {
+      const address = sevenBitHex(toValue(block.base) + stride * i, width);
+      const frame = blockFrame(shape, address, block.size, modelId);
+      if (!frame) { notes.push(`${block.name}: the dump needs the model ID, which the profile has not got yet.`); break; }
+      const marker = `table:${block.page}:${block.line}#${i}`;
+      if (framedAlready(frame.prefix, marker)) continue;
+      const label = slug(block.instances > 1 ? `${block.name} ${i + 1}` : block.name);
+      place({ marker, label, name: block.instances > 1 ? `${block.name} ${i + 1}` : block.name, frame, layout: [], address, size: block.size, width });
+    }
+  }
+  if (!model.dumps.length) delete model.dumps;
+  if (!model.requests.length) delete model.requests;
+  return { framed, notes };
+}
 
 /**
  * Each place a row read from a dump table has (`row.dump`), laid out in the model's dumps for that
@@ -1327,10 +1529,12 @@ export function addCandidatesToModel(model, rows, source = {}, { merged = null, 
     added += 1;
   }
   const laid = placed.length ? layDumps(next, placed, doc) : 0;
-  // Sent through the change message the profile already has, its own or one it inherits.
+  // Sent through the change message the profile already has, its own or one it inherits, and each
+  // block of the address map framed as the dump it arrives in.
   const linked = linkToFormat(next, merged ?? next);
+  const blocks = blockDumps(next, { ...(merged ?? next), modelId: next.modelId ?? merged?.modelId, messageShapes: [...(next.messageShapes ?? []), ...(merged?.messageShapes ?? [])] });
   const { ok, errors } = validateProfile(next);
-  return { ok, model: next, added, skipped, linked, laid, errors };
+  return { ok, model: next, added, skipped, linked, laid, blocks: blocks.framed, blockNotes: blocks.notes, errors };
 }
 
 function summarise(rows) {

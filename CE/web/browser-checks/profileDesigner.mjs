@@ -620,6 +620,52 @@ await check('From the manual, message format: the shapes a manual explains, lit 
   await page.close();
 });
 
+await check('From the manual, dumps by address: each block of the address map framed at its start, asked for by the RQ1, and added', async () => {
+  const { page, errors } = await open('arturia-microfreak');
+  await shown(page, 15000);
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = [
+    'Parameter Address Map',
+    '| Start Address | Description          |',
+    '| 20 00 00 00   | Temporary Tone       |',
+    '* Temporary Tone',
+    '| Offset Address |                     |',
+    '|   00 00 00    | Tone Common         |',
+    '|   00 01 00    | Tone Filter         |',
+    '* Tone Common',
+    '|   00 00 | 0aaa aaaa | Tone Level   (0 - 127) |',
+    '|   00 01 | 0aaa aaaa | Tone Pan   (0 - 127)   |',
+    '| 00 00 00 03 | Total Size                  |',
+    '* Tone Filter',
+    '|   00 00 | 0aaa aaaa | Cutoff   (0 - 127)    |',
+    '|   00 01 | 0aaa aaaa | Resonance   (0 - 127) |',
+    '| 00 00 00 02 | Total Size                  |',
+    'Data Request 1 RQ1 11H',
+    'F0H 41H dev 00H 00H 5BH 11H aaH bbH ccH ddH ssH ttH uuH vvH sum F7H',
+    'Data Set 1 DT1 12H',
+    'F0H 41H dev 00H 00H 5BH 12H aaH bbH ccH ddH eeH ... ffH sum F7H',
+    'For example, F0 41 10 00 00 5B 12 20 00 00 00 63 7D F7 sets the Tone Level to 99.',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'xr9.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await page.locator('.screen.active button', { hasText: 'Add 4 to this profile' }).click();
+  await page.locator('.screen.active .mi-view-format').click();
+  const card = page.locator('.screen.active .mi-dec-blocks');
+  await card.waitFor();
+  const said = (await card.textContent()).replace(/\s+/g, ' ');
+  assert.match(said, /2 dumps, unconfirmed/);
+  assert.match(said, /Tone Common: 20 00 00 00, 3 bytes, 2 values laid out, asked for with rq1\./);
+  assert.match(said, /Tone Filter: 20 00 01 00, 2 bytes, 2 values laid out/);
+  assert.match(await page.locator('.screen.active .mi-add-format').textContent(), /2 dumps/);
+  await page.locator('.screen.active .mi-add-format').click();
+  assert.match(await page.textContent('.screen.active'), /Added 2 message shapes and 2 dumps to this profile, marked unconfirmed\. 4 parameters from the address map now send through dt1/);
+  await page.locator('.tnode', { hasText: 'Bulk dumps' }).click();
+  const dumps = (await page.locator('.screen.active').textContent()).replace(/\s+/g, ' ');
+  assert.match(dumps, /Tone Common/);
+  assert.match(dumps, /Tone Filter/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 await check('From the manual, dumps: a dump\'s table laid out, its packing proved by the manual\'s count, and the dump added', async () => {
   const { page, errors } = await open('arturia-microfreak');
   await shown(page, 15000);

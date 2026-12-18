@@ -20,7 +20,7 @@
     SCAN_EXTENSIONS, grayFromRgba, readScannedPage, renderPdfPageGray, scanNotes, shrinkGray,
   } from '../../utils/manualScan.js';
   import { repairNames } from '../../utils/nameRepair.js';
-  import { formatPlan, formatToModel, readMessageFormat, shapeChecksum } from '../../utils/manualFormat.js';
+  import { formatPlan, formatToModel, planBlockDumps, readMessageFormat, shapeChecksum } from '../../utils/manualFormat.js';
   import { checksumDecision, chosenChecksum, chosenPacking, dumpDecision, longDecision, shownDecision } from '../../utils/formatDecisions.js';
 
   let { model = null, merged = null, shown = true, onAdopt, onVerify } = $props();
@@ -446,7 +446,10 @@
     ? new Set(Array.from({ length: Math.max(1, (shapeShown.shape.lastLine ?? shapeShown.shape.line) - shapeShown.shape.line + 1) }, (_, k) => shapeShown.shape.line + k))
     : view === 'format' && !shapeShown && litLine?.page === pageNumber ? new Set([litLine.line]) : new Set());
   let toAdd = $derived((plan?.shapes ?? []).filter((p) => p.status !== 'same' && chosenShapes[p.shape.id]).length);
-  let dumpsToAdd = $derived((plan?.dumps ?? []).filter((d) => d.status === 'add' && chosenShapes[d.dump.shape]).length);
+  // The address map's blocks (and a bulk dump table's), each the dump it arrives in.
+  let blockPlan = $derived(plan ? planBlockDumps($state.snapshot(model), merged ?? model, decided, Object.entries(chosenShapes).filter(([, on]) => on).map(([id]) => id)) : null);
+  let blockCount = $derived((blockPlan?.blocks ?? []).reduce((n, b) => n + b.instances, 0));
+  let dumpsToAdd = $derived((plan?.dumps ?? []).filter((d) => d.status === 'add' && chosenShapes[d.dump.shape]).length + blockCount);
   /** A list read as a sentence: a, b and c. */
   const inWords = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '');
   let idsToSet = $derived(takeIds ? Object.values(plan?.ids ?? {}).filter((e) => e.status === 'add').length : 0);
@@ -554,7 +557,7 @@
     onAdopt?.(out.model, { stay: true });
     result = {
       ok: true,
-      text: `Added ${out.added} parameters to this profile${out.skipped ? `; ${out.skipped} it already has by name were left as they were` : ''}.${linkedText(out.linked, out.model)}${out.laid ? ` ${out.laid} placed in ${dumpsText(out.model)}.` : ''} Ctrl+Z undoes it.`,
+      text: `Added ${out.added} parameters to this profile${out.skipped ? `; ${out.skipped} it already has by name were left as they were` : ''}.${linkedText(out.linked, out.model)}${out.laid ? ` ${out.laid} placed in ${dumpsText(out.model)}.` : ''}${out.blocks ? ` ${out.blocks} address map ${out.blocks === 1 ? 'block' : 'blocks'} framed as ${out.blocks === 1 ? 'a dump' : 'dumps'}.` : ''} Ctrl+Z undoes it.`,
     };
   }
 </script>
@@ -944,6 +947,18 @@
               {#each d.notes as n, k (k)}<span class="mi-dump-ev none">{n}</span>{/each}
             </li>
           {/each}
+        </ul>
+      </section>
+    {/if}
+    {#if blockPlan?.blocks.length || blockPlan?.notes.length}
+      <section class="mi-dec mi-dec-blocks read">
+        <div class="mi-dec-head"><b>Dumps by address</b><span class="mi-verdict read">{blockCount} {blockCount === 1 ? 'dump' : 'dumps'}, unconfirmed</span></div>
+        <div class="mi-dec-said">Each block arrives as one message, at its start address. The synth answering a request for it confirms it.</div>
+        <ul class="mi-dec-ev">
+          {#each blockPlan.blocks as b (b.key)}
+            <li class={['mi-block', b.frameOnly ? 'none' : 'ok']}><b>{b.name}</b>{b.instances > 1 ? ` ×${b.instances}` : ''}: {b.address}, {b.size} bytes{b.frameOnly ? ', no values laid out' : `, ${b.laid} ${b.laid === 1 ? 'value' : 'values'} laid out`}{b.request ? `, asked for with ${b.request}` : ''}.</li>
+          {/each}
+          {#each blockPlan.notes as n, k (k)}<li class="none">{n}</li>{/each}
         </ul>
       </section>
     {/if}

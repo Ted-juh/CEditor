@@ -68,6 +68,31 @@ function random(seed) {
 }
 
 /**
+ * Lines of text as a grey picture of a page, each set at the left as a manual sets prose and its
+ * message diagrams. `bold`: the indexes of lines set bold (headings). Returns `{ gray }`.
+ */
+export function drawLines(lines, { dpi = 300, pt = 10, width = 6.5, bold = [] } = {}) {
+  const px = (points) => (points * dpi) / 72;
+  const lineHeight = px(pt * 1.7);
+  const w = Math.round(width * dpi);
+  const h = Math.round(px(pt * 4) + lineHeight * (lines.length + 1));
+  const canvas = createCanvas(w, h);
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#111111';
+  g.textBaseline = 'alphabetic';
+  let y = px(pt * 2.4);
+  lines.forEach((text, i) => {
+    g.font = `${bold.includes(i) ? 'bold ' : ''}${px(pt)}px ${FAMILY}`;
+    g.fillText(text, px(18), y);
+    y += lineHeight;
+  });
+  const rgba = g.getImageData(0, 0, w, h).data;
+  return { gray: grayFromRgba(rgba, w, h) };
+}
+
+/**
  * The picture spoiled: `rotate` degrees, `blur` (a box this many pixels across), `scale` (a lower
  * resolution, 0.5 halves it), `contrast` (ink this much of the way to the paper's shade, 1 untouched),
  * `paper` (the paper's grey), `light` (a shadow across the page, this dark at its darkest), and

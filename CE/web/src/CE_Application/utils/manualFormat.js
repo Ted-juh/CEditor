@@ -23,7 +23,7 @@
 
 import { CHECKSUM_ALGORITHMS, computeChecksum } from './checksums.js';
 import { validateProfile } from '../generated/dpd/validate.mjs';
-import { linkToFormat } from './manualImport.js';
+import { blockDumps, linkToFormat } from './manualImport.js';
 import { readDumps, readPacking, trimLayout } from './manualDump.js';
 
 const validate = (model) => { const { ok, errors } = validateProfile(model); return { ok, errors }; };
@@ -163,6 +163,9 @@ export function findMessages(pages, { legend = () => null } = {}) {
     const lines = page.lines ?? [];
     for (let i = 0; i < lines.length; i += 1) {
       const raw = tokensOf(lines[i].text);
+      // A byte a picture of the page could not be read for certain is a "?" (manualScan.js): the
+      // message is left out, not built with a byte missing.
+      if (raw.includes('?') && raw.some((w) => isF0(readByteToken(w)))) continue;
       const tokens = raw.map(readByteToken);
       const across = messageRun(tokens);
       if (across && (across.run.length >= 5 || !across.open)) {
@@ -203,8 +206,10 @@ export function findMessages(pages, { legend = () => null } = {}) {
         const run = header ? [...header] : [first.token];
         const labels = header ? header.map(() => '') : [first.rest];
         let gap = 0;
+        let unread = false;
         let j = i + 1;
         for (; j < lines.length && run.length < 64; j += 1) {
+          if (/^\?(?:\s|$)/.test(lines[j].text.trim())) { unread = true; continue; }
           if (isContinuation(lines[j].text)) { run.push({ kind: 'more', text: lines[j].text.trim() }); labels.push(''); gap = 0; continue; }
           const row = firstByte(tokensOf(lines[j].text));
           if (!row) { if (++gap > 2) break; continue; }
@@ -215,7 +220,7 @@ export function findMessages(pages, { legend = () => null } = {}) {
           if (isF7(row.token)) break;
         }
         if (isF7(run.at(-1)) && run.length >= 5) {
-          found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[j].line, bbox: boxOf(lines.slice(i, j + 1)), tokens: run, labels, text: lines.slice(i, j + 1).map((l) => l.text).join('\n') }));
+          if (!unread) found.push(describe({ legend: legend(page.number), page: page.number, line: lines[i].line, lastLine: lines[j].line, bbox: boxOf(lines.slice(i, j + 1)), tokens: run, labels, text: lines.slice(i, j + 1).map((l) => l.text).join('\n') }));
           i = j;
         }
       }
@@ -405,10 +410,26 @@ export function describe(found) {
  */
 export function addressWidth(diagrams) {
   const widths = diagrams.filter((d) => !d.example && d.hasMore).map((d) => d.roles.filter((r) => r === 'address').length).filter((n) => n > 0);
-  if (!widths.length) return null;
+  if (!widths.length) return requestWidth(diagrams);
   const counts = new Map();
   for (const w of widths) counts.set(w, (counts.get(w) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/**
+ * With no message showing a run of data (a scan whose DT1 had a byte unread, or a page with the request
+ * alone): the width from the request's own names, where they run through the alphabet in two equal
+ * halves, address then size (aaH bbH ccH ssH ttH uuH), as Roland names them.
+ */
+function requestWidth(diagrams) {
+  for (const d of diagrams) {
+    if (d.example) continue;
+    const names = d.tokens.filter((t, k) => d.roles[k] === null && t.kind === 'placeholder' && /^([a-z])\1$/.test(t.name ?? '')).map((t) => t.name.charCodeAt(0));
+    if (names.length < 4 || names.length % 2) continue;
+    const breaks = names.slice(1).map((c, k) => c - names[k] !== 1 ? k + 1 : -1).filter((k) => k >= 0);
+    if (breaks.length === 1 && breaks[0] === names.length / 2) return names.length / 2;
+  }
+  return null;
 }
 
 /** With the width known: a diagram with no data run (a request) is the address, then its size. */
@@ -617,6 +638,13 @@ export function readModelId(pages) {
       if (m) return { bytes: m[1].trim().split(/[\s,]+/).map((b) => parseInt(b.replace(/h$/i, ''), 16)), page: page.number, line: line.line, text: line.text };
     }
   }
+  // Yamaha's data lists write it without the H, after an equals sign: "Model ID = 7F 17".
+  for (const page of pages ?? []) {
+    for (const line of page.lines ?? []) {
+      const m = line.text.match(/model\s*id\s*=\s*((?:[0-7][0-9A-F](?:\s+|$)){1,4})/i);
+      if (m) return { bytes: m[1].trim().split(/\s+/).map((b) => parseInt(b, 16)), page: page.number, line: line.line, text: line.text };
+    }
+  }
   return null;
 }
 
@@ -765,7 +793,67 @@ export function readMessageFormat(pages) {
   // The dumps among the shapes, with where each value sits and how the data is packed (manualDump.js).
   format.packing = readPacking(pages);
   format.dumps = readDumps(pages, format, { packing: format.packing });
+  format.blocks = readBlockTable(pages);
   return format;
+}
+
+/**
+ * The blocks a bulk dump sends, from a table that lists each with its byte count and top address
+ * (Yamaha's "Bulk Dump Block": "Common   80   50   36   00   00", the count in decimal and hex, then
+ * the address). A run of numbered blocks is printed as its first, a row of colons and its last with
+ * only the byte that counts them ("Part 16   0F"): the address's middle byte, as Yamaha numbers
+ * parts, elements and keys ("37 pp 00"). A block of no bytes (a bulk header or footer) is left out.
+ * `[{ name, group, base, size, stride, instances, page, line }]`.
+ */
+export function readBlockTable(pages) {
+  const blocks = [];
+  for (const page of pages ?? []) {
+    let inTable = false;
+    let quiet = 0;
+    let open = null;
+    let group = '';
+    let section = '';
+    for (const line of page.lines ?? []) {
+      const text = line.text.replace(/[|]/g, ' ').trim();
+      if (/byte\s*count/i.test(text) && /top\s*address/i.test(text)) { inTable = true; quiet = 0; group = ''; section = ''; continue; }
+      if (!inTable) continue;
+      const cells = text.split(/\s{2,}/).map((c) => c.trim()).filter(Boolean);
+      const row = cells.length >= 6 && cells.slice(-5).every((c, i) => (i === 0 ? /^\d+$/.test(c) : i === 1 ? /^[0-9A-F]{2}$/i.test(c) : /^(?:[0-9A-F]{2}|[a-z]{2})$/.test(c)));
+      if (row) {
+        const [dec, hex, ...address] = cells.slice(-5);
+        quiet = 0;
+        open = null;
+        if (Number(dec) !== parseInt(hex, 16)) continue;
+        const words = cells.slice(0, -5);
+        if (words.length > 1 && /^[A-Z][A-Z0-9 ()+/-]*$/.test(words[0])) group = words.shift();
+        // A section's bulk header (no bytes) names the section its blocks are in: MULTI, VOICE (NORMAL).
+        if (!Number(dec) || address.some((b) => /^[a-z]{2}$/.test(b))) { if (group) section = group; continue; }
+        const title = (t) => t.toLowerCase().replace(/(^|[\s(])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+        const name = section ? `${title(section)} ${words.join(' ')}` : words.join(' ');
+        const block = { name, group: section || group, base: address.map((b) => b.toUpperCase()).join(' '), size: Number(dec), instances: 1, page: page.number, line: line.line };
+        blocks.push(block);
+        open = block;
+        continue;
+      }
+      if (/^[:\s]+$/.test(text) && open) continue;
+      // The run's last: its name and the counting byte alone.
+      const last = open && cells.length >= 2 && /^[0-9A-F]{2}$/i.test(cells.at(-1)) ? parseInt(cells.at(-1), 16) : null;
+      if (last != null) {
+        const mid = open.base.split(' ');
+        const first = parseInt(mid[mid.length - 2], 16);
+        if (last > first) {
+          open.instances = last - first + 1;
+          open.stride = mid.map((_, i) => (i === mid.length - 2 ? '01' : '00')).join(' ');
+          open.name = open.name.replace(/\s*\S+$/, '').trim() || open.name;
+          open.last = cells.slice(0, -1).join(' ');
+        }
+        open = null;
+        continue;
+      }
+      if (cells.length && !/^[A-Z][A-Z0-9 ()+/-]*$/.test(cells[0]) && (quiet += 1) > 3) inTable = false;
+    }
+  }
+  return blocks;
 }
 
 /**
@@ -779,7 +867,8 @@ function nameShapes(shapes) {
     const words = `${s.commandName ?? ''}`;
     // A short code in capitals among ordinary words (DT1, SNDR): the manual's own name for it.
     const caps = /[a-z]/.test(words) ? words.match(/\b[A-Z]{2,4}\d?\b/g) : null;
-    const code = words.match(/\b(?:DT|RQ)\d\b/i)?.[0] ?? caps?.at(-1);
+    // Roland's own, also where a picture of the page ran the heading's words together ("RequestData1RQ1").
+    const code = words.match(/(?:^|[^A-Za-z])((?:DT|RQ)\d)(?!\d)/i)?.[1] ?? caps?.at(-1);
     const named = words.replace(/[^A-Za-z ]+/g, ' ').trim().split(/\s+/).filter((w) => w.length > 1 && !/^(?:command|id|the|of|data)$/i.test(w)).slice(0, 4).join('-').toLowerCase();
     const does = s.request ? 'request' : s.roles.includes('data') && s.roles.includes('size') ? 'dump' : s.roles.includes('data') ? (s.roles.includes('address') ? 'change' : 'dump') : 'message';
     let base = code ? code.toLowerCase() : named || does;
@@ -936,8 +1025,38 @@ export function formatToModel(model, merged, format, { chosen = [], ids = true, 
   const dumps = addDumps(next, plan, { chosen, ids: shapeIds, doc, packOrder });
   // The parameters already read from the manual's address map, sent through its change message now
   // that the profile has one.
-  const linked = linkToFormat(next, { messageShapes: [...next.messageShapes, ...(merged?.messageShapes ?? [])] });
-  return { model: next, added, same, kept, linked, dumps, ...validate(next) };
+  const shapes = { messageShapes: [...next.messageShapes, ...(merged?.messageShapes ?? [])] };
+  const linked = linkToFormat(next, shapes);
+  // And each block of the address map framed as the dump it arrives in, asked for by its request.
+  const blocks = blockDumps(next, { ...shapes, dumps: merged?.dumps ?? [], modelId: next.modelId ?? merged?.modelId }, { declared: format?.blocks ?? [] });
+  return { model: next, added, same, kept, linked, dumps: dumps + blocks.framed, blocks: blocks.framed, blockNotes: blocks.notes, ...validate(next) };
+}
+
+/**
+ * What formatToModel would frame of the address map's blocks and the bulk dump table's (blockDumps),
+ * for the screen to show before anything is added: one entry a block, its instances together.
+ * `{ blocks: [{ name, address, size, instances, laid, frameOnly, request }], notes }`.
+ */
+export function planBlockDumps(model, merged, format, chosen = []) {
+  const plan = formatPlan(merged ?? model, format);
+  const next = { scopes: JSON.parse(JSON.stringify(model?.scopes ?? {})), dumps: [], requests: [], modelId: model?.modelId ?? merged?.modelId ?? plan.ids.modelId.value };
+  const shapes = plan.shapes.filter((p) => chosen.includes(p.shape.id)).map((p) => {
+    const checksum = shapeChecksum(p.shape, format.checksum);
+    return { id: p.with ?? p.shape.id, kind: 'sysex', template: p.template, ...(checksum ? { checksum } : {}) };
+  });
+  const { notes } = blockDumps(next, { messageShapes: [...shapes, ...(merged?.messageShapes ?? [])], dumps: merged?.dumps ?? model?.dumps ?? [], modelId: next.modelId }, { declared: format?.blocks ?? [] });
+  const groups = new Map();
+  for (const d of next.dumps ?? []) {
+    const key = d.manualBlock.replace(/#\d+$/, '');
+    const request = (next.requests ?? []).find((r) => r.id === d.request);
+    const g = groups.get(key);
+    if (g) { g.instances += 1; continue; }
+    groups.set(key, {
+      key, name: d.name.replace(/ 1$/, ''), address: request?.address ?? null, size: d.message.payload.size,
+      instances: 1, laid: d.layout.length, frameOnly: !!d.frameOnly, request: request ? request.shape : null,
+    });
+  }
+  return { blocks: [...groups.values()], notes };
 }
 
 /**
