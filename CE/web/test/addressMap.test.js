@@ -54,6 +54,11 @@ const MAP = [
   '|   00 00 | 0aaa aaaa | Voice Level   (0 - 127)    |',
   '|   00 01 | 0aaa aaaa | Voice Pitch   (40 - 88)    |',
   '|   00 02 | 0aaa aaaa | (reserved)   (0 - 127)     |',
+  '|   00 03 | 0000 00aa | Voice Mode   (0 - 3)       |',
+  '|         |           |   POLY, MONO,              |',
+  '|         |           |   LEGATO, UNISON           |',
+  '|   00 04 | 0000 0aaa | Wave Select   (0 - 4)      |',
+  '|         |           |   SAW, SQUARE, NOISE       |',
   'Program Echo',
   '|   00 00 | 0aaa aaaa | Echo Time   (0 - 127)      |',
   '* Mystery Block',
@@ -96,6 +101,10 @@ test('the rows: block tables are not parameters, each row in its block, a "#" va
   assert.deepEqual(by['Global Tune'].address.bytes, [0, 1], 'the address from the "#" line above its name');
   assert.deepEqual(by['Global Tune'].spread, { bytes: 2, nibbles: true });
   assert.deepEqual(by['Global Tune'].range, { min: 0, max: 255 });
+  assert.deepEqual(by['Local Switch'].options, [{ wire: 0, label: 'OFF' }, { wire: 1, label: 'ON' }], 'labels with no values, in order');
+  assert.deepEqual(by['Voice Mode'].options.map((o) => `${o.wire}:${o.label}`), ['0:POLY', '1:MONO', '2:LEGATO', '3:UNISON'], 'wrapped over two lines');
+  assert.equal(by['Wave Select'].options, null, 'three labels for five values are not guessed at');
+  assert.match(by['Wave Select'].description, /SAW, SQUARE, NOISE/);
   assert.equal(by['(reserved)'].accepted, false);
   assert.equal(by['Strange Level'].group, 'Mystery Block');
   assert.match(by['Strange Level'].notes.join(' '), /where it starts is not known/);

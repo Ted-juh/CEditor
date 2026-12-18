@@ -1049,9 +1049,9 @@ DeviceProfileEngine::PresetSlotInfo DeviceProfileEngine::presetSlotInfo (int slo
     auto* banks = presets != nullptr ? asArray (presets->getProperty ("banks")) : nullptr;
     if (banks == nullptr) return info;
 
-    for (const auto& entry : *banks)
+    for (int position = 0; position < banks->size(); ++position)
     {
-        auto* bank = asObject (entry);
+        auto* bank = asObject ((*banks)[position]);
         if (bank == nullptr) continue;
         const auto start = propInt (*bank, "startSlot", 0);
         const auto count = propInt (*bank, "slotCount", 0);
@@ -1059,6 +1059,7 @@ DeviceProfileEngine::PresetSlotInfo DeviceProfileEngine::presetSlotInfo (int slo
 
         const auto index = slot - start;
         info.inBank = true;
+        info.bankIndex = position;
         info.bankId = propString (*bank, "id");
         info.bankLabel = propString (*bank, "label");
         if (info.bankLabel.isEmpty()) info.bankLabel = info.bankId;
@@ -1185,6 +1186,7 @@ CompileResult DeviceProfileEngine::compilePresetRecall (const juce::String& devi
                 // argument and recall the same preset every time.
                 if (name == "slot") value = slot;
                 else if (name == "program") value = info.program;
+                else if (name == "bank") value = juce::jlimit (0, 127, info.bankIndex);
                 else if (name == "bankMsb") value = juce::jlimit (0, 127, info.bankMsb < 0 ? 0 : info.bankMsb);
                 else if (name == "bankLsb") value = juce::jlimit (0, 127, info.bankLsb < 0 ? 0 : info.bankLsb);
                 else value = (int) resolveVariable (name);
@@ -2124,7 +2126,7 @@ juce::StringArray DeviceProfileEngine::dumpAddressVariables (const juce::String&
 
 juce::StringArray DeviceProfileEngine::presetSlotVariables() const
 {
-    juce::StringArray names { "slot", "program", "bankMsb", "bankLsb" };
+    juce::StringArray names { "slot", "program", "bank", "bankMsb", "bankLsb" };
     auto* root = profileObject();
     if (root == nullptr)
         return names;

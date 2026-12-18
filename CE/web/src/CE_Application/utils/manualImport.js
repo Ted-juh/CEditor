@@ -361,6 +361,22 @@ export function readOptions(text, { minimum = 2 } = {}) {
   return covered >= s.replace(/[,;\s]+$/, '').length * 0.8 ? out : null;
 }
 
+/**
+ * "OFF, ON", "PATCH, SYSTEM, MIDI, USB": labels with no values, a comma between, or null. Not a line
+ * of shown values ("-100.0 - 100.0 [cent]", "1 - 16"), which are what a value reads as, not names.
+ */
+function readLabelList(text) {
+  const s = norm(text).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s || /^[+-]?\d+(?:\.\d+)?\s*-\s*[+-]?\d+/.test(s)) return null;
+  const parts = s.split(/\s*,\s*/).filter(Boolean);
+  if (!parts.length || parts.length > 64) return null;
+  if (!parts.every((part) => part.length <= 24 && /[A-Za-z#&+-]/.test(part) && !/\s-\s|\d\s*-\s*\d/.test(part)
+    && !ADDRESS_CELL.test(part) && !BIT_PATTERN.test(part))) return null;
+  // One label alone is a word, which prose is full of: only in capitals, as a chart sets them.
+  if (parts.length === 1 && (!/,\s*$/.test(s) && parts[0] !== parts[0].toUpperCase())) return null;
+  return parts;
+}
+
 /** "Off/On", "Saw / Square / Triangle": labels with no values, or null. */
 function readSlashOptions(text) {
   const s = norm(text);
@@ -599,6 +615,20 @@ export function findCandidates(pages) {
           (previous.optionLines ??= [previous.firstOptions ?? '']).push(cells.map((c) => c.text).join(' '));
           previous.continuation = line.line;
           // The row's box takes in its option lines, so the page lights all of it.
+          if (previous.bbox && line.bbox) {
+            const [a0, b0, a1, b1] = previous.bbox;
+            const [c0, d0, c1, d1] = line.bbox;
+            previous.bbox = [Math.min(a0, c0), Math.min(b0, d0), Math.max(a1, c1), Math.max(b1, d1)];
+          }
+          continue;
+        }
+        // Labels with no values, a comma between ("OFF, ON", "HOLD, MODULATION, VOLUME," wrapped over
+        // lines): under an address table row with a range, matched to its values in order (settle).
+        const labels = readLabelList(cells.map((c) => c.text).join(', '));
+        if (labels && previous?.address && previous.range && !previous.options && previous.page === page.number
+          && line.line - (previous.continuation ?? previous.line) <= 3) {
+          previous.labels = [...(previous.labels ?? []), ...labels];
+          previous.continuation = line.line;
           if (previous.bbox && line.bbox) {
             const [a0, b0, a1, b1] = previous.bbox;
             const [c0, d0, c1, d1] = line.bbox;
@@ -899,6 +929,16 @@ function settle(row) {
     }
   }
   delete row.slashOptions;
+  if (row.labels && !row.options) {
+    const span = row.range ? row.range.max - row.range.min + 1 : null;
+    if (span === row.labels.length) {
+      row.options = row.labels.map((label, i) => ({ wire: row.range.min + i, label }));
+    } else {
+      row.description = [row.description, row.labels.join(', ')].filter(Boolean).join(' \u00b7 ');
+      row.notes.push(`${row.labels.length} labels for ${span} values: kept in the description, not matched to values.`);
+    }
+  }
+  delete row.labels;
   if (row.options && !ascending(row.options) && row.optionLines?.length > 1) {
     // "0: ENGINE 1: MOTOR" printed one to a line is one option whose label has a number and a colon
     // in it, not two. Where reading each line as one option puts the values in order, that is it.

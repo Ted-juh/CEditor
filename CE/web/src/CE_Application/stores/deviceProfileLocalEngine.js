@@ -1632,6 +1632,22 @@ function presetScanSlots(presetBrowser = {}) {
   return slots;
 }
 
+/**
+ * What a slot is besides its number, for a request or recall to use: `program`, its number within
+ * its bank; `bank`, which bank (from 0); `bankMsb` and `bankLsb`, the bank's Bank Select values (0
+ * where it declares none). A Mopho asks for a program by bank and program, not by slot.
+ */
+function presetSlotVariables(profile, slot) {
+  const info = presetSlotInfo(profile, slot);
+  const bank = presetBankForSlot(profile?.presets, slot);
+  return {
+    program: info.program,
+    bank: info.bankIndex,
+    bankMsb: clampInt(bank?.bankMsb ?? 0, 0, 127),
+    bankLsb: clampInt(bank?.bankLsb ?? 0, 0, 127),
+  };
+}
+
 export function localBuildPresetListScan(profile, options = {}) {
   const presetBrowser = profile?.presetBrowser ?? {};
   // The informal presetBrowser field wins for compatibility; the structured preset model
@@ -1653,7 +1669,7 @@ export function localBuildPresetListScan(profile, options = {}) {
       deviceRole: options.deviceRole ?? DEFAULT_DEVICE_ROLE,
       profileId: profile.id,
       request,
-      variables: { [slotVariable]: slot },
+      variables: { ...presetSlotVariables(profile, slot), [slotVariable]: slot },
     });
     return {
       slot,
@@ -1696,7 +1712,7 @@ export function presetSlotInfo(profile, slot) {
   const bank = presetBankForSlot(presets, slot);
   const number = Number(slot);
   if (!bank) {
-    return { slot: number, bankId: '', bankLabel: '', role: 'user', writable: true, program: clampInt(number, 0, 127), catalogName: '', inBank: false };
+    return { slot: number, bankId: '', bankLabel: '', bankIndex: 0, role: 'user', writable: true, program: clampInt(number, 0, 127), catalogName: '', inBank: false };
   }
   const start = Number(bank.startSlot);
   const role = String(bank.role ?? 'user');
@@ -1705,6 +1721,9 @@ export function presetSlotInfo(profile, slot) {
     slot: number,
     bankId: String(bank.id ?? ''),
     bankLabel: String(bank.label ?? bank.id ?? ''),
+    // Which bank, counted from 0 in the order the profile lists them: what a request naming a bank
+    // by its number (`$bank`) is sent.
+    bankIndex: Math.max(0, presets.banks.indexOf(bank)),
     role,
     writable: bank.writable != null ? bank.writable === true : role === 'user',
     program: clampInt(Number(bank.programBase ?? 0) + index, 0, 127),
@@ -1767,6 +1786,7 @@ export function localCompilePresetRecall(profile, request = {}) {
       ...variables,
       slot,
       program: info.program,
+      bank: info.bankIndex,
       bankMsb: clampInt(bankMsb ?? 0, 0, 127),
       bankLsb: clampInt(bankLsb ?? 0, 0, 127),
     };

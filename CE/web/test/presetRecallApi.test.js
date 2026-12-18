@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ALL_MEMBERS, DEVICE_EVENTS, memberPath } from '../src/CE_Application/scripting/panelApi.js';
-import { localCompilePresetRecall, presetSlotInfo } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
+import { localBuildPresetListScan, localCompilePresetRecall, presetSlotInfo } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const an1x = JSON.parse(readFileSync(
@@ -138,4 +138,23 @@ test('the recall carries the slot\'s name and category, so a caller can check wh
 test('a profile with no preset model says so rather than sending something', () => {
   assert.match(localCompilePresetRecall({ id: 'x' }, { slot: 0 }).error, /no preset model/i);
   assert.match(localCompilePresetRecall({ id: 'x', presets: {} }, { slot: 0 }).error, /no recall action/i);
+});
+
+test('a request by bank and program: $bank is the slot\'s bank from 0, $program its number in it, in a recall and a scan', () => {
+  const profile = {
+    id: 'probe-bank',
+    requests: [{ id: 'programRequest', kind: 'sysex', template: ['F0', '01', '25', '05', '$bank', '$program', 'F7'] }],
+    variables: { bank: 0, program: 0, slot: 0 },
+    presets: {
+      recall: { kind: 'sysex', template: ['F0', '01', '25', '05', '$bank', '$program', 'F7'] },
+      nameRequest: { request: 'programRequest' },
+      banks: [0, 1, 2, 3].map((n) => ({ id: `u${n + 1}`, startSlot: n * 128, slotCount: 128 })),
+    },
+  };
+  // Slot 300 is the third bank's 45th: as the C++ engine's own test has it.
+  assert.equal(hexOf(localCompilePresetRecall(profile, { slot: 300 })), 'F0 01 25 05 02 2C F7');
+  assert.equal(presetSlotInfo(profile, 300).bankIndex, 2);
+  const scan = localBuildPresetListScan(profile, { slots: [0, 129, 511] });
+  assert.ok(scan.ok, scan.error);
+  assert.deepEqual(scan.entries.map((e) => e.requestHex), ['F0 01 25 05 00 00 F7', 'F0 01 25 05 01 01 F7', 'F0 01 25 05 03 7F F7']);
 });

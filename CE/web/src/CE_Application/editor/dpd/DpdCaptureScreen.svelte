@@ -347,6 +347,7 @@
   let askAddress = $state(null);
   let askSize = $state(null);
   let askSlot = $state(0);
+  let askBank = $state(0);
   let addressText = $derived(askAddress ?? (firstAddress(model) || hexOf(Array(modelWidth).fill(0))));
   const bytesIn = (text) => String(text ?? '').trim().split(/[\s,]+/).filter(Boolean).map((h) => parseInt(h, 16));
   // An address is as wide as the one asked with, which is how the answer's is told from its data.
@@ -405,7 +406,7 @@
       ...(askNeeds.address ? { address: bytesIn(addressText) } : {}),
       ...(askNeeds.size ? { size: bytesIn(sizeText) } : {}),
       slot: Number(askSlot) || 0,
-      bank: 0,
+      bank: Number(askBank) || 0,
     };
     const trials = requestTrials(asking, merged, values, { deviceId });
     if (!trials.length) { formatNote = `The ${asking.id} request needs an address and a size to ask for.`; return; }
@@ -538,7 +539,8 @@
           </select>
           {#if askNeeds.address}<label class="fmt-in">Address <input class="field" value={addressText} onchange={(e) => (askAddress = e.currentTarget.value)} aria-label="Address" /></label>{/if}
           {#if askNeeds.size}<label class="fmt-in">Size <input class="field" value={sizeText} onchange={(e) => (askSize = e.currentTarget.value)} aria-label="Size" /></label>{/if}
-          {#if askNeeds.slot}<label class="fmt-in">Slot <input class="field" type="number" min="0" max="127" bind:value={askSlot} aria-label="Slot" /></label>{/if}
+          {#if askNeeds.bank}<label class="fmt-in">Bank <input class="field" type="number" min="0" max="127" bind:value={askBank} aria-label="Bank" /></label>{/if}
+          {#if askNeeds.slot}<label class="fmt-in">{askNeeds.bank ? 'Program' : 'Slot'} <input class="field" type="number" min="0" max="127" bind:value={askSlot} aria-label={askNeeds.bank ? 'Program' : 'Slot'} /></label>{/if}
           <button class="btn primary fmt-ask" onclick={askTheSynth} disabled={formatAsking || !sendRequest}>{formatAsking ? 'Waiting for the synth…' : 'Ask the synth'}</button>
           {#if !formatListening}<button class="btn fmt-listen" onclick={() => (formatListening = true)}><Radio size={12} /> Listen</button>
           {:else}<button class="btn" onclick={() => (formatListening = false)}>Stop listening</button>{/if}

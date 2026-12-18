@@ -420,13 +420,16 @@ function settleRoles(diagram, width) {
 /** The template in the profile's words: the bytes printed, and a variable for each part named. */
 export function templateOf(diagram) {
   const out = [];
+  // A program number beside a bank number is the program within that bank: `$program`, as the engine
+  // names it (it gives each slot its bank and its program in it); a slot alone is `$slot`.
+  const slot = diagram.roles.includes('bank') ? '$program' : '$slot';
   diagram.tokens.forEach((t, k) => {
     const role = diagram.roles[k];
     const prev = out.at(-1);
     // A device ID or checksum printed as a value (DEV $00, CHK $7F) is still the part, not that value.
     if (t.kind === 'byte' && role !== 'deviceId' && role !== 'checksum' && role !== 'model') { out.push(hex2(t.value)); return; }
     const name = role === 'deviceId' ? '$deviceId' : role === 'address' ? '$address' : role === 'data' ? '$encodedValue'
-      : role === 'size' ? '$size' : role === 'checksum' ? '$checksum' : role === 'slot' ? '$slot' : role === 'bank' ? '$bank' : role === 'model' ? '$modelId'
+      : role === 'size' ? '$size' : role === 'checksum' ? '$checksum' : role === 'slot' ? slot : role === 'bank' ? '$bank' : role === 'model' ? '$modelId'
       : `$${t.name ?? 'byte'}`;
     // A part runs over several bytes in the diagram and is one variable in the template.
     if (prev !== name || name === '$deviceId') out.push(name);
@@ -789,9 +792,9 @@ const hexBytes = (bytes) => bytes.map(hex2).join(' ');
 export function shapeChecksum(shape, checksum) {
   const at = shape.template.indexOf('$checksum');
   if (at < 0 || !checksum?.type || checksum.type === 'none') return null;
-  const parts = shape.template.slice(0, at).filter((t) => Object.values(ROLE_VARIABLE).includes(t));
+  const parts = shape.template.slice(0, at).filter((t) => Object.values(ROLE_VARIABLE).includes(t) || t === '$program');
   if (!parts.length) return null;
-  const wanted = checksum.fromRole && ROLE_VARIABLE[checksum.fromRole];
+  const wanted = checksum.fromRole === 'slot' && parts.includes('$program') ? '$program' : checksum.fromRole && ROLE_VARIABLE[checksum.fromRole];
   const from = wanted && parts.includes(wanted) ? wanted : parts[0];
   return { type: checksum.type, from, to: parts.at(-1) };
 }

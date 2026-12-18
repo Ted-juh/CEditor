@@ -366,7 +366,7 @@ test('Sequential: binary with letters in nibbles (0vvv vvvv), a packed data bloc
     '0000 0110   Request Program Edit Buffer Transmit',
     '1111 0111   End of Exclusive (EOX)',
   ].join('\n'))]);
-  assert.deepEqual(shape(format, 0x02).template, ['F0', '01', '$modelId', '02', '$bank', '$slot', '$encodedValue', 'F7']);
+  assert.deepEqual(shape(format, 0x02).template, ['F0', '01', '$modelId', '02', '$bank', '$program', '$encodedValue', 'F7']);
   // A table with nothing to fill in is a diagram, not an example.
   assert.deepEqual(shape(format, 0x06).template, ['F0', '01', '$modelId', '06', 'F7']);
   assert.equal(shape(format, 0x06).request, true);

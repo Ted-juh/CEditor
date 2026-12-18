@@ -136,3 +136,10 @@ test('the repository\'s profiles: each SysEx shape built and read back as itself
   }
   assert.ok(checked >= 12, `${checked} shapes checked`);
 });
+
+test('a request by bank and program asks for both, and is built with them', () => {
+  const shape = { id: 'request-program', kind: 'sysex', template: ['F0', '01', '$modelId', '05', '$bank', '$program', 'F7'] };
+  assert.deepEqual(requestNeeds(shape), { address: false, size: false, slot: true, bank: true });
+  const built = buildMessage(shape, { modelId: '25' }, { bank: 2, slot: 44 });
+  assert.deepEqual(built.bytes, [0xf0, 0x01, 0x25, 0x05, 0x02, 0x2c, 0xf7]);
+});

@@ -236,8 +236,8 @@ public:
      * Mirrors localCompilePresetRecall in deviceProfileLocalEngine.js — the two have to agree, or a
      * preset recalled from the editor and the same preset recalled from the exported plugin address
      * different patches. Handles the three kinds the schema defines: `pc` (a bare Program Change),
-     * `bankPc` (CC 0 / CC 32 / PC), and `sysex` (a template with $slot / $program / $bankMsb /
-     * $bankLsb and an optional $checksum).
+     * `bankPc` (CC 0 / CC 32 / PC), and `sysex` (a template with $slot / $program / $bank /
+     * $bankMsb / $bankLsb and an optional $checksum).
      *
      * The engine knew nothing about presets before this: the exported plugin could not recall one
      * window-closed, and a script had no way to ask for it.
@@ -251,6 +251,7 @@ public:
         juce::String bankId, bankLabel, role, category, catalogName;
         bool writable = true;
         int program = 0;
+        int bankIndex = 0;                // which bank, from 0, in the order the profile lists them
         int bankMsb = -1, bankLsb = -1;   // -1 = the bank declares none
     };
     [[nodiscard]] PresetSlotInfo presetSlotInfo (int slot) const;

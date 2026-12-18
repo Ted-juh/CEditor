@@ -40,10 +40,10 @@ export function requestShapes(model) {
   return (model?.messageShapes ?? []).filter((s) => s.kind === 'sysex' && !tokensOf(s.template).includes('$encodedValue'));
 }
 
-/** What a request shape needs filled in besides the IDs: an address, a size, a slot, a bank. */
+/** What a request shape needs filled in besides the IDs: an address, a size, a slot (or a program in its bank), a bank. */
 export function requestNeeds(shape) {
   const t = tokensOf(shape?.template);
-  return { address: t.includes('$address'), size: t.includes('$size'), slot: t.includes('$slot'), bank: t.includes('$bank') };
+  return { address: t.includes('$address'), size: t.includes('$size'), slot: t.includes('$slot') || t.includes('$program'), bank: t.includes('$bank') };
 }
 
 /**
@@ -63,7 +63,7 @@ export function buildMessage(shape, model, values = {}) {
     else if (token === '$address') fill = values.address;
     else if (token === '$size') fill = values.size;
     else if (token === '$encodedValue') fill = values.data;
-    else if (token === '$slot') fill = [values.slot ?? 0];
+    else if (token === '$slot' || token === '$program') fill = [values.slot ?? 0];
     else if (token === '$bank') fill = [values.bank ?? 0];
     else if (token === '$checksum') fill = [0];
     // Any other name is one byte the device role sets (a unit ID, a channel): 0 unless given.

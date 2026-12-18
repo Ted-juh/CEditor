@@ -2099,7 +2099,7 @@ Device Profile**. Its screens are listed on the left:
 
   **Checking the message format on the synth.** The **Message format** card in **Capture** asks the
   synth with one of the profile's requests: choose it, fill in the address and size it asks for (a
-  slot, for a request by slot), and press **Ask the synth**. It is sent with the device ID the MIDI tab
+  slot, for a request by slot; a bank and a program, for one that names both), and press **Ask the synth**. It is sent with the device ID the MIDI tab
   gives the synth, else the profile's, then 7F, 10 and 00 in turn until one is answered. The answer is
   read against the profile's message shapes: the shape it fits, its device byte, and whether its
   checksum is right. **Listen** reads whatever SysEx the synth sends as well: send a dump from its
