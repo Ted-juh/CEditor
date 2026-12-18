@@ -328,6 +328,28 @@ GAIA's are four bytes, `10 00 00 0B`, and give its block's address as the start)
 counts within the block. The start is taken before the entry's own field is added (it would always
 agree with itself), and `manualAtOffset` takes the dump and the session's bytes to offer the right name.
 
+**The message format, on the synth, 2026-12-18.** `utils/formatCheck.js` builds a request from the
+profile's own shapes and reads the answer, and whatever else the synth sends, against them: the shape
+it fits, its device byte, its checksum, a wrong checksum fitted again from the message. Two more since:
+a message from the maker that fits no shape is laid over each shape loosely (`nearestShape`), and one
+or two bytes off a shape (a model ID, a command byte; never F0, F7 or the maker's ID) are named and
+can be taken from the synth (`fixShape`). And `roundTrip` writes one byte, one step away, with the
+change message, asks for it again and puts it back: read back as written, it proves the change
+message, the address and the byte, and keeping it sets `verifiedRoundTrip` on the parameter. A
+request answered proves only the request, which is why this is needed. Held by
+`test/formatCheck.test.js` (a stand-in D-50 with an edit buffer) and a browser check on the GAIA.
+
+**Step 3: each prose part as a decision, 2026-12-18.** `utils/formatDecisions.js`. The prose that
+explains a calculation is not understood; it is made unnecessary. Each checksum the engine computes,
+from each part it can start at, is tried against every example the manual prints, by Capture's own
+message reader (`readMessage`, `checksumFor`), so a printed example and a message from the synth are
+judged the same way. The manual's words only rank the guesses and say where a sum starts. A choice
+the examples contradict is shown with the nearest that fits. Two more: the value the synth shows,
+printed beside or under the one sent (`readShown`), becomes the parameter's display; and values over
+one byte are nibbles where the bit patterns say so, otherwise read back only unless a split is chosen.
+On the GAIA manual: both printed examples prove Roland's checksum from the address; 112 rows carry a
+shown value (16 the number sent less 64, 92 the MFX parameters' less 32768); 129 nibbled values.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 
@@ -407,3 +429,48 @@ past.
 **The human's answer is the only thing that confirms anything.** A hypothesis reaches `probable` on
 three consistent observations and no further. The Confirm step's checkbox — "I wrote the value back
 and the synth did the thing" — is what makes it `confirmed`, and the provenance block records which.
+
+**Dumps from the manual, 2026-12-18.** `utils/manualDump.js`. A dump's diagram (the format reader's)
+says where the data starts and how long it is; a table elsewhere says what each byte is. They are
+tied by what the manual says first ("see 3.1"), then by the data's label (GDATA), then by a Korg
+NOTE naming its TABLE, then by shared words of names and titles. Where the manual's reference and
+its label disagree (the Blofeld's GLBD points at 3.6, its table is 3.2) the label wins and the dump
+says so. Three layouts were found and are read: indexed tables with a name column (Waldorf), Param
+and NRPN columns with runs of bytes in one row ("120 - 135", the Mopho's sequencer steps, laid out a
+step a byte), and ASCII tables with bit fields, +offsets and tables placed inside others (Korg).
+Packing is a decision with proof: the manual's counts ("256 bytes expanded to 293", "20Bytes …
+=> 23Bytes") either fit seven-in-eight or do not, and its diagram of the eighth byte says which end
+the first byte's top bit goes. Not packing, where the counts say packed, is shown as contradicted.
+On the real manuals: the Blofeld's sound dump lays out 287 fields, 256 of the hand-made profile's
+258 at the same byte (the other two: a value and its name run together in the PDF, and the name
+left out as text); the Mopho's 105 NRPNs all found, its program and edit-buffer dumps packed and
+round-tripping; the microKORG's program dump, with its two timbres from TABLE 2, round-tripping.
+The diagrams written down a table a byte a row are no longer read as parameter rows as well.
+
+
+**Asking Claude, built and taken out, 2026-12-18.** A button that sent the manual's passage about
+the checksum or the packing to Claude, with the user's own API key, and took its answer as a choice
+from the same list, refused unless its quote was in what was sent. The owner asked for it to be
+taken out until they decide to want it: it needs an Anthropic API account apart from a claude.ai
+plan, and the manuals tried so far prove their checksum and packing without it. Commit `e3bc1ccb`
+has all of it (`utils/manualAsk.js`, its tests, the screen's panel, a browser check, the SDK
+dependency); cherry-picking it brings it back.
+
+**Dumps by address, diagrams off a scan, and the packing proved, 2026-12-18.** Roland and Yamaha send
+a dump as a block of the address map, and the Dumps card framed none of them (0 for the GAIA, the
+FA-06 and the MX). Each block is now framed at its start, sized by the map's "Total Size" row (else as
+far as its last parameter), and asked for with RQ1 or Yamaha's 2n request; Yamaha's "Bulk Dump Block"
+tables add the blocks they list. Against the hand-made profiles: 26 of 26 GAIA dumps, 137 of 137 MX
+and 105 of 105 FA-06 byte for byte, requests included. A block where two rows land on one byte is
+left out and says so (the FA-06's chorus block has reverb rows read into it).
+
+A scanned page's diagram lines are read byte by byte again in hex, H and comma left out of the crop,
+F0 and F7 by where they stand; a byte unsure in both looks, or with a B, 8 or D on a page enlarged past
+1.5, is a "?", and its message is left out. A request with no data message beside it takes its width
+from Roland's part names (aa bb cc, ss tt uu). Drawn pages in three layouts, four faces and five kinds
+of damage: no message wrong; a phone's photo of a table, and anything at fax quality, gives none.
+
+Capture reads a packed dump from the synth both ways round, and the order that puts every value in
+its parameter's range is proved; the other way's out-of-range values are named. A dump with no top
+bit set reads alike both ways and asks for a value above 127. **Pack … and mark it confirmed** sets the
+order and dates the dump confirmed on the hardware.

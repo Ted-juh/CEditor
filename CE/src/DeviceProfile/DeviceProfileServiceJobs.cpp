@@ -96,6 +96,18 @@ juce::var DeviceProfileService::startPresetListScan (const juce::var& payload)
             variableObject = new juce::DynamicObject();
             variables = juce::var (variableObject);
         }
+        // What the slot is besides its number, as the JS scan gives it: a Mopho asks for a program
+        // by its bank and its number in it. The caller's own values first.
+        const auto info = engine->presetSlotInfo (slot);
+        const auto setIfAbsent = [variableObject] (const juce::Identifier& name, int value)
+        {
+            if (! variableObject->hasProperty (name))
+                variableObject->setProperty (name, value);
+        };
+        setIfAbsent ("program", info.program);
+        setIfAbsent ("bank", juce::jlimit (0, 127, info.bankIndex));
+        setIfAbsent ("bankMsb", juce::jlimit (0, 127, info.bankMsb < 0 ? 0 : info.bankMsb));
+        setIfAbsent ("bankLsb", juce::jlimit (0, 127, info.bankLsb < 0 ? 0 : info.bankLsb));
         variableObject->setProperty (slotVariable, slot);
 
         auto request = engine->compileDeviceRequest (deviceRole, requestId, variables);

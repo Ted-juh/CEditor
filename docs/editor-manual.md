@@ -2060,8 +2060,108 @@ Device Profile**. Its screens are listed on the left:
   **SysEx address tables.** Where the manual has a parameter address map (an address, a bit pattern
   and a name on each row), each row's address is read too, as a candidate. A table's addresses run in
   order, so an address out of order with the rows around it is left out and the row says so; so is
-  one past the size a table declares for its block ("Total Size"). Encodings and the SysEx message
-  itself (its header and checksum) are not read: a dump from the device confirms the addresses.
+  one past the size a table declares for its block ("Total Size"). A dump from the device confirms
+  the addresses.
+
+  **Blocks and where they start.** An address map prints each block's parameters under the block's
+  name ("Patch Tone"), counted from the block's start, and where each block starts in tables of
+  blocks higher up: one of start addresses ("10 00 00 00 Temporary Patch"), and under a block's name
+  one of offsets within it ("00 01 00 Patch Tone 1"). The reader follows that chain by name, so each
+  row knows its block and its address on the device, and says both. Numbered blocks ("Patch Tone 1"
+  to "3", or a run shortened with ":") become one block that repeats, their spacing its stride; where
+  a block is named twice over, the Temporary one is taken, as that is the one an editor writes to.
+  The tables of blocks are not parameters and are not listed. Pages set in two columns of tables
+  are read a column at a time. A value marked "#" is spread over several bytes, its name beside the
+  last of them: it is read with the address on its first line, as four bits a byte (Roland's
+  nibbles). A "(reserved)" row is left unticked. In the profile each block is a scope whose base is
+  the block's start. Where the map does not say where a block starts (it calls it something else in
+  its tables, as the FA-06's "PCM Systh Tone" is "Temporary PCM Tone"), its rows say so and keep the
+  address as printed.
+
+  **Sent through the message format.** A parameter whose block's start is known is sent through the
+  profile's change message (DT1 for Roland) as soon as the profile has one: its own, one its family
+  template gives it, or one added from **Message format**, in either order. Until the device answers
+  it is as unconfirmed as the rest. The message after adding says how many were linked.
+
+  **The message format.** Where the manual explains how its SysEx messages are built (Roland's
+  "F0H 41H dev …" lines, Yamaha's and Korg's byte tables, Waldorf's indexed tables), **Message
+  format** beside **Parameters** shows what was read from it: the maker, the model ID, the device ID,
+  how many bytes an address has, the checksum, and each message as a list of bytes and parts
+  (`$address`, `$size`, `$encodedValue`, `$checksum`). Pick a message to see where it is on the page.
+  **Checksum** is a decision you can see the proof of. The list holds each checksum the engine
+  computes, from each part of the message it can start at, and *No checksum*; each says how many of
+  the manual's printed example messages it gives. Under it are the manual's own words on the checksum
+  and every example, each with the byte the chosen checksum gives and the byte printed: ✓ where they
+  match, ✗ where not. If the examples disagree with the choice, the nearest checksum that fits is
+  offered with **Use it**. A message the synth sent, confirmed in **Capture**, counts too. Click a
+  line to see it on the page. The checksum chosen here is the one **Add** writes.
+
+  **Values the synth shows.** Where an address map prints the value the synth shows under the one it
+  sends (Octave Shift sent as 61 - 67, shown as -3 - +3), the parameter keeps it as its display. The
+  card groups the rows by how the two relate (the number sent less 64, scaled, the same number with a
+  unit) with examples of each; choose **Show the number sent** to leave the displays out.
+
+  **Values over one byte.** Values the manual splits four bits a byte (each line 0000 aaaa, Roland's
+  # rows) are written as nibbles. Values split another way are read back only, unless you choose how
+  those of two bytes go: seven bits a byte, high or low byte first.
+
+  **Dumps.** Where the manual has a table of what each byte of a dump holds (Waldorf's *Index, Range,
+  Value, Parameter*, Sequential's *Param, NRPN, Range*, Korg's *TABLE 1: PROGRAM PARAMETER*), each
+  row comes in under **Parameters** with its byte in the dump, and the NRPN that sets it live where
+  the table gives one. A table placed inside another (Korg's *VOICE1 DATA … (TABLE 2)*) comes in once
+  for each place, under that place's name. Text bytes (a patch name) are left out. The **Dumps** card
+  shows each dump message the manual describes: where its data starts, how long it is, its checksum,
+  the request that asks for it, and how many values were placed in it. Most makers pack eight-bit
+  data into MIDI's seven bits, seven bytes in eight. The card reads that from the manual's own
+  counts (*256 bytes expanded to 293*) and its diagram of the eighth byte, and marks a packing that
+  does not fit them. A dump from the synth in **Capture** proves the order. **Add** writes each dump
+  with its layout, in either order with the parameters.
+
+  **Dumps by address.** Roland and Yamaha send a dump as a block of the address map. **Dumps by
+  address** lists each block with its start, its size (from the map's *Total Size*, else as far as its
+  last parameter) and the request that asks for it, and **Add** writes them as dumps. Yamaha's *Bulk
+  Dump Block* tables give the blocks they list. A block where two rows land on one byte is left out,
+  and says so.
+
+  Where the manual prints a message two different ways, the message says so. **Add … to this
+  profile** adds the ticked messages as message shapes, and sets an ID only where the profile has
+  none: an ID it already has is kept. A message the profile already has, built the same way (often
+  from its family template), is shown with a ✓ and not added again. Each shape added says which page
+  it came from, and **Message shapes** shows it as *from the manual · unconfirmed* until the device
+  has answered one. **Check it on the synth** opens **Capture** to do that.
+
+  **Checking the message format on the synth.** The **Message format** card in **Capture** asks the
+  synth with one of the profile's requests: choose it, fill in the address and size it asks for (a
+  slot, for a request by slot; a bank and a program, for one that names both), and press **Ask the synth**. It is sent with the device ID the MIDI tab
+  gives the synth, else the profile's, then 7F, 10 and 00 in turn until one is answered. The answer is
+  read against the profile's message shapes: the shape it fits, its device byte, and whether its
+  checksum is right. **Listen** reads whatever SysEx the synth sends as well: send a dump from its
+  menu, or turn a knob on a synth that sends SysEx when edited. A message that fits a shape but not
+  its checksum says which checksum the synth did use, worked out from the message itself; where more
+  than one would give it, another message tells them apart. **Mark … confirmed** marks the shapes the
+  synth proved as confirmed on the hardware, and puts right a checksum it corrected; a request the
+  synth answered counts as proved. **Use device ID …** sets the profile's device ID to the one the
+  synth answered to.
+
+  A message from the synth's maker that fits no shape is shown too. Where it is one or two bytes off
+  a shape (a misread model ID or command byte), the card says which byte, what the profile has and
+  what the synth sent, and **Use the synth's byte** puts the synth's into the profile. Otherwise set
+  it beside the shapes to find what was misread.
+
+  **Write and read back.** An answer proves the request; it does not prove the synth takes a change
+  written the profile's way. **Write and read back** does: it asks for a parameter's value, writes one
+  step away from it with the profile's change message (DT1), asks again, and puts the old value back.
+  If the value read back is the one written, the change message, the parameter's address and its
+  byte all work, and **Mark … confirmed** marks the parameter and the messages it went through as
+  confirmed on the hardware. If the synth answers with the value it had, it ignored the change: check
+  the change message's command byte, and that the synth receives SysEx. Only one-byte parameters at an
+  address are offered, the patch's before the synth's own settings.
+
+  **A dump's packing.** When the synth sends a packed dump (asked for, or sent from its menu while
+  the card listens), the card reads it both ways round. The right way puts every value inside its
+  parameter's range; the card names the values the other way puts out of range, and **Pack … and mark
+  it confirmed** sets the order. A dump with no value above 127 reads the same both ways: set one
+  higher, or a negative one, on the synth and send it again.
 
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from
@@ -2083,6 +2183,9 @@ Device Profile**. Its screens are listed on the left:
   it was turned; a crease's shadow across the print is taken out. Very small or blurred print reads
   poorly, and on a page whose print is too small to trust (a fax, a photograph from across the room)
   the numbers are left out and each row says so: the names still come in. A scan at 300 dpi reads best.
+  The message diagrams on a scanned page (F0H 41H dev 14H 12H …, a table a byte a row, or F0, 43, 1n,
+  … with commas) are read the same way: each byte read again as hex, and a message with a byte the
+  reader is unsure of left out rather than built with a guess.
 
   **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
   **Capture** on a list of what came from the manual. Each parameter is named in turn: press

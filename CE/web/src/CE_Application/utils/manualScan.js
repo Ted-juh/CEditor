@@ -58,6 +58,10 @@ const DIGITS_SURE = 75;
 // How sure the hex reading of an address must be, besides agreeing with the first: right readings of a
 // drawn address map came back at 72 to 95 (see tesseractEngine).
 const HEX_SURE = 70;
+// How sure the second reading of a message diagram's byte must be, besides agreeing with the first:
+// right readings of a byte with a letter in it came back at 41 to 96 on drawn diagram pages (2026-12-18);
+// the wrong ones seen there all disagreed with the first reading.
+const BYTE_SURE = 40;
 
 // --- Images ---------------------------------------------------------------------------------------
 
@@ -750,16 +754,20 @@ export async function renderPdfPageGray(doc, number, { dpi = 300, createCanvas, 
 
 /**
  * An engine over a tesseract.js worker (`createWorker('eng', OEM.LSTM_ONLY, ...)`), as readScannedPage
- * wants one: `recognize(pgm, { digits, hex })` gives `{ words: [{ text, confidence, bbox, baseline, size }] }`.
+ * wants one: `recognize(pgm, { digits, hex, byte })` gives `{ words: [{ text, confidence, bbox, baseline, size }] }`.
  * `psm` is tesseract.js's PSM table. The worker is the caller's to make and to end.
  */
 export function tesseractEngine(worker, psm) {
   let mode = null;
-  const setMode = async (digits, hex) => {
-    const want = hex ? 'hex' : digits ? 'digits' : 'page';
+  const setMode = async (digits, hex, byte) => {
+    const want = byte ? 'byte' : hex ? 'hex' : digits ? 'digits' : 'page';
     if (mode === want) return;
     mode = want;
-    await worker.setParameters(hex
+    await worker.setParameters(byte
+      // A byte of a message diagram ("F0H", "41H") or a printed example ("F0"): two hex digits and the
+      // H after them. Without it, F0H's O came back an O, as it does on a page read whole.
+      ? { tessedit_char_whitelist: '0123456789ABCDEFH', tessedit_pageseg_mode: psm.SINGLE_LINE, user_defined_dpi: '300' }
+      : hex
       // An address column's charset (S4): the hex digits and the space between bytes, so a B stays a B.
       // Measured on a drawn address map (2026-12-17): as one line with the space allowed, every address
       // read right at 72-95; without the space, the same right reading at 0-29; and as one word or a
@@ -773,8 +781,8 @@ export function tesseractEngine(worker, psm) {
       : { tessedit_char_whitelist: '', tessedit_pageseg_mode: psm.SINGLE_BLOCK, user_defined_dpi: '300' });
   };
   return {
-    async recognize(pgm, { digits = false, hex = false } = {}) {
-      await setMode(digits, hex);
+    async recognize(pgm, { digits = false, hex = false, byte = false } = {}) {
+      await setMode(digits, hex, byte);
       const { data } = await worker.recognize(pgm, {}, { text: false, blocks: true });
       return { words: wordsFromBlocks(data?.blocks ?? []) };
     },
@@ -852,7 +860,8 @@ function pageDigitWidth(words) {
 function moreThanRead(word, blobs, digitWidth, { hex = false } = {}) {
   const [x0, y0, x1, y1] = word.bbox;
   const h = Math.max(1, y1 - y0);
-  const digits = (word.text.match(hex ? /[0-9A-Fa-f]/g : /[0-9]/g) ?? []).length || 1;
+  // In hex, a diagram's H after its byte is a mark of its own too.
+  const digits = (word.text.match(hex ? /[0-9A-Fa-fHh]/g : /[0-9]/g) ?? []).length || 1;
   if (/^\d+$/.test(word.text) && (x1 - x0) / h > (digits + 0.6) * digitWidth) return true;
   const marks = (blobs ?? []).filter((b) => b.x0 >= x0 - 1 && b.x1 <= x1 + 1 && b.y0 >= y0 - 1 && b.y1 <= y1 + 1 && b.y1 - b.y0 + 1 >= h * 0.45);
   return marks.length > digits;
@@ -907,6 +916,76 @@ async function hexAgain(word, ink, engine, blobs, unread, digitWidth) {
   word.number = { first: word.text, second: again, confidence: Math.round(sure), hex: true,
     verdict: fine ? (first === word.text.toUpperCase() ? 'agree' : 'corrected') : 'unreadable', ...(lost ? { lost } : {}) };
   return fine ? first : null;
+}
+
+// A message diagram's literal byte as first read ("F0H", "FOH", "4lH") or a printed example's ("FO").
+// Lower-case letters are the diagram's own names for its parts (aaH, sum, bl) and are left alone.
+const BYTE_LOOK = /^[0-9A-FOQIl|SZG]{2}[Hh]?$/;
+const STARTS = /^F[0OQ][Hh]?$/;
+const ENDS = /^F[7T][Hh]?$/;
+const BYTE_RUN = /^(?:[0-9A-FOQIl|SZG]{2}){2,4}$/;
+
+/**
+ * A line that is a message diagram or an example of one: it starts a SysEx message (F0, as read) and
+ * has at least four bytes in it. The format reader (manualFormat.js) takes its template from it.
+ */
+const diagramLine = (words) => words.some((w) => STARTS.test(core(w.text))) && words.filter((w) => BYTE_LOOK.test(core(w.text))).length >= 4;
+
+/** A word with the comma after it left off: Yamaha prints a message as F0, 43, 1n, ... F7. */
+const core = (text) => text.replace(/[,.;]$/, '');
+
+/**
+ * A row of a diagram set as a table, a byte a line with what it is beside it ("41H   ID number
+ * (Roland)"): its first word a byte with its H. Only that word is a byte; the rest is its name.
+ */
+const byteRow = (words) => words.length >= 2 && /^[0-9A-FOQIl|SZG]{1,3}[Hh]$/.test(words[0].text) && /[A-Za-z]{2}/.test(words.slice(1).map((w) => w.text).join(' '));
+
+/**
+ * How far a page may have been enlarged and a byte with a B, an 8 or a D in it still be trusted. On a
+ * drawn diagram photographed as a phone would (enlarged 1.9 times), both readings of a 0B agreed on
+ * 08 (2026-12-18). Such a byte is left out past it; the others are read as anywhere else.
+ */
+const BYTE_COARSE = 1.5;
+
+/**
+ * One byte of a message diagram read again as hex digits and an H: its two digits (with the H if it
+ * had one), or null when the readings differ, the second is unsure, or there is more ink than was
+ * read. As an address's (hexAgain), and said the same way in the word's number verdict.
+ */
+async function byteAgain(word, ink, engine, blobs, digitWidth) {
+  const [x0, y0, x1, y1] = word.bbox;
+  const pad = Math.round((y1 - y0) * 0.6) + 4;
+  const text = core(word.text);
+  const comma = text !== word.text;
+  const first = asHex(text);
+  const h = /[Hh]$/.test(text) ? 'H' : '';
+  // The two digits alone, without the H: beside an H the recogniser was unsure of a right 00 or 0B
+  // (0 to 40), and alone sure of it (85 and more). The H is the word's last mark as tall as a digit.
+  const marks = (blobs ?? []).filter((b) => b.x0 >= x0 - 1 && b.x1 <= x1 + 1 && b.y0 >= y0 - 1 && b.y1 <= y1 + 1 && b.y1 - b.y0 + 1 >= (y1 - y0) * 0.45)
+    .sort((a, b) => a.x0 - b.x0);
+  // A comma after the byte is a mark below a digit's height, left out of the crop at the last digit's edge.
+  const right = h && marks.length >= 3 ? marks.at(-1).x0 - 1 : comma && marks.length >= 2 ? marks.at(-1).x1 + 1 : x1;
+  const crop = transformGray(cropGray(ink, [x0 - 2, y0 - 2, right + 1, y1 + 2], pad), { scale: 1.5 });
+  const second = (await engine.recognize(encodePgm(crop), { byte: true })).words;
+  const again = second.map((w) => w.text).join('').replace(/\s+/g, '').toUpperCase().replace(/H$/, '');
+  const sure = second.length ? Math.min(...second.map((w) => w.confidence)) : 0;
+  // A byte is two digits by what it is, so a digit joined to it and missed ("102" read "02", which
+  // inkBeside is for) cannot pass for one; and the bytes of a diagram stand a space apart, where a
+  // blurred neighbour's ink reaches. Two readings agreeing, the second sure, stand. An unsure second
+  // reading of digits stands only if no more marks are in the box than were read: on a grainy page
+  // a speck in it does not undo a sure reading.
+  const lost = sure < HEX_SURE && moreThanRead({ ...word, text: first + h, bbox: [x0, y0, right, y1] }, blobs, digitWidth, { hex: true });
+  let fine = again === first && (sure >= BYTE_SURE || (!lost && /^[0-9]+[Hh]?$/.test(text)));
+  // Agreeing but unsure, with a letter in it (7F read 7F at 14): a third look, larger, decides. It stands
+  // if it too reads the same and is sure of it.
+  if (!fine && again === first && !lost) {
+    const third = (await engine.recognize(encodePgm(transformGray(cropGray(ink, [x0 - 2, y0 - 2, right + 1, y1 + 2], pad), { scale: 2.5 })), { byte: true })).words;
+    const read3 = third.map((w) => w.text).join('').replace(/\s+/g, '').toUpperCase().replace(/H$/, '');
+    fine = read3 === first && third.length > 0 && Math.min(...third.map((w) => w.confidence)) >= BYTE_SURE;
+  }
+  word.number = { first: word.text, second: again, confidence: Math.round(sure), hex: true,
+    verdict: fine ? (first + h === text.toUpperCase() ? 'agree' : 'corrected') : 'unreadable', ...(lost ? { lost } : {}) };
+  return fine ? first + h : null;
 }
 
 const asDigits = (text) => [...text].map((c) => LOOKS_LIKE_DIGIT[c] ?? c).join('').replace(/[\u2013\u2212]/g, '-');
@@ -972,6 +1051,63 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
     // Sizes in points, as a text PDF's are, so a page of each in one manual agree on what a heading is.
     line.size /= PIXELS_PER_POINT;
     let changed = false;
+    // A message diagram, or an example of one: each of its bytes read again as hex (byteAgain), and a
+    // device byte's 0n put right where an O was read for its 0. A byte not read for certain is a "?",
+    // and the format reader leaves the message out rather than build it with a guessed byte.
+    const lineWords = [...(line.scan ?? [])].sort((a, b) => a.bbox[0] - b.bbox[0]);
+    const whole = diagramLine(lineWords);
+    if (whole || byteRow(lineWords)) {
+      for (const cell of line.cells) {
+        const words = lineWords.filter((w) => w.bbox[0] >= cell.x0 - 2 && w.bbox[2] <= cell.x1 + 2);
+        const read = [];
+        for (const w of words) {
+          if (!whole && w !== lineWords[0]) { read.push(w.text); continue; }
+          // The comma after a byte stays as printed (a period read for it put back), and the byte is
+          // read without it.
+          const tail = whole && w.text !== core(w.text) ? ',' : '';
+          const at = read.length;
+          // A row's byte read with a digit missing or one too many ("4H" for 41H) is no byte at all.
+          if (!whole && !BYTE_LOOK.test(w.text)) {
+            w.number = { first: w.text, second: '', confidence: 0, hex: true, verdict: 'unreadable' };
+            read.push('?');
+            continue;
+          }
+          // The message's start and end are F0 and F7 by what a SysEx message is, whatever was read
+          // for their second digit: an O for the 0, which read again in hex digits alone vanished.
+          if (STARTS.test(core(w.text)) && !read.some((t) => t !== '?' && BYTE_LOOK.test(t))) read.push(`F0${/[Hh]$/.test(core(w.text)) ? 'H' : ''}`);
+          else if (ENDS.test(core(w.text)) && w === words.at(-1)) read.push(`F7${/[Hh]$/.test(core(w.text)) ? 'H' : ''}`);
+          else if (BYTE_LOOK.test(core(w.text)) || (whole && BYTE_RUN.test(core(w.text)))) {
+            if (signal?.aborted) throw abortError();
+            if (scale >= COARSE_SCALE) {
+              w.number = { first: w.text, second: '', confidence: 0, hex: true, verdict: 'unreadable', coarse: true };
+              read.push('?');
+            } else {
+              // Bytes run together into one word ("1014" for 10 14) are two digits each all the same.
+              let byte = await byteAgain(w, ink, engine, blobs, digitWidth);
+              if (byte != null && scale >= BYTE_COARSE && /[8BD]/.test(byte.replace(/H$/, ''))) {
+                w.number = { ...w.number, verdict: 'unreadable', coarse: true };
+                byte = null;
+              }
+              read.push(byte == null ? '?' : byte.replace(/H$/, '').length > 2 ? byte.match(/../g).join(' ') : byte);
+            }
+          } else {
+            // A part's name with a speck read into it ("c\u00a2cH" for ccH): the speck left out.
+            const bare = core(w.text).replace(/[^\x21-\x7e]/g, '');
+            const part = /^[a-z]{1,4}[Hh]?$/.test(bare) ? bare : core(w.text);
+            read.push(part.replace(/^[OoQ](?=n[Hh]?$)/, '0').replace(/^[Il|](?=n[Hh]?$)/, '1'));
+          }
+          if (tail && read.length > at && read.at(-1) !== '?') read[read.length - 1] += tail;
+        }
+        // A part named with one letter between two named with two ("ssH tH uuH"): a letter lost from it.
+        const doubled = (t) => /^([a-z])\1[Hh]?,?$/.test(t ?? '');
+        for (let k = 1; k < read.length - 1; k++) {
+          if (/^[a-z][Hh]?,?$/.test(read[k]) && doubled(read[k - 1]) && doubled(read[k + 1])) read[k] = read[k][0] + read[k];
+        }
+        if (words.length) cell.text = read.join(' ');
+      }
+      line.text = line.cells.map((cell) => cell.text).join('   ');
+      continue;
+    }
     for (const cell of line.cells) {
       const words = (line.scan ?? []).filter((w) => w.bbox[0] >= cell.x0 - 2 && w.bbox[2] <= cell.x1 + 2);
       // An address (S4): read again in the hex digits alone, every word of it. A digits-only second

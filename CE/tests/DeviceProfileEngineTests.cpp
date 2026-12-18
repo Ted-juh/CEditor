@@ -1194,6 +1194,51 @@ int runPresetRecallTests (const juce::File& root)
         }
     }
 
+    {
+        // A request by bank and program (a Mopho's): $bank is which bank the slot is in, counted
+        // from 0, and $program its number in that bank. Slot 300 is the third bank's 45th.
+        const char* bankJson = R"JSON({
+          "schemaVersion": 1, "id": "probe-bank", "name": "Probe", "manufacturer": "Probe",
+          "variables": { "channel": 1, "deviceId": 16 },
+          "parameters": [{
+            "id": "probe.value", "name": "Probe", "messageRecipe": "cc1", "type": "integer",
+            "range": { "min": 0, "max": 127 }, "encoding": { "type": "u7" },
+            "access": { "canWrite": true }
+          }],
+          "messageRecipes": [{ "id": "cc1", "kind": "cc", "channel": "$channel", "controller": 1, "value": "$encodedValue" }],
+          "tests": [{ "name": "Probe 64", "parameter": "probe.value", "value": 64, "expectedHex": "B0 01 40" }],
+          "presets": {
+            "recall": { "kind": "sysex", "template": ["F0", "01", "25", "05", "$bank", "$program", "F7"] },
+            "banks": [
+              { "id": "u1", "startSlot": 0, "slotCount": 128 },
+              { "id": "u2", "startSlot": 128, "slotCount": 128 },
+              { "id": "u3", "startSlot": 256, "slotCount": 128 },
+              { "id": "u4", "startSlot": 384, "slotCount": 128 }
+            ]
+          }
+        })JSON";
+
+        ceditor::device::DeviceProfileEngine engine;
+        juce::String error;
+        if (! engine.loadFromJson (bankJson, error))
+        {
+            std::cerr << "[FAIL] preset recall: bank profile load: " << error << "\n";
+            return failures + 1;
+        }
+
+        const auto result = engine.compilePresetRecall ("mainSynth", 300);
+        if (! result.ok || hexOf (result) != "F0 01 25 05 02 2C F7")
+        {
+            std::cerr << "[FAIL] preset recall by bank and program, slot 300: got "
+                      << (result.ok ? hexOf (result) : result.error) << "\n";
+            ++failures;
+        }
+        else
+        {
+            std::cout << "[PASS] preset recall :: $bank is the slot's bank, $program its number in it\n";
+        }
+    }
+
     return failures;
 }
 

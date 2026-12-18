@@ -21,6 +21,7 @@
 //   candidatesToModel(rows, source)               { ok, profile, summary, errors }: the accepted rows
 //                                                 as a DPD model, validated against the schema
 //   addCandidatesToModel(model, rows, source)     the accepted rows added to a model already open
+//   linkToFormat(model, merged)                   address map parameters sent through the change message
 //
 // How rows are recognised. A chart is a grid, and its meaning lives in which column a cell sits in, so
 // a page is first rebuilt as lines of cells from where pdf.js says each run of text is: runs on one
@@ -38,6 +39,9 @@
 // Every guess the reader makes is said in the row's notes, and the rows it doubts are left unticked.
 
 import { validateProfile } from '../generated/dpd/validate.mjs';
+import { addressColumns, describeBlock, deviceAddress, lineKey, readAddressMap } from './addressMap.js';
+import { dumpCandidates, trimLayout } from './manualDump.js';
+import { findMessages } from './manualFormat.js';
 
 /** The files it reads, for a file dialog. */
 export const MANUAL_EXTENSIONS = ['.pdf', '.txt'];
@@ -339,6 +343,24 @@ export function readRange(text) {
 }
 
 /**
+ * The value a synth shows, as a manual prints it beside or under the one it sends: "-63 - +63",
+ * "-3 - +3", "-100.0 - +100.0 [cent]", "-64..+63". `{ min, max, unit?, precision? }`, or null. Only
+ * a range that runs below zero or carries decimals or a unit: one like "1 - 16" is as likely a
+ * second way of writing the range sent.
+ */
+export function readShown(text) {
+  const s = norm(text);
+  const m = /^\(?\s*([+-]?\d+(?:\.\d+)?)\s*(?:-|to|~|\.\.|\u2026)\s*([+-]?\d+(?:\.\d+)?)\s*\)?\s*(?:\[\s*([a-z%]+)\s*\]|([a-z%]+))?$/i.exec(s);
+  if (!m) return null;
+  const min = Number(m[1]);
+  const max = Number(m[2]);
+  const unit = /^ascii$/i.test(m[3] ?? m[4] ?? '') ? '' : m[3] ?? m[4] ?? '';
+  const decimals = Math.max((m[1].split('.')[1] ?? '').length, (m[2].split('.')[1] ?? '').length);
+  if (!(min < max) || (min >= 0 && !decimals && !unit)) return null;
+  return { min, max, ...(unit ? { unit } : {}), ...(decimals ? { precision: decimals } : {}) };
+}
+
+/**
  * Options as charts print them: "0: Saw, 1: Square", "0=Off 1=On", "0-63: Off, 64-127: On". Each
  * `{ wire, label }`, the wire the first value of its span. Null unless the entries are most of the
  * text, so prose with a colon in it is not read as options.
@@ -357,6 +379,22 @@ export function readOptions(text, { minimum = 2 } = {}) {
   }
   if (out.length < minimum) return null;
   return covered >= s.replace(/[,;\s]+$/, '').length * 0.8 ? out : null;
+}
+
+/**
+ * "OFF, ON", "PATCH, SYSTEM, MIDI, USB": labels with no values, a comma between, or null. Not a line
+ * of shown values ("-100.0 - 100.0 [cent]", "1 - 16"), which are what a value reads as, not names.
+ */
+function readLabelList(text) {
+  const s = norm(text).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s || /^[+-]?\d+(?:\.\d+)?\s*-\s*[+-]?\d+/.test(s)) return null;
+  const parts = s.split(/\s*,\s*/).filter(Boolean);
+  if (!parts.length || parts.length > 64) return null;
+  if (!parts.every((part) => part.length <= 24 && /[A-Za-z#&+-]/.test(part) && !/\s-\s|\d\s*-\s*\d/.test(part)
+    && !ADDRESS_CELL.test(part) && !BIT_PATTERN.test(part))) return null;
+  // One label alone is a word, which prose is full of: only in capitals, as a chart sets them.
+  if (parts.length === 1 && (!/,\s*$/.test(s) && parts[0] !== parts[0].toUpperCase())) return null;
+  return parts;
 }
 
 /** "Off/On", "Saw / Square / Triangle": labels with no values, or null. */
@@ -535,6 +573,21 @@ function nameAndRange(text) {
  */
 export function findCandidates(pages) {
   const rows = [];
+  // A table of where each value sits in a dump ("3  0..127  -64..+63  Osc 1 Detune"): its rows read
+  // by manualDump.js, each carrying its place; the lines they came from are not read again here.
+  const fromDumps = dumpCandidates(pages ?? []);
+  const dumpLines = new Set(fromDumps.map((row) => `${row.page}:${row.line}`));
+  // A message diagram written down a table a byte a row (1111 0000  System Exclusive) is the format's,
+  // read by manualFormat.js: its rows are bytes of a message, not parameters.
+  const diagramLines = new Set();
+  for (const m of findMessages(pages ?? [])) {
+    for (let l = m.line; l <= (m.lastLine ?? m.line); l += 1) diagramLines.add(`${m.page}:${l}`);
+  }
+  // An address map set in two columns is read a column at a time, and its blocks found: where each
+  // starts, and which block each parameter row is in (addressMap.js). The tables of blocks are not
+  // parameters.
+  pages = (pages ?? []).map((page) => (page.imageOnly && !page.scanned ? page : { ...page, lines: addressColumns(page) }));
+  const map = readAddressMap(pages);
   // The body's type size, from lines of several cells (a table's rows): headings are larger. Not
   // every line's, which a chart with a heading over each row would make the headings' own size.
   const allLines = (pages ?? []).flatMap((page) => page.lines);
@@ -561,6 +614,8 @@ export function findCandidates(pages) {
     for (const line of page.lines) {
       const text = norm(line.text);
       if (!text || isBorder(text)) continue;
+      const key = lineKey(page.number, line);
+      if (map.blockRows.has(key)) { previous = null; quiet = 0; continue; }
       const cells = tableCells(line.cells).map((cell) => ({ ...cell, text: norm(cell.text) })).filter((cell) => cell.text);
       if (!cells.length) continue;
 
@@ -574,7 +629,13 @@ export function findCandidates(pages) {
       }
 
       const scanned = !!page.scanned;
-      const row = header ? rowUnderHeader(cells, header, { scanned }) : rowByLooks(cells, text, ccContext, { scanned });
+      // A value over several bytes ("#"): its address on its first line, its name beside a later one.
+      const value = map.multi.get(key);
+      if (value && value.nameKey !== key) { previous = null; continue; }
+      const spread = value ? null : map.named.get(key);
+      const row = spread ? multiByteRow(spread, scanned)
+        : header ? rowUnderHeader(cells, header, { scanned }) : rowByLooks(cells, text, ccContext, { scanned });
+      if (row && value) row.address = { bytes: value.address, read: value.read, mended: [], scanned };
 
       if (!row) {
         // Options on a line of their own continue the row above them.
@@ -584,6 +645,28 @@ export function findCandidates(pages) {
           (previous.optionLines ??= [previous.firstOptions ?? '']).push(cells.map((c) => c.text).join(' '));
           previous.continuation = line.line;
           // The row's box takes in its option lines, so the page lights all of it.
+          if (previous.bbox && line.bbox) {
+            const [a0, b0, a1, b1] = previous.bbox;
+            const [c0, d0, c1, d1] = line.bbox;
+            previous.bbox = [Math.min(a0, c0), Math.min(b0, d0), Math.max(a1, c1), Math.max(b1, d1)];
+          }
+          continue;
+        }
+        // The value the synth shows, on a line of its own under the range sent ("-63 - +63").
+        const shownHere = readShown(cells.map((c) => c.text).join(' '));
+        if (shownHere && previous?.address && previous.range && !previous.shown && !previous.options && previous.page === page.number
+          && line.line - (previous.continuation ?? previous.line) <= 2) {
+          previous.shown = shownHere;
+          previous.continuation = line.line;
+          continue;
+        }
+        // Labels with no values, a comma between ("OFF, ON", "HOLD, MODULATION, VOLUME," wrapped over
+        // lines): under an address table row with a range, matched to its values in order (settle).
+        const labels = readLabelList(cells.map((c) => c.text).join(', '));
+        if (labels && previous?.address && previous.range && !previous.options && previous.page === page.number
+          && line.line - (previous.continuation ?? previous.line) <= 3) {
+          previous.labels = [...(previous.labels ?? []), ...labels];
+          previous.continuation = line.line;
           if (previous.bbox && line.bbox) {
             const [a0, b0, a1, b1] = previous.bbox;
             const [c0, d0, c1, d1] = line.bbox;
@@ -608,14 +691,20 @@ export function findCandidates(pages) {
         continue;
       }
       quiet = 0;
+      const blockName = row.address ? map.blockOf.get(value || spread ? (value ?? spread).start : key) : null;
+      const bytes = value ?? spread;
+      const block = blockName ? map.blocks.get(blockName) : null;
+      if (block) row.group = block.name;
       const candidate = {
-        key: `p${page.number}l${line.line}`, page: page.number, line: line.line,
+        key, page: page.number, line: line.line, ...(line.column ? { column: line.column } : {}),
         kind: row.cc != null ? 'cc' : 'name',
         name: row.name, group: row.group || group, cc: row.cc, range: row.range, options: row.options,
         slashOptions: row.slashOptions, description: row.description ?? '', table: table || group,
         text, bbox: line.bbox, notes: [...(row.notes ?? [])], accepted: true,
         ...(row.optionsText ? { firstOptions: row.optionsText } : {}),
         ...(row.address ? { address: row.address } : {}),
+        ...(block ? { block: { name: block.name, base: block.base, stride: block.stride, instances: block.instances, note: block.note } } : {}),
+        ...(bytes && row.address ? { spread: { bytes: bytes.bytes, nibbles: bytes.nibbles } } : {}),
       };
       if (firstOnPage && previous && previous.page === page.number - 1 && rows.length) {
         candidate.notes.push(`Continues the table from page ${previous.page}: check that no row was lost at the page break.`);
@@ -627,9 +716,11 @@ export function findCandidates(pages) {
     }
   }
   for (const row of rows) settle(row);
-  const declared = settleAddresses(rows);
+  const declared = settleAddresses(rows).filter((row) => !dumpLines.has(`${row.page}:${row.line}`)
+    && !(row.cc == null && diagramLines.has(`${row.page}:${row.line}`)));
   markRepeats(declared);
-  return { rows: declared, tables: [...tables] };
+  for (const row of fromDumps) tables.add(row.table);
+  return { rows: [...declared, ...fromDumps], tables: [...tables] };
 }
 
 function rowUnderHeader(cells, header, { scanned = false } = {}) {
@@ -651,16 +742,19 @@ function rowUnderHeader(cells, header, { scanned = false } = {}) {
   // A chart may have a Range and a Values column both: each cell is read on its own, then joined.
   const valueCells = [...(by.range ?? []), ...(by.desc ?? [])];
   const range = valueCells.map(readRange).find(Boolean) ?? readRange((by.range ?? []).join(' ')) ?? nameRange;
+  // A second range in the row is the value the synth shows for the one sent ("0..127  -64..+63").
+  const rangeAt = valueCells.findIndex((t) => readRange(t));
+  const shown = range ? valueCells.filter((_, k) => k !== rangeAt).map(readShown).find((r) => r && !(r.min === range.min && r.max === range.max)) ?? null : null;
   // One option in the cell is the first of a list the lines below carry on.
   const optionsText = valueCells.find((t) => readOptions(t, { minimum: 1 })) ?? '';
   const options = optionsText ? readOptions(optionsText, { minimum: 1 }) : readOptions(valueCells.join(', '));
   const slashOptions = options ? null : (valueCells.map(readSlashOptions).find(Boolean) ?? null);
-  const description = (by.desc ?? []).filter((t) => !readOptions(t) && !readSlashOptions(t) && !readRange(t)).join(' ');
+  const description = (by.desc ?? []).filter((t) => !readOptions(t) && !readSlashOptions(t) && !readRange(t) && !readShown(t)).join(' ');
   if (cc == null && !range && !options && !slashOptions && !by.address && !unread) return null;
   const address = by.address ? readAddress(by.address.join(' '), { scanned }) : null;
   const notes = by.address && !address
     ? [`The address \u201c${by.address.join(' ')}\u201d could not be read as one: left out. Type it in from the page if the row needs it.`] : [];
-  return { name, cc: cc?.n ?? null, range, options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description, address, notes };
+  return { name, cc: cc?.n ?? null, range, ...(shown ? { shown } : {}), options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description, address, notes };
 }
 
 function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
@@ -703,8 +797,10 @@ function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
   let slashOptions = null;
   let optionsText = '';
   let description = '';
+  let shown = null;
   for (const cell of rest.slice(nameIndex + 1)) {
     if (!range && readRange(cell.text)) range = readRange(cell.text);
+    else if (range && !shown && readShown(cell.text)) shown = readShown(cell.text);
     else if (!options && readOptions(cell.text, { minimum: 1 })) { options = readOptions(cell.text, { minimum: 1 }); optionsText = cell.text; }
     else if (!options && !slashOptions && readSlashOptions(cell.text)) slashOptions = readSlashOptions(cell.text);
     else if (!description && wordy(cell.text)) description = cell.text;
@@ -714,7 +810,17 @@ function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
   if (cc == null && !range && !options && !slashOptions && !addressRow) return null;
   if (addressRow && cc == null && !range && !options && rest.length < 1) return null;
   if (!cc && !addressRow && rest.length < 2) return null;
-  return finishRow({ cc: cc?.n ?? null, name, range, options, optionsText, slashOptions, description, group: before[0]?.text ?? '', notes, addressRow, address });
+  return finishRow({ cc: cc?.n ?? null, name, range, ...(shown ? { shown } : {}), options, optionsText, slashOptions, description, group: before[0]?.text ?? '', notes, addressRow, address });
+}
+
+/** A "#" value's row, from the name printed beside one of its later lines. */
+function multiByteRow(value, scanned) {
+  const { name, range } = nameAndRange(value.name);
+  if (!looksLikeName(name)) return null;
+  return finishRow({
+    cc: null, name, range, options: null, description: '', group: '', notes: [],
+    address: { bytes: value.address, read: value.read, mended: [], scanned },
+  });
 }
 
 function finishRow(row) {
@@ -754,7 +860,8 @@ function settleAddresses(rows) {
   for (const row of rows) {
     const rowKey = `${row.table}\u0000${row.group}`;
     if (row.address && row.cc == null && DECLARES_SIZE.test(norm(row.name))) {
-      if (block && rowKey === key) block.size = addressValue(row.address.bytes);
+      // The size line ends its block; it carries no group of its own, so its table says whose it is.
+      if (block && block.table === row.table) block.size = addressValue(row.address.bytes);
       block = null;
       continue;
     }
@@ -762,6 +869,7 @@ function settleAddresses(rows) {
     if (!row.address) continue;
     if (!block || rowKey !== key || addressValue(row.address.bytes) === 0) {
       block = [];
+      block.table = row.table;
       blocks.push(block);
       key = rowKey;
     }
@@ -813,6 +921,7 @@ function settleAddresses(rows) {
       drop(row, 'The address is out of order with the rows around it, so');
     });
     if (Number.isFinite(table.size)) {
+      for (const row of table) if (row.block) row.block.size = table.size;
       for (const row of table) {
         if (row.address && addressValue(row.address.bytes) >= table.size) {
           drop(row, `The table declares ${table.size} bytes and this address is past them, so`);
@@ -826,12 +935,21 @@ function settleAddresses(rows) {
       row.notes.push(`The address was read \u201c${row.address.read}\u201d: ${row.address.mended.map(([a, b]) => `${a} as ${b}`).join(', ')}, as an address column only holds hex digits.`);
     }
     row.notes.push(`Address ${addressHex(row.address.bytes)}, as the table prints it: a candidate until a dump from the device confirms it.`);
+    if (row.block) {
+      const at = deviceAddress(row.block, row.address.bytes);
+      row.notes.push(at ? `${describeBlock(row.block)} On the device: ${at}${row.block.instances > 1 ? ' in the first' : ''}.` : describeBlock(row.block));
+    }
   }
   return out;
 }
 
 /** What the reader concluded about a row on its own, said in its notes; doubtful rows unticked. */
 function settle(row) {
+  // "(reserved)", "(reserve) <*>": an address the map keeps, not a parameter.
+  if (/^\(?reserved?\)?(?:\s*<\*>)?$/i.test(norm(row.name))) {
+    row.notes.push('A reserved address, not a parameter: left out.');
+    row.accepted = false;
+  }
   if (row.cc != null) {
     if (row.cc > 127) {
       row.notes.push(`${row.cc} is not a controller number (0-127): left out until you correct it.`);
@@ -859,6 +977,16 @@ function settle(row) {
     }
   }
   delete row.slashOptions;
+  if (row.labels && !row.options) {
+    const span = row.range ? row.range.max - row.range.min + 1 : null;
+    if (span === row.labels.length) {
+      row.options = row.labels.map((label, i) => ({ wire: row.range.min + i, label }));
+    } else {
+      row.description = [row.description, row.labels.join(', ')].filter(Boolean).join(' \u00b7 ');
+      row.notes.push(`${row.labels.length} labels for ${span} values: kept in the description, not matched to values.`);
+    }
+  }
+  delete row.labels;
   if (row.options && !ascending(row.options) && row.optionLines?.length > 1) {
     // "0: ENGINE 1: MOTOR" printed one to a line is one option whose label has a number and a colon
     // in it, not two. Where reading each line as one option puts the values in order, that is it.
@@ -950,7 +1078,15 @@ function listPages(numbers) {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
 }
 
-function rowToParameter(row, doc, taken) {
+/**
+ * How a manual's values are written into parameters, as From the manual decided them (step 3):
+ * `shown` the value the synth shows, printed beside the one sent, kept as the parameter's display;
+ * `long` how a value over two bytes that is not split in nibbles goes: 'u14' (seven bits a byte,
+ * high first), 'u14-lsb' (low first), or null, read back only.
+ */
+export const VALUE_DEFAULTS = { shown: true, long: null };
+
+function rowToParameter(row, doc, taken, values = VALUE_DEFAULTS) {
   const base = row.group ? `${slug(row.group)}.${slug(row.name)}` : slug(row.name);
   let id = base;
   for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
@@ -963,8 +1099,12 @@ function rowToParameter(row, doc, taken) {
     id,
     name: row.name,
     ...(row.group ? { group: row.group } : {}),
-    valueType: isEnum ? 'enum' : range && range.min < 0 ? 'signed' : 'continuous',
+    valueType: isEnum ? 'enum' : range && (range.min < 0 || (values.shown && row.shown && row.shown.min < 0)) ? 'signed' : 'continuous',
     ...(range ? { range: { min: range.min, max: range.max } } : {}),
+    // What the synth shows for the value sent (61..67 shows -3..+3), read from beside or under it.
+    // The same range with a unit ("5 - 300 BPM") is the unit alone.
+    ...(values.shown && row.shown && range && !isEnum ? { display: row.shown.min === range.min && row.shown.max === range.max
+      ? (row.shown.unit ? { format: 'number', unit: row.shown.unit } : undefined) : { format: 'number', ...row.shown } } : {}),
     ...(isEnum ? {
       enum: options.map((o) => {
         let optionId = slug(o.label);
@@ -974,10 +1114,18 @@ function rowToParameter(row, doc, taken) {
       }),
     } : {}),
     ...(row.cc != null ? { encoding: { type: 'u7' }, wires: [{ dir: 'write', msg: 'cc', cc: row.cc }] } : {}),
-    // S4: the table's address, relative to its block as the table prints it. No wire: the message
-    // that carries it (its header, its checksum) is the device's to show, in a dump.
+    // A dump table's NRPN column ("Param  NRPN  Range"): the number that sets the value live.
+    ...(row.cc == null && row.nrpn != null ? { wires: [{ dir: 'write', msg: 'nrpn', nrpn: `${hex2(row.nrpn >> 7)} ${hex2(row.nrpn & 0x7f)}` }] } : {}),
+    // S4: the table's address, relative to its block as the table prints it; the block's start is
+    // its scope's base. No wire until the profile has the message that carries it (linkToFormat).
     ...(row.address ? { address: addressHex(row.address.bytes) } : {}),
-    access: { read: false, write: row.cc != null },
+    // A "#" value over several bytes: four bits a byte is Roland's nibbled value. Any other split is
+    // not one the reader can name, so it is read back only, never sent as one byte.
+    ...(row.address && row.spread ? (row.spread.nibbles
+      ? { encoding: { type: 'nibbles', bytes: row.spread.bytes }, size: row.spread.bytes }
+      : values.long && row.spread.bytes === 2 ? { encoding: { type: values.long }, size: 2 }
+        : { size: row.spread.bytes, wires: [] }) : {}),
+    access: { read: false, write: row.cc != null || row.nrpn != null },
     ...(row.description ? { description: row.description } : {}),
     source: { doc, page: row.page, line: row.line, ...(row.table ? { table: row.table } : {}) },
     provenance: unverified(),
@@ -986,16 +1134,337 @@ function rowToParameter(row, doc, taken) {
   return parameter;
 }
 
+/** A scope's kind from its block's name: only a label, the engine does not read it. */
+function scopeKind(block) {
+  const n = block.name.toLowerCase();
+  if (block.instances > 1) return /key|drum/.test(n) ? 'drumMap' : /tone|partial|osc/.test(n) ? 'tone' : 'part';
+  if (/system|setup|global/.test(n)) return 'global';
+  if (/effect|fx|reverb|delay|chorus|distortion|flanger|phaser|\beq\b|comp/.test(n)) return 'effect';
+  return 'patch';
+}
+
+/**
+ * The scope a row goes in: its address map block's (made if the model has none like it, with the
+ * block's start as its base), or `global`.
+ */
+function scopeFor(scopes, row) {
+  const block = row.address && row.block;
+  if (!block) return (scopes.global ??= { kind: 'global', label: 'Parameters', instances: 1, parameters: [] });
+  const want = {
+    kind: scopeKind(block), label: block.name,
+    ...(block.base ? { base: block.base } : {}),
+    ...(block.stride ? { stride: block.stride } : {}),
+    instances: block.instances,
+  };
+  // The block's length as the map declares it ("Total Size"), in its addresses' width: its dump's.
+  const size = Number.isFinite(block.size) && block.base ? sevenBitHex(block.size, block.base.split(/\s+/).length) : null;
+  const key = slug(block.name);
+  for (let n = 1; ; n += 1) {
+    const at = n === 1 ? key : `${key}-${n}`;
+    const scope = scopes[at];
+    if (!scope) return (scopes[at] = { ...want, ...(size ? { size } : {}), parameters: [] });
+    if (scope.label === want.label && scope.base === want.base && scope.stride === want.stride
+      && (scope.instances ?? 1) === want.instances) {
+      scope.parameters ??= [];
+      if (size && !scope.size) scope.size = size;
+      return scope;
+    }
+  }
+}
+
+const PLACEHOLDERS = new Set(['$address', '$encodedValue', '$deviceId', '$modelId', '$checksum']);
+
+/**
+ * The message that writes one value to an address: a SysEx shape with `$address` and
+ * `$encodedValue` and nothing else to fill but the device's IDs and a checksum. A shape named `dt1`
+ * first (Roland's, and what a parameter with an address uses unless told otherwise). Null if none.
+ */
+export function changeShape(model) {
+  const shapes = (model?.messageShapes ?? []).filter((shape) => shape?.kind === 'sysex' && Array.isArray(shape.template));
+  const fits = shapes.filter((shape) => {
+    const named = shape.template.filter((t) => typeof t === 'string' && t.startsWith('$'));
+    return named.includes('$address') && named.includes('$encodedValue') && named.every((t) => PLACEHOLDERS.has(t));
+  });
+  return fits.find((shape) => shape.id === 'dt1') ?? fits[0] ?? null;
+}
+
+/**
+ * The parameters read from a manual's address map, sent through the profile's change message: in
+ * place, on `model`, its change shape looked for in `merged` (the model with what it inherits). Only
+ * a parameter whose block's start the map gave, and not one already sent another way or read back
+ * only. A shape named `dt1` needs no wire (a parameter with an address uses it); any other is named.
+ * The number linked.
+ */
+export function linkToFormat(model, merged = model) {
+  const shape = changeShape(merged);
+  if (!shape) return 0;
+  let linked = 0;
+  for (const scope of Object.values(model?.scopes ?? {})) {
+    if (!scope.base) continue;
+    for (const p of scope.parameters ?? []) {
+      if (!p.address || p.provenance?.importedFrom !== 'manual' || p.access?.write || p.wires) continue;
+      p.access = { ...(p.access ?? {}), write: true };
+      if (shape.id !== 'dt1') p.wires = [{ dir: 'write', msg: 'sysex', shape: shape.id }];
+      linked += 1;
+    }
+  }
+  return linked;
+}
+
+const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+
+/** `n` as `width` seven-bit bytes, high first, as an address map writes a size: 61, 4 -> "00 00 00 3D". */
+function sevenBitHex(n, width) {
+  const out = [];
+  for (let i = 0; i < width; i += 1) { out.unshift(hex2(n % 128)); n = Math.floor(n / 128); }
+  return out.join(' ');
+}
+
+const sysexShapes = (model) => (model?.messageShapes ?? []).filter((shape) => shape?.kind === 'sysex' && Array.isArray(shape.template));
+const named = (shape) => shape.template.filter((t) => typeof t === 'string' && t.startsWith('$'));
+
+/**
+ * The message a block arrives in, whole: a bulk dump's shape (`$size`, the byte count, before
+ * `$address` and the data: Yamaha's), else the change message (a Roland DT1 carries a whole block as
+ * well as one value). Null if the profile has neither.
+ */
+export function blockShape(model) {
+  const bulk = sysexShapes(model).find((shape) => {
+    const n = named(shape);
+    return n.includes('$size') && n.includes('$address') && n.includes('$encodedValue')
+      && n.every((t) => t === '$size' || PLACEHOLDERS.has(t));
+  });
+  return bulk ?? changeShape(model);
+}
+
+/**
+ * The message that asks for a block: a shape with `$address` and no data. One with `$size` first
+ * (a Roland RQ1 asks for so many bytes); else, of several, the one whose device byte is the dump's
+ * plus 20 (Yamaha's bulk request, 2n, to its bulk dump's 0n; 3n asks for one parameter).
+ */
+export function blockRequestShape(model, dumpShape) {
+  const asks = sysexShapes(model).filter((shape) => {
+    const n = named(shape);
+    return n.includes('$address') && !n.includes('$encodedValue') && n.every((t) => t === '$size' || PLACEHOLDERS.has(t));
+  });
+  const sized = asks.find((shape) => shape.template.includes('$size'));
+  if (sized) return sized;
+  const device = dumpShape?.template?.[2];
+  if (asks.length > 1 && /^[0-7][0-9A-F]$/i.test(device ?? '')) {
+    const bulk = asks.find((shape) => /^[0-9A-F]{2}$/i.test(shape.template[2]) && parseInt(shape.template[2], 16) === parseInt(device, 16) + 0x20);
+    if (bulk) return bulk;
+  }
+  return asks[0] ?? null;
+}
+
+/**
+ * The block dump's framing for a block starting at `address` (its bytes, hex) of `size` bytes: the
+ * shape's bytes up to the data, with the address (and a bulk dump's byte count, two seven-bit bytes)
+ * written in, where the data starts, and the checksum's range in it. Null when the shape asks for an
+ * ID the profile has not got.
+ */
+export function blockFrame(shape, address, size, modelId) {
+  const modelBytes = modelId ? modelId.split(/\s+/).filter(Boolean) : null;
+  const prefix = [];
+  const at = {};
+  for (const token of shape.template) {
+    if (token === '$encodedValue') break;
+    at[token] = prefix.length;
+    if (token === '$modelId') { if (!modelBytes) return null; prefix.push(...modelBytes); }
+    else if (token === '$address') prefix.push(...address.split(/\s+/));
+    else if (token === '$size') prefix.push(...sevenBitHex(size, 2).split(' '));
+    else if (token === '$checksum') return null;
+    else prefix.push(token);
+  }
+  const offset = prefix.length;
+  const after = shape.template.slice(shape.template.indexOf('$encodedValue') + 1);
+  const hasSum = after.includes('$checksum') && shape.checksum && shape.checksum.type !== 'none';
+  const from = hasSum ? (shape.checksum.from === '$encodedValue' ? offset : at[shape.checksum.from]) : null;
+  return {
+    prefix,
+    payload: { offset, size },
+    ...(hasSum && from != null ? { checksum: { type: shape.checksum.type, fromOffset: from, toOffset: offset + size - 1, byteOffset: offset + size } } : {}),
+    bytes: offset + size + (hasSum ? 1 : 0) + 1,
+  };
+}
+
+/**
+ * A dump for each block of the manual's address map the profile places parameters in (a scope with
+ * a `base`), in place on `model`, once the profile has the message a block arrives in (blockShape,
+ * looked for in `merged`): framed at the block's start, as long as the map declares it ("Total
+ * Size"), else as far as its last parameter reaches; each parameter at its address; one dump an
+ * instance (Tone 1, Tone 2...). With the request that asks for it, where the profile has one. A block
+ * the profile already frames the same is left to it; one framed before (`manualBlock`) gets the
+ * parameters added since. `{ framed, notes }`.
+ */
+export function blockDumps(model, merged = model, { declared = [] } = {}) {
+  const shape = blockShape(merged);
+  const notes = [];
+  if (!shape) return { framed: 0, notes };
+  const ask = blockRequestShape(merged, shape);
+  const modelId = model.modelId ?? merged?.modelId ?? null;
+  let framed = 0;
+  model.dumps ??= [];
+  model.requests ??= [];
+  const filled = (prefix) => prefix.flatMap((t) => (t === '$modelId' && modelId ? modelId.split(/\s+/) : [t])).join(' ').toUpperCase();
+  const toValue = (hex) => addressValue(hex.split(/\s+/).map((b) => parseInt(b, 16)));
+  // A dump framed already: the profile's own (or its family's), or one of these framed another way.
+  const framedAlready = (prefix, marker) => [...(merged?.dumps ?? []), ...model.dumps]
+    .some((d) => d.manualBlock !== marker && d.message?.matcher?.prefix && filled(d.message.matcher.prefix) === filled(prefix));
+  const place = ({ marker, label, name, frame, layout, address, size, width }) => {
+    let dump = model.dumps.find((d) => d.manualBlock === marker);
+    if (!dump) {
+      const taken = new Set(model.dumps.map((d) => d.id));
+      let id = label;
+      for (let n = 2; taken.has(id); n += 1) id = `${label}-${n}`;
+      dump = { id, manualBlock: marker };
+      model.dumps.push(dump);
+    }
+    Object.assign(dump, {
+      name,
+      kind: 'patch',
+      message: {
+        matcher: { prefix: frame.prefix, suffix: ['F7'] },
+        payload: frame.payload,
+        ...(frame.checksum ? { checksum: frame.checksum } : {}),
+        completion: { messages: 1, bytes: frame.bytes },
+      },
+      layout,
+      ...(layout.length ? {} : { frameOnly: true }),
+      provenance: unverified(),
+    });
+    if (layout.length) delete dump.frameOnly;
+    if (ask) {
+      const id = `request-${dump.id}`;
+      const request = {
+        id, name: `Request ${dump.name}`, shape: ask.id, address,
+        ...(ask.template.includes('$size') ? { size: sevenBitHex(size, width) } : {}),
+        response: { kind: 'bulkDump', dump: dump.id },
+      };
+      const index = model.requests.findIndex((r) => r.id === id);
+      if (index >= 0) model.requests[index] = request; else model.requests.push(request);
+      dump.request = id;
+    }
+    framed += 1;
+  };
+  for (const [key, scope] of Object.entries(model.scopes ?? {})) {
+    if (!scope.base) continue;
+    const params = (scope.parameters ?? []).filter((p) => p.address && p.provenance?.importedFrom === 'manual');
+    if (!params.length) continue;
+    const at = (p) => toValue(p.address);
+    // Two parameters on one byte: rows of another block read into this one. Not framed until fixed.
+    const seen = new Set();
+    const twice = params.find((p) => {
+      for (let b = at(p); b < at(p) + (p.size ?? 1); b += 1) {
+        if (seen.has(b)) return true;
+        seen.add(b);
+      }
+      return false;
+    });
+    if (twice) {
+      notes.push(`${scope.label}: ${twice.name ?? twice.id} shares address ${twice.address} with another parameter, so no dump is framed for it. Check which block each row belongs to.`);
+      continue;
+    }
+    const reach = Math.max(...params.map((p) => at(p) + (p.size ?? 1)));
+    const declaredSize = scope.size ? toValue(scope.size) : null;
+    const size = declaredSize ?? reach;
+    if (declaredSize == null) notes.push(`${scope.label}: the map gives no size, so its dump is framed as far as its last parameter (${size} bytes).`);
+    const width = scope.base.split(/\s+/).length;
+    const count = scope.instances ?? 1;
+    const stride = scope.stride ? toValue(scope.stride) : 0;
+    const base = toValue(scope.base);
+    for (let i = 0; i < count; i += 1) {
+      const address = sevenBitHex(base + stride * i, width);
+      const frame = blockFrame(shape, address, size, modelId);
+      if (!frame) { notes.push(`${scope.label}: the dump needs the model ID, which the profile has not got yet.`); break; }
+      const marker = `${key}#${i}`;
+      if (framedAlready(frame.prefix, marker)) continue;
+      const label = count > 1 ? `${key}${i + 1}` : key;
+      // A value split some way the reader cannot name is read back only: not laid out.
+      const layout = params
+        .filter((p) => p.encoding || (p.size ?? 1) === 1)
+        .map((p) => ({ param: `${label}.${p.id}`, offset: at(p) }))
+        .filter((e) => e.offset < size)
+        .sort((a, b) => a.offset - b.offset);
+      place({ marker, label, name: count > 1 ? `${scope.label} ${i + 1}` : scope.label, frame, layout, address, size, width });
+    }
+  }
+  // The blocks a bulk dump table lists (readBlockTable), framed with no layout where no address map
+  // gave their parameters: a dump the device can be asked for, and Capture can learn from.
+  for (const block of declared) {
+    const width = block.base.split(/\s+/).length;
+    const stride = block.stride ? toValue(block.stride) : 0;
+    for (let i = 0; i < (block.instances ?? 1); i += 1) {
+      const address = sevenBitHex(toValue(block.base) + stride * i, width);
+      const frame = blockFrame(shape, address, block.size, modelId);
+      if (!frame) { notes.push(`${block.name}: the dump needs the model ID, which the profile has not got yet.`); break; }
+      const marker = `table:${block.page}:${block.line}#${i}`;
+      if (framedAlready(frame.prefix, marker)) continue;
+      const label = slug(block.instances > 1 ? `${block.name} ${i + 1}` : block.name);
+      place({ marker, label, name: block.instances > 1 ? `${block.name} ${i + 1}` : block.name, frame, layout: [], address, size: block.size, width });
+    }
+  }
+  if (!model.dumps.length) delete model.dumps;
+  if (!model.requests.length) delete model.requests;
+  return { framed, notes };
+}
+
+/**
+ * Each place a row read from a dump table has (`row.dump`), laid out in the model's dumps for that
+ * table, in place: in every dump that names the table (`manualTable`), or in one made to hold it until
+ * the manual's dump message is added (manualFormat.js fills in its framing). `placed`: `[{ row, param }]`,
+ * `param` the resolved id the layout names. The number laid out.
+ */
+export function layDumps(model, placed, doc = 0) {
+  let laid = 0;
+  model.dumps ??= [];
+  for (const { row, param } of placed) {
+    if (!row.dump) continue;
+    let dumps = model.dumps.filter((d) => d.manualTable === row.dump.table);
+    if (!dumps.length) {
+      const taken = new Set(model.dumps.map((d) => d.id));
+      const base = slug(row.dump.title || 'dump');
+      let id = base;
+      for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+      const made = { id, name: row.dump.title || 'Dump', kind: 'patch', manualTable: row.dump.table, source: { doc, page: row.page }, layout: [], provenance: unverified() };
+      model.dumps.push(made);
+      dumps = [made];
+    }
+    for (const dump of dumps) {
+      dump.layout ??= [];
+      if (dump.layout.some((e) => e.param === param)) continue;
+      dump.layout.push({ param, offset: row.dump.offset, ...(row.dump.size ? { size: row.dump.size } : {}), ...(row.dump.codec ? { codec: row.dump.codec } : {}) });
+      laid += 1;
+    }
+  }
+  for (const dump of model.dumps) {
+    dump.layout?.sort((a, b) => a.offset - b.offset);
+    if (dump.message) trimLayout(dump);
+  }
+  return laid;
+}
+
+/** The key a scope has in the model, for a parameter's resolved id ("global.osc-1-detune"). */
+const scopeKeyOf = (scopes, scope) => Object.keys(scopes).find((k) => scopes[k] === scope);
+
 const acceptedRows = (rows) => (rows ?? []).filter((row) => row.accepted && norm(row.name) && !(row.cc != null && row.cc > 127));
 
 /**
  * The accepted rows as a new DPD model: `{ ok, profile, summary: { cameThrough, needsYou }, errors }`.
  * `source`: `{ label, file, sha256, title }`, the device's name and the document it was read from.
  */
-export function candidatesToModel(rows, { label = '', file = '', sha256 = '', title = '', pictures = [] } = {}) {
+export function candidatesToModel(rows, { label = '', file = '', sha256 = '', title = '', pictures = [], values = VALUE_DEFAULTS } = {}) {
   const chosen = acceptedRows(rows);
   const taken = new Set();
-  const parameters = chosen.map((row) => rowToParameter(row, 0, taken));
+  const scopes = { global: { kind: 'global', label: 'Parameters', instances: 1, parameters: [] } };
+  const placed = [];
+  for (const row of chosen) {
+    const scope = scopeFor(scopes, row);
+    const parameter = rowToParameter(row, 0, taken, values);
+    scope.parameters.push(parameter);
+    if (row.dump) placed.push({ row, param: `${scopeKeyOf(scopes, scope)}.${parameter.id}` });
+  }
+  if (!scopes.global.parameters.length && Object.keys(scopes).length > 1) delete scopes.global;
   const name = norm(label) || norm(title) || String(file).replace(/\.[^.]+$/, '') || 'Device from its manual';
   const profile = {
     schemaVersion: 1,
@@ -1004,44 +1473,68 @@ export function candidatesToModel(rows, { label = '', file = '', sha256 = '', ti
     kind: 'model',
     label: name,
     sources: [sourceEntry({ file, sha256, title, pictures })],
-    scopes: { global: { kind: 'global', label: 'Parameters', instances: 1, parameters } },
+    scopes,
     provenance: unverified(),
     completeness: 'structural-only',
   };
+  if (placed.length) layDumps(profile, placed, 0);
   const { ok, errors } = validateProfile(profile);
   return { ok, profile, summary: summarise(chosen), errors };
 }
 
 /**
- * The accepted rows added to a model already open, as a copy: to its `global` scope (made if it has
- * none), the document appended to its sources. A row whose name the model already has, in any scope,
- * is not added. `{ ok, model, added, skipped, errors }`.
+ * The accepted rows added to a model already open, as a copy: each to its address map block's scope,
+ * or to `global` (made if it has none), the document appended to its sources. A row whose name the
+ * model already has is not added: in its block, for a row in one; anywhere, for the rest. Rows whose
+ * block's start is known are then sent through the change message `merged` (the model with what it
+ * inherits) has, if any (linkToFormat). `{ ok, model, added, skipped, linked, errors }`.
  */
-export function addCandidatesToModel(model, rows, source = {}) {
+export function addCandidatesToModel(model, rows, source = {}, { merged = null, values = VALUE_DEFAULTS } = {}) {
   const next = JSON.parse(JSON.stringify(model ?? {}));
   next.sources = [...(next.sources ?? []), sourceEntry(source)];
   const doc = next.sources.length - 1;
   next.scopes ??= {};
-  next.scopes.global ??= { kind: 'global', label: 'Parameters', instances: 1, parameters: [] };
-  next.scopes.global.parameters ??= [];
+  // By name; a row in an address map block by its name within that block, as a "Level" is in many.
   const existing = new Set();
   const taken = new Set();
-  for (const scope of Object.values(next.scopes)) {
+  // A parameter of a scope of one, by name and group: a dump table's row names it in the layout.
+  const known = new Map();
+  const nameOf = (name) => norm(name).toLowerCase();
+  for (const [key, scope] of Object.entries(next.scopes)) {
     for (const p of scope.parameters ?? []) {
-      existing.add(norm(p.name ?? p.id).toLowerCase());
+      existing.add(nameOf(p.name ?? p.id));
+      existing.add(`${nameOf(scope.label)}\u0000${nameOf(p.name ?? p.id)}`);
       taken.add(p.id);
+      if ((scope.instances ?? 1) === 1) known.set(`${nameOf(p.group)}\u0000${nameOf(p.name ?? p.id)}`, `${key}.${p.id}`);
     }
   }
   let added = 0;
   let skipped = 0;
+  const placed = [];
   for (const row of acceptedRows(rows)) {
-    if (existing.has(norm(row.name).toLowerCase())) { skipped += 1; continue; }
-    existing.add(norm(row.name).toLowerCase());
-    next.scopes.global.parameters.push(rowToParameter(row, doc, taken));
+    const name = row.address && row.block ? `${nameOf(row.block.name)}\u0000${nameOf(row.name)}`
+      : row.dump && row.group ? `${nameOf(row.group)}\u0000${nameOf(row.name)}` : nameOf(row.name);
+    if (existing.has(name)) {
+      skipped += 1;
+      // Already in the profile: its place in the dump is still the table's to give.
+      const id = row.dump && known.get(`${nameOf(row.group)}\u0000${nameOf(row.name)}`);
+      if (id) placed.push({ row, param: id });
+      continue;
+    }
+    existing.add(name);
+    const scope = scopeFor(next.scopes, row);
+    const parameter = rowToParameter(row, doc, taken, values);
+    scope.parameters.push(parameter);
+    if (row.dump) placed.push({ row, param: `${scopeKeyOf(next.scopes, scope)}.${parameter.id}` });
     added += 1;
   }
+  const laid = placed.length ? layDumps(next, placed, doc) : 0;
+  // Sent through the change message the profile already has, its own or one it inherits, and each
+  // block of the address map framed as the dump it arrives in.
+  const linked = linkToFormat(next, merged ?? next);
+  const blocks = blockDumps(next, { ...(merged ?? next), modelId: next.modelId ?? merged?.modelId, messageShapes: [...(next.messageShapes ?? []), ...(merged?.messageShapes ?? [])] });
   const { ok, errors } = validateProfile(next);
-  return { ok, model: next, added, skipped, errors };
+  return { ok, model: next, added, skipped, linked, laid, blocks: blocks.framed, blockNotes: blocks.notes, errors };
 }
 
 function summarise(rows) {

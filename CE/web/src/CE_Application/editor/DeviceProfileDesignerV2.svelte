@@ -256,6 +256,9 @@
     .find(([, mapping]) => mapping?.profileId === profileId)?.[0] ?? DEFAULT_DEVICE_ROLE);
   // The channel the role's synth is set to: a controller learned on it needs no channel of its own.
   let captureChannel = $derived(Number($deviceRoleMappings?.[captureRole]?.variables?.channel) || 1);
+  // The device ID the role's synth is set to, when the MIDI tab gives it one.
+  let captureDeviceId = $derived(Number.isInteger(Number($deviceRoleMappings?.[captureRole]?.variables?.deviceId)) && $deviceRoleMappings?.[captureRole]?.variables?.deviceId != null
+    ? Number($deviceRoleMappings[captureRole].variables.deviceId) : null);
   let captureDumps = $derived(activeScreen === 'capture' && merged
     ? dumpSources(merged, { variables: $deviceRoleMappings?.[captureRole]?.variables }) : []);
   function sendCaptureRequest(hex) {
@@ -399,7 +402,8 @@
           <DpdShareImpactScreen {model} {merged} {profileId} shown={activeScreen === 'share'} />
         </div>
         <div class={['screen', activeScreen === 'capture' && 'active']}>
-          <DpdCaptureScreen {model} {profileId} role={captureRole} deviceChannel={captureChannel}
+          <DpdCaptureScreen {model} {merged} {profileId} role={captureRole} deviceChannel={captureChannel}
+            deviceId={captureDeviceId} sendRequest={sendRaw ? sendCaptureRequest : null}
             dumps={captureDumps} requestDump={requestCaptureDump}
             deviceDumps={!!sendRaw && captureDumps.length > 0} />
         </div>
@@ -407,7 +411,7 @@
       {/if}
       <!-- Outside the branch above: the manual under review stays open when it starts the model. -->
       <div class={['screen', activeScreen === 'manual' && 'active']}>
-        <DpdManualImportScreen {model} shown={activeScreen === 'manual'} onAdopt={adoptModel} onVerify={() => (activeScreen = 'capture')} />
+        <DpdManualImportScreen {model} {merged} shown={activeScreen === 'manual'} onAdopt={adoptModel} onVerify={() => (activeScreen = 'capture')} />
       </div>
     </div>
   </div>

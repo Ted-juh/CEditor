@@ -26,6 +26,12 @@
  *     when asked, by the recogniser the editor carries and nothing fetched from anywhere else, shown
  *     straightened with its rows lit on it; photographs of two pages opened together, read as two
  *     pages in their names' order, the curled one (a photograph of a book) flattened
+ *   - From the manual, message format (utils/manualFormat.js): a manual that explains its SysEx
+ *     messages gives their shapes, each lit on its lines when picked, and added to the profile they
+ *     show on Message shapes as from the manual and unconfirmed, until Capture asks the synth with
+ *     one and its answer fits them
+ *   - From the manual, dumps (utils/manualDump.js): a table of a dump's bytes read as parameters at
+ *     their place, the packing proved by the manual's own count, and the dump added with its layout
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -545,6 +551,245 @@ await check('From the manual: a plain-text transcription, its rows lit on its li
   assert.equal(await page.locator('.screen.active .mi-tline.hit').count(), 2);
   await page.locator('.screen.active .mi-row', { hasText: 'Resonance' }).click();
   assert.match(await page.locator('.screen.active .mi-tline.sel').textContent(), /3\s*71\s+Resonance/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, message format: the shapes a manual explains, lit on their lines, added unconfirmed, and confirmed by the synth', async () => {
+  const { page, errors } = await open('arturia-microfreak', '&synth=1');
+  await shown(page, 15000);
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = [
+    'MIDI IMPLEMENTATION',
+    '1. Data Set 1 DT1 (12H)',
+    'F0H 41H 0nH 14H 12H aaH bbH ccH ddH ... eeH sum F7H',
+    'The model ID of the D-50 is 14H.',
+    '2. Request Data 1 RQ1 (11H)',
+    'F0H 41H 0nH 14H 11H aaH bbH ccH ssH ttH uuH sum F7H',
+    'Example: F0 41 00 14 12 00 00 00 18 68 F7',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'd50.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  // No parameter rows on it, so the screen opens on what it does have.
+  await page.waitForSelector('.screen.active .mi-shape');
+  assert.match(await page.textContent('.screen.active .mi-view-format'), /Message format\s*2/);
+  const ids = await page.locator('.screen.active .mi-fmt-ids').textContent();
+  assert.match(ids, /Roland/);
+  assert.match(ids, /Model ID\s*14/);
+  // Step 3: the checksum as a decision, proved by the example printed on the page.
+  const sum = page.locator('.screen.active .mi-dec-checksum');
+  assert.match(await sum.textContent(), /✓ proved/);
+  assert.match(await sum.textContent(), /Gives 68, the checksum printed in the dt1 example/);
+  // Chosen against the example: contradicted, and the nearest that fits offered.
+  await sum.locator('select[aria-label=Checksum]').selectOption('xor|address');
+  assert.match(await sum.textContent(), /✗ the manual disagrees with itself/);
+  assert.match(await sum.textContent(), /Gives 18; the dt1 example prints 68/);
+  await sum.locator('.mi-dec-use').click();
+  assert.match(await sum.textContent(), /✓ proved/);
+  // Its example, lit on the page.
+  await sum.locator('.mi-said', { hasText: 'Example: F0 41 00 14 12' }).click();
+  assert.match(await page.locator('.screen.active .mi-tline.fmt').textContent(), /7\s*Example: F0 41 00 14 12/);
+  await page.locator('.screen.active .mi-shape', { hasText: 'rq1' }).click();
+  assert.match(await page.locator('.screen.active .mi-tline.fmt').textContent(), /6\s*F0H 41H 0nH 14H 11H/);
+  await page.locator('.screen.active .mi-add-format').click();
+  assert.match(await page.textContent('.screen.active'), /Added 2 message shapes.*to this profile, marked unconfirmed/);
+  await page.locator('.tnode', { hasText: 'Message shapes' }).click();
+  const shapes = page.locator('.screen.active .layoutbox');
+  assert.match(await shapes.filter({ hasText: 'DT1' }).textContent(), /from the manual, p\.1 · unconfirmed/);
+  assert.match(await shapes.filter({ hasText: 'RQ1' }).textContent(), /F0 41/);
+
+  // Step 2: the synth answers an RQ1 built from the format with the manual's own example, and that
+  // confirms both shapes. Whatever device ID it is asked with, it answers as device 10.
+  await page.evaluate(() => {
+    for (const dev of ['7F', '10', '00']) window.__answerBook[`F0 41 ${dev} 14 11 00 00 00 00 00 01 7F F7`] = ['F0 41 10 14 12 00 00 00 18 68 F7'];
+  });
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  await page.locator('.screen.active .mi-verify').click();
+  const card = page.locator('.screen.active .format-check');
+  await card.waitFor();
+  assert.match(await card.textContent(), /2 from the manual, unconfirmed/);
+  await card.locator('input[aria-label=Address]').fill('00 00 00');
+  await card.locator('input[aria-label=Address]').dispatchEvent('change');
+  await card.locator('.fmt-ask').click();
+  await card.locator('.fmt-msg.fits').waitFor({ timeout: 10000 });
+  assert.match(await card.locator('.fmt-msg').first().textContent(), /✓ dt1.*Answer to rq1.*Fits, checksum right\..*Device byte 10/s);
+  await card.locator('.fmt-keep', { hasText: 'Mark dt1, rq1 confirmed' }).click();
+  assert.match(await card.textContent(), /Marked 2 message shapes confirmed on the synth/);
+  await page.locator('.tnode', { hasText: 'Message shapes' }).click();
+  assert.doesNotMatch(await page.locator('.screen.active').textContent(), /unconfirmed/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, dumps by address: each block of the address map framed at its start, asked for by the RQ1, and added', async () => {
+  const { page, errors } = await open('arturia-microfreak');
+  await shown(page, 15000);
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = [
+    'Parameter Address Map',
+    '| Start Address | Description          |',
+    '| 20 00 00 00   | Temporary Tone       |',
+    '* Temporary Tone',
+    '| Offset Address |                     |',
+    '|   00 00 00    | Tone Common         |',
+    '|   00 01 00    | Tone Filter         |',
+    '* Tone Common',
+    '|   00 00 | 0aaa aaaa | Tone Level   (0 - 127) |',
+    '|   00 01 | 0aaa aaaa | Tone Pan   (0 - 127)   |',
+    '| 00 00 00 03 | Total Size                  |',
+    '* Tone Filter',
+    '|   00 00 | 0aaa aaaa | Cutoff   (0 - 127)    |',
+    '|   00 01 | 0aaa aaaa | Resonance   (0 - 127) |',
+    '| 00 00 00 02 | Total Size                  |',
+    'Data Request 1 RQ1 11H',
+    'F0H 41H dev 00H 00H 5BH 11H aaH bbH ccH ddH ssH ttH uuH vvH sum F7H',
+    'Data Set 1 DT1 12H',
+    'F0H 41H dev 00H 00H 5BH 12H aaH bbH ccH ddH eeH ... ffH sum F7H',
+    'For example, F0 41 10 00 00 5B 12 20 00 00 00 63 7D F7 sets the Tone Level to 99.',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'xr9.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await page.locator('.screen.active button', { hasText: 'Add 4 to this profile' }).click();
+  await page.locator('.screen.active .mi-view-format').click();
+  const card = page.locator('.screen.active .mi-dec-blocks');
+  await card.waitFor();
+  const said = (await card.textContent()).replace(/\s+/g, ' ');
+  assert.match(said, /2 dumps, unconfirmed/);
+  assert.match(said, /Tone Common: 20 00 00 00, 3 bytes, 2 values laid out, asked for with rq1\./);
+  assert.match(said, /Tone Filter: 20 00 01 00, 2 bytes, 2 values laid out/);
+  assert.match(await page.locator('.screen.active .mi-add-format').textContent(), /2 dumps/);
+  await page.locator('.screen.active .mi-add-format').click();
+  assert.match(await page.textContent('.screen.active'), /Added 2 message shapes and 2 dumps to this profile, marked unconfirmed\. 4 parameters from the address map now send through dt1/);
+  await page.locator('.tnode', { hasText: 'Bulk dumps' }).click();
+  const dumps = (await page.locator('.screen.active').textContent()).replace(/\s+/g, ' ');
+  assert.match(dumps, /Tone Common/);
+  assert.match(dumps, /Tone Filter/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, dumps: a dump\'s table laid out, its packing proved by the manual\'s count, the dump added, and its order proved by the synth', async () => {
+  const { page, errors } = await open('arturia-microfreak', '&synth=1');
+  await shown(page, 15000);
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = [
+    'Request Program Transmit',
+    'Status      Description',
+    '1111 0000   System Exclusive (SysEx)',
+    '0000 0001   DSI ID',
+    '0010 1010   XR ID',
+    '0000 0101   Request Program Transmit',
+    '0000 00vv   Bank Number, 0 - 1',
+    '0vvv vvvv   Program Number, 0 - 127',
+    '1111 0111   End of Exclusive (EOX)',
+    'Program Data Dump',
+    'Status      Description',
+    '1111 0000   System Exclusive (SysEx)',
+    '0000 0001   DSI ID',
+    '0010 1010   XR ID',
+    '0000 0010   Program Data',
+    '0000 00vv   Bank Number, 0 - 1',
+    '0vvv vvvv   Program Number, 0 - 127',
+    '0vvv vvvv   16 bytes expanded to 19 MIDI bytes in "packed MS bit" format',
+    '1111 0111   End of Exclusive (EOX)',
+    'Program Parameter Data',
+    'Param  NRPN     Range    Description',
+    '0      0        0 - 120  Osc Frequency, in semitones',
+    '1      5        0 - 254  Mod Amount; -127 to +127',
+    '2      9        0 - 127  Level',
+    '5      12       0 - 127  Sub Drive',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'xr.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await page.waitForSelector('.screen.active .mi-row');
+  // Each row at its byte of the dump, with the NRPN that sets it live.
+  await page.locator('.screen.active .mi-row', { hasText: 'Mod Amount' }).click();
+  assert.match(await page.locator('.screen.active .mi-place').textContent(), /Byte 1 .*NRPN 5/);
+  await page.locator('.screen.active button', { hasText: 'Add 4 to this profile' }).click();
+  assert.match(await page.textContent('.screen.active'), /4 placed in the Program Parameter Data dump/);
+
+  await page.locator('.screen.active .mi-view-format').click();
+  const card = page.locator('.screen.active .mi-dec-dumps');
+  assert.match(await card.textContent(), /✓ packing proved by the manual's count/);
+  assert.match(await card.textContent(), /16 bytes are 19 packed seven in eight/);
+  assert.match(await card.textContent(), /4 values laid out from Program Parameter Data/);
+  // Not packed goes against the count.
+  await card.locator('select[aria-label="Dump packing"]').selectOption('none');
+  assert.match(await card.textContent(), /✗/);
+  await card.locator('select[aria-label="Dump packing"]').selectOption('msb-low-first');
+  assert.match(await page.locator('.screen.active .mi-add-format').textContent(), /1 dump/);
+  await page.locator('.screen.active .mi-add-format').click();
+  assert.match(await page.textContent('.screen.active'), /Added 2 message shapes and 1 dump to this profile/);
+  await page.locator('.tnode', { hasText: 'Bulk dumps' }).click();
+  assert.match(await page.locator('.screen.active').textContent(), /program/i);
+
+  // The synth packs the other way round: the first byte's top bit highest. Mod Amount at 200 sets a
+  // top bit; read lowest first, it lands on Sub Drive, at 131 and out of its range.
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const capture = page.locator('.screen.active .format-check');
+  await capture.waitFor();
+  await capture.locator('.fmt-listen').click();
+  await page.evaluate(() => {
+    const data = [24, 200, 10, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const wire = [];
+    for (let g = 0; g < data.length; g += 7) {
+      const group = data.slice(g, g + 7);
+      wire.push(group.reduce((m, b, i) => m | (((b >> 7) & 1) << (6 - i)), 0));
+      for (const b of group) wire.push(b & 0x7f);
+    }
+    const hex = (b) => b.map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    window.__synthSends(hex([0xF0, 0x01, 0x2A, 0x02, 0x00, 0x05, ...wire, 0xF7]));
+  });
+  const proof = capture.locator('.fmt-pack');
+  await proof.waitFor({ timeout: 10000 });
+  assert.equal(await proof.getAttribute('data-verdict'), 'proved', await proof.textContent());
+  assert.match(await proof.textContent(), /read with top bits highest first, all 4 values are in range\. Read the other way, Sub Drive at 131 \(0 to 127\)/);
+  await capture.locator('.fmt-pack-keep', { hasText: 'with top bits highest first and mark it confirmed' }).click();
+  assert.match(await capture.textContent(), /packed with top bits highest first, and marked confirmed on the synth/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('Capture, message format: a value written and read back, and a byte the synth sends differently put right', async () => {
+  const { page, errors } = await open('roland-gaia-sh01', '&synth=1');
+  await shown(page, 20000);
+  // A GAIA with an edit buffer: RQ1 answered with a DT1 of what is at the address, DT1 written into it.
+  await page.evaluate(() => {
+    const hex = (b) => b.map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    const sum = (b) => (128 - (b.reduce((n, x) => n + x, 0) % 128)) % 128;
+    window.__memory = {};
+    window.__synth = (message) => {
+      const b = message.split(' ').map((h) => parseInt(h, 16));
+      if (b[1] !== 0x41 || b[2] !== 0x10 || hex(b.slice(3, 6)) !== '00 00 41') return [];
+      const address = b.slice(7, 11);
+      const key = hex(address);
+      if (b[6] === 0x12) { window.__memory[key] = b[11]; return []; }
+      if (b[6] !== 0x11) return [];
+      const body = [...address, window.__memory[key] ?? 2];
+      return [hex([0xF0, 0x41, 0x10, 0x00, 0x00, 0x41, 0x12, ...body, sum(body), 0xF7])];
+    };
+  });
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const card = page.locator('.screen.active .format-check');
+  await card.waitFor();
+  const chosen = await card.locator('select[aria-label="Parameter to write"]').inputValue();
+  assert.match(chosen, /^tone1\./, 'a patch parameter is offered before the synth\'s own settings');
+  await card.locator('.fmt-trip-go').click();
+  const result = card.locator('.fmt-trip-result');
+  await result.waitFor({ timeout: 15000 });
+  assert.equal(await result.getAttribute('data-outcome'), 'written', await result.textContent());
+  assert.match(await result.textContent(), /Read 2, wrote 3 with dt1, read back 3, put 2 back\. The change message works/);
+  const memory = await page.evaluate(() => window.__memory);
+  assert.deepEqual(Object.values(memory), [2], 'the value is put back');
+  await card.locator('.fmt-trip-keep').click();
+  assert.match(await card.textContent(), /marked confirmed by a round trip/);
+
+  // A message from the synth one byte off the profile's DT1 (its command 13): named, and put right.
+  await card.locator('.fmt-listen').click();
+  await page.evaluate(() => window.__synthSends('F0 41 10 00 00 41 13 10 00 01 00 05 6A F7'));
+  const near = card.locator('.fmt-msg.none', { hasText: 'Near' });
+  await near.waitFor();
+  assert.match(await near.textContent(), /Near dt1: dt1 has 12 where the synth sent 13 \(byte 7\)/);
+  await near.locator('.fmt-fix').click();
+  await card.locator('.fmt-msg.fits', { hasText: 'Fits, checksum right' }).waitFor();
+  assert.match(await card.textContent(), /Put right from the synth's message/);
   assert.deepEqual(errors, []);
   await page.close();
 });

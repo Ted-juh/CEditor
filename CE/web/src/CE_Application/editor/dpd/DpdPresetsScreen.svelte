@@ -241,7 +241,7 @@
       {/if}
       {#if presets.recall?.kind === 'sysex'}
         <input class="psel grow" bind:value={templateText} onblur={applyTemplate}
-          placeholder="F0 7D $deviceId 0C $slot $checksum F7" title="Tokens: hex bytes, $deviceId, $slot, $program, $bankMsb, $bankLsb, $checksum" />
+          placeholder="F0 7D $deviceId 0C $slot $checksum F7" title="Tokens: hex bytes, $deviceId, $slot, $program (its number in its bank), $bank (which bank, from 0), $bankMsb, $bankLsb, $checksum" />
       {/if}
       <label class="lm">preview slot <span class="nc-wrap inline"><NumberCell min={0} value={previewSlot} onchange={(v) => previewSlot = v} /></span></label>
     </div>

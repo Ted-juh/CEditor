@@ -19,7 +19,8 @@ import {
 import { candidatesToModel, closeManual, findCandidates, readManualPdf } from '../src/CE_Application/utils/manualImport.js';
 import { buildVocabulary, repairNames } from '../src/CE_Application/utils/nameRepair.js';
 import { profileNames } from '../scripts/generate-name-vocabulary.mjs';
-import { drawChart, localOcrWorker, spoil } from './support/scanFixture.js';
+import { drawChart, drawLines, localOcrWorker, spoil } from './support/scanFixture.js';
+import { readMessageFormat } from '../src/CE_Application/utils/manualFormat.js';
 import { imagePdf } from './support/pdfFixture.js';
 
 const require = createRequire(import.meta.url);
@@ -395,5 +396,68 @@ test('an address table off a picture: every address read is the one printed, or 
     for (const row of rows.filter((r) => !r.address)) assert.match(row.notes.join(' '), /address|left out/i, `${kind}: ${row.name}`);
     t.diagnostic(`${kind}: ${read} of ${ADDRESSES.length} addresses read, none wrong`);
     assert.ok(read >= least[kind], `${kind}: ${read} of ${ADDRESSES.length}`);
+  }
+});
+
+// A manual's message diagrams, the three ways they are printed: across a line with an H on each byte
+// (Roland's), down a table a byte a row, and across a line with commas (Yamaha's). Written for this
+// test; the D-50's model ID is the one its manual gives.
+const DIAGRAM_PAGES = {
+  across: [
+    'Roland Exclusive Messages',
+    'Data Set 1 DT1 (12H)',
+    'F0H 41H dev 14H 12H aaH bbH ccH ddH ... eeH sum F7H',
+    'Request Data 1 RQ1 (11H)',
+    'F0H 41H dev 14H 11H aaH bbH ccH ssH ttH uuH sum F7H',
+    'The model ID of the D-50 is 14H.',
+    'Example: F0 41 10 14 12 00 00 00 18 68 F7',
+  ],
+  table: [
+    'Data Set 1 DT1 (12H)',
+    'Byte   Explanation',
+    'F0H   Exclusive status',
+    '41H   ID number (Roland)',
+    'dev   device ID (dev: 10H - 1FH)',
+    '00H   model ID #1 (SH-09)',
+    '0BH   model ID #2 (SH-09)',
+    '12H   command ID (DT1)',
+    'aaH   address MSB',
+    'bbH   address LSB',
+    'ddH   data',
+    'sum   checksum',
+    'F7H   EOX (End Of Exclusive)',
+    'Example: F0 41 10 00 0B 12 01 00 4F 30 F7',
+  ],
+  commas: [
+    'Message Type   Data',
+    'Parameter Change   F0, 43, 1n, 7F, 1C, ah, am, al, dt, F7',
+    'Bulk Dump   F0, 43, 0n, 7F, 1C, bh, bl, ah, am, al, dt, cc, F7',
+    'Bulk Request   F0, 43, 2n, 7F, 1C, ah, am, al, F7',
+    'n: Device Number',
+  ],
+};
+
+test('message diagrams off a picture: every message read is the one printed, or is left out', async (t) => {
+  // Measured 2026-12-18 in four faces (Liberation Sans, DejaVu Sans, FreeSans, Inter): each clean page
+  // gave at least one message, most all of them; a phone's photo of a table gave none. A byte the
+  // second reading is unsure of is a "?", and its message is left out; that none is wrong is the rule.
+  const spoils = { clean: {}, turned: { rotate: 2.2 }, faded: { contrast: 0.45, paper: 230 }, phone: { scale: 0.5, blur: 2, noise: 18, light: 0.3, rotate: 1 } };
+  for (const [style, text] of Object.entries(DIAGRAM_PAGES)) {
+    const truth = readMessageFormat([{ number: 1, lines: text.map((line, i) => ({ line: i + 1, text: line })) }]);
+    assert.ok(truth.shapes.length >= 1, `${style}: the page as printed has its messages`);
+    for (const [kind, how] of Object.entries(spoils)) {
+      const { gray } = drawLines(text, { bold: [0] });
+      const read = await readScannedPage(spoil(gray, { ...how, seed: 5 }), ocr.engine);
+      const got = readMessageFormat([{ number: 1, scanned: true, lines: read.lines }]);
+      for (const shape of got.shapes) {
+        const want = truth.shapes.find((s) => s.id === shape.id);
+        assert.ok(want, `${style}, ${kind}: no message ${shape.id} is printed (${shape.template.join(' ')})`);
+        assert.deepEqual(shape.template, want.template, `${style}, ${kind}: ${shape.id}`);
+      }
+      if (got.modelId?.bytes) assert.deepEqual(got.modelId.bytes, truth.modelId.bytes, `${style}, ${kind}: model ID`);
+      if (got.checksum?.id) assert.equal(got.checksum.id, truth.checksum?.id, `${style}, ${kind}: checksum`);
+      t.diagnostic(`${style}, ${kind}: ${got.shapes.length} of ${truth.shapes.length} messages`);
+      if (kind === 'clean') assert.ok(got.shapes.length >= 1, `${style}: a clean page gives a message`);
+    }
   }
 });
