@@ -64,6 +64,8 @@
 .dpd-app .screen{display:none;padding:30px 38px 70px}
 .dpd-app .screen.active{display:block}
 .dpd-app .shead{display:flex;align-items:flex-end;gap:14px;margin-bottom:6px}
+/* A heading with no .sub line under it keeps the gap the line gave (Overview). */
+.dpd-app .shead.lone{margin-bottom:24px}
 .dpd-app .screen h1{font-size:23px;font-weight:800;letter-spacing:-.4px}
 .dpd-app .screen .sub{color:var(--txt-dim);font-size:13px;margin-bottom:24px;max-width:600px}
 .dpd-app .placeholder{color:var(--txt-faint);font-size:13px;border:1px dashed var(--line-2);border-radius:12px;padding:40px;text-align:center}

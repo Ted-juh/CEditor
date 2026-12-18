@@ -51,8 +51,7 @@
   });
 </script>
 
-<div class="shead"><h1>{merged?.label ?? 'Overview'}</h1></div>
-<p class="sub">One synth, fully resolved. Inherited settings are filled in from the family template — edit any of them and it becomes yours.</p>
+<div class="shead lone"><h1>{merged?.label ?? 'Overview'}</h1></div>
 
 <div class="basedon">
   <div class="bi">🎚️</div>
