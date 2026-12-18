@@ -28,7 +28,8 @@
  *     pages in their names' order, the curled one (a photograph of a book) flattened
  *   - From the manual, message format (utils/manualFormat.js): a manual that explains its SysEx
  *     messages gives their shapes, each lit on its lines when picked, and added to the profile they
- *     show on Message shapes as from the manual and unconfirmed
+ *     show on Message shapes as from the manual and unconfirmed, until Capture asks the synth with
+ *     one and its answer fits them
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -552,8 +553,8 @@ await check('From the manual: a plain-text transcription, its rows lit on its li
   await page.close();
 });
 
-await check('From the manual, message format: the shapes a manual explains, lit on their lines, added unconfirmed', async () => {
-  const { page, errors } = await open('arturia-microfreak');
+await check('From the manual, message format: the shapes a manual explains, lit on their lines, added unconfirmed, and confirmed by the synth', async () => {
+  const { page, errors } = await open('arturia-microfreak', '&synth=1');
   await shown(page, 15000);
   await page.locator('.tnode', { hasText: 'From the manual' }).click();
   const text = [
@@ -581,6 +582,26 @@ await check('From the manual, message format: the shapes a manual explains, lit 
   const shapes = page.locator('.screen.active .layoutbox');
   assert.match(await shapes.filter({ hasText: 'DT1' }).textContent(), /from the manual, p\.1 · unconfirmed/);
   assert.match(await shapes.filter({ hasText: 'RQ1' }).textContent(), /F0 41/);
+
+  // Step 2: the synth answers an RQ1 built from the format with the manual's own example, and that
+  // confirms both shapes. Whatever device ID it is asked with, it answers as device 10.
+  await page.evaluate(() => {
+    for (const dev of ['7F', '10', '00']) window.__answerBook[`F0 41 ${dev} 14 11 00 00 00 00 00 01 7F F7`] = ['F0 41 10 14 12 00 00 00 18 68 F7'];
+  });
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  await page.locator('.screen.active .mi-verify').click();
+  const card = page.locator('.screen.active .format-check');
+  await card.waitFor();
+  assert.match(await card.textContent(), /2 from the manual, unconfirmed/);
+  await card.locator('input[aria-label=Address]').fill('00 00 00');
+  await card.locator('input[aria-label=Address]').dispatchEvent('change');
+  await card.locator('.fmt-ask').click();
+  await card.locator('.fmt-msg.fits').waitFor({ timeout: 10000 });
+  assert.match(await card.locator('.fmt-msg').first().textContent(), /✓ dt1.*Answer to rq1.*Fits, checksum right\..*Device byte 10/s);
+  await card.locator('.fmt-keep', { hasText: 'Mark dt1, rq1 confirmed' }).click();
+  assert.match(await card.textContent(), /Marked 2 message shapes confirmed on the synth/);
+  await page.locator('.tnode', { hasText: 'Message shapes' }).click();
+  assert.doesNotMatch(await page.locator('.screen.active').textContent(), /unconfirmed/);
   assert.deepEqual(errors, []);
   await page.close();
 });

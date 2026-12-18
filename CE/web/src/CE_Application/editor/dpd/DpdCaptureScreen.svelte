@@ -41,11 +41,16 @@
     ADDRESS, OUTCOME, harvestIntoModel, harvestSummary, harvestable, manualAtOffset, markWritten, stillWritten,
   } from '../../utils/captureHarvest.js';
   import { cinfo, cwarn } from '../../stores/console.js';
+  import {
+    addressWidth, askSynth, confirmShapes, hexOf, readMessage, requestNeeds, requestShapes, requestTrials,
+  } from '../../utils/formatCheck.js';
 
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
   // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
   // supplies both; `deviceDumps` says a dump can be had at all (a port to ask on).
-  let { model, profileId = '', role = null, deviceChannel = 1, requestDump = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
+  // `merged` is the profile with its family's shapes; `sendRequest(hex)` puts a message on the device
+  // role's port and says false when it could not; `deviceId` is the role's own, when it sets one.
+  let { model, merged = null, profileId = '', role = null, deviceChannel = 1, deviceId = null, requestDump = null, sendRequest = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
 
   // SAVE AND RESUME (S5), and the panel document is where a session lives — beside `deviceSession`,
   // so it survives whatever the panel survives and travels between machines with the file.
@@ -321,6 +326,133 @@
     .filter((p) => p?.provenance?.importedFrom === 'manual')
     .map((p) => p.name ?? p.id));
 
+  // --- The message format, checked on the synth (step 2 of reading it from the manual) ----------
+  //
+  // A request built from the profile's own shapes, sent; the answer, and whatever else the synth sends
+  // while this listens, read against those shapes (utils/formatCheck.js). What fits, checksum and all,
+  // is the evidence; nothing is written to the profile until it is kept.
+
+  let formatShapes = $derived((merged?.messageShapes ?? []).filter((s) => s.kind === 'sysex'));
+  let ownShapeIds = $derived(new Set((model?.messageShapes ?? []).map((s) => s.id)));
+  let unconfirmedShapes = $derived((model?.messageShapes ?? []).filter((s) => s.kind === 'sysex' && s.provenance?.source === 'imported' && !s.provenance.verifiedOnHardware));
+  let askable = $derived(requestShapes(merged));
+  let askChoice = $state('');
+  let asking = $derived(askable.find((s) => s.id === askChoice) ?? askable.find((s) => unconfirmedShapes.some((u) => u.id === s.id)) ?? askable[0] ?? null);
+  let askNeeds = $derived(requestNeeds(asking));
+  let modelWidth = $derived(addressWidth(model));
+  const firstAddress = (m) => {
+    const all = [...(m?.parameters ?? []), ...Object.values(m?.scopes ?? {}).flatMap((sc) => sc?.parameters ?? [])];
+    return all.find((p) => typeof p?.address === 'string' && p.address.trim())?.address ?? '';
+  };
+  let askAddress = $state(null);
+  let askSize = $state(null);
+  let askSlot = $state(0);
+  let addressText = $derived(askAddress ?? (firstAddress(model) || hexOf(Array(modelWidth).fill(0))));
+  const bytesIn = (text) => String(text ?? '').trim().split(/[\s,]+/).filter(Boolean).map((h) => parseInt(h, 16));
+  // An address is as wide as the one asked with, which is how the answer's is told from its data.
+  let width = $derived(askNeeds.address && bytesIn(addressText).length ? bytesIn(addressText).length : modelWidth);
+  let sizeText = $derived(askSize ?? hexOf([...Array(Math.max(0, width - 1)).fill(0), 1]));
+  let formatHeard = $state([]);
+  let formatAsking = $state(false);
+  let formatNote = $state('');
+  let formatListening = $state(false);
+  let formatKept = $state('');
+  let answeredId = $state(null);
+
+  /** Each shape's evidence: how many messages fitted it, and the checksums every wrong one fits. */
+  let shapeEvidence = $derived.by(() => {
+    const out = new Map();
+    for (const h of formatHeard) {
+      const m = h.reading.match;
+      if (!m) continue;
+      const e = out.get(m.shape.id) ?? { ok: 0, wrong: 0, fits: null, via: new Set() };
+      if (m.checksum === 'wrong') {
+        e.wrong += 1;
+        const keys = m.fits.map((f) => `${f.type}|${f.from}`);
+        e.fits = e.fits ? e.fits.filter((k) => keys.includes(k)) : keys;
+      } else e.ok += 1;
+      if (h.via) e.via.add(h.via);
+      out.set(m.shape.id, e);
+    }
+    // A request the synth answered in a shape that fits is proven as well.
+    for (const h of formatHeard) {
+      if (!h.via || !h.reading.match || h.reading.match.checksum === 'wrong') continue;
+      const e = out.get(h.via) ?? { ok: 0, wrong: 0, fits: null, via: new Set() };
+      if (!out.has(h.via)) { e.ok += 1; out.set(h.via, e); }
+    }
+    return out;
+  });
+  /** What keeping would write: own shapes that fitted with their checksum, or with one other fitting. */
+  let formatProved = $derived([...shapeEvidence.entries()].filter(([id]) => ownShapeIds.has(id)).flatMap(([id, e]) => {
+    const shape = model.messageShapes.find((s) => s.id === id);
+    if (shape?.provenance?.verifiedOnHardware && !e.wrong) return [];
+    if (!e.wrong) return [{ id }];
+    if (e.ok === 0 && e.fits?.length === 1) {
+      const [type, from] = e.fits[0].split('|');
+      return [{ id, fix: { type, from } }];
+    }
+    return [];
+  }));
+
+  function heardFormat(bytes, via = null, deviceId = null) {
+    const reading = readMessage(merged, bytes, { width });
+    formatHeard = [{ key: formatHeard.length + 1, bytes, via, deviceId, reading }, ...formatHeard].slice(0, 30);
+  }
+
+  async function askTheSynth() {
+    if (!asking || !sendRequest) return;
+    const values = {
+      ...(askNeeds.address ? { address: bytesIn(addressText) } : {}),
+      ...(askNeeds.size ? { size: bytesIn(sizeText) } : {}),
+      slot: Number(askSlot) || 0,
+      bank: 0,
+    };
+    const trials = requestTrials(asking, merged, values, { deviceId });
+    if (!trials.length) { formatNote = `The ${asking.id} request needs an address and a size to ask for.`; return; }
+    formatAsking = true;
+    formatNote = '';
+    const got = await askSynth(trials, {
+      send: sendRequest,
+      inbound: latestMidiInputMessage,
+      accept: (message) => fromDevice(message, role),
+    });
+    formatAsking = false;
+    if (got.unsent) { formatNote = 'The request could not be sent. Map the synth\'s MIDI output under its device role.'; return; }
+    if (!got.trial) {
+      const ids = trials.map((t) => (t.deviceId == null ? null : hexOf([t.deviceId]))).filter(Boolean);
+      formatNote = `No answer to ${asking.id}${ids.length ? ` with device ID ${ids.join(', ')}` : ''}. Check the address and size, the synth's device ID, and that it receives SysEx.`;
+      return;
+    }
+    answeredId = got.trial.deviceId;
+    heardFormat(got.bytes, asking.id, got.trial.deviceId);
+  }
+
+  // While listening, every SysEx the synth sends: a knob turned, a dump sent from its menu.
+  $effect(() => {
+    if (!formatListening) return;
+    let last = untrack(() => get(latestMidiInputMessage));
+    return latestMidiInputMessage.subscribe((payload) => {
+      if (!payload?.hex || payload === last || !fromDevice(payload, role)) return;
+      last = payload;
+      const bytes = String(payload.hex).replace(/[^0-9a-f]/gi, '').match(/../g)?.map((h) => parseInt(h, 16)) ?? [];
+      if (bytes[0] === 0xf0 && !untrack(() => formatAsking)) heardFormat(bytes);
+    });
+  });
+
+  function keepFormat() {
+    // Counted before the profile changes: once marked, they are no longer to be marked.
+    const proved = $state.snapshot(formatProved);
+    const next = confirmShapes($state.snapshot(model), proved);
+    model.messageShapes = next.messageShapes;
+    formatKept = `Marked ${proved.length} message ${proved.length === 1 ? 'shape' : 'shapes'} confirmed on the synth${proved.some((p) => p.fix) ? ', a checksum put right' : ''}. Ctrl+Z undoes it.`;
+    cinfo(`[capture] ${formatKept}`);
+  }
+  function useAnsweredDevice() {
+    if (answeredId == null) return;
+    model.deviceId = hexOf([answeredId]);
+  }
+  const shortHex = (bytes) => (bytes.length > 24 ? `${hexOf(bytes.slice(0, 20))} … ${hexOf(bytes.slice(-3))} (${bytes.length} bytes)` : hexOf(bytes));
+
   const CONFIDENCE_LABEL = {
     [CONFIDENCE.confirmed]: 'confirmed',
     [CONFIDENCE.probable]: 'probable',
@@ -386,6 +518,81 @@
       {/if}
       <p class="vmeta">Nothing is sent to the synth while this listens. A parameter you keep is marked
         confirmed on the hardware today; the rest stay marked as read from the manual.</p>
+    </section>
+  {/if}
+
+  {#if formatShapes.length}
+    <!-- Step 2 of reading the manual's format: the synth answers a message built from it. -->
+    <section class="card format-check">
+      <div class="card-head">
+        <h3>The message format</h3>
+        {#if unconfirmedShapes.length}<span class="pill">{unconfirmedShapes.length} from the manual, unconfirmed</span>{/if}
+      </div>
+      <p class="lead">Ask the synth with one of the profile's requests: an answer that fits the profile's
+        message shapes, checksum and all, confirms them. Or listen, and send a dump from the synth's menu
+        or turn a knob on a synth that sends SysEx when edited.</p>
+      {#if askable.length}
+        <div class="row">
+          <select class="field short" value={asking?.id} onchange={(e) => (askChoice = e.currentTarget.value)} aria-label="Request">
+            {#each askable as s (s.id)}<option value={s.id}>{s.id}</option>{/each}
+          </select>
+          {#if askNeeds.address}<label class="fmt-in">Address <input class="field" value={addressText} onchange={(e) => (askAddress = e.currentTarget.value)} aria-label="Address" /></label>{/if}
+          {#if askNeeds.size}<label class="fmt-in">Size <input class="field" value={sizeText} onchange={(e) => (askSize = e.currentTarget.value)} aria-label="Size" /></label>{/if}
+          {#if askNeeds.slot}<label class="fmt-in">Slot <input class="field" type="number" min="0" max="127" bind:value={askSlot} aria-label="Slot" /></label>{/if}
+          <button class="btn primary fmt-ask" onclick={askTheSynth} disabled={formatAsking || !sendRequest}>{formatAsking ? 'Waiting for the synth…' : 'Ask the synth'}</button>
+          {#if !formatListening}<button class="btn fmt-listen" onclick={() => (formatListening = true)}><Radio size={12} /> Listen</button>
+          {:else}<button class="btn" onclick={() => (formatListening = false)}>Stop listening</button>{/if}
+        </div>
+      {:else}
+        <div class="row">
+          <span class="vmeta">The profile has no request to ask with.</span>
+          {#if !formatListening}<button class="btn primary fmt-listen" onclick={() => (formatListening = true)}><Radio size={12} /> Listen</button>
+          {:else}<button class="btn" onclick={() => (formatListening = false)}>Stop listening</button>{/if}
+        </div>
+      {/if}
+      {#if !bridged && !sendRequest}
+        <p class="note warn"><TriangleAlert size={11} /> Nothing is sent or heard outside the app. In CEditor, map the
+          synth's MIDI ports under its device role.</p>
+      {/if}
+      {#if formatNote}<p class="note warn fmt-note"><TriangleAlert size={11} /> {formatNote}</p>{/if}
+
+      {#if formatHeard.length}
+        <ul class="fmt-heard">
+          {#each formatHeard as h (h.key)}
+            {@const m = h.reading.match}
+            <li class={['fmt-msg', m ? (m.checksum === 'wrong' ? 'wrong' : 'fits') : 'none']}>
+              <span class="fmt-what">{#if m}{m.checksum === 'wrong' ? '✗' : '✓'} <b>{m.shape.id}</b>{:else}? <b>no shape</b>{/if}</span>
+              <span class="fmt-why">
+                {#if h.via}Answer to {h.via}{h.deviceId != null ? ` (device ID ${hexOf([h.deviceId])})` : ''}. {/if}
+                {#if m}
+                  {m.checksum === 'ok' ? 'Fits, checksum right.' : m.checksum === null ? 'Fits; it has no checksum.' : m.fits.length
+                    ? `Fits, but the checksum is not ${m.shape.checksum?.type} from ${m.shape.checksum?.from}: it is ${m.fits.map((f) => `${f.type} from ${f.from}`).join(' or ')}.`
+                    : `Fits, but the checksum is none the engine computes from any part of it.`}
+                  {#if m.deviceId != null}Device byte {hexOf([m.deviceId])}.{/if}
+                {:else if h.reading.manufacturer}The maker's, in a shape the profile does not have: compare it with the shapes (a model ID or a command misread).
+                {:else}Not the maker's: another device on the port, or a universal message.{/if}
+              </span>
+              <code class="fmt-hex">{shortHex(h.bytes)}</code>
+            </li>
+          {/each}
+        </ul>
+        <div class="row">
+          {#if formatProved.length}
+            <button class="btn primary fmt-keep" onclick={keepFormat}><CircleCheck size={12} />
+              Mark {formatProved.map((p) => p.id).join(', ')} confirmed{formatProved.some((p) => p.fix) ? ' and put the checksum right' : ''}</button>
+          {/if}
+          {#if answeredId != null && hexOf([answeredId]) !== String(merged?.deviceId ?? '').toUpperCase()}
+            <button class="btn" onclick={useAnsweredDevice}>Use device ID {hexOf([answeredId])}, which the synth answered to</button>
+          {/if}
+          {#each [...shapeEvidence.entries()].filter(([id, e]) => e.wrong && e.fits?.length > 1 && ownShapeIds.has(id)) as [id] (id)}
+            <span class="vmeta">{id}: more than one checksum fits; another message tells them apart.</span>
+          {/each}
+          {#each [...shapeEvidence.keys()].filter((id) => !ownShapeIds.has(id)) as id (id)}
+            <span class="vmeta">{id} is the family's: it fits, and there is nothing to mark.</span>
+          {/each}
+        </div>
+      {/if}
+      {#if formatKept}<p class="note fmt-kept">{formatKept}</p>{/if}
     </section>
   {/if}
 
@@ -691,6 +898,18 @@
   .mode span { color: #999; line-height: 1.5; }
 
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .fmt-in { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #999; }
+  .fmt-in .field { flex: 0 0 120px; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .fmt-heard { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+  .fmt-msg { display: grid; grid-template-columns: 110px 1fr; gap: 2px 10px; font-size: 11px; padding: 6px 8px;
+    border: 1px solid #2E2E2E; border-radius: 5px; background: #1C1C1C; }
+  .fmt-msg.fits { border-color: #2A4A38; }
+  .fmt-msg.wrong { border-color: #4A3F1E; }
+  .fmt-msg.fits .fmt-what { color: #6FD3A0; }
+  .fmt-msg.wrong .fmt-what { color: #F2C94C; }
+  .fmt-msg.none .fmt-what { color: #888; }
+  .fmt-why { color: #BBB; line-height: 1.5; }
+  .fmt-hex { grid-column: 2; color: #888; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; word-break: break-all; }
 
   .field {
     background: #1A1A1A; border: 1px solid #3A3A3A; border-radius: 4px; color: #DDD;

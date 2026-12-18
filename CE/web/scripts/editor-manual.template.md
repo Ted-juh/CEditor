@@ -2075,7 +2075,21 @@ Device Profile**. Its screens are listed on the left:
   none: an ID it already has is kept. A message the profile already has, built the same way (often
   from its family template), is shown with a ✓ and not added again. Each shape added says which page
   it came from, and **Message shapes** shows it as *from the manual · unconfirmed* until the device
-  has answered one.
+  has answered one. **Check it on the synth** opens **Capture** to do that.
+
+  **Checking the message format on the synth.** The **Message format** card in **Capture** asks the
+  synth with one of the profile's requests: choose it, fill in the address and size it asks for (a
+  slot, for a request by slot), and press **Ask the synth**. It is sent with the device ID the MIDI tab
+  gives the synth, else the profile's, then 7F, 10 and 00 in turn until one is answered. The answer is
+  read against the profile's message shapes: the shape it fits, its device byte, and whether its
+  checksum is right. **Listen** reads whatever SysEx the synth sends as well: send a dump from its
+  menu, or turn a knob on a synth that sends SysEx when edited. A message that fits a shape but not
+  its checksum says which checksum the synth did use, worked out from the message itself; where more
+  than one would give it, another message tells them apart. **Mark … confirmed** marks the shapes the
+  synth proved as confirmed on the hardware, and puts right a checksum it corrected; a request the
+  synth answered counts as proved. **Use device ID …** sets the profile's device ID to the one the
+  synth answered to. A message from the synth's maker that fits no shape is shown too: set it beside
+  the shapes to find what was misread, often the model ID or a command byte.
 
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from

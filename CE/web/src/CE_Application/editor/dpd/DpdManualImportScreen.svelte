@@ -793,7 +793,11 @@
         <div class="mi-came"><b>Came through:</b> {result.summary.cameThrough.join(' · ')}</div>
         <div class="mi-came"><b>Needs you:</b> {result.summary.needsYou.join(' · ')}</div>
       {/if}
-      {#if result.ok && onVerify && !result.format}
+      {#if result.ok && onVerify && result.format}
+        <!-- Step 2: the synth answers a message built from the format, or it stays a guess. -->
+        <div class="mi-came"><button class="asbtn primary mi-verify" onclick={() => onVerify()}>Check it on the synth</button>
+          Capture asks the synth with one of these messages, and its answer confirms them.</div>
+      {:else if result.ok && onVerify}
         <!-- S3: import, then verify, then done, rather than import and hope. -->
         <div class="mi-came"><button class="asbtn primary mi-verify" onclick={() => onVerify()}>Check them on the synth</button>
           Move each control on the hardware and Capture confirms its controller, or finds it.</div>
