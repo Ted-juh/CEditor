@@ -24,15 +24,28 @@
     CAPTURE_MODE, CAPTURE_STATE, SENDS_DURING_CAPTURE, acceptHypothesis, addBaseline, beginCapture,
     chooseMode, discardHypothesis, newSession, readyToCapture, recordDump, sessionHarvest,
     sessionSummary, toConfirm, undoLast, BASELINE_COUNT, ECHO_WINDOW_MS,
-    applyPastedNames, namesFromPaste, sessionReport,
-    baselineAgeHours, normalizeCaptureSession, touchCaptureSession,
+    applyPastedNames, namesFromPaste, sessionReport, recordMessages,
+    baselineAgeHours, normalizeCaptureSession, touchCaptureSession, retakeBaselines as retakenBaselines,
   } from '../../utils/captureSession.js';
-  import { onDestroy } from 'svelte';
+  import { fromDevice } from '../../utils/captureDumpSource.js';
+  import { onDestroy, untrack } from 'svelte';
+  import { get } from 'svelte/store';
+  import { latestMidiInputMessage } from '../../stores/deviceProfileStores.js';
+  import { isJuceAvailable } from '../../bridge/bridge.js';
+  import {
+    EMPTY_LISTEN, VERDICT, controllerLabel, judge, listenTo, verifiedParameter, verifyList, verifyProgress,
+  } from '../../utils/manualVerify.js';
   import { activePanel, updatePanel } from '../../stores/panels.js';
   import { CONFIDENCE } from '../../utils/captureInference.js';
+  import {
+    ADDRESS, OUTCOME, harvestIntoModel, harvestSummary, harvestable, manualAtOffset, markWritten, stillWritten,
+  } from '../../utils/captureHarvest.js';
   import { cinfo, cwarn } from '../../stores/console.js';
 
-  let { model, profileId = '', requestDump = null, deviceTransmits = false, deviceDumps = false } = $props();
+  // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
+  // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
+  // supplies both; `deviceDumps` says a dump can be had at all (a port to ask on).
+  let { model, profileId = '', role = null, deviceChannel = 1, requestDump = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
 
   // SAVE AND RESUME (S5), and the panel document is where a session lives — beside `deviceSession`,
   // so it survives whatever the panel survives and travels between machines with the file.
@@ -45,6 +58,13 @@
   // Set when this session came off disk rather than being started here. Drives the banner, and
   // cleared the moment the baselines are retaken.
   let resumed = $state(false);
+
+  // Which dump a session compares. Every baseline and observation must be the same one: two dumps'
+  // offsets are two different maps. Asked-for dumps first, since nobody has to find a menu for them.
+  let dumpChoice = $state('');
+  let chosenDump = $derived(dumps.find((d) => d.id === dumpChoice)
+    ?? dumps.find((d) => d.askable) ?? dumps[0] ?? null);
+  let sessionDump = $derived(session?.dumpId ? (dumps.find((d) => d.id === session.dumpId) ?? null) : null);
 
   $effect(() => {
     const panel = $activePanel;
@@ -76,29 +96,69 @@
    */
   function retakeBaselines() {
     resumed = false;
-    persist({
-      ...session,
-      state: CAPTURE_STATE.setup,
-      baselines: [],
-      mask: [],
-      checksum: null,
-      observations: [],
-      messages: [],
-      hypothesis: null,
-    });
+    persist(retakenBaselines(session));
   }
 
   let name = $state('');
   let group = $state('');
   let verified = $state(false);
 
+  // A synth that has sent a controller since this screen opened transmits on edit: that is the
+  // evidence live capture needs, and it is better evidence than a checkbox.
+  let heardLive = $state(false);
+  let passive = EMPTY_LISTEN;
+
+  // Verify mode is the round trip — write a value, dump it back — so it needs a dump source. Without
+  // one, a profile's names are checked by the card above (from the manual) and a session discovers
+  // the rest live.
   let modeChoice = $derived(chooseMode({
-    transmitsOnEdit: deviceTransmits,
+    transmitsOnEdit: deviceTransmits || heardLive,
     answersDumpRequest: deviceDumps && typeof requestDump === 'function',
-    hasProfile: (model?.parameters?.length ?? 0) > 0,
+    hasProfile: typeof requestDump === 'function' && (model?.parameters?.length ?? 0) > 0,
   }));
 
+  // Every controller the synth sends while this screen is open. It says the synth transmits, and in
+  // a live session's capture step it is what the session reads (captureSession.recordMessages). Kept
+  // in memory as it arrives and written to the panel at the next step, not once per message: a sweep
+  // is a hundred of them.
+  $effect(() => {
+    let last = untrack(() => get(latestMidiInputMessage));
+    return latestMidiInputMessage.subscribe((payload) => {
+      if (!payload?.hex || payload === last || !fromDevice(payload, role)) return;
+      last = payload;
+      const next = listenTo(passive, payload.hex);
+      passive = { nrpn: next.nrpn, messages: [] };
+      if (!next.messages.length) return;
+      heardLive = true;
+      const current = untrack(() => session);
+      if (current?.mode === CAPTURE_MODE.live && current.state === CAPTURE_STATE.capture) {
+        session = recordMessages(current, next.messages, { at: Date.now() });
+      }
+    });
+  });
+
   let harvest = $derived(session ? sessionHarvest(session) : null);
+
+  // --- Into the profile (utils/captureHarvest.js) ------------------------------------------------
+  // What the session learned, written into the model this Designer edits: a controller as a
+  // parameter's wires, dump bytes as a parameter and its place in that dump's layout. The model is
+  // the Designer's, so Undo takes it back out and Save to engine keeps it. What is not written says
+  // why, under the button, until the next time.
+  // In a dump session, what a manual's address table printed at the byte that moved.
+  let fromManual = $derived(session?.dumpId && session?.state === CAPTURE_STATE.confirm && session?.hypothesis?.offsets?.length
+    ? manualAtOffset(model, session.hypothesis.offsets[0], { dumpId: session.dumpId, learned: session.learned }) : []);
+  let toWrite = $derived((session?.learned ?? []).filter((entry) => harvestable(entry, model, { deviceChannel })).length);
+  let lastHarvest = $state(null);
+  function writeIntoProfile() {
+    if (!model || !session || !toWrite) return;
+    const { model: next, results } = harvestIntoModel($state.snapshot(model), session, { deviceChannel });
+    model.scopes = next.scopes;
+    if (next.dumps) model.dumps = next.dumps;
+    persist(markWritten(session, results, { now: new Date().toISOString() }));
+    lastHarvest = results.filter((r) => r.outcome !== OUTCOME.written)
+      .map((r) => ({ ...r, label: session.learned[r.index]?.label ?? '' }));
+    cinfo(`[capture] Into the profile: ${harvestSummary(results.filter((r) => r.outcome !== OUTCOME.written))}.`);
+  }
   let baselineAge = $derived(session ? baselineAgeHours(session, new Date().toISOString()) : null);
   let baselineAgeLabel = $derived(
     baselineAge === null ? ''
@@ -161,10 +221,12 @@
     const generation = ++dumpGeneration;
     dumpPending = true;
     try {
-      const payload = await requestDump();
+      const payload = await requestDump(session?.dumpId ?? chosenDump?.id ?? null);
       if (generation !== dumpGeneration) return null;
       if (!Array.isArray(payload) || payload.length === 0) {
-        cwarn('[capture] The device did not answer the dump request.');
+        cwarn(sessionDump && !sessionDump.askable
+          ? `[capture] No "${sessionDump.name}" dump arrived. Send it from the synth's own menu while Capture waits.`
+          : '[capture] The device did not answer the dump request.');
         return null;
       }
       return payload;
@@ -181,7 +243,8 @@
 
   function start() {
     resumed = false;
-    persist(newSession({ mode: modeChoice.mode, profileId, now: new Date().toISOString() }));
+    const dumpId = modeChoice.mode === CAPTURE_MODE.live ? null : (chosenDump?.id ?? null);
+    persist(newSession({ mode: modeChoice.mode, profileId, now: new Date().toISOString(), dumpId }));
     cinfo(`[capture] ${modeChoice.why}`);
   }
 
@@ -208,6 +271,56 @@
     verified = false;
   }
 
+  // --- From the manual: each name checked on the synth (utils/manualVerify.js) ------------------
+  // The manual's half is the names; the synth's is the controller each one sends. One parameter at a
+  // time: the person moves it end to end, what arrives says whether the chart was right, and Keep is
+  // the person saying "that was the control I moved" — the only thing that marks it verified.
+  let skipped = $state([]);
+  let toCheck = $derived(verifyList(model).filter((entry) => !skipped.includes(entry.id)));
+  let checking = $derived(toCheck[0] ?? null);
+  let checked = $derived(verifyProgress(model));
+  let listening = $state(false);
+  let heard = $state(EMPTY_LISTEN);
+  let outcome = $derived(checking && listening ? judge(checking, heard.messages) : null);
+  const bridged = isJuceAvailable();
+
+  // Only while listening, and only what arrives after Listen: the store replays its last value on
+  // subscribing, and that message moved before anybody was asked to move anything.
+  $effect(() => {
+    if (!listening) return;
+    let last = untrack(() => get(latestMidiInputMessage));
+    return latestMidiInputMessage.subscribe((payload) => {
+      if (!payload?.hex || payload === last || !fromDevice(payload, role)) return;
+      last = payload;
+      heard = listenTo(untrack(() => heard), payload.hex);
+    });
+  });
+
+  function listen() {
+    heard = EMPTY_LISTEN;
+    listening = true;
+  }
+  function stopListening() {
+    listening = false;
+    heard = EMPTY_LISTEN;
+  }
+  function keepVerdict() {
+    if (!checking || !outcome?.heard) return;
+    const list = model.scopes[checking.scope].parameters;
+    list[checking.index] = verifiedParameter(list[checking.index], outcome, { deviceChannel });
+    stopListening();
+  }
+  function skipThis() {
+    if (!checking) return;
+    skipped = [...skipped, checking.id];
+    stopListening();
+  }
+  // The names in the manual's order, for "Name from a list" on a session that learned them blind.
+  let manualNames = $derived(Object.values(model?.scopes ?? {})
+    .flatMap((scope) => scope?.parameters ?? [])
+    .filter((p) => p?.provenance?.importedFrom === 'manual')
+    .map((p) => p.name ?? p.id));
+
   const CONFIDENCE_LABEL = {
     [CONFIDENCE.confirmed]: 'confirmed',
     [CONFIDENCE.probable]: 'probable',
@@ -218,6 +331,63 @@
 
 <div class="dpd-screen">
   <h2>Capture</h2>
+
+  {#if checked.of > 0}
+    <!-- S3 of the manual importer: names from the page, controllers from the synth. -->
+    <section class="card verify">
+      <div class="card-head">
+        <h3>From the manual: check each name on the synth</h3>
+        <span class="pill">{checked.done} of {checked.of} confirmed</span>
+      </div>
+      {#if !checking}
+        <p class="lead">{checked.done === checked.of
+          ? 'Every parameter read from the manual has been confirmed on the synth.'
+          : `${checked.of - checked.done} left unconfirmed (skipped). They stay marked as read from the manual, not verified.`}</p>
+        {#if skipped.length}<button class="btn small" onclick={() => (skipped = [])}>Go through the skipped ones again</button>{/if}
+      {:else}
+        <p class="lead">Move <b class="vname">{checking.group ? `${checking.group} · ` : ''}{checking.name}</b> on the synth,
+          from one end to the other.
+          {#if checking.wire}The manual says <b>{controllerLabel(checking.wire)}</b>.{:else if checking.address}The
+            manual printed no controller for it, but an address, <b>{checking.address}</b>: if the synth sends
+            nothing when it moves, skip it and learn it from a dump below, naming it {checking.name}.{:else}The manual printed no
+            controller for it: the synth will say which.{/if}
+          {#if checking.page}<span class="vmeta">(page {checking.page})</span>{/if}</p>
+        {#if !bridged}
+          <p class="note warn"><TriangleAlert size={11} /> Nothing arrives here outside the app. In CEditor, map the
+            synth's MIDI input under its device role, and what it sends shows here.</p>
+        {/if}
+        <div class="row">
+          {#if !listening}
+            <button class="btn primary" onclick={listen}><Radio size={12} /> Listen</button>
+          {:else}
+            <button class="btn" onclick={stopListening}>Stop listening</button>
+          {/if}
+          <button class="btn" onclick={skipThis}>Skip this one</button>
+          <span class="vmeta">{toCheck.length} to go</span>
+        </div>
+        {#if outcome}
+          <div class={['hypothesis', 'verdict', outcome.verdict]} data-verdict={outcome.verdict}>
+            <b>{outcome.verdict === VERDICT.agrees ? 'The manual is right'
+              : outcome.verdict === VERDICT.differs ? 'The synth disagrees with the manual'
+                : outcome.verdict === VERDICT.found ? 'The synth says which'
+                  : outcome.verdict === VERDICT.unclear ? 'Not clear yet' : 'Waiting for the synth'}</b>
+            <p>{outcome.why}.{#if outcome.verdict === VERDICT.differs}{' '}The synth is what the profile will
+              talk to, so its number is the one kept; the page may be misread, misprinted or for another
+              firmware.{/if}{#if outcome.verdict === VERDICT.unclear}{' '}Move only this control, the whole way.{/if}</p>
+          </div>
+          {#if outcome.heard && outcome.verdict !== VERDICT.unclear}
+            <div class="row">
+              <button class="btn primary" onclick={keepVerdict}><CircleCheck size={12} />
+                That was {checking.name}: keep {controllerLabel(outcome.heard)}</button>
+              <button class="btn" onclick={listen}>Again</button>
+            </div>
+          {/if}
+        {/if}
+      {/if}
+      <p class="vmeta">Nothing is sent to the synth while this listens. A parameter you keep is marked
+        confirmed on the hardware today; the rest stay marked as read from the manual.</p>
+    </section>
+  {/if}
 
   <!-- RESUMED, with the age of the baseline in it. The baselines were restored along with
        everything else, which is the fast path and the one where a stale baseline can still produce
@@ -247,6 +417,10 @@
         <b>{modeChoice.mode === CAPTURE_MODE.none ? 'This device cannot be learned' : `Mode: ${modeChoice.mode}`}</b>
         <span>{modeChoice.why}</span>
       </div>
+      {#if modeChoice.mode === CAPTURE_MODE.none}
+        <p class="note">Turn a knob on the synth first: one that sends a controller when it moves makes
+          live capture available here, without a dump.</p>
+      {/if}
 
       <!-- The sentence reads the constant rather than restating it. It used to say "nothing" and
            then evaluate `SENDS_DURING_CAPTURE ? '' : ''`, which renders the same either way — a
@@ -261,6 +435,21 @@
         <p class="note">While a capture is running this panel sends <b>nothing</b> except explicit
           dump requests. Otherwise the device echoes what we sent and the session learns its own
           transmission, which looks exactly like success.</p>
+      {/if}
+
+      {#if modeChoice.mode !== CAPTURE_MODE.live && modeChoice.mode !== CAPTURE_MODE.none && dumps.length}
+        <label class="dump-choice">
+          <span>Compare</span>
+          <select class="field" value={chosenDump?.id ?? ''} onchange={(e) => (dumpChoice = e.currentTarget.value)}>
+            {#each dumps as d (d.id)}
+              <option value={d.id}>{d.name}{d.askable ? '' : ' (sent from the synth)'}</option>
+            {/each}
+          </select>
+        </label>
+        <p class="note">{chosenDump?.askable
+          ? `Capture asks the synth for its ${chosenDump.name} dump each time, and compares one with the next.`
+          : `${chosenDump?.name}: ${chosenDump?.why}. Capture waits for it each time.`}
+          Learn the controls that live in this dump; another dump is another session.</p>
       {/if}
 
       <button class="btn primary" disabled={modeChoice.mode === CAPTURE_MODE.none} onclick={start}>
@@ -278,7 +467,12 @@
         its own — a counter, a live LFO value — goes on a mask and is excluded from every later
         attribution. Do it once and the whole rest of the session gets quieter.</p>
 
-      <button class="btn" disabled={dumpPending} onclick={baseline}>{dumpPending ? 'Waiting for dump…' : 'Take a baseline dump'}</button>
+      {#if session.mode === CAPTURE_MODE.live}
+        <p class="note">This synth sends when its controls move, so there is nothing to baseline.</p>
+      {:else}
+        {#if sessionDump}<p class="note">Comparing the <b>{sessionDump.name}</b> dump.</p>{/if}
+        <button class="btn" disabled={dumpPending} onclick={baseline}>{dumpPending ? (sessionDump && !sessionDump.askable ? 'Send the dump from the synth…' : 'Waiting for dump…') : 'Take a baseline dump'}</button>
+      {/if}
 
       {#if session.mask.length}
         <p class="note">Masked: {session.mask.length} offset{session.mask.length === 1 ? '' : 's'}
@@ -298,13 +492,22 @@
           <span class="pill">checksum: {session.checksum.algorithm} @ {session.checksum.offset}</span>
         {/if}
       </div>
-      <p class="lead">Move one control, then press Captured. Do it three times at different positions
-        — one observation is a guess, three is a reading.</p>
+      {#if session.mode === CAPTURE_MODE.live}
+        <p class="lead">Move one control on the synth, from one end to the other. What it sends shows
+          here as it arrives.</p>
+      {:else}
+        <p class="lead">Move one control, then press Captured. Do it three times at different positions
+          — one observation is a guess, three is a reading.</p>
+      {/if}
 
       <div class="row">
-        <button class="btn primary" disabled={dumpPending} onclick={captured}>{dumpPending ? 'Waiting for dump…' : 'Captured'}</button>
-        <span class="note inline">{session.observations.length} observation{session.observations.length === 1 ? '' : 's'}</span>
-        {#if session.observations.length}
+        {#if session.mode === CAPTURE_MODE.live}
+          <span class="note inline">{session.messages?.length ?? 0} message{(session.messages?.length ?? 0) === 1 ? '' : 's'} heard</span>
+        {:else}
+          <button class="btn primary" disabled={dumpPending} onclick={captured}>{dumpPending ? (sessionDump && !sessionDump.askable ? 'Send the dump from the synth…' : 'Waiting for dump…') : 'Captured'}</button>
+          <span class="note inline">{session.observations.length} observation{session.observations.length === 1 ? '' : 's'}</span>
+        {/if}
+        {#if session.observations.length || session.messages?.length}
           <button class="btn" onclick={() => persist(discardHypothesis(session))}>Start this one again</button>
         {/if}
       </div>
@@ -329,6 +532,20 @@
     <section class="card">
       <div class="card-head"><h3>Confirm</h3></div>
       <p class="lead">{session.hypothesis?.why}</p>
+
+      {#if fromManual.length}
+        <!-- The manual's address table, asked the other way round: what does it put at the byte that
+             moved? Usually one name per block (every block counts from 00 00); the group says which. -->
+        <div class="from-manual">
+          <p class="note">The manual's address table puts {fromManual.length === 1 ? 'this' : 'these'} at
+            {fromManual[0].address}, offset {session.hypothesis.offsets[0]} of the dump:</p>
+          <div class="row">
+            {#each fromManual as m (m.scope + m.id)}
+              <button class="btn small" onclick={() => { name = m.name; group = m.group; }}>{m.group ? `${m.group} · ` : ''}{m.name}</button>
+            {/each}
+          </div>
+        </div>
+      {/if}
 
       <div class="row">
         <input class="field" placeholder="Name — e.g. Filter Cutoff" bind:value={name} />
@@ -361,6 +578,8 @@
         <button class="btn small" onclick={() => persist(undoLast(session))}><Undo2 size={11} /> Undo last</button>
         <button class="btn small" onclick={() => (pasting = !pasting)}>Name from a list</button>
         <button class="btn small" onclick={copyReport}>{reportCopied ? 'Copied' : 'Copy report'}</button>
+        <button class="btn small primary add-to-profile" disabled={!model || !toWrite} onclick={writeIntoProfile}>
+          {toWrite ? `Add ${toWrite} to the profile` : 'Nothing new to add'}</button>
       </div>
       <ul class="learned">
         {#each session.learned as entry, index (entry.id + index)}
@@ -369,6 +588,7 @@
             <b>{entry.label}</b>
             <code>{entry.kind}{entry.offsets?.length ? ` @ ${entry.offsets.join(',')}` : ''}</code>
             <span class="pill">{CONFIDENCE_LABEL[entry.confidence] ?? entry.confidence}</span>
+            {#if stillWritten(entry, model, { deviceChannel })}<span class="pill in-profile" title={entry.written.id}>in the profile</span>{/if}
           </li>
         {/each}
       </ul>
@@ -380,6 +600,9 @@
         <div class="paste">
           <p class="note">One name per line, in the order you captured them. The manual's parameter
             list pastes straight in — it is reliable about names, which is all this uses.</p>
+          {#if manualNames.length}
+            <button class="btn small" onclick={() => (pasteText = manualNames.join('\n'))}>Use the {manualNames.length} names read from the manual</button>
+          {/if}
           <textarea rows="5" bind:value={pasteText} placeholder={'Filter Cutoff\nFilter Resonance\n…'}></textarea>
           {#if pastePlan}
             <ul class="pairs">
@@ -402,11 +625,28 @@
           {/if}
         </div>
       {/if}
+      {#if lastHarvest}
+        <div class="harvested">
+          <p class="note">Into the profile: {harvestSummary(lastHarvest)}. Undo takes it back out;
+            Save to engine keeps it.</p>
+          <ul>
+            {#each lastHarvest as r (r.index)}
+              <li data-outcome={r.outcome}>
+                <b>{r.label}</b>
+                <span>{r.outcome === OUTCOME.added ? 'added' : r.outcome === OUTCOME.extended ? 'added to the parameter already there'
+                  : r.outcome === OUTCOME.confirmed ? 'confirms the profile' : 'not added'}: {r.why}</span>
+                {#if r.address}<span class="pill" data-address={r.address}>{r.address === ADDRESS.agrees ? 'the manual\'s address agrees' : 'the manual\'s address was wrong'}</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
       {#if harvest.candidates.length}
         <p class="note warn"><TriangleAlert size={11} />
-          {harvest.candidates.length} of these are still guesses. They land as draft rows, not as
-          parameters — a profile that is 95% right and does not say which 5% is worse than no
-          profile, because you debug your <i>synth</i> for an evening before suspecting the tool.</p>
+          {harvest.candidates.length} of these are still guesses, and are not added to the profile:
+          capture them again until they are probable, or confirm them on the synth. A profile that is
+          95% right and does not say which 5% is worse than no profile, because you debug your
+          <i>synth</i> for an evening before suspecting the tool.</p>
       {/if}
     </section>
   {/if}
@@ -436,7 +676,11 @@
 
   .lead { color: #BBB; font-size: 12px; line-height: 1.6; margin: 0 0 10px; }
   .note { color: #888; font-size: 11px; line-height: 1.55; margin: 8px 0; }
-  .note.inline { margin: 0; }
+  /* The Designer's notes are boxes (dpdScreens.css); a count beside a button is not one. */
+  .dpd-screen .note.inline { margin: 0; padding: 0; border: 0; background: none; }
+  /* The Designer's shared note is a flex row of an icon and a text block (dpdScreens.css); these are
+     sentences, and as flex items each run of text and each <b> stood in a column of its own. */
+  .dpd-screen p.note:not(.warn) { display: block; }
   .note.warn { color: #F2C94C; display: flex; align-items: flex-start; gap: 5px; }
 
   .mode {
@@ -453,6 +697,8 @@
     font-family: inherit; font-size: 12px; padding: 4px 8px; flex: 1; min-width: 0;
   }
   .field.short { flex: 0 0 120px; }
+  .dump-choice { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 11px; color: #999; }
+  .dump-choice select { flex: 0 1 280px; }
   .field:focus { outline: none; border-color: #5B9BD5; }
 
   .btn {
@@ -475,12 +721,27 @@
     display: flex; flex-direction: column; gap: 5px; margin: 8px 0;
   }
   .hypothesis.weak { border-color: #4A3A24; background: #201C14; }
+  .hypothesis .pill { align-self: flex-start; }
+  .pill.in-profile { color: #6FCF97; border-color: #2F5E44; }
+  .pill[data-address='agrees'] { color: #6FCF97; border-color: #2F5E44; margin-left: 6px; }
+  .pill[data-address='differs'] { color: #F2C94C; border-color: #6A5520; margin-left: 6px; }
+  .from-manual { margin: 4px 0 8px; }
+  .harvested ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11px; }
+  .harvested li span { color: #999; margin-left: 6px; }
+  .harvested li[data-outcome='skipped'] b { color: #F2C94C; }
   .hypothesis b { font-size: 13px; color: #7BB3E5; }
   .hypothesis p { margin: 0; font-size: 11px; line-height: 1.55; color: #AAA; }
 
   .check { display: flex; gap: 7px; align-items: flex-start; font-size: 11px; line-height: 1.55; color: #AAA; margin: 6px 0; }
   .check input { margin-top: 2px; }
 
+  .verdict.agrees { border-color: #2A4A38; background: #17211B; }
+  .verdict.agrees b, .verdict.found b { color: #39D98A; }
+  .verdict.differs { border-color: #4A3A24; background: #201C14; }
+  .verdict.differs b { color: #F2C94C; }
+  .vname { color: #FFF; }
+  .vmeta { color: #888; font-size: 11px; line-height: 1.55; margin: 0; }
+  p.vmeta { margin-top: 8px; }
   .learned { list-style: none; margin: 0; padding: 0; font-size: 11px; }
   .learned li { display: flex; align-items: center; gap: 7px; padding: 3px 0; }
   .learned li.weak { color: #A89A78; }

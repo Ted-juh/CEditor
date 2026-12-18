@@ -56,9 +56,13 @@ async function trustScripts() {
  * Every `every` ms for `ms`, what each named LCD shows: its rows as drawn, the effect each cell is
  * playing (`data-lcd-fx`), and how dimmed and flashed its backlight is. Sampled in the page.
  */
-const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+// `until: [name, ms]` keeps sampling past `ms`, up to `maxMs`, until `ms` after the moment the check
+// puts in window[name] (performance.now() of the hand letting go, say).
+const sample = (ids, ms, every = 30, { until = null, maxMs = ms } = {}) => page.evaluate(({ sels, ms, every, until, maxMs }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
+  // Counted as each sample begins, so a check can wait for it before it acts (`sampling`).
+  window.__ceSamples = (window.__ceSamples ?? 0) + 1;
   const snap = () => {
     sels.forEach((sel, i) => {
       const el = document.querySelector(sel);
@@ -81,12 +85,14 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
     // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
-    if (performance.now() - t0 >= ms) resolve(out);
+    const t = performance.now() - t0;
+    const due = t >= maxMs || (t >= ms && (!until || (typeof window[until[0]] === 'number' && performance.now() >= window[until[0]] + until[1])));
+    if (due) resolve(out);
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
   snap();
-}), { sels: ids.map(inPreview), ms, every });
+}), { sels: ids.map(inPreview), ms, every, until, maxMs });
 const texts = (run) => run.map((s) => s.rows.join('|'));
 
 try {
@@ -134,7 +140,9 @@ try {
         const chars = cell.querySelectorAll('.lcd-char');
         return chars.length ? chars[chars.length - 1].textContent : ' ';
       }).join('').trim();
-      if (seen.at(-1)?.text !== text) seen.push({ text, at: performance.now() });
+      // `frame` is the time of the frame the change was made in, as every callback in that frame is
+      // given it (document.timeline's time stands still through a frame).
+      if (seen.at(-1)?.text !== text) seen.push({ text, at: performance.now(), frame: document.timeline.currentTime });
     };
     const watch = new MutationObserver(top);
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -145,14 +153,19 @@ try {
   // And the page's frames, to tell a row skipped by a busy machine from a row drawn out of turn.
   const framing = page.evaluate(() => new Promise((resolve) => {
     const out = [];
+    const times = [];
     const t0 = performance.now();
-    const tick = () => { out.push(performance.now()); if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else resolve(out); };
+    const tick = (frame) => {
+      out.push(performance.now());
+      times.push(frame);
+      if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else resolve({ out, times });
+    };
     requestAnimationFrame(tick);
   }));
   await kit.preview(true);
   const power = (await powering).map((run) => run.filter((s) => s.rows.length));
   const typed = await typing;
-  const frames = await framing;
+  const { out: frames, times: frameTimes } = await framing;
   await shot('lcd-power');
   check('Power: Power on comes up dark, then its rows from the top', () => {
     const run = power[0];
@@ -189,18 +202,27 @@ try {
     // is held to the page's frames: no partial row is allowed only if no frame was drawn for that long.
     const order = typed.map((s) => s.text);
     const partial = order.filter((text) => ['C', 'CE', 'CE-'].includes(text));
-    // How long before CE-1 was drawn the page last drew a frame (8 ms for the frame CE-1 is drawn in).
-    const done = typed.find((s) => s.text === 'CE-1')?.at ?? -Infinity;
-    const stall = done - Math.max(-Infinity, ...frames.filter((at) => at < done - 8));
-    if (!partial.length) console.log(`  ..  Boot splash: no letter seen typed; the page drew no frame for ${Math.round(stall)} ms before CE-1`);
+    // The gap between the frame CE-1 was drawn in and the frame before it, by the frames' own times.
+    // That frame was once taken as whichever started 8 ms or more before the words changed, but on a
+    // busy runner a frame's callbacks and the update after them ran longer than that, the frame that
+    // drew CE-1 was counted as the one before, and a page that drew nothing for over 130 ms read as a
+    // stall of 8 (CI, 2026-12-17).
+    const drawnIn = typed.find((s) => s.text === 'CE-1')?.frame ?? null;
+    const earlier = frameTimes.filter((at) => drawnIn !== null && at < drawnIn);
+    const stall = earlier.length ? drawnIn - earlier.at(-1) : Infinity;
+    if (!partial.length) console.log(`  ..  Boot splash: no letter seen typed; the frame that drew CE-1 came ${Math.round(stall)} ms after the one before`);
     assert.ok(partial.length ? partial.every((text, i) => !i || text.length > partial[i - 1].length) : stall >= 130,
-      `typed a letter at a time: ${order.join(' / ')} (no frame for ${Math.round(stall)} ms before CE-1)`);
+      `typed a letter at a time: ${order.join(' / ')} (the frame that drew CE-1 came ${Math.round(stall)} ms after the one before)`);
     assert.ok(run.some((s) => s.rows[0].trim() === 'CE-1' && s.rows[1].trim() === 'VERSION 2.0'), 'held');
     assert.equal(run.at(-1).rows[0].trim(), 'P01 INIT VOICE');
   });
   // SAVE pressed: the SAVED page comes up, and the backlight flashes.
   const saveAt = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids.Save));
+  // The click waits for the sample to begin: sent at once, on a busy page it was handled first, the
+  // sample began on the first flash already lit, and saw one pulse of two (4x CPU throttling).
+  const begun = await page.evaluate(() => window.__ceSamples ?? 0);
   const messaging = sample([ids.FlashOnMessage], 1400, 20);
+  await page.waitForFunction((n) => (window.__ceSamples ?? 0) > n, begun);
   await page.mouse.click(saveAt[0], saveAt[1]);
   const message = await messaging;
   // And the screen that dims has had nothing new since the panel opened.
@@ -278,13 +300,16 @@ try {
     // before the turn ended with the effect still playing whenever a loaded machine slowed the turn
     // (three runs in four alone, 2026-11-30, beside the harness).
     await page.evaluate(() => { window.__ceMoves = []; window.__ceMoveRec = () => window.__ceMoves.push(performance.now()); window.addEventListener('pointermove', window.__ceMoveRec, true); });
-    const watching = sample([ids[lcd]], 3800, 16);
+    // Watched until 2.5 s after the hand lets go, not for a fixed 3.8 s: at 4x CPU throttling the turn
+    // took most of that, and the sample ended with the retype still playing.
+    await page.evaluate(() => { window.__ceLetGo = null; });
+    const watching = sample([ids[lcd]], 1000, 16, { until: ['__ceLetGo', 2500], maxMs: 15000 });
     await page.mouse.move(...at(-60 * way));
     await page.mouse.down();
     const downAt = await page.evaluate(() => performance.now());
     for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(way * (-60 + k * 3))); await page.waitForTimeout(16); }
     await page.mouse.up();
-    const upAt = await page.evaluate(() => performance.now());
+    const upAt = await page.evaluate(() => { window.__ceLetGo = performance.now(); return window.__ceLetGo; });
     const run = (await watching)[0];
     const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
     // The longest the page went without a move of the hand, or without running at all, while it turned.

@@ -65,11 +65,25 @@ const captionOf = (id) => page.evaluate((sel) => {
   const text = [...document.querySelectorAll(`${sel} svg text`)].at(-1);
   return { colour: getComputedStyle(text).color, animated: text.getAnimations().length > 0 };
 }, inPreview(id));
-async function partSeries(id, name, ms, step = 40) {
+/**
+ * A part of a key on each frame the page draws, for `ms` of the page's own clock. Read in the page:
+ * read from here, one evaluate a sample, a busy runner's round trips put 100 ms and more between
+ * samples, and From the synth's flash fell between two of them (CI, 2026-12-17).
+ */
+const partSeries = (id, name, ms) => page.evaluate(({ sel, name, ms }) => new Promise((resolve) => {
   const out = [];
-  for (let t = 0; t < ms; t += step) { out.push(await partOf(id, name)); await page.waitForTimeout(step); }
-  return out;
-}
+  const t0 = performance.now();
+  const snap = () => {
+    const part = document.querySelector(`${sel} [data-part="${name}"]`);
+    const shape = part?.querySelector('path, text');
+    const moves = part?.querySelector('[data-part-moves]');
+    const scale = moves ? getComputedStyle(moves).scale : 'none';
+    out.push({ fill: shape ? getComputedStyle(shape).fill : '', scale: scale === 'none' ? 1 : Number(scale), animated: shape ? shape.getAnimations().length > 0 : false, at: performance.now() });
+    if (performance.now() - t0 >= ms) resolve(out);
+    else requestAnimationFrame(snap);
+  };
+  snap();
+}), { sel: inPreview(id), name, ms });
 /** Its scripts trusted for the session, as the bar at the foot of the window offers. */
 async function trustScripts() {
   const button = page.getByRole('button', { name: 'Enable scripts for this session' });
@@ -174,14 +188,14 @@ try {
   const flare = await box(ids.Flare);
   await page.mouse.move(flare.x, flare.y - flare.height * 0.15);
   await page.mouse.down();
-  const flaring = await partSeries(ids.Flare, 'indicator', 420, 25);
+  const flaring = await partSeries(ids.Flare, 'indicator', 420);
   await page.mouse.up();
   await page.mouse.move(5, 5);
   check('Light: Flare grows the lamp and whitens it as it lights', () => {
     assert.ok(Math.max(...flaring.map((p) => p.scale)) > 1.35, flaring.map((p) => p.scale).join(' '));
     assert.ok(flaring.some((p) => p.animated));
   });
-  const synth = await partSeries(ids.FromTheSynth, 'indicator', 3600, 50);
+  const synth = await partSeries(ids.FromTheSynth, 'indicator', 3600);
   const lightErrors = await scriptErrors();
   check('Light: From the synth flashes when its script switches it, the script loaded', () => {
     assert.deepEqual(lightErrors, []);
@@ -227,7 +241,7 @@ try {
   await kit.preview(true);
   await kit.settle(600);
   await trustScripts();
-  const alerting = await partSeries(ids.Alert, 'indicator', 5200, 80);
+  const alerting = await partSeries(ids.Alert, 'indicator', 5200);
   const signalErrors = await scriptErrors();
   check('Signals: Alert\'s script blinks the lamp red', () => {
     assert.deepEqual(signalErrors, []);
@@ -272,7 +286,7 @@ try {
   // then 1.262), so only what was read while the hold was still filling is held to growing.
   const pressedAt = await page.evaluate(() => performance.now());
   await page.mouse.down();
-  const filling = (await partSeries(ids.LampFills, 'indicator', 1400, 100)).filter((p) => p.at - pressedAt < 1450);
+  const filling = (await partSeries(ids.LampFills, 'indicator', 1400)).filter((p) => p.at - pressedAt < 1450);
   await page.mouse.up();
   await page.mouse.move(5, 5);
   await kit.settle(900);

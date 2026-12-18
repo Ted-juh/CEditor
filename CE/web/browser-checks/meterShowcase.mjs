@@ -179,9 +179,20 @@ try {
   await page.mouse.click(...(await centre(ids.Knock)));
   await page.mouse.move(5, 5);
   const knock = groupOf(await frames(600), 0).map((g) => g.width - knockRest.width);
+  // Settled is read once the knock has stopped, not at the end of the 600 ms window: on a busy page
+  // the click came late into it, and the window ended mid-knock (CI, 2026-12-14; 4x CPU throttling).
+  // Stopped: the same width read twice 200 ms apart, within three seconds.
+  let knockAfter = (await now([ids.Knock]))[0].width - knockRest.width;
+  for (let tries = 0; tries < 15; tries += 1) {
+    await page.waitForTimeout(200);
+    const next = (await now([ids.Knock]))[0].width - knockRest.width;
+    const still = Math.abs(next - knockAfter) < 0.05;
+    knockAfter = next;
+    if (still) break;
+  }
   check('Attention: a click knocks Knock, and it settles', () => {
     assert.ok(Math.max(...knock.map(Math.abs)) > 0.5, fmt(knock));
-    assert.ok(Math.abs(knock.at(-1)) < 0.3);
+    assert.ok(Math.abs(knockAfter) < 0.3, `${fmt(knock)}, then ${knockAfter.toFixed(2)}`);
   });
   await trustScripts();
   const lookRest = (await now([ids.LookHere]))[0];
@@ -207,17 +218,35 @@ try {
   }, { id, v });
   await setLevel(ids.Crossfade, -8.9);
   await kit.settle(700);
-  await setLevel(ids.Crossfade, -11.1);
-  await page.waitForTimeout(120);
-  const swap = await page.evaluate((sel) => {
+  // Watched from the change on, each time the readout's words change and on each frame, until the
+  // old words are seen fading beside the new: read once after a fixed 120 ms, a busy runner's round
+  // trip put the read past the end of the fade, and only the new words were there (CI, 2026-12-17).
+  const swap = await page.evaluate(async ({ sel, id, v }) => {
     const el = document.querySelector(sel);
     const range = document.createRange();
-    return [...el.querySelectorAll('.text-span')].map((span) => {
+    const read = () => [...el.querySelectorAll('.text-span')].map((span) => {
       const nodes = [...span.querySelectorAll('.text-glyphs, .text-glyphs *')].flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()));
       const rs = nodes.map((n) => { range.selectNodeContents(n); return range.getBoundingClientRect(); }).filter((r) => r.width > 0);
       return { ghost: span.classList.contains('text-ghost'), centre: (Math.min(...rs.map((r) => r.left)) + Math.max(...rs.map((r) => r.right))) / 2 };
     });
-  }, inPreview(ids.CrossfadeReading));
+    const { updatePanelPreviewSession } = await window.__ceImport('/src/CE_Application/stores/interactionPreview.js');
+    return new Promise((resolve) => {
+      let last = [];
+      let done = false;
+      const look = () => {
+        if (done) return;
+        last = read();
+        if (last.some((w) => w.ghost) && last.some((w) => !w.ghost)) finish();
+      };
+      const observer = new MutationObserver(look);
+      const finish = () => { done = true; observer.disconnect(); resolve(last); };
+      observer.observe(el, { subtree: true, childList: true, attributes: true, characterData: true });
+      const frame = () => { look(); if (!done) requestAnimationFrame(frame); };
+      setTimeout(() => { if (!done) finish(); }, 3000);
+      updatePanelPreviewSession(id, { valueOverrideEnabled: true, valueOverride: v });
+      requestAnimationFrame(frame);
+    });
+  }, { sel: inPreview(ids.CrossfadeReading), id: ids.Crossfade, v: -11.1 });
   check('Readout: a reading crossfades in place, the old words centred where they were', () => {
     const ghost = swap.find((w) => w.ghost);
     const live = swap.find((w) => !w.ghost);

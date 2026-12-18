@@ -77,15 +77,22 @@ export function chooseMode({ transmitsOnEdit = false, answersDumpRequest = false
 }
 
 /** A new session. `now` is injected so a replayed session is deterministic. */
-export function newSession({ mode = CAPTURE_MODE.dump, profileId = '', now = null } = {}) {
+export function newSession({ mode = CAPTURE_MODE.dump, profileId = '', now = null, dumpId = null } = {}) {
   return {
     id: `capture_${String(now ?? '')}`.replace(/\W+/g, '_'),
     profileId: String(profileId || ''),
     mode,
+    /** The profile dump every baseline and observation is (utils/captureDumpSource.js), when known.
+     *  Fixed for the session: two dumps' offsets are two different maps. */
+    dumpId: dumpId ? String(dumpId) : null,
     state: CAPTURE_STATE.setup,
     baselines: [],
     mask: [],
-    checksum: null,
+    // A profile dump's data comes without its checksum (utils/captureDumpSource.js), so there is
+    // none to find: false, not null, keeps beginCapture from fitting one. Over baselines that are
+    // all the same bytes a "checksum" fits the last data byte by coincidence, and that byte's
+    // parameter would then never be learned.
+    checksum: dumpId ? false : null,
     /** Observations of the control currently being learned. */
     observations: [],
     /** Live-transmit messages seen since the capture started. */
@@ -94,6 +101,24 @@ export function newSession({ mode = CAPTURE_MODE.dump, profileId = '', now = nul
     learned: [],
     hypothesis: null,
     startedAt: now ?? null,
+  };
+}
+
+/**
+ * The session with its perishable half dropped — baselines, mask, checksum, what was being
+ * learned — and what was learned kept, back at setup. A dump session's checksum stays false: its
+ * data never carries one, and a null would let the next setup fit one to a data byte (newSession).
+ */
+export function retakeBaselines(session) {
+  return {
+    ...session,
+    state: CAPTURE_STATE.setup,
+    baselines: [],
+    mask: [],
+    checksum: session?.dumpId ? false : null,
+    observations: [],
+    messages: [],
+    hypothesis: null,
   };
 }
 
@@ -289,12 +314,17 @@ export function acceptHypothesis(session, { id = '', label = '', group = '', ver
     label: String(label || id || 'Unnamed'),
     group: String(group || ''),
     kind: hypothesis.kind,
+    // An offset is an offset in this dump's data, the number its layout writes down.
+    dump: session.dumpId ?? null,
     encoding: hypothesis.encoding ?? null,
     offsets: hypothesis.offsets ?? [],
     size: hypothesis.size ?? null,
     controller: hypothesis.controller ?? null,
+    // The channel it was heard on, 1-16: a part on a channel of its own is not the device's.
+    channel: hypothesis.channel ?? null,
     range: hypothesis.range ?? null,
     valueType: hypothesis.valueType ?? null,
+    signed: hypothesis.signed === true,
     confidence,
     provenance: learnProvenance({ ...hypothesis, confidence }, { at: now, sessionId: session.id }),
   }];

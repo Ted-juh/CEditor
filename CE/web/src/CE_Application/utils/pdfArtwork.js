@@ -56,24 +56,9 @@ export async function readPdfArtwork(bytes, { page = 1, choosePage = null, pdfjs
   const kind = artworkFileKind(data);
   if (kind === 'ai') return { ok: false, reason: 'ai-without-pdf', error: AI_WITHOUT_PDF };
   if (kind !== 'pdf') return { ok: false, reason: 'not-pdf', error: 'This file is not a PDF or an Illustrator file.' };
-  // What would make pdf.js run out of memory, in the editor's own page, refused before it reads it.
-  const hazard = pdfHazard(data);
-  if (hazard) return { ok: false, reason: 'unreadable', error: `This PDF could not be read: ${hazard}.` };
-  const lib = pdfjs ?? await loadPdfjs();
-  // The decoders pdf.js loads for a picture that needs one: in the editor the ones it carries
-  // (BundledDecoders), elsewhere a folder of them when given (`wasmUrl`, node's tests and tools).
-  const decoders = pdfjs ? (wasmUrl ? { wasmUrl } : {}) : { BinaryDataFactory: BundledDecoders, useWorkerFetch: false };
-  let doc;
-  try {
-    // A copy: pdf.js takes the buffer over.
-    doc = await lib.getDocument({
-      data: data.slice(), password, isEvalSupported: false, isOffscreenCanvasSupported: false,
-      fontExtraProperties: true, disableFontFace: true, verbosity: 0, ...decoders,
-    }).promise;
-  } catch (error) {
-    if (error?.name === 'PasswordException') return { ok: false, reason: 'password', error: 'This PDF is protected by a password.' };
-    return { ok: false, reason: 'unreadable', error: `This PDF could not be read: ${error?.message ?? error}` };
-  }
+  const opened = await openPdf(data, { pdfjs, password, wasmUrl });
+  if (!opened.ok) return opened;
+  const { doc, lib } = opened;
   try {
     const pages = doc.numPages;
     const labels = await doc.getPageLabels().catch(() => null);
@@ -124,6 +109,36 @@ export async function readPdfArtwork(bytes, { page = 1, choosePage = null, pdfjs
     return { ok: false, reason: 'unreadable', error: `This PDF could not be read: ${error?.message || 'its page is damaged'}` };
   } finally {
     doc.destroy?.();
+  }
+}
+
+/**
+ * A PDF opened with pdf.js the way every reader here opens one: refused first if it would take the
+ * page down (pdfGuard.js), no eval, fonts not installed in the page, the decoders the editor carries.
+ * `{ ok: true, doc, lib }`, the caller destroying `doc` when done, or `{ ok: false, reason, error }`.
+ * `fontFaces`: install the file's fonts in the page, for a caller that draws its pages
+ * (`page.render`) and wants the text in them as printed; the artwork reader reads only font names.
+ * Shared with the manual importer (manualImport.js), which reads a manual's text and draws its pages.
+ */
+export async function openPdf(bytes, { pdfjs = null, password = '', wasmUrl = '', fontFaces = false } = {}) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes ?? []);
+  // What would make pdf.js run out of memory, in the editor's own page, refused before it reads it.
+  const hazard = pdfHazard(data);
+  if (hazard) return { ok: false, reason: 'unreadable', error: `This PDF could not be read: ${hazard}.` };
+  const lib = pdfjs ?? await loadPdfjs();
+  // The decoders pdf.js loads for a picture that needs one: in the editor the ones it carries
+  // (BundledDecoders), elsewhere a folder of them when given (`wasmUrl`, node's tests and tools).
+  const decoders = pdfjs ? (wasmUrl ? { wasmUrl } : {}) : { BinaryDataFactory: BundledDecoders, useWorkerFetch: false };
+  try {
+    // A copy: pdf.js takes the buffer over.
+    const doc = await lib.getDocument({
+      data: data.slice(), password, isEvalSupported: false, isOffscreenCanvasSupported: false,
+      fontExtraProperties: true, disableFontFace: !fontFaces, verbosity: 0, ...decoders,
+    }).promise;
+    return { ok: true, doc, lib };
+  } catch (error) {
+    if (error?.name === 'PasswordException') return { ok: false, reason: 'password', error: 'This PDF is protected by a password.' };
+    return { ok: false, reason: 'unreadable', error: `This PDF could not be read: ${error?.message ?? error}` };
   }
 }
 

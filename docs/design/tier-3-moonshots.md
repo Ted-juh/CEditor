@@ -34,7 +34,7 @@ There is already a **house pattern** for this, and it has been used twice:
 | `import-ins.mjs` | Cakewalk `.ins` | `structural-only` | Built |
 | `import-midici.mjs` | MIDI-CI Property Exchange | `partial` | Built (offline) |
 | [Ctrlr harvest](ctrlr-import-plan.md) | `.panel` / `.bpanelz` | `partial` | Designed |
-| **Manual import** | **PDF / text** | **`partial`, every row a candidate** | **This document** |
+| **Manual import** | **PDF / text / scan** | **`structural-only`, every row a candidate** | **S1 to S4 built** (`utils/manualImport.js`, `utils/manualScan.js`, `utils/nameRepair.js`, `utils/manualVerify.js`) |
 
 The pattern is fixed and it is a good one: a Layer-2 importer never claims more than it knows. The
 `.ins` importer's own header says it plainly — *"encodes ONLY names + CC maps + bank-select; no
@@ -144,7 +144,11 @@ Constraints, in order of importance:
 
 ### Stages
 
-**S1 — Names and labels only, from text.** Embedded text layers and clean tables → parameter names,
+**S1 — Names and labels only, from text.** *(Built, 2026-12-17: `utils/manualImport.js` and the
+Designer's **From the manual** screen, the assisted-transcription UI below included; held by
+`test/manualImport.test.js`, whose answer key reads back charts printed from the repository's 231
+CC profiles, 13,509 of their 13,523 rows found and none read wrongly, and by
+`browser-checks/profileDesigner.mjs`. The handoff into Capture, S3, is below.)* Embedded text layers and clean tables → parameter names,
 groups, enum labels, CC numbers. No addresses, no codecs. Lands `structural-only`. Cheap, safe, and
 it removes most of the typing for anything with a text-bearing manual.
 
@@ -154,13 +158,111 @@ is actually for, and deliberately still touches no addresses. It is also where t
 transcription* UI belongs (below), because with a human glancing at the crops this stage is already
 good enough to ship.
 
+*(Built, 2026-12-17: `utils/manualScan.js`, with tesseract.js 7 and its English model carried in the
+editor's build, `utils/manualOcr.js`; nothing is fetched and nothing leaves the computer. The page is
+read on request, from the same review screen. What was built, against the plan above:*
+
+- *Conditioning: grain smoothed, Sauvola (k = 0.15, after measuring 0.3 break faded strokes apart),
+  deskew from the bottoms of the characters' ink, text scaled to the height ten-point type has at
+  300 dpi, specks dropped.*
+- *Dewarp, added the same day: the bow is measured from the characters themselves. Runs of letters
+  side by side on a line should lie level, so one smooth shift down the page (cubic across it, times
+  quadratic down it) is fitted by least squares to all the runs' bottoms at once, each run's own level
+  taken out, descenders dropped in two more passes. It is undone only where it is worth a fifth of a
+  character's height and levels the runs much better than they were, so a flat page is never touched.
+  On the chart test, curled 40 to 180 pixels at the foot with and without a turn, every name and CC
+  read (unflattened: as few as 5 of 12, and one CC wrong). Two refinements the same day: runs reach
+  across a table's gaps (eight characters' heights), since a cell alone is too short to show a bow and
+  a page bowed 40 pixels went unflattened; and pixels move whole, since a fractional move blurs every
+  column and a page bowed into the spine then read "CC#" as "CCit" on its half that had not moved.*
+- *The turn of a curled page: a bow slopes rows as a turn does, so the skew from the baselines takes
+  part of the bow for a turn (4.8 degrees on an unturned page). The flattening moves the page only up
+  and down, which levels the rows of a turn but leaves its columns leaning by what was turned too far.
+  So the lean is measured, as the one that stacks the starts and ends of the runs of letters into the
+  fewest places, sheared out, and the reported turn corrected by it: within half a degree on every
+  test page. (A first attempt read the turn off the bow's own slope at the page's middle, and was up
+  to a degree and a half out.)*
+- *A page falling into the spine at its right, a fold (a sharp bend), and the squeeze toward the spine:
+  the first two are flattened by the same fit, every name and CC read; the squeeze, up to 200 pixels,
+  costs nothing and is not undone.*
+- *Creases: a fold's shadow across the print. Its shade is divided out along the rows (a closing along
+  each row, half a character either way, finds the paper; a closing in both directions filled the
+  crease in with the paper above and below it), and a line left, a thin crease or a table's rule, is
+  taken out of the thresholded page where it is not a stroke of a letter (ink above and below). Only
+  where a line is found, and only where a line is mostly paper on both sides: a blurred fax's words
+  run together into strokes as long, and are letters. A shadow twenty pixels across used to take
+  the top half of every letter it crossed; all the test's creases now read in full.*
+- *The "CC#" header was the weak point all of this kept finding: "CCi#", "CCit", "ccC#", each of which
+  left every number in the chart stuck to its name. The importer now takes that family of spellings,
+  on a line of headers only. And, after Windows CI read a chart drawn in Arial, the general answer:
+  under a CC chart's title, a short header cell with a C or # in it, left of the name column, is the CC
+  column however it was read (Inter's reading found one more spelling, and seven charts' numbers stuck
+  to their names). Not elsewhere: a patch list's "No." is not a controller.*
+- *Two holes in "never silently wrong" that the faces found (CE_SCAN_FONT draws the test charts in
+  another face; Liberation Sans here, Arial on Windows, DejaVu Sans, Inter and FreeSans tried). A
+  number whose leading digit ran into the next one: one blob straddling the box drawn round the digits
+  read, "102" as "02", both readings agreeing (Windows, a fax-quality chart, Delay Feedback as CC 2).
+  Ink reaching out of a number's box now counts as ink not read. And plain substitutions on a coarse
+  page: "20" for 80 and "4" for 7, agreed by both readings at confidences right readings had too. No
+  second look tells those apart, so on a page enlarged 2.2 times or more (characters under about
+  fourteen pixels on the picture) the numbers are left out and each row says why. With both, a search
+  over fax-like pages in four faces finds none wrong, and the scan tests pass in all four.*
+- *Table recovery is S1's own, fed the recogniser's word boxes: the page is OCR'd as one block of
+  lines (PSM 6; the sparse mode dropped a chart's lone single digits) and S1 rebuilds the rows and
+  columns from where the words are. Per-cell OCR is done only where it pays, for numbers.*
+- *Every word that is a number, or looks like one misread ("O3", "©"), is read a second time alone with
+  a digits-only charset. Both agree: kept. The second puts right a look-alike, confidently: kept,
+  with a note. Otherwise, or where the box holds more ink than its digits (two 1s that ran
+  together, a digit outside the box no word took in), the number is **left out** and the row says
+  so. That last check came from the answer key: "113" read as "13" the same way twice.*
+- *Held by `test/manualScan.test.js`: synthetic scans of a chart turned, faded, photographed (150 dpi,
+  shadow, grain) and faxed (105 dpi), and charts from 19 of the repository's CC profiles as slightly
+  crooked 240-dpi scans: 487 of 534 names and 479 CCs read exactly, **none silently wrong**. The
+  "fax" page reads little, and what it does not read it flags. A name can still be misread with
+  confidence ("Oscl" for "Osc1"); the review screen is the check for that.*
+- *Vocabulary repair, built 2026-12-17 (`utils/nameRepair.js`): a word of a name read off a picture
+  that no profile uses is mended where exactly one spelling, by swapping at most two look-alike glyphs
+  (l/1/I, O/0, S/5, B/8, Z/2, G/6), is a word two or more of the repository's profiles use
+  (`generated/parameterVocabulary.json`, 2,308 words, `npm run gen:name-vocabulary`). A word that is a
+  word, or a number, is never touched; every mend says what was read. On the answer key, measured with
+  each chart's own profile left out of the vocabulary: 493 names exact rather than 487, none that was
+  read right changed.)*
+
 **S3 — Verification handoff.** Feed the extracted names, and any candidate addresses, into the
 Capture Session's verify mode (Mode C), so the flow is *import → verify → done* rather than
 *import → hope*.
 
+*(Built 2026-12-17, for a synth that transmits on edit: `utils/manualVerify.js` and a card at the top
+of the Designer's **Capture** screen, reached from **Check them on the synth** once the rows are in
+the profile. Each parameter from the manual is named in turn; the person moves it end to end; the
+controller that travelled furthest (`captureInference.attributeLiveMovement`, NRPNs reassembled
+first) **agrees** with the chart, **differs** from it (the synth is believed, both numbers shown), or
+is **found** for a name the chart printed none for. Two controllers together, or a nudge, settle
+nothing; a switch needs only its own positions' travel. **Keep** is the person saying "that was the
+control I moved", and is the only thing that stamps `verifiedOnHardware`. The same inbound stream
+makes the screen's live mode (Mode A) work in the Designer, where no `deviceTransmits` was ever passed:
+a synth that has sent a controller since the screen opened transmits on edit. Held by
+`test/manualVerify.test.js` and a browser check that drives it with a simulated synth. The Designer
+now passes Capture a dump source ([capture plan](capture-session-plan.md), 2026-12-17), so a synth that
+sends nothing on edit is learned from its dumps, and a candidate address is checked against the
+offset a dump shows moving ([capture plan](capture-session-plan.md), "A manual's addresses against a
+dump").)*
+
 **S4 — Address tables.** Parse the SysEx address table format most vendors use, with monotonic-column
 and block-size repair. Candidates only, and worth it only where the source is text or a clean scan —
 on a poor photograph the hardware is a better and faster oracle than the page.
+
+*(Built 2026-12-17, in `manualImport.js` (`readAddress`, `settleAddresses`) and `manualScan.js`. An
+address map's rows give their address as a candidate (`parameter.address`, relative to the block, no
+wire: the message is the device's to show). Each block (a heading, a size line, or a restart at 00 00
+starts one) is checked by its longest increasing run: a row off it is left out with a note, or on a
+picture put right only where exactly one look-alike swap (8/B, 0/D, 1/7) fits between two in-order
+neighbours. A declared "Total Size" is no parameter, and an address past it is left out. On a picture
+every word of an address cell is read again with the hex charset, the space allowed: measured, that
+read every address of a drawn map right at confidence 72-95, where a single-word or raw-line read gave
+"0008" for "00 0B" every time. Held by an answer key printing the address maps of 19 Roland profiles
+as their manuals do, 41,102 of 41,134 addresses read exactly and none wrongly, and by a drawn address
+map read off a picture, 12 of 15 clean and 9 turned, none wrong, the rest left out and said.)*
 
 **S5 — The awkward fraction.** Optional model-assisted extraction for irregular layouts and bad
 photographs, with citations and schema validation.

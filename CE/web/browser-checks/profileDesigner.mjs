@@ -18,6 +18,14 @@
  *     of its own, and takes it back
  *   - a hand-made DPD profile (roland-gaia-dpd) still opens from the bundled library
  *   - a profile with no model opens empty and says so, without an error
+ *   - From the manual (utils/manualImport.js): a PDF manual opened through the file input is drawn,
+ *     each row read from it lit on the page where it was found; a row picked in the list is the one
+ *     lit; a name corrected and a row unticked reach the profile started from them, and a manual
+ *     added to a profile already open adds the names it does not have
+ *   - From the manual, pictures (utils/manualScan.js, utils/manualOcr.js): a scanned PDF's page read
+ *     when asked, by the recogniser the editor carries and nothing fetched from anywhere else, shown
+ *     straightened with its rows lit on it; photographs of two pages opened together, read as two
+ *     pages in their names' order, the curled one (a photograph of a book) flattened
  */
 import { chromium } from 'playwright-core';
 import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
@@ -26,10 +34,17 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { imagePdf, textPdf } from '../test/support/pdfFixture.js';
+import { drawChart, pngOf, spoil } from '../test/support/scanFixture.js';
+import { dumpSources, hexOf } from '../src/CE_Application/utils/captureDumpSource.js';
+import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
+import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
+import { checksumOf } from '../src/CE_Application/generated/dpd/codecs.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
 // The engine profiles, served where the page asks for them (./profiles/<id>.ceditor-device.json).
 const PROFILES = join(dirname(fileURLToPath(import.meta.url)), '../../profiles/test');
+const dpdLibrary = JSON.parse(await readFile(new URL('../src/CE_Application/generated/dpd/dpdLibrary.json', import.meta.url), 'utf8'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 const server = createServer(async (req, res) => {
@@ -46,14 +61,14 @@ const browser = await chromium.launch({ ...chromiumLaunchOptions(), args: ['--no
 const failures = [];
 const base = `http://127.0.0.1:${server.address().port}/profileDesigner.html`;
 
-async function open(profile) {
+async function open(profile, extra = '') {
   const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
   const errors = [];
   const requested = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404 \(Not Found\)/i.test(m.text())) errors.push(m.text()); });
   page.on('request', (r) => requested.push(r.url()));
-  await page.goto(`${base}?profile=${encodeURIComponent(profile)}`);
+  await page.goto(`${base}?profile=${encodeURIComponent(profile)}${extra}`);
   await page.waitForFunction(() => window.__designerMounted === true);
   return { page, errors, requested };
 }
@@ -247,6 +262,368 @@ await check('roland-gaia-dpd: a hand-made DPD profile opens from the bundled lib
 await check('a profile with no model opens empty, without an error', async () => {
   const { page, errors } = await open('no-such-profile');
   await page.waitForTimeout(500);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// A manual as a word processor writes one: a control change chart, a heading over each group, a
+// row's options on lines of their own, the chart carrying on over a page break.
+const MANUAL = Buffer.from(textPdf([[
+  { x: 50, y: 40, text: 'Control Change List', size: 16 },
+  { x: 50, y: 70, text: 'CC#' }, { x: 90, y: 70, text: 'Parameter' }, { x: 300, y: 70, text: 'Range' }, { x: 360, y: 70, text: 'Values' },
+  { x: 50, y: 92, text: 'OSCILLATOR', size: 12 },
+  { x: 50, y: 108, text: '9' }, { x: 90, y: 108, text: 'Osc Tpye' }, { x: 300, y: 108, text: '0-2' }, { x: 360, y: 108, text: '0: Saw' },
+  { x: 360, y: 121, text: '1: Square' }, { x: 360, y: 134, text: '2: Triangle' },
+  { x: 50, y: 147, text: '14' }, { x: 90, y: 147, text: 'Osc Shape' }, { x: 300, y: 147, text: '0-127' },
+  { x: 50, y: 166, text: 'FILTER', size: 12 },
+  { x: 50, y: 182, text: '74' }, { x: 90, y: 182, text: 'Cutoff' }, { x: 300, y: 182, text: '0-127' },
+  { x: 50, y: 195, text: '71' }, { x: 90, y: 195, text: 'Resonance' }, { x: 300, y: 195, text: '0-127' },
+], [
+  { x: 50, y: 50, text: '77' }, { x: 90, y: 50, text: 'Spice' }, { x: 300, y: 50, text: '0-127' },
+  { x: 50, y: 63, text: '20' }, { x: 90, y: 63, text: 'Env Amount' }, { x: 300, y: 63, text: '0-127' },
+]], { title: 'Test Synth MIDI Implementation' }));
+
+async function openManual(page) {
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'test-synth.pdf', mimeType: 'application/pdf', buffer: MANUAL });
+  // Drawn, and its rows lit on it.
+  await page.waitForSelector('.screen.active .mi-hl', { timeout: 30000 });
+}
+
+await check('From the manual: a PDF drawn with its rows lit where they were read, one picked, corrected, and a profile started from them', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await openManual(page);
+  const text = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  assert.match(text, /6 rows read/);
+  assert.match(text, /test-synth\.pdf · 2 pages/);
+  // Page 1: four rows, each a box on the drawn page, in the order they run down it.
+  assert.equal(await page.locator('.screen.active .mi-hl').count(), 4, 'a box a row on page 1');
+  const canvas = await page.locator('.screen.active .mi-sheet canvas').boundingBox();
+  assert.ok(canvas.width > 300 && canvas.height > 400, `the page drawn ${canvas.width}x${canvas.height}`);
+  const boxes = await page.locator('.screen.active .mi-hl').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, left: r.left, width: r.width })));
+  assert.ok(boxes.every((b, i) => i === 0 || b.top > boxes[i - 1].top), 'the boxes run down the page');
+  assert.ok(boxes.every((b) => b.left >= canvas.x - 4 && b.left < canvas.x + canvas.width * 0.2), 'each box starts at its row');
+  // Was the page drawn at all? Text is dark pixels in the box of its row.
+  const inked = await page.evaluate(() => {
+    const c = document.querySelector('.screen.active .mi-sheet canvas');
+    const ctx = c.getContext('2d');
+    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 128) dark += 1;
+    return dark;
+  });
+  assert.ok(inked > 500, `${inked} dark pixels: the text is drawn`);
+
+  // Picking "Cutoff" in the list lights its box, and the box sits on its line of the page.
+  await page.locator('.screen.active .mi-row', { hasText: 'Cutoff' }).click();
+  const sel = await page.locator('.screen.active .mi-hl.sel').boundingBox();
+  assert.ok(Math.abs(sel.y - boxes[2].top) < 3, 'the box lit is the third row\'s');
+  assert.match(await page.locator('.screen.active .mi-raw').textContent(), /74\s+Cutoff\s+0-127/);
+  // And the other way: the box for the first row picks it in the list.
+  await page.locator('.screen.active .mi-hl').first().click();
+  assert.match(await page.locator('.screen.active .mi-row.sel').textContent(), /Osc Tpye/);
+  assert.match(await page.locator('.screen.active .mi-row.sel').textContent(), /3 options/);
+  // The misprint corrected, and Osc Shape left out.
+  await page.fill('#mi-edit-name', 'Osc Type');
+  await page.locator('.screen.active .mi-row', { hasText: 'Osc Shape' }).locator('input[type=checkbox]').uncheck();
+  // The chart's second page: its rows, the break flagged.
+  await page.locator('.screen.active .mi-nav[aria-label="Next page"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.screen.active .mi-hl').length === 2);
+  await page.locator('.screen.active .mi-row', { hasText: 'Spice' }).click();
+  assert.match(await page.locator('.screen.active .mi-notes').textContent(), /Continues the table from page 1/);
+
+  await page.fill('.screen.active .mi-label input', 'Test Synth');
+  await page.locator('.screen.active button', { hasText: 'Start the profile from 5 parameters' }).click();
+  await page.waitForFunction(() => /Test Synth/.test(document.querySelector('.crumb')?.textContent ?? ''));
+  assert.match(await page.textContent('.profilecard'), /5 params/);
+  assert.match(await page.textContent('.screen.active'), /Came through:.*5 parameter names/s);
+  await page.locator('.tnode', { hasText: 'Parameters' }).click();
+  const params = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  for (const name of ['Osc Type', 'Cutoff', 'Resonance', 'Spice', 'Env Amount']) assert.match(params, new RegExp(name), `${name} in the profile`);
+  assert.doesNotMatch(params, /Osc Tpye|Osc Shape/);
+  if (process.env.CE_MANUAL_SHOT) {
+    await page.locator('.tnode', { hasText: 'From the manual' }).click();
+    await page.locator('.screen.active .mi-row', { hasText: 'Spice' }).click();
+    await page.locator('.screen.active .mi-nav[aria-label="Previous page"]').click();
+    await page.locator('.screen.active .mi-row', { hasText: 'Osc Type' }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: process.env.CE_MANUAL_SHOT });
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, then the synth: each name checked on the hardware, the synth believed where the chart differs', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await openManual(page);
+  await page.fill('.screen.active .mi-label input', 'Test Synth');
+  await page.locator('.screen.active button', { hasText: 'Start the profile from 6 parameters' }).click();
+  await page.waitForFunction(() => /Test Synth/.test(document.querySelector('.crumb')?.textContent ?? ''));
+  await page.locator('.screen.active .mi-verify').click();
+  const card = page.locator('.screen.active .card.verify');
+  await card.waitFor();
+  const sweep = async (cc, top = 127, step = 9) => {
+    for (let v = 0; v <= top; v += step) await page.evaluate(([c, x]) => window.__synthSends(`B0 ${c.toString(16)} ${x.toString(16)}`), [cc, v]);
+    await page.evaluate(([c, x]) => window.__synthSends(`B0 ${c.toString(16)} ${x.toString(16)}`), [cc, top]);
+  };
+  const said = async () => (await card.textContent()).replace(/\s+/g, ' ');
+  assert.match(await said(), /0 of 6 confirmed/);
+  assert.match(await said(), /Move OSCILLATOR · Osc Tpye on the synth.*The manual says CC 9/);
+  // A message from before Listen is not one that moved since.
+  await page.evaluate(() => window.__synthSends('B0 09 02'));
+  await card.locator('button', { hasText: 'Listen' }).click();
+  await card.locator('.verdict[data-verdict="nothing"]', { hasText: 'Waiting for the synth' }).waitFor();
+  // The three-way switch: three positions are a reading.
+  for (const v of [0, 1, 2]) await page.evaluate((x) => window.__synthSends(`B0 09 0${x}`), v);
+  await card.locator('.verdict[data-verdict="agrees"]').waitFor();
+  assert.match(await said(), /The manual is right.*CC 9, from 0 to 2, as the manual says/);
+  await card.locator('button', { hasText: 'keep CC 9' }).click();
+  assert.match(await said(), /1 of 6 confirmed/);
+  // Osc Shape: skipped. Cutoff: the synth sends 75 where the chart printed 74, and is believed.
+  await card.locator('button', { hasText: 'Skip this one' }).click();
+  assert.match(await said(), /Move FILTER · Cutoff/);
+  await card.locator('button', { hasText: 'Listen' }).click();
+  await sweep(75);
+  await card.locator('.verdict[data-verdict="differs"]').waitFor();
+  assert.match(await said(), /The synth disagrees with the manual.*sent CC 75.*the manual says CC 74/);
+  await card.locator('button', { hasText: 'keep CC 75' }).click();
+  // Resonance: two controllers moving together settle nothing, and nothing is offered to keep.
+  await card.locator('button', { hasText: 'Listen' }).click();
+  for (let v = 0; v <= 127; v += 16) {
+    await page.evaluate((x) => { window.__synthSends(`B0 47 ${x.toString(16)}`); window.__synthSends(`B0 48 ${x.toString(16)}`); }, v);
+  }
+  await card.locator('.verdict[data-verdict="unclear"]').waitFor();
+  assert.equal(await card.locator('button', { hasText: /keep CC/ }).count(), 0);
+  assert.match(await said(), /2 of 6 confirmed/);
+  // The synth has sent controllers, so a session below can learn the rest live, with no dump.
+  await card.locator('button', { hasText: 'Stop listening' }).click();
+  const screen = page.locator('.screen.active');
+  assert.match(await screen.locator('.mode').textContent(), /Mode: live/);
+  await screen.locator('button', { hasText: 'Start a session' }).click();
+  await screen.locator('button', { hasText: 'Start capturing' }).click();
+  await sweep(80);
+  await screen.locator('.hypothesis:not(.verdict)', { hasText: /cc 80 moved/ }).waitFor();
+  // Named, kept, and added to the profile as a parameter on the controller the synth sent.
+  await screen.locator('button', { hasText: 'Name it' }).click();
+  await screen.locator('input[placeholder^="Name"]').fill('Drive');
+  await screen.locator('button', { hasText: 'Keep it' }).click();
+  await screen.locator('.add-to-profile', { hasText: 'Add 1 to the profile' }).click();
+  await screen.locator('.harvested li[data-outcome="added"]', { hasText: 'Drive' }).waitFor();
+  await screen.locator('.learned .in-profile').waitFor();
+  assert.equal(await screen.locator('.add-to-profile').textContent(), 'Nothing new to add');
+  await page.locator('.tnode', { hasText: 'Parameters' }).click();
+  const params = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  assert.match(params, /Cutoff/);
+  assert.match(params, /Drive.*CC 80|CC 80.*Drive/);
+  if (process.env.CE_VERIFY_SHOT) {
+    await page.locator('.tnode', { hasText: 'Capture' }).click();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: process.env.CE_VERIFY_SHOT });
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('Capture asks the synth for the profile\'s dump and learns a control from the answers', async () => {
+  // The GAIA's patch common dump, as the synth would frame it: header, data, Roland checksum, F7.
+  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.ceditor-device.json'), 'utf8'))).model, dpdLibrary);
+  const common = gaia.dumps.find((d) => d.id === 'common');
+  const source = dumpSources(gaia).find((d) => d.id === 'common');
+  const entry = common.layout.find((e) => e.offset >= 20 && !e.codec && !e.size);
+  const data = Array.from({ length: common.message.payload.size }, (_, i) => (i * 7) % 100);
+  const answer = () => {
+    const body = [...source.prefix, ...data];
+    const cs = common.message.checksum;
+    return { [hexOf(source.request)]: [hexOf([...body, checksumOf(cs.type, body.slice(cs.fromOffset, cs.toOffset + 1)), 0xF7])] };
+  };
+
+  const { page, errors } = await open('roland-gaia-sh01', '&synth=1');
+  await shown(page, 20000);
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const screen = page.locator('.screen.active');
+  assert.match(await screen.locator('.mode').textContent(), /Mode: dump/);
+  await screen.locator('.dump-choice select').selectOption('common');
+  assert.match(await screen.textContent(), /asks the synth for its Patch Common dump each time/);
+  await page.evaluate((book) => { window.__answerBook = book; }, answer());
+  await screen.locator('button', { hasText: 'Start a session' }).click();
+  assert.match(await screen.textContent(), /Comparing the Patch Common dump/);
+  for (let i = 1; i <= 3; i += 1) {
+    await screen.locator('button', { hasText: 'Take a baseline dump' }).click();
+    await screen.locator('.pill', { hasText: `${i}/3` }).waitFor();
+  }
+  await screen.locator('button', { hasText: 'Start capturing' }).click();
+  for (const [n, value] of [[1, 0], [2, 64], [3, 127]]) {
+    data[entry.offset] = value;
+    await page.evaluate((book) => { window.__answerBook = book; }, answer());
+    await screen.locator('button', { hasText: 'Captured' }).click();
+    await screen.locator('.note.inline', { hasText: `${n} observation` }).waitFor();
+  }
+  await screen.locator('.hypothesis', { hasText: new RegExp(`one byte at offset ${entry.offset}\\b`) }).waitFor();
+  const sent = await page.evaluate(() => window.__sentToSynth);
+  assert.equal(sent.length, 6, 'one request a dump, and nothing else');
+  // The profile already maps that byte: named as the profile names it and confirmed, it confirms it.
+  const holder = Object.values(gaia.scopes).flatMap((sc) => sc.parameters).find((p) => p.id === entry.param);
+  await screen.locator('button', { hasText: 'Name it' }).click();
+  await screen.locator('input[placeholder^="Name"]').fill(holder.name);
+  await screen.locator('label.check input').check();
+  await screen.locator('button', { hasText: 'Keep it' }).click();
+  await screen.locator('.add-to-profile').click();
+  await screen.locator('.harvested li[data-outcome="confirmed"]', { hasText: new RegExp(`offset ${entry.offset} of Patch Common is already ${holder.name}`) }).waitFor();
+  assert.ok(sent.every((hex) => hex === 'F0 41 10 00 00 41 11 10 00 00 00 00 00 00 3D 33 F7'), sent.join(' | '));
+  if (process.env.CE_DUMP_SHOT) await page.screenshot({ path: process.env.CE_DUMP_SHOT });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('A manual\'s address map checked by a dump: the name offered at the byte that moved, the address agreeing, and undone', async () => {
+  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.ceditor-device.json'), 'utf8'))).model, dpdLibrary);
+  const common = gaia.dumps.find((d) => d.id === 'common');
+  const source = dumpSources(gaia).find((d) => d.id === 'common');
+  const data = Array.from({ length: common.message.payload.size }, (_, i) => (i * 7) % 100);
+  const answer = () => {
+    const body = [...source.prefix, ...data];
+    const cs = common.message.checksum;
+    return { [hexOf(source.request)]: [hexOf([...body, checksumOf(cs.type, body.slice(cs.fromOffset, cs.toOffset + 1)), 0xF7])] };
+  };
+  const { page, errors } = await open('roland-gaia-sh01', '&synth=1');
+  await shown(page, 20000);
+  // Two rows of an address map, at bytes the GAIA's own profile leaves unmapped (46 and 47).
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const map = [
+    'Patch Common',
+    '+------+-----------+------------------------------------+',
+    '| 00 2E | 0aaa aaaa | Secret Level             (0 - 127) |',
+    '| 00 2F | 0aaa aaaa | Secret Depth             (0 - 127) |',
+    '+------+-----------+------------------------------------+',
+  ].join('\n');
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'map.txt', mimeType: 'text/plain', buffer: Buffer.from(map) });
+  await page.locator('.screen.active button', { hasText: 'Add 2 to this profile' }).click();
+
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const screen = page.locator('.screen.active');
+  await screen.locator('.dump-choice select').selectOption('common');
+  await page.evaluate((book) => { window.__answerBook = book; }, answer());
+  await screen.locator('button', { hasText: 'Start a session' }).click();
+  for (let i = 1; i <= 3; i += 1) {
+    await screen.locator('button', { hasText: 'Take a baseline dump' }).click();
+    await screen.locator('.pill', { hasText: `${i}/3` }).waitFor();
+  }
+  await screen.locator('button', { hasText: 'Start capturing' }).click();
+  for (const [n, value] of [[1, 0], [2, 64], [3, 127]]) {
+    data[46] = value;
+    await page.evaluate((book) => { window.__answerBook = book; }, answer());
+    await screen.locator('button', { hasText: 'Captured' }).click();
+    await screen.locator('.note.inline', { hasText: `${n} observation` }).waitFor();
+  }
+  await screen.locator('.hypothesis', { hasText: /one byte at offset 46\b/ }).waitFor();
+  await screen.locator('button', { hasText: 'Name it' }).click();
+  // The manual's name for the byte that moved, offered; Secret Depth is at 47, and is not.
+  const offered = screen.locator('.from-manual');
+  assert.match((await offered.textContent()).replace(/\s+/g, ' '), /puts this at 00 2E, offset 46 of the dump/);
+  assert.equal(await offered.locator('button').count(), 1);
+  await offered.locator('button', { hasText: 'Secret Level' }).click();
+  assert.equal(await screen.locator('input[placeholder^="Name"]').inputValue(), 'Secret Level');
+  await screen.locator('label.check input').check();
+  await screen.locator('button', { hasText: 'Keep it' }).click();
+  await screen.locator('.add-to-profile', { hasText: 'Add 1 to the profile' }).click();
+  await screen.locator('.harvested li[data-outcome="extended"] [data-address="agrees"]').waitFor();
+  await screen.locator('.learned .in-profile').waitFor();
+  // Undo takes the field back out of the dump, and it can be added again.
+  await page.evaluate(() => window.__undo());
+  await screen.locator('.add-to-profile', { hasText: 'Add 1 to the profile' }).waitFor();
+  assert.equal(await screen.locator('.learned .in-profile').count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual: a plain-text transcription, its rows lit on its lines', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const text = 'CONTROL CHANGE\n74\tCutoff\t0-127\n71\tResonance\t0-127\n\nSome prose that is not a row.\n';
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'chart.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+  await page.waitForSelector('.screen.active .mi-tline.hit');
+  assert.equal(await page.locator('.screen.active .mi-tline.hit').count(), 2);
+  await page.locator('.screen.active .mi-row', { hasText: 'Resonance' }).click();
+  assert.match(await page.locator('.screen.active .mi-tline.sel').textContent(), /3\s*71\s+Resonance/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual: added to a profile already open, only the names it does not have', async () => {
+  const { page, errors } = await open('arturia-microfreak');
+  await shown(page, 15000);
+  const before = Number(/(\d+) params/.exec(await page.textContent('.profilecard'))[1]);
+  await openManual(page);
+  // The MicroFreak has a Spice already; the other five are new to it.
+  await page.locator('.screen.active button', { hasText: 'Add 6 to this profile' }).click();
+  assert.match(await page.textContent('.screen.active'), /Added 5 parameters to this profile; 1 it already has by name/);
+  assert.equal(Number(/(\d+) params/.exec(await page.textContent('.profilecard'))[1]), before + 5);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// A chart as a scanner gives one: a picture of the page, a little crooked, on greyish paper.
+const SCANNED_ROWS = [[5, 'Glide Time'], [7, 'Volume'], [14, 'Osc Shape'], [71, 'Resonance'], [74, 'Filter Cutoff'], [102, 'Delay Feedback']]
+  .map(([cc, name]) => ({ cc, name, range: '0-127', values: '' }));
+const scanned = (rows, seed, curl = 0) => spoil(drawChart(rows, { dpi: 200 }).gray, { rotate: 1.3, noise: 8, paper: 238, seed, curl });
+
+await check('From the manual, pictures: a scanned PDF read on this computer, straightened, its rows lit on it', async () => {
+  const { page, errors, requested } = await open('no-such-profile');
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  const pdf = Buffer.from(imagePdf([scanned(SCANNED_ROWS, 3)], { dpi: 200 }));
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'scanned.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await page.waitForSelector('.screen.active .mi-pictures');
+  assert.match((await page.textContent('.screen.active')).replace(/\s+/g, ' '), /This page is a picture with no text/);
+  assert.equal(await page.locator('.screen.active .mi-row').count(), 0, 'nothing read until asked');
+  await page.locator('.screen.active button', { hasText: 'Read page 1 from the picture' }).click();
+  // The reader starts (its worker, its engine and its English, from the build) and reads the page.
+  await page.waitForSelector('.screen.active .mi-picnote', { timeout: 120000 });
+  const text = (await page.textContent('.screen.active')).replace(/\s+/g, ' ');
+  assert.match(text, /Page 1 was read from a picture/);
+  for (const name of ['Glide Time', 'Volume', 'Resonance', 'Filter Cutoff']) assert.match(text, new RegExp(name), `${name} read`);
+  // The page shown is the picture as the reader saw it, straightened, and the rows' boxes lie on it.
+  const pic = await page.locator('.screen.active .mi-pic').boundingBox();
+  assert.ok(pic.width > 300, `the picture shown ${pic.width} wide`);
+  assert.match(await page.locator('.screen.active .mi-pagenote').textContent(), /straightened by 1\.[2-4]\u00b0/);
+  const boxes = await page.locator('.screen.active .mi-hl').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, left: r.left, bottom: r.bottom })));
+  assert.ok(boxes.length >= 5, `${boxes.length} rows lit`);
+  assert.ok(boxes.every((b) => b.top >= pic.y - 2 && b.bottom <= pic.y + pic.height + 2 && b.left >= pic.x - 4), 'each box on the picture');
+  assert.ok(boxes.every((b, i) => i === 0 || b.top > boxes[i - 1].top), 'the boxes run down the page');
+  // The row picked says where it came from.
+  await page.locator('.screen.active .mi-row', { hasText: 'Resonance' }).click();
+  assert.match(await page.locator('.screen.active .mi-from').textContent(), /Read from the picture of page 1/);
+  if (process.env.CE_SCAN_SHOT) await page.screenshot({ path: process.env.CE_SCAN_SHOT });
+  await page.locator('.screen.active button', { hasText: /Start the profile from \d+ parameters/ }).click();
+  await page.waitForFunction(() => /\d+ params/.test(document.querySelector('.profilecard')?.textContent ?? ''));
+  // Nothing was fetched from anywhere but the page's own server.
+  const elsewhere = requested.filter((url) => !/^(?:http:\/\/127\.0\.0\.1:|blob:|data:)/.test(url));
+  assert.deepEqual(elsewhere, [], 'no request leaves the computer');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('From the manual, pictures: two photographs opened together are two pages, read together, a curled one flattened', async () => {
+  const { page, errors } = await open('no-such-profile');
+  await page.locator('.tnode', { hasText: 'From the manual' }).click();
+  await page.setInputFiles('.screen.active .mi-open input[type=file]', [
+    // The second a phone's photograph of a book: the page bows off the spine.
+    { name: 'chart-2.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(3), 5, 30)) },
+    { name: 'chart-1.png', mimeType: 'image/png', buffer: pngOf(scanned(SCANNED_ROWS.slice(0, 3), 4)) },
+  ]);
+  await page.waitForSelector('.screen.active .mi-pictures');
+  assert.match((await page.textContent('.screen.active')).replace(/\s+/g, ' '), /chart-1\.png and 1 more · 2 pages/);
+  assert.ok((await page.locator('.screen.active .mi-pic').boundingBox()).width > 300, 'the photograph shown before it is read');
+  await page.locator('.screen.active button', { hasText: 'Read all 2 picture pages' }).click();
+  await page.waitForSelector('.screen.active .mi-picnote', { timeout: 120000 });
+  await page.locator('.screen.active .mi-seg button', { hasText: 'All pages' }).click();
+  const rows = await page.locator('.screen.active .mi-row').allTextContents();
+  // In page order, the pages in the order of their names.
+  const at = (name) => rows.findIndex((r) => r.includes(name));
+  assert.ok(at('Glide Time') >= 0 && at('Filter Cutoff') > at('Glide Time'), `rows: ${rows.join(' | ')}`);
+  assert.match(rows[at('Filter Cutoff')], /p\.2/);
+  assert.ok(at('Delay Feedback') > at('Filter Cutoff'), 'the curled page read in full');
+  await page.locator('.screen.active .mi-row', { hasText: 'Filter Cutoff' }).click();
+  assert.match(await page.locator('.screen.active .mi-pagenote').textContent(), /flattened where the page bowed/);
   assert.deepEqual(errors, []);
   await page.close();
 });

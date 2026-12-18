@@ -169,6 +169,19 @@ in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDIT
 runs either one at a time, as before; any other number sets the workers. A worker's port is
 5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.
 
+**To see CI's runner here, slow the page: `CEDITOR_CPU_THROTTLE=4`.** Every check that boots
+through `behaviourKit.mjs` then runs its page's CPU four times slower (Chrome's own throttling,
+set after the first load), and the frames come 50 to 150 ms apart as they do on CI. A check that
+passes quietly and fails there almost always reads the page on a timer, starts sampling after it
+has acted, or gives an animation a fixed window that a slow turn uses up. Make it watch every frame
+in the page, wait for its sampler to begin, and sample until a moment the page records. On
+2026-12-17 a whole run at 4 failed seven checks of 114; each was fixed, and so were the LCD's SAVE
+flash and turn by hand, found the same way. Run only one suite at a time under it: two runAll runs
+side by side share the dev-server ports, and each fails the other's checks at boot. The last of
+them, sliderShowcase's Together (followers ending at 1 rather than at the leader's 0.9), was a
+product bug: a scene following a value by spring was stepped once a frame, and diverged at frames
+over about 59 ms. `utils/sceneClock.js` now takes a long frame in steps of 16 ms.
+
 **The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
 `runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through
 `behaviourKit.mjs` used to start a server of its own and compile the editor afresh, about 20 s

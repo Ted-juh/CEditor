@@ -177,7 +177,13 @@ try {
     });
     check('Playhead: it glides between steps (drawn between columns), and leaves a fading comet', () => {
       const xs = new Set(run[1].map((s) => s.head?.x).filter(Number.isFinite).map((x) => Math.round(x)));
-      assert.ok(xs.size > steps(run[1]).size * 1.5, `${xs.size} places for ${steps(run[1]).size} steps`);
+      // Half again as many places as steps, where the page drew three frames a step or more to see them
+      // in. A busy page drew fewer (4x CPU throttling: 19 places in 16 steps, at under two frames a
+      // step), and a head that stepped could not show more places than steps however many it drew,
+      // so there more places than steps is what tells a glide from a jump.
+      const perStep = run[1].length / Math.max(1, steps(run[1]).size);
+      if (perStep < 3) console.log(`  ..  Glide: ${perStep.toFixed(1)} frames a step; held to more places than steps`);
+      assert.ok(xs.size > steps(run[1]).size * (perStep < 3 ? 1 : 1.5), `${xs.size} places for ${steps(run[1]).size} steps, ${perStep.toFixed(1)} frames a step`);
       const tail = run[2].filter((s) => s.comet.length >= 2);
       assert.ok(tail.length > 10 && tail.some((s) => Math.max(...s.comet) > 2 * Math.min(...s.comet)), JSON.stringify(run[2][5]?.comet));
     });

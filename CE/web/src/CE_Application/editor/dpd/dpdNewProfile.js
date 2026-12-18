@@ -24,13 +24,15 @@ export function newProfileModel(library, { id, name } = {}) {
   model.label = String(name ?? '').trim() || 'New Device Profile';
   model.version = '0.1.0';
   model.completeness = 'partial';
+  // Somebody's own profile, started from Generic MIDI CC: `community` in the schema's words
+  // (official / community / imported / learn). It said `local` and carried a `note`, neither of which
+  // the schema allows, so every new profile opened with a validation error it had done nothing to earn.
   model.provenance = {
-    source: 'local',
+    source: 'community',
     verifiedRoundTrip: false,
     verifiedOnHardware: null,
     confirmations: 0,
     contributors: [],
-    note: 'Started from Generic MIDI CC in the Device Profile Designer.',
   };
   return model;
 }

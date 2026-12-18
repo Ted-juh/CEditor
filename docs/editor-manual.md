@@ -2048,6 +2048,86 @@ Device Profile**. Its screens are listed on the left:
 - **Presets** — the synth's banks and presets: how to recall them, their names, and your own preset
   library, which can be exported as JSON or a `.syx` file.
 - **Detect devices** — finds synths that can describe themselves over MIDI 2.0 (MIDI-CI).
+- **From the manual** — reads parameter names, their groups, option labels and CC numbers from the
+  synth's manual: a PDF with text in it, or a plain-text transcription. The page is shown beside what
+  was read from it, each row lit where it was found; pick a row to check it against the page, correct
+  it, or untick it to leave it out. Rows the reader doubts (a CC number that does not exist, a table
+  carrying on over a page break, a row printed twice) say why, and the ones it cannot trust start
+  unticked. **Start the profile from these** makes a new profile of the ticked rows; on a profile that
+  already has parameters, **Add to this profile** adds the ones it does not have by name. Nothing read
+  from a manual is marked verified, and every parameter says which page and line it came from.
+
+  **SysEx address tables.** Where the manual has a parameter address map (an address, a bit pattern
+  and a name on each row), each row's address is read too, as a candidate. A table's addresses run in
+  order, so an address out of order with the rows around it is left out and the row says so; so is
+  one past the size a table declares for its block ("Total Size"). Encodings and the SysEx message
+  itself (its header and checksum) are not read: a dump from the device confirms the addresses.
+
+  **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
+  photographs of the pages, opened together as one manual) is read when you ask: **Read page N from
+  the picture**, or **Read all picture pages**. It takes a few seconds a page, on your computer;
+  nothing is sent anywhere. Read only the pages with the chart on them if the manual is long. The page
+  is straightened and cleaned up first, and then shown as the reader saw it, with each row lit on it.
+  Names the reader was unsure of are flagged, and the doubtful ones start unticked. Every number is
+  read twice, the second time as digits only: where the two readings disagree, or there is more ink
+  beside a number than was read (a digit lost), the number is left out and the row says so, so a CC is
+  never guessed from a picture. An address is read a second time as hex digits only, so a B stays a
+  B; one misread digit that leaves it out of order is put right only where a single look-alike swap
+  (8 for B, 0 for D) fits between its neighbours, and said. A name misread with a look-alike letter
+  ("Oscl" for "Osc1", "Fiiter" for "Filter") is put right where exactly one spelling is a word that
+  other device profiles use, and the row says what was read; a name can still be misread in other
+  ways, so read the names against the page. A page that bows off the spine, falls into it or is folded
+  (a photograph of an open book) is flattened before it is read, and the page shown says so and how far
+  it was turned; a crease's shadow across the print is taken out. Very small or blurred print reads
+  poorly, and on a page whose print is too small to trust (a fax, a photograph from across the room)
+  the numbers are left out and each row says so: the names still come in. A scan at 300 dpi reads best.
+
+  **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
+  **Capture** on a list of what came from the manual. Each parameter is named in turn: press
+  **Listen**, move that control on the synth from one end to the other, and Capture says what the synth
+  sent. If it is the controller the manual printed, the manual is right; if it is another, the synth is
+  believed (the page can be misread or misprinted) and both numbers are shown; if the manual printed
+  none, the synth's is taken. **Keep** marks the parameter confirmed on the hardware with that
+  controller; two controllers moving together, or a nudge, settle nothing. **Skip this one** leaves a
+  parameter as read from the manual. This needs the synth's MIDI input mapped under its device role,
+  and the synth must send a controller when its controls move.
+
+  **Learning from dumps.** A synth that sends nothing when its controls move can still be learned in
+  **Capture**, if the profile describes one of its dumps. Choose the dump under **Compare** before
+  **Start a session**; Capture asks the synth for it on the port mapped under the profile's device role
+  (with that role's device id), takes three baselines with nothing touched, then one dump after each
+  move of a control. A dump the profile has no request for is listed as *sent from the synth*: send it
+  from the synth's own menu each time Capture waits. Capture compares the dump's data only, without the
+  header or the checksum, so the offset it finds is the one the dump's layout on **Bulk dumps** uses.
+  Learn the controls in one dump per session.
+
+  **Adding what Capture learned.** **Add to the profile** on the **Learned** card writes what the
+  session kept into the profile you are editing. A controller becomes a parameter that sends and
+  receives it; bytes in a dump become a parameter and its place in that dump's layout, read from the
+  dump (Capture cannot know the message that sets it alone). A name the profile already has gets the
+  controller, or the place in the dump, added to that parameter. If the profile already gives that
+  controller or that byte to a parameter of the same name, the profile is confirmed, and a parameter
+  kept with **I wrote the value back** ticked is marked confirmed on the hardware. If it gives it to
+  another parameter, nothing is written: decide which is right on the Parameters screen. Guesses, and
+  bytes Capture could not read as one value, are not added either. The card lists each one with the
+  reason. Undo takes the additions back out, and **Save to engine** keeps them.
+
+  **A manual's addresses, checked by a dump.** The addresses read from a manual's address table are
+  only what the page printed. In a dump session, when Capture has found the byte that moved, **Name it**
+  shows what the manual puts at that byte (its address counted as a position in the dump: `00 2E` is
+  byte 46) as a button with the manual's group and name. Pick it, keep it, and **Add to the profile**:
+  if the address agrees, the parameter gets its place in the dump and the card says *the manual's
+  address agrees*. If you name a manual parameter whose printed address is somewhere else, the synth
+  is believed: the address is changed to the byte that moved, and the card says what the manual
+  printed. A parameter from the manual with an address and no controller says so on **Check them on
+  the synth**: skip it there and learn it from a dump.
+
+  Not every dump starts at its block's first address: one may leave out the patch name, so its byte 0
+  is the manual's `00 10`. Capture works out where a dump starts from the fields it already places
+  (each one's address less its position), or from two learned bytes that are off from the manual by the
+  same amount; the card then says where the dump starts. One byte off on its own is still taken for a
+  misprint, as before. Whole addresses (`10 00 00 0B`) and a manual's addresses within a block
+  (`00 0B`) are counted apart.
 
 **Save to engine** saves your changes to the profile; **Export portable profile** saves a copy. Closing
 the profile's tab with unsaved changes asks first, as every tab does.
@@ -2063,8 +2143,10 @@ what the device says about itself.
 > **Not finished yet:** the Device Profile Designer can show and edit the three profiles it was built
 > with — Generic MIDI CC, Roland GAIA SH-01 and Yamaha AN1x — profiles found over MIDI-CI and new ones,
 > but not other profiles you import. Apart from lists of choices, a parameter can only be edited as text
-> on the **Advanced** screen. The **Capture** screen, meant to learn a parameter by moving it on the
-> synth, does not work yet. The preset library is kept on this computer only.
+> on the **Advanced** screen. **Capture** checks the names from a manual and learns new controllers from
+> a synth that sends them, and learns where a control sits in a dump from one that answers the
+> profile's dump requests. A choice learned from a synth is added as a number: name its choices on the
+> Parameters screen. The preset library is kept on this computer only.
 
 ## 7. Testing your panel
 
@@ -3524,7 +3606,7 @@ CEditor is a beta. Things to know before you rely on it:
   you give an exported plugin to others, you must offer its source. Your `.cepanel` designs are your
   own.
 - **The Device Profile Designer is partly built.** It edits the profiles it was built with, new ones
-  and ones found over MIDI-CI, not other imported profiles, and Capture does not work. See
+  and ones found over MIDI-CI, not other imported profiles. See
   [chapter 6](#6-describing-a-synth-device-profiles).
 - **One device for some tools.** The Device tool, Detect devices and Presets work only with the device
   called **mainSynth**.

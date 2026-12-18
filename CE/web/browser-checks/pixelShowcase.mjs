@@ -62,9 +62,23 @@ const centre = (id) => page.evaluate((sel) => { const r = document.querySelector
  * are lit and glowing, the dims and the flash over it, whether its elements are arriving, its
  * screen's fade, the refresh band, and the whole control's own motion.
  */
-const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, { glowFor = null, until = null, maxMs = ms } = {}) => page.evaluate(({ sels, ms, every, glowFor, until, maxMs }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
+  // `glowFor: [i, ms]` keeps sampling past `ms`, up to `maxMs`, until display i has been seen glowing
+  // for that long: what it waits for is the panel script's timer, which a busy page runs late.
+  let glowSince = null;
+  // `until: [name, ms]` keeps sampling past `ms`, up to `maxMs`, until `ms` after the moment the check
+  // puts in window[name] (performance.now() of the hand letting go, say).
+  const enough = (t) => {
+    if (t >= maxMs) return true;
+    if (t < ms) return false;
+    if (until) return typeof window[until[0]] === 'number' && performance.now() >= window[until[0]] + until[1];
+    if (!glowFor) return true;
+    const run = out[glowFor[0]];
+    if (glowSince === null && run.length && run.at(-1).glowing > 0) glowSince = run.at(-1).t;
+    return glowSince !== null && t >= glowSince + glowFor[1];
+  };
   const snap = () => {
     sels.forEach((sel, i) => {
       const el = document.querySelector(sel);
@@ -96,12 +110,12 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
     // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
-    if (performance.now() - t0 >= ms) resolve(out);
+    if (enough(performance.now() - t0)) resolve(out);
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
   snap();
-}), { sels: ids.map(inPreview), ms, every });
+}), { sels: ids.map(inPreview), ms, every, glowFor, until, maxMs });
 const kinds = (run) => new Set(run.flatMap((s) => s.fx));
 // PX_ONLY=change,pages runs those sections alone.
 const ONLY = String(process.env.PX_ONLY ?? '').split(',').filter(Boolean);
@@ -226,33 +240,46 @@ try {
     const turnOnce = async (way) => {
       await page.evaluate(() => { window.__ceMoves = []; window.__ceMoveRec = () => window.__ceMoves.push(performance.now()); window.addEventListener('pointermove', window.__ceMoveRec, true); });
       // Watched long enough to see it settle however long the turn takes: forty moves are 1.2 s on an
-      // idle machine and nearer two on a busy one, and 2.2 s from the start then ended mid-retype.
-      const watching = sample([ids.TypeOver], 4000, 16);
+      // idle machine and nearer two on a busy one, and 2.2 s from the start then ended mid-retype; at 4x
+      // CPU throttling the turn took most of a fixed four seconds. So until 2.5 s after the hand lets go.
+      await page.evaluate(() => { window.__ceLetGo = null; });
+      const watching = sample([ids.TypeOver], 1000, 16, { until: ['__ceLetGo', 2500], maxMs: 15000 });
       await page.mouse.move(...at(-60 * way));
       await page.mouse.down();
       const downAt = await page.evaluate(() => performance.now());
       for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(way * (-60 + k * 3))); await page.waitForTimeout(16); }
       await page.mouse.up();
-      const upAt = await page.evaluate(() => performance.now());
+      const upAt = await page.evaluate(() => { window.__ceLetGo = performance.now(); return window.__ceLetGo; });
       const run = (await watching)[0];
+      // And then until the retype has played out: on a busy page the turn alone can take most of the
+      // four seconds, and the sample ended mid-retype (4x CPU throttling).
+      const settled = await page.waitForFunction((sel) => !document.querySelector(sel)?.querySelector('canvas.lcd-graphic')?.dataset.pxFx, inPreview(ids.TypeOver), { timeout: 4000 }).then(() => true, () => false);
       const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
       const times = (list) => list.filter((x) => x >= downAt && x <= upAt);
       const gap = (list) => list.slice(1).reduce((most, x, i) => Math.max(most, x - list[i]), 0);
-      return { run, downAt, upAt, still: Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at))))) };
+      // From when the value had been still QUIET_MS (180 ms), the screen is right to play: the first
+      // such moment in the turn, by the hand's moves or by the page's own frames (as lcdShowcase).
+      const settles = (list) => list.slice(1).map((x, i) => (x - list[i] >= 180 ? list[i] + 180 : Infinity));
+      const quietAt = Math.min(Infinity, ...settles(times(moves)), ...settles(times(run.map((s) => s.at))));
+      const late = run.filter((s) => s.at > downAt + 500 && s.at < upAt);
+      return { run, downAt, upAt, settled, late, turning: late.filter((s) => s.at < quietAt - 20), still: Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at))))) };
     };
+    // If every turn is broken by a page that stood still past QUIET_MS (CI, 2026-12-14: 143 ms between
+    // samples and the retype already playing; 4x CPU throttling, four in a row), the one kept is the one
+    // with most of its turn before the break, and "nothing while it turns" is held up to the break.
     let turn;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      turn = await turnOnce(attempt % 2 ? -1 : 1);
-      if (turn.still < 120) break;
+      const turned = await turnOnce(attempt % 2 ? -1 : 1);
+      if (!turn || turned.turning.length > turn.turning.length) turn = turned;
+      if (turned.still < 120) { turn = turned; break; }
     }
-    const { run: turned, downAt, upAt, still } = turn;
+    const { run: turned, upAt, still, settled, turning } = turn;
     check('Type over: a value turned by hand plays nothing while it turns, then once as it settles', () => {
-      const late = turned.filter((s) => s.at > downAt + 500 && s.at < upAt);
       const after = turned.filter((s) => s.at >= upAt);
       assert.ok(distinct(turned.filter((s) => s.at < upAt), 'lit') > 3, 'the value moved');
-      assert.ok(late.length && late.every((s) => !s.fx.length), `nothing while it turns (the page still for ${still} ms at most): ${late.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turning.length >= 3 && turning.every((s) => !s.fx.length), `nothing while it turns (the page still for ${still} ms at most; ${turning.length} frames before it): ${turning.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(after.some((s) => s.fx.includes('change:type')), 'then once');
-      assert.ok(!after.at(-1).fx.length, 'and settles');
+      assert.ok(settled, 'and settles');
     });
   }
 
@@ -355,7 +382,10 @@ try {
     // --- Phosphor ----------------------------------------------------------------------------------
     ids = await open('Phosphor');
     await kit.preview(true);
-    const phosphor = await sample([ids.Afterglow, ids.RefreshRoll, ids.BurnIn], 6500, 40);
+    // Burn In's page turns at the script's five seconds, which a busy runner ran a second late, and
+    // the 6.5 s sample then ended a frame after the burn showed (CI, 2026-12-17: one sample, 559 dots).
+    // So the sample runs on until the burn has been seen for a second, up to twelve.
+    const phosphor = await sample([ids.Afterglow, ids.RefreshRoll, ids.BurnIn], 6500, 40, { glowFor: [2, 1000], maxMs: 12000 });
     await shot('px-phosphor');
     check('Phosphor: Afterglow leaves the dots that go out glowing, a trail behind the wave', () => {
       assert.ok(phosphor[0].filter((s) => s.glowing > 40).length > phosphor[0].length / 2, phosphor[0].map((s) => s.glowing).slice(0, 12).join(' '));

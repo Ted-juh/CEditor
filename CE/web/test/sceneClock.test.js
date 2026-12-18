@@ -337,3 +337,16 @@ test('a scene the hand drives keeps the length it was given and cuts a clip past
   assert.deepEqual(sceneFits({ ...driven, clips: [clip('a', 0, 1000)] }), { stretched: 0, cut: [] }, 'nothing to say');
   assert.deepEqual(cleanScene(read), read, 'read again, the same');
 });
+
+test('a spring settles however slowly the page draws: a long frame is taken in short steps', () => {
+  // Stepped once a 64 ms frame (the longest clockStep takes), it diverged: past 10^4 within 3 s.
+  const spring = clock({ source: 'wheel', follow: 'spring', span: 4 });
+  for (const frame of [16, 33, 50, 64, 100]) {
+    const p = createClockState();
+    clockInput(p, spring, 'wheel', { notches: 3 });
+    let most = 0;
+    for (let t = 0; t < 3000; t += frame) { clockStep(p, spring, frame); most = Math.max(most, Math.abs(p.shown - 0.75)); }
+    assert.ok(most <= 0.75 + 1e-9, `${frame} ms frames: never further from 0.75 than it started (${most})`);
+    assert.equal(p.shown, 0.75, `${frame} ms frames: settled`);
+  }
+});

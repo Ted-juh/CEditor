@@ -15,6 +15,7 @@ import { unsavedDocumentsFrom } from '../src/CE_Application/stores/quitGuard.js'
 import { screenDocumentFromAssignment, screenDocumentText, exportAssignment } from '../src/CE_Application/stores/screenBuilder.js';
 import { typedDocumentFileName, typedDocumentNameFromFile } from '../src/CE_Application/stores/typedDocuments.js';
 import { newProfileModel } from '../src/CE_Application/editor/dpd/dpdNewProfile.js';
+import { validateProfile } from '../src/CE_Application/generated/dpd/validate.mjs';
 import dpdLibrary from '../src/CE_Application/generated/dpd/dpdLibrary.json' with { type: 'json' };
 import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
 import { buildLegacyProfile } from '../src/CE_Application/generated/dpd/emit-legacy-core.mjs';
@@ -189,7 +190,8 @@ test('a new device profile starts as one that can be saved: the standard control
   const model = newProfileModel(dpdLibrary, { id: 'new-device-profile', name: 'My Synth' });
   assert.equal(model.id, 'new-device-profile');
   assert.equal(model.label, 'My Synth');
-  assert.equal(model.provenance.source, 'local');
+  assert.equal(model.provenance.source, 'community');
+  assert.deepEqual(validateProfile(model).errors, [], 'it opens without a validation error');
   assert.notEqual(dpdLibrary['generic.cc'].label, model.label, 'the library\'s own model is not touched');
   // What Save to engine writes, checked by the engine's rules (the same rules the C++ engine
   // applies: at least one parameter, at least one message recipe).

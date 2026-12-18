@@ -6,10 +6,36 @@
  */
 import { mount } from 'svelte';
 import DeviceProfileDesignerV2 from '../src/CE_Application/editor/DeviceProfileDesignerV2.svelte';
-import { profileSources } from '../src/CE_Application/stores/deviceProfiles.js';
+import { latestMidiInputMessage, profileSources } from '../src/CE_Application/stores/deviceProfiles.js';
+import { undo } from '../src/CE_Application/stores/history.js';
 
-const profileId = new URLSearchParams(location.search).get('profile') ?? '';
-mount(DeviceProfileDesignerV2, { target: document.getElementById('host'), props: { profileId } });
+// Edit > Undo, as the app's menu and Ctrl+Z call it.
+window.__undo = () => undo();
+
+// What a synth on the device's MIDI input sends, as the engine hands it over (midiInputMessage).
+window.__synthSends = (hex) => latestMidiInputMessage.set({ ok: true, deviceRole: 'mainSynth', messageType: 'cc', hex, timestampSeconds: performance.now() / 1000 });
+
+const query = new URLSearchParams(location.search);
+const profileId = query.get('profile') ?? '';
+
+// `&synth=1`: a synth on the device role's port, standing in for the app's MIDI out. What the
+// Designer sends is kept in __sentToSynth, and each message is answered with what the check has put
+// in __answerBook under its hex, a moment later, as SysEx from the synth's input.
+let midiOut = null;
+if (query.get('synth') === '1') {
+  window.__sentToSynth = [];
+  window.__answerBook = {};
+  midiOut = (payload) => {
+    window.__sentToSynth.push(payload.message);
+    const replies = window.__answerBook[payload.message] ?? [];
+    setTimeout(() => {
+      for (const hex of replies) {
+        latestMidiInputMessage.set({ ok: true, deviceRole: payload.deviceRole, messageType: 'sysex', hex, timestampSeconds: performance.now() / 1000 });
+      }
+    }, 30);
+  };
+}
+mount(DeviceProfileDesignerV2, { target: document.getElementById('host'), props: { profileId, midiOut } });
 fetch(`./profiles/${profileId}.ceditor-device.json`)
   .then((response) => (response.ok ? response.text() : null))
   .then((source) => {

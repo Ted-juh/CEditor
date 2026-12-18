@@ -263,6 +263,71 @@ Juno.
 `test/captureInference.test.js` (the answer key). S1, S2, S3 and S4; S5's ergonomics are partly
 there — undo-last and a session summary — and save/resume and the manual-name paste are not.
 
+**In the Designer, 2026-12-17.** Until now the Designer mounted this screen with no `requestDump`, no
+`deviceTransmits` and no `deviceDumps`, so it always answered "cannot be learned", and nothing fed
+`recordMessages`: live capture existed in the state machine and nowhere on screen. It now reads the
+device's inbound stream (`latestMidiInputMessage`, NRPNs reassembled), counts a controller arriving as
+the evidence that the synth transmits on edit, and feeds a live session's capture step; the session
+is written to the panel at each step rather than once per message. Verify mode for a profile read
+from a manual is the card above the session ([tier-3 §1, S3](tier-3-moonshots.md)). The
+"Name from a list" box offers the manual's names. Still not wired then: a dump source.
+
+**A dump source, 2026-12-17.** `utils/captureDumpSource.js` lists the model's own framed dumps (a
+matcher and a layout), each with the request that asks for it, resolved for the device role's
+variables (a GAIA set to device id 17 is asked as 17 and its answer matched as 17). The Designer passes
+them with `requestDump(id)`, which sends the request through `triggerRawMidiAction` on the role mapped
+to the profile and collects the answer off `latestMidiInputMessage`, every message of it, retrying on
+the request's timeout. A dump the model has no request for is still offered: the person sends it from
+the synth's menu and Capture waits 30 s. The session fixes its dump (`dumpId`) at the start, and a
+learned entry records it. What Capture diffs is the dump's DATA, unpacked, without header or
+checksum, so an offset learned is the layout's own offset; and because there is no checksum in it, a
+session on a known dump fits none (`checksum: false`). That last part is a fix, not a nicety: over
+three identical baselines `fitChecksum` found a "checksum" in the last bytes of a GAIA's data by
+coincidence, and the parameter there would never have been learned. Held by
+`test/captureDumpSource.test.js` (a fake GAIA answering its own requests, among other messages) and
+a browser check that learns offset 20 of the patch common dump through the screen. Still not built:
+the round-trip verify of SysEx candidates read from a manual (it needs the learned offset turned back
+into an address), and a session's harvest is not written into the model.
+
+**The harvest, written, 2026-12-17.** `utils/captureHarvest.js` writes a session's confirmed and
+probable entries into the Designer's model (**Add to the profile**, on the Learned card): a controller
+as a parameter with write and rxLive wires, dump bytes as a parameter read from the dump
+(`access.source: bulkDump`, no address or wire, since the message that sets it alone is not known)
+and a layout entry at the learned offset, named by the resolved id the dump's other fields use, in
+the scope and instance they point into. The codec is the one the bytes showed (u7, u8, u14, nibbles,
+a bit range); `multi`, `scattered`, `packed` and `inconsistent` are not written, because a wrong
+codec writes wrong values. A controller or offset already held by a parameter of the same name
+confirms it (and stamps `verifiedOnHardware` when the entry was confirmed); held by another, nothing
+is written and the card says which. Candidates and conflicts are not written, so the old promise
+that candidates "land as draft rows" is withdrawn: the model has no draft row. An entry records
+where it went (`written`), and counts as written only while that parameter is still in the model, so
+an undone harvest can be made again. A sweep's `signed` is now kept on the learned entry. Held by
+`test/captureHarvest.test.js` (written models validate, emit for the engine and round-trip their
+dump) and by both Capture browser checks.
+
+**A manual's addresses against a dump, 2026-12-17.** The round trip S4's candidates were waiting for.
+A manual's relative address is read as a dump offset in seven-bit arithmetic (`00 0B` is 11, `01 05`
+is 133, as the importer counts them), which holds where a dump's data starts at its block's first
+address, as a Roland block dump's does. Two halves: `manualAtOffset` offers, on the Confirm card,
+the manual parameters printed at the offset that moved (one per block, since every block counts
+from 00 00; the group tells them apart); and the harvest, given an entry named as a manual parameter
+with an address, adds its layout entry and says the address agrees, or rewrites the address to the
+offset's and says both, the synth believed as it is for a controller. A name the manual repeats is
+matched by group first, then by the offset. Two faults found on the way: a field's width was taken
+from its layout entry alone, so the bytes of a twelve-character patch name looked free; and "written"
+was the parameter's presence, so undoing a field added to a parameter already there left it marked
+written. Both fixed, and an Undo is now driven in the browser check that walks the whole flow.
+
+**A dump that starts further in, 2026-12-17.** The seven-bit reading above assumed offset 0 is the
+block's first address. `dumpStart(model, dumpId, learned, width)` now says where it is: each layout
+entry whose parameter has an address of that many bytes gives address less offset, and the most
+agreeing wins (a tie goes to 0); failing those, the session's learned bytes named as addressed
+parameters do the same, but a start other than 0 needs two of them, since one name off by one is as
+likely a misprint. Widths are kept apart because a profile's own addresses are often whole (the
+GAIA's are four bytes, `10 00 00 0B`, and give its block's address as the start) while a manual's map
+counts within the block. The start is taken before the entry's own field is added (it would always
+agree with itself), and `manualAtOffset` takes the dump and the session's bytes to offer the right name.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 

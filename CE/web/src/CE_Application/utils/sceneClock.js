@@ -24,6 +24,8 @@ import { resolvePartPixelRect } from './customComponentLayout.js';
 export const SMOOTH_MS = 90;
 /** The spring: stiffness and damping per second; damped a little under critical, so it settles with a small overshoot. */
 export const SPRING = Object.freeze({ stiffness: 260, damping: 26 });
+/** The longest step the spring takes: a longer frame is taken in several (clockStep). */
+export const SPRING_STEP_MS = 16;
 /** A released drag's speed falls to about 37 % in this many milliseconds. */
 export const CARRY_MS = 300;
 /** `fluid`: critically damped at this many radians a second (rests about half a second after the hand). */
@@ -143,9 +145,16 @@ export function clockStep(state, clock, dt, { reducedMotion = false } = {}) {
     state.shown = state.target + (c1 + c2 * t) * decay;
     state.velocity = (c2 - w * (c1 + c2 * t)) * decay;
   } else if (clock.follow === 'spring') {
-    const s = ms / 1000;
-    state.velocity += (SPRING.stiffness * (state.target - state.shown) - SPRING.damping * state.velocity) * s;
-    state.shown += state.velocity * s;
+    // In steps of SPRING_STEP_MS or less. Stepped once a frame, the spring is steady only for frames
+    // under about 59 ms (4 - 26s - 260s^2 > 0, s in seconds): on a page drawing fewer than seventeen
+    // frames a second each frame overshot further than the last, and a scene following a value swung
+    // to its ends and stayed there (the Slider Together panel's followers, at 0 and 1).
+    const steps = Math.ceil(ms / SPRING_STEP_MS);
+    const s = ms / steps / 1000;
+    for (let i = 0; i < steps; i += 1) {
+      state.velocity += (SPRING.stiffness * (state.target - state.shown) - SPRING.damping * state.velocity) * s;
+      state.shown += state.velocity * s;
+    }
   } else {
     state.shown += (state.target - state.shown) * (1 - Math.exp(-ms / SMOOTH_MS));
   }

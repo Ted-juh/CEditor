@@ -177,6 +177,25 @@ try {
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await kit.settle(600);
     const cancelled = await place();
+    // What the ball and the bell play, seen on every frame from before the scripts are enabled: read
+    // once 4 s later, a busy page had not yet started the roll, or had finished it ([] on 4x CPU
+    // throttling). Kept until both have played or ten seconds have gone.
+    const playing = page.evaluate(({ ball, ding }) => new Promise((resolve) => {
+      const seen = { ball: [], ding: [] };
+      const t0 = performance.now();
+      const read = (id) => {
+        const el = document.querySelector(`.panel-surface .canvas-control[data-control-id="${id}"]`);
+        return el ? el.getAnimations().map((a) => ({ name: a.animationName, delay: a.effect?.getTiming?.().delay ?? 0, state: a.playState, time: a.currentTime })) : [];
+      };
+      const frame = () => {
+        for (const [key, id] of [['ball', ball], ['ding', ding]]) {
+          for (const a of read(id)) if (!seen[key].some((b) => b.name === a.name && b.state === a.state)) seen[key].push(a);
+        }
+        const done = seen.ball.some((a) => a.state === 'running' || a.time > 0) && seen.ding.length;
+        if (done || performance.now() - t0 > 10000) resolve(seen); else requestAnimationFrame(frame);
+      };
+      frame();
+    }), { ball: ids.Ball, ding: ids.Ding });
     await page.getByRole('button', { name: 'Enable scripts for this session' }).click();
     await kit.settle(2600);
     const enabled = await place();
@@ -200,9 +219,7 @@ try {
       assert.equal(cancelled.edit, null, 'Cancel ends it');
       assert.ok(cancelled.card, 'and the scripts are still paused');
     });
-    const ball = await anims(ids.Ball);
-    await kit.settle(1400);
-    const ding = await anims(ids.Ding);
+    const { ball, ding } = await playing;
     const errors = await errorsInConsole();
     check('Domino Run: its script waits behind the trust banner, and the marker that needs it says so', () => {
       assert.equal(banner, 1);

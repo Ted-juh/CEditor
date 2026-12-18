@@ -2,6 +2,8 @@
 // each top-level layer an optional content group (/OCProperties in the catalogue, the hidden ones in
 // /OFF), its content marked /OC /MCn BDC ... EMC on the page, gradients as a clip and a shading.
 
+import { deflateSync } from 'node:zlib';
+
 /** A PDF of `objects` (the bodies of objects 1..n; object 1 the catalogue) and an Info dictionary. */
 export function buildPdf(objects, info = null) {
   const all = [...objects];
@@ -63,4 +65,44 @@ export function circle(cx, cy, r) {
     `${cx + k} ${cy - r} ${cx + r} ${cy - k} ${cx + r} ${cy} c`,
     'h',
   ].join(' ');
+}
+
+/**
+ * A PDF of text, as a word processor writes a manual: `pages` a list of pages, each a list of runs
+ * `{ x, y, text, size }` (y from the top of the page, as a reader measures it), set in Helvetica.
+ * For test/manualImport.test.js.
+ */
+export function textPdf(pages, { width = 595, height = 842, title = '' } = {}) {
+  const objects = ['CATALOG', 'PAGES', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+  const add = (body) => { objects.push(body); return objects.length; };
+  const escape = (s) => String(s).replace(/[\\()]/g, (c) => `\\${c}`);
+  const pageRefs = pages.map((runs) => {
+    const content = runs.map(({ x, y, text, size = 10 }) => `BT /F1 ${size} Tf 1 0 0 1 ${x} ${height - y} Tm (${escape(text)}) Tj ET`).join('\n');
+    const contentRef = add(stream('', content));
+    return add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${contentRef} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+  });
+  objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[1] = `<< /Type /Pages /Kids [${pageRefs.map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+  return buildPdf(objects, title ? { Title: title } : null);
+}
+
+/**
+ * A PDF of pictures, as a scanner writes a manual: one page per grey image (`{ width, height, data }`,
+ * a byte a pixel), drawn to fill a page sized for `dpi`, and no text at all. For test/manualScan.test.js
+ * and the Designer's browser check.
+ */
+export function imagePdf(images, { dpi = 300, title = '' } = {}) {
+  const objects = ['CATALOG', 'PAGES'];
+  const add = (body) => { objects.push(body); return objects.length; };
+  const pageRefs = images.map((img) => {
+    const packed = deflateSync(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength)).toString('latin1');
+    const imageRef = add(stream(`/Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, packed));
+    const w = (img.width * 72) / dpi;
+    const h = (img.height * 72) / dpi;
+    const contentRef = add(stream('', `q ${w.toFixed(3)} 0 0 ${h.toFixed(3)} 0 0 cm /Im0 Do Q`));
+    return add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w.toFixed(3)} ${h.toFixed(3)}] /Contents ${contentRef} 0 R /Resources << /XObject << /Im0 ${imageRef} 0 R >> >> >>`);
+  });
+  objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[1] = `<< /Type /Pages /Kids [${pageRefs.map((n) => `${n} 0 R`).join(' ')}] /Count ${images.length} >>`;
+  return buildPdf(objects, title ? { Title: title } : null);
 }

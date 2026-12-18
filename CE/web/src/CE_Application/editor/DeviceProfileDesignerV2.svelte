@@ -14,6 +14,7 @@
   import DpdPresetsScreen from './dpd/DpdPresetsScreen.svelte';
   import DpdShareImpactScreen from './dpd/DpdShareImpactScreen.svelte';
   import DpdCaptureScreen from './dpd/DpdCaptureScreen.svelte';
+  import DpdManualImportScreen from './dpd/DpdManualImportScreen.svelte';
   import dpdLibrary from '../generated/dpd/dpdLibrary.json';
   import dpdProfileMap from '../generated/dpdProfileMap.json';
   import { resolveParams, resolveModel } from '../generated/dpd/resolve.mjs';
@@ -31,7 +32,14 @@
 
   import { modelToEmbed } from './dpd/saveEmbed.js';
   import { deepClone } from '../utils/deepClone.js';
-  let { profileId = '' } = $props();
+  import { dumpSources, collectDump } from '../utils/captureDumpSource.js';
+  import { isJuceAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
+  import { deviceRoleMappings, latestMidiInputMessage } from '../stores/deviceProfiles.js';
+  import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
+  import { cwarn } from '../stores/console.js';
+  // `midiOut` sends one raw message ({ deviceRole, actionId, message, dryRun }) and is the app's
+  // bridge unless a host page stands in for the synth (browser-checks/profileDesigner.entry.js).
+  let { profileId = '', midiOut = null } = $props();
 
   // Map an engine profileId to a new-DPD model: direct id, or via the legacy->dpd backlink map.
   function resolveDpdId(pid) {
@@ -239,6 +247,28 @@
 
   let activeScreen = $state('params');
 
+  // --- Capture's dump source: the profile's own dumps, asked for on its device role's port. ---
+  // The role is the one this profile is mapped to on the MIDI tab (its port, its device id); a
+  // profile mapped to none asks on the main synth's. Worked out only while Capture is showing: a
+  // FANTOM has 441 dumps and nobody else needs them.
+  let sendRaw = $derived(midiOut ?? (isJuceAvailable() ? triggerRawMidiAction : null));
+  let captureRole = $derived(Object.entries($deviceRoleMappings ?? {})
+    .find(([, mapping]) => mapping?.profileId === profileId)?.[0] ?? DEFAULT_DEVICE_ROLE);
+  // The channel the role's synth is set to: a controller learned on it needs no channel of its own.
+  let captureChannel = $derived(Number($deviceRoleMappings?.[captureRole]?.variables?.channel) || 1);
+  let captureDumps = $derived(activeScreen === 'capture' && merged
+    ? dumpSources(merged, { variables: $deviceRoleMappings?.[captureRole]?.variables }) : []);
+  function sendCaptureRequest(hex) {
+    // The bridge answers only when it could not send ({ status }), and says nothing when it did.
+    const refused = sendRaw?.({ deviceRole: captureRole, actionId: 'capture_dump_request', message: hex, dryRun: false });
+    return !!sendRaw && !refused?.status;
+  }
+  function requestCaptureDump(dumpId) {
+    const source = captureDumps.find((d) => d.id === dumpId);
+    if (!source) return Promise.resolve(null);
+    return collectDump(source, { send: sendCaptureRequest, inbound: latestMidiInputMessage, role: captureRole, log: cwarn });
+  }
+
   // Export the new-DPD model as a portable JSON file.
   function exportProfile() {
     if (!model) return;
@@ -262,6 +292,7 @@
   let nav = $derived([
     { group: 'Profile', items: [
       { id: 'detect', icon: '◉', label: 'Detect devices' },
+      { id: 'manual', icon: '❏', label: 'From the manual' },
       { id: 'overview', icon: '◉', label: 'Overview' },
       { id: 'params', icon: '▦', label: 'Parameters', count: rowCount },
       { id: 'capture', icon: '◎', label: 'Capture' },
@@ -279,17 +310,18 @@
     ] },
   ]);
 
-  const realScreens = new Set(['detect', 'params', 'overview', 'device', 'messages', 'dumps', 'advanced', 'presets', 'share', 'capture']);
+  const realScreens = new Set(['detect', 'manual', 'params', 'overview', 'device', 'messages', 'dumps', 'advanced', 'presets', 'share', 'capture']);
 
   // Adopt a model discovered via MIDI-CI (or any source) into the editable working copy.
   // Deliberately NOT flagged as a new document: this replaces the contents of the
   // profile already open rather than opening another one, so it stays undoable —
   // picking the wrong device off a scan is exactly the mistake Ctrl+Z is for.
-  function adoptModel(m) {
+  // `stay`: keep the screen that adopted it (the manual importer shows what came through first).
+  function adoptModel(m, { stay = false } = {}) {
     if (!m) return;
     model = m;
     appliedSavedFor = profileId; // don't let the saved-source effect clobber the adopted model
-    activeScreen = 'params';
+    if (!stay) activeScreen = 'params';
   }
 </script>
 
@@ -333,7 +365,8 @@
 
     <div class="stage">
       {#if !model}
-        <div class="screen active">
+        <!-- With no model yet, a profile starts from a device (Detect devices) or its manual. -->
+        <div class={['screen', activeScreen !== 'manual' && 'active']}>
           <DpdDiscoveryScreen onPick={adoptModel} />
         </div>
       {:else}
@@ -366,10 +399,16 @@
           <DpdShareImpactScreen {model} {merged} {profileId} shown={activeScreen === 'share'} />
         </div>
         <div class={['screen', activeScreen === 'capture' && 'active']}>
-          <DpdCaptureScreen {model} {profileId} />
+          <DpdCaptureScreen {model} {profileId} role={captureRole} deviceChannel={captureChannel}
+            dumps={captureDumps} requestDump={requestCaptureDump}
+            deviceDumps={!!sendRaw && captureDumps.length > 0} />
         </div>
 
       {/if}
+      <!-- Outside the branch above: the manual under review stays open when it starts the model. -->
+      <div class={['screen', activeScreen === 'manual' && 'active']}>
+        <DpdManualImportScreen {model} shown={activeScreen === 'manual'} onAdopt={adoptModel} onVerify={() => (activeScreen = 'capture')} />
+      </div>
     </div>
   </div>
 
