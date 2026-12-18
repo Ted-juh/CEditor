@@ -11,6 +11,7 @@ import { writable } from 'svelte/store';
 import {
   askSynth, buildMessage, confirmShapes, fixShape, hexOf, keepRoundTrip, nearestShape, otherValue, readMessage, requestNeeds,
   requestShapes, requestTrials, roundTrip, roundTripParameters,
+  keepPacking, packingProof,
 } from '../src/CE_Application/utils/formatCheck.js';
 import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
 import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
@@ -238,4 +239,45 @@ test('a round trip writes one value with the change message, reads it back, and 
   assert.deepEqual(kept.scopes.patch.parameters[0].provenance, { source: 'imported', importedFrom: 'manual', verifiedRoundTrip: true, verifiedOnHardware: '2026-12-18' });
   assert.equal(kept.messageShapes[0].provenance.verifiedOnHardware, true);
   assert.equal(model.scopes.patch.parameters[0].provenance.verifiedRoundTrip, undefined, 'the model passed in is left as it was');
+});
+
+test('a dump from the synth proves which way round its packing is: one order holds every value, the other does not', async () => {
+  const { pack8to7 } = await import('../src/CE_Application/generated/dpd/codecs.mjs');
+  const { parseDump } = await import('../src/CE_Application/generated/dpd/dumps.mjs');
+  const names = ['Osc 1 Freq', 'Osc 1 Fine', 'Osc 1 Shape', 'Glide', 'Sync', 'Mix', 'Noise'];
+  const model = {
+    manufacturerId: '01', deviceId: '00',
+    messageShapes: [],
+    scopes: { program: { kind: 'patch', label: 'Program', parameters: names.map((name, k) => ({
+      id: `p${k}`, name, range: k === 1 ? { min: 0, max: 255 } : { min: 0, max: 127 },
+      ...(k === 1 ? { encoding: { type: 'u8' } } : {}),
+    })) } },
+    dumps: [{
+      id: 'program', name: 'Program', kind: 'patch',
+      message: { matcher: { prefix: ['F0', '01', '25', '02'], suffix: ['F7'] }, payload: { offset: 4, size: 7, pack: { type: 'packed8to7', packOrder: 'msb-low-first', groupSize: 7 } } },
+      layout: names.map((_, k) => ({ param: `program.p${k}`, offset: k, size: 1 })),
+      provenance: { source: 'imported', verifiedOnHardware: null },
+    }],
+  };
+  // The synth packs top bit highest; Osc 1 Fine at 200 has its top bit set.
+  const data = [24, 200, 3, 0, 1, 10, 0];
+  const sent = [0xf0, 0x01, 0x25, 0x02, ...pack8to7(data, 'msb-high-first'), 0xf7];
+  const [proof] = packingProof(model, sent);
+  assert.equal(proof.dump, 'program');
+  assert.equal(proof.current, 'msb-low-first');
+  assert.equal(proof.verdict, 'proved');
+  assert.equal(proof.proved, 'msb-high-first');
+  const wrong = proof.orders.find((o) => o.order === 'msb-low-first');
+  assert.deepEqual(wrong.outside.map((o) => [o.name, o.value]), [['Mix', 138]]);
+
+  const kept = keepPacking(model, 'program', proof.proved, '2026-12-18');
+  assert.equal(kept.dumps[0].message.payload.pack.packOrder, 'msb-high-first');
+  assert.equal(kept.dumps[0].provenance.verifiedOnHardware, '2026-12-18');
+  assert.deepEqual(Object.values(parseDump(kept.dumps[0], sent, kept).valuesById), data);
+
+  // No top bit set: both orders read alike, and the card says so rather than guess.
+  const plain = [0xf0, 0x01, 0x25, 0x02, ...pack8to7([24, 100, 3, 0, 1, 10, 0], 'msb-high-first'), 0xf7];
+  assert.equal(packingProof(model, plain)[0].verdict, 'same');
+  // Another message is none of the dump's.
+  assert.deepEqual(packingProof(model, [0xf0, 0x43, 0x10, 0xf7]), []);
 });

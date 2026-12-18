@@ -43,7 +43,7 @@
   import { cinfo, cwarn } from '../../stores/console.js';
   import {
     addressWidth, askSynth, confirmShapes, fixShape, hexOf, keepRoundTrip, nearestShape, readMessage, requestNeeds, requestShapes,
-    requestTrials, roundTrip, roundTripParameters,
+    requestTrials, roundTrip, roundTripParameters, packingProof, keepPacking,
   } from '../../utils/formatCheck.js';
   import { resolveParams } from '../../generated/dpd/resolve.mjs';
 
@@ -407,6 +407,34 @@
     return [];
   }));
 
+  // A packed dump from the synth, read both ways round: the order that holds every value is the one.
+  const ORDER_WORDS = { 'msb-low-first': 'top bits lowest first', 'msb-high-first': 'top bits highest first' };
+  let packProofs = $derived.by(() => {
+    const latest = new Map();
+    for (const h of formatHeard) for (const p of packingProof(merged, h.bytes)) if (!latest.has(p.dump)) latest.set(p.dump, p);
+    return [...latest.values()];
+  });
+  let ownDumpIds = $derived(new Set((model?.dumps ?? []).map((d) => d.id)));
+  let packKept = $state(new Set());
+  const outsideText = (o) => o.outside.slice(0, 3).map((x) => `${x.name} at ${x.value}${x.range ? ` (${x.range.min} to ${x.range.max})` : ''}`).join(', ')
+    + (o.outside.length > 3 ? ` and ${o.outside.length - 3} more` : '');
+  function packText(p) {
+    const right = p.orders.find((o) => o.order === p.proved);
+    const wrong = p.orders.find((o) => o.order !== p.proved);
+    switch (p.verdict) {
+      case 'proved': return `${p.name}: read with ${ORDER_WORDS[p.proved]}, all ${right.checked} values are in range. Read the other way, ${outsideText(wrong)}.${p.current === p.proved ? ' The profile already packs it this way.' : ''}`;
+      case 'same': return `${p.name}: no value in this dump has its top bit set, so both ways read alike. Set a value above 127, or a negative one, on the synth and send the dump again.`;
+      case 'both': return `${p.name}: both ways put every value in range. Set a value above 127, or a negative one, on the synth and send the dump again.`;
+      default: return `${p.name}: neither way puts every value in range (${outsideText(p.orders.find((o) => o.order === p.current) ?? p.orders[0])}). The layout's offsets or ranges may be wrong.`;
+    }
+  }
+  function keepPackingProof(p) {
+    model.dumps = keepPacking($state.snapshot(model), p.dump, p.proved).dumps;
+    packKept = new Set([...packKept, p.dump]);
+    formatKept = `${p.name} packed with ${ORDER_WORDS[p.proved]}, and marked confirmed on the synth. Ctrl+Z undoes it.`;
+    cinfo(`[capture] ${formatKept}`);
+  }
+
   function heardFormat(bytes, via = null, deviceId = null) {
     formatHeard = [{ key: formatHeard.length + 1, bytes, via, deviceId, width }, ...formatHeard].slice(0, 30);
   }
@@ -683,6 +711,14 @@
           {/each}
         </div>
       {/if}
+      {#each packProofs as p (p.dump)}
+        <p class={['note', 'fmt-pack', p.verdict === 'proved' ? '' : 'warn']} data-verdict={p.verdict}>
+          {#if p.verdict !== 'proved'}<TriangleAlert size={11} />{/if} {packText(p)}</p>
+        {#if p.verdict === 'proved' && ownDumpIds.has(p.dump) && !packKept.has(p.dump)}
+          <div class="row"><button class="btn primary fmt-pack-keep" onclick={() => keepPackingProof(p)}><CircleCheck size={12} />
+            {p.current === p.proved ? `Mark ${p.name}'s packing confirmed` : `Pack ${p.name} with ${ORDER_WORDS[p.proved]} and mark it confirmed`}</button></div>
+        {/if}
+      {/each}
       {#if formatKept}<p class="note fmt-kept">{formatKept}</p>{/if}
     </section>
   {/if}

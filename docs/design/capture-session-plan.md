@@ -455,3 +455,22 @@ taken out until they decide to want it: it needs an Anthropic API account apart 
 plan, and the manuals tried so far prove their checksum and packing without it. Commit `e3bc1ccb`
 has all of it (`utils/manualAsk.js`, its tests, the screen's panel, a browser check, the SDK
 dependency); cherry-picking it brings it back.
+
+**Dumps by address, diagrams off a scan, and the packing proved, 2026-12-18.** Roland and Yamaha send
+a dump as a block of the address map, and the Dumps card framed none of them (0 for the GAIA, the
+FA-06 and the MX). Each block is now framed at its start, sized by the map's "Total Size" row (else as
+far as its last parameter), and asked for with RQ1 or Yamaha's 2n request; Yamaha's "Bulk Dump Block"
+tables add the blocks they list. Against the hand-made profiles: 26 of 26 GAIA dumps, 137 of 137 MX
+and 105 of 105 FA-06 byte for byte, requests included. A block where two rows land on one byte is
+left out and says so (the FA-06's chorus block has reverb rows read into it).
+
+A scanned page's diagram lines are read byte by byte again in hex, H and comma left out of the crop,
+F0 and F7 by where they stand; a byte unsure in both looks, or with a B, 8 or D on a page enlarged past
+1.5, is a "?", and its message is left out. A request with no data message beside it takes its width
+from Roland's part names (aa bb cc, ss tt uu). Drawn pages in three layouts, four faces and five kinds
+of damage: no message wrong; a phone's photo of a table, and anything at fax quality, gives none.
+
+Capture reads a packed dump from the synth both ways round, and the order that puts every value in
+its parameter's range is proved; the other way's out-of-range values are named. A dump with no top
+bit set reads alike both ways and asks for a value above 127. **Pack … and mark it confirmed** sets the
+order and dates the dump confirmed on the hardware.

@@ -16,6 +16,7 @@
  */
 import { checksumOf } from '../generated/dpd/codecs.mjs';
 import { resolveParams } from '../generated/dpd/resolve.mjs';
+import { parseDump } from '../generated/dpd/dumps.mjs';
 
 /** The checksums the engine computes, in the order a fit tries them. */
 export const CHECKSUM_TYPES = ['roland-7bit', 'sum-7bit', 'xor'];
@@ -486,5 +487,90 @@ export function keepRoundTrip(model, param, shapes, today = new Date().toISOStri
   const next = confirmShapes(model, (shapes ?? []).map((id) => ({ id })));
   const own = next.scopes?.[param?.scope]?.parameters?.find((p) => p.id === param.paramId);
   if (own) own.provenance = { ...(own.provenance ?? {}), verifiedRoundTrip: true, verifiedOnHardware: today };
+  return next;
+}
+
+// --- A dump's packing proved by the synth ----------------------------------------------------------
+//
+// A manual that packs eight-bit data in seven-bit bytes gathers seven top bits into an eighth byte, and
+// its diagram of that byte is the only word on which way round. A dump from the synth settles it: read
+// each way, the right order puts every value inside its parameter's range (a choice among its choices),
+// and the wrong one moves the top bits onto other values. A dump with no top bit set reads the same
+// either way, and says so: a value above 127, or a negative one, set on the synth tells them apart.
+
+export const PACK_ORDERS = ['msb-low-first', 'msb-high-first'];
+
+/** The parameters of a profile by the ids a dump's layout names them by. */
+function paramsByRef(model) {
+  const map = new Map();
+  let params = [];
+  try { params = resolveParams(model ?? {}); } catch { params = []; }
+  for (const p of params) {
+    map.set(p.resolvedId, p);
+    const alias = `${p.scope}.${p.paramId}`;
+    if (p.instance === 0 && !map.has(alias)) map.set(alias, p);
+  }
+  return map;
+}
+
+/** Whether a value read from a dump is one its parameter can hold. */
+function holds(param, value) {
+  if (value === null || value === undefined || Number.isNaN(value)) return false;
+  if (typeof value === 'string') return true;
+  const range = param?.range;
+  if (!range) return true;
+  return value >= range.min && value <= range.max;
+}
+
+/**
+ * Each packed dump of the profile that `bytes` is a message of, read both ways round: `[{ dump,
+ * current, orders: [{ order, checked, outside: [{ param, name, value, range }] }], verdict, proved }]`.
+ * `verdict`: 'proved' (one order holds every value and the other does not), 'same' (no top bit set,
+ * so both read alike), 'both' (each order differs and holds them all), 'neither'.
+ */
+export function packingProof(model, bytes) {
+  const params = paramsByRef(model);
+  const out = [];
+  for (const dump of model?.dumps ?? []) {
+    const pack = dump.message?.payload?.pack;
+    if (!pack || pack.type !== 'packed8to7' || !(dump.layout ?? []).length) continue;
+    const reads = PACK_ORDERS.map((order) => {
+      const as = { ...dump, message: { ...dump.message, payload: { ...dump.message.payload, pack: { ...pack, packOrder: order } } } };
+      return { order, parsed: parseDump(as, bytes, model) };
+    });
+    if (!reads[0].parsed.prefixOk || !reads[0].parsed.suffixOk) continue;
+    const orders = reads.map(({ order, parsed }) => {
+      const outside = [];
+      let checked = 0;
+      for (const [ref, value] of Object.entries(parsed.valuesById)) {
+        const param = params.get(ref);
+        if (!param) continue;
+        checked += 1;
+        if (!holds(param, value)) outside.push({ param: ref, name: param.name ?? param.paramId, value, range: param.range ?? null });
+      }
+      return { order, checked, outside, values: parsed.valuesById };
+    });
+    const same = JSON.stringify(orders[0].values) === JSON.stringify(orders[1].values);
+    const good = orders.filter((o) => o.checked > 0 && !o.outside.length);
+    const verdict = same ? 'same' : good.length === 1 ? 'proved' : good.length === 2 ? 'both' : 'neither';
+    out.push({
+      dump: dump.id,
+      name: dump.name ?? dump.id,
+      current: pack.packOrder ?? 'msb-high-first',
+      orders: orders.map(({ values, ...o }) => o),
+      verdict,
+      proved: verdict === 'proved' ? good[0].order : null,
+    });
+  }
+  return out;
+}
+
+/** The profile with a dump's packing set to what the synth proved, and the dump marked confirmed on the hardware. */
+export function keepPacking(model, dumpId, order, today = new Date().toISOString().slice(0, 10)) {
+  const next = JSON.parse(JSON.stringify(model ?? {}));
+  const dump = (next.dumps ?? []).find((d) => d.id === dumpId);
+  if (!dump?.message?.payload?.pack) return next;
+  dump.message.payload.pack.packOrder = order;
+  dump.provenance = { ...(dump.provenance ?? {}), verifiedOnHardware: today };
   return next;
 }

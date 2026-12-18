@@ -666,8 +666,8 @@ await check('From the manual, dumps by address: each block of the address map fr
   await page.close();
 });
 
-await check('From the manual, dumps: a dump\'s table laid out, its packing proved by the manual\'s count, and the dump added', async () => {
-  const { page, errors } = await open('arturia-microfreak');
+await check('From the manual, dumps: a dump\'s table laid out, its packing proved by the manual\'s count, the dump added, and its order proved by the synth', async () => {
+  const { page, errors } = await open('arturia-microfreak', '&synth=1');
   await shown(page, 15000);
   await page.locator('.tnode', { hasText: 'From the manual' }).click();
   const text = [
@@ -695,20 +695,21 @@ await check('From the manual, dumps: a dump\'s table laid out, its packing prove
     '0      0        0 - 120  Osc Frequency, in semitones',
     '1      5        0 - 254  Mod Amount; -127 to +127',
     '2      9        0 - 127  Level',
+    '5      12       0 - 127  Sub Drive',
   ].join('\n');
   await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'xr.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
   await page.waitForSelector('.screen.active .mi-row');
   // Each row at its byte of the dump, with the NRPN that sets it live.
   await page.locator('.screen.active .mi-row', { hasText: 'Mod Amount' }).click();
   assert.match(await page.locator('.screen.active .mi-place').textContent(), /Byte 1 .*NRPN 5/);
-  await page.locator('.screen.active button', { hasText: 'Add 3 to this profile' }).click();
-  assert.match(await page.textContent('.screen.active'), /3 placed in the Program Parameter Data dump/);
+  await page.locator('.screen.active button', { hasText: 'Add 4 to this profile' }).click();
+  assert.match(await page.textContent('.screen.active'), /4 placed in the Program Parameter Data dump/);
 
   await page.locator('.screen.active .mi-view-format').click();
   const card = page.locator('.screen.active .mi-dec-dumps');
   assert.match(await card.textContent(), /✓ packing proved by the manual's count/);
   assert.match(await card.textContent(), /16 bytes are 19 packed seven in eight/);
-  assert.match(await card.textContent(), /3 values laid out from Program Parameter Data/);
+  assert.match(await card.textContent(), /4 values laid out from Program Parameter Data/);
   // Not packed goes against the count.
   await card.locator('select[aria-label="Dump packing"]').selectOption('none');
   assert.match(await card.textContent(), /✗/);
@@ -718,6 +719,30 @@ await check('From the manual, dumps: a dump\'s table laid out, its packing prove
   assert.match(await page.textContent('.screen.active'), /Added 2 message shapes and 1 dump to this profile/);
   await page.locator('.tnode', { hasText: 'Bulk dumps' }).click();
   assert.match(await page.locator('.screen.active').textContent(), /program/i);
+
+  // The synth packs the other way round: the first byte's top bit highest. Mod Amount at 200 sets a
+  // top bit; read lowest first, it lands on Sub Drive, at 131 and out of its range.
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const capture = page.locator('.screen.active .format-check');
+  await capture.waitFor();
+  await capture.locator('.fmt-listen').click();
+  await page.evaluate(() => {
+    const data = [24, 200, 10, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const wire = [];
+    for (let g = 0; g < data.length; g += 7) {
+      const group = data.slice(g, g + 7);
+      wire.push(group.reduce((m, b, i) => m | (((b >> 7) & 1) << (6 - i)), 0));
+      for (const b of group) wire.push(b & 0x7f);
+    }
+    const hex = (b) => b.map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    window.__synthSends(hex([0xF0, 0x01, 0x2A, 0x02, 0x00, 0x05, ...wire, 0xF7]));
+  });
+  const proof = capture.locator('.fmt-pack');
+  await proof.waitFor({ timeout: 10000 });
+  assert.equal(await proof.getAttribute('data-verdict'), 'proved', await proof.textContent());
+  assert.match(await proof.textContent(), /read with top bits highest first, all 4 values are in range\. Read the other way, Sub Drive at 131 \(0 to 127\)/);
+  await capture.locator('.fmt-pack-keep', { hasText: 'with top bits highest first and mark it confirmed' }).click();
+  assert.match(await capture.textContent(), /packed with top bits highest first, and marked confirmed on the synth/);
   assert.deepEqual(errors, []);
   await page.close();
 });

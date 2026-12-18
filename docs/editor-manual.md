@@ -2117,6 +2117,12 @@ Device Profile**. Its screens are listed on the left:
   does not fit them. A dump from the synth in **Capture** proves the order. **Add** writes each dump
   with its layout, in either order with the parameters.
 
+  **Dumps by address.** Roland and Yamaha send a dump as a block of the address map. **Dumps by
+  address** lists each block with its start, its size (from the map's *Total Size*, else as far as its
+  last parameter) and the request that asks for it, and **Add** writes them as dumps. Yamaha's *Bulk
+  Dump Block* tables give the blocks they list. A block where two rows land on one byte is left out,
+  and says so.
+
   Where the manual prints a message two different ways, the message says so. **Add … to this
   profile** adds the ticked messages as message shapes, and sets an ID only where the profile has
   none: an ID it already has is kept. A message the profile already has, built the same way (often
@@ -2151,6 +2157,12 @@ Device Profile**. Its screens are listed on the left:
   the change message's command byte, and that the synth receives SysEx. Only one-byte parameters at an
   address are offered, the patch's before the synth's own settings.
 
+  **A dump's packing.** When the synth sends a packed dump (asked for, or sent from its menu while
+  the card listens), the card reads it both ways round. The right way puts every value inside its
+  parameter's range; the card names the values the other way puts out of range, and **Pack … and mark
+  it confirmed** sets the order. A dump with no value above 127 reads the same both ways: set one
+  higher, or a negative one, on the synth and send it again.
+
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from
   the picture**, a range of pages (**Pages** *from* **to** *to*, which start at the page shown and the
@@ -2171,6 +2183,9 @@ Device Profile**. Its screens are listed on the left:
   it was turned; a crease's shadow across the print is taken out. Very small or blurred print reads
   poorly, and on a page whose print is too small to trust (a fax, a photograph from across the room)
   the numbers are left out and each row says so: the names still come in. A scan at 300 dpi reads best.
+  The message diagrams on a scanned page (F0H 41H dev 14H 12H …, a table a byte a row, or F0, 43, 1n,
+  … with commas) are read the same way: each byte read again as hex, and a message with a byte the
+  reader is unsure of left out rather than built with a guess.
 
   **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
   **Capture** on a list of what came from the manual. Each parameter is named in turn: press
