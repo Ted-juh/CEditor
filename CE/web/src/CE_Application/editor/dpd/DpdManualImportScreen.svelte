@@ -13,7 +13,7 @@
   // gives one (utils/manualFormat.js): the IDs, and each message's bytes as a profile's message shape.
   import { untrack } from 'svelte';
   import {
-    addCandidatesToModel, candidatesToModel, closeManual, findCandidates, readManualPdf, readManualText,
+    addCandidatesToModel, candidatesToModel, changeShape, closeManual, findCandidates, readManualPdf, readManualText,
     readOptions, readRange, sha256Hex,
   } from '../../utils/manualImport.js';
   import {
@@ -454,7 +454,7 @@
     result = {
       ok: true,
       format: true,
-      text: `${parts.length ? `Added ${parts.join(' and ')} to this profile, marked unconfirmed` : 'Nothing new to add'}${out.same ? `; ${out.same} the profile already has` : ''}. Ctrl+Z undoes it.`,
+      text: `${parts.length ? `Added ${parts.join(' and ')} to this profile, marked unconfirmed` : 'Nothing new to add'}${out.same ? `; ${out.same} the profile already has` : ''}.${linkedText(out.linked, out.model)} Ctrl+Z undoes it.`,
     };
   }
 
@@ -491,6 +491,13 @@
   let modelParamCount = $derived(Object.values(model?.scopes ?? {}).reduce((n, s) => n + (s.parameters?.length ?? 0), 0));
   const source = () => ({ label, file: fileName, sha256, title: manual?.title ?? '' });
 
+  /** How many address map parameters now send, and through which message. */
+  function linkedText(linked, next) {
+    if (!linked) return '';
+    const shape = changeShape({ messageShapes: [...(next?.messageShapes ?? []), ...(merged?.messageShapes ?? [])] });
+    return ` ${linked} ${linked === 1 ? 'parameter' : 'parameters'} from the address map now send${linked === 1 ? 's' : ''} through ${shape?.id ?? 'the change message'}, unconfirmed.`;
+  }
+
   function startFromThese() {
     const out = candidatesToModel($state.snapshot(rows), source());
     if (!out.ok) {
@@ -498,11 +505,12 @@
       return;
     }
     onAdopt?.(out.profile, { stay: true });
-    result = { ok: true, text: `Started the profile from ${out.profile.scopes.global.parameters.length} parameters. Ctrl+Z undoes it.`, summary: out.summary };
+    const count = Object.values(out.profile.scopes).reduce((n, scope) => n + scope.parameters.length, 0);
+    result = { ok: true, text: `Started the profile from ${count} parameters. Ctrl+Z undoes it.`, summary: out.summary };
   }
 
   function addToProfile() {
-    const out = addCandidatesToModel($state.snapshot(model), $state.snapshot(rows), source());
+    const out = addCandidatesToModel($state.snapshot(model), $state.snapshot(rows), source(), { merged: merged ? $state.snapshot(merged) : null });
     if (!out.ok) {
       result = { ok: false, text: `The model did not validate: ${out.errors.slice(0, 3).join('; ')}` };
       return;
@@ -510,7 +518,7 @@
     onAdopt?.(out.model, { stay: true });
     result = {
       ok: true,
-      text: `Added ${out.added} parameters to this profile${out.skipped ? `; ${out.skipped} it already has by name were left as they were` : ''}. Ctrl+Z undoes it.`,
+      text: `Added ${out.added} parameters to this profile${out.skipped ? `; ${out.skipped} it already has by name were left as they were` : ''}.${linkedText(out.linked, out.model)} Ctrl+Z undoes it.`,
     };
   }
 </script>

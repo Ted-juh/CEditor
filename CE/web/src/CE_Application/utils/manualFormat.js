@@ -23,6 +23,7 @@
 
 import { CHECKSUM_ALGORITHMS, computeChecksum } from './checksums.js';
 import { validateProfile } from '../generated/dpd/validate.mjs';
+import { linkToFormat } from './manualImport.js';
 
 const validate = (model) => { const { ok, errors } = validateProfile(model); return { ok, errors }; };
 
@@ -854,7 +855,8 @@ export function formatPlan(merged, format) {
  * citing its page and line, and its checksum's range in the profile's terms; an ID set only where
  * the profile (with its family) has none, never changed. `chosen`: the shape ids to add, and `ids`
  * to set the IDs. The document is the one the model already cites for this file, or appended.
- * `{ ok, model, added, same, kept, errors }`.
+ * Parameters read from the manual's address map are then linked to the change message (linkToFormat).
+ * `{ ok, model, added, same, kept, linked, errors }`.
  */
 export function formatToModel(model, merged, format, { chosen = [], ids = true, source = {} } = {}) {
   const next = JSON.parse(JSON.stringify(model ?? {}));
@@ -906,5 +908,8 @@ export function formatToModel(model, merged, format, { chosen = [], ids = true, 
     });
     added += 1;
   }
-  return { model: next, added, same, kept, ...validate(next) };
+  // The parameters already read from the manual's address map, sent through its change message now
+  // that the profile has one.
+  const linked = linkToFormat(next, { messageShapes: [...next.messageShapes, ...(merged?.messageShapes ?? [])] });
+  return { model: next, added, same, kept, linked, ...validate(next) };
 }

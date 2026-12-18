@@ -2060,8 +2060,28 @@ Device Profile**. Its screens are listed on the left:
   **SysEx address tables.** Where the manual has a parameter address map (an address, a bit pattern
   and a name on each row), each row's address is read too, as a candidate. A table's addresses run in
   order, so an address out of order with the rows around it is left out and the row says so; so is
-  one past the size a table declares for its block ("Total Size"). Encodings are not read: a dump
-  from the device confirms the addresses.
+  one past the size a table declares for its block ("Total Size"). A dump from the device confirms
+  the addresses.
+
+  **Blocks and where they start.** An address map prints each block's parameters under the block's
+  name ("Patch Tone"), counted from the block's start, and where each block starts in tables of
+  blocks higher up: one of start addresses ("10 00 00 00 Temporary Patch"), and under a block's name
+  one of offsets within it ("00 01 00 Patch Tone 1"). The reader follows that chain by name, so each
+  row knows its block and its address on the device, and says both. Numbered blocks ("Patch Tone 1"
+  to "3", or a run shortened with ":") become one block that repeats, their spacing its stride; where
+  a block is named twice over, the Temporary one is taken, as that is the one an editor writes to.
+  The tables of blocks are not parameters and are not listed. Pages set in two columns of tables
+  are read a column at a time. A value marked "#" is spread over several bytes, its name beside the
+  last of them: it is read with the address on its first line, as four bits a byte (Roland's
+  nibbles). A "(reserved)" row is left unticked. In the profile each block is a scope whose base is
+  the block's start. Where the map does not say where a block starts (it calls it something else in
+  its tables, as the FA-06's "PCM Systh Tone" is "Temporary PCM Tone"), its rows say so and keep the
+  address as printed.
+
+  **Sent through the message format.** A parameter whose block's start is known is sent through the
+  profile's change message (DT1 for Roland) as soon as the profile has one: its own, one its family
+  template gives it, or one added from **Message format**, in either order. Until the device answers
+  it is as unconfirmed as the rest. The message after adding says how many were linked.
 
   **The message format.** Where the manual explains how its SysEx messages are built (Roland's
   "F0H 41H dev …" lines, Yamaha's and Korg's byte tables, Waldorf's indexed tables), **Message
