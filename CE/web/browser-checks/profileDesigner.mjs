@@ -573,7 +573,19 @@ await check('From the manual, message format: the shapes a manual explains, lit 
   const ids = await page.locator('.screen.active .mi-fmt-ids').textContent();
   assert.match(ids, /Roland/);
   assert.match(ids, /Model ID\s*14/);
-  assert.match(ids, /✓ gives the printed example/);
+  // Step 3: the checksum as a decision, proved by the example printed on the page.
+  const sum = page.locator('.screen.active .mi-dec-checksum');
+  assert.match(await sum.textContent(), /✓ proved/);
+  assert.match(await sum.textContent(), /Gives 68, the checksum printed in the dt1 example/);
+  // Chosen against the example: contradicted, and the nearest that fits offered.
+  await sum.locator('select[aria-label=Checksum]').selectOption('xor|address');
+  assert.match(await sum.textContent(), /✗ the manual disagrees with itself/);
+  assert.match(await sum.textContent(), /Gives 18; the dt1 example prints 68/);
+  await sum.locator('.mi-dec-use').click();
+  assert.match(await sum.textContent(), /✓ proved/);
+  // Its example, lit on the page.
+  await sum.locator('.mi-said', { hasText: 'Example: F0 41 00 14 12' }).click();
+  assert.match(await page.locator('.screen.active .mi-tline.fmt').textContent(), /7\s*Example: F0 41 00 14 12/);
   await page.locator('.screen.active .mi-shape', { hasText: 'rq1' }).click();
   assert.match(await page.locator('.screen.active .mi-tline.fmt').textContent(), /6\s*F0H 41H 0nH 14H 11H/);
   await page.locator('.screen.active .mi-add-format').click();

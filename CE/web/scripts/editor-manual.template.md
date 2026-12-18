@@ -2088,8 +2088,23 @@ Device Profile**. Its screens are listed on the left:
   format** beside **Parameters** shows what was read from it: the maker, the model ID, the device ID,
   how many bytes an address has, the checksum, and each message as a list of bytes and parts
   (`$address`, `$size`, `$encodedValue`, `$checksum`). Pick a message to see where it is on the page.
-  The checksum says how it was found: from the manual's printed example messages, which the checksum
-  is tried against and must give byte for byte (marked ✓), or from what the manual says about it.
+  **Checksum** is a decision you can see the proof of. The list holds each checksum the engine
+  computes, from each part of the message it can start at, and *No checksum*; each says how many of
+  the manual's printed example messages it gives. Under it are the manual's own words on the checksum
+  and every example, each with the byte the chosen checksum gives and the byte printed: ✓ where they
+  match, ✗ where not. If the examples disagree with the choice, the nearest checksum that fits is
+  offered with **Use it**. A message the synth sent, confirmed in **Capture**, counts too. Click a
+  line to see it on the page. The checksum chosen here is the one **Add** writes.
+
+  **Values the synth shows.** Where an address map prints the value the synth shows under the one it
+  sends (Octave Shift sent as 61 - 67, shown as -3 - +3), the parameter keeps it as its display. The
+  card groups the rows by how the two relate (the number sent less 64, scaled, the same number with a
+  unit) with examples of each; choose **Show the number sent** to leave the displays out.
+
+  **Values over one byte.** Values the manual splits four bits a byte (each line 0000 aaaa, Roland's
+  # rows) are written as nibbles. Values split another way are read back only, unless you choose how
+  those of two bytes go: seven bits a byte, high or low byte first.
+
   Where the manual prints a message two different ways, the message says so. **Add … to this
   profile** adds the ticked messages as message shapes, and sets an ID only where the profile has
   none: an ID it already has is kept. A message the profile already has, built the same way (often

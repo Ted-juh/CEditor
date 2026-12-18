@@ -341,6 +341,24 @@ export function readRange(text) {
 }
 
 /**
+ * The value a synth shows, as a manual prints it beside or under the one it sends: "-63 - +63",
+ * "-3 - +3", "-100.0 - +100.0 [cent]", "-64..+63". `{ min, max, unit?, precision? }`, or null. Only
+ * a range that runs below zero or carries decimals or a unit: one like "1 - 16" is as likely a
+ * second way of writing the range sent.
+ */
+export function readShown(text) {
+  const s = norm(text);
+  const m = /^\(?\s*([+-]?\d+(?:\.\d+)?)\s*(?:-|to|~|\.\.|\u2026)\s*([+-]?\d+(?:\.\d+)?)\s*\)?\s*(?:\[\s*([a-z%]+)\s*\]|([a-z%]+))?$/i.exec(s);
+  if (!m) return null;
+  const min = Number(m[1]);
+  const max = Number(m[2]);
+  const unit = /^ascii$/i.test(m[3] ?? m[4] ?? '') ? '' : m[3] ?? m[4] ?? '';
+  const decimals = Math.max((m[1].split('.')[1] ?? '').length, (m[2].split('.')[1] ?? '').length);
+  if (!(min < max) || (min >= 0 && !decimals && !unit)) return null;
+  return { min, max, ...(unit ? { unit } : {}), ...(decimals ? { precision: decimals } : {}) };
+}
+
+/**
  * Options as charts print them: "0: Saw, 1: Square", "0=Off 1=On", "0-63: Off, 64-127: On". Each
  * `{ wire, label }`, the wire the first value of its span. Null unless the entries are most of the
  * text, so prose with a colon in it is not read as options.
@@ -622,6 +640,14 @@ export function findCandidates(pages) {
           }
           continue;
         }
+        // The value the synth shows, on a line of its own under the range sent ("-63 - +63").
+        const shownHere = readShown(cells.map((c) => c.text).join(' '));
+        if (shownHere && previous?.address && previous.range && !previous.shown && !previous.options && previous.page === page.number
+          && line.line - (previous.continuation ?? previous.line) <= 2) {
+          previous.shown = shownHere;
+          previous.continuation = line.line;
+          continue;
+        }
         // Labels with no values, a comma between ("OFF, ON", "HOLD, MODULATION, VOLUME," wrapped over
         // lines): under an address table row with a range, matched to its values in order (settle).
         const labels = readLabelList(cells.map((c) => c.text).join(', '));
@@ -702,16 +728,19 @@ function rowUnderHeader(cells, header, { scanned = false } = {}) {
   // A chart may have a Range and a Values column both: each cell is read on its own, then joined.
   const valueCells = [...(by.range ?? []), ...(by.desc ?? [])];
   const range = valueCells.map(readRange).find(Boolean) ?? readRange((by.range ?? []).join(' ')) ?? nameRange;
+  // A second range in the row is the value the synth shows for the one sent ("0..127  -64..+63").
+  const rangeAt = valueCells.findIndex((t) => readRange(t));
+  const shown = range ? valueCells.filter((_, k) => k !== rangeAt).map(readShown).find((r) => r && !(r.min === range.min && r.max === range.max)) ?? null : null;
   // One option in the cell is the first of a list the lines below carry on.
   const optionsText = valueCells.find((t) => readOptions(t, { minimum: 1 })) ?? '';
   const options = optionsText ? readOptions(optionsText, { minimum: 1 }) : readOptions(valueCells.join(', '));
   const slashOptions = options ? null : (valueCells.map(readSlashOptions).find(Boolean) ?? null);
-  const description = (by.desc ?? []).filter((t) => !readOptions(t) && !readSlashOptions(t) && !readRange(t)).join(' ');
+  const description = (by.desc ?? []).filter((t) => !readOptions(t) && !readSlashOptions(t) && !readRange(t) && !readShown(t)).join(' ');
   if (cc == null && !range && !options && !slashOptions && !by.address && !unread) return null;
   const address = by.address ? readAddress(by.address.join(' '), { scanned }) : null;
   const notes = by.address && !address
     ? [`The address \u201c${by.address.join(' ')}\u201d could not be read as one: left out. Type it in from the page if the row needs it.`] : [];
-  return { name, cc: cc?.n ?? null, range, options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description, address, notes };
+  return { name, cc: cc?.n ?? null, range, ...(shown ? { shown } : {}), options, optionsText, slashOptions, group: (by.group ?? []).join(' '), description, address, notes };
 }
 
 function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
@@ -754,8 +783,10 @@ function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
   let slashOptions = null;
   let optionsText = '';
   let description = '';
+  let shown = null;
   for (const cell of rest.slice(nameIndex + 1)) {
     if (!range && readRange(cell.text)) range = readRange(cell.text);
+    else if (range && !shown && readShown(cell.text)) shown = readShown(cell.text);
     else if (!options && readOptions(cell.text, { minimum: 1 })) { options = readOptions(cell.text, { minimum: 1 }); optionsText = cell.text; }
     else if (!options && !slashOptions && readSlashOptions(cell.text)) slashOptions = readSlashOptions(cell.text);
     else if (!description && wordy(cell.text)) description = cell.text;
@@ -765,7 +796,7 @@ function rowByLooks(cells, text, ccContext, { scanned = false } = {}) {
   if (cc == null && !range && !options && !slashOptions && !addressRow) return null;
   if (addressRow && cc == null && !range && !options && rest.length < 1) return null;
   if (!cc && !addressRow && rest.length < 2) return null;
-  return finishRow({ cc: cc?.n ?? null, name, range, options, optionsText, slashOptions, description, group: before[0]?.text ?? '', notes, addressRow, address });
+  return finishRow({ cc: cc?.n ?? null, name, range, ...(shown ? { shown } : {}), options, optionsText, slashOptions, description, group: before[0]?.text ?? '', notes, addressRow, address });
 }
 
 /** A "#" value's row, from the name printed beside one of its later lines. */
@@ -1030,7 +1061,15 @@ function listPages(numbers) {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
 }
 
-function rowToParameter(row, doc, taken) {
+/**
+ * How a manual's values are written into parameters, as From the manual decided them (step 3):
+ * `shown` the value the synth shows, printed beside the one sent, kept as the parameter's display;
+ * `long` how a value over two bytes that is not split in nibbles goes: 'u14' (seven bits a byte,
+ * high first), 'u14-lsb' (low first), or null, read back only.
+ */
+export const VALUE_DEFAULTS = { shown: true, long: null };
+
+function rowToParameter(row, doc, taken, values = VALUE_DEFAULTS) {
   const base = row.group ? `${slug(row.group)}.${slug(row.name)}` : slug(row.name);
   let id = base;
   for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
@@ -1043,8 +1082,12 @@ function rowToParameter(row, doc, taken) {
     id,
     name: row.name,
     ...(row.group ? { group: row.group } : {}),
-    valueType: isEnum ? 'enum' : range && range.min < 0 ? 'signed' : 'continuous',
+    valueType: isEnum ? 'enum' : range && (range.min < 0 || (values.shown && row.shown && row.shown.min < 0)) ? 'signed' : 'continuous',
     ...(range ? { range: { min: range.min, max: range.max } } : {}),
+    // What the synth shows for the value sent (61..67 shows -3..+3), read from beside or under it.
+    // The same range with a unit ("5 - 300 BPM") is the unit alone.
+    ...(values.shown && row.shown && range && !isEnum ? { display: row.shown.min === range.min && row.shown.max === range.max
+      ? (row.shown.unit ? { format: 'number', unit: row.shown.unit } : undefined) : { format: 'number', ...row.shown } } : {}),
     ...(isEnum ? {
       enum: options.map((o) => {
         let optionId = slug(o.label);
@@ -1061,7 +1104,8 @@ function rowToParameter(row, doc, taken) {
     // not one the reader can name, so it is read back only, never sent as one byte.
     ...(row.address && row.spread ? (row.spread.nibbles
       ? { encoding: { type: 'nibbles', bytes: row.spread.bytes }, size: row.spread.bytes }
-      : { size: row.spread.bytes, wires: [] }) : {}),
+      : values.long && row.spread.bytes === 2 ? { encoding: { type: values.long }, size: 2 }
+        : { size: row.spread.bytes, wires: [] }) : {}),
     access: { read: false, write: row.cc != null },
     ...(row.description ? { description: row.description } : {}),
     source: { doc, page: row.page, line: row.line, ...(row.table ? { table: row.table } : {}) },
@@ -1151,11 +1195,11 @@ const acceptedRows = (rows) => (rows ?? []).filter((row) => row.accepted && norm
  * The accepted rows as a new DPD model: `{ ok, profile, summary: { cameThrough, needsYou }, errors }`.
  * `source`: `{ label, file, sha256, title }`, the device's name and the document it was read from.
  */
-export function candidatesToModel(rows, { label = '', file = '', sha256 = '', title = '', pictures = [] } = {}) {
+export function candidatesToModel(rows, { label = '', file = '', sha256 = '', title = '', pictures = [], values = VALUE_DEFAULTS } = {}) {
   const chosen = acceptedRows(rows);
   const taken = new Set();
   const scopes = { global: { kind: 'global', label: 'Parameters', instances: 1, parameters: [] } };
-  for (const row of chosen) scopeFor(scopes, row).parameters.push(rowToParameter(row, 0, taken));
+  for (const row of chosen) scopeFor(scopes, row).parameters.push(rowToParameter(row, 0, taken, values));
   if (!scopes.global.parameters.length && Object.keys(scopes).length > 1) delete scopes.global;
   const name = norm(label) || norm(title) || String(file).replace(/\.[^.]+$/, '') || 'Device from its manual';
   const profile = {
@@ -1180,7 +1224,7 @@ export function candidatesToModel(rows, { label = '', file = '', sha256 = '', ti
  * block's start is known are then sent through the change message `merged` (the model with what it
  * inherits) has, if any (linkToFormat). `{ ok, model, added, skipped, linked, errors }`.
  */
-export function addCandidatesToModel(model, rows, source = {}, { merged = null } = {}) {
+export function addCandidatesToModel(model, rows, source = {}, { merged = null, values = VALUE_DEFAULTS } = {}) {
   const next = JSON.parse(JSON.stringify(model ?? {}));
   next.sources = [...(next.sources ?? []), sourceEntry(source)];
   const doc = next.sources.length - 1;
@@ -1202,7 +1246,7 @@ export function addCandidatesToModel(model, rows, source = {}, { merged = null }
     const known = row.address && row.block ? `${nameOf(row.block.name)}\u0000${nameOf(row.name)}` : nameOf(row.name);
     if (existing.has(known)) { skipped += 1; continue; }
     existing.add(known);
-    scopeFor(next.scopes, row).parameters.push(rowToParameter(row, doc, taken));
+    scopeFor(next.scopes, row).parameters.push(rowToParameter(row, doc, taken, values));
     added += 1;
   }
   // Sent through the change message the profile already has, its own or one it inherits.

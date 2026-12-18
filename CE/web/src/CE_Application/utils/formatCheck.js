@@ -218,6 +218,14 @@ export function checkChecksum(match, bytes) {
   return { checksum: 'wrong', fits };
 }
 
+/** A matched message's checksum: the byte it carries and the one its shape computes. Null without one. */
+export function checksumFor(match, bytes) {
+  const at = match?.parts?.find((p) => p.token === '$checksum');
+  if (!at) return null;
+  const range = checksumRange(match.shape, match.parts);
+  return { given: bytes[at.start], computed: range ? checksumOf(match.shape.checksum.type, bytes.slice(range.from, range.to)) : null };
+}
+
 /**
  * What a message from the synth is, read against a profile's shapes: the shape it fits best, its
  * device byte, and its checksum. `{ bytes, match: null }` when it fits none, with `manufacturer`

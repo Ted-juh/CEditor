@@ -21,6 +21,7 @@
   } from '../../utils/manualScan.js';
   import { repairNames } from '../../utils/nameRepair.js';
   import { formatPlan, formatToModel, readMessageFormat, shapeChecksum } from '../../utils/manualFormat.js';
+  import { checksumDecision, chosenChecksum, longDecision, shownDecision } from '../../utils/formatDecisions.js';
 
   let { model = null, merged = null, shown = true, onAdopt, onVerify } = $props();
 
@@ -281,6 +282,8 @@
   function readFormat(pages) {
     const before = $state.snapshot(chosenShapes);
     format = readMessageFormat(pages);
+    checksumChoice = null;
+    litLine = null;
     chosenShapes = Object.fromEntries(format.shapes.map((sh) => [sh.id, before[sh.id] ?? true]));
     if (!format.shapes.some((sh) => sh.id === selectedShape)) selectedShape = null;
   }
@@ -405,29 +408,49 @@
   // --- The message format -------------------------------------------------------------------------
 
   let shapeCount = $derived(format?.shapes.length ?? 0);
-  let plan = $derived(format && shapeCount ? formatPlan(merged ?? model, format) : null);
+
+  // Step 3: each part the manual explains in prose, as one decision with its proof
+  // (utils/formatDecisions.js). The checksum chosen here is the one Add writes.
+  let checksumChoice = $state(null);
+  let valueShown = $state('printed');
+  let valueLong = $state('');
+  let litLine = $state(null);
+  let decision = $derived(format && shapeCount ? checksumDecision(format, { choice: checksumChoice, merged: merged ?? model }) : null);
+  let shownDec = $derived(shownDecision(rows, { choice: valueShown }));
+  let longDec = $derived(longDecision(rows, { choice: valueLong || null }));
+  let decided = $derived(format && decision ? { ...format, checksum: chosenChecksum(format, decision) } : format);
+  const valuesChosen = () => ({ shown: valueShown !== 'sent', long: valueLong || null });
+  const VERDICT_WORDS = { proved: 'proved', contradicted: 'the manual disagrees with itself', words: 'from the manual\'s words', unknown: 'not said', read: 'read from the tables', open: 'yours to choose', chosen: 'chosen' };
+  const byteHex = (n) => (n == null ? '?' : n.toString(16).toUpperCase().padStart(2, '0'));
+  /** Light one line of the manual: go to its page, and mark it on the text or the picture. */
+  function showLine(pageNo, lineNo) {
+    selectedShape = null;
+    const lines = manual?.pages?.find((pg) => pg.number === pageNo)?.lines ?? [];
+    litLine = { page: pageNo, line: lineNo, bbox: lines.find((l) => l.line === lineNo)?.bbox ?? null };
+    if (pageNo !== pageNumber) goToPage(pageNo);
+    setTimeout(() => {
+      const lit = viewerEl?.querySelector('.mi-hl.fmt, .mi-tline.fmt');
+      if (!lit) return;
+      const offset = lit.getBoundingClientRect().top - viewerEl.getBoundingClientRect().top;
+      if (offset < 0 || offset > viewerEl.clientHeight - 40) viewerEl.scrollTop += offset - 40;
+    }, 50);
+  }
+
+  let plan = $derived(decided && shapeCount ? formatPlan(merged ?? model, decided) : null);
   let shapeShown = $derived(plan?.shapes.find((p) => p.shape.id === selectedShape) ?? null);
   // The selected message's lines, lit on a page of text.
   let formatLines = $derived(view === 'format' && shapeShown?.shape.page === pageNumber
     ? new Set(Array.from({ length: Math.max(1, (shapeShown.shape.lastLine ?? shapeShown.shape.line) - shapeShown.shape.line + 1) }, (_, k) => shapeShown.shape.line + k))
-    : new Set());
+    : view === 'format' && !shapeShown && litLine?.page === pageNumber ? new Set([litLine.line]) : new Set());
   let toAdd = $derived((plan?.shapes ?? []).filter((p) => p.status !== 'same' && chosenShapes[p.shape.id]).length);
   let idsToSet = $derived(takeIds ? Object.values(plan?.ids ?? {}).filter((e) => e.status === 'add').length : 0);
   const hex = (bytes) => (bytes ?? []).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
   const ID_NAMES = { manufacturerId: 'Manufacturer', modelId: 'Model ID', deviceId: 'Device ID' };
-  const CHECKSUM_NAMES = { 'roland-7bit': 'Roland (128 minus the sum)', 'sum-7bit': 'Sum of the bytes, low 7 bits', xor: 'XOR of the bytes', none: 'None' };
   const kindOf = (sh) => (sh.request ? 'request' : sh.template.includes('$encodedValue') ? (sh.template.includes('$size') || !sh.template.includes('$address') ? 'dump' : 'change') : 'message');
-  let checksumProved = $derived(/example/.test(format?.checksum?.proof ?? '') && !!format.checksum.examples?.length);
-  let checksumProof = $derived.by(() => {
-    const c = format?.checksum;
-    if (!c?.type) return '';
-    if (checksumProved) return `gives the printed example${c.examples?.length === 1 ? '' : 's'} on ${[...new Set((c.examples ?? []).map((e) => `p.${e.page}`))].join(', ')}`;
-    if (c.proof === 'diagrams') return 'no message in the manual has a checksum byte';
-    return c.hint ? `from the manual's words on p.${c.hint.page}` : 'from the manual\'s words';
-  });
 
   function selectShape(p) {
     selectedShape = p.shape.id;
+    litLine = null;
     if (p.shape.page !== pageNumber) goToPage(p.shape.page);
     // Only the page scrolls to it, not the screen around it.
     setTimeout(() => {
@@ -440,7 +463,7 @@
 
   function addFormat() {
     const chosen = Object.entries($state.snapshot(chosenShapes)).filter(([, on]) => on).map(([id]) => id);
-    const out = formatToModel($state.snapshot(model), merged ?? model, format, {
+    const out = formatToModel($state.snapshot(model), merged ?? model, decided, {
       chosen, ids: takeIds, source: { file: fileName, sha256, title: manual?.title || label },
     });
     if (!out.ok) {
@@ -499,7 +522,7 @@
   }
 
   function startFromThese() {
-    const out = candidatesToModel($state.snapshot(rows), source());
+    const out = candidatesToModel($state.snapshot(rows), { ...source(), values: valuesChosen() });
     if (!out.ok) {
       result = { ok: false, text: `The model did not validate: ${out.errors.slice(0, 3).join('; ')}` };
       return;
@@ -510,7 +533,7 @@
   }
 
   function addToProfile() {
-    const out = addCandidatesToModel($state.snapshot(model), $state.snapshot(rows), source(), { merged: merged ? $state.snapshot(merged) : null });
+    const out = addCandidatesToModel($state.snapshot(model), $state.snapshot(rows), source(), { merged: merged ? $state.snapshot(merged) : null, values: valuesChosen() });
     if (!out.ok) {
       result = { ok: false, text: `The model did not validate: ${out.errors.slice(0, 3).join('; ')}` };
       return;
@@ -680,11 +703,11 @@
         {#if plan.ids.modelId.value}<div class="mi-fmt-id"><span>Model ID</span><code>{plan.ids.modelId.value}</code>{@render idStatus(plan.ids.modelId)}</div>{/if}
         {#if plan.ids.deviceId.value}<div class="mi-fmt-id"><span>Device ID</span><code>{plan.ids.deviceId.value}</code><i>the channel goes in the low digit</i>{@render idStatus(plan.ids.deviceId)}</div>{/if}
         {#if format.addressBytes}<div class="mi-fmt-id"><span>Address</span><b>{format.addressBytes} {format.addressBytes === 1 ? 'byte' : 'bytes'}</b></div>{/if}
-        {#if format.checksum?.type}<div class="mi-fmt-id"><span>Checksum</span><b>{CHECKSUM_NAMES[format.checksum.type] ?? format.checksum.type}</b><i class={checksumProved && 'proved'}>{checksumProved ? '✓ ' : ''}{checksumProof}</i></div>{/if}
         {#if Object.values(plan.ids).some((e) => e.status === 'add')}
           <label class="mi-use"><input type="checkbox" bind:checked={takeIds} /> Set the IDs this profile does not have yet</label>
         {/if}
       </div>
+      {@render decisions()}
       <div class="mi-list mi-shapes" aria-label="Messages read from the manual">
         {#each plan.shapes as p (p.shape.id)}
           <div class={['mi-shape', selectedShape === p.shape.id && 'sel', p.status === 'same' && 'same', !chosenShapes[p.shape.id] && p.status !== 'same' && 'out']}
@@ -698,7 +721,7 @@
               <span class="mi-pg">p.{p.shape.page}</span>
             </div>
             <code class="mi-tokens">{#each p.template as t, k (k)}<span class={t.startsWith('$') ? 'var' : 'lit'}>{t}</span>{/each}</code>
-            {#if shapeChecksum(p.shape, format.checksum)}{@const c = shapeChecksum(p.shape, format.checksum)}<div class="mi-shape-note">Checksum over {c.from} to {c.to}</div>{/if}
+            {#if shapeChecksum(p.shape, decided.checksum)}{@const c = shapeChecksum(p.shape, decided.checksum)}<div class="mi-shape-note">Checksum over {c.from} to {c.to}</div>{/if}
             {#if p.status === 'same'}<div class="mi-shape-note">The profile already has this as <b>{p.with}</b>.</div>
             {:else if p.status === 'clash'}<div class="mi-shape-note warn">The profile's <b>{p.with}</b> is built differently: this one is added beside it.</div>{/if}
             {#if p.shape.differs}<div class="mi-shape-note warn">The manual prints this message differently elsewhere on p.{p.shape.differs.page ?? p.shape.page}: check which is right.</div>{/if}
@@ -825,7 +848,73 @@
 {#snippet shapeBox()}
   {#if shapeShown?.shape.page === pageNumber && shapeShown.shape.bbox && box(shapeShown.shape)}
     <div class="mi-hl sel fmt" style={box(shapeShown.shape)} title={shapeShown.shape.id}></div>
+  {:else if !shapeShown && litLine?.page === pageNumber && litLine.bbox && box(litLine)}
+    <div class="mi-hl sel fmt" style={box(litLine)}></div>
   {/if}
+{/snippet}
+
+{#snippet lineLink(page, line, text)}
+  <button class="mi-said" onclick={() => showLine(page, line)} title="Show it on the page"><span class="mi-pg">p.{page}</span> {text}</button>
+{/snippet}
+
+{#snippet decisions()}
+  <div class="mi-decisions" aria-label="How the manual builds its messages">
+    {#if decision}
+      <section class={['mi-dec', 'mi-dec-checksum', decision.verdict]}>
+        <div class="mi-dec-head"><b>Checksum</b><span class={['mi-verdict', decision.verdict]}>{decision.verdict === 'proved' ? '✓ ' : decision.verdict === 'contradicted' ? '✗ ' : ''}{VERDICT_WORDS[decision.verdict]}</span></div>
+        <select class="mi-dec-pick" value={decision.chosen?.key ?? ''} onchange={(e) => { checksumChoice = e.currentTarget.value || null; }} aria-label="Checksum">
+          {#if !decision.chosen}<option value="">Not decided</option>{/if}
+          {#each decision.options as o (o.key)}<option value={o.key}>{o.label}{o.of ? ` (${o.fits} of ${o.of} examples)` : ''}</option>{/each}
+        </select>
+        {#if decision.words.length}
+          <div class="mi-dec-said">The manual says:
+            {#each decision.words as w (`${w.page}:${w.line}`)}{@render lineLink(w.page, w.line, w.text)}{/each}
+          </div>
+        {/if}
+        <ul class="mi-dec-ev">
+          {#if decision.drawnWithout}<li class="ok">✓ None of the messages the manual draws has a checksum byte.</li>{/if}
+          {#each decision.evidence.filter((e) => e.ok !== null) as e (`${e.page}:${e.line}`)}
+            <li class={e.ok ? 'ok' : 'no'}>{e.ok ? '✓' : '✗'} {e.ok ? `Gives ${byteHex(e.computed)}, the checksum printed in the ${e.shape} example` : `Gives ${byteHex(e.computed)}; the ${e.shape} example prints ${byteHex(e.given)}`}
+              {@render lineLink(e.page, e.line, e.text)}</li>
+          {/each}
+          {#each decision.synth as id (id)}<li class="ok">✓ The synth's own {id} messages fit it (confirmed in Capture).</li>{/each}
+          {#if !decision.tested && !decision.synth.length && !decision.drawnWithout}<li class="none">No example message to test it by. Capture's message format check proves it on the synth.</li>{/if}
+          {#if decision.closest}<li class="no">The nearest that fits: {decision.closest.label}, {decision.closest.fits} of {decision.closest.of} examples.
+            <button class="mi-dec-use" onclick={() => { checksumChoice = decision.closest.key; }}>Use it</button></li>{/if}
+          {#if decision.fitAll.length > 1}<li class="none">{decision.fitAll.length} answers fit every example: a message the synth sends tells them apart.</li>{/if}
+        </ul>
+      </section>
+    {/if}
+    {#if shownDec.count}
+      <section class={['mi-dec', 'mi-dec-shown', shownDec.verdict]}>
+        <div class="mi-dec-head"><b>Values the synth shows</b><span class="mi-verdict read">{shownDec.count} {shownDec.count === 1 ? 'row' : 'rows'}, {VERDICT_WORDS[shownDec.verdict]}</span></div>
+        <select class="mi-dec-pick" bind:value={valueShown} aria-label="Values the synth shows">
+          {#each shownDec.options as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
+        </select>
+        <ul class="mi-dec-ev">
+          {#each shownDec.evidence as g (g.key)}
+            <li class="ok">{g.count} show {g.says}: {#each g.rows as r, k (k)}{k ? '; ' : ''}<button class="mi-said inline" onclick={() => showLine(r.page, r.line)}>{r.name} {r.sent} shows {r.shown}</button>{/each}</li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {#if longDec.count}
+      <section class={['mi-dec', 'mi-dec-long', longDec.verdict]}>
+        <div class="mi-dec-head"><b>Values over one byte</b><span class={['mi-verdict', longDec.verdict]}>{VERDICT_WORDS[longDec.verdict]}</span></div>
+        <ul class="mi-dec-ev">
+          {#if longDec.nibbled.count}<li class="ok">✓ {longDec.nibbled.count} split four bits a byte, high first: each of their lines reads 0000 aaaa.
+            {#each longDec.nibbled.rows as r, k (k)}{k ? '; ' : ''}<button class="mi-said inline" onclick={() => showLine(r.page, r.line)}>{r.name}, {r.bytes} bytes</button>{/each}</li>{/if}
+          {#if longDec.other.count}<li class="none">{longDec.other.count} split another way{longDec.other.pairs ? `, ${longDec.other.pairs} of them over two bytes` : ''}:
+            {#each longDec.other.rows as r, k (k)}{k ? '; ' : ''}<button class="mi-said inline" onclick={() => showLine(r.page, r.line)}>{r.name}, {r.bytes} bytes</button>{/each}</li>{/if}
+        </ul>
+        {#if longDec.other.pairs}
+          <select class="mi-dec-pick" bind:value={valueLong} aria-label="Values over two bytes">
+            {#each longDec.options as o (o.key)}<option value={o.key}>{o.key ? `${o.label}, for the ${longDec.other.pairs} over two bytes` : o.label}</option>{/each}
+          </select>
+        {/if}
+      </section>
+    {/if}
+  </div>
 {/snippet}
 
 {#snippet idStatus(entry)}
@@ -885,10 +974,27 @@
   .mi-fmt-id>span:first-child{width:78px;color:var(--txt-faint);font-size:11.5px}
   .mi-fmt-id code,.mi-tokens{font-family:'JetBrains Mono',monospace;font-size:11.5px}
   .mi-fmt-id i{font-style:normal;color:var(--txt-faint);font-size:11.5px}
-  .mi-fmt-id i.proved{color:var(--accent)}
   .mi-idst{font-size:10.5px;color:var(--txt-faint);border:1px solid var(--line-2);border-radius:9px;padding:0 6px}
   .mi-idst.new{color:var(--accent);border-color:var(--accent-dim)}
   .mi-idst.warn{color:var(--amber);border-color:var(--amber-dim)}
+  .mi-decisions{border-bottom:1px solid var(--line);display:flex;flex-direction:column}
+  .mi-dec{padding:8px 12px;border-top:1px solid var(--line);font-size:12px;display:flex;flex-direction:column;gap:5px}
+  .mi-dec-head{display:flex;align-items:baseline;gap:8px}
+  .mi-verdict{font-size:10.5px;color:var(--txt-faint);border:1px solid var(--line-2);border-radius:9px;padding:0 6px}
+  .mi-verdict.proved{color:var(--accent);border-color:var(--accent-dim)}
+  .mi-verdict.contradicted,.mi-verdict.open{color:var(--amber);border-color:var(--amber-dim)}
+  .mi-dec-pick{align-self:flex-start;max-width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--line-2);border-radius:5px;font-size:11.5px;padding:2px 4px}
+  .mi-dec-said{color:var(--txt-faint);display:flex;flex-direction:column;gap:2px}
+  .mi-said{background:none;border:0;padding:0;color:var(--txt-dim);text-align:left;cursor:pointer;font-size:11.5px;font-family:inherit}
+  .mi-said:hover{color:var(--txt);text-decoration:underline}
+  .mi-said.inline{display:inline}
+  .mi-dec-ev{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;color:var(--txt-dim)}
+  .mi-dec-ev li.ok{color:var(--txt-dim)}
+  .mi-dec-ev li.no{color:var(--amber)}
+  .mi-dec-ev li.none{color:var(--txt-faint)}
+  .mi-dec-ev .mi-said{display:block;margin-left:12px;color:var(--txt-faint)}
+  .mi-dec-ev .mi-said.inline{display:inline;margin-left:0}
+  .mi-dec-use{margin-left:6px;font-size:10.5px;padding:0 6px;background:var(--bg);color:var(--txt);border:1px solid var(--line-2);border-radius:4px;cursor:pointer}
   .mi-shape{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px}
   .mi-shape:hover{background:var(--panel-2)}
   .mi-shape.sel{background:rgba(10,132,255,.14);box-shadow:inset 3px 0 0 #0a84ff}

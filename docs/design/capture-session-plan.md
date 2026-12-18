@@ -339,6 +339,17 @@ message, the address and the byte, and keeping it sets `verifiedRoundTrip` on th
 request answered proves only the request, which is why this is needed. Held by
 `test/formatCheck.test.js` (a stand-in D-50 with an edit buffer) and a browser check on the GAIA.
 
+**Step 3: each prose part as a decision, 2026-12-18.** `utils/formatDecisions.js`. The prose that
+explains a calculation is not understood; it is made unnecessary. Each checksum the engine computes,
+from each part it can start at, is tried against every example the manual prints, by Capture's own
+message reader (`readMessage`, `checksumFor`), so a printed example and a message from the synth are
+judged the same way. The manual's words only rank the guesses and say where a sum starts. A choice
+the examples contradict is shown with the nearest that fits. Two more: the value the synth shows,
+printed beside or under the one sent (`readShown`), becomes the parameter's display; and values over
+one byte are nibbles where the bit patterns say so, otherwise read back only unless a split is chosen.
+On the GAIA manual: both printed examples prove Roland's checksum from the address; 112 rows carry a
+shown value (16 the number sent less 64, 92 the MFX parameters' less 32768); 129 nibbled values.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 
