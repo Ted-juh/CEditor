@@ -180,11 +180,7 @@
 </script>
 
 <div class="shead"><h1>Presets</h1></div>
-<p class="sub">
-  The preset model says what a slot <i>is</i> — which bank, factory ROM or writable user, how to recall
-  it, how to read its name. The librarian below keeps what you capture: named banks you can rename,
-  export, and send back (ROM slots are refused).
-</p>
+<p class="sub">Banks you capture are kept below. ROM slots cannot be written back.</p>
 
 {#if !presets}
   <div class="layoutbox">

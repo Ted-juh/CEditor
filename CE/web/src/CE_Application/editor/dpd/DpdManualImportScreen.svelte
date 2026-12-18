@@ -426,7 +426,7 @@
 </script>
 
 <div class="shead"><h1>From the manual</h1></div>
-<p class="sub">Read parameter names, groups, option labels and CC numbers from a manual, its text or a picture of its pages, then check each one against the page it came from. Everything read here stays marked <b>unverified</b> until it is confirmed on the hardware.</p>
+<p class="sub">Everything read from a manual stays <b>unverified</b> until the synth confirms it.</p>
 
 <div
   class={['mi-drop', dragging && 'over']}

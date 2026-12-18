@@ -140,7 +140,7 @@
 </script>
 
 <div class="shead"><h1>Parameters</h1></div>
-<p class="sub">Each parameter carries its value type. Enums auto-fill comboboxes; ranges set dial min/max on drop.</p>
+<p class="sub">Dropped on a panel, a parameter with choices fills a combobox, and its range sets a knob’s limits.</p>
 
 <div class="toolbar">
   <button class="btn primary" onclick={() => addParam()}>+ Add parameter</button>

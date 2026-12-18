@@ -97,8 +97,7 @@
   const IDENTITY = [['manufacturerId', 'Manufacturer id', hexOf(1, 3)], ['family', 'Family code', hexOf(2)], ['member', 'Member code', hexOf(2)]];
 </script>
 
-<div class="shead"><h1>Device structure</h1></div>
-<p class="sub">How the program talks to this device: where its messages go, how its parameters are laid out, what it can be asked and what is asked when it connects.</p>
+<div class="shead lone"><h1>Device structure</h1></div>
 
 <div class="fieldgrid">
   <div class="field"><div class="fl">Device ID</div><div class="fin"><input class="ds-devid" value={merged?.deviceId ?? ''} placeholder="—" onchange={(e) => edit(e, merged?.deviceId, hexOf(1), setDeviceId)} /><span class="unit">hex</span></div><div class="fhint">Filled into every message that names <code>$deviceId</code>; 7F reaches any unit</div></div>

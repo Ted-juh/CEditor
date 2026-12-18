@@ -83,7 +83,7 @@
 </script>
 
 <div class="shead"><h1>Bulk dumps</h1></div>
-<p class="sub">A dump is one big message carrying a whole patch. Lay out which parameter sits at which byte — this powers “get patch” / “send patch”, and is checked end-to-end by a live round-trip.</p>
+<p class="sub">A dump carries a whole patch in one message, each parameter at its own byte.</p>
 
 {#if dumps.length}
   <div class="dumpgrid">

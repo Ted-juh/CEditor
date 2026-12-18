@@ -65,8 +65,7 @@
   let dumpResult = $derived($latestDumpParseResult?.profileId === profileId ? $latestDumpParseResult : null);
 </script>
 
-<div class="shead"><h1>Advanced</h1></div>
-<p class="sub">Power-user tools: edit the raw profile source, run the engine's test vectors, and parse a SysEx dump. Most editing happens on the visual screens — this is the escape hatch.</p>
+<div class="shead lone"><h1>Advanced</h1></div>
 
 <div class="advsec">
   <div class="advhead">
