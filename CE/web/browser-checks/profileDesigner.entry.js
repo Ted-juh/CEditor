@@ -20,14 +20,16 @@ const profileId = query.get('profile') ?? '';
 
 // `&synth=1`: a synth on the device role's port, standing in for the app's MIDI out. What the
 // Designer sends is kept in __sentToSynth, and each message is answered with what the check has put
-// in __answerBook under its hex, a moment later, as SysEx from the synth's input.
+// in __answerBook under its hex, a moment later, as SysEx from the synth's input. A check that needs
+// a synth with memory (one that takes a change) puts a function in __synth: given what was sent, it
+// returns the replies, and the answer book is not read.
 let midiOut = null;
 if (query.get('synth') === '1') {
   window.__sentToSynth = [];
   window.__answerBook = {};
   midiOut = (payload) => {
     window.__sentToSynth.push(payload.message);
-    const replies = window.__answerBook[payload.message] ?? [];
+    const replies = (window.__synth ? window.__synth(payload.message) : window.__answerBook[payload.message]) ?? [];
     setTimeout(() => {
       for (const hex of replies) {
         latestMidiInputMessage.set({ ok: true, deviceRole: payload.deviceRole, messageType: 'sysex', hex, timestampSeconds: performance.now() / 1000 });

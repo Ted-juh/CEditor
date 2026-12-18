@@ -9,7 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writable } from 'svelte/store';
 import {
-  askSynth, buildMessage, confirmShapes, hexOf, readMessage, requestNeeds, requestShapes, requestTrials,
+  askSynth, buildMessage, confirmShapes, fixShape, hexOf, keepRoundTrip, nearestShape, otherValue, readMessage, requestNeeds,
+  requestShapes, requestTrials, roundTrip, roundTripParameters,
 } from '../src/CE_Application/utils/formatCheck.js';
 import { legacyToDpd } from '../src/CE_Application/generated/dpd/from-legacy-core.mjs';
 import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
@@ -142,4 +143,99 @@ test('a request by bank and program asks for both, and is built with them', () =
   assert.deepEqual(requestNeeds(shape), { address: false, size: false, slot: true, bank: true });
   const built = buildMessage(shape, { modelId: '25' }, { bank: 2, slot: 44 });
   assert.deepEqual(built.bytes, [0xf0, 0x01, 0x25, 0x05, 0x02, 0x2c, 0xf7]);
+});
+
+test('a message near a shape says which byte the manual got wrong, and the synth\'s byte puts it right', () => {
+  // The manual's model ID misread as 15: the synth sends 14.
+  const misread = { ...d50(), modelId: '15' };
+  const sent = bytes('F0 41 10 14 12 00 00 00 18 68 F7');
+  assert.equal(readMessage(misread, sent, { width: 3 }).match, null);
+  const near = nearestShape(misread, sent, { width: 3 });
+  assert.equal(near.match.shape.id, 'dt1');
+  assert.deepEqual(near.diffs.map((d) => [d.token, hexOf(d.expected), hexOf(d.got)]), [['$modelId', '15', '14']]);
+  assert.equal(near.checksum, 'ok');
+  const fixed = fixShape(misread, misread, near);
+  assert.equal(fixed.modelId, '14');
+  assert.equal(readMessage(fixed, sent, { width: 3 }).match.shape.id, 'dt1');
+
+  // A command byte misread: 13 for DT1's 12. The shape is corrected, and says what the manual had.
+  const command = d50();
+  command.messageShapes[0].template = ['F0 41', '$deviceId', '$modelId', '13', '$address', '$encodedValue', '$checksum', 'F7'];
+  const near2 = nearestShape(command, sent, { width: 3 });
+  assert.deepEqual(near2.diffs.map((d) => [d.token, d.index, hexOf(d.got)]), [['13', 4, '12']]);
+  const fixed2 = fixShape(command, command, near2);
+  assert.deepEqual(fixed2.messageShapes[0].template, ['F0 41', '$deviceId', '$modelId', '12', '$address', '$encodedValue', '$checksum', 'F7']);
+  assert.match(fixed2.messageShapes[0].provenance.corrected, /13 as 12/);
+  assert.equal(readMessage(fixed2, sent, { width: 3 }).match.checksum, 'ok');
+  assert.equal(command.messageShapes[0].template[3], '13', 'the model passed in is left as it was');
+
+  // A shape the profile inherits: copied in with the family's others, since own shapes replace them.
+  const own = { manufacturerId: '41', modelId: '14', deviceId: '10' };
+  const fixed3 = fixShape(own, command, near2);
+  assert.deepEqual(fixed3.messageShapes.map((s) => s.id), ['dt1', 'rq1']);
+  assert.equal(fixed3.messageShapes[0].template[3], '12');
+
+  // Another maker's message, the maker's ID itself, and three bytes off: nothing near.
+  assert.equal(nearestShape(command, bytes('F0 43 10 14 12 00 00 00 18 68 F7'), { width: 3 }), null);
+  assert.equal(nearestShape({ ...d50(), modelId: '77' }, bytes('F0 41 10 14 13 00 00 00 18 68 F7'), { width: 3 })?.diffs.length, 2);
+  const far = d50();
+  far.messageShapes = far.messageShapes.map((sh) => ({ ...sh, template: sh.template.map((t) => (t === '12' ? '22' : t === '11' ? '21' : t)) }));
+  assert.equal(nearestShape({ ...far, modelId: '77' }, bytes('F0 41 10 14 12 00 00 00 18 68 F7'), { width: 3 })?.diffs.length, 2);
+  const two = { ...d50(), modelId: '75', messageShapes: [{ id: 'dt1', kind: 'sysex', template: ['F0', '41', '$deviceId', '$modelId', '22', '0E', '$address', '$encodedValue', '$checksum', 'F7'], checksum: { type: 'roland-7bit', from: '$address', to: '$encodedValue' } }] };
+  assert.equal(nearestShape(two, bytes('F0 41 10 74 12 0F 00 00 00 18 68 F7'), { width: 3 }), null, 'three bytes off is too far');
+  assert.equal(nearestShape(two, bytes('F0 41 10 75 12 0F 00 00 00 18 68 F7'), { width: 3 })?.diffs.length, 2);
+});
+
+// A stand-in D-50: an edit buffer of bytes, RQ1 answered with a DT1, a DT1 written into the buffer.
+function standIn(model, { takes = true, device = 0x10 } = {}) {
+  const memory = new Map([['00 01 0A', 40]]);
+  const inbound = writable(null);
+  const sent = [];
+  const send = (hex) => {
+    sent.push(hex);
+    const b = bytes(hex);
+    if (b[2] !== device) return true;
+    const address = hexOf(b.slice(5, 8));
+    if (b[4] === 0x12 && takes) memory.set(address, b[8]);
+    if (b[4] === 0x11) {
+      const answer = buildMessage(model.messageShapes[0], model, { deviceId: device, address: b.slice(5, 8), data: [memory.get(address) ?? 0] });
+      queueMicrotask(() => inbound.set({ hex: hexOf(answer.bytes), deviceRole: 'mainSynth' }));
+    }
+    return true;
+  };
+  return { memory, inbound, sent, send };
+}
+const instant = { pause: async () => {}, setTimer: (fn) => { queueMicrotask(fn); return 1; }, clearTimer: () => {} };
+
+test('a round trip writes one value with the change message, reads it back, and puts the old one back', async () => {
+  const model = {
+    ...d50(),
+    scopes: { patch: { kind: 'patch', label: 'Patch', base: '00 01 00', parameters: [
+      { id: 'tvf-cutoff', name: 'TVF Cutoff', address: '0A', size: 1, range: { min: 0, max: 99 }, provenance: { source: 'imported', importedFrom: 'manual' } },
+      { id: 'name', name: 'Name', address: '00', size: 10, encoding: { type: 'ascii' } },
+    ] } },
+  };
+  const candidates = roundTripParameters(model);
+  assert.deepEqual(candidates.map((p) => [p.paramId, p.absAddress]), [['tvf-cutoff', '00 01 0A']]);
+  const synth = standIn(model);
+  const result = await roundTrip(model, candidates[0], { send: synth.send, inbound: synth.inbound, accept: () => true, ...instant });
+  assert.equal(result.outcome, 'written');
+  assert.deepEqual([result.before, result.target, result.after, result.restored], [40, 41, 41, true]);
+  assert.deepEqual([result.write, result.read, result.answer, result.deviceId], ['dt1', 'rq1', 'dt1', 0x10]);
+  assert.equal(synth.memory.get('00 01 0A'), 40, 'the value is put back');
+  assert.ok(synth.sent.includes('F0 41 10 14 12 00 01 0A 29 4C F7'), 'written with the D-50\'s own DT1');
+
+  // A synth that answers and ignores the change; one that answers nothing; the top of a range.
+  const deaf = standIn(model, { takes: false });
+  assert.equal((await roundTrip(model, candidates[0], { send: deaf.send, inbound: deaf.inbound, ...instant })).outcome, 'unchanged');
+  const silent = await roundTrip(model, candidates[0], { send: () => true, inbound: writable(null), ...instant });
+  assert.equal(silent.outcome, 'no-answer');
+  assert.deepEqual([otherValue(99, { min: 0, max: 99 }), otherValue(0, { min: 0, max: 1 }), otherValue(5, { min: 5, max: 5 })], [98, 1, null]);
+  const waves = [{ wire: 0 }, { wire: 1 }, { wire: 4 }];
+  assert.deepEqual([otherValue(1, null, waves), otherValue(4, null, waves), otherValue(0, null, [{ wire: 0 }])], [4, 1, null]);
+
+  const kept = keepRoundTrip(model, candidates[0], ['dt1', 'rq1'], '2026-12-18');
+  assert.deepEqual(kept.scopes.patch.parameters[0].provenance, { source: 'imported', importedFrom: 'manual', verifiedRoundTrip: true, verifiedOnHardware: '2026-12-18' });
+  assert.equal(kept.messageShapes[0].provenance.verifiedOnHardware, true);
+  assert.equal(model.scopes.patch.parameters[0].provenance.verifiedRoundTrip, undefined, 'the model passed in is left as it was');
 });

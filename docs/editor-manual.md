@@ -2108,8 +2108,21 @@ Device Profile**. Its screens are listed on the left:
   than one would give it, another message tells them apart. **Mark … confirmed** marks the shapes the
   synth proved as confirmed on the hardware, and puts right a checksum it corrected; a request the
   synth answered counts as proved. **Use device ID …** sets the profile's device ID to the one the
-  synth answered to. A message from the synth's maker that fits no shape is shown too: set it beside
-  the shapes to find what was misread, often the model ID or a command byte.
+  synth answered to.
+
+  A message from the synth's maker that fits no shape is shown too. Where it is one or two bytes off
+  a shape (a misread model ID or command byte), the card says which byte, what the profile has and
+  what the synth sent, and **Use the synth's byte** puts the synth's into the profile. Otherwise set
+  it beside the shapes to find what was misread.
+
+  **Write and read back.** An answer proves the request; it does not prove the synth takes a change
+  written the profile's way. **Write and read back** does: it asks for a parameter's value, writes one
+  step away from it with the profile's change message (DT1), asks again, and puts the old value back.
+  If the value read back is the one written, the change message, the parameter's address and its
+  byte all work, and **Mark … confirmed** marks the parameter and the messages it went through as
+  confirmed on the hardware. If the synth answers with the value it had, it ignored the change: check
+  the change message's command byte, and that the synth receives SysEx. Only one-byte parameters at an
+  address are offered, the patch's before the synth's own settings.
 
   **Scans and photographs.** A page that is only a picture (a scanned PDF with no text in it, or
   photographs of the pages, opened together as one manual) is read when you ask: **Read page N from

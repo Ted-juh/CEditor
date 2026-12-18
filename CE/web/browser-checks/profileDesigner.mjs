@@ -606,6 +606,53 @@ await check('From the manual, message format: the shapes a manual explains, lit 
   await page.close();
 });
 
+await check('Capture, message format: a value written and read back, and a byte the synth sends differently put right', async () => {
+  const { page, errors } = await open('roland-gaia-sh01', '&synth=1');
+  await shown(page, 20000);
+  // A GAIA with an edit buffer: RQ1 answered with a DT1 of what is at the address, DT1 written into it.
+  await page.evaluate(() => {
+    const hex = (b) => b.map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    const sum = (b) => (128 - (b.reduce((n, x) => n + x, 0) % 128)) % 128;
+    window.__memory = {};
+    window.__synth = (message) => {
+      const b = message.split(' ').map((h) => parseInt(h, 16));
+      if (b[1] !== 0x41 || b[2] !== 0x10 || hex(b.slice(3, 6)) !== '00 00 41') return [];
+      const address = b.slice(7, 11);
+      const key = hex(address);
+      if (b[6] === 0x12) { window.__memory[key] = b[11]; return []; }
+      if (b[6] !== 0x11) return [];
+      const body = [...address, window.__memory[key] ?? 2];
+      return [hex([0xF0, 0x41, 0x10, 0x00, 0x00, 0x41, 0x12, ...body, sum(body), 0xF7])];
+    };
+  });
+  await page.locator('.tnode', { hasText: 'Capture' }).click();
+  const card = page.locator('.screen.active .format-check');
+  await card.waitFor();
+  const chosen = await card.locator('select[aria-label="Parameter to write"]').inputValue();
+  assert.match(chosen, /^tone1\./, 'a patch parameter is offered before the synth\'s own settings');
+  await card.locator('.fmt-trip-go').click();
+  const result = card.locator('.fmt-trip-result');
+  await result.waitFor({ timeout: 15000 });
+  assert.equal(await result.getAttribute('data-outcome'), 'written', await result.textContent());
+  assert.match(await result.textContent(), /Read 2, wrote 3 with dt1, read back 3, put 2 back\. The change message works/);
+  const memory = await page.evaluate(() => window.__memory);
+  assert.deepEqual(Object.values(memory), [2], 'the value is put back');
+  await card.locator('.fmt-trip-keep').click();
+  assert.match(await card.textContent(), /marked confirmed by a round trip/);
+
+  // A message from the synth one byte off the profile's DT1 (its command 13): named, and put right.
+  await card.locator('.fmt-listen').click();
+  await page.evaluate(() => window.__synthSends('F0 41 10 00 00 41 13 10 00 01 00 05 6A F7'));
+  const near = card.locator('.fmt-msg.none', { hasText: 'Near' });
+  await near.waitFor();
+  assert.match(await near.textContent(), /Near dt1: dt1 has 12 where the synth sent 13 \(byte 7\)/);
+  await near.locator('.fmt-fix').click();
+  await card.locator('.fmt-msg.fits', { hasText: 'Fits, checksum right' }).waitFor();
+  assert.match(await card.textContent(), /Put right from the synth's message/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 await check('From the manual: added to a profile already open, only the names it does not have', async () => {
   const { page, errors } = await open('arturia-microfreak');
   await shown(page, 15000);

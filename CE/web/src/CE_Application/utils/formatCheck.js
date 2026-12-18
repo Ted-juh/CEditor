@@ -15,6 +15,7 @@
  * Kept free of stores and the bridge, so a test drives it with a stand-in synth.
  */
 import { checksumOf } from '../generated/dpd/codecs.mjs';
+import { resolveParams } from '../generated/dpd/resolve.mjs';
 
 /** The checksums the engine computes, in the order a fit tries them. */
 export const CHECKSUM_TYPES = ['roland-7bit', 'sum-7bit', 'xor'];
@@ -26,6 +27,22 @@ export const hexOf = (bytes) => (bytes ?? []).map((b) => b.toString(16).toUpperC
 const tokensOf = (template) => (template ?? []).flatMap((t) => (String(t).startsWith('$') ? [String(t)] : String(t).trim().split(/\s+/)));
 /** Parts whose length the shape alone cannot say: an address, a size, the data. */
 const LONG = new Set(['$address', '$size', '$encodedValue']);
+
+/**
+ * The maker's ID: the profile's, else what its SysEx shapes all begin with after F0 (a profile built
+ * from an engine profile writes it into each template): one byte, or three after a 00.
+ */
+export function makerOf(model) {
+  const own = hexBytes(model?.manufacturerId);
+  if (own.length) return own;
+  const heads = (model?.messageShapes ?? []).filter((s) => s.kind === 'sysex').map((s) => tokensOf(s.template));
+  const first = heads[0]?.[1];
+  if (!first || first.startsWith('$')) return [];
+  const length = parseInt(first, 16) === 0 ? 3 : 1;
+  const id = heads[0].slice(1, 1 + length);
+  if (id.some((t) => t.startsWith('$')) || !heads.every((h) => id.every((t, k) => h[1 + k] === t))) return [];
+  return id.map((t) => parseInt(t, 16));
+}
 
 /** How many bytes an address has in this profile: its parameters', else the address given, else 4. */
 export function addressWidth(model, address = null) {
@@ -114,28 +131,35 @@ export function requestTrials(shape, model, values = {}, { deviceId = null } = {
  * address's width. `{ shape, parts, deviceId, fixed }`, `fixed` how many of the shape's own bytes
  * (its literals and the model ID) the message matched: the better fit of two shapes has more.
  */
-export function matchShape(shape, model, bytes, { width = 4 } = {}) {
+export function matchShape(shape, model, bytes, { width = 4, loose = false } = {}) {
   const tokens = tokensOf(shape?.template);
   if (shape?.kind !== 'sysex' || !tokens.length || !Array.isArray(bytes)) return null;
   const model_ = hexBytes(model?.modelId);
-  const lengthOf = (t) => (!t.startsWith('$') ? 1 : t === '$modelId' ? model_.length : t === '$manufacturerId' ? hexBytes(model?.manufacturerId).length : LONG.has(t) ? null : 1);
+  const maker = makerOf(model);
+  const lengthOf = (t) => (!t.startsWith('$') ? 1 : t === '$modelId' ? model_.length : t === '$manufacturerId' ? maker.length : LONG.has(t) ? null : 1);
   const parts = [];
+  // Loose: a literal or the model ID that differs is noted, not refused (`diffs`), so the shape
+  // nearest a message the profile cannot read says which byte the manual got wrong. F0, F7 and the
+  // maker's own ID must still match: a message that differs there is another maker's.
+  const diffs = [];
   let fixed = 0;
-  const read = (t, start) => {
+  const read = (t, start, index) => {
     const length = lengthOf(t);
     const span = bytes.slice(start, start + length);
     if (span.length !== length) return false;
-    if (!t.startsWith('$') && span[0] !== parseInt(t, 16)) return false;
-    if (t === '$modelId' && span.some((b, k) => b !== model_[k])) return false;
-    if (t === '$manufacturerId' && span.some((b, k) => b !== hexBytes(model?.manufacturerId)[k])) return false;
-    if (!t.startsWith('$') || t === '$modelId' || t === '$manufacturerId') fixed += length;
+    const expected = !t.startsWith('$') ? [parseInt(t, 16)] : t === '$modelId' ? model_ : t === '$manufacturerId' ? maker : null;
+    if (expected && span.some((b, k) => b !== expected[k])) {
+      const framing = start === 0 || start + length === bytes.length || t === '$manufacturerId' || start <= maker.length;
+      if (!loose || framing) return false;
+      diffs.push({ token: t, index, start, expected, got: span });
+    } else if (expected) fixed += length;
     parts.push({ token: t, start, length });
     return true;
   };
   let head = 0;
   let i = 0;
   for (; i < tokens.length && !LONG.has(tokens[i]); i += 1) {
-    if (!read(tokens[i], head)) return null;
+    if (!read(tokens[i], head, i)) return null;
     head += parts.at(-1).length;
   }
   let tail = bytes.length;
@@ -145,7 +169,7 @@ export function matchShape(shape, model, bytes, { width = 4 } = {}) {
     const length = lengthOf(tokens[j]);
     tail -= length;
     const before = parts.length;
-    if (tail < head || !read(tokens[j], tail)) return null;
+    if (tail < head || !read(tokens[j], tail, j)) return null;
     after.unshift(parts.splice(before)[0]);
   }
   // The long parts in between.
@@ -162,7 +186,7 @@ export function matchShape(shape, model, bytes, { width = 4 } = {}) {
     for (const [k, t] of middle.entries()) {
       const length = widths[k] ?? room - known;
       if (!LONG.has(t)) {
-        if (!read(t, at)) return null;
+        if (!read(t, at, i + k)) return null;
       } else parts.push({ token: t, start: at, length });
       at += length;
     }
@@ -170,7 +194,7 @@ export function matchShape(shape, model, bytes, { width = 4 } = {}) {
   parts.push(...after);
   parts.sort((p, q) => p.start - q.start);
   const device = parts.find((p) => p.token === '$deviceId');
-  return { shape, parts, deviceId: device ? bytes[device.start] : null, fixed };
+  return { shape, parts, deviceId: device ? bytes[device.start] : null, fixed, ...(loose ? { diffs } : {}) };
 }
 
 /**
@@ -208,10 +232,61 @@ export function readMessage(model, bytes, { width = addressWidth(model) } = {}) 
   const best = matches[0];
   // A shape that fits only by its F0, F7 and a device byte says nothing about this message.
   if (!best || best.fixed < 2) {
-    const maker = hexBytes(model?.manufacturerId);
+    const maker = makerOf(model);
     return { bytes, match: null, manufacturer: maker.length > 0 && maker.every((b, k) => bytes[1 + k] === b) };
   }
   return { bytes, match: best };
+}
+
+/**
+ * The shape nearest a message from the profile's maker that fits none of its shapes: the one it
+ * fits with the fewest bytes different, at most two, each a byte of the shape's own (a command
+ * byte, the model ID) and none of the maker's ID. `{ match, diffs, checksum, fits }`, each diff
+ * `{ token, index, start, expected, got }`; null when no shape comes that near.
+ */
+export function nearestShape(model, bytes, { width = addressWidth(model) } = {}) {
+  if (!Array.isArray(bytes) || bytes[0] !== 0xf0) return null;
+  const maker = makerOf(model);
+  if (!maker.length || maker.some((b, k) => bytes[1 + k] !== b)) return null;
+  const near = (model?.messageShapes ?? []).map((s) => matchShape(s, model, bytes, { width, loose: true }))
+    .filter((m) => m && m.diffs.length && m.fixed >= 2)
+    .map((m) => ({ ...m, off: m.diffs.reduce((n, d) => n + d.got.filter((b, k) => b !== d.expected[k]).length, 0), ...checkChecksum(m, bytes) }))
+    .filter((m) => m.off <= 2 && m.diffs.length <= 2)
+    .sort((p, q) => p.off - q.off || (q.checksum !== 'wrong') - (p.checksum !== 'wrong') || q.fixed - p.fixed);
+  const best = near[0];
+  return best ? { match: best, diffs: best.diffs, checksum: best.checksum, fits: best.fits } : null;
+}
+
+/** A template with its `ordinal`th byte (counted as `tokensOf` counts them) put to `value`. */
+function replaceToken(template, ordinal, value) {
+  let k = 0;
+  return template.map((entry) => {
+    const text = String(entry);
+    if (text.startsWith('$')) { k += 1; return entry; }
+    return text.trim().split(/\s+/).map((t) => (k++ === ordinal ? value : t)).join(' ');
+  });
+}
+
+/**
+ * The profile with the bytes a message from the synth corrected: the model ID it carries, or the
+ * shape's own byte (a command byte) it differs in. A shape the profile inherits is copied in with
+ * the family's others first, since a profile's own shapes replace its family's whole. Each corrected
+ * shape notes what the manual had. Returns the next model.
+ */
+export function fixShape(model, merged, near) {
+  const next = JSON.parse(JSON.stringify(model ?? {}));
+  const id = near?.match?.shape?.id;
+  if (!id) return next;
+  const literal = near.diffs.filter((d) => !d.token.startsWith('$'));
+  for (const d of near.diffs) if (d.token === '$modelId') next.modelId = hexOf(d.got);
+  if (!literal.length) return next;
+  if (!(next.messageShapes ?? []).some((s) => s.id === id)) next.messageShapes = JSON.parse(JSON.stringify(merged?.messageShapes ?? []));
+  const shape = next.messageShapes.find((s) => s.id === id);
+  if (!shape) return next;
+  for (const d of literal) shape.template = replaceToken(shape.template, d.index, hexOf(d.got));
+  const was = literal.map((d) => `${hexOf(d.expected)} as ${hexOf(d.got)}`).join(', ');
+  shape.provenance = { ...(shape.provenance ?? {}), corrected: `The synth sent ${was}.` };
+  return next;
 }
 
 /**
@@ -269,4 +344,139 @@ export function askSynth(trials, { send, inbound, accept = () => true, timeoutMs
     first = false;
     next();
   });
+}
+
+// --- The round trip: a value written with the profile's own change message, then asked back ------
+//
+// An answer proves the request and the answer's shape; it says nothing of whether the synth takes a
+// change written the profile's way. Writing one value, asking for it again and finding it changed
+// proves the change message, the parameter's address and its byte together. The value is put back
+// as it was found, and only the edit buffer is written: nothing is stored on the synth.
+
+/** How long the synth is given to take a change before it is asked for the value again. */
+export const SETTLE_MS = 200;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isChange = (shape) => shape?.kind === 'sysex' && tokensOf(shape.template).includes('$address') && tokensOf(shape.template).includes('$encodedValue');
+const isAddressRequest = (shape) => shape?.kind === 'sysex' && !tokensOf(shape.template).includes('$encodedValue')
+  && tokensOf(shape.template).includes('$address') && tokensOf(shape.template).includes('$size');
+
+/** The shape a parameter is written with: its write wire's, else the profile's dt1, else its first change shape. */
+export function writeShapeFor(merged, param) {
+  const shapes = merged?.messageShapes ?? [];
+  const wire = param?.wires?.write;
+  if (wire?.shape) return shapes.find((s) => s.id === wire.shape && isChange(s)) ?? null;
+  if (wire && wire.msg !== 'dt1' && wire.msg !== 'sysex') return null;
+  const changes = shapes.filter(isChange);
+  return changes.find((s) => s.id === 'dt1') ?? changes[0] ?? null;
+}
+
+/** The request a value is asked for with: rq1, else the first that takes an address and a size. */
+export function readShapeFor(merged) {
+  const requests = (merged?.messageShapes ?? []).filter(isAddressRequest);
+  return requests.find((s) => s.id === 'rq1') ?? requests[0] ?? null;
+}
+
+/**
+ * The parameters a round trip can use: one byte of plain 7-bit value at an address on the device,
+ * written and read, the first instance of each. Those read from a manual and not yet confirmed first.
+ */
+export function roundTripParameters(merged) {
+  if (!readShapeFor(merged)) return [];
+  const unconfirmed = (p) => p.provenance?.importedFrom === 'manual' && !p.provenance?.verifiedOnHardware;
+  // A setting of the synth's own (system, global, setup) is listed after the patch's: it is put back
+  // after the trip, but a patch parameter is the one an edit is expected to touch.
+  const setting = (p) => { const sc = merged?.scopes?.[p.scope]; return /system|global|setup|common setting/i.test(`${sc?.kind ?? ''} ${p.scope} ${sc?.label ?? ''}`); };
+  const own = new Map();
+  for (const scope of Object.values(merged?.scopes ?? {})) for (const p of scope?.parameters ?? []) own.set(p.id, p);
+  return resolveParams(merged ?? {})
+    .filter((p) => p.instance === 0 && p.absAddress && (p.size ?? 1) === 1 && (p.encoding?.type ?? 'u7') === 'u7'
+      && p.access?.write !== false && p.access?.read !== false && !p.wiresDeclaredEmpty && writeShapeFor(merged, p))
+    .map((p) => ({ ...p, provenance: own.get(p.paramId)?.provenance ?? null }))
+    .sort((p, q) => unconfirmed(q) - unconfirmed(p) || setting(p) - setting(q));
+}
+
+/**
+ * A value one step from `value` that stays inside the parameter's range: up, else down; for a list of
+ * choices, the next choice's value, else the one before. Null when there is none.
+ */
+export function otherValue(value, range, choices = null) {
+  const wires = [...new Set((choices ?? []).map((c) => c?.wire).filter((w) => Number.isInteger(w) && w >= 0 && w <= 127))].sort((a, b) => a - b);
+  if (wires.length) return wires.find((w) => w > value) ?? [...wires].reverse().find((w) => w < value) ?? null;
+  const lo = Math.max(0, Number.isFinite(range?.min) ? range.min : 0);
+  const hi = Math.min(127, Number.isFinite(range?.max) ? range.max : 127);
+  if (hi <= lo) return null;
+  if (value < hi) return Math.max(lo, value + 1);
+  return value - 1;
+}
+
+/**
+ * Write one parameter and read it back. `{ outcome, before, target, after, restored, deviceId,
+ * write, read, answer }`, outcome one of:
+ *   'written'   - the value read back is the one written: the change message works;
+ *   'unchanged' - the synth answered with the value it had: it ignored the change;
+ *   'other'     - it answered with neither;
+ *   'no-answer' - it answered no request for the value (so nothing was written);
+ *   'unreadable'- it answered, but not with this address's value in a shape the profile reads;
+ *   'no-change' - the profile has no change message, or the range leaves no other value;
+ *   'unsent'    - the port could not send.
+ * `send`, `inbound`, `accept`, `timeoutMs` as for askSynth; `pause(ms)` waits for the synth.
+ */
+export async function roundTrip(merged, param, { send, inbound, accept, deviceId = null, timeoutMs = ANSWER_TIMEOUT_MS, pause = sleep, settleMs = SETTLE_MS, setTimer, clearTimer } = {}) {
+  const write = writeShapeFor(merged, param);
+  const read = readShapeFor(merged);
+  const address = hexBytes(param?.absAddress);
+  const base = { write: write?.id ?? null, read: read?.id ?? null };
+  if (!write || !read || !address.length) return { ...base, outcome: 'no-change' };
+  const width = address.length;
+  const size = [...Array(Math.max(0, width - 1)).fill(0), 1];
+  const timers = { ...(setTimer ? { setTimer } : {}), ...(clearTimer ? { clearTimer } : {}) };
+
+  const valueOf = async (id) => {
+    const trials = requestTrials(read, merged, { address, size }, { deviceId: id });
+    const got = await askSynth(id == null ? trials : trials.slice(0, 1), { send, inbound, accept, timeoutMs, ...timers });
+    if (got.unsent) return { unsent: true };
+    if (!got.trial) return null;
+    const m = readMessage(merged, got.bytes, { width }).match;
+    const at = m?.parts.find((p) => p.token === '$address');
+    const data = m?.parts.find((p) => p.token === '$encodedValue');
+    const same = at && hexOf(got.bytes.slice(at.start, at.start + at.length)) === hexOf(address);
+    if (!m || m.checksum === 'wrong' || !data || !same) return { unreadable: true, bytes: got.bytes };
+    return { value: got.bytes[data.start], deviceId: got.trial.deviceId, answer: m.shape.id };
+  };
+  const writeValue = (id, value) => {
+    const built = buildMessage(write, merged, { deviceId: id ?? undefined, address, data: [value] });
+    return built.bytes ? send(hexOf(built.bytes)) !== false : false;
+  };
+
+  const first = await valueOf(deviceId);
+  if (first?.unsent) return { ...base, outcome: 'unsent' };
+  if (!first) return { ...base, outcome: 'no-answer' };
+  if (first.unreadable) return { ...base, outcome: 'unreadable', bytes: first.bytes };
+  const found = { ...base, before: first.value, deviceId: first.deviceId, answer: first.answer };
+  const target = otherValue(first.value, param.range, param.enum);
+  if (target == null) return { ...found, outcome: 'no-change' };
+  if (!writeValue(first.deviceId, target)) return { ...found, target, outcome: 'unsent' };
+  await pause(settleMs);
+  const second = await valueOf(first.deviceId);
+  // Put it back whatever came of it: the synth may have taken the change and not answered after.
+  writeValue(first.deviceId, first.value);
+  await pause(settleMs);
+  const third = await valueOf(first.deviceId);
+  const restored = third?.value === first.value;
+  const after = second?.value ?? null;
+  const outcome = after == null ? (second?.unreadable ? 'unreadable' : 'no-answer') : after === target ? 'written' : after === first.value ? 'unchanged' : 'other';
+  return { ...found, target, after, restored, outcome };
+}
+
+/**
+ * The profile with a round trip's proof written into it: the parameter's address and byte confirmed
+ * on the hardware and by a round trip, and the shapes it went through confirmed as a check confirms
+ * them. `param` a resolved parameter (its scope and id); `shapes` the ids of the profile's own shapes.
+ */
+export function keepRoundTrip(model, param, shapes, today = new Date().toISOString().slice(0, 10)) {
+  const next = confirmShapes(model, (shapes ?? []).map((id) => ({ id })));
+  const own = next.scopes?.[param?.scope]?.parameters?.find((p) => p.id === param.paramId);
+  if (own) own.provenance = { ...(own.provenance ?? {}), verifiedRoundTrip: true, verifiedOnHardware: today };
+  return next;
 }

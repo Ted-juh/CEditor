@@ -328,6 +328,17 @@ GAIA's are four bytes, `10 00 00 0B`, and give its block's address as the start)
 counts within the block. The start is taken before the entry's own field is added (it would always
 agree with itself), and `manualAtOffset` takes the dump and the session's bytes to offer the right name.
 
+**The message format, on the synth, 2026-12-18.** `utils/formatCheck.js` builds a request from the
+profile's own shapes and reads the answer, and whatever else the synth sends, against them: the shape
+it fits, its device byte, its checksum, a wrong checksum fitted again from the message. Two more since:
+a message from the maker that fits no shape is laid over each shape loosely (`nearestShape`), and one
+or two bytes off a shape (a model ID, a command byte; never F0, F7 or the maker's ID) are named and
+can be taken from the synth (`fixShape`). And `roundTrip` writes one byte, one step away, with the
+change message, asks for it again and puts it back: read back as written, it proves the change
+message, the address and the byte, and keeping it sets `verifiedRoundTrip` on the parameter. A
+request answered proves only the request, which is why this is needed. Held by
+`test/formatCheck.test.js` (a stand-in D-50 with an edit buffer) and a browser check on the GAIA.
+
 **S5, revisited 2026-08-24. All of it is built.** The manual-name paste, the session report and
 save/resume.
 

@@ -42,8 +42,10 @@
   } from '../../utils/captureHarvest.js';
   import { cinfo, cwarn } from '../../stores/console.js';
   import {
-    addressWidth, askSynth, confirmShapes, hexOf, readMessage, requestNeeds, requestShapes, requestTrials,
+    addressWidth, askSynth, confirmShapes, fixShape, hexOf, keepRoundTrip, nearestShape, readMessage, requestNeeds, requestShapes,
+    requestTrials, roundTrip, roundTripParameters,
   } from '../../utils/formatCheck.js';
+  import { resolveParams } from '../../generated/dpd/resolve.mjs';
 
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
   // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
@@ -340,15 +342,15 @@
   let asking = $derived(askable.find((s) => s.id === askChoice) ?? askable.find((s) => unconfirmedShapes.some((u) => u.id === s.id)) ?? askable[0] ?? null);
   let askNeeds = $derived(requestNeeds(asking));
   let modelWidth = $derived(addressWidth(model));
+  // The first parameter's address on the device: its scope's start added, as a request needs it.
   const firstAddress = (m) => {
-    const all = [...(m?.parameters ?? []), ...Object.values(m?.scopes ?? {}).flatMap((sc) => sc?.parameters ?? [])];
-    return all.find((p) => typeof p?.address === 'string' && p.address.trim())?.address ?? '';
+    try { return resolveParams(m ?? {}).find((p) => p.absAddress)?.absAddress ?? ''; } catch { return ''; }
   };
   let askAddress = $state(null);
   let askSize = $state(null);
   let askSlot = $state(0);
   let askBank = $state(0);
-  let addressText = $derived(askAddress ?? (firstAddress(model) || hexOf(Array(modelWidth).fill(0))));
+  let addressText = $derived(askAddress ?? (firstAddress(merged) || hexOf(Array(modelWidth).fill(0))));
   const bytesIn = (text) => String(text ?? '').trim().split(/[\s,]+/).filter(Boolean).map((h) => parseInt(h, 16));
   // An address is as wide as the one asked with, which is how the answer's is told from its data.
   let width = $derived(askNeeds.address && bytesIn(addressText).length ? bytesIn(addressText).length : modelWidth);
@@ -360,10 +362,16 @@
   let formatKept = $state('');
   let answeredId = $state(null);
 
+  // Read again whenever the profile changes: a byte put right makes what was heard fit.
+  let formatReadings = $derived(formatHeard.map((h) => {
+    const reading = readMessage(merged, h.bytes, { width: h.width });
+    return { ...h, reading, near: reading.match || !reading.manufacturer ? null : nearestShape(merged, h.bytes, { width: h.width }) };
+  }));
+
   /** Each shape's evidence: how many messages fitted it, and the checksums every wrong one fits. */
   let shapeEvidence = $derived.by(() => {
     const out = new Map();
-    for (const h of formatHeard) {
+    for (const h of formatReadings) {
       const m = h.reading.match;
       if (!m) continue;
       const e = out.get(m.shape.id) ?? { ok: 0, wrong: 0, fits: null, via: new Set() };
@@ -376,10 +384,14 @@
       out.set(m.shape.id, e);
     }
     // A request the synth answered in a shape that fits is proven as well.
-    for (const h of formatHeard) {
+    for (const h of formatReadings) {
       if (!h.via || !h.reading.match || h.reading.match.checksum === 'wrong') continue;
       const e = out.get(h.via) ?? { ok: 0, wrong: 0, fits: null, via: new Set() };
       if (!out.has(h.via)) { e.ok += 1; out.set(h.via, e); }
+    }
+    // A round trip proves the shapes it went through.
+    for (const id of tripShapes) {
+      if (!out.has(id)) out.set(id, { ok: 1, wrong: 0, fits: null, via: new Set() });
     }
     return out;
   });
@@ -396,8 +408,65 @@
   }));
 
   function heardFormat(bytes, via = null, deviceId = null) {
-    const reading = readMessage(merged, bytes, { width });
-    formatHeard = [{ key: formatHeard.length + 1, bytes, via, deviceId, reading }, ...formatHeard].slice(0, 30);
+    formatHeard = [{ key: formatHeard.length + 1, bytes, via, deviceId, width }, ...formatHeard].slice(0, 30);
+  }
+
+  /** The synth's bytes put into the profile where a message came near a shape: a model ID, a command byte. */
+  function useSynthBytes(near) {
+    const next = fixShape($state.snapshot(model), $state.snapshot(merged), $state.snapshot(near));
+    if (next.modelId !== model.modelId) model.modelId = next.modelId;
+    if (next.messageShapes && JSON.stringify(next.messageShapes) !== JSON.stringify($state.snapshot(model.messageShapes))) model.messageShapes = next.messageShapes;
+    formatKept = `${nearText(near)} Put right from the synth's message. Ctrl+Z undoes it.`;
+    cinfo(`[capture] ${formatKept}`);
+  }
+  const nearText = (near) => near.diffs.map((d) => (d.token === '$modelId'
+    ? `Model ID ${hexOf(d.expected)} in the profile, ${hexOf(d.got)} from the synth.`
+    : `${near.match.shape.id} has ${hexOf(d.expected)} where the synth sent ${hexOf(d.got)} (byte ${d.start + 1}).`)).join(' ');
+
+  // --- Write and read back: the change message proved by the synth taking it ---------------------
+  let tripChoices = $derived(roundTripParameters(merged));
+  let tripChoice = $state('');
+  let tripParam = $derived(tripChoices.find((p) => p.resolvedId === tripChoice) ?? tripChoices[0] ?? null);
+  let tripRunning = $state(false);
+  let tripResult = $state(null);
+  let tripKept = $state(new Set());
+  /** The profile's shapes a successful round trip went through. */
+  let tripShapes = $derived(tripResult?.outcome === 'written' ? [tripResult.write, tripResult.read, tripResult.answer].filter(Boolean) : []);
+
+  async function writeAndReadBack() {
+    if (!tripParam || !sendRequest) return;
+    tripRunning = true;
+    tripResult = null;
+    const param = $state.snapshot(tripParam);
+    const result = await roundTrip($state.snapshot(merged), param, {
+      send: sendRequest, inbound: latestMidiInputMessage, accept: (message) => fromDevice(message, role), deviceId,
+    });
+    tripRunning = false;
+    tripResult = { ...result, param };
+    if (result.deviceId != null) answeredId = result.deviceId;
+    cinfo(`[capture] Write and read back ${param.name ?? param.paramId}: ${tripText(tripResult)}`);
+  }
+  function tripText(r) {
+    const name = r.param?.name ?? r.param?.paramId;
+    switch (r.outcome) {
+      case 'written': return `Read ${r.before}, wrote ${r.target} with ${r.write}, read back ${r.target}${r.restored ? `, put ${r.before} back` : `; putting ${r.before} back was not confirmed`}. The change message works, and ${name} is at ${r.param?.absAddress}.`;
+      case 'unchanged': return `Read ${r.before}, wrote ${r.target} with ${r.write}, read back ${r.before}: the synth did not take the change. Check ${r.write}'s command byte, and that the synth receives SysEx (some need it switched on, or "protect" off).`;
+      case 'other': return `Read ${r.before}, wrote ${r.target}, read back ${r.after}. The address may hold something else, or the value is stored another way.`;
+      case 'no-answer': return `No answer to ${r.read ?? 'the request'} for ${r.param?.absAddress}. Ask the synth above first; nothing was written.`;
+      case 'unreadable': return `The synth answered, but not with ${r.param?.absAddress}'s value in a shape the profile reads. Nothing was written.`;
+      case 'unsent': return 'The message could not be sent. Map the synth\'s MIDI output under its device role.';
+      default: return `${name}'s range leaves no other value to write, or the profile has no change message.`;
+    }
+  }
+  function keepTrip() {
+    if (tripResult?.outcome !== 'written') return;
+    const own = tripShapes.filter((id) => ownShapeIds.has(id) && !model.messageShapes.find((s) => s.id === id)?.provenance?.verifiedOnHardware);
+    const next = keepRoundTrip($state.snapshot(model), tripResult.param, own);
+    model.messageShapes = next.messageShapes;
+    if (next.scopes) model.scopes = next.scopes;
+    tripKept = new Set([...tripKept, tripResult.param.resolvedId]);
+    formatKept = `${tripResult.param.name ?? tripResult.param.paramId} marked confirmed by a round trip${own.length ? `, and ${own.join(', ')}` : ''}. Ctrl+Z undoes it.`;
+    cinfo(`[capture] ${formatKept}`);
   }
 
   async function askTheSynth() {
@@ -552,15 +621,33 @@
           {:else}<button class="btn" onclick={() => (formatListening = false)}>Stop listening</button>{/if}
         </div>
       {/if}
+      {#if tripChoices.length}
+        <div class="row fmt-trip">
+          <span class="vmeta">Write one value and read it back:</span>
+          <select class="field" value={tripParam?.resolvedId} onchange={(e) => { tripChoice = e.currentTarget.value; tripResult = null; }} aria-label="Parameter to write">
+            {#each tripChoices as p (p.resolvedId)}<option value={p.resolvedId}>{p.name ?? p.paramId} ({p.absAddress})</option>{/each}
+          </select>
+          <button class="btn fmt-trip-go" onclick={writeAndReadBack} disabled={tripRunning || formatAsking || !sendRequest}>{tripRunning ? 'Writing and reading…' : 'Write and read back'}</button>
+        </div>
+        {#if tripResult}
+          <p class={['note', 'fmt-trip-result', tripResult.outcome === 'written' ? '' : 'warn']} data-outcome={tripResult.outcome}>
+            {#if tripResult.outcome !== 'written'}<TriangleAlert size={11} />{/if} {tripText(tripResult)}</p>
+          {#if tripResult.outcome === 'written' && !tripKept.has(tripResult.param.resolvedId)}
+            <div class="row"><button class="btn primary fmt-trip-keep" onclick={keepTrip}><CircleCheck size={12} />
+              Mark {tripResult.param.name ?? tripResult.param.paramId} and {tripShapes.join(', ')} confirmed</button></div>
+          {/if}
+        {/if}
+        <p class="vmeta">The value is put back afterwards. The patch's parameters are listed before the synth's own settings.</p>
+      {/if}
       {#if !bridged && !sendRequest}
         <p class="note warn"><TriangleAlert size={11} /> Nothing is sent or heard outside the app. In CEditor, map the
           synth's MIDI ports under its device role.</p>
       {/if}
       {#if formatNote}<p class="note warn fmt-note"><TriangleAlert size={11} /> {formatNote}</p>{/if}
 
-      {#if formatHeard.length}
+      {#if formatReadings.length}
         <ul class="fmt-heard">
-          {#each formatHeard as h (h.key)}
+          {#each formatReadings as h (h.key)}
             {@const m = h.reading.match}
             <li class={['fmt-msg', m ? (m.checksum === 'wrong' ? 'wrong' : 'fits') : 'none']}>
               <span class="fmt-what">{#if m}{m.checksum === 'wrong' ? '✗' : '✓'} <b>{m.shape.id}</b>{:else}? <b>no shape</b>{/if}</span>
@@ -571,6 +658,8 @@
                     ? `Fits, but the checksum is not ${m.shape.checksum?.type} from ${m.shape.checksum?.from}: it is ${m.fits.map((f) => `${f.type} from ${f.from}`).join(' or ')}.`
                     : `Fits, but the checksum is none the engine computes from any part of it.`}
                   {#if m.deviceId != null}Device byte {hexOf([m.deviceId])}.{/if}
+                {:else if h.near}Near <b>{h.near.match.shape.id}</b>: {nearText(h.near)}
+                  <button class="btn fmt-fix" onclick={() => useSynthBytes(h.near)}>Use the synth's {h.near.diffs.length === 1 ? 'byte' : 'bytes'}</button>
                 {:else if h.reading.manufacturer}The maker's, in a shape the profile does not have: compare it with the shapes (a model ID or a command misread).
                 {:else}Not the maker's: another device on the port, or a universal message.{/if}
               </span>
@@ -902,6 +991,8 @@
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
   .fmt-in { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #999; }
   .fmt-in .field { flex: 0 0 120px; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .fmt-trip select.field { flex: 0 1 260px; }
+  .fmt-fix { margin-left: 6px; padding: 1px 8px; font-size: 10.5px; }
   .fmt-heard { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
   .fmt-msg { display: grid; grid-template-columns: 110px 1fr; gap: 2px 10px; font-size: 11px; padding: 6px 8px;
     border: 1px solid #2E2E2E; border-radius: 5px; background: #1C1C1C; }
