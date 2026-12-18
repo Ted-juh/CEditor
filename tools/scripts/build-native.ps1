@@ -12,6 +12,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "Invoke-Logged.ps1")
+. (Join-Path $PSScriptRoot "Sync-WebDependencies.ps1")
 
 function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -60,11 +61,7 @@ if (-not $SkipWeb) {
     $webRoot = Join-Path $repoRoot "CE\web"
     Push-Location $webRoot
     try {
-        if (-not (Test-Path "node_modules")) {
-            Write-Host "Installing web dependencies (npm ci)..."
-            Invoke-Logged 'npm ci'
-            if ($LASTEXITCODE -ne 0) { throw "npm ci failed." }
-        }
+        Sync-WebDependencies $webRoot
         Write-Host "Building the web bundle (npm run build)..."
         Invoke-Logged 'npm run build'
         if ($LASTEXITCODE -ne 0) { throw "Web bundle build failed." }
