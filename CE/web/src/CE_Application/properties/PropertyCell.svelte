@@ -62,6 +62,7 @@
 
 <div
   class="property-cell"
+  data-path={path || undefined}
   class:span-1={span === 1}
   class:span-2={span === 2}
   class:span-3={span === 3}

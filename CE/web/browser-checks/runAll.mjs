@@ -32,7 +32,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CHECKS = [
   'run', 'textPlacement', 'playerInbound', 'playerHostKeys', 'playerKeys', 'playerMenu', 'playerMenuBar', 'playerUi', 'playerIcons', 'learnChips', 'effectsTab', 'assetsTab',
   'screenTab', 'apiTab', 'libraryTab', 'sourceLink', 'fromSelection', 'animationTab', 'animationDesigner', 'scenePlayback', 'shapeClip', 'panelMotion',
-  'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'panelShot',
+  'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'panelShot', 'tutorial',
   'releaseWorkflow', 'numberCellSelection', 'displayGapReview', 'ctrl49Screen', 'screenLayoutEditor', 'pageSwitches', 'noteModules',
   'hostWorkspace', 'performanceTools', 'soundsPage', 'stageScreen', 'pluginPresets', 'songsPage',
   'templateLabels', 'macroSetKnob', 'setSwatches', 'anatomyForms', 'panelFile', 'valuesSidebar',

@@ -152,6 +152,15 @@ puts it in a tab again. CEditor remembers which of the two you used last. **F1**
 keyboard shortcut. When you hover over a setting in the properties panel, the **Info** bar at its
 bottom explains what the setting does.
 
+**Help → Tutorials** takes you through a task in the editor itself. **Your first button** makes a
+toggle button on a new panel, names it, gives it a colour and a second colour for when it is on,
+binds it to CC 64, tries it in Preview, shows it in the MIDI monitor, saves the panel and ends on the
+Export tab. A ring marks the next thing to click and a box beside it says what to do; each step moves
+on once you have done it. Where a step asks for one click, clicks elsewhere are ignored, so you
+cannot lose your place; **Esc** still closes a menu. **Back** returns to the step before, **Skip**
+goes on without doing a step, and **×** leaves the tutorial. What you made stays. The first time
+CEditor starts, it offers this tutorial once.
+
 ## 3. Building a panel
 
 ### Starting a panel
@@ -3821,6 +3830,7 @@ an open panel the items are greyed out.
 | Item | Shortcut | What it does |
 |---|---|---|
 | **Documentation** | | Opens the manuals, with search. |
+| **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button**. |
 | **Keyboard Shortcuts** | F1 | Lists every shortcut. |
 | **Check for Updates** | | Checks for a newer version and shows the result in About. |
 | **About CEditor** | | The version, the licence notices and the last update check. |

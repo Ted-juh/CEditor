@@ -207,6 +207,7 @@
         {#each stateTargetOptions as option}
           <button
             class="state-chip"
+            data-state-target={option.id}
             class:selected={selectedStateName === option.id}
             class:active-target={activeStateTarget === option.id}
             onclick={() => selectState(option.id)}

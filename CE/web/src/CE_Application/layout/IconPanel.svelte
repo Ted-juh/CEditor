@@ -260,6 +260,7 @@
       {@const Icon = category.icon}
       <button
         class="icon-btn category-btn"
+        data-tour="insert-group-{category.id}"
         class:active={openFlyoutId === category.id}
         title={`${category.label} — ${category.count} components`}
         aria-haspopup="menu"
@@ -314,6 +315,7 @@
   <div class="rail-section preview-section">
     <button
       class="icon-btn rail-toggle"
+      data-tour="preview"
       class:active={previewOn}
       title={previewTitle}
       aria-pressed={previewOn}
@@ -338,6 +340,7 @@
   <div class="panel-toggles">
     <button
       class="icon-btn rail-toggle"
+      data-tour="toggle-display"
       class:active={displayToggleOn && showDisplayPanel}
       title={displayToggleOn ? 'Display dock — colours, gradients, align, device, console' : 'Panels are unavailable in this workspace'}
       aria-pressed={displayToggleOn && showDisplayPanel}

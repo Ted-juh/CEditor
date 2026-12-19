@@ -3,6 +3,9 @@
 This walkthrough covers creating a control, connecting it to MIDI, testing it, saving it and
 exporting a VST3. You can design and save a panel without connecting any hardware.
 
+To do much of this with CEditor pointing at each click, choose **Help → Tutorials → Your first
+button**.
+
 ## Create a panel and control
 
 Choose **File → New Panel** (Ctrl+N). Give it a name and choose **Blank**, or use **Synth basics**

@@ -1,0 +1,105 @@
+/**
+ * The tutorial running, if one is: which, the step it is on, and the panel it made. The layer over
+ * the editor (layout/TutorialOverlay.svelte) draws it; the steps (tutorials/*.js) say what to point
+ * at and when a step is done, from the context built here out of the editor's own stores.
+ */
+import { get, writable } from 'svelte/store';
+import { activePanel, panels, selectedComponentIds } from './panels.js';
+import { panelPreviewSessions, previewModeEnabled } from './interactionPreview.js';
+import { setStateEditScopeBase, stateEditScope } from './stateEditScope.js';
+import { flatControls } from '../utils/containment.js';
+import { readStoredBool, writeStoredJson } from '../utils/localStorageState.js';
+import { buttonTutorial, fillColour, onColour } from '../tutorials/buttonTutorial.js';
+
+export const TUTORIALS = [buttonTutorial];
+const OFFERED_KEY = 'ceditor.tutorials.offered';
+
+/** null, or { id, index, panelIds (the panels there were before it began), panelId, baseline }. */
+export const tutorial = writable(null);
+
+export function tutorialById(id) {
+  return TUTORIALS.find((t) => t.id === id) ?? null;
+}
+
+export function startTutorial(id = 'button') {
+  const def = tutorialById(id);
+  if (!def) return false;
+  writeStoredJson(OFFERED_KEY, true);
+  tutorial.set({ id, index: 0, panelIds: get(panels).map((p) => p.id), panelId: null, baseline: {} });
+  enterStep();
+  return true;
+}
+
+export function leaveTutorial() {
+  tutorial.set(null);
+}
+
+/** Forward a step: what the step leaves behind first (`after`), then the next one's baseline. */
+export function nextStep() {
+  const state = get(tutorial);
+  const def = state && tutorialById(state.id);
+  if (!def) return;
+  def.steps[state.index]?.after?.(API);
+  if (state.index >= def.steps.length - 1) { leaveTutorial(); return; }
+  tutorial.update((s) => ({ ...s, index: s.index + 1 }));
+  enterStep();
+}
+
+export function backStep() {
+  const state = get(tutorial);
+  if (!state || state.index <= 0) return;
+  tutorial.update((s) => ({ ...s, index: s.index - 1 }));
+  enterStep();
+}
+
+/** What a step may do to the editor as it ends. */
+const API = {
+  editButtonItself: () => setStateEditScopeBase(),
+};
+
+/** What the toggle was as a step begins, so the step can tell a change the person made. */
+function enterStep() {
+  const ctx = tutorialContext(() => null);
+  tutorial.update((s) => (s ? { ...s, panelId: ctx.panel?.id ?? s.panelId, baseline: { fill: fillColour(ctx.control), on: onColour(ctx.control) } } : s));
+}
+
+/**
+ * Whether to offer the tutorial: the first time the editor starts, and never again once it has been
+ * offered, taken or turned down.
+ */
+export function shouldOfferTutorial() {
+  return !readStoredBool(OFFERED_KEY, false);
+}
+
+export function markTutorialOffered() {
+  writeStoredJson(OFFERED_KEY, true);
+}
+
+/**
+ * The context a step's hints and `done` read. `find` is the layer's: it gives the element on screen
+ * for a selector, or null.
+ */
+export function tutorialContext(find) {
+  const state = get(tutorial);
+  const all = get(panels);
+  const known = new Set(state?.panelIds ?? []);
+  // The tutorial's panel: the one it settled on, else the first made since it began.
+  const panel = all.find((p) => p.id === state?.panelId) ?? all.find((p) => !known.has(p.id)) ?? null;
+  const front = get(activePanel);
+  const selectedIds = get(selectedComponentIds);
+  const toggles = flatControls(panel?.controls ?? []).filter((c) => c?._children?.Core?.controlType === 'ToggleButton');
+  const control = toggles.find((c) => selectedIds.has(c._children.Core.id)) ?? toggles[0] ?? null;
+  const id = control?._children?.Core?.id;
+  const scope = get(stateEditScope);
+  return {
+    panel,
+    panelActive: !!panel && front?.id === panel.id,
+    control,
+    selected: !!id && selectedIds.has(id),
+    previewOn: get(previewModeEnabled) === true,
+    session: id ? get(panelPreviewSessions)?.[id] ?? null : null,
+    stateName: scope?.mode === 'state' ? String(scope.stateName ?? '') : '',
+    baseline: state?.baseline ?? {},
+    find,
+  };
+}

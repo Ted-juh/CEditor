@@ -538,7 +538,7 @@
   }
 </script>
 
-<div class="properties-panel property-theme" style="width: {clampedWidth}px;">
+<div class="properties-panel property-theme" data-tour-zone="properties" style="width: {clampedWidth}px;">
   {#if $activePanel || standaloneComponent}
     <!-- Toolbar area — aligns with editor tab bar (34px) -->
     <PropertiesToolbar

@@ -156,7 +156,7 @@
 
       <div class="dialog-actions">
         <button class="btn ghost" onclick={closeNewPanelDialog}>Cancel</button>
-        <button class="btn primary" onclick={create}>Create Panel</button>
+        <button class="btn primary" data-tour="new-panel-create" onclick={create}>Create Panel</button>
       </div>
     </div>
   </div>
