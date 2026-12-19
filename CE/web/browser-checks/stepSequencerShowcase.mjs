@@ -201,8 +201,12 @@ try {
       assert.ok(run[3].some((s) => s.flash > 0), 'decay');
     });
     check('Trigger: a ring spreads from each lit cell; the rows that play light their names', () => {
-      const growing = run[2].filter((s) => s.ripple.length).map((s) => Math.max(...s.ripple));
-      assert.ok(growing.length > 5 && Math.max(...growing) > Math.min(...growing) + 4, growing.slice(0, 8).join(' '));
+      // Every ring drawn, not the largest of each frame: rings overlap, a new one every step and each
+      // lasting four, so the largest in a frame is always one well spread, and on a busy page (Windows,
+      // 2026-12-19) the largest ranged 27 to 31 over the whole run. A ring just started is small.
+      const frames = run[2].filter((s) => s.ripple.length);
+      const radii = frames.flatMap((s) => s.ripple);
+      assert.ok(frames.length > 5 && Math.max(...radii) > Math.min(...radii) + 4, `${frames.length} frames, rings ${Math.min(...radii).toFixed(1)} to ${Math.max(...radii).toFixed(1)}`);
       assert.deepEqual([...new Set(run[4].flatMap((s) => s.rowLit))].sort(), ['Hat', 'Kick', 'Snare']);
     });
   }
