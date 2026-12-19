@@ -5,7 +5,8 @@
  *
  * A step is
  *   { id, title, text, hints, done(ctx), manual?, free? }
- * - `hints`, in order of preference: { target, when?, text, area? }; `text` may be a function of the context. The first whose `when` passes and whose
+ * - `hints`, in order of preference: { target, when?, text, area?, side? }; `text` may be a function of
+ *   the context, and `side` ('below', 'above', 'left', 'right') is where the bubble goes if it fits. The first whose `when` passes and whose
  *   target is on screen is the one pointed at. A step that takes several clicks lists its later
  *   clicks first ("Create Panel" in the dialog, else "New Panel" in the open menu, else the File
  *   menu), so the pointer follows the person without the step having to track where they are.
@@ -51,7 +52,7 @@ function safe(fn) {
  * window pixels. `zone`, the panel the target is in (Properties, the dock), is what the bubble goes
  * beside when it is beside the target, so it never lies over the fields next to it.
  */
-export function placeBubble(target, bubble, viewport, gap = 16, margin = 8, zone = null) {
+export function placeBubble(target, bubble, viewport, gap = 16, margin = 8, zone = null, prefer = '') {
   const { width: bw, height: bh } = bubble;
   const { width: vw, height: vh } = viewport;
   const clampX = (x) => Math.max(margin, Math.min(vw - bw - margin, x));
@@ -67,7 +68,8 @@ export function placeBubble(target, bubble, viewport, gap = 16, margin = 8, zone
     { side: 'below', x: midX, y: target.y + target.height + gap, fits: target.y + target.height + gap + bh <= vh - margin },
     { side: 'above', x: midX, y: target.y - gap - bh, fits: target.y - gap - bh >= margin },
   ];
-  const pick = sides.find((s) => s.fits) ?? sides[2];
+  // A hint may ask for a side, where the bubble would cover what sits next to its target.
+  const pick = sides.find((s) => s.side === prefer && s.fits) ?? sides.find((s) => s.fits) ?? sides[2];
   return { x: clampX(pick.x), y: clampY(pick.y), side: pick.side };
 }
 

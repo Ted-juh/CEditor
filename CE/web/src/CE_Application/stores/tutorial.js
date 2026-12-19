@@ -14,8 +14,9 @@ import { readStoredBool, writeStoredJson } from '../utils/localStorageState.js';
 import { buttonTutorial, fillColour, onColour } from '../tutorials/buttonTutorial.js';
 import { dockTour } from '../tutorials/dockTour.js';
 import { knobValue, synthTutorial } from '../tutorials/synthTutorial.js';
+import { manualTutorial } from '../tutorials/manualTutorial.js';
 
-export const TUTORIALS = [buttonTutorial, synthTutorial, dockTour];
+export const TUTORIALS = [buttonTutorial, synthTutorial, manualTutorial, dockTour];
 const OFFERED_KEY = 'ceditor.tutorials.offered';
 
 /**

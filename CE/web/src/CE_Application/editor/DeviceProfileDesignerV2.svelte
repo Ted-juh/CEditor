@@ -353,6 +353,7 @@
         {#each section.items.filter((item) => realScreens.has(item.id)) as item (item.id)}
           <div
             class={['tnode', activeScreen === item.id && 'active']}
+            data-tour="dpd-{item.id}"
             role="button" tabindex="0"
             onclick={() => activeScreen = item.id}
             onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (activeScreen = item.id)}
@@ -422,7 +423,7 @@
            which state was last saved, so undoing back to it clears this again
            instead of leaving it stuck on. -->
       <div class="ft">Editing the new-DPD model for <b>{model.id}</b>{#if dirty} · <b>unsaved changes</b>{/if}{#if saveStatus} · <b style="color:var(--accent)">{saveStatus}</b>{/if}</div>
-      <button class="btn" onclick={() => save()}>Save to engine</button>
+      <button class="btn" data-tour="dpd-save" onclick={() => save()}>Save to engine</button>
       <button class="btn primary" onclick={() => exportProfile()}>Export portable profile ⇩</button>
     </div>
   {/if}

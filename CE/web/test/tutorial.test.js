@@ -9,6 +9,7 @@ import { currentHint, insideAny, padRect, placeBubble, stepCount, stepDone } fro
 import { buttonTutorial, ccBinding, fillColour, labelText, onColour } from '../src/CE_Application/tutorials/buttonTutorial.js';
 import { DOCK_STAGES, dockStage, dockTour } from '../src/CE_Application/tutorials/dockTour.js';
 import { knobValue, parameterBinding, synthTutorial } from '../src/CE_Application/tutorials/synthTutorial.js';
+import { manualTutorial } from '../src/CE_Application/tutorials/manualTutorial.js';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/CE_Application');
 
@@ -64,6 +65,9 @@ test('the bubble sits beside the target, beside its whole panel, or in the middl
   // No room either side: below, and always inside the window.
   const wide = placeBubble({ x: 20, y: 40, width: 1360, height: 30 }, bubble, viewport);
   assert.equal(wide.side, 'below');
+  // A hint can ask for a side, and gets it where it fits.
+  assert.equal(placeBubble({ x: 100, y: 300, width: 40, height: 40 }, bubble, viewport, 16, 8, null, 'below').side, 'below');
+  assert.equal(placeBubble({ x: 100, y: 800, width: 40, height: 40 }, bubble, viewport, 16, 8, null, 'below').side, 'right');
   const centre = placeBubble(null, bubble, viewport);
   assert.deepEqual([centre.side, centre.x, centre.y], ['centre', 540, 370]);
 });
@@ -141,7 +145,7 @@ const sources = (() => {
 
 test('every place the tutorials point at is marked in the editor', () => {
   const dockTools = DOCK_STAGES.flatMap((stage) => stage.tools.map((t) => `[data-tour="dock-tab-${t.id}"]`));
-  const selectors = [...buttonTutorial.steps, ...dockTour.steps, ...synthTutorial.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
+  const selectors = [...buttonTutorial.steps, ...dockTour.steps, ...synthTutorial.steps, ...manualTutorial.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
     .filter((t) => typeof t === 'string').concat(dockTools);
   // The part a template fills in names something: a tab or group id, a component type, a menu.
   const named = (part) => [`id: '${part}'`, `type: '${part}'`, `    ${part}: [`].some((form) => sources.includes(form));
@@ -222,4 +226,29 @@ test('Connect your synth: each step done by what the person did', () => {
   assert.equal(stepDone(st('turn'), at({ previewOn: true, knobSession: { valueOverrideEnabled: true, valueOverride: 0.6 } })), true);
   assert.equal(stepDone(st('turn'), at({ previewOn: false, knobSession: { valueOverrideEnabled: true, valueOverride: 0.6 } })), false);
   assert.equal(st('sync').manual, 'Finish');
+});
+
+test('A device profile from a manual: each step read from what the Designer shows', () => {
+  const st = (id) => manualTutorial.steps.find((x) => x.id === id);
+  // What is on screen, as the layer's find gives it.
+  const at = (...shown) => ({ find: (sel) => (shown.includes(sel) ? { textContent: '' } : null) });
+  assert.deepEqual(manualTutorial.steps.map((x) => x.id), ['designer', 'screen', 'open', 'chart', 'start', 'format', 'capture', 'ask', 'save']);
+  assert.equal(stepDone(st('designer'), at('[data-tour="dpd-manual"]')), true);
+  assert.equal(stepDone(st('screen'), at('[data-tour="dpd-manual"]')), false);
+  assert.equal(stepDone(st('screen'), at('[data-tour="dpd-manual"].active')), true);
+  assert.equal(stepDone(st('open'), at('.screen.active .mi-file')), true);
+  assert.equal(stepDone(st('start'), at('[data-tour="manual-verify"]')), true);
+  // A manual with no message format has nothing to add: the step is done; one with it, once it is added.
+  assert.equal(stepDone(st('format'), at()), true);
+  assert.equal(stepDone(st('format'), at('[data-tour="manual-format"]')), false);
+  assert.equal(stepDone(st('format'), at('[data-tour="manual-format"]', '[data-tour="manual-verify-format"]')), true);
+  assert.equal(stepDone(st('capture'), at('[data-tour="dpd-capture"].active')), true);
+  const saved = { find: (sel) => (sel === '.stagefoot .ft' ? { textContent: 'Editing … · Saved ✓' } : null) };
+  assert.equal(stepDone(st('save'), saved), true);
+  assert.equal(stepDone(st('save'), at()), false);
+  // The chart step: reading, then a scan's pages to choose, then the rows, else a word on its own.
+  assert.equal(currentHint(st('chart'), at('[data-tour="manual-rows"]')).selector, '[data-tour="manual-rows"]');
+  assert.equal(currentHint(st('chart'), at('[data-tour="manual-pictures"]', '[data-tour="manual-rows"]')).selector, '[data-tour="manual-pictures"]');
+  assert.match(currentHint(st('chart'), at()).text, /^No rows were found/);
+  assert.deepEqual([st('chart').manual, st('ask').manual], ['Next', 'Next']);
 });

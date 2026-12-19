@@ -132,7 +132,7 @@
     clearTimeout(nudgeTimer);
   });
 
-  let place = $derived(placeBubble(ring, bubbleSize, viewport, 16, 8, zone));
+  let place = $derived(placeBubble(ring, bubbleSize, viewport, 16, 8, zone, hint?.side ?? ''));
   let dim = $derived(!!ring && !step?.free);
   let lit = $derived(area ?? ring);
 </script>

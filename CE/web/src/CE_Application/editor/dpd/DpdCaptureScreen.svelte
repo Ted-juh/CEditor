@@ -638,7 +638,7 @@
           {#if askNeeds.size}<label class="fmt-in">Size <input class="field" value={sizeText} onchange={(e) => (askSize = e.currentTarget.value)} aria-label="Size" /></label>{/if}
           {#if askNeeds.bank}<label class="fmt-in">Bank <input class="field" type="number" min="0" max="127" bind:value={askBank} aria-label="Bank" /></label>{/if}
           {#if askNeeds.slot}<label class="fmt-in">{askNeeds.bank ? 'Program' : 'Slot'} <input class="field" type="number" min="0" max="127" bind:value={askSlot} aria-label={askNeeds.bank ? 'Program' : 'Slot'} /></label>{/if}
-          <button class="btn primary fmt-ask" onclick={askTheSynth} disabled={formatAsking || !sendRequest}>{formatAsking ? 'Waiting for the synth…' : 'Ask the synth'}</button>
+          <button class="btn primary fmt-ask" data-tour="capture-ask" onclick={askTheSynth} disabled={formatAsking || !sendRequest}>{formatAsking ? 'Waiting for the synth…' : 'Ask the synth'}</button>
           {#if !formatListening}<button class="btn fmt-listen" onclick={() => (formatListening = true)}><Radio size={12} /> Listen</button>
           {:else}<button class="btn" onclick={() => (formatListening = false)}>Stop listening</button>{/if}
         </div>

@@ -236,7 +236,7 @@
       { label: 'New Component from 3D Model...', action: () => newComponentFrom3dModel() },
       { label: 'Open Component from Library...', action: () => openSavedCustomComponent() },
       { type: 'separator' },
-      { label: 'New Device Profile', action: () => newDeviceProfile() },
+      { label: 'New Device Profile', tour: 'menu-new-device-profile', action: () => newDeviceProfile() },
       { label: 'Open Device Profile', action: () => openDeviceProfile() },
       { label: 'Import Device Profile...', action: () => importDeviceProfile() },
       { label: 'Discover Device (MIDI-CI)...', action: () => discoverDeviceProfile() },

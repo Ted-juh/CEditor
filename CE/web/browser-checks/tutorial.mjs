@@ -16,6 +16,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
 import { DOCK_STAGES } from '../src/CE_Application/tutorials/dockTour.js';
+import { textPdf } from '../test/support/pdfFixture.js';
 
 const shots = process.argv[2] || '';
 if (shots) mkdirSync(shots, { recursive: true });
@@ -351,6 +352,78 @@ const synth = await page.evaluate(async (id) => {
 check('the synth is connected as the steps left it', () => assert.deepEqual(synth, { out: 'synth-out', in: 'synth-in', profile: 'tutorial-synth', parameter: 'cutoff', dryRun: false }));
 assert.equal((await state()).open, false);
 
+// A device profile from a manual: a manual written for this check, a CC chart on its first page and
+// Roland's way of printing its SysEx messages on its second.
+const MANUAL = Buffer.from(textPdf([[
+  { x: 50, y: 40, text: 'Control Change List', size: 16 },
+  { x: 50, y: 70, text: 'CC#' }, { x: 90, y: 70, text: 'Parameter' }, { x: 300, y: 70, text: 'Range' },
+  { x: 50, y: 92, text: '74' }, { x: 90, y: 92, text: 'Cutoff' }, { x: 300, y: 92, text: '0-127' },
+  { x: 50, y: 105, text: '71' }, { x: 90, y: 105, text: 'Resonance' }, { x: 300, y: 105, text: '0-127' },
+  { x: 50, y: 118, text: '73' }, { x: 90, y: 118, text: 'Attack' }, { x: 300, y: 118, text: '0-127' },
+], [
+  { x: 50, y: 40, text: 'Roland Exclusive Messages', size: 14 },
+  { x: 50, y: 70, text: 'Data Set 1 DT1 (12H)' },
+  { x: 50, y: 84, text: 'F0H 41H dev 14H 12H aaH bbH ccH ddH ... eeH sum F7H' },
+  { x: 50, y: 110, text: 'Request Data 1 RQ1 (11H)' },
+  { x: 50, y: 124, text: 'F0H 41H dev 14H 11H aaH bbH ccH ssH ttH uuH sum F7H' },
+  { x: 50, y: 150, text: 'The model ID of the D-50 is 14H.' },
+  { x: 50, y: 164, text: 'Example: F0 41 10 14 12 00 00 00 18 68 F7' },
+]], { title: 'Tutorial Synth MIDI Implementation' }));
+await page.evaluate(async () => {
+  const { startTutorial } = await window.__ceImport('/src/CE_Application/stores/tutorial.js');
+  startTutorial('manual');
+});
+await waitTitle('A new device profile');
+await waitRing('[data-tour="menu-File"]');
+await click('[data-tour="menu-File"]');
+await waitRing('[data-tour="menu-new-device-profile"]');
+await click('[data-tour="menu-new-device-profile"]');
+await waitTitle('From the manual');
+await waitRing('[data-tour="dpd-manual"]');
+await click('[data-tour="dpd-manual"]');
+await waitTitle('Open the manual');
+await waitRing('[data-tour="manual-open"]');
+await shot('tutorial-manual-open');
+await page.setInputFiles('.screen.active .mi-open input[type=file]', { name: 'tutorial-synth.pdf', mimeType: 'application/pdf', buffer: MANUAL });
+await waitTitle('Find the chart', 30000);
+await waitRing('[data-tour="manual-rows"]');
+await shot('tutorial-manual-rows');
+check('a new profile, From the manual, a manual opened, its rows rung', () => {});
+await click('.tutorial-bubble .tb-btn.primary');
+
+await waitTitle('Start the profile');
+await waitRing('[data-tour="manual-add"]');
+await page.locator('.screen.active .mi-label input').fill('Tutorial Synth');
+await click('[data-tour="manual-add"]');
+await waitTitle('How its messages are built');
+await waitRing('[data-tour="manual-format"]');
+await click('[data-tour="manual-format"]');
+await waitRing('[data-tour="manual-add-format"]');
+await shot('tutorial-manual-format');
+await click('[data-tour="manual-add-format"]');
+check('the profile started from the rows, then the message format added', () => {});
+
+await waitTitle('Check it on the synth');
+await waitRing('[data-tour="manual-verify-format"]');
+await click('[data-tour="manual-verify-format"]');
+await waitTitle('Ask the synth');
+await waitRing('[data-tour="capture-ask"]');
+await shot('tutorial-manual-ask');
+await click('.tutorial-bubble .tb-btn.primary');
+check('Capture, at Ask the synth', () => {});
+
+await waitTitle('Save it');
+await waitRing('[data-tour="dpd-save"]');
+// No engine in a browser to save to: skipped, which ends the tutorial.
+await click('.tutorial-bubble .tb-btn:not(.primary):last-child');
+await page.waitForTimeout(200);
+assert.equal((await state()).open, false);
+const profile = await page.evaluate(() => ({
+  params: Number(document.querySelector('[data-tour="dpd-params"] .ct')?.textContent ?? 0),
+  shapes: Number(document.querySelector('[data-tour="dpd-messages"] .ct')?.textContent ?? 0),
+}));
+check('the profile has the chart\'s three parameters and the manual\'s messages', () => assert.ok(profile.params >= 3 && profile.shapes >= 2, JSON.stringify(profile)));
+
 assert.deepEqual(kit.failures, [], kit.failures.join('\n'));
 await kit.close();
-console.log('tutorial: the button tutorial runs from the offer to Finish, the dock tour from Help, and Connect your synth');
+console.log('tutorial: the button tutorial runs from the offer to Finish, the dock tour from Help, Connect your synth, and a profile from a manual');
