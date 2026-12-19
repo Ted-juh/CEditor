@@ -41,6 +41,8 @@
 import { validateProfile } from '../generated/dpd/validate.mjs';
 import { addressColumns, describeBlock, deviceAddress, lineKey, readAddressMap } from './addressMap.js';
 import { dumpCandidates, trimLayout } from './manualDump.js';
+import { offsetCandidates } from './offsetTables.js';
+import { byteTables } from './byteTables.js';
 import { findMessages } from './manualFormat.js';
 
 /** The files it reads, for a file dialog. */
@@ -446,6 +448,34 @@ const addressHex = (bytes) => bytes.map((b) => b.toString(16).toUpperCase().padS
 const addressValue = (bytes) => bytes.reduce((n, b) => n * 128 + b, 0);
 const BIT_PATTERN = /^[01][01a-z]{3}\s?[01a-z]{4}$/;
 const isBitPattern = (s) => BIT_PATTERN.test(norm(s)) && /[a-z]/.test(norm(s));
+/**
+ * A byte of a MIDI message in binary ("0kkk kkkk", "1011 nnnn"), however a picture gives it: "Okkk kkkk",
+ * "101] nnnn", "Ovvy vvvv". Two groups of four, of noughts, ones and one letter, and what those are taken for.
+ */
+const isBits = (text) => {
+  const s = norm(text);
+  if (!/^\S{3,5}\s\S{3,5}$|^\S{7,8}$/.test(s)) return false;
+  const chars = [...s.replace(/\s/g, '')];
+  if (chars.length < 7 || chars.length > 9) return false;
+  const bits = chars.filter((c) => /[01OoQIl|!\])}]/.test(c)).length;
+  const counts = new Map();
+  for (const c of chars) if (/[a-z]/.test(c)) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const most = Math.max(0, ...counts.values());
+  return (/[01]/.test(s) && bits >= 7) || (most >= 3 && /^[01OoQIl|\])}]/.test(s) && bits + most >= chars.length - 2);
+};
+/**
+ * A line of a scanned page that says what the bytes of a message are: "kkkkkkk = 12 - 108" and "where
+ * nnnn + 1 = channel #" under it, or a byte table's row whose binary did not come through ("b  ?  Roland
+ * ID #"). Not a parameter.
+ */
+const aboutBytes = (text) => /^\W*(?:where\s+)?([a-z])\w?\1{1,6}\w?\s*(?:=|\+)/.test(text)
+  || /\b(?:device|model|roland|command)\W{0,2}\s?[1il]d\b|\baddress\s+[ml]sb\b|\bend\s*of\s*system\b/i.test(text);
+
+/** The one-page MIDI Implementation Chart: what the synth sends and takes, a row a message type. */
+const isImplementationChart = (page) => {
+  const text = page.lines.map((line) => norm(line.text)).join(' ');
+  return /implem\w*\s+chart|transmitted\s+recogni[sz]ed\s+remarks/i.test(text) && /basic\s.*channel/i.test(text) && /true\s*voice|remarks|aux\s*mes/i.test(text);
+};
 const isBorder = (text) => /^[\s+\-=_|.:*~]+$/.test(text);
 
 function wordy(text) {
@@ -580,9 +610,13 @@ export function findCandidates(pages) {
   // A message diagram written down a table a byte a row (1111 0000  System Exclusive) is the format's,
   // read by manualFormat.js: its rows are bytes of a message, not parameters.
   const diagramLines = new Set();
+  // A table whose rows are counted from their block's start ("0  WG Pitch Coarse  0 - 72"): its own
+  // reader, which checks each row against the count (offsetTables.js).
+  const counted = offsetCandidates(pages ?? []);
   for (const m of findMessages(pages ?? [])) {
     for (let l = m.line; l <= (m.lastLine ?? m.line); l += 1) diagramLines.add(`${m.page}:${l}`);
   }
+  for (const at of byteTables(pages ?? []).taken) diagramLines.add(at);
   // An address map set in two columns is read a column at a time, and its blocks found: where each
   // starts, and which block each parameter row is in (addressMap.js). The tables of blocks are not
   // parameters.
@@ -610,14 +644,21 @@ export function findCandidates(pages) {
   for (const page of pages ?? []) {
     // A picture is read only once its page has been read from the picture (manualScan.js).
     if (page.imageOnly && !page.scanned) { previous = null; continue; }
+    const chart = isImplementationChart(page);
     let firstOnPage = true;
     for (const line of page.lines) {
       const text = norm(line.text);
       if (!text || isBorder(text)) continue;
       const key = lineKey(page.number, line);
+      if (counted.claimed.has(`p${page.number}l${line.line}`)) { previous = null; header = null; quiet = 0; continue; }
       if (map.blockRows.has(key)) { previous = null; quiet = 0; continue; }
       const cells = tableCells(line.cells).map((cell) => ({ ...cell, text: norm(cell.text) })).filter((cell) => cell.text);
       if (!cells.length) continue;
+
+      // A row of a MIDI message's bytes ("1011 nnnn  0000 0111  0vvv vvvv  Main Volume"), or of a byte
+      // table ("d  0001 0100  Model-ID #"): what the message is, not a parameter.
+      const bits = cells.map((cell) => isBits(cell.text));
+      if (page.scanned && (bits.filter(Boolean).length >= 2 || bits[0] || (bits[1] && cells[0].text.length <= 3) || aboutBytes(text))) { previous = null; continue; }
 
       const columns = readHeader(cells, { ccContext });
       if (columns) {
@@ -692,6 +733,8 @@ export function findCandidates(pages) {
       }
       quiet = 0;
       const blockName = row.address ? map.blockOf.get(value || spread ? (value ?? spread).start : key) : null;
+      // The chart's "Basic Channel  1-16" and "Note Number  0-127" are no parameters. A controller in it is.
+      if (chart && row.cc == null) { previous = null; continue; }
       const bytes = value ?? spread;
       const block = blockName ? map.blocks.get(blockName) : null;
       if (block) row.group = block.name;
@@ -719,8 +762,8 @@ export function findCandidates(pages) {
   const declared = settleAddresses(rows).filter((row) => !dumpLines.has(`${row.page}:${row.line}`)
     && !(row.cc == null && diagramLines.has(`${row.page}:${row.line}`)));
   markRepeats(declared);
-  for (const row of fromDumps) tables.add(row.table);
-  return { rows: [...declared, ...fromDumps], tables: [...tables] };
+  for (const row of [...counted.rows, ...fromDumps]) tables.add(row.table);
+  return { rows: [...declared, ...counted.rows, ...fromDumps].sort((a, b) => a.page - b.page), tables: [...tables] };
 }
 
 function rowUnderHeader(cells, header, { scanned = false } = {}) {
@@ -1447,7 +1490,13 @@ export function layDumps(model, placed, doc = 0) {
 /** The key a scope has in the model, for a parameter's resolved id ("global.osc-1-detune"). */
 const scopeKeyOf = (scopes, scope) => Object.keys(scopes).find((k) => scopes[k] === scope);
 
-const acceptedRows = (rows) => (rows ?? []).filter((row) => row.accepted && norm(row.name) && !(row.cc != null && row.cc > 127));
+/**
+ * A row of a block that comes several times (a patch's partials, placed unevenly): a row for each, in
+ * the block it is in there.
+ */
+const atEachPlace = (row) => (row.places?.length ? row.places.map((place) => ({ ...row, group: row.group === row.table ? place.name : row.group, block: place })) : [row]);
+
+const acceptedRows = (rows) => (rows ?? []).filter((row) => row.accepted && norm(row.name) && !(row.cc != null && row.cc > 127)).flatMap(atEachPlace);
 
 /**
  * The accepted rows as a new DPD model: `{ ok, profile, summary: { cameThrough, needsYou }, errors }`.

@@ -237,11 +237,10 @@
       for (const number of numbers) {
         if (stopped || opened !== forManual) break;
         ocr = { ...ocr, page: number, status: `Reading page ${number}` };
-        const source = manual.kind === 'pdf'
-          ? (await renderPdfPageGray(manual.doc, number, { createCanvas: blankCanvas })).gray
-          : pictures.get(number);
+        const drawn = manual.kind === 'pdf' ? await renderPdfPageGray(manual.doc, number, { createCanvas: blankCanvas }) : null;
+        const source = drawn ? drawn.gray : pictures.get(number);
         if (!source) continue;
-        const page = await readScannedPage(source, recogniser.engine, { signal: controller.signal });
+        const page = await readScannedPage(source, recogniser.engine, { signal: controller.signal, enlarged: drawn ? Math.max(1, drawn.dpi / 300) : 1 });
         if (stopped || opened !== forManual) break;
         const url = await pictureUrl(shrinkGray(page.image, SHOWN_WIDTH));
         // The picture is the page now: its lines measured on it, and it shown in its place.
@@ -800,6 +799,7 @@
         <div class="mi-edit">
           <div class="mi-from">Read from {selected.scanned ? 'the picture of ' : ''}page {selected.page}, line {selected.line}{#if selected.table}{` · ${selected.table}`}{/if}</div>
           {#if selected.dump}<div class="mi-from mi-place">Byte {selected.dump.offset}{selected.dump.size ? ` and ${selected.dump.offset + 1}` : ''}{selected.dump.bits ? `, bits ${selected.dump.bits.from} to ${selected.dump.bits.to}` : ''} of the dump's data{selected.nrpn != null ? ` · NRPN ${selected.nrpn}` : ''}</div>{/if}
+          {#if selected.places?.length}<div class="mi-from mi-place">A parameter in each of: {selected.places.map((p) => `${p.name} (${p.base})`).join(', ')}</div>{/if}
           <div class="mi-raw" title="The line as the manual prints it">{selected.text}</div>
           <div class="mi-grid">
             <label>Name<input id="mi-edit-name" bind:value={selected.name} /></label>

@@ -59,6 +59,31 @@ export function drawChart(rows, { title = 'Control Change List', dpi = 300, pt =
   return { gray: grayFromRgba(rgba, w, h), columns };
 }
 
+/**
+ * A page set in columns, as a synth's MIDI sheet is: `columns` is a list of `{ x, stops, lines }`, in
+ * points: each column's left edge, its tab stops from there, and its lines, each a list of cells (one
+ * a stop) or one string. Returns `{ gray }`.
+ */
+export function drawColumns(columns, { dpi = 300, pt = 8, width = 8.3 } = {}) {
+  const px = (points) => (points * dpi) / 72;
+  const lineHeight = px(pt * 1.6);
+  const w = Math.round(width * dpi);
+  const h = Math.round(px(pt * 5) + lineHeight * Math.max(...columns.map((c) => c.lines.length)));
+  const canvas = createCanvas(w, h);
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#111111';
+  g.textBaseline = 'alphabetic';
+  g.font = `${px(pt)}px ${FAMILY}`;
+  for (const { x, stops, lines } of columns) {
+    lines.forEach((line, i) => {
+      for (const [k, text] of [line].flat().entries()) if (text) g.fillText(text, px(x + stops[k]), px(pt * 3) + i * lineHeight);
+    });
+  }
+  return { gray: grayFromRgba(g.getImageData(0, 0, w, h).data, w, h) };
+}
+
 function random(seed) {
   let s = seed >>> 0 || 1;
   return () => {

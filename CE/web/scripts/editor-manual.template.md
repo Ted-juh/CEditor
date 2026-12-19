@@ -2187,6 +2187,14 @@ Device Profile**. Its screens are listed on the left:
   … with commas) are read the same way: each byte read again as hex, and a message with a byte the
   reader is unsure of left out rather than built with a guess.
 
+  **Older Roland sheets** (the D-50 and synths like it) number their parameters by an offset, and say
+  in another table where each block starts. The reader puts the two together: one row in the list
+  becomes a parameter in every block it belongs to, and the row says which. The offsets count up by
+  one, so one that was hard to read is known from the rows around it. A range is checked against the
+  values printed beside it; where they disagree it is left out. Rows the manual keeps for later
+  ("Extension") start unticked. These sheets print their messages in binary, with what each byte is
+  beside it. The reader uses those words, and leaves out a message whose command it cannot confirm.
+
   **Check them on the synth.** After the rows are in the profile, **Check them on the synth** opens
   **Capture** on a list of what came from the manual. Each parameter is named in turn: press
   **Listen**, move that control on the synth from one end to the other, and Capture says what the synth

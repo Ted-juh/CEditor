@@ -25,6 +25,7 @@ import { CHECKSUM_ALGORITHMS, computeChecksum } from './checksums.js';
 import { validateProfile } from '../generated/dpd/validate.mjs';
 import { blockDumps, linkToFormat } from './manualImport.js';
 import { readDumps, readPacking, trimLayout } from './manualDump.js';
+import { byteTables } from './byteTables.js';
 
 const validate = (model) => { const { ok, errors } = validateProfile(model); return { ok, errors }; };
 
@@ -466,9 +467,9 @@ export function templateOf(diagram) {
 }
 
 const KEYWORDS = [
-  ['roland-7bit', /two'?s\s*comp(?:lement|\.)|2'?s\s*comp(?:lement|\.)|value\s*of\s*0\s*for\s*the\s*lower\s*7\s*bits|lower\s*7\s*bits\s*(?:are|is|become|becomes)\s*0|gives?\s*0\s*in\s*the\s*lower\s*7\s*bits|subtract(?:ed|ing)?\s+(?:it\s+)?from\s+128|128\s*minus|inverted?\s+and\s+(?:add|plus)/i],
+  ['roland-7bit', /two'?s\s*comp(?:lement|\.)|2'?s\s*comp(?:lement|\.)|value\s*of\s*0\s*for\s*the\s*lower\s*7\s*bits|lower\s*7\s*bits\s*(?:are|is|become|becomes)\s*0|(?:least\s*sig\w*|lower)\s*(?:7|seven)\s*bits\s*(?:are|is|become|becomes)\s*(?:0|zero)|must\s*be\s*[0OG]{2}H?\W{0,3}7\s*bits|gives?\s*0\s*in\s*the\s*lower\s*7\s*bits|subtract(?:ed|ing)?\s+(?:it\s+)?from\s+128|128\s*minus|inverted?\s+and\s+(?:add|plus)/i],
   ['xor-7bit', /exclusive[\s-]*or|\bxor\b|\beor\b/i],
-  ['sum-7bit', /lower\s*7\s*bits\s*of\s*(?:the\s*)?sum|(?:sum|data)\b[^.]{0,30}?(?:and|&)\s*(?:0x|\$)?7fh?|modulo\s*128|mod\s*128|least\s*significant\s*7\s*bits/i],
+  ['sum-7bit', /lower\s*7\s*bits\s*of\s*(?:the\s*)?sum|(?:sum|data)\b[^.]{0,30}?(?:and|&)\s*(?:0x|\$)?7fh?|modulo\s*128|mod\s*128|least\s*sig\w*\s*7\s*bits(?!\s*(?:are|is|become|becomes)\s*(?:0|zero))/i],
   ['none', /no\s*check\s*sum|without\s*(?:a\s*)?check\s*sum|check\s*sum\s*(?:is\s*)?(?:not\s*used|none)/i],
 ];
 
@@ -533,6 +534,19 @@ function exampleFits(example, diagram) {
     startRoles: starts.map((k) => byStart.get(k)),
     to: (diagram.checksumAt != null ? diagram.checksumAt + shift : ex.length - 1) - 1,
   };
+}
+
+/**
+ * The worked examples of a scan whose every byte was read right, which their own checksums show: those one
+ * algorithm holds for, where it does for two of them, or for one and is the algorithm the manual's words
+ * give. One digit misread in an example (08 for 03) breaks its sum, and says nothing about the algorithm.
+ */
+function readRight(examples, hints) {
+  const ADDRESS = 5;
+  const fits = (a) => examples.filter((e) => computeChecksum(a.id, e.bytes.slice(ADDRESS, -2)) === e.bytes.at(-2));
+  const best = CHECKSUM_ALGORITHMS.filter((a) => a.width === 1).map((a) => ({ held: fits(a), hinted: hints.some((h) => h.id === a.id) }))
+    .sort((a, b) => b.held.length - a.held.length || Number(b.hinted) - Number(a.hinted))[0];
+  return best && (best.held.length >= 2 || (best.held.length === 1 && best.hinted)) ? best.held : [];
 }
 
 /**
@@ -699,7 +713,13 @@ export function readMessageFormat(pages) {
   // A byte table may run on over the page break: each page is read with the start of the next one
   // after it, and keeps only the messages that start on it.
   const list = pages ?? [];
-  const messages = list.flatMap((page, n) => {
+  // A scan's byte tables in binary are read by their words (byteTables.js). Where a manual has them, what
+  // the byte-by-byte reading makes of a scanned page stands only if it has the same model ID.
+  const worded = byteTables(list);
+  const tabled = worded.messages.map((m) => ({ ...describe(m), commandName: m.commandName }));
+  const model = tabled[0]?.modelId.join();
+  const scannedPages = new Set(list.filter((p) => p.scanned).map((p) => p.number));
+  const messages = [...tabled, ...list.flatMap((page, n) => {
     const read = (lines) => {
       const next = list[n + 1];
       const carry = next ? (pageColumns(next) ?? next.lines ?? []).slice(0, 20).map((l) => ({ ...l, line: (lines.at(-1)?.line ?? 0) + 1000 + l.line })) : [];
@@ -713,12 +733,12 @@ export function readMessageFormat(pages) {
     // other column's lines is shorter).
     const weight = (found) => found.length * 1000 + found.reduce((n, m) => n + m.tokens.length, 0);
     return weight(split) > weight(whole) ? split : whole;
-  });
+  }).filter((m) => !scannedPages.has(m.page) || (!worded.taken.has(`${m.page}:${m.line}`) && (!tabled.length || m.example || m.modelId.join() === model)))];
   const firstPass = messages.filter((m) => !m.example);
   const width = addressWidth(firstPass);
   const diagrams = firstPass.map((d) => settleRoles(d, width));
-  const examples = messages.filter((m) => m.example && m.bytes.length >= 6);
   const hints = checksumHints(pages);
+  const examples = [...readRight(worded.examples, hints), ...messages.filter((m) => m.example && m.bytes.length >= 6)];
   const commands = readCommands(pages);
   const stated = readModelId(pages);
   const vendor = diagrams.find((d) => d.manufacturer.length && d.manufacturer[0] < 0x7e) ?? null;
@@ -767,7 +787,7 @@ export function readMessageFormat(pages) {
     lastLine: d.lastLine,
     bbox: d.bbox,
     command: d.command,
-    commandName: d.command != null ? commands.get(d.command)?.name ?? commandLabel(d) : null,
+    commandName: d.commandName ?? (d.command != null ? commands.get(d.command)?.name ?? commandLabel(d) : null),
     template: templateOf(d),
     roles: d.roles,
     // A message that carries no data asks for it: an address and a size (RQ1), an address alone, a

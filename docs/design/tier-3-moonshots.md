@@ -226,7 +226,18 @@ read on request, from the same review screen. What was built, against the plan a
   (`generated/parameterVocabulary.json`, 2,308 words, `npm run gen:name-vocabulary`). A word that is a
   word, or a number, is never touched; every mend says what was read. On the answer key, measured with
   each chart's own profile left out of the vocabulary: 493 names exact rather than 487, none that was
-  read right changed.)*
+  read right changed.*
+- *Real scans, 2026-12-19. Everything above was measured on pages drawn and then spoiled. The first real
+  ones, two scans of a Roland D-50's MIDI sheet at 200 dpi, gave 204 rows of which 196 were flagged, no
+  offset right, and a message format with the wrong maker. Four things were missing. The page is now drawn
+  at a whole multiple of the scan's own resolution and smoothed, since drawing it at 300 dpi bent the
+  letters. A page in two columns is read a column at a time. The sheet numbers its parameters by an
+  offset and says elsewhere where each block starts (`utils/offsetTables.js`): the count, the values shown
+  beside a range and the two printings of each start check one another. And its messages are a byte a row
+  in binary, which is the worst thing to read off a picture, with words beside it, which are the best
+  (`utils/byteTables.js`): a row is known by its words, and a command has to be confirmed twice.
+  `test/manualRolandSheet.test.js` holds these on a made-up sheet; the manuals are Roland's and are not
+  in the repository.)*
 
 **S3 — Verification handoff.** Feed the extracted names, and any candidate addresses, into the
 Capture Session's verify mode (Mode C), so the flow is *import → verify → done* rather than

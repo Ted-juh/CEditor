@@ -609,6 +609,12 @@ export function flattenCurl(img, curl, { fill = 255 } = {}) {
   return out;
 }
 
+/** How much a page's print wants enlarging for its characters to be TARGET_GLYPH tall; 1 where it has none. */
+export function printScale(gray) {
+  const glyph = median(glyphBlobs(inkBlobs(sauvola(smoothGray(gray), { radius: 25, k: SAUVOLA_K }))).filter((b) => b.y1 - b.y0 >= 5).map((b) => b.y1 - b.y0 + 1));
+  return glyph ? TARGET_GLYPH / glyph : 1;
+}
+
 /**
  * The page made readable: `{ ink, gray, angle, scale, curl, blobs }`. `ink` is black and white, straightened
  * and sized, with dust taken out: what the recogniser reads. `gray` is the same page before its ink was
@@ -682,6 +688,9 @@ export function paperShade(img) {
   return 255;
 }
 
+/** How many times an enlarged scan is smoothed, to take its pixels' stairs off. */
+const STAIRS = 2;
+
 /** Each pixel the mean of the nine round it. */
 export function smoothGray(img) {
   const { width: w, height: h, data } = img;
@@ -701,6 +710,118 @@ export function smoothGray(img) {
     for (let x = 0; x < w; x += 1) out.data[y * w + x] = (across[up + x] + across[y * w + x] + across[down + x]) / 3;
   }
   return out;
+}
+
+/**
+ * The page as the recogniser reads it best: the grey of the print, its soft edges with it, on white
+ * paper. `ink` says where the print is and the page's own grey is kept within `reach` pixels of it, made
+ * to run from white to black; everything else (grain, a shadow, a rule taken out of the ink) is paper.
+ * Read in black and white alone, a real scan at 200 dpi (Roland's D-50, 2026-12-19) lost digits its
+ * edges tell apart; read as grey alone, a spoiled page reads its grain and shadows too.
+ */
+export function printOf(ink, gray, { reach = 2 } = {}) {
+  const { width: w, height: h } = ink;
+  // Near the ink: the darkest of it within reach, along the rows and then down the columns.
+  const near = runningExtreme(runningExtreme(ink, reach, 1, false), reach, 0, false);
+  let dark = 0;
+  let n = 0;
+  for (let i = 0; i < ink.data.length; i += 1) if (ink.data[i] === 0) { dark += gray.data[i]; n += 1; }
+  dark = n ? dark / n : 0;
+  const paper = Math.max(dark + 1, paperShade(gray));
+  const out = grayImage(w, h, 255);
+  for (let i = 0; i < out.data.length; i += 1) {
+    if (near.data[i] !== 0) continue;
+    const v = ((gray.data[i] - dark) / (paper - dark)) * 255;
+    // Ink is never lighter than its edge: under a shadow's end the sum could wash a thin stroke out.
+    out.data[i] = Math.max(0, Math.min(ink.data[i] === 0 ? 120 : 255, v));
+  }
+  return out;
+}
+
+/**
+ * The pieces a page is recognised in, `[x0, y0, x1, y1]` each: a page set in two columns is read a
+ * column at a time, since the recogniser given both at once takes a row of each for one line, whose
+ * baselines differ, and misreads both. The gutter is an upright strip near the middle that no mark
+ * crosses, wide enough not to be the space between two words. A line set across both columns (a title)
+ * is a piece of its own. One piece, the whole page, where there is no such strip. Where the words are
+ * is all that is taken from a piece: what is a column and what is a table's gap is decided from them.
+ */
+export function readingPieces(blobs, width, height) {
+  const whole = [[0, 0, width, height]];
+  const glyphs = glyphBlobs(blobs).filter((b) => b.y1 - b.y0 + 1 >= TARGET_GLYPH * 0.4 && b.y1 - b.y0 + 1 <= TARGET_GLYPH * 2.5);
+  if (glyphs.length < 200) return whole;
+  const step = 4;
+  const bins = new Array(Math.ceil(width / step) + 1).fill(0);
+  for (const b of glyphs) for (let x = Math.floor(b.x0 / step); x <= Math.floor(b.x1 / step); x += 1) bins[x] += 1;
+  const few = glyphs.length * 0.002;
+  let best = null;
+  let from = null;
+  for (let x = Math.floor((width * 0.35) / step); x <= Math.ceil((width * 0.65) / step) + 1; x += 1) {
+    if (x <= (width * 0.65) / step && bins[x] <= few) { from ??= x; continue; }
+    if (from != null && (!best || x - from > best[1] - best[0])) best = [from, x];
+    from = null;
+  }
+  if (!best || (best[1] - best[0]) * step < TARGET_GLYPH * 2.5) return whole;
+  const at = ((best[0] + best[1]) / 2) * step;
+  const left = glyphs.filter((b) => b.x1 <= at).length;
+  const right = glyphs.filter((b) => b.x0 >= at).length;
+  if (left < glyphs.length * 0.2 || right < glyphs.length * 0.2) return whole;
+  // What crosses the strip is a line set across the page: its rows are read whole, between the columns'.
+  const strip = [best[0] * step, best[1] * step];
+  const bands = glyphs.filter((b) => b.x1 >= strip[0] && b.x0 <= strip[1])
+    .map((b) => [Math.max(0, b.y0 - TARGET_GLYPH * 0.6), Math.min(height, b.y1 + TARGET_GLYPH * 0.6)]).sort((a, b) => a[0] - b[0]);
+  const runs = [];
+  for (const [y0, y1] of bands) {
+    if (runs.length && y0 <= runs.at(-1)[1]) { runs.at(-1)[1] = Math.max(runs.at(-1)[1], y1); runs.at(-1)[2] += 1; } else runs.push([y0, y1, 1]);
+  }
+  // One mark alone in the strip is a speck, not a title's letters.
+  const merged = runs.filter((run) => run[2] >= 2);
+  const pieces = [];
+  let y = 0;
+  for (const [y0, y1] of [...merged, [height, height]]) {
+    if (y0 - y > TARGET_GLYPH) pieces.push([0, y, at, y0], [at, y, width, y0]);
+    if (y1 > y0) pieces.push([0, y0, width, y1]);
+    y = y1;
+  }
+  return pieces.map((piece) => piece.map(Math.round));
+}
+
+/**
+ * The page's words, read a piece at a time and placed on the page: `{ words, columns }`. `columns` is
+ * true where the pieces are two columns of text and not the two sides of one table, and each word then
+ * carries its `column`, 0 or 1.
+ */
+async function readWords(print, blobs, engine) {
+  const pieces = readingPieces(blobs, print.width, print.height);
+  if (pieces.length === 1) return { words: (await engine.recognize(encodePgm(print))).words, columns: false };
+  const at = pieces.find(([x0, , x1]) => x0 === 0 && x1 < print.width)[2];
+  const out = [];
+  for (const [x0, y0, x1, y1] of pieces) {
+    const { words } = await engine.recognize(encodePgm(cropGray(print, [x0, y0, x1, y1])));
+    const placed = words.map((w) => ({ ...w, baseline: w.baseline + y0, bbox: [w.bbox[0] + x0, w.bbox[1] + y0, w.bbox[2] + x0, w.bbox[3] + y0] }));
+    // A line across both columns goes with the left one, whole.
+    const across = placed.some((w) => w.bbox[0] < at && w.bbox[2] > at);
+    for (const w of placed) out.push({ ...w, column: !across && w.bbox[0] >= at ? 1 : 0 });
+  }
+  return { words: out, columns: apart(out) };
+}
+
+/**
+ * Whether the lines of two columns are set apart from one another. A table's right side has a line level
+ * with each of its left side's; two columns of text are level only where they happen to be.
+ */
+function apart(words) {
+  const levels = (column) => {
+    const out = [];
+    for (const y of words.filter((w) => w.column === column).map((w) => w.baseline).sort((p, q) => p - q)) {
+      if (out.length && y - out.at(-1).at(-1) <= TARGET_GLYPH / 4) out.at(-1).push(y); else out.push([y]);
+    }
+    return out.map((ys) => ys[Math.floor(ys.length / 2)]);
+  };
+  const left = levels(0);
+  const right = levels(1);
+  const level = right.filter((y) => left.some((z) => Math.abs(y - z) < TARGET_GLYPH / 8)).length;
+  return Math.min(left.length, right.length) >= 12 && level < Math.min(left.length, right.length) * 0.75;
 }
 
 /** The image as a binary PGM, a format every build of the recogniser reads. */
@@ -727,16 +848,37 @@ export function cropGray(img, [x0, y0, x1, y1], pad = 0) {
   return out;
 }
 
+/** The resolution a page that is one picture was scanned at, in dpi; null where the page is not one. */
+async function scannedDpi(pdfPage, base) {
+  const { fnArray, argsArray } = await pdfPage.getOperatorList();
+  let widest = 0;
+  for (let i = 0; i < fnArray.length; i += 1) {
+    // Paint a picture: pdf.js gives its name, width and height, or the picture itself.
+    const [first, width, height] = Array.isArray(argsArray[i]) ? argsArray[i] : [];
+    const w = typeof first === 'string' ? width : first?.width;
+    const h = typeof first === 'string' ? height : first?.height;
+    if (!(w > 200 && h > 200)) continue;
+    // Only a picture the shape of the page covers it.
+    if (Math.abs((w / h) / (base.width / base.height) - 1) < 0.04) widest = Math.max(widest, w);
+  }
+  return widest ? widest / (base.width / 72) : null;
+}
+
 /**
  * A PDF page drawn as grey at `dpi`: `{ gray, dpi }`. `createCanvas(width, height)` gives a canvas pdf.js
  * can draw into (the page's own, an OffscreenCanvas, or Node's @napi-rs/canvas in the tests). A page
  * so large that `dpi` would pass `maxPixels` is drawn at the resolution that fits, and says which.
+ *
+ * A page that is a scan whose print is small at `dpi` is drawn again larger (`fit`), at a whole number of
+ * times the scan's own resolution. pdf.js draws a black and white scan a pixel for a pixel, so a 200 dpi
+ * one at 300 has every other pixel doubled and every stroke one of two widths: Roland's D-50 manual lost
+ * a third of its numbers to that. Its stairs are then smoothed.
  */
-export async function renderPdfPageGray(doc, number, { dpi = 300, createCanvas, maxPixels = 25e6 } = {}) {
+export async function renderPdfPageGray(doc, number, { dpi = 300, createCanvas, maxPixels = 45e6, fit = true } = {}) {
   const page = await doc.getPage(number);
-  try {
+  const draw = async (at) => {
     const base = page.getViewport({ scale: 1 });
-    let scale = dpi / 72;
+    let scale = at / 72;
     if (base.width * base.height * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (base.width * base.height));
     const viewport = page.getViewport({ scale });
     const width = Math.max(1, Math.ceil(viewport.width));
@@ -745,6 +887,20 @@ export async function renderPdfPageGray(doc, number, { dpi = 300, createCanvas, 
     await page.render({ canvas, viewport, background: '#ffffff' }).promise;
     const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
     return { gray: grayFromRgba(data, width, height), dpi: scale * 72 };
+  };
+  try {
+    const base = page.getViewport({ scale: 1 });
+    const first = await draw(dpi);
+    if (!fit || first.dpi < dpi) return first;
+    const native = await scannedDpi(page, base);
+    if (!native || native >= dpi) return first;
+    const enlarge = printScale(first.gray);
+    const most = Math.floor(Math.sqrt(maxPixels / (base.width * base.height)) / (native / 72));
+    const times = Math.min(most, Math.round((dpi * enlarge) / native));
+    if (enlarge <= 1.1 || native * times <= dpi) return first;
+    const drawn = await draw(native * times);
+    for (let i = 0; i < STAIRS; i += 1) drawn.gray = smoothGray(drawn.gray);
+    return drawn;
   } finally {
     page.cleanup?.();
   }
@@ -1012,15 +1168,17 @@ const asDigits = (text) => [...text].map((c) => LOOKS_LIKE_DIGIT[c] ?? c).join('
 
 /**
  * A page from its picture, as S1's lines. `gray` is the page (from a PDF drawn at about 300 dpi, or an
- * image file); `engine` reads it (tesseractEngine). Returns `{ lines, width, height, image, angle,
+ * image file); `engine` reads it (tesseractEngine); `enlarged` is how much past 300 dpi it was drawn. Returns `{ lines, width, height, image, angle,
  * scale, curl, words }`, where `image` is the conditioned page the lines' boxes are measured on.
  */
-export async function readScannedPage(gray, engine, { signal = null } = {}) {
-  const { ink, gray: shown, angle, scale, curl, blobs } = conditionScan(gray);
+export async function readScannedPage(gray, engine, { signal = null, enlarged = 1 } = {}) {
+  const { ink, gray: shown, angle, scale: resized, curl, blobs } = conditionScan(gray);
+  // How much larger the print is read than a page at 300 dpi has it, however that came about: what
+  // says whether its numbers can be trusted (COARSE_SCALE).
+  const scale = resized * enlarged;
   if (signal?.aborted) throw abortError();
-  // The black and white page, not the grey: measured on charts spoiled every way test/manualScan.test.js
-  // spoils them, the recogniser read the grey worse in each, and a faded one hardly at all.
-  const { words } = await engine.recognize(encodePgm(ink));
+  const print = printOf(ink, shown);
+  const { words, columns } = await readWords(print, blobs, engine);
   const unread = unreadInk(blobs, words);
   const digitWidth = pageDigitWidth(words);
   const runs = [];
@@ -1034,10 +1192,15 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
       const [x0, y0, x1, y1] = word.bbox;
       const pad = Math.round((y1 - y0) * 0.6) + 4;
       // The word alone, with paper round it, as digits only.
-      const piece = cropGray(ink, [x0 - 2, y0 - 2, x1 + 2, y1 + 2], pad);
-      const second = (await engine.recognize(encodePgm(piece), { digits: true })).words;
-      const again = second.map((w) => w.text).join('');
-      const sure = second.length ? Math.min(...second.map((w) => w.confidence)) : 0;
+      const piece = cropGray(print, [x0 - 2, y0 - 2, x1 + 2, y1 + 2], pad);
+      const look = async (scale) => {
+        const second = (await engine.recognize(encodePgm(scale === 1 ? piece : transformGray(piece, { scale })), { digits: true })).words;
+        return { text: second.map((w) => w.text).join(''), sure: second.length ? Math.min(...second.map((w) => w.confidence)) : 0 };
+      };
+      let { text: again, sure } = await look(1);
+      // A lone digit is so little to go on that a look at it may come back with nothing at all. Nothing
+      // is no second reading, for or against: it is looked at again, smaller and then larger.
+      for (const scale of [0.8, 1.5]) if (!again) ({ text: again, sure } = await look(scale));
       scan.number = { first: word.text, second: again, confidence: Math.round(sure) };
       const plain = /^[-+]?\d+(?:-[-+]?\d+)?$/.test(word.text.replace(/[\u2013\u2212]/g, '-'));
       if (scale >= COARSE_SCALE) {
@@ -1063,9 +1226,11 @@ export async function readScannedPage(gray, engine, { signal = null } = {}) {
       }
     }
     const [x0, , x1] = word.bbox;
-    runs.push({ text, x0, x1, y: word.baseline, size: Math.max(4, word.size), scan });
+    runs.push({ text, x0, x1, y: word.baseline, size: Math.max(4, word.size), scan, column: word.column });
   }
-  const lines = linesFromRuns(runs, { width: ink.width });
+  // Two columns of text are a page each: the left one's lines, then the right one's.
+  const lines = columns ? [0, 1].flatMap((column) => linesFromRuns(runs.filter((r) => r.column === column)))
+    : linesFromRuns(runs, { width: ink.width });
   for (const [i, line] of lines.entries()) {
     line.line = i + 1;
     // Sizes in points, as a text PDF's are, so a page of each in one manual agree on what a heading is.
@@ -1171,13 +1336,18 @@ export function scanNotes(rows, pages) {
     row.scanned = true;
     // The row's own line and the option lines it took in, by its box.
     const lines = page.lines.filter((line) => line.line === row.line
-      || (row.bbox && line.bbox && line.bbox[1] >= row.bbox[1] - 1 && line.bbox[3] <= row.bbox[3] + 1));
+      || (row.bbox && line.bbox && line.bbox[1] >= row.bbox[1] - 1 && line.bbox[3] <= row.bbox[3] + 1
+        && line.bbox[0] < row.bbox[2] && line.bbox[2] > row.bbox[0]));
     const words = lines.flatMap((line) => line.scan ?? []);
-    const unsure = words.filter((w) => !w.number && w.confidence < WORD_UNSURE && /[A-Za-z]/.test(w.text));
+    // A counted table's row says itself what was made of its numbers (offsetTables.js); only its name is
+    // the reading's word.
+    const unsure = words.filter((w) => !w.number && w.confidence < WORD_UNSURE && /[A-Za-z]/.test(w.text)
+      && (!row.offsetRow || row.name.includes(w.text)));
     if (unsure.length) {
       row.notes.push(`Hard to read on the picture: ${unsure.map((w) => `\u201c${w.text}\u201d`).join(', ')}. Check the spelling against the page.`);
       if (unsure.some((w) => w.confidence < WORD_DOUBTFUL)) row.accepted = false;
     }
+    if (row.offsetRow) continue;
     for (const w of words) {
       const n = w.number;
       if (!n || n.verdict === 'agree') continue;
