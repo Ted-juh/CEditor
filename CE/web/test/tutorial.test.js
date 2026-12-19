@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { currentHint, insideAny, padRect, placeBubble, stepCount, stepDone } from '../src/CE_Application/utils/tutorialModel.js';
 import { buttonTutorial, ccBinding, fillColour, labelText, onColour } from '../src/CE_Application/tutorials/buttonTutorial.js';
 import { DOCK_STAGES, dockStage, dockTour } from '../src/CE_Application/tutorials/dockTour.js';
+import { knobValue, parameterBinding, synthTutorial } from '../src/CE_Application/tutorials/synthTutorial.js';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/CE_Application');
 
@@ -140,7 +141,7 @@ const sources = (() => {
 
 test('every place the tutorials point at is marked in the editor', () => {
   const dockTools = DOCK_STAGES.flatMap((stage) => stage.tools.map((t) => `[data-tour="dock-tab-${t.id}"]`));
-  const selectors = [...buttonTutorial.steps, ...dockTour.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
+  const selectors = [...buttonTutorial.steps, ...dockTour.steps, ...synthTutorial.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
     .filter((t) => typeof t === 'string').concat(dockTools);
   // The part a template fills in names something: a tab or group id, a component type, a menu.
   const named = (part) => [`id: '${part}'`, `type: '${part}'`, `    ${part}: [`].some((form) => sources.includes(form));
@@ -150,13 +151,14 @@ test('every place the tutorials point at is marked in the editor', () => {
       const found = {
         // Written as the value, or as a template whose fixed part it starts with (menu-{name}), or as
         // a menu row's `tour`.
-        'data-tour': () => sources.includes(`data-tour="${value}"`) || sources.includes(`tour: '${value}'`)
+        'data-tour': () => sources.includes(`data-tour="${value}"`) || sources.includes(`tour: '${value}'`) || sources.includes(`tour="${value}"`)
           || [...sources.matchAll(/data-tour="([a-z-]+)\{/g)].some((m) => value.startsWith(m[1]) && named(value.slice(m[1].length))),
         'data-tab-id': () => sources.includes(`id: '${value}'`),
         'data-path': () => sources.includes('data-path={path') && value === 'Background.Fill.colour' && sources.includes('.Fill.colour`}'),
         'data-state-target': () => sources.includes('data-state-target={option.id}'),
         'data-tour-zone': () => sources.includes(`data-tour-zone="${value}"`),
         'aria-label': () => true,
+        role: () => true,
         'aria-selected': () => true,
       }[attr];
       if (!found || !found()) missing.push(`${attr}="${value}"`);
@@ -190,4 +192,34 @@ test('a stage rings its tools in turn, and says what the open one is for', () =>
   assert.equal(stage.manual, 'Next');
   // Every tool's words end in a full stop, and none is left empty.
   for (const tool of DOCK_STAGES.flatMap((s) => s.tools)) assert.match(tool.says, /^\S.*\.$/, tool.id);
+});
+
+test('Connect your synth: each step done by what the person did', () => {
+  const st = (id) => synthTutorial.steps.find((x) => x.id === id);
+  const knob = (bindings = []) => ({ _children: { Core: { id: 'K', controlType: 'Knob' }, DeviceBindings: { bindings } } });
+  const at = (over = {}) => ({ find: () => null, baseline: { profileId: 'generic-cc-dpd', knobValue: null }, ...over });
+  assert.deepEqual(synthTutorial.steps.map((x) => x.id), ['panel', 'knob', 'output', 'input', 'profile', 'bind', 'dryrun', 'turn', 'sync']);
+  assert.equal(stepDone(st('panel'), at({ anyPanel: true })), true);
+  assert.equal(stepDone(st('knob'), at({ knob: knob() })), true);
+  // A port that reaches something, not Preview Only or no input.
+  assert.equal(stepDone(st('output'), at({ mapping: { midiDestination: { id: 'previewOnly' } } })), false);
+  assert.equal(stepDone(st('output'), at({ mapping: { midiDestination: { id: 'out-1' } } })), true);
+  assert.equal(stepDone(st('input'), at({ mapping: { midiInput: { id: 'none' } } })), false);
+  assert.equal(stepDone(st('input'), at({ mapping: { midiInput: { id: 'in-1' } } })), true);
+  // A profile other than the one in use as the step began.
+  assert.equal(stepDone(st('profile'), at({ mapping: { profileId: 'generic-cc-dpd' } })), false);
+  assert.equal(stepDone(st('profile'), at({ mapping: { profileId: 'roland-gaia-sh01' } })), true);
+  // Bound to a parameter, then sending.
+  assert.equal(stepDone(st('bind'), at({ knob: knob([{ kind: 'deviceParameter', parameterId: '' }]) })), false);
+  const bound = knob([{ kind: 'deviceParameter', parameterId: 'cutoff', dryRun: true }]);
+  assert.equal(stepDone(st('bind'), at({ knob: bound })), true);
+  assert.equal(stepDone(st('dryrun'), at({ knob: bound })), false);
+  assert.equal(stepDone(st('dryrun'), at({ knob: knob([{ kind: 'deviceParameter', parameterId: 'cutoff', dryRun: false }]) })), true);
+  assert.equal(parameterBinding(bound).parameterId, 'cutoff');
+  // Turned in Preview: a value the hand set, other than the one it began at.
+  assert.equal(knobValue(null), null);
+  assert.equal(knobValue({ valueOverrideEnabled: false, currentValueOverrideEnabled: false }), null);
+  assert.equal(stepDone(st('turn'), at({ previewOn: true, knobSession: { valueOverrideEnabled: true, valueOverride: 0.6 } })), true);
+  assert.equal(stepDone(st('turn'), at({ previewOn: false, knobSession: { valueOverrideEnabled: true, valueOverride: 0.6 } })), false);
+  assert.equal(st('sync').manual, 'Finish');
 });

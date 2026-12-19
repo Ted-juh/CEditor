@@ -18,7 +18,7 @@
   // it is inherited from the set or an override, as Unity marks a prefab override: a bar in the
   // margin, a bold label, and Revert. A colour drawn from a set colour role names the role.
   // The control's ownership comes from SectionRenderer (models/controlSetOwnership.js).
-  let { label = '', span = 1, disabled = false, hint = '', compact = false, path = '', children } = $props();
+  let { label = '', span = 1, disabled = false, hint = '', compact = false, path = '', tour = '', children } = $props();
   const ownershipContext = getContext('ce.setOwnership');
   let mark = $derived.by(() => {
     if (!path || typeof ownershipContext !== 'function') return null;
@@ -63,6 +63,7 @@
 <div
   class="property-cell"
   data-path={path || undefined}
+  data-tour={tour || undefined}
   class:span-1={span === 1}
   class:span-2={span === 2}
   class:span-3={span === 3}

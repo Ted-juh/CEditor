@@ -369,7 +369,7 @@
       </PropertyCell>
       {/if}
       {#if !isOscControl}
-      <PropertyCell label="Dry Run" span={1} hint="Compile and monitor the transaction without sending to hardware.">
+      <PropertyCell label="Dry Run" span={1} tour="binding-dryrun" hint="Compile and monitor the transaction without sending to hardware.">
         <PropertyToggle value={selectedBinding?.dryRun !== false} onchange={() => setBindingProp('dryRun', !(selectedBinding?.dryRun !== false))} />
       </PropertyCell>
       <PropertyCell label="Feedback" span={1} hint="Receive backend parameter updates for this binding.">

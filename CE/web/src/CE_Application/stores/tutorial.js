@@ -7,12 +7,15 @@ import { get, writable } from 'svelte/store';
 import { activePanel, panels, selectedComponentIds } from './panels.js';
 import { panelPreviewSessions, previewModeEnabled } from './interactionPreview.js';
 import { setStateEditScopeBase, stateEditScope } from './stateEditScope.js';
+import { deviceRoleMappings } from './deviceProfileStores.js';
+import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 import { flatControls } from '../utils/containment.js';
 import { readStoredBool, writeStoredJson } from '../utils/localStorageState.js';
 import { buttonTutorial, fillColour, onColour } from '../tutorials/buttonTutorial.js';
 import { dockTour } from '../tutorials/dockTour.js';
+import { knobValue, synthTutorial } from '../tutorials/synthTutorial.js';
 
-export const TUTORIALS = [buttonTutorial, dockTour];
+export const TUTORIALS = [buttonTutorial, synthTutorial, dockTour];
 const OFFERED_KEY = 'ceditor.tutorials.offered';
 
 /**
@@ -61,11 +64,17 @@ const API = {
   editButtonItself: () => setStateEditScopeBase(),
 };
 
-/** What the toggle was as a step begins, so the step can tell a change the person made. */
+/** What things were as a step begins, so the step can tell a change the person made. */
 function enterStep() {
   const ctx = tutorialContext(() => null);
+  const baseline = {
+    fill: fillColour(ctx.control),
+    on: onColour(ctx.control),
+    profileId: ctx.mapping?.profileId ?? '',
+    knobValue: knobValue(ctx.knobSession),
+  };
   // A stage of the dock tour counts the tools opened in it, from the one open as it begins.
-  tutorial.update((s) => (s ? { ...s, panelId: ctx.panel?.id ?? s.panelId, baseline: { fill: fillColour(ctx.control), on: onColour(ctx.control) }, visited: [] } : s));
+  tutorial.update((s) => (s ? { ...s, panelId: ctx.panel?.id ?? s.panelId, baseline, visited: [] } : s));
 }
 
 /** What the layer saw: the dock's tool open now is one the person has visited. */
@@ -103,6 +112,10 @@ export function tutorialContext(find) {
   const toggles = flatControls(panel?.controls ?? []).filter((c) => c?._children?.Core?.controlType === 'ToggleButton');
   const control = toggles.find((c) => selectedIds.has(c._children.Core.id)) ?? toggles[0] ?? null;
   const id = control?._children?.Core?.id;
+  // A knob on the panel in front, the selected one if several (Connect your synth).
+  const knobs = flatControls(front?.controls ?? []).filter((c) => c?._children?.Core?.controlType === 'Knob');
+  const knob = knobs.find((c) => selectedIds.has(c._children.Core.id)) ?? knobs[0] ?? null;
+  const knobId = knob?._children?.Core?.id;
   const scope = get(stateEditScope);
   const dockTab = find('[data-tour^="dock-tab-"][aria-selected="true"]')?.getAttribute('data-tour')?.slice('dock-tab-'.length) ?? '';
   return {
@@ -117,6 +130,10 @@ export function tutorialContext(find) {
     previewOn: get(previewModeEnabled) === true,
     session: id ? get(panelPreviewSessions)?.[id] ?? null : null,
     stateName: scope?.mode === 'state' ? String(scope.stateName ?? '') : '',
+    knob,
+    knobSelected: !!knobId && selectedIds.has(knobId),
+    knobSession: knobId ? get(panelPreviewSessions)?.[knobId] ?? null : null,
+    mapping: get(deviceRoleMappings)?.[DEFAULT_DEVICE_ROLE] ?? null,
     baseline: state?.baseline ?? {},
     find,
   };

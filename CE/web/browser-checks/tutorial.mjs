@@ -260,6 +260,97 @@ check('every tool of the dock was rung, opened, and said what it is for', () => 
 });
 assert.equal((await state()).open, false);
 
+// Connect your synth, with a synth the browser stands in for: a port, an input and a profile, as the
+// app's native side would list them.
+await page.evaluate(async () => {
+  const device = await window.__ceImport('/src/CE_Application/stores/deviceProfiles.js');
+  device.midiDestinations.set([{ id: 'previewOnly', type: 'previewOnly', name: 'Preview Only' }, { id: 'synth-out', type: 'hardwareOutput', name: 'Test Synth' }]);
+  device.midiInputs.set([{ id: 'none', type: 'none', name: 'No MIDI Input' }, { id: 'synth-in', type: 'hardwareInput', name: 'Test Synth' }]);
+  device.deviceProfiles.set([
+    { id: 'test-cc-synth', name: 'Test CC Synth', manufacturer: 'Generic', parameterCount: 1 },
+    { id: 'tutorial-synth', name: 'Tutorial Synth', manufacturer: 'Acme', parameterCount: 2 },
+  ]);
+  device.profileParameters.update((all) => ({ ...all, 'tutorial-synth': [
+    { id: 'cutoff', name: 'Cutoff', group: 'Filter', type: 'integer', range: { min: 0, max: 127 }, default: 64 },
+    { id: 'resonance', name: 'Resonance', group: 'Filter', type: 'integer', range: { min: 0, max: 127 }, default: 0 },
+  ] }));
+  const { startTutorial } = await window.__ceImport('/src/CE_Application/stores/tutorial.js');
+  startTutorial('synth');
+});
+await waitTitle('Add a knob');
+check('Connect your synth: a panel already in front is enough for the first step', () => {});
+await page.locator('[data-tour="insert-group-values"]').hover();
+await waitRing('[data-tour="insert-Knob"]');
+await click('[data-tour="insert-Knob"]');
+
+await waitTitle('Where the synth is');
+if ((await state()).hint.startsWith('Open the dock')) { await waitRing('[data-tour="toggle-display"]'); await click('[data-tour="toggle-display"]'); }
+await waitRing('[data-tour="dock-tab-ports"]');
+await click('[data-tour="dock-tab-ports"]');
+await waitRing('[data-tour="ports-output"]');
+await shot('tutorial-synth-ports');
+await page.locator('[data-tour="ports-output"]').selectOption('synth-out');
+await waitTitle('Hearing it back');
+await waitRing('[data-tour="ports-input"]');
+await page.locator('[data-tour="ports-input"]').selectOption('synth-in');
+check('Ports: the output, then the input', () => {});
+
+await waitTitle('Which synth it is');
+await waitRing('[data-tour="dock-tab-device"]');
+await click('[data-tour="dock-tab-device"]');
+await waitRing('[data-tour="device-profile"]');
+await click('[data-tour="device-profile"] button');
+await page.locator('.picker input[aria-label="Search profiles"]').fill('Tutorial');
+await page.locator('.picker .row', { hasText: 'Tutorial Synth' }).first().click();
+await waitRing('[data-tour="profile-use"]');
+await shot('tutorial-synth-profile');
+await click('[data-tour="profile-use"]');
+check('Device: the profile picker, a synth chosen, Use for mainSynth', () => {});
+
+await waitTitle('Give the knob a setting');
+await waitRing('[data-tour="device-parameters"]');
+await page.locator('[data-tour="device-parameters"] .parameter-row', { hasText: 'Cutoff' }).first().click();
+check('the knob bound to Cutoff from the Device list', () => {});
+
+await waitTitle('Let it send');
+await waitRing('[data-tab-id="devicebindings"]');
+await click('[data-tab-id="devicebindings"]');
+await waitRing('[data-tour="binding-dryrun"]');
+await shot('tutorial-synth-dryrun');
+await click('[data-tour="binding-dryrun"] button');
+check('Dry Run turned off on the Device tab', () => {});
+
+await waitTitle('Turn it');
+await waitRing('[data-tour="preview"]');
+await click('[data-tour="preview"]');
+const knob = await page.evaluate(async () => {
+  const get = (s) => { let v; s.subscribe((x) => { v = x; })(); return v; };
+  const { activePanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+  return get(activePanel).controls.find((c) => c._children.Core.controlType === 'Knob')._children.Core.id;
+});
+const knobSel = `[data-control-id="${knob}"]`;
+await waitRing(knobSel);
+const box = await page.locator(knobSel).first().boundingBox();
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+await page.mouse.down();
+for (let dy = 0; dy <= 80; dy += 8) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - dy);
+await page.mouse.up();
+await waitTitle('Read the synth');
+check('the knob turned in Preview', () => {});
+await waitRing('[data-tour="device-sync"]');
+await shot('tutorial-synth-sync');
+await click('.tutorial-bubble .tb-btn.primary');
+const synth = await page.evaluate(async (id) => {
+  const get = (s) => { let v; s.subscribe((x) => { v = x; })(); return v; };
+  const { activePanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+  const { deviceRoleMappings } = await window.__ceImport('/src/CE_Application/stores/deviceProfileStores.js');
+  const b = get(activePanel).controls.find((c) => c._children.Core.id === id)._children.DeviceBindings.bindings[0];
+  const m = get(deviceRoleMappings).mainSynth;
+  return { out: m.midiDestination.id, in: m.midiInput.id, profile: m.profileId, parameter: b.parameterId, dryRun: b.dryRun };
+}, knob);
+check('the synth is connected as the steps left it', () => assert.deepEqual(synth, { out: 'synth-out', in: 'synth-in', profile: 'tutorial-synth', parameter: 'cutoff', dryRun: false }));
+assert.equal((await state()).open, false);
+
 assert.deepEqual(kit.failures, [], kit.failures.join('\n'));
 await kit.close();
-console.log('tutorial: the button tutorial runs from the offer to Finish, and the dock tour from Help');
+console.log('tutorial: the button tutorial runs from the offer to Finish, the dock tour from Help, and Connect your synth');

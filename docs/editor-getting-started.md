@@ -4,7 +4,7 @@ This walkthrough covers creating a control, connecting it to MIDI, testing it, s
 exporting a VST3. You can design and save a panel without connecting any hardware.
 
 To do much of this with CEditor pointing at each click, choose **Help → Tutorials → Your first
-button**.
+button**, and for a synth of your own, **Connect your synth**.
 
 ## Create a panel and control
 
