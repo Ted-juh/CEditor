@@ -38,7 +38,7 @@ if not defined CHECKS_KNOWN (
 echo Checks: %CHECKS%
 
 REM The whole session is recorded to build-ceditor.log via a transcript, which
-REM copies the console without touching the streams — build tools write warnings
+REM copies the console without touching the streams: build tools write warnings
 REM to stderr, and rewiring stderr (Tee-Object + strict mode) turned the first
 REM harmless warning into a fatal error. The transcript just watches.
 powershell -ExecutionPolicy Bypass -Command "Start-Transcript -Path '.\build-ceditor.log' -Force | Out-Null; $ec = 0; try { & '.\tools\scripts\package-installer.ps1' -Checks '%CHECKS%'; if ($LASTEXITCODE) { $ec = $LASTEXITCODE } } catch { Write-Host $_; $ec = 1 } finally { Stop-Transcript | Out-Null }; exit $ec"
