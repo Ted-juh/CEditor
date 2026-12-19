@@ -76,9 +76,9 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
       };
       const num = (n, a) => Number(n?.getAttribute(a) ?? NaN);
       out[i].push({
-        t: Math.round(performance.now() - t0),
+        t: performance.now(),
         step: svg.dataset.seqStep === '' ? null : Number(svg.dataset.seqStep), demo: svg.dataset.seqDemo === '1',
-        head: head ? { tag: head.tagName, x: head.tagName === 'line' ? num(head, 'x1') : num(head, 'x') } : null,
+        head: head ? { tag: head.tagName, x: head.tagName === 'line' ? num(head, 'x1') : num(head, 'x'), w: num(head, 'width') } : null,
         rings: all('rect.seq-playhead').length, comet: all('.seq-comet').map((r) => Number(r.getAttribute('opacity'))),
         flash: all('.seq-flash').length, pop: all('[data-seq-pop]').length,
         flashAt: all('.seq-flash').map(cellOf), popAt: all('[data-seq-pop]').map(cellOf), ripple: all('.seq-ripple').map((c) => num(c, 'r')),
@@ -97,6 +97,38 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
   };
   snap();
 }), { sels: ids.map(where), ms, every });
+/**
+ * Sampled every frame for `ms`, and for as long again, up to four times more, until `seen(runs)`: a page
+ * drawing a frame a step shows in `ms` only part of what a quiet one does.
+ */
+async function sampleUntil(ids, ms, seen) {
+  const runs = await sample(ids, ms, 16);
+  for (let more = 0; more < 4 && !seen(runs); more += 1) (await sample(ids, ms, 16)).forEach((run, i) => runs[i].push(...run));
+  return runs;
+}
+/**
+ * Whether a run walked `cycle` (the steps in the order they come, round and round), a step every `per`
+ * ms. The step drawn is read off the clock, so a page that draws nothing for longer than a step leaves
+ * one out (2 4 5: 8x CPU throttling, 2026-12-19). One may be left out only there, where the time since the
+ * frame before last is long enough to have passed it; drawn on time, the steps must come one by one.
+ * The first sample is passed over: how long ago what it shows was drawn, nothing says.
+ * '' when it did, else where it went wrong.
+ */
+function walked(run, cycle, per) {
+  const seen = run.filter((s) => s.step !== null);
+  let at = cycle.flatMap((step, i) => (step === seen[1]?.step ? [i] : []));
+  if (!at.length) return 'no step of the walk seen';
+  for (let i = 2; i < seen.length; i += 1) {
+    if (seen[i].step === seen[i - 1].step) continue;
+    const since = seen[i].t - seen[i - 2].t;
+    const most = Math.max(1, Math.ceil(since / per));
+    const next = new Set();
+    for (const from of at) for (let d = 1; d <= most; d += 1) if (cycle[(from + d) % cycle.length] === seen[i].step) next.add((from + d) % cycle.length);
+    if (!next.size) return `${seen[i - 1].step} to ${seen[i].step} in ${Math.round(since)} ms, of ${seen.map((s) => s.step).filter((s, j, a) => s !== a[j - 1]).join(' ')}`;
+    at = [...next];
+  }
+  return '';
+}
 /**
  * Whether some cell is seen in a sample's `field` (the cells flashing, or popping) and later not. Cell
  * by cell, not by how many: a step every 140 ms and a pop of 280 overlap, so the count of cells popping
@@ -125,9 +157,9 @@ try {
   let ids = {};
   if (want('demo')) {
     ids = await open('Demo');
-    const editing = await sample([ids.Run], 800, 60, onCanvas);
+    const editing = await sample([ids.Run], 1500, 60, onCanvas);   // ten steps' time
     check('Nothing walks on the editor\'s canvas', () => {
-      assert.ok(editing[0].length > 5 && editing[0].every((s) => s.step === null && !s.demo), JSON.stringify(editing[0][0]));
+      assert.ok(editing[0].length > 2 && editing[0].every((s) => s.step === null && !s.demo), JSON.stringify(editing[0][0]));
     });
     await kit.wire();
     await page.evaluate(() => {
@@ -138,7 +170,7 @@ try {
     });
     await kit.preview(true);
     await kit.settle(300);
-    const walk = await sample([ids.Run, ids.RunPingPong, ids.RunRandom], 3000, 30);
+    const walk = await sampleUntil([ids.Run, ids.RunPingPong, ids.RunRandom], 3000, (runs) => runs.every((run) => steps(run).size >= 10));
     await shot('seq-1-demo');
     const quiet = await page.evaluate(() => window.__backendEvents.filter((e) => e.name === 'triggerRawMidiAction').length);
     check('Demo: each walks by itself in Preview', () => {
@@ -146,10 +178,12 @@ try {
     });
     check('Demo: forward in order, out and back, and at random never the same step twice', () => {
       const order = (run) => run.map((s) => s.step).filter((s, i, a) => s !== null && s !== a[i - 1]);
-      const fwd = order(walk[0]);
-      assert.ok(fwd.every((s, i) => i === 0 || s === (fwd[i - 1] + 1) % 16), fwd.join(' '));
+      const per = 60000 / 112 / 4;   // the panel's 112 BPM, four steps a beat
+      const up = Array.from({ length: 16 }, (_, i) => i);
+      assert.equal(walked(walk[0], up, per), '');
+      assert.equal(walked(walk[1], [...up, ...up.slice(1, -1).reverse()], per), '');
       const pp = order(walk[1]);
-      assert.ok(pp.every((s, i) => i === 0 || Math.abs(s - pp[i - 1]) === 1) && pp.some((s, i) => i > 1 && Math.sign(s - pp[i - 1]) !== Math.sign(pp[i - 1] - pp[i - 2])), pp.join(' '));
+      assert.ok(pp.some((s, i) => i > 1 && Math.sign(s - pp[i - 1]) !== Math.sign(pp[i - 1] - pp[i - 2])), pp.join(' '));
       const rnd = order(walk[2]);
       assert.ok(rnd.some((s, i) => i > 0 && Math.abs(s - rnd[i - 1]) > 1), rnd.join(' '));
     });
@@ -169,7 +203,20 @@ try {
     ids = await open('Playhead');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.Line, ids.Glide, ids.Comet, ids.Ring], 2000, 16);
+    // Drawn between columns: not a whole number of columns (the head is one wide) from where it was first seen.
+    const between = (samples) => {
+      const heads = samples.map((s) => s.head).filter(Boolean);
+      return heads.filter((h) => { const cols = (h.x - heads[0].x) / h.w; return Math.abs(cols - Math.round(cols)) > 0.02; }).length;
+    };
+    const fading = (samples) => samples.filter((s) => s.comet.length >= 2);
+    const run = await sampleUntil([ids.Line, ids.Glide, ids.Comet, ids.Ring], 2000, (runs) => fading(runs[2]).length > 10);
+    // At the panel's tempo a glide lasts 84 ms, and a page drawing slower than that (8x CPU throttling)
+    // never draws one: there the walk is slowed, for the longest glide there is (GLIDE_MS, 140 ms).
+    const slowed = !between(run[1]);
+    if (slowed) {
+      await kit.set(ids.Glide, { 'StepSequencer.bpm': 40 });
+      [run[1]] = await sampleUntil([ids.Glide], 2000, ([samples]) => between(samples) > 0);
+    }
     await shot('seq-2-playhead');
     check('Playhead: a line marks the step, and rings outline its cells, one a row', () => {
       assert.ok(run[0].every((s) => s.head?.tag === 'line'), JSON.stringify(run[0][3]));
@@ -178,13 +225,14 @@ try {
     check('Playhead: it glides between steps (drawn between columns), and leaves a fading comet', () => {
       const xs = new Set(run[1].map((s) => s.head?.x).filter(Number.isFinite).map((x) => Math.round(x)));
       // Half again as many places as steps, where the page drew three frames a step or more to see them
-      // in. A busy page drew fewer (4x CPU throttling: 19 places in 16 steps, at under two frames a
-      // step), and a head that stepped could not show more places than steps however many it drew,
-      // so there more places than steps is what tells a glide from a jump.
-      const perStep = run[1].length / Math.max(1, steps(run[1]).size);
-      if (perStep < 3) console.log(`  ..  Glide: ${perStep.toFixed(1)} frames a step; held to more places than steps`);
-      assert.ok(xs.size > steps(run[1]).size * (perStep < 3 ? 1 : 1.5), `${xs.size} places for ${steps(run[1]).size} steps, ${perStep.toFixed(1)} frames a step`);
-      const tail = run[2].filter((s) => s.comet.length >= 2);
+      // in. A busy page draws fewer, and shows hardly more places than steps: there it has to have been
+      // seen between two columns, where a head that jumps never is.
+      const perStep = run[1].length / Math.max(1, run[1].filter((s, i, a) => i > 0 && s.step !== a[i - 1].step).length);
+      const busy = slowed || perStep < 3;
+      const off = between(run[1]);
+      if (busy) console.log(`  ..  Glide: ${perStep.toFixed(1)} frames a step${slowed ? ' at 40 BPM' : ''}; held to being seen between columns (${off} times)`);
+      assert.ok(off > 0 && (busy || xs.size > steps(run[1]).size * 1.5), `${xs.size} places for ${steps(run[1]).size} steps, ${off} between columns, ${perStep.toFixed(1)} frames a step`);
+      const tail = fading(run[2]);
       assert.ok(tail.length > 10 && tail.some((s) => Math.max(...s.comet) > 2 * Math.min(...s.comet)), JSON.stringify(run[2][5]?.comet));
     });
   }
@@ -193,7 +241,8 @@ try {
     ids = await open('Trigger');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.Flash, ids.Pop, ids.Ripple, ids.Decay, ids.RowLight], 2500, 16);
+    const run = await sampleUntil([ids.Flash, ids.Pop, ids.Ripple, ids.Decay, ids.RowLight], 2500,
+      (runs) => comesAndGoes(runs[0], 'flashAt') && comesAndGoes(runs[1], 'popAt') && runs[3].some((s) => s.flash > 0));
     await shot('seq-3-trigger');
     check('Trigger: lit cells flash and pop as their step plays, and decay over the gate', () => {
       assert.ok(comesAndGoes(run[0], 'flashAt'), 'flash comes and goes');

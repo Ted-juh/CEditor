@@ -174,8 +174,12 @@
     }
     return out;
   });
-  let sweep = $derived(fxLive && motion.cycleSweep && cycleAt >= 0 ? sweepAt(now - cycleAt) : null);
-  let downbeatGlow = $derived(fxLive && motion.downbeat && cycleAt >= 0 ? downbeatAt(now - cycleAt) : 0);
+  // How long ago a step played. It is stamped just after the clock the frame is drawn on was read, so on
+  // the frame it plays the difference is below nought: that is now, not before it. Read as before it,
+  // the step stayed dark that frame, and on a page drawing slower than the gate Decay never lit at all.
+  const ageOf = (at) => Math.max(0, now - at);
+  let sweep = $derived(fxLive && motion.cycleSweep && cycleAt >= 0 ? sweepAt(ageOf(cycleAt)) : null);
+  let downbeatGlow = $derived(fxLive && motion.downbeat && cycleAt >= 0 ? downbeatAt(ageOf(cycleAt)) : 0);
   let rectForm = $derived(geom.form === 'rect' || !geom.form);
   let tall = $derived(shows && motion.velocityHeight && rectForm);
 
@@ -193,7 +197,7 @@
     if (fxLive) {
       const firedAt = fired.get(step);
       if (on && firedAt !== undefined && track.muted !== true && motion.trigger !== 'none') {
-        const look = triggerAt(motion.trigger, now - firedAt, gate);
+        const look = triggerAt(motion.trigger, ageOf(firedAt), gate);
         if (look) { scale = look.scale; flash = look.flash; ring = look.ring; }
       }
       const edit = edits.get(cellKey(track.id, step));
@@ -259,7 +263,7 @@
       opacity={track.muted ? 0.4 : 1}
     >{track.label ?? `Track ${trackIndex + 1}`}</text>
     {#if fxLive && motion.rowLight && rowLit.has(track.id)}
-      {@const lit = rowLightAt(now - rowLit.get(track.id))}
+      {@const lit = rowLightAt(ageOf(rowLit.get(track.id)))}
       {#if lit > 0}
         <text class="seq-row-lit" x={geom.pad} y={geom.y0 + trackIndex * geom.cellH + geom.cellH / 2 + 3}
           fill={withAlpha(trackCss(track), 1)} font-size={Math.min(10, geom.cellH * 0.6)} font-weight="700" opacity={lit.toFixed(3)}
@@ -304,7 +308,7 @@
   {/each}
 
   {#each beats as step (step)}
-    {@const glow = fxLive && motion.beatFlash && beatAt.has(step) ? beatFlashAt(now - beatAt.get(step)) : 0}
+    {@const glow = fxLive && motion.beatFlash && beatAt.has(step) ? beatFlashAt(ageOf(beatAt.get(step))) : 0}
     <line
       x1={geom.x0 + step * geom.cellW} y1={geom.y0}
       x2={geom.x0 + step * geom.cellW} y2={geom.y0 + geom.height}
