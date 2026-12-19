@@ -112,7 +112,7 @@ export const manualTutorial = {
       hints: [
         { target: '[data-tour="dpd-save"]', text: 'Click Save to engine. That is the whole tutorial.' },
       ],
-      done: (ctx) => /Saved ✓/.test(ctx.find('.stagefoot .ft')?.textContent ?? ''),
+      done: (ctx) => /Saved \u2713/.test(ctx.find('.stagefoot .ft')?.textContent ?? ''),
     },
   ],
 };
