@@ -161,6 +161,10 @@ cannot lose your place; **Esc** still closes a menu. **Back** returns to the ste
 goes on without doing a step, and **×** leaves the tutorial. What you made stays. The first time
 CEditor starts, it offers this tutorial once.
 
+**A tour of the dock** opens each of the dock's tools in turn, in five stages (how things look,
+laying out the panel, special controls, MIDI and the synth, and checking your work), and says what
+the open one is for. You can try each tool before you click **Next**; the rest of the window waits.
+
 ## 3. Building a panel
 
 ### Starting a panel
@@ -3830,7 +3834,7 @@ an open panel the items are greyed out.
 | Item | Shortcut | What it does |
 |---|---|---|
 | **Documentation** | | Opens the manuals, with search. |
-| **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button**. |
+| **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button** and **A tour of the dock**. |
 | **Keyboard Shortcuts** | F1 | Lists every shortcut. |
 | **Check for Updates** | | Checks for a newer version and shows the result in About. |
 | **About CEditor** | | The version, the licence notices and the last update check. |

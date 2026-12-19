@@ -10,11 +10,15 @@ import { setStateEditScopeBase, stateEditScope } from './stateEditScope.js';
 import { flatControls } from '../utils/containment.js';
 import { readStoredBool, writeStoredJson } from '../utils/localStorageState.js';
 import { buttonTutorial, fillColour, onColour } from '../tutorials/buttonTutorial.js';
+import { dockTour } from '../tutorials/dockTour.js';
 
-export const TUTORIALS = [buttonTutorial];
+export const TUTORIALS = [buttonTutorial, dockTour];
 const OFFERED_KEY = 'ceditor.tutorials.offered';
 
-/** null, or { id, index, panelIds (the panels there were before it began), panelId, baseline }. */
+/**
+ * null, or { id, index, panelIds (the panels there were before it began), panelId, baseline,
+ * visited (the dock's tools opened during the step) }.
+ */
 export const tutorial = writable(null);
 
 export function tutorialById(id) {
@@ -25,7 +29,7 @@ export function startTutorial(id = 'button') {
   const def = tutorialById(id);
   if (!def) return false;
   writeStoredJson(OFFERED_KEY, true);
-  tutorial.set({ id, index: 0, panelIds: get(panels).map((p) => p.id), panelId: null, baseline: {} });
+  tutorial.set({ id, index: 0, panelIds: get(panels).map((p) => p.id), panelId: null, baseline: {}, visited: [] });
   enterStep();
   return true;
 }
@@ -60,7 +64,16 @@ const API = {
 /** What the toggle was as a step begins, so the step can tell a change the person made. */
 function enterStep() {
   const ctx = tutorialContext(() => null);
-  tutorial.update((s) => (s ? { ...s, panelId: ctx.panel?.id ?? s.panelId, baseline: { fill: fillColour(ctx.control), on: onColour(ctx.control) } } : s));
+  // A stage of the dock tour counts the tools opened in it, from the one open as it begins.
+  tutorial.update((s) => (s ? { ...s, panelId: ctx.panel?.id ?? s.panelId, baseline: { fill: fillColour(ctx.control), on: onColour(ctx.control) }, visited: [] } : s));
+}
+
+/** What the layer saw: the dock's tool open now is one the person has visited. */
+export function observeTutorial(ctx) {
+  const tab = ctx?.dockTab;
+  const state = get(tutorial);
+  if (!tab || !state || state.visited?.includes(tab)) return;
+  tutorial.set({ ...state, visited: [...(state.visited ?? []), tab] });
 }
 
 /**
@@ -91,9 +104,14 @@ export function tutorialContext(find) {
   const control = toggles.find((c) => selectedIds.has(c._children.Core.id)) ?? toggles[0] ?? null;
   const id = control?._children?.Core?.id;
   const scope = get(stateEditScope);
+  const dockTab = find('[data-tour^="dock-tab-"][aria-selected="true"]')?.getAttribute('data-tour')?.slice('dock-tab-'.length) ?? '';
   return {
     panel,
     panelActive: !!panel && front?.id === panel.id,
+    anyPanel: !!front,
+    dockOpen: !!find('[data-tour-zone="dock"]'),
+    dockTab,
+    visited: new Set([...(state?.visited ?? []), ...(dockTab ? [dockTab] : [])]),
     control,
     selected: !!id && selectedIds.has(id),
     previewOn: get(previewModeEnabled) === true,

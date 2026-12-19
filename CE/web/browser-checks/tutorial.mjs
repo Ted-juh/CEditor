@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { DOCK_STAGES } from '../src/CE_Application/tutorials/dockTour.js';
 
 const shots = process.argv[2] || '';
 if (shots) mkdirSync(shots, { recursive: true });
@@ -204,6 +205,61 @@ const made = await page.evaluate(async (id) => {
 }, controlId);
 check('the button is as the steps made it', () => assert.deepEqual(made, { label: 'Hold', fill: 'FF2D6CDF', on: 'FFF5B83D', cc: 64 }));
 
+// The dock tour, from Help -> Tutorials: every tool of the dock opened in turn, each said what it is for.
+await click('[data-tour="menu-Help"]');
+await page.locator('.dropdown-item', { hasText: 'Tutorials' }).first().click();
+await page.locator('.dropdown.submenu .dropdown-item', { hasText: 'A tour of the dock' }).first().click();
+await waitTitle('A panel to look at').catch(() => {});
+/** The dock tool the ring is round, if it is round one. */
+const ringedTool = () => page.evaluate(() => {
+  const ring = document.querySelector('.tutorial-ring')?.getBoundingClientRect();
+  if (!ring) return '';
+  const cx = ring.x + ring.width / 2;
+  const cy = ring.y + ring.height / 2;
+  for (const tab of document.querySelectorAll('[data-tour^="dock-tab-"]')) {
+    const r = tab.getBoundingClientRect();
+    if (Math.abs(r.x + r.width / 2 - cx) < 3 && Math.abs(r.y + r.height / 2 - cy) < 3) return tab.dataset.tour.slice('dock-tab-'.length);
+  }
+  return '';
+});
+const opened = [];
+const titles = [];
+const said = new Set();
+for (let turn = 0; turn < 80; turn++) {
+  const now = await state();
+  if (!now.open) break;
+  if (titles.at(-1) !== now.title) titles.push(now.title);
+  said.add(now.hint);
+  await page.waitForTimeout(250);
+  const tool = await ringedTool();
+  const active = await page.evaluate(() => document.querySelector('[data-tour^="dock-tab-"][aria-selected="true"]')?.dataset.tour.slice(9) ?? '');
+  if (tool && tool !== active) {
+    await click(`[data-tour="dock-tab-${tool}"]`);
+    opened.push(tool);
+    if (tool === 'routes') await shot('tutorial-dock-midi-stage');
+    await page.waitForTimeout(250);
+  } else if (await page.locator('.tutorial-bubble .tb-btn.primary').count()) {
+    await click('.tutorial-bubble .tb-btn.primary');
+    await page.waitForTimeout(300);
+  } else {
+    await page.waitForTimeout(300);
+  }
+}
+check('the dock tour goes through its stages and ends', () => {
+  assert.equal((opened.length && titles.at(-1)), 'Two at once', titles.join(' > '));
+  assert.deepEqual(titles.filter((t) => !['A panel to look at', 'Open the dock'].includes(t)),
+    ['How things look', 'Laying out the panel', 'Special controls', 'MIDI and the synth', 'Checking your work', 'Two at once']);
+});
+check('every tool of the dock was rung, opened, and said what it is for', () => {
+  const tools = DOCK_STAGES.flatMap((stage) => stage.tools);
+  assert.equal(tools.length, 22);
+  const words = [...said].join(' ');
+  assert.deepEqual(tools.filter((t) => !words.includes(t.says)).map((t) => t.id), []);
+  // A tool already open as its stage begins is said and not rung; here none was.
+  assert.deepEqual(tools.map((t) => t.id).filter((id) => !opened.includes(id)), []);
+});
+assert.equal((await state()).open, false);
+
 assert.deepEqual(kit.failures, [], kit.failures.join('\n'));
 await kit.close();
-console.log('tutorial: the button tutorial runs from the offer to Finish');
+console.log('tutorial: the button tutorial runs from the offer to Finish, and the dock tour from Help');

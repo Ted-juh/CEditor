@@ -1154,6 +1154,7 @@
     <button
       type="button"
       class="studio-tab split-toggle"
+      data-tour="dock-split"
       class:active={!!besideTab}
       aria-pressed={!!besideTab}
       aria-label="Split: a second tool beside this one"

@@ -9,9 +9,9 @@
    * The steps say what to point at and when they are done (utils/tutorialModel.js); this only finds
    * the elements, draws, and moves the tutorial on.
    */
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import {
-    backStep, leaveTutorial, markTutorialOffered, nextStep, shouldOfferTutorial, startTutorial, tutorial, tutorialById, tutorialContext,
+    backStep, leaveTutorial, markTutorialOffered, nextStep, observeTutorial, shouldOfferTutorial, startTutorial, tutorial, tutorialById, tutorialContext,
   } from '../stores/tutorial.js';
   import { currentHint, insideAny, padRect, placeBubble, stepCount, stepDone } from '../utils/tutorialModel.js';
 
@@ -73,7 +73,11 @@
   function check() {
     if (!$tutorial || !step) return;
     const ctx = tutorialContext(find);
-    hint = currentHint(step, ctx);
+    observeTutorial(ctx);
+    const next = currentHint(step, ctx);
+    // A target in a strip that scrolls (the dock's tools) is brought into view once, as it is first pointed at.
+    if (next?.element && next.element !== hint?.element) next.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    hint = next;
     if (!step.manual && !advancing && stepDone(step, ctx)) {
       justDone = true;
       advancing = setTimeout(() => { advancing = 0; justDone = false; nextStep(); }, DONE_PAUSE_MS);
@@ -88,7 +92,8 @@
       return;
     }
     void step;
-    check();
+    // Not a dependency of this effect: the check reads and sets the hint, and records a visit.
+    untrack(check);
     if (!frame) frame = requestAnimationFrame(draw);
     if (!timer) timer = setInterval(check, CHECK_MS);
   });

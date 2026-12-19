@@ -5,7 +5,7 @@
  *
  * A step is
  *   { id, title, text, hints, done(ctx), manual?, free? }
- * - `hints`, in order of preference: { target, when?, text }. The first whose `when` passes and whose
+ * - `hints`, in order of preference: { target, when?, text, area? }; `text` may be a function of the context. The first whose `when` passes and whose
  *   target is on screen is the one pointed at. A step that takes several clicks lists its later
  *   clicks first ("Create Panel" in the dialog, else "New Panel" in the open menu, else the File
  *   menu), so the pointer follows the person without the step having to track where they are.
@@ -23,12 +23,14 @@ export function currentHint(step, ctx) {
   for (const hint of step?.hints ?? []) {
     if (hint.when && !safe(() => hint.when(ctx))) continue;
     const selector = typeof hint.target === 'function' ? safe(() => hint.target(ctx)) : hint.target;
+    // A hint's words may say what is on screen now (the tool just opened), so they can be a function too.
+    const text = typeof hint.text === 'function' ? safe(() => hint.text(ctx)) ?? '' : hint.text;
     if (!selector) {
-      if (hint.target === undefined) return { ...hint, selector: null, element: null, areaElement: null };
+      if (hint.target === undefined) return { ...hint, text, selector: null, element: null, areaElement: null };
       continue;
     }
     const element = ctx?.find?.(selector) ?? null;
-    if (element) return { ...hint, selector, element, areaElement: (hint.area && ctx.find(hint.area)) || element };
+    if (element) return { ...hint, text, selector, element, areaElement: (hint.area && ctx.find(hint.area)) || element };
   }
   return null;
 }

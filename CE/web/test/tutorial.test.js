@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentHint, insideAny, padRect, placeBubble, stepCount, stepDone } from '../src/CE_Application/utils/tutorialModel.js';
 import { buttonTutorial, ccBinding, fillColour, labelText, onColour } from '../src/CE_Application/tutorials/buttonTutorial.js';
+import { DOCK_STAGES, dockStage, dockTour } from '../src/CE_Application/tutorials/dockTour.js';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/CE_Application');
 
@@ -137,8 +138,12 @@ const sources = (() => {
   return out.join('\n');
 })();
 
-test('every place the button tutorial points at is marked in the editor', () => {
-  const selectors = buttonTutorial.steps.flatMap((s) => s.hints.flatMap((h) => [h.target, h.area])).filter((t) => typeof t === 'string');
+test('every place the tutorials point at is marked in the editor', () => {
+  const dockTools = DOCK_STAGES.flatMap((stage) => stage.tools.map((t) => `[data-tour="dock-tab-${t.id}"]`));
+  const selectors = [...buttonTutorial.steps, ...dockTour.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
+    .filter((t) => typeof t === 'string').concat(dockTools);
+  // The part a template fills in names something: a tab or group id, a component type, a menu.
+  const named = (part) => [`id: '${part}'`, `type: '${part}'`, `    ${part}: [`].some((form) => sources.includes(form));
   const missing = [];
   for (const sel of selectors) {
     for (const [, attr, value] of sel.matchAll(/\[([a-z-]+)="([^"]+)"/g)) {
@@ -146,10 +151,11 @@ test('every place the button tutorial points at is marked in the editor', () => 
         // Written as the value, or as a template whose fixed part it starts with (menu-{name}), or as
         // a menu row's `tour`.
         'data-tour': () => sources.includes(`data-tour="${value}"`) || sources.includes(`tour: '${value}'`)
-          || [...sources.matchAll(/data-tour="([a-z-]+)\{/g)].some((m) => value.startsWith(m[1])),
+          || [...sources.matchAll(/data-tour="([a-z-]+)\{/g)].some((m) => value.startsWith(m[1]) && named(value.slice(m[1].length))),
         'data-tab-id': () => sources.includes(`id: '${value}'`),
         'data-path': () => sources.includes('data-path={path') && value === 'Background.Fill.colour' && sources.includes('.Fill.colour`}'),
         'data-state-target': () => sources.includes('data-state-target={option.id}'),
+        'data-tour-zone': () => sources.includes(`data-tour-zone="${value}"`),
         'aria-label': () => true,
         'aria-selected': () => true,
       }[attr];
@@ -157,4 +163,31 @@ test('every place the button tutorial points at is marked in the editor', () => 
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test('the dock tour: every tool of the dock outside the designer, in five stages, each said once', () => {
+  const ids = DOCK_STAGES.flatMap((stage) => stage.tools.map((t) => t.id));
+  assert.equal(ids.length, new Set(ids).size);
+  // The dock's own list, less the three the Component Designer adds.
+  const panel = readFileSync(path.join(SRC, 'panels/DisplayPanel.svelte'), 'utf8');
+  const dock = [...panel.matchAll(/\{ id: '([a-z0-9]+)',\s+label: '[^']+',\s+icon: [A-Za-z0-9]+(, designerOnly: true)? \}/g)]
+    .filter((m) => !m[2]).map((m) => m[1]);
+  assert.deepEqual([...ids].sort(), [...dock].sort());
+  assert.deepEqual(dockTour.steps.map((s) => s.id), ['panel', 'open', 'look', 'layout', 'special', 'midi', 'check', 'beside']);
+});
+
+test('a stage rings its tools in turn, and says what the open one is for', () => {
+  const stage = dockStage({ id: 's', title: 'S', text: '', tools: [
+    { id: 'a', label: 'A', says: 'A does this.' },
+    { id: 'b', label: 'B', says: 'B does that.' },
+  ] });
+  const find = (sel) => sel;
+  const at = (dockTab, visited, dockOpen = true) => currentHint(stage, { find, dockOpen, dockTab, visited: new Set(visited) });
+  assert.equal(at('', [], false).text, 'Open the dock again.');
+  assert.deepEqual([at('x', []).selector, at('x', []).text], ['[data-tour="dock-tab-a"]', 'Open A.']);
+  assert.deepEqual([at('a', ['a']).selector, at('a', ['a']).text], ['[data-tour="dock-tab-b"]', 'A does this. Open B.']);
+  assert.deepEqual([at('b', ['a', 'b']).selector, at('b', ['a', 'b']).text], ['[data-tour="dock-tab-b"]', 'B does that. Try it if you like, then click Next.']);
+  assert.equal(stage.manual, 'Next');
+  // Every tool's words end in a full stop, and none is left empty.
+  for (const tool of DOCK_STAGES.flatMap((s) => s.tools)) assert.match(tool.says, /^\S.*\.$/, tool.id);
 });
