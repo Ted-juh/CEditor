@@ -1130,11 +1130,12 @@
   });
 </script>
 
-<div class="display-panel">
+<div class="display-panel" data-tour-zone="dock">
   <div class="studio-rail" role="tablist" aria-label="Display studios">
     {#each railTabs as tab (tab.id)}
       <button
         class="studio-tab"
+        data-tour="dock-tab-{tab.id}"
         class:active={activeTab === tab.id}
         class:beside={besideTab === tab.id}
         role="tab"
@@ -1153,6 +1154,7 @@
     <button
       type="button"
       class="studio-tab split-toggle"
+      data-tour="dock-split"
       class:active={!!besideTab}
       aria-pressed={!!besideTab}
       aria-label="Split: a second tool beside this one"

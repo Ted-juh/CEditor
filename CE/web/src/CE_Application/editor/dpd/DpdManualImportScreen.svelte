@@ -571,7 +571,7 @@
   ondragleave={() => { dragging = false; }}
   ondrop={drop}
 >
-  <label class="asbtn primary mi-open">
+  <label class="asbtn primary mi-open" data-tour="manual-open">
     {manual ? 'Open another manual…' : 'Open a manual…'}
     <input type="file" accept={['.pdf', '.txt', ...SCAN_EXTENSIONS, 'application/pdf', 'text/plain'].join(',')} multiple hidden onchange={pick} />
   </label>
@@ -590,12 +590,12 @@
 
 {#if manual && !reading}
   {#if ocr}
-    <div class="note mi-ocr" role="status"><span>⟳</span><div>
+    <div class="note mi-ocr" data-tour="manual-reading" role="status"><span>⟳</span><div>
       <b>{ocr.status}…</b> {ocr.of > 1 ? `${ocr.done} of ${ocr.of} pages read.` : ''}
       <button class="mi-stop" onclick={() => stopReading?.()}>Stop</button>
     </div></div>
   {:else if unreadPictures.length}
-    <div class="note warn mi-pictures"><span>!</span><div>
+    <div class="note warn mi-pictures" data-tour="manual-pictures"><span>!</span><div>
       <b>{unreadPictures.length === pageCount ? (pageCount === 1 ? 'This page is a picture' : `All ${pageCount} pages are pictures`) : `${unreadPictures.length} of ${pageCount} pages are pictures`} with no text</b>{readPictures.length ? ' still unread' : ''} (a scan or a photograph).
       {#if manual.kind === 'pdf' && unreadPictures.length === pageCount}Many scanned manuals carry a text layer from whoever archived them; this one does not.{/if}
       They can be read from the picture, a few seconds a page, on this computer: nothing is sent anywhere. Read only the pages with the chart on them: give their first and last page below.
@@ -626,7 +626,7 @@
     {#if shapeCount}
       <div class="mi-seg mi-view" role="group" aria-label="What to review">
         <button class={view === 'rows' && 'on'} onclick={() => { view = 'rows'; result = null; }}>Parameters</button>
-        <button class={['mi-view-format', view === 'format' && 'on']} onclick={() => { view = 'format'; result = null; }}>Message format <b>{shapeCount}</b></button>
+        <button data-tour="manual-format" class={['mi-view-format', view === 'format' && 'on']} onclick={() => { view = 'format'; result = null; }}>Message format <b>{shapeCount}</b></button>
       </div>
     {/if}
     {#if view === 'rows'}
@@ -767,7 +767,7 @@
         <button onclick={() => tickShown(false)} disabled={!listed.length}>Untick all shown</button>
       </div>
 
-      <div class="mi-list" role="listbox" tabindex="0" aria-label="Rows read from the manual"
+      <div class="mi-list" data-tour="manual-rows" role="listbox" tabindex="0" aria-label="Rows read from the manual"
         aria-activedescendant={selectedKey ? `mi-row-${selectedKey}` : undefined}
         bind:this={listEl} onkeydown={onListKey}>
         {#each listed.slice(0, LIST_LIMIT) as row (row.key)}
@@ -822,15 +822,15 @@
 
   <div class="mi-finish">
     {#if view === 'format'}
-      <button class="asbtn primary mi-add-format" onclick={addFormat} disabled={!toAdd && !idsToSet && !dumpsToAdd}>
+      <button class="asbtn primary mi-add-format" data-tour="manual-add-format" onclick={addFormat} disabled={!toAdd && !idsToSet && !dumpsToAdd}>
         {toAdd || idsToSet || dumpsToAdd ? `Add ${inWords([toAdd && `${toAdd} ${toAdd === 1 ? 'message' : 'messages'}`, dumpsToAdd && `${dumpsToAdd} ${dumpsToAdd === 1 ? 'dump' : 'dumps'}`, idsToSet && (idsToSet === 1 ? 'an ID' : `${idsToSet} IDs`)].filter(Boolean))} to this profile` : 'The profile has all of this'}
       </button>
     {:else}
     <label class="mi-label">Device<input bind:value={label} placeholder="The synth's name" /></label>
     {#if !model || modelParamCount === 0}
-      <button class="asbtn primary" onclick={startFromThese} disabled={!acceptedCount}>Start the profile from {acceptedCount} parameters</button>
+      <button class="asbtn primary" data-tour="manual-add" onclick={startFromThese} disabled={!acceptedCount}>Start the profile from {acceptedCount} parameters</button>
     {:else}
-      <button class="asbtn primary" onclick={addToProfile} disabled={!acceptedCount}>Add {acceptedCount} to this profile</button>
+      <button class="asbtn primary" data-tour="manual-add" onclick={addToProfile} disabled={!acceptedCount}>Add {acceptedCount} to this profile</button>
       <button class="asbtn" onclick={startFromThese} disabled={!acceptedCount} title="Replaces the profile's parameters with these (Ctrl+Z undoes it)">Replace the profile with these</button>
     {/if}
     {/if}
@@ -844,11 +844,11 @@
       {/if}
       {#if result.ok && onVerify && result.format}
         <!-- Step 2: the synth answers a message built from the format, or it stays a guess. -->
-        <div class="mi-came"><button class="asbtn primary mi-verify" onclick={() => onVerify()}>Check it on the synth</button>
+        <div class="mi-came"><button class="asbtn primary mi-verify" data-tour="manual-verify-format" onclick={() => onVerify()}>Check it on the synth</button>
           Capture asks the synth with one of these messages, and its answer confirms them.</div>
       {:else if result.ok && onVerify}
         <!-- S3: import, then verify, then done, rather than import and hope. -->
-        <div class="mi-came"><button class="asbtn primary mi-verify" onclick={() => onVerify()}>Check them on the synth</button>
+        <div class="mi-came"><button class="asbtn primary mi-verify" data-tour="manual-verify" onclick={() => onVerify()}>Check them on the synth</button>
           Move each control on the hardware and Capture confirms its controller, or finds it.</div>
       {/if}
     </div></div>

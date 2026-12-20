@@ -987,7 +987,7 @@
       being unable to tell which is which is most of why people conclude the app has no MIDI at all.
       The direction toggle beside them was already labelled; these now are too.
     -->
-    <div class="profile-pick">
+    <div class="profile-pick" data-tour="device-profile">
       <DeviceProfileTrigger
         compact
         profileId={selectedProfileId}
@@ -1019,9 +1019,9 @@
         >{direction.label}</button>
       {/each}
     </div>
-    <input value={query} placeholder="Search parameters" oninput={(e) => query = e.target.value} />
+    <input data-tour="device-search" value={query} placeholder="Search parameters" oninput={(e) => query = e.target.value} />
     <button onclick={handleOpenDesigner}>Designer</button>
-    <button onclick={handlePullFromSynth}>Sync</button>
+    <button data-tour="device-sync" onclick={handlePullFromSynth}>Sync</button>
     <button onclick={handleScanPresets}>Scan presets</button>
     {#if $latestPresetListScan?.running}
       <button onclick={handleCancelPresetScan}>Cancel scan</button>
@@ -1139,7 +1139,7 @@
     </div>
   {/if}
 
-  <div class="list">
+  <div class="list" data-tour="device-parameters">
     {#each filteredParameters as parameter (parameter.id)}
       {@const compatibility = getBindingCompatibility($selectedControl, parameter)}
       <button

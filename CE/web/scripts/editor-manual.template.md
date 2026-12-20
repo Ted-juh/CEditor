@@ -152,6 +152,31 @@ puts it in a tab again. CEditor remembers which of the two you used last. **F1**
 keyboard shortcut. When you hover over a setting in the properties panel, the **Info** bar at its
 bottom explains what the setting does.
 
+**Help → Tutorials** takes you through a task in the editor itself. **Your first button** makes a
+toggle button on a new panel, names it, gives it a colour and a second colour for when it is on,
+binds it to CC 64, tries it in Preview, shows it in the MIDI monitor, saves the panel and ends on the
+Export tab. A ring marks the next thing to click and a box beside it says what to do; each step moves
+on once you have done it. Where a step asks for one click, clicks elsewhere are ignored, so you
+cannot lose your place; **Esc** still closes a menu. **Back** returns to the step before, **Skip**
+goes on without doing a step, and **×** leaves the tutorial. What you made stays. The first time
+CEditor starts, it offers this tutorial once.
+
+**Connect your synth** takes a knob to your synth: it has you choose the synth's ports in **Ports**,
+its profile with the profile button in the dock's **Device** tool, a parameter from that tool's list
+for the knob, and **Dry Run** off on the knob's **Device** tab; then you turn the knob in Preview, and
+it ends on **Sync**, which reads the synth's sound into the panel. Have the synth connected and
+switched on first. A step whose choice is already right can be skipped.
+
+**A device profile from a manual** makes a new profile in the Device Profile Designer and reads it
+from the synth's manual in **From the manual**: open the manual (a PDF, a scan or photographs), find
+its MIDI chart and check the rows, start the profile from them, add the manual's message format where
+it explains one, then check it on the synth in **Capture** with **Ask the synth**, and **Save to
+engine**. Everything read from a manual stays unconfirmed until the synth confirms it.
+
+**A tour of the dock** opens each of the dock's tools in turn, in five stages (how things look,
+laying out the panel, special controls, MIDI and the synth, and checking your work), and says what
+the open one is for. You can try each tool before you click **Next**; the rest of the window waits.
+
 ## 3. Building a panel
 
 ### Starting a panel
@@ -3829,6 +3854,7 @@ an open panel the items are greyed out.
 | Item | Shortcut | What it does |
 |---|---|---|
 | **Documentation** | | Opens the manuals, with search. |
+| **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button**, **Connect your synth**, **A device profile from a manual** and **A tour of the dock**. |
 | **Keyboard Shortcuts** | F1 | Lists every shortcut. |
 | **Check for Updates** | | Checks for a newer version and shows the result in About. |
 | **About CEditor** | | The version, the licence notices and the last update check. |

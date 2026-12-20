@@ -47,6 +47,7 @@
   import { componentPickerEntries, shouldOpenDirectly } from '../utils/workspacePickerEntries.js';
   import { openSharedPanelFromFile, sharePanelToFile } from '../stores/panelSharingActions.js';
   import { openPictureExport } from '../stores/pictureExport.js';
+  import { TUTORIALS, startTutorial } from '../stores/tutorial.js';
   import { createScreenDocument, openScreenDocumentFromFile } from '../stores/screenBuilder.js';
   import { clearSelection } from '../stores/panels.js';
   import { requestPropertiesTab } from '../stores/propertiesTab.js';
@@ -202,7 +203,7 @@
 
   const menus = {
     File: [
-      { label: 'New Panel',  shortcut: 'Ctrl+N', action: () => openNewPanelDialog() },
+      { label: 'New Panel',  shortcut: 'Ctrl+N', tour: 'menu-new-panel', action: () => openNewPanelDialog() },
       { label: 'Open Panel', shortcut: 'Ctrl+O', action: () => openPanelFromFile() },
       // The strongest reason to write a device profile: it already knows every parameter, its
       // range, its choices and the bytes to send, and until this existed the only way to get that
@@ -235,7 +236,7 @@
       { label: 'New Component from 3D Model...', action: () => newComponentFrom3dModel() },
       { label: 'Open Component from Library...', action: () => openSavedCustomComponent() },
       { type: 'separator' },
-      { label: 'New Device Profile', action: () => newDeviceProfile() },
+      { label: 'New Device Profile', tour: 'menu-new-device-profile', action: () => newDeviceProfile() },
       { label: 'Open Device Profile', action: () => openDeviceProfile() },
       { label: 'Import Device Profile...', action: () => importDeviceProfile() },
       { label: 'Discover Device (MIDI-CI)...', action: () => discoverDeviceProfile() },
@@ -250,7 +251,7 @@
       { label: 'New CTRL49 Screen', action: () => newCtrl49Screen() },
       { label: 'Open CTRL49 Screen...', action: () => openCtrl49Screen() },
       { type: 'separator' },
-      { label: 'Save',       shortcut: 'Ctrl+S', enabled: canSave, action: () => saveFromMenu() },
+      { label: 'Save',       shortcut: 'Ctrl+S', tour: 'menu-save', enabled: canSave, action: () => saveFromMenu() },
       { label: 'Save As...', shortcut: 'Ctrl+Shift+S', enabled: canSave, action: () => saveFromMenu({ saveAs: true }) },
       { type: 'separator' },
       // Sharing is a separate command from Save, and has to be: a .cepanel points at its images
@@ -371,6 +372,8 @@
       // Nineteen thousand words of manual shipped in a repository the user does not have. This is
       // the first Help row for a reason: the shortcut list was the only help in the program.
       { label: 'Documentation', action: () => requestDocumentation() },
+      // Done in the editor itself, with a layer pointing at each next click (layout/TutorialOverlay.svelte).
+      { type: 'submenu', label: 'Tutorials', items: () => TUTORIALS.map((t) => ({ label: t.title, action: () => startTutorial(t.id) })) },
       { label: 'Keyboard Shortcuts', shortcut: 'F1', action: () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', bubbles: true }));
       }},
@@ -659,6 +662,7 @@
     <div class="menu-wrapper">
       <button
         class="menu-item"
+        data-tour="menu-{name}"
         class:active={openMenu === name}
         role="menuitem"
         aria-haspopup="menu"
@@ -696,6 +700,7 @@
               {@const disabled = isDisabled(item)}
               <button
                 class="dropdown-item"
+                data-tour={item.tour}
                 class:focused={focusIndex === index}
                 role={item.checked ? 'menuitemcheckbox' : 'menuitem'}
                 aria-checked={item.checked ? item.checked() : undefined}

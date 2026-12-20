@@ -232,7 +232,7 @@
       <PropertyToggle value={deviceBindings?.enabled !== false} onchange={() => setEnabled(!(deviceBindings?.enabled !== false))} />
     </PropertyCell>
     <PropertyCell label="Add" span={1} hint="Add a binding, then choose a device parameter or MIDI message.">
-      <button class="action-btn" onclick={addBinding}>Add</button>
+      <button class="action-btn" data-tour="binding-add" onclick={addBinding}>Add</button>
     </PropertyCell>
     <PropertyCell label="Remove" span={1} hint="Remove the selected semantic parameter binding.">
       <button class="action-btn danger" onclick={removeBinding} disabled={!selectedBinding}>Remove</button>
@@ -287,7 +287,7 @@
         <input class="val" value={selectedBinding?.deviceRole || DEFAULT_DEVICE_ROLE} onchange={(e) => setBindingProp('deviceRole', e.target.value)} />
       </PropertyCell>
       <PropertyCell label="Kind" span={2} hint="A profile parameter is compiled by the device engine; a MIDI control is sent as raw bytes and matched on arrival.">
-        <select class="val" value={selectedBinding?.kind ?? 'deviceParameter'} onchange={(e) => setBindingKind(e.target.value)}>
+        <select class="val" data-tour="binding-kind" value={selectedBinding?.kind ?? 'deviceParameter'} onchange={(e) => setBindingKind(e.target.value)}>
           <option value="deviceParameter">Device parameter</option>
           <option value="midiControl">MIDI control (raw CC)</option>
           <option value="oscControl">OSC address</option>
@@ -325,7 +325,7 @@
         </PropertyCell>
         {#if selectedBinding?.message === 'cc' || !selectedBinding?.message}
           <PropertyCell label="Controller" span={2} hint="CC number, 0-127. The control both sends this and follows it.">
-            <input class="val" type="number" min="0" max="127" value={selectedBinding?.controller ?? 0} onchange={(e) => setBindingProp('controller', Math.max(0, Math.min(127, Math.round(Number(e.target.value) || 0))))} />
+            <input class="val" data-tour="binding-controller" type="number" min="0" max="127" value={selectedBinding?.controller ?? 0} onchange={(e) => setBindingProp('controller', Math.max(0, Math.min(127, Math.round(Number(e.target.value) || 0))))} />
           </PropertyCell>
         {:else if selectedBinding?.message === 'nrpn' || selectedBinding?.message === 'rpn'}
           <PropertyCell label="Number MSB" span={1} hint="Parameter number, high half — CC 99 for an NRPN, CC 101 for an RPN. Manuals print these as MSB:LSB.">
@@ -369,7 +369,7 @@
       </PropertyCell>
       {/if}
       {#if !isOscControl}
-      <PropertyCell label="Dry Run" span={1} hint="Compile and monitor the transaction without sending to hardware.">
+      <PropertyCell label="Dry Run" span={1} tour="binding-dryrun" hint="Compile and monitor the transaction without sending to hardware.">
         <PropertyToggle value={selectedBinding?.dryRun !== false} onchange={() => setBindingProp('dryRun', !(selectedBinding?.dryRun !== false))} />
       </PropertyCell>
       <PropertyCell label="Feedback" span={1} hint="Receive backend parameter updates for this binding.">

@@ -178,6 +178,7 @@
           <button
             type="button"
             class="fly-item"
+            data-tour="insert-{insertKey(item)}"
             disabled={!hasActivePanel}
             draggable={hasActivePanel}
             title={`Insert ${item.label} — or drag it onto the canvas`}

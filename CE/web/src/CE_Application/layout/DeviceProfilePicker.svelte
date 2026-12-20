@@ -270,7 +270,7 @@
             {/if}
             <div class="spacer"></div>
             <div class="actions">
-              <button type="button" class="primary" onclick={() => pick()}>{request.actionLabel}</button>
+              <button type="button" class="primary" data-tour="profile-use" onclick={() => pick()}>{request.actionLabel}</button>
               {#if request.actionLabel !== 'Open in Designer'}
                 <button type="button" class="secondary" onclick={openInDesigner}>Open in Designer</button>
               {/if}

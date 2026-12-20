@@ -864,6 +864,7 @@
           {:else}
             <textarea
               class="text-input"
+              data-tour="text-content"
               bind:value={textDraft}
               rows="1"
               onfocus={selectAll}

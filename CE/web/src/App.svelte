@@ -5,6 +5,7 @@
   import ComponentFromSelectionDialog from './CE_Application/layout/ComponentFromSelectionDialog.svelte';
   import PictureExportDialog from './CE_Application/layout/PictureExportDialog.svelte';
   import QuitDialog from './CE_Application/layout/QuitDialog.svelte';
+  import TutorialOverlay from './CE_Application/layout/TutorialOverlay.svelte';
   import { initQuitGuard } from './CE_Application/stores/quitGuard.js';
   import { onMount, untrack } from 'svelte';
 
@@ -579,6 +580,8 @@
   <PictureExportDialog />
   <QuitDialog />
   <HistoryWindow />
+  <!-- A tutorial's layer: above everything, so it can point at a menu or a dialog. -->
+  <TutorialOverlay />
 
   {#if showShortcuts}
     <ShortcutsOverlay show={showShortcuts} onclose={() => showShortcuts = false} />
