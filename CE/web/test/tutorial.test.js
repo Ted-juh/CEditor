@@ -10,6 +10,7 @@ import { buttonTutorial, ccBinding, fillColour, labelText, onColour } from '../s
 import { DOCK_STAGES, dockStage, dockTour } from '../src/CE_Application/tutorials/dockTour.js';
 import { knobValue, parameterBinding, synthTutorial } from '../src/CE_Application/tutorials/synthTutorial.js';
 import { manualTutorial } from '../src/CE_Application/tutorials/manualTutorial.js';
+import { newestValueScript, scriptTutorial } from '../src/CE_Application/tutorials/scriptTutorial.js';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/CE_Application');
 
@@ -145,7 +146,7 @@ const sources = (() => {
 
 test('every place the tutorials point at is marked in the editor', () => {
   const dockTools = DOCK_STAGES.flatMap((stage) => stage.tools.map((t) => `[data-tour="dock-tab-${t.id}"]`));
-  const selectors = [...buttonTutorial.steps, ...dockTour.steps, ...synthTutorial.steps, ...manualTutorial.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
+  const selectors = [...buttonTutorial.steps, ...dockTour.steps, ...synthTutorial.steps, ...manualTutorial.steps, ...scriptTutorial.steps].flatMap((s) => s.hints.flatMap((h) => [h.target, h.area]))
     .filter((t) => typeof t === 'string').concat(dockTools);
   // The part a template fills in names something: a tab or group id, a component type, a menu.
   const named = (part) => [`id: '${part}'`, `type: '${part}'`, `    ${part}: [`].some((form) => sources.includes(form));
@@ -161,6 +162,7 @@ test('every place the tutorials point at is marked in the editor', () => {
         'data-path': () => sources.includes('data-path={path') && value === 'Background.Fill.colour' && sources.includes('.Fill.colour`}'),
         'data-state-target': () => sources.includes('data-state-target={option.id}'),
         'data-tour-zone': () => sources.includes(`data-tour-zone="${value}"`),
+        'data-tour-tab': () => sources.includes('data-tour-tab="{tab.tabType}:{tab.id}"'),
         'aria-label': () => true,
         role: () => true,
         'aria-selected': () => true,
@@ -251,4 +253,35 @@ test('A device profile from a manual: each step read from what the Designer show
   assert.equal(currentHint(st('chart'), at('[data-tour="manual-pictures"]', '[data-tour="manual-rows"]')).selector, '[data-tour="manual-pictures"]');
   assert.match(currentHint(st('chart'), at()).text, /^No rows were found/);
   assert.deepEqual([st('chart').manual, st('ask').manual], ['Next', 'Next']);
+});
+
+test('Your first script: each step done by what the person did', () => {
+  const st = (id) => scriptTutorial.steps.find((x) => x.id === id);
+  const knob = { _children: { Core: { id: 'K', name: 'Cutoff', controlType: 'Knob' } } };
+  const at = (over = {}) => ({ find: () => null, knob, baseline: { valueScripts: 0, knobValue: null }, ...over });
+  assert.deepEqual(scriptTutorial.steps.map((x) => x.id), ['panel', 'knob', 'open', 'new', 'attach', 'write', 'trust', 'back', 'try', 'trace']);
+  assert.equal(stepDone(st('open'), at({ tab: { type: 'panel' } })), false);
+  assert.equal(stepDone(st('open'), at({ tab: { type: 'script' } })), true);
+  // A new value script, counted from what the panel had as the step began.
+  const one = [{ event: 'onValueChanged', target: '*', source: 'function onValueChanged(value)\nend' }];
+  assert.equal(stepDone(st('new'), at({ scripts: one, baseline: { valueScripts: 1 } })), false);
+  assert.equal(stepDone(st('new'), at({ scripts: one })), true);
+  // Attached to the knob by its name, in any case; the newest value script is the one read.
+  assert.equal(stepDone(st('attach'), at({ scripts: one })), false);
+  assert.equal(stepDone(st('attach'), at({ scripts: [...one, { event: 'onValueChanged', target: 'cutoff' }] })), true);
+  assert.equal(newestValueScript([{ event: 'onClick' }, { event: 'onValueChanged', name: 'a' }, { event: 'onValueChanged', name: 'b' }]).name, 'b');
+  // Written: a log call in it, in any language.
+  assert.equal(stepDone(st('write'), at({ scripts: one })), false);
+  assert.equal(stepDone(st('write'), at({ scripts: [{ event: 'onValueChanged', source: 'function onValueChanged(v) { log(v); }' }] })), true);
+  // Trusted once the question is gone; back on the panel; the knob turned in Preview.
+  assert.equal(stepDone(st('trust'), { find: (sel) => (sel === '[data-tour="scripts-trust"]' ? {} : null) }), false);
+  assert.equal(stepDone(st('trust'), at()), true);
+  assert.equal(stepDone(st('back'), at({ tab: { type: 'panel' } })), true);
+  assert.equal(stepDone(st('try'), at({ previewOn: true, knobSession: { valueOverrideEnabled: true, valueOverride: 0.4 } })), true);
+  // The code to type is shown in the box, in Lua as the new script starts.
+  assert.match(st('write').hints[0].code, /log\("The knob is at " \.\. value\)/);
+  // Preview is stopped before the knob is selected: a click in Preview plays it.
+  const open = (over) => currentHint(st('open'), { find: (sel) => sel, knob, frontPanelId: 'p1', ...over });
+  assert.match(open({ tab: { type: 'panel' }, previewOn: true }).text, /^Stop Preview/);
+  assert.equal(open({ tab: { type: 'scripts' } }).selector, '[data-tour-tab="panel:p1"]');
 });

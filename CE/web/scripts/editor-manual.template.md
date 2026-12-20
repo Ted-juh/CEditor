@@ -173,6 +173,11 @@ its MIDI chart and check the rows, start the profile from them, add the manual's
 it explains one, then check it on the synth in **Capture** with **Ask the synth**, and **Save to
 engine**. Everything read from a manual stays unconfirmed until the synth confirms it.
 
+**Your first script** attaches a script to a knob: it opens the Script Editor with **Scripts** in the bar
+above the canvas, adds a **Runtime** script, attaches it to the knob, has you add a `log` line to its
+handler (shown in the box to copy), enable scripts, turn the knob in Preview, and read the line in
+**Test / Trace**.
+
 **A tour of the dock** opens each of the dock's tools in turn, in five stages (how things look,
 laying out the panel, special controls, MIDI and the synth, and checking your work), and says what
 the open one is for. You can try each tool before you click **Next**; the rest of the window waits.
@@ -3846,7 +3851,7 @@ an open panel the items are greyed out.
 | Item | Shortcut | What it does |
 |---|---|---|
 | **Documentation** | | Opens the manuals, with search. |
-| **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button**, **Connect your synth**, **A device profile from a manual** and **A tour of the dock**. |
+| **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button**, **Connect your synth**, **A device profile from a manual**, **Your first script** and **A tour of the dock**. |
 | **Keyboard Shortcuts** | F1 | Lists every shortcut. |
 | **Check for Updates** | | Checks for a newer version and shows the result in About. |
 | **About CEditor** | | The version, the licence notices and the last update check. |

@@ -424,6 +424,73 @@ const profile = await page.evaluate(() => ({
 }));
 check('the profile has the chart\'s three parameters and the manual\'s messages', () => assert.ok(profile.params >= 3 && profile.shapes >= 2, JSON.stringify(profile)));
 
+// Your first script: the knob from Connect your synth, a Runtime script attached to it that logs its
+// value, scripts enabled, the knob turned, and the lines read in Test / Trace.
+await page.evaluate(async () => {
+  const { startTutorial } = await window.__ceImport('/src/CE_Application/stores/tutorial.js');
+  startTutorial('script');
+});
+await waitTitle('Open the Script Editor');
+check('Your first script: a panel with a knob already in front, so its first two steps are done', () => {});
+const panelTabSel = await page.evaluate(async () => {
+  const get = (s) => { let v; s.subscribe((x) => { v = x; })(); return v; };
+  const { panels } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+  return `[data-tour-tab="panel:${get(panels).at(-1).id}"]`;
+});
+// Each hint in turn, as the step asks: the panel's tab, Preview stopped, the knob selected.
+for (let turn = 0; turn < 8 && !(await ringedOn('[data-tour="scripts-open"]')); turn++) {
+  await page.waitForTimeout(300);
+  const { hint } = await state();
+  if (hint.startsWith('Click the panel')) { await waitRing(panelTabSel); await click(panelTabSel); }
+  else if (hint.startsWith('Stop Preview')) { await waitRing('[data-tour="preview"]'); await click('[data-tour="preview"]'); }
+  else if (hint.startsWith('Click your knob')) { await waitRing(knobSel); await click(knobSel); }
+}
+await waitRing('[data-tour="scripts-open"]');
+await click('[data-tour="scripts-open"]');
+await waitTitle('A script that answers a knob');
+await waitRing('[data-tour="script-new-runtime"]');
+await click('[data-tour="script-new-runtime"]');
+await waitTitle('Attach it to the knob');
+await waitRing('[data-tour="script-target"]');
+const knobName = await page.evaluate(async (id) => {
+  const get = (s) => { let v; s.subscribe((x) => { v = x; })(); return v; };
+  const { panels } = await window.__ceImport('/src/CE_Application/stores/panels.js');
+  return get(panels).flatMap((p) => p.controls).find((c) => c._children.Core.id === id)._children.Core.name;
+}, knob);
+assert.match((await state()).hint, new RegExp(`Choose ${knobName} in Attached control`));
+await page.locator('[data-tour="script-target"]').selectOption(knobName);
+await waitTitle('Write the handler');
+await waitRing('[data-tour="code-editor"]');
+await shot('tutorial-script-write');
+await page.locator('[data-tour="code-editor"] textarea').first().fill('function onValueChanged(value)\n  log("The knob is at " .. value)\nend\n');
+check('the Script Editor from the bar, a Runtime script, attached to the knob, the handler written', () => {});
+
+await waitTitle('Let it run');
+await waitRing('[data-tour="scripts-trust"]');
+await click('[data-tour="scripts-trust"]');
+await waitTitle('Back to the panel');
+await waitRing(panelTabSel);
+await click(panelTabSel);
+await waitTitle('Turn the knob');
+if ((await state()).hint === 'Click Preview.') { await waitRing('[data-tour="preview"]'); await click('[data-tour="preview"]'); }
+await waitRing(knobSel);
+const knobBox = await page.locator(knobSel).first().boundingBox();
+await page.mouse.move(knobBox.x + knobBox.width / 2, knobBox.y + knobBox.height / 2);
+await page.mouse.down();
+for (let dy = 0; dy <= 60; dy += 6) await page.mouse.move(knobBox.x + knobBox.width / 2, knobBox.y + knobBox.height / 2 + dy);
+await page.mouse.up();
+await waitTitle('Read what it did');
+await waitRing('[data-tour="tab-script"]');
+await click('[data-tour="tab-script"]');
+await waitRing('[data-tour="script-trace"]');
+await click('[data-tour="script-trace"]');
+await waitRing('[data-tour-zone="script-trace"]');
+await page.waitForFunction(() => /The knob is at/.test(document.querySelector('[data-tour-zone="script-trace"]')?.textContent ?? ''), null, { timeout: 5000 });
+await shot('tutorial-script-trace');
+await click('.tutorial-bubble .tb-btn.primary');
+check('scripts enabled, the knob turned in Preview, and its handler\'s lines in Test / Trace', () => {});
+assert.equal((await state()).open, false);
+
 assert.deepEqual(kit.failures, [], kit.failures.join('\n'));
 await kit.close();
-console.log('tutorial: the button tutorial runs from the offer to Finish, the dock tour from Help, Connect your synth, and a profile from a manual');
+console.log('tutorial: the button tutorial runs from the offer to Finish, the dock tour from Help, Connect your synth, a profile from a manual, and your first script');

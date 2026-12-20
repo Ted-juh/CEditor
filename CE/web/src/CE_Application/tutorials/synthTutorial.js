@@ -13,6 +13,7 @@ const attr = (value) => `"${String(value).replace(/["\\]/g, '\\$&')}"`;
 const knobTarget = (ctx) => (ctx.knob ? `[data-control-id=${attr(ctx.knob._children.Core.id)}]` : null);
 const tabOpen = (ctx, id) => !!ctx.find(`[data-tab-id=${attr(id)}][aria-selected="true"]`);
 const DOCK = '[data-tour-zone="dock"]';
+const panelTab = (ctx) => (ctx.frontPanelId != null ? `[data-tour-tab=${attr(`panel:${ctx.frontPanelId}`)}]` : '[data-tour="tab-panel"]');
 const knobNotSelected = { when: (ctx) => !ctx.knobSelected, target: knobTarget, text: 'Click your knob to select it.' };
 /** The dock open on one of its tools: the hints that get it there. */
 const dockOn = (id, label) => [
@@ -53,6 +54,7 @@ export const synthTutorial = {
       title: 'Add a knob',
       text: 'A knob will control one setting of your synth. If the panel has a knob already, this step is done.',
       hints: [
+        { when: (ctx) => ctx.tab?.type !== 'panel', target: panelTab, text: 'Click the panel\'s tab.' },
         { target: '[data-tour="insert-Knob"]', area: '.insert-flyout', text: 'Click Knob. You can also drag it onto the panel.' },
         { target: '[data-tour="insert-group-values"]', text: 'Point at Values & Sliders in the left rail.' },
       ],

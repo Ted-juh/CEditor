@@ -155,6 +155,7 @@
       <div class="tb-title">{justDone ? '✓ ' : ''}{step.title}</div>
       <p class="tb-text">{step.text}</p>
       {#if hint?.text}<p class="tb-hint">{hint.text}</p>{/if}
+      {#if hint?.code}<pre class="tb-code">{hint.code}</pre>{/if}
       <div class="tb-actions">
         {#if $tutorial.index > 0}<button class="tb-btn" onclick={backStep}>Back</button>{/if}
         <span class="tb-gap"></span>
@@ -240,6 +241,11 @@
   .tb-text { margin: 0 0 6px; }
   .tb-text.faint { color: #999; }
   .tb-hint { margin: 0 0 8px; padding: 6px 8px; border-left: 3px solid #f5b83d; background: #383838; color: #f2f2f2; }
+  .tb-code {
+    margin: 0 0 8px; padding: 6px 8px; background: #1b1b1b; border: 1px solid #444; border-radius: 4px;
+    color: #e6e6e6; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; line-height: 1.45;
+    white-space: pre; overflow-x: auto; user-select: text;
+  }
   .tb-actions { display: flex; align-items: center; gap: 6px; }
   .tb-gap { flex: 1; }
   .tb-btn {
