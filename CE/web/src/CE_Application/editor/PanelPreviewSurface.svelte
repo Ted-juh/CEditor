@@ -52,7 +52,7 @@
   import { startDeviceSync } from '../stores/deviceMidiOps.js';
   import { deepClone } from '../utils/deepClone.js';
   import { refreshProfileParameters } from '../stores/deviceProfileSession.js';
-  import { pixelTextMetrics } from '../utils/pixelFont.js';
+  import { pixelTextMetrics, pixelTextWidth, pixelCharIndexAt } from '../utils/pixelFont.js';
   import * as textEdit from '../utils/textEditBuffer.js';
   import { get } from 'svelte/store';
   import { lcdDesignLayoutIds } from '../stores/lcdDesignLayout.js';
@@ -1841,19 +1841,21 @@
   function pixelTextLayout(control, element, sourceId) {
     const elX = Math.round(numberOr(element?.x, 0));
     const boxW = Math.max(0, Math.round(numberOr(element?.w, 0)));
-    const { scale: s, advance, height: rowH } = pixelTextMetrics(element, pixelDisplayOf(control)?.customFont);
+    const customFont = pixelDisplayOf(control)?.customFont;
+    const { height: rowH } = pixelTextMetrics(element, customFont);
     const prefixLen = String(element?.prefix ?? '').length;
-    const suffixLen = String(element?.suffix ?? '').length;
-    const len = lcdEditText(control, sourceId).length;
-    const renderedLen = prefixLen + len + suffixLen;
-    const textW = renderedLen > 0 ? renderedLen * advance - s : 0;
+    const editText = lcdEditText(control, sourceId);
+    const len = editText.length;
+    const rendered = `${element?.prefix ?? ''}${editText}${element?.suffix ?? ''}`;
+    const renderedLen = rendered.length;
+    const textW = pixelTextWidth(rendered, element, customFont);
     let startX = elX;
     if (boxW > 0) {
       const align = String(element?.align ?? 'left');
       if (align === 'center') startX = elX + Math.round((boxW - textW) / 2);
       else if (align === 'right') startX = elX + boxW - textW;
     }
-    return { startX, advance, len, prefixLen, renderedLen, textW, elY: Math.round(numberOr(element?.y, 0)), rowH };
+    return { startX, rendered, element, customFont, len, prefixLen, renderedLen, textW, elY: Math.round(numberOr(element?.y, 0)), rowH };
   }
   // Element bounds (grid px) → is a control-local click inside it?
   function pixelElementContainsPoint(control, element, pt) {
@@ -1885,7 +1887,7 @@
     const lay = pixelTextLayout(control, element, String(element?.sourceId ?? ''));
     const gx = (pt.x - padding) / sx;
     // Clicked rendered-column → subtract the prefix to get a caret into editText.
-    const caret = Math.round((gx - lay.startX) / Math.max(1, lay.advance)) - lay.prefixLen;
+    const caret = pixelCharIndexAt(lay.rendered, gx - lay.startX, lay.element, lay.customFont) - lay.prefixLen;
     return Math.max(0, Math.min(lay.len, caret));
   }
 

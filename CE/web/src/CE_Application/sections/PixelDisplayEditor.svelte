@@ -30,7 +30,7 @@
   import Pencil from 'lucide-svelte/icons/pencil';
   import Type from 'lucide-svelte/icons/type';
   import { isActiveSource, activeFilterOf } from '../utils/lcdZones.js';
-  import { ICON_GLYPHS, withPixelCustomFontSource } from '../utils/pixelFont.js';
+  import { ICON_GLYPHS, withPixelCustomFontSource, isProportionalFont, measureGlyphSpans } from '../utils/pixelFont.js';
   import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
   import {
     PIXEL_POWER_EFFECTS, PIXEL_POWER_LABELS, PIXEL_CHANGE_EFFECTS, PIXEL_CHANGE_LABELS, PIXEL_PAGE_EFFECTS, PIXEL_PAGE_LABELS,
@@ -126,7 +126,10 @@
   // Custom bitmap font: import a glyph sheet, or tweak its cell metrics.
   function setCustomFont(patch) {
     const cur = pixel?.customFont ?? { glyphW: 6, glyphH: 8, cols: 16, first: 32, src: '' };
-    set('customFont', { ...cur, ...patch });
+    const next = { ...cur, ...patch };
+    set('customFont', next);
+    // New cells hold the glyphs somewhere else: a proportional font measures them again.
+    if (isProportionalFont(cur)) setCustomFontSpacing('proportional', next);
   }
   function onPickCustomFont(event) {
     const file = event?.target?.files?.[0];
@@ -144,6 +147,39 @@
       );
     };
     reader.readAsDataURL(file);
+  }
+
+  // Proportional spacing: measure where each glyph's ink starts and ends in its cell, and keep those
+  // widths on the font (pixelFont.js says how they are used). Fixed spacing drops them.
+  function setCustomFontSpacing(mode, font = pixel?.customFont) {
+    if (!font?.src || !core?.id) return;
+    if (mode !== 'proportional') {
+      const { widths: _w, lefts: _l, ...fixed } = font;
+      set('customFont', fixed);
+      return;
+    }
+    const targetId = core.id;
+    const targetState = inspectorStateNameForPath('Pixel.customFont');
+    const image = new Image();
+    image.onload = () => {
+      if (core?.id !== targetId) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const g = canvas.getContext('2d');
+      g.drawImage(image, 0, 0);
+      const data = g.getImageData(0, 0, image.width, image.height).data;
+      // Lit as the renderer reads a glyph: luminance at or above half.
+      const lit = (x, y) => {
+        const i = (y * image.width + x) * 4;
+        return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] >= 128;
+      };
+      const glyphW = Math.max(2, Math.round(Number(font.glyphW) || 6));
+      const glyphH = Math.max(2, Math.round(Number(font.glyphH) || 8));
+      const cols = Math.max(1, Math.round(Number(font.cols) || 16));
+      const count = cols * Math.max(1, Math.floor(image.height / glyphH));
+      updateControlProperty(targetId, 'Pixel.customFont', { ...font, ...measureGlyphSpans(lit, { glyphW, glyphH, cols, count }) }, targetState);
+    };
+    image.src = font.src;
   }
 
   function onPickElementAnim(i, event) {
@@ -1048,6 +1084,17 @@
       </PropertyCell>
       <PropertyCell label="First" span={1} compact hint="Char code of the first glyph (32 = space, 65 = 'A').">
         <NumberCell label="First" value={pixel.customFont?.first ?? 32} defaultValue={32} step={1} min={0} max={255} onchange={(value) => setCustomFont({ first: Math.max(0, Math.round(value)) })} />
+      </PropertyCell>
+      <PropertyCell label="Spacing" span={4} hint="Fixed: every glyph takes its whole cell. Proportional: each takes only its ink's width, measured from the sheet, as a typeface made for it is spaced.">
+        <Segmented
+          ariaLabel="Custom font spacing"
+          value={isProportionalFont(pixel.customFont) ? 'proportional' : 'fixed'}
+          options={[
+            { value: 'fixed', label: 'Fixed' },
+            { value: 'proportional', label: 'Proportional' },
+          ]}
+          onchange={(v) => setCustomFontSpacing(v)}
+        />
       </PropertyCell>
       <PropertyCell label="Remove" span={4} hint="Drop the custom font (elements fall back to the built-in face).">
         <button class="val add-field" type="button" onclick={() => set('customFont', null)}>Remove custom font</button>

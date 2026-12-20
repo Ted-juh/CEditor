@@ -8,14 +8,141 @@ export const FONT_H = 7;
 export const FONT_ADVANCE = 6; // 5px glyph + 1px gap
 
 export function withPixelCustomFontSource(customFont, src) {
+  // A new sheet's glyphs are not the old one's: widths measured from the old sheet would space the
+  // new one wrongly, so they go with it. Spacing it proportionally again measures the new sheet.
+  const { widths: _widths, lefts: _lefts, ...kept } = customFont ?? {};
   return {
     glyphW: 6,
     glyphH: 8,
     cols: 16,
     first: 32,
-    ...(customFont ?? {}),
+    ...kept,
     src: String(src ?? ''),
   };
+}
+
+// --- Proportional custom fonts ---------------------------------------------
+//
+// A sheet's cells are all one size, and a font drawn in them at one advance each spaces an i as
+// widely as an M: a typeface made for proportional spacing reads as "Pu l s e". So a custom font
+// may carry `widths`, one per glyph from `first` (and `lefts`, the column its ink starts at in its
+// cell, 0 when left out). With them, each glyph is drawn from its left column for its width, and
+// the next starts one dot after it. Without them a font is fixed-pitch, as it always was.
+//
+// Every place that lays a line out (drawing, wrapping, a marquee's window, an auto-sized box, the
+// edit caret) asks `pixelTextOffsets`, so they cannot disagree about where a character is.
+
+/** True when a custom font carries per-glyph widths. */
+export function isProportionalFont(customFont) {
+  return Array.isArray(customFont?.widths) && customFont.widths.length > 0;
+}
+
+/** { left, width } of a character's ink in its cell, in unscaled dots. */
+export function customGlyphSpan(customFont, ch) {
+  const glyphW = Math.max(2, Math.round(Number(customFont?.glyphW) || 6));
+  if (!isProportionalFont(customFont)) return { left: 0, width: glyphW };
+  const first = Math.max(0, Math.round(Number(customFont?.first) || 32));
+  const span = (code) => {
+    const i = code - first;
+    const w = Number(customFont.widths[i]);
+    if (!(i >= 0 && Number.isFinite(w))) return null;
+    const left = Number(customFont.lefts?.[i]);
+    const l = Number.isFinite(left) ? Math.max(0, Math.min(glyphW - 1, Math.round(left))) : 0;
+    return { left: l, width: Math.max(0, Math.min(glyphW - l, Math.round(w))) };
+  };
+  const str = String(ch ?? ' ');
+  // As the renderer finds a glyph: the character, else its capital.
+  return span(str.charCodeAt(0)) ?? span(str.toUpperCase().charCodeAt(0)) ?? { left: 0, width: glyphW };
+}
+
+/**
+ * Where each character of a line starts, in grid dots from the line's start: n + 1 numbers, the
+ * last where a character after the line would start. A line's width is its last offset less one
+ * gap (`pixelTextWidth`).
+ */
+export function pixelTextOffsets(text, element, customFont = null) {
+  const str = String(text ?? '');
+  const { scale, advance } = pixelTextMetrics(element, customFont);
+  const out = [0];
+  const proportional = element?.font === 'custom' && customFont?.src && isProportionalFont(customFont);
+  let x = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    x += proportional ? (customGlyphSpan(customFont, str[i]).width + 1) * scale : advance;
+    out.push(x);
+  }
+  return out;
+}
+
+/** A line's drawn width in grid dots. */
+export function pixelTextWidth(text, element, customFont = null) {
+  const offsets = pixelTextOffsets(text, element, customFont);
+  return offsets.length > 1 ? offsets[offsets.length - 1] - pixelTextMetrics(element, customFont).scale : 0;
+}
+
+/** How many characters of a line, from its start, fit in `boxW` dots (at least 0). */
+export function pixelCharsThatFit(text, boxW, element, customFont = null) {
+  const offsets = pixelTextOffsets(text, element, customFont);
+  const { scale } = pixelTextMetrics(element, customFont);
+  let n = 0;
+  while (n + 1 < offsets.length && offsets[n + 1] - scale <= boxW) n += 1;
+  return n;
+}
+
+/** The character boundary nearest to `x` dots from a line's start (0 … length). */
+export function pixelCharIndexAt(text, x, element, customFont = null) {
+  const offsets = pixelTextOffsets(text, element, customFont);
+  let best = 0;
+  for (let i = 1; i < offsets.length; i += 1) {
+    if (Math.abs(offsets[i] - x) < Math.abs(offsets[best] - x)) best = i;
+  }
+  return best;
+}
+
+/**
+ * Word-wrap a string into lines no wider than `boxW` dots, honouring explicit newlines and
+ * hard-breaking a word wider than the line. For a fixed-pitch font this is a wrap at
+ * floor((boxW + scale) / advance) characters, as it was before fonts could be proportional.
+ */
+export function wrapPixelText(str, boxW, element, customFont = null) {
+  const fits = (line) => pixelTextWidth(line, element, customFont) <= boxW;
+  const out = [];
+  for (const rawLine of String(str ?? '').split('\n')) {
+    if (boxW <= 0) { out.push(rawLine); continue; }
+    let cur = '';
+    for (const word of rawLine.split(' ')) {
+      if (cur === '') cur = word;
+      else if (fits(cur + ' ' + word)) cur += ' ' + word;
+      else { out.push(cur); cur = word; }
+      while (!fits(cur) && cur.length > 1) {
+        const n = Math.max(1, pixelCharsThatFit(cur, boxW, element, customFont));
+        out.push(cur.slice(0, n)); cur = cur.slice(n);
+      }
+    }
+    out.push(cur);
+  }
+  return out.length ? out : [''];
+}
+
+/**
+ * Measure a sheet's glyphs for proportional spacing: `lit(x, y)` says whether the sheet's dot at
+ * (x, y) is lit. Each glyph's ink runs from its leftmost lit column to its rightmost; a glyph with
+ * none (the space) is given a third of the cell's height, about a typeface's own space. Returns
+ * { widths, lefts }, one entry per cell.
+ */
+export function measureGlyphSpans(lit, { glyphW, glyphH, cols, count }) {
+  const widths = []; const lefts = [];
+  for (let i = 0; i < count; i += 1) {
+    const cx = (i % cols) * glyphW; const cy = Math.floor(i / cols) * glyphH;
+    let lo = -1; let hi = -1;
+    for (let x = 0; x < glyphW; x += 1) {
+      for (let y = 0; y < glyphH; y += 1) {
+        if (lit(cx + x, cy + y)) { if (lo < 0) lo = x; hi = x; break; }
+      }
+    }
+    if (lo < 0) { widths.push(Math.max(1, Math.round(glyphH / 3))); lefts.push(0); }
+    else { widths.push(hi - lo + 1); lefts.push(lo); }
+  }
+  return { widths, lefts };
 }
 
 // Match the canvas's integer-scaled glyphs when wrapping, selecting or editing

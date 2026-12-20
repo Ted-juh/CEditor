@@ -8,7 +8,7 @@
   // and then paints every on-pixel as a lit dot (off pixels as faint ghosts).
   // The screen fill + backlight + glass come from the CSS layers in
   // LcdDisplayRenderer; this canvas draws only the dots (transparent).
-  import { FONT_W, FONT_H, FONT_ADVANCE, drawCharInto, drawTextInto } from '../utils/pixelFont.js';
+  import { FONT_W, FONT_H, FONT_ADVANCE, drawCharInto, drawTextInto, customGlyphSpan } from '../utils/pixelFont.js';
   import { decodeGifAnimation } from '../utils/gifAnimation.js';
   import { lcdAnimationCacheKey, pruneLcdAnimationCaches } from './lcdAnimationCache.js';
   import { onDestroy } from 'svelte';
@@ -44,6 +44,8 @@
     cfGlyphH = 8,
     cfCols = 16,
     cfFirst = 32,
+    cfWidths = null,             // proportional spacing: each glyph's ink width, and its left column
+    cfLefts = null,
     texts = [],                  // pixel-positioned strings: {x, y, h, w, align, content}
     anims = [],                  // placeable animations: {id, x, y, w, h, mode, src, frames, fps, loop, preset, speed}
     animMode = 'off',            // off | file | preset
@@ -300,35 +302,41 @@
     };
   });
 
-  // Draw a string using the custom font glyphs (mirrors drawTextInto).
+  // Draw a string using the custom font glyphs (mirrors drawTextInto). A font that carries widths
+  // is spaced by them (pixelFont.customGlyphSpan): each glyph drawn from its ink's left column for
+  // its width, the next one dot after it.
   function drawCustomTextInto(target, tw, th, text, x, y, scale, align, boxW, font) {
     const s = Math.max(1, Math.round(scale));
     const { glyphs, gw, gh } = font;
-    const advance = (gw + 1) * s;
+    const settings = { glyphW: gw, first: cfFirst, widths: cfWidths, lefts: cfLefts };
     const str = String(text ?? '');
-    const textW = str.length > 0 ? str.length * advance - s : 0;
+    const spans = Array.from(str, (ch) => customGlyphSpan(settings, ch));
+    const textW = spans.length > 0 ? spans.reduce((sum, sp) => sum + (sp.width + 1) * s, 0) - s : 0;
     let startX = x;
     if (boxW > 0) {
       if (align === 'center') startX = x + Math.round((boxW - textW) / 2);
       else if (align === 'right') startX = x + boxW - textW;
     }
+    let gx0 = startX;
     for (let i = 0; i < str.length; i += 1) {
+      const span = spans[i];
       const g = glyphs.get(str.charCodeAt(i)) ?? glyphs.get(str[i].toUpperCase().charCodeAt(0));
-      if (!g) continue;
-      const gx0 = startX + i * advance;
-      for (let yy = 0; yy < gh; yy += 1) {
-        for (let xx = 0; xx < gw; xx += 1) {
-          if (!g[yy * gw + xx]) continue;
-          for (let sy = 0; sy < s; sy += 1) {
-            for (let sx = 0; sx < s; sx += 1) {
-              const px = gx0 + xx * s + sx; const py = y + yy * s + sy;
-              if (px < 0 || px >= tw || py < 0 || py >= th) continue;
-              if (boxW > 0 && (px < x || px >= x + boxW)) continue;
-              target[py * tw + px] = 1;
+      if (g) {
+        for (let yy = 0; yy < gh; yy += 1) {
+          for (let xx = span.left; xx < span.left + span.width; xx += 1) {
+            if (!g[yy * gw + xx]) continue;
+            for (let sy = 0; sy < s; sy += 1) {
+              for (let sx = 0; sx < s; sx += 1) {
+                const px = gx0 + (xx - span.left) * s + sx; const py = y + yy * s + sy;
+                if (px < 0 || px >= tw || py < 0 || py >= th) continue;
+                if (boxW > 0 && (px < x || px >= x + boxW)) continue;
+                target[py * tw + px] = 1;
+              }
             }
           }
         }
       }
+      gx0 += (span.width + 1) * s;
     }
   }
 
