@@ -30,7 +30,7 @@
   import Pencil from 'lucide-svelte/icons/pencil';
   import Type from 'lucide-svelte/icons/type';
   import { isActiveSource, activeFilterOf } from '../utils/lcdZones.js';
-  import { ICON_GLYPHS, withPixelCustomFontSource } from '../utils/pixelFont.js';
+  import { ICON_GLYPHS, withPixelCustomFontSource, isProportionalFont, measureGlyphSpans } from '../utils/pixelFont.js';
   import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
   import {
     PIXEL_POWER_EFFECTS, PIXEL_POWER_LABELS, PIXEL_CHANGE_EFFECTS, PIXEL_CHANGE_LABELS, PIXEL_PAGE_EFFECTS, PIXEL_PAGE_LABELS,
@@ -123,27 +123,73 @@
     reader.readAsDataURL(file);
   }
 
-  // Custom bitmap font: import a glyph sheet, or tweak its cell metrics.
-  function setCustomFont(patch) {
-    const cur = pixel?.customFont ?? { glyphW: 6, glyphH: 8, cols: 16, first: 32, src: '' };
-    set('customFont', { ...cur, ...patch });
+  const FONT_SHEETS = [
+    { key: 'customFont', label: 'Glyph sheet', spacingLabel: 'Custom font spacing', removeLabel: 'Remove custom font',
+      hint: 'An image of glyph cells in a grid, left-to-right then top-to-bottom. Text elements set Font → Custom to use it.',
+      removeHint: 'Drop the custom font (elements fall back to the built-in face).' },
+    { key: 'splashFont', label: 'Splash sheet', spacingLabel: 'Splash font spacing', removeLabel: 'Remove splash font',
+      hint: 'A second sheet, for the power-on splash alone: larger letters than the text\'s, at their own size. Without one the splash is in the glyph sheet above, else the built-in face.',
+      removeHint: 'Drop the splash font (the splash falls back to the glyph sheet, else the built-in face).' },
+  ];
+
+  // Custom bitmap fonts: import a glyph sheet, or tweak its cell metrics. Two of them, each under its
+  // own key: `customFont` for text elements, `splashFont` for the power-on splash alone.
+  function setCustomFont(patch, key = 'customFont') {
+    const cur = pixel?.[key] ?? { glyphW: 6, glyphH: 8, cols: 16, first: 32, src: '' };
+    const next = { ...cur, ...patch };
+    set(key, next);
+    // New cells hold the glyphs somewhere else: a proportional font measures them again.
+    if (isProportionalFont(cur)) setCustomFontSpacing('proportional', next, key);
   }
-  function onPickCustomFont(event) {
+  function onPickCustomFont(event, key = 'customFont') {
     const file = event?.target?.files?.[0];
     if (!file || !core?.id) return;
     const targetId = core.id;
-    const targetState = inspectorStateNameForPath('Pixel.customFont');
+    const targetState = inspectorStateNameForPath(`Pixel.${key}`);
     const reader = new FileReader();
     reader.onload = () => {
       if (core?.id !== targetId) return;
       updateControlProperty(
         targetId,
-        'Pixel.customFont',
-        withPixelCustomFontSource(pixel?.customFont, reader.result),
+        `Pixel.${key}`,
+        withPixelCustomFontSource(pixel?.[key], reader.result),
         targetState,
       );
     };
     reader.readAsDataURL(file);
+  }
+
+  // Proportional spacing: measure where each glyph's ink starts and ends in its cell, and keep those
+  // widths on the font (pixelFont.js says how they are used). Fixed spacing drops them.
+  function setCustomFontSpacing(mode, font = pixel?.customFont, key = 'customFont') {
+    if (!font?.src || !core?.id) return;
+    if (mode !== 'proportional') {
+      const { widths: _w, lefts: _l, ...fixed } = font;
+      set(key, fixed);
+      return;
+    }
+    const targetId = core.id;
+    const targetState = inspectorStateNameForPath(`Pixel.${key}`);
+    const image = new Image();
+    image.onload = () => {
+      if (core?.id !== targetId) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const g = canvas.getContext('2d');
+      g.drawImage(image, 0, 0);
+      const data = g.getImageData(0, 0, image.width, image.height).data;
+      // Lit as the renderer reads a glyph: luminance at or above half.
+      const lit = (x, y) => {
+        const i = (y * image.width + x) * 4;
+        return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] >= 128;
+      };
+      const glyphW = Math.max(2, Math.round(Number(font.glyphW) || 6));
+      const glyphH = Math.max(2, Math.round(Number(font.glyphH) || 8));
+      const cols = Math.max(1, Math.round(Number(font.cols) || 16));
+      const count = cols * Math.max(1, Math.floor(image.height / glyphH));
+      updateControlProperty(targetId, `Pixel.${key}`, { ...font, ...measureGlyphSpans(lit, { glyphW, glyphH, cols, count }) }, targetState);
+    };
+    image.src = font.src;
   }
 
   function onPickElementAnim(i, event) {
@@ -1033,26 +1079,40 @@
   {#if !dockGroup || dockGroup === 'screen'}
   <div class="screen-section" class:wide={false} data-screen-section="Custom font">
   <PropertySection title="Custom font" icon={Type}>
-    <PropertyCell label="Glyph sheet" span={4} hint="An image of glyph cells in a grid, left-to-right then top-to-bottom. Text elements set Font → Custom to use it.">
-      <input class="val" type="file" accept="image/*" onchange={onPickCustomFont} />
+    {#each FONT_SHEETS as sheet (sheet.key)}
+    {@const font = pixel[sheet.key]}
+    <PropertyCell label={sheet.label} span={4} hint={sheet.hint}>
+      <input class="val" type="file" accept="image/*" aria-label={sheet.label} onchange={(event) => onPickCustomFont(event, sheet.key)} />
     </PropertyCell>
-    {#if pixel.customFont?.src}
+    {#if font?.src}
       <PropertyCell label="Cell W" span={1} compact hint="Glyph cell width (px).">
-        <NumberCell label="W" value={pixel.customFont?.glyphW ?? 6} defaultValue={6} step={1} min={2} max={64} onchange={(value) => setCustomFont({ glyphW: Math.max(2, Math.round(value)) })} />
+        <NumberCell label="W" value={font?.glyphW ?? 6} defaultValue={6} step={1} min={2} max={64} onchange={(value) => setCustomFont({ glyphW: Math.max(2, Math.round(value)) }, sheet.key)} />
       </PropertyCell>
       <PropertyCell label="Cell H" span={1} compact hint="Glyph cell height (px).">
-        <NumberCell label="H" value={pixel.customFont?.glyphH ?? 8} defaultValue={8} step={1} min={2} max={64} onchange={(value) => setCustomFont({ glyphH: Math.max(2, Math.round(value)) })} />
+        <NumberCell label="H" value={font?.glyphH ?? 8} defaultValue={8} step={1} min={2} max={64} onchange={(value) => setCustomFont({ glyphH: Math.max(2, Math.round(value)) }, sheet.key)} />
       </PropertyCell>
       <PropertyCell label="Cols" span={1} compact hint="Glyph columns per row in the sheet.">
-        <NumberCell label="Cols" value={pixel.customFont?.cols ?? 16} defaultValue={16} step={1} min={1} max={64} onchange={(value) => setCustomFont({ cols: Math.max(1, Math.round(value)) })} />
+        <NumberCell label="Cols" value={font?.cols ?? 16} defaultValue={16} step={1} min={1} max={64} onchange={(value) => setCustomFont({ cols: Math.max(1, Math.round(value)) }, sheet.key)} />
       </PropertyCell>
       <PropertyCell label="First" span={1} compact hint="Char code of the first glyph (32 = space, 65 = 'A').">
-        <NumberCell label="First" value={pixel.customFont?.first ?? 32} defaultValue={32} step={1} min={0} max={255} onchange={(value) => setCustomFont({ first: Math.max(0, Math.round(value)) })} />
+        <NumberCell label="First" value={font?.first ?? 32} defaultValue={32} step={1} min={0} max={255} onchange={(value) => setCustomFont({ first: Math.max(0, Math.round(value)) }, sheet.key)} />
       </PropertyCell>
-      <PropertyCell label="Remove" span={4} hint="Drop the custom font (elements fall back to the built-in face).">
-        <button class="val add-field" type="button" onclick={() => set('customFont', null)}>Remove custom font</button>
+      <PropertyCell label="Spacing" span={4} hint="Fixed: every glyph takes its whole cell. Proportional: each takes only its ink's width, measured from the sheet, as a typeface made for it is spaced.">
+        <Segmented
+          ariaLabel={sheet.spacingLabel}
+          value={isProportionalFont(font) ? 'proportional' : 'fixed'}
+          options={[
+            { value: 'fixed', label: 'Fixed' },
+            { value: 'proportional', label: 'Proportional' },
+          ]}
+          onchange={(v) => setCustomFontSpacing(v, font, sheet.key)}
+        />
+      </PropertyCell>
+      <PropertyCell label="Remove" span={4} hint={sheet.removeHint}>
+        <button class="val add-field" type="button" onclick={() => set(sheet.key, null)}>{sheet.removeLabel}</button>
       </PropertyCell>
     {/if}
+    {/each}
   </PropertySection>
   </div>
   {/if}

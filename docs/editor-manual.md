@@ -949,6 +949,18 @@ every element at once, and **Test Signal** moves the bars, needles, scopes and r
 nothing behind them, in Preview only and never in an exported plug-in. The same rules hold as for the
 LCD: in Preview and the plug-in, never on the canvas, not at all under reduced motion.
 
+A Pixel Display's words are drawn in a built-in 5 × 7 face, which is made larger only by doubling
+its dots. For smoother letters, give it a **Custom font** (Screen tool, Screen group): an image of
+glyph cells, a character to a cell, left to right and then down, from the character code under
+**First**. Text elements whose **Font** is Custom then draw in it, at the cell's height or a whole
+multiple of it. **Spacing** says how the cells are set: **Fixed** gives every character its whole
+cell, as a font made for it wants; **Proportional** measures each glyph's ink in the sheet and gives
+it only that, a dot apart, as a typeface such as Nunito Sans is spaced, so an i is no longer as wide
+as an M. A new sheet starts fixed. A **Power** splash is written in the custom font too, at its own
+size rather than enlarged; for larger letters there, give it a **Splash sheet**, a second font with the
+same settings that the splash alone uses. The Waldorf Blofeld panel's screen has both: Nunito Sans at
+13 dots for its words and at 22 for its splash.
+
 ### The keyboard
 
 A **Keyboard** is a piano's keys: a click plays a note, a drag across the keys a glissando, and

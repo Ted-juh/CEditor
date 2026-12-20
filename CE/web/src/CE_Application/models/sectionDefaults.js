@@ -811,6 +811,9 @@ export const SECTION_DEFAULTS = {
     // Optional custom bitmap font from a glyph sprite sheet. Elements set
     // font:'custom' to use it. { src(dataURL), glyphW, glyphH, cols, first(charCode) }.
     customFont: null,
+    // A second sheet, the same shape, for the power-on splash alone: larger letters than the text's
+    // own, without doubling dots. Empty: the splash is in customFont, else the built-in face.
+    splashFont: null,
     // The scene: pixel-addressed elements. Each:
     // { id, name, kind (static|name|value|pct|midiValue|note|text|state|
     //   hbar|vbar|hslider|vslider|needle), x, y, w, h, sourceId, align,

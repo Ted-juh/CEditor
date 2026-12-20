@@ -191,10 +191,11 @@ test('display child tabs reset after a panel closes and the same id reopens', ()
 });
 
 test('custom fonts materialise the optional Pixel font object before setting its source', () => {
+  // One loader for both sheets, the text's (customFont) and the splash's (splashFont), by key.
   const source = src('CE_Application/sections/PixelDisplayEditor.svelte');
   const body = functionBody(source, 'onPickCustomFont');
-  assert.match(body, /withPixelCustomFontSource\(pixel\?\.customFont, reader\.result\)/);
-  assert.doesNotMatch(body, /Pixel\.customFont\.src/);
+  assert.match(body, /withPixelCustomFontSource\(pixel\?\.\[key\], reader\.result\)/);
+  assert.doesNotMatch(body, /Pixel\.(customFont|splashFont|\$\{key\})\.src/);
 });
 
 test('gradient gestures refuse to commit after their target changes', () => {

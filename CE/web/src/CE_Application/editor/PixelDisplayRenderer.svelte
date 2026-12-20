@@ -8,7 +8,7 @@
   import { onDestroy, untrack } from 'svelte';
   import LcdGraphicCanvas from './LcdGraphicCanvas.svelte';
   import { resolveZoneContent, infoFraction, WIDGET_ZONE_KINDS, resolveActiveLayoutId, findLayout, zoneScrollWindow } from '../utils/lcdZones.js';
-  import { pixelTextMetrics, ICON_GLYPHS } from '../utils/pixelFont.js';
+  import { pixelTextMetrics, pixelTextOffsets, pixelTextWidth, pixelCharsThatFit, wrapPixelText, ICON_GLYPHS } from '../utils/pixelFont.js';
   import { lcdDesignLayoutIds } from '../stores/lcdDesignLayout.js';
   import { pixelElementSelection, pixelSelectionKey, pixelElementId, selectPixelElement } from '../stores/pixelElementSelection.js';
   import { updateControlProperty } from '../stores/controls.js';
@@ -70,24 +70,6 @@
       case 'hm':
       default: return `${two(h24)}:${two(m)}`;
     }
-  }
-
-  // Word-wrap a string to at most `maxChars` per line, honouring explicit
-  // newlines and hard-breaking any single word longer than the line.
-  function wrapText(str, maxChars) {
-    const out = [];
-    for (const rawLine of String(str ?? '').split('\n')) {
-      if (maxChars <= 0) { out.push(rawLine); continue; }
-      let cur = '';
-      for (const word of rawLine.split(' ')) {
-        if (cur === '') cur = word;
-        else if ((cur + ' ' + word).length <= maxChars) cur += ' ' + word;
-        else { out.push(cur); cur = word; }
-        while (cur.length > maxChars) { out.push(cur.slice(0, maxChars)); cur = cur.slice(maxChars); }
-      }
-      out.push(cur);
-    }
-    return out.length ? out : [''];
   }
 
   // AARRGGBB / RRGGBB hex → css rgba().
@@ -256,9 +238,8 @@
       // Word-wrap into stacked lines (honours explicit \n too). Takes precedence
       // over marquee; each wrapped line is its own text entry.
       if (el?.wrap === true && boxW > 0) {
-        const charsPerLine = Math.max(1, Math.floor((boxW + metrics.scale) / metrics.advance));
         const lineH = metrics.height + 1;
-        wrapText(content, charsPerLine).forEach((ln, li) => {
+        wrapPixelText(content, boxW, el, pixel?.customFont).forEach((ln, li) => {
           const ly = elY + li * lineH;
           if (ly < pixH) out.push({ x: elX, y: ly, w: boxW, h: elH, align, content: ln, colour, font: String(el?.font ?? ''), key: `${key}:${li}`, still: editActive });
         });
@@ -270,7 +251,7 @@
       // static text elements don't recompute every frame.
       let marquee = false;
       if (scrolls(el) && boxW > 0) {
-        const fit = Math.floor((boxW + metrics.scale) / metrics.advance);
+        const fit = pixelCharsThatFit(content, boxW, el, pixel?.customFont);
         if (fit > 0 && content.length > fit) {
           const elapsed = Math.floor((frameTime / 1000) * 3); // ~3 chars/sec
           content = zoneScrollWindow(content, fit, elapsed);
@@ -395,8 +376,7 @@
         const content = kind === 'icon' ? ICON_GLYPHS[String(el?.icon ?? 'play')] ?? ''
           : kind === 'clock' ? formatClock(el?.clockFormat)
           : resolveZoneContent({ ...el, show: kind }, controlInfo(String(el?.sourceId ?? '')), 16);
-        const metrics = pixelTextMetrics(el, pixel?.customFont);
-        w = Math.max(1, String(content).length * metrics.advance - metrics.scale);
+        w = Math.max(1, pixelTextWidth(String(content), el, pixel?.customFont));
       }
       out.push({
         i,
@@ -605,7 +585,7 @@
     const elX = Math.round(numberOr(el.x, 0));
     const elY = Math.round(numberOr(el.y, 0));
     const boxW = Math.max(0, Math.round(numberOr(el.w, 0)));
-    const { scale: s, advance, height: glyphHeight } = pixelTextMetrics(el, pixel?.customFont);
+    const { scale: s, height: glyphHeight } = pixelTextMetrics(el, pixel?.customFont);
     const info = controlInfo(String(el.sourceId ?? ''));
     // The rendered string is prefix + editText + suffix; the caret index is into
     // editText, so it sits past the prefix. Alignment uses the full rendered
@@ -615,7 +595,8 @@
     const prefixLen = String(el.prefix ?? '').length;
     const suffixLen = String(el.suffix ?? '').length;
     const rawLen = Math.max(0, len - prefixLen - suffixLen);
-    const textW = len > 0 ? len * advance - s : 0;
+    const offsets = pixelTextOffsets(content, el, pixel?.customFont);
+    const textW = len > 0 ? offsets[len] - s : 0;
     let startX = elX;
     if (boxW > 0) {
       const align = String(el.align ?? 'left');
@@ -624,7 +605,7 @@
     }
     const caret = String(es.kind ?? 'text') === 'choice'
       ? 0 : Math.max(0, Math.min(rawLen, Math.round(numberOr(es.caret, 0))));
-    return { x: startX + (prefixLen + caret) * advance, y: elY, w: s, h: glyphHeight, on: editBlink };
+    return { x: startX + offsets[Math.min(len, prefixLen + caret)], y: elY, w: s, h: glyphHeight, on: editBlink };
   });
 
   function prefersReducedMotion() { return reducedMotionNow(); }
@@ -712,7 +693,7 @@
           powerFrame = 0;
           const at = performance.now();
           powerAt = at;
-          const splashGlyphs = f.power === 'splash' ? splashLayout(f.splash, pixW, pixH).glyphs.length : 5;
+          const splashGlyphs = f.power === 'splash' ? splashLayout(f.splash, pixW, pixH, pixel?.splashFont?.src ? pixel.splashFont : pixel?.customFont).glyphs.length : 5;
           startArrival(at + (f.power === 'warmup' ? 0 : powerDuration(f.power, { glyphCount: splashGlyphs })));
         };
         if (typeof requestAnimationFrame === 'function') powerFrame = requestAnimationFrame(() => { powerFrame = requestAnimationFrame(begin); });
@@ -829,6 +810,9 @@
       cfGlyphH={numberOr(pixel?.customFont?.glyphH, 8)}
       cfCols={numberOr(pixel?.customFont?.cols, 16)}
       cfFirst={numberOr(pixel?.customFont?.first, 32)}
+      cfWidths={pixel?.customFont?.widths ?? null}
+      cfLefts={pixel?.customFont?.lefts ?? null}
+      splashFontSettings={pixel?.splashFont ?? null}
       caret={caretRect}
       anims={animElements}
       animMode={animMode}

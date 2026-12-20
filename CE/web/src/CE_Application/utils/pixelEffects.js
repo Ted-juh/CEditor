@@ -29,7 +29,7 @@
 import { scatteredRank } from './optionStagger.js';
 import { QUIET_MS, idleDim, messageFlash, FLASH_MS } from './lcdEffects.js';
 import { meterTestLevel } from './meterMotion.js';
-import { FONT_ADVANCE, FONT_H } from './pixelFont.js';
+import { FONT_ADVANCE, FONT_H, pixelTextOffsets, pixelTextWidth } from './pixelFont.js';
 
 export { QUIET_MS, idleDim, messageFlash, FLASH_MS };
 
@@ -119,12 +119,32 @@ export function pixelEffectsOf(pixel = {}) {
 
 /**
  * A boot splash's words laid out on a `w` by `h` screen: its text, '|' between lines, each line
- * centred, in the largest whole scale of the built-in font that fits them all; READY when empty.
- * `lines` are for drawing (each a text element), `glyphs` the boxes the typing reveals, in order.
+ * centred; READY when empty. In the built-in font, at the largest whole scale that fits them all.
+ * On a display with a custom font, in that font at its own size: a custom font is there to be
+ * finer than the built-in one, and doubling its dots would undo that. `lines` are for drawing (each
+ * a text element), `glyphs` the boxes the typing reveals, in order.
  */
-export function splashLayout(text, w, h) {
+export function splashLayout(text, w, h, customFont = null) {
   const raw = String(text ?? '').split('|').map((line) => line.trim());
   const words = raw.some(Boolean) ? raw.filter((line, i) => line || i < raw.length - 1) : ['READY'];
+  if (customFont?.src) {
+    const glyphH = Math.max(2, Math.round(Number(customFont.glyphH) || 8));
+    const element = { font: 'custom', h: glyphH };
+    const lineH = glyphH + 2;
+    const top = Math.max(0, Math.floor((h - words.length * lineH + 2) / 2));
+    const lines = [];
+    const glyphs = [];
+    words.forEach((content, i) => {
+      const y = top + i * lineH;
+      const offsets = pixelTextOffsets(content, element, customFont);
+      const startX = Math.round((w - pixelTextWidth(content, element, customFont)) / 2);
+      lines.push({ x: 0, y, w, h: glyphH, align: 'center', content, font: 'custom' });
+      [...content].forEach((ch, c) => {
+        if (ch !== ' ') glyphs.push({ x: startX + offsets[c], y, w: offsets[c + 1] - offsets[c], h: glyphH });
+      });
+    });
+    return { lines, glyphs };
+  }
   const longest = Math.max(1, ...words.map((line) => line.length));
   let s = 1;
   for (let k = 4; k >= 1; k -= 1) {
