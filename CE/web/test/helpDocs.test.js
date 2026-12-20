@@ -70,10 +70,14 @@ test('the bundle is not so large it becomes the reason the app is slow to start'
   //
   // It was 1,000,000 characters until the SH-201 merge (3a5e1a11) took the bundle from 992,849 to
   // 1,002,169 with release notes and a manual paragraph: ordinary growth meeting a round number,
-  // not the runaway this is for. 778,349 of it is the scripting manual. The limit is now half as
+  // not the runaway this is for. 778,349 of it is the scripting manual. The limit became half as
   // much again; a jump past it is still worth a look at what got into the bundle.
+  //
+  // 1,500,000 was met the same way on 2026-12-20: the tutorials and the Blofeld merge took the bundle
+  // from 1,496,751 to 1,500,137 with a few manual paragraphs. 899,492 of it is the scripting manual and
+  // 308,254 the editor's. The limit is 2,000,000.
   const bytes = HELP_DOCS.reduce((sum, doc) => sum + doc.text.length, 0);
-  assert.ok(bytes < 1_500_000, `the help bundle is ${(bytes / 1024).toFixed(0)} KB`);
+  assert.ok(bytes < 2_000_000, `the help bundle is ${(bytes / 1024).toFixed(0)} KB`);
 });
 
 // --- search ---------------------------------------------------------------------------------
