@@ -931,7 +931,8 @@ glyph cells, a character to a cell, left to right and then down, from the charac
 multiple of it. **Spacing** says how the cells are set: **Fixed** gives every character its whole
 cell, as a font made for it wants; **Proportional** measures each glyph's ink in the sheet and gives
 it only that, a dot apart, as a typeface such as Nunito Sans is spaced, so an i is no longer as wide
-as an M. A new sheet starts fixed. The Waldorf Blofeld panel's screen is set this way.
+as an M. A new sheet starts fixed. A **Power** splash is written in the custom font too, at its own
+size rather than enlarged. The Waldorf Blofeld panel's screen is set this way.
 
 ### The keyboard
 

@@ -894,9 +894,13 @@
     return { bits: frame.bits, fade: frame.fade, playing: true };
   }
   function splashFor() {
-    const key = `${splashText}|${pixW}|${pixH}`;
+    // The custom font's sheet decodes after the display mounts: until it has, the splash waits in
+    // the built-in face's layout, and is laid out again in the custom one once it is there.
+    const fontSettings = customFontSrc && customFont
+      ? { src: customFontSrc, glyphW: cfGlyphW, glyphH: cfGlyphH, first: cfFirst, widths: cfWidths, lefts: cfLefts } : null;
+    const key = `${splashText}|${pixW}|${pixH}|${fontSettings ? `${customFontSrc.length}:${cfGlyphH}:${cfWidths?.length ?? 0}` : ''}`;
     if (fxSplash?.key === key) return fxSplash;
-    const { lines, glyphs } = splashLayout(splashText, pixW, pixH);
+    const { lines, glyphs } = splashLayout(splashText, pixW, pixH, fontSettings);
     const bits = new Uint8Array(pixW * pixH);
     for (const line of lines) {
       const b = textElementBitmap(line);

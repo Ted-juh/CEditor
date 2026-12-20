@@ -87,6 +87,20 @@ test('power: a boot splash is its words centred, typed a character at a time, he
   assert.equal(powerDots('splash', frameOf(1), W, H, powerDuration('splash', { glyphCount: glyphs.length }), { splash }).done, true);
 });
 
+test('power: on a display with a custom font, the splash is in that font, at its own size and spacing', () => {
+  // Glyphs from code 65: A is 5 dots of ink, B 3; a 12-dot cell.
+  const font = { src: 'sheet', glyphW: 8, glyphH: 12, cols: 16, first: 65, widths: [5, 3] };
+  const { lines, glyphs } = splashLayout('AB|A', W, H, font);
+  assert.deepEqual(lines.map((l) => [l.content, l.font, l.h]), [['AB', 'custom', 12], ['A', 'custom', 12]],
+    'the custom face, never doubled');
+  // AB is 5 + 1 + 3 = 9 dots wide, centred; its B starts a dot after A's ink.
+  const left = Math.round((W - 9) / 2);
+  assert.deepEqual(glyphs.slice(0, 2).map((g) => [g.x, g.w]), [[left, 6], [left + 6, 4]]);
+  assert.equal(glyphs[2].y - glyphs[0].y, 14, 'a line is the cell and two dots');
+  // A display whose custom font has no sheet keeps the built-in face.
+  assert.equal(splashLayout('AB', W, H, { glyphH: 12 }).lines[0].font, undefined);
+});
+
 test('a change finds the characters that changed: the run of columns widened to the gaps either side', () => {
   assert.equal(changeRuns(words('120'), words('120'), W, H), null, 'the same words: nothing');
   const found = changeRuns(words('120'), words('121'), W, H);
