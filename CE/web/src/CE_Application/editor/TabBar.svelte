@@ -362,6 +362,8 @@
     {#each orderedTabs as tab, index (`${tab.tabType}:${tab.id}`)}
       <div
         class="tab"
+        data-tour="tab-{tab.tabType}"
+        data-tour-tab="{tab.tabType}:{tab.id}"
         class:active={isActive(tab)}
         class:dragging={draggingKey === tabKey(tab)}
         class:drop-target={dropTargetKey === tabKey(tab) && draggingKey !== tabKey(tab)}

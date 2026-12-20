@@ -1079,7 +1079,7 @@
   }
 </script>
 
-<div class={['ce', theme === 'light' && 'light']} bind:this={rootEl} style="--ce-fs:{fontSize}px; --ce-lh:{lineHeight}px; --ce-pad-top:{PAD_TOP}px; --ce-gw:{gutterDigits}ch; min-height:{minHeight}px">
+<div class={['ce', theme === 'light' && 'light']} data-tour="code-editor" bind:this={rootEl} style="--ce-fs:{fontSize}px; --ce-lh:{lineHeight}px; --ce-pad-top:{PAD_TOP}px; --ce-gw:{gutterDigits}ch; min-height:{minHeight}px">
   <div class="ce-gutter">
     <div class="ce-gutter-inner" style="transform:translateY({firstRow * lineHeight - scrollTop}px)">
       {#each gutterRows as i (i)}

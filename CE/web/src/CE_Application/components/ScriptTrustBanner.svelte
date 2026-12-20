@@ -57,7 +57,7 @@
       <label><input type="checkbox" bind:checked={allowNative} /> Also allow Python and native-code exports for this session. This code can access files and run programs; it is not sandboxed.</label>
     {/if}
   </span>
-  <button class="enable" class:end={inCard} disabled={status.nativeRequired && !allowNative}
+  <button class="enable" data-tour="scripts-trust" class:end={inCard} disabled={status.nativeRequired && !allowNative}
     onclick={() => approveCurrentPanelScripts(undefined, { allowNative })}>Enable scripts for this session</button>
 {/snippet}
 

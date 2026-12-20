@@ -679,7 +679,7 @@
         {#if selected.scope === 'component'}
           <div class="field">
             <label for="bd-target">Attached control</label>
-            <select id="bd-target" value={targetValue} onchange={(e) => updateField('target', e.target.value)}
+            <select id="bd-target" data-tour="script-target" value={targetValue} onchange={(e) => updateField('target', e.target.value)}
               title="Which control this script reacts to; 'self' resolves to it">
               <option value="*">Any control</option>
               {#each controlNames as name (name)}<option value={name}>{name}</option>{/each}
@@ -823,7 +823,7 @@
       </button>
       <button class="tgnew folder" title={'New folder in ' + node.label}
         onclick={() => addFolder(node.id)}>🗀+</button>
-      <button class="tgnew" title={'New ' + node.label + ' script (' + node.event + ')'}
+      <button class="tgnew" data-tour="script-new-{node.id}" title={'New ' + node.label + ' script (' + node.event + ')'}
         onclick={() => addScript(node.event, node.scope)}>+</button>
     </div>
     {#if expanded.has(node.id)}
@@ -898,7 +898,7 @@
     </div>
 
     <div class="tsection" style="height:260px;display:flex;flex-direction:column">
-      <div class="consolebox" style="flex:1;margin-top:0"><ScriptConsole /></div>
+      <div class="consolebox" data-tour-zone="script-trace" style="flex:1;margin-top:0"><ScriptConsole /></div>
     </div>
 
     <div class="tsection">
@@ -1054,7 +1054,7 @@
           {@render treeGroup(dawStateNode)}
           {@render treeGroup(shutdownNode)}
           <div class="treelbl">Tools</div>
-          <div class={['tnode', mainView === 'test' && 'active']} role="button" tabindex="0"
+          <div class={['tnode', mainView === 'test' && 'active']} data-tour="script-trace" role="button" tabindex="0"
             onclick={() => mainView = 'test'}
             onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (mainView = 'test')}>
             <span class="ti">◉</span> Test / Trace

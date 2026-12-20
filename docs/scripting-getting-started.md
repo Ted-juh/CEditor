@@ -1,6 +1,7 @@
 # Scripting: getting started
 
 This guide takes you through your first panel script, step by step.
+To do it with CEditor pointing at each click, choose **Help → Tutorials → Your first script**.
 Every call used here is described in the [scripting manual](scripting-manual.md).
 More examples are in the [cookbook](scripting-cookbook.md).
 

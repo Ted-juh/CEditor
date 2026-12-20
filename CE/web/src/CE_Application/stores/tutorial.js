@@ -4,7 +4,8 @@
  * at and when a step is done, from the context built here out of the editor's own stores.
  */
 import { get, writable } from 'svelte/store';
-import { activePanel, panels, selectedComponentIds } from './panels.js';
+import { activeEditorTab, activePanel, panels, selectedComponentIds } from './panels.js';
+import { scriptDocuments } from './scriptWorkspace.js';
 import { panelPreviewSessions, previewModeEnabled } from './interactionPreview.js';
 import { setStateEditScopeBase, stateEditScope } from './stateEditScope.js';
 import { deviceRoleMappings } from './deviceProfileStores.js';
@@ -15,8 +16,9 @@ import { buttonTutorial, fillColour, onColour } from '../tutorials/buttonTutoria
 import { dockTour } from '../tutorials/dockTour.js';
 import { knobValue, synthTutorial } from '../tutorials/synthTutorial.js';
 import { manualTutorial } from '../tutorials/manualTutorial.js';
+import { scriptTutorial } from '../tutorials/scriptTutorial.js';
 
-export const TUTORIALS = [buttonTutorial, synthTutorial, manualTutorial, dockTour];
+export const TUTORIALS = [buttonTutorial, synthTutorial, manualTutorial, scriptTutorial, dockTour];
 const OFFERED_KEY = 'ceditor.tutorials.offered';
 
 /**
@@ -73,6 +75,7 @@ function enterStep() {
     on: onColour(ctx.control),
     profileId: ctx.mapping?.profileId ?? '',
     knobValue: knobValue(ctx.knobSession),
+    valueScripts: (ctx.scripts ?? []).filter((s) => s?.event === 'onValueChanged').length,
   };
   // A stage of the dock tour counts the tools opened in it, from the one open as it begins.
   tutorial.update((s) => (s ? { ...s, panelId: ctx.panel?.id ?? s.panelId, baseline, visited: [] } : s));
@@ -109,12 +112,15 @@ export function tutorialContext(find) {
   // The tutorial's panel: the one it settled on, else the first made since it began.
   const panel = all.find((p) => p.id === state?.panelId) ?? all.find((p) => !known.has(p.id)) ?? null;
   const front = get(activePanel);
+  // The panel a tutorial works on: the one in front, else, with another kind of tab in front (a
+  // profile, the scripts), the panel opened last.
+  const work = front ?? all.at(-1) ?? null;
   const selectedIds = get(selectedComponentIds);
   const toggles = flatControls(panel?.controls ?? []).filter((c) => c?._children?.Core?.controlType === 'ToggleButton');
   const control = toggles.find((c) => selectedIds.has(c._children.Core.id)) ?? toggles[0] ?? null;
   const id = control?._children?.Core?.id;
   // A knob on the panel in front, the selected one if several (Connect your synth).
-  const knobs = flatControls(front?.controls ?? []).filter((c) => c?._children?.Core?.controlType === 'Knob');
+  const knobs = flatControls(work?.controls ?? []).filter((c) => c?._children?.Core?.controlType === 'Knob');
   const knob = knobs.find((c) => selectedIds.has(c._children.Core.id)) ?? knobs[0] ?? null;
   const knobId = knob?._children?.Core?.id;
   const scope = get(stateEditScope);
@@ -122,7 +128,7 @@ export function tutorialContext(find) {
   return {
     panel,
     panelActive: !!panel && front?.id === panel.id,
-    anyPanel: !!front,
+    anyPanel: !!work,
     dockOpen: !!find('[data-tour-zone="dock"]'),
     dockTab,
     visited: new Set([...(state?.visited ?? []), ...(dockTab ? [dockTab] : [])]),
@@ -135,6 +141,10 @@ export function tutorialContext(find) {
     knobSelected: !!knobId && selectedIds.has(knobId),
     knobSession: knobId ? get(panelPreviewSessions)?.[knobId] ?? null : null,
     mapping: get(deviceRoleMappings)?.[DEFAULT_DEVICE_ROLE] ?? null,
+    // Your first script: the tab in front, and the scripts of the panel in front.
+    tab: get(activeEditorTab) ?? null,
+    frontPanelId: work?.id ?? null,
+    scripts: get(scriptDocuments).find((doc) => work && String(doc.panelId) === String(work.id))?.scripts ?? work?.scripts ?? [],
     baseline: state?.baseline ?? {},
     find,
   };

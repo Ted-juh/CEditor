@@ -52,7 +52,7 @@
 
 {#if visible}
   <div class="script-wrap">
-    <button class="s-jump" {title} onclick={openScripts}>
+    <button class="s-jump" {title} data-tour="scripts-open" onclick={openScripts}>
       <span class="s-chip">Scripts</span>
       {#if count > 0}
         <span class="s-count">{count}</span>
