@@ -1915,7 +1915,8 @@
             "selectorMap": [],
             "overlays": []
           },
-          "powerOn": "fade",
+          "powerOn": "splash",
+          "splashText": "Waldorf|Blofeld",
           "changeEffect": "roll",
           "pageEffect": "dissolve",
           "elementEntry": "slide",
