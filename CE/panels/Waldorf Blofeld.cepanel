@@ -21,11 +21,11 @@
   "locked": false,
   "filePath": "",
   "width": 1600,
-  "height": 1000,
+  "height": 1064,
   "resizable": false,
   "panicShortcut": "Escape",
   "minWidth": 1600,
-  "minHeight": 1000,
+  "minHeight": 1064,
   "maxWidth": 0,
   "maxHeight": 0,
   "lockAspectRatio": false,
@@ -310,24 +310,24 @@
       "id": "blofeld_signal_strip",
       "name": "Signal strip",
       "language": "javascript",
-      "source": "// The signal strip across the top is the tab bar of the page under it.\n// A tile's key opens that module's page, the open tile is outlined, and each\n// tile names what its module is set to (its shape, filter type, effect...).\n\nconst TILES = ['osc1', 'osc2', 'osc3', 'mixer', 'filter1', 'filter2', 'amp', 'fx1', 'fx2', 'arp'];\nconst OPEN = 'FF5B5BD6';\nconst CLOSED = 'FFE2E2EC';\n\n// The control whose setting each tile names under its knob.\nconst NAMED_BY = {\n  osc1: 'osc1Shape', osc2: 'osc2Shape', osc3: 'osc3Shape',\n  filter1: 'filter1Type', filter2: 'filter2Type',\n  fx1: 'effect1Type', fx2: 'effect2Type', arp: 'arpeggiatorMode',\n};\nconst FIXED = { mixer: 'noise · ring mod', amp: 'volume' };\n\nfunction openPage(index) {\n  ce.components.tabcontainer.page('focusPages', index + 1);\n  TILES.forEach((tile, i) => set(`tile_${tile}.Background.Border.colour`, i === index ? OPEN : CLOSED));\n}\n\n// A list's value is its choice's id; what it shows is that row's text.\nfunction shown(list) {\n  const value = get(`${list}.value`);\n  const rows = get(`${list}.Value.rows`);\n  const row = (Array.isArray(rows) ? rows : []).find((r) => r.internalValue === value || r.id === value);\n  return row ? row.displayText : String(value ?? '');\n}\n\nfunction nameTile(tile) {\n  const source = NAMED_BY[tile];\n  const words = source ? shown(source) : FIXED[tile];\n  set(`tile_${tile}_sub.Text.content`, words);\n}\n\nTILES.forEach((tile, i) => {\n  on(`tile_${tile}_key`, 'onClick', () => openPage(i));\n  const source = NAMED_BY[tile];\n  if (source) on(source, 'onValueChanged', () => nameTile(tile));\n});\n\nfunction onPanelReady(info) {\n  TILES.forEach(nameTile);\n  openPage(0);\n}\n",
+      "source": "// The signal strip across the top is the tab bar of the page under it.\n// A tile's key opens that module's page, the open tile is outlined, and each\n// tile names what its module is set to (its shape, filter type, effect...).\n// The screen turns to the same module's page.\n\nconst TILES = ['osc1', 'osc2', 'osc3', 'mixer', 'filter1', 'filter2', 'amp', 'fx1', 'fx2', 'arp'];\nconst OPEN = 'FF5B5BD6';\nconst CLOSED = 'FFE2E2EC';\n\n// The control whose setting each tile names under its knob.\nconst NAMED_BY = {\n  osc1: 'osc1Shape', osc2: 'osc2Shape', osc3: 'osc3Shape',\n  filter1: 'filter1Type', filter2: 'filter2Type',\n  fx1: 'effect1Type', fx2: 'effect2Type', arp: 'arpeggiatorMode',\n};\nconst FIXED = { mixer: 'noise · ring mod', amp: 'volume' };\n\nfunction openPage(index) {\n  ce.components.tabcontainer.page('focusPages', index + 1);\n  ce.components.pixel.layout('screen', TILES[index]);\n  TILES.forEach((tile, i) => set(`tile_${tile}.Background.Border.colour`, i === index ? OPEN : CLOSED));\n}\n\n// A list's value is its choice's id; what it shows is that row's text.\nfunction shown(list) {\n  const value = get(`${list}.value`);\n  const rows = get(`${list}.Value.rows`);\n  const row = (Array.isArray(rows) ? rows : []).find((r) => r.internalValue === value || r.id === value);\n  return row ? row.displayText : String(value ?? '');\n}\n\nfunction nameTile(tile) {\n  const source = NAMED_BY[tile];\n  const words = source ? shown(source) : FIXED[tile];\n  set(`tile_${tile}_sub.Text.content`, words);\n}\n\nTILES.forEach((tile, i) => {\n  on(`tile_${tile}_key`, 'onClick', () => openPage(i));\n  const source = NAMED_BY[tile];\n  if (source) on(source, 'onValueChanged', () => nameTile(tile));\n});\n\nfunction onPanelReady(info) {\n  TILES.forEach(nameTile);\n  openPage(0);\n}\n",
       "scope": "panel",
       "target": "*",
       "event": "onPanelReady",
       "enabled": true,
-      "description": "The tiles open their page below, light while it is open, and name what each module is set to.",
+      "description": "The tiles open their page below and on the screen, light while it is open, and name what each module is set to.",
       "group": "Blofeld"
     },
     {
       "id": "blofeld_screen",
       "name": "Screen",
       "language": "javascript",
-      "source": "// The screen, as on the Blofeld itself: the sound's name and category on the\n// top line, and the last parameter touched, with its value, underneath.\n\nconst COLS = 28;\n\nfunction fit(left, right) {\n  const room = COLS - right.length - 1;\n  return (left.length > room ? left.slice(0, room) : left).padEnd(room + 1) + right;\n}\n\n// A list's value is its choice's id; what it shows is that row's text.\nfunction shown(control, value) {\n  const rows = get(`${control}.Value.rows`);\n  const row = (Array.isArray(rows) ? rows : []).find((r) => r.internalValue === value || r.id === value);\n  if (row) return row.displayText;\n  return typeof value === 'number' ? String(Math.round(value * 100) / 100) : value;\n}\n\nfunction topLine() {\n  const name = String(get('soundName.value') ?? '').trim() || 'Blofeld';\n  const category = String(shown('category', get('category.value')) ?? '');\n  ce.components.lcd.text('screen', 1, fit(name, category));\n}\n\n// Every bound control carries its parameter's name as its description.\non('*', 'onControlChanged', (info) => {\n  if (info.target === 'soundName' || info.target === 'category') return topLine();\n  const what = get(`${info.target}.Core.description`);\n  if (!what || String(what).includes('(script')) return;\n  const value = shown(info.target, get(`${info.target}.value`) ?? info.value);\n  ce.components.lcd.text('screen', 2, fit(String(what), String(value ?? '')));\n});\n\nfunction onPanelReady(info) {\n  topLine();\n  ce.components.lcd.text('screen', 2, '');\n}\n",
+      "source": "// The screen draws each module's page from the module's own controls (see\n// its elements in the inspector). Two things it cannot take from a property:\n// the last parameter touched, written along its foot, and which wave an\n// oscillator's page draws, which follows the oscillator's Shape.\n\n// A list's value is its choice's id; what it shows is that row's text.\nfunction shown(control, value) {\n  const rows = get(`${control}.Value.rows`);\n  const row = (Array.isArray(rows) ? rows : []).find((r) => r.internalValue === value || r.id === value);\n  if (row) return row.displayText;\n  return typeof value === 'number' ? String(Math.round(value * 100) / 100) : String(value ?? '');\n}\n\n// Every bound control carries its parameter's name as its description.\non('*', 'onControlChanged', (info) => {\n  const what = get(`${info.target}.Core.description`);\n  if (!what || String(what).includes('(script')) return;\n  const value = shown(info.target, get(`${info.target}.value`) ?? info.value);\n  ce.components.pixel.text('screen', 'touchedName', ce.format.fit(String(what).toUpperCase(), 21));\n  ce.components.pixel.text('screen', 'touchedValue', ce.format.fit(value.toUpperCase(), 11));\n});\n\n// The wave each Shape draws; off draws none, and a wavetable draws the saw.\nconst WAVES = ['Saw', 'Square', 'Triangle', 'Sine'];\nconst WAVE_OF = { pulse: 'Square', saw: 'Saw', triangle: 'Triangle', sine: 'Sine', off: '' };\n\nfunction drawWave(osc) {\n  const shape = String(get(`osc${osc}Shape.value`) ?? '');\n  const wave = shape in WAVE_OF ? WAVE_OF[shape] : 'Saw';\n  WAVES.forEach((w) => ce.components.pixel.show('screen', `osc${osc}${w}`, w === wave));\n}\n\n[1, 2, 3].forEach((osc) => on(`osc${osc}Shape`, 'onValueChanged', () => drawWave(osc)));\n\nfunction onPanelReady(info) {\n  [1, 2, 3].forEach(drawWave);\n}\n",
       "scope": "panel",
       "target": "*",
       "event": "onPanelReady",
       "enabled": true,
-      "description": "The screen shows the sound's name and category, and the last parameter touched with its value.",
+      "description": "Writes the last parameter touched along the foot of the screen, and draws each oscillator's wave.",
       "group": "Blofeld"
     },
     {
@@ -399,7 +399,7 @@
           "x": 0,
           "y": 0,
           "width": 1600,
-          "height": 1000
+          "height": 1064
         },
         "Background": {
           "_children": {
@@ -428,7 +428,7 @@
         },
         "Transform": {
           "x": 32,
-          "y": 20,
+          "y": 52,
           "width": 360,
           "height": 40
         },
@@ -481,7 +481,7 @@
         },
         "Transform": {
           "x": 34,
-          "y": 64,
+          "y": 96,
           "width": 360,
           "height": 18
         },
@@ -529,27 +529,1057 @@
         "Core": {
           "name": "screen",
           "id": "ctrl_blofeld_0004",
-          "controlType": "LcdDisplay",
-          "description": "The sound, and the last parameter touched (script: Screen)"
+          "controlType": "PixelDisplay",
+          "description": "A page per module, drawn from its controls; the last control touched along the foot (scripts: Signal strip, Screen)"
         },
         "Transform": {
-          "x": 430,
-          "y": 18,
-          "width": 560,
-          "height": 72
+          "x": 420,
+          "y": 12,
+          "width": 580,
+          "height": 160
         },
-        "Display": {
-          "rows": 2,
-          "cols": 28,
-          "lines": [
-            "Init                    Init",
-            ""
+        "Pixel": {
+          "pixelsW": 256,
+          "pixelsH": 64,
+          "padding": 10,
+          "litColour": "FFF1F0FF",
+          "unlitColour": "12D8D6FF",
+          "screenColour": "FF17172B",
+          "backlightColour": "338080FF",
+          "glassTint": "10FFFFFF",
+          "contrast": 60,
+          "glow": 0.35,
+          "dotShape": "round",
+          "layouts": [
+            {
+              "id": "osc1",
+              "name": "osc1",
+              "elements": [
+                {
+                  "id": "el_blofeld_005",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "OSC 1",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_006",
+                  "name": "osc1ShapeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0063"
+                },
+                {
+                  "id": "el_blofeld_007",
+                  "name": "osc1OctaveName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 33,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0066"
+                },
+                {
+                  "id": "el_blofeld_001",
+                  "name": "osc1Saw",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "saw",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0066",
+                  "colour": "FFA9A6FF",
+                  "visible": true
+                },
+                {
+                  "id": "el_blofeld_002",
+                  "name": "osc1Square",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "square",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0066",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_003",
+                  "name": "osc1Triangle",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "triangle",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0066",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_004",
+                  "name": "osc1Sine",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "sine",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0066",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_050",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_051",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_052",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "osc2",
+              "name": "osc2",
+              "elements": [
+                {
+                  "id": "el_blofeld_012",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "OSC 2",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_013",
+                  "name": "osc2ShapeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0091"
+                },
+                {
+                  "id": "el_blofeld_014",
+                  "name": "osc2OctaveName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 33,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0094"
+                },
+                {
+                  "id": "el_blofeld_008",
+                  "name": "osc2Saw",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "saw",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0094",
+                  "colour": "FFA9A6FF",
+                  "visible": true
+                },
+                {
+                  "id": "el_blofeld_009",
+                  "name": "osc2Square",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "square",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0094",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_010",
+                  "name": "osc2Triangle",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "triangle",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0094",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_011",
+                  "name": "osc2Sine",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "sine",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0094",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_053",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_054",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_055",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "osc3",
+              "name": "osc3",
+              "elements": [
+                {
+                  "id": "el_blofeld_019",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "OSC 3",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_020",
+                  "name": "osc3ShapeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0121"
+                },
+                {
+                  "id": "el_blofeld_021",
+                  "name": "osc3OctaveName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 33,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0124"
+                },
+                {
+                  "id": "el_blofeld_015",
+                  "name": "osc3Saw",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "saw",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0124",
+                  "colour": "FFA9A6FF",
+                  "visible": true
+                },
+                {
+                  "id": "el_blofeld_016",
+                  "name": "osc3Square",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "square",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0124",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_017",
+                  "name": "osc3Triangle",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "triangle",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0124",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_018",
+                  "name": "osc3Sine",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "sine",
+                  "waveCycles": 3,
+                  "waveSpeed": 0.4,
+                  "freqSourceId": "ctrl_blofeld_0124",
+                  "colour": "FFA9A6FF",
+                  "visible": false
+                },
+                {
+                  "id": "el_blofeld_056",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_057",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_058",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "mixer",
+              "name": "mixer",
+              "elements": [
+                {
+                  "id": "el_blofeld_022",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "MIXER",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_023",
+                  "name": "mixerSub",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "text": "LEVELS"
+                },
+                {
+                  "id": "el_blofeld_024",
+                  "name": "mixO1",
+                  "kind": "vbar",
+                  "x": 108,
+                  "y": 2,
+                  "w": 18,
+                  "h": 32,
+                  "sourceId": "ctrl_blofeld_0150",
+                  "label": "O1",
+                  "colour": "FFA9A6FF",
+                  "frame": true
+                },
+                {
+                  "id": "el_blofeld_025",
+                  "name": "mixO2",
+                  "kind": "vbar",
+                  "x": 138,
+                  "y": 2,
+                  "w": 18,
+                  "h": 32,
+                  "sourceId": "ctrl_blofeld_0155",
+                  "label": "O2",
+                  "colour": "FFA9A6FF",
+                  "frame": true
+                },
+                {
+                  "id": "el_blofeld_026",
+                  "name": "mixO3",
+                  "kind": "vbar",
+                  "x": 168,
+                  "y": 2,
+                  "w": 18,
+                  "h": 32,
+                  "sourceId": "ctrl_blofeld_0160",
+                  "label": "O3",
+                  "colour": "FFA9A6FF",
+                  "frame": true
+                },
+                {
+                  "id": "el_blofeld_027",
+                  "name": "mixNS",
+                  "kind": "vbar",
+                  "x": 198,
+                  "y": 2,
+                  "w": 18,
+                  "h": 32,
+                  "sourceId": "ctrl_blofeld_0165",
+                  "label": "NS",
+                  "colour": "FFA9A6FF",
+                  "frame": true
+                },
+                {
+                  "id": "el_blofeld_028",
+                  "name": "mixRM",
+                  "kind": "vbar",
+                  "x": 228,
+                  "y": 2,
+                  "w": 18,
+                  "h": 32,
+                  "sourceId": "ctrl_blofeld_0170",
+                  "label": "RM",
+                  "colour": "FFA9A6FF",
+                  "frame": true
+                },
+                {
+                  "id": "el_blofeld_059",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_060",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_061",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "filter1",
+              "name": "filter1",
+              "elements": [
+                {
+                  "id": "el_blofeld_029",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "FILTER 1",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_030",
+                  "name": "filter1TypeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0177"
+                },
+                {
+                  "id": "el_blofeld_031",
+                  "name": "filter1Sound",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "saw",
+                  "waveCycles": 2,
+                  "waveSpeed": 0.4,
+                  "colour": "FFA9A6FF",
+                  "cutoffSourceId": "ctrl_blofeld_0181",
+                  "resoSourceId": "ctrl_blofeld_0183"
+                },
+                {
+                  "id": "el_blofeld_062",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_063",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_064",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "filter2",
+              "name": "filter2",
+              "elements": [
+                {
+                  "id": "el_blofeld_032",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "FILTER 2",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_033",
+                  "name": "filter2TypeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0211"
+                },
+                {
+                  "id": "el_blofeld_034",
+                  "name": "filter2Sound",
+                  "kind": "wave",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "waveShape": "saw",
+                  "waveCycles": 2,
+                  "waveSpeed": 0.4,
+                  "colour": "FFA9A6FF",
+                  "cutoffSourceId": "ctrl_blofeld_0215",
+                  "resoSourceId": "ctrl_blofeld_0217"
+                },
+                {
+                  "id": "el_blofeld_065",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_066",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_067",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "amp",
+              "name": "amp",
+              "elements": [
+                {
+                  "id": "el_blofeld_035",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "AMP",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_036",
+                  "name": "ampVolume",
+                  "kind": "hbar",
+                  "x": 2,
+                  "y": 24,
+                  "w": 80,
+                  "h": 6,
+                  "sourceId": "ctrl_blofeld_0243",
+                  "label": "VOLUME",
+                  "frame": true,
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_037",
+                  "name": "ampShape",
+                  "kind": "adsr",
+                  "x": 104,
+                  "y": 2,
+                  "w": 150,
+                  "h": 42,
+                  "colour": "FFA9A6FF",
+                  "attackSourceId": "ctrl_blofeld_0442",
+                  "decaySourceId": "ctrl_blofeld_0444",
+                  "sustainSourceId": "ctrl_blofeld_0446",
+                  "releaseSourceId": "ctrl_blofeld_0448"
+                },
+                {
+                  "id": "el_blofeld_068",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_069",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_070",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "fx1",
+              "name": "fx1",
+              "elements": [
+                {
+                  "id": "el_blofeld_038",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "FX 1",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_039",
+                  "name": "fx1TypeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0252"
+                },
+                {
+                  "id": "el_blofeld_040",
+                  "name": "fx1MixTrace",
+                  "kind": "scope",
+                  "x": 104,
+                  "y": 2,
+                  "w": 96,
+                  "h": 42,
+                  "sourceId": "ctrl_blofeld_0254",
+                  "scopeSecs": 4,
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_041",
+                  "name": "fx1MixNeedle",
+                  "kind": "needle",
+                  "x": 206,
+                  "y": 6,
+                  "w": 48,
+                  "h": 30,
+                  "sourceId": "ctrl_blofeld_0254",
+                  "ticks": true,
+                  "label": "MIX"
+                },
+                {
+                  "id": "el_blofeld_071",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_072",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_073",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "fx2",
+              "name": "fx2",
+              "elements": [
+                {
+                  "id": "el_blofeld_042",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "FX 2",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_043",
+                  "name": "fx2TypeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0276"
+                },
+                {
+                  "id": "el_blofeld_044",
+                  "name": "fx2MixTrace",
+                  "kind": "scope",
+                  "x": 104,
+                  "y": 2,
+                  "w": 96,
+                  "h": 42,
+                  "sourceId": "ctrl_blofeld_0278",
+                  "scopeSecs": 4,
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_045",
+                  "name": "fx2MixNeedle",
+                  "kind": "needle",
+                  "x": 206,
+                  "y": 6,
+                  "w": 48,
+                  "h": 30,
+                  "sourceId": "ctrl_blofeld_0278",
+                  "ticks": true,
+                  "label": "MIX"
+                },
+                {
+                  "id": "el_blofeld_074",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_075",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_076",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "id": "arp",
+              "name": "arp",
+              "elements": [
+                {
+                  "id": "el_blofeld_046",
+                  "name": "page",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 2,
+                  "w": 100,
+                  "h": 16,
+                  "text": "ARP",
+                  "align": "left",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_047",
+                  "name": "arpModeName",
+                  "kind": "text",
+                  "x": 2,
+                  "y": 22,
+                  "w": 88,
+                  "h": 8,
+                  "align": "left",
+                  "sourceId": "ctrl_blofeld_0304"
+                },
+                {
+                  "id": "el_blofeld_048",
+                  "name": "arpSteps",
+                  "kind": "anim",
+                  "x": 104,
+                  "y": 4,
+                  "w": 150,
+                  "h": 14,
+                  "animPreset": "scanner",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_049",
+                  "name": "arpTempo",
+                  "kind": "hbar",
+                  "x": 104,
+                  "y": 26,
+                  "w": 150,
+                  "h": 8,
+                  "sourceId": "ctrl_blofeld_0314",
+                  "label": "TEMPO",
+                  "frame": true
+                },
+                {
+                  "id": "el_blofeld_077",
+                  "name": "touchedBar",
+                  "kind": "hbar",
+                  "x": 0,
+                  "y": 48,
+                  "w": 256,
+                  "h": 2,
+                  "sourceId": "@active#value",
+                  "colour": "FFA9A6FF"
+                },
+                {
+                  "id": "el_blofeld_078",
+                  "name": "touchedName",
+                  "kind": "static",
+                  "x": 2,
+                  "y": 54,
+                  "w": 168,
+                  "h": 8,
+                  "text": "",
+                  "align": "left"
+                },
+                {
+                  "id": "el_blofeld_079",
+                  "name": "touchedValue",
+                  "kind": "static",
+                  "x": 172,
+                  "y": 54,
+                  "w": 82,
+                  "h": 8,
+                  "text": "",
+                  "align": "right"
+                }
+              ]
+            }
           ],
-          "litColour": "FFDCDCFF",
-          "unlitColour": "14DCDCFF",
-          "screenColour": "FF23233A",
-          "backlightColour": "FF34345A",
-          "changeEffect": "roll"
+          "pages": {
+            "defaultLayoutId": "osc1",
+            "selectorSourceId": "",
+            "selectorMap": [],
+            "overlays": []
+          },
+          "powerOn": "splash",
+          "splashText": "WALDORF|BLOFELD",
+          "changeEffect": "roll",
+          "pageEffect": "dissolve",
+          "elementEntry": "slide",
+          "afterglowMs": 180,
+          "smoothAll": true
         }
       },
       "_type": "Control"
@@ -565,7 +1595,7 @@
         },
         "Transform": {
           "x": 1016,
-          "y": 26,
+          "y": 58,
           "width": 104,
           "height": 52
         },
@@ -858,7 +1888,7 @@
         },
         "Transform": {
           "x": 1130,
-          "y": 26,
+          "y": 58,
           "width": 104,
           "height": 52
         },
@@ -1151,7 +2181,7 @@
         },
         "Transform": {
           "x": 1252,
-          "y": 22,
+          "y": 54,
           "width": 150,
           "height": 14
         },
@@ -1205,7 +2235,7 @@
         },
         "Transform": {
           "x": 1252,
-          "y": 38,
+          "y": 70,
           "width": 150,
           "height": 28
         },
@@ -1415,7 +2445,7 @@
         },
         "Transform": {
           "x": 1416,
-          "y": 22,
+          "y": 54,
           "width": 160,
           "height": 14
         },
@@ -1469,7 +2499,7 @@
         },
         "Transform": {
           "x": 1416,
-          "y": 38,
+          "y": 70,
           "width": 160,
           "height": 30
         },
@@ -1576,7 +2606,7 @@
         },
         "Transform": {
           "x": 24,
-          "y": 108,
+          "y": 172,
           "width": 1552,
           "height": 160
         },
@@ -1633,7 +2663,7 @@
         },
         "Transform": {
           "x": 39,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -1665,7 +2695,7 @@
         },
         "Transform": {
           "x": 49,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -1958,7 +2988,7 @@
         },
         "Transform": {
           "x": 77.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -2024,7 +3054,7 @@
         },
         "Transform": {
           "x": 43,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -2077,7 +3107,7 @@
         },
         "Transform": {
           "x": 175,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -2130,7 +3160,7 @@
         },
         "Transform": {
           "x": 193,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -2162,7 +3192,7 @@
         },
         "Transform": {
           "x": 203,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -2455,7 +3485,7 @@
         },
         "Transform": {
           "x": 231.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -2521,7 +3551,7 @@
         },
         "Transform": {
           "x": 197,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -2574,7 +3604,7 @@
         },
         "Transform": {
           "x": 329,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -2627,7 +3657,7 @@
         },
         "Transform": {
           "x": 347,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -2659,7 +3689,7 @@
         },
         "Transform": {
           "x": 357,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -2952,7 +3982,7 @@
         },
         "Transform": {
           "x": 385.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -3018,7 +4048,7 @@
         },
         "Transform": {
           "x": 351,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -3071,7 +4101,7 @@
         },
         "Transform": {
           "x": 483,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -3124,7 +4154,7 @@
         },
         "Transform": {
           "x": 501,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -3156,7 +4186,7 @@
         },
         "Transform": {
           "x": 511,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -3449,7 +4479,7 @@
         },
         "Transform": {
           "x": 539.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -3515,7 +4545,7 @@
         },
         "Transform": {
           "x": 505,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -3568,7 +4598,7 @@
         },
         "Transform": {
           "x": 637,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -3621,7 +4651,7 @@
         },
         "Transform": {
           "x": 655,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -3653,7 +4683,7 @@
         },
         "Transform": {
           "x": 665,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -3946,7 +4976,7 @@
         },
         "Transform": {
           "x": 693.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -4012,7 +5042,7 @@
         },
         "Transform": {
           "x": 659,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -4065,7 +5095,7 @@
         },
         "Transform": {
           "x": 791,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -4118,7 +5148,7 @@
         },
         "Transform": {
           "x": 809,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -4150,7 +5180,7 @@
         },
         "Transform": {
           "x": 819,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -4443,7 +5473,7 @@
         },
         "Transform": {
           "x": 847.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -4509,7 +5539,7 @@
         },
         "Transform": {
           "x": 813,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -4562,7 +5592,7 @@
         },
         "Transform": {
           "x": 945,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -4615,7 +5645,7 @@
         },
         "Transform": {
           "x": 963,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -4647,7 +5677,7 @@
         },
         "Transform": {
           "x": 973,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -4940,7 +5970,7 @@
         },
         "Transform": {
           "x": 1001.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -5006,7 +6036,7 @@
         },
         "Transform": {
           "x": 967,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -5059,7 +6089,7 @@
         },
         "Transform": {
           "x": 1099,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -5112,7 +6142,7 @@
         },
         "Transform": {
           "x": 1117,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -5144,7 +6174,7 @@
         },
         "Transform": {
           "x": 1127,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -5437,7 +6467,7 @@
         },
         "Transform": {
           "x": 1155.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -5503,7 +6533,7 @@
         },
         "Transform": {
           "x": 1121,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -5556,7 +6586,7 @@
         },
         "Transform": {
           "x": 1253,
-          "y": 176,
+          "y": 240,
           "width": 18,
           "height": 20
         },
@@ -5609,7 +6639,7 @@
         },
         "Transform": {
           "x": 1271,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -5641,7 +6671,7 @@
         },
         "Transform": {
           "x": 1281,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -5934,7 +6964,7 @@
         },
         "Transform": {
           "x": 1309.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -6000,7 +7030,7 @@
         },
         "Transform": {
           "x": 1275,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -6053,7 +7083,7 @@
         },
         "Transform": {
           "x": 1425,
-          "y": 120,
+          "y": 184,
           "width": 136,
           "height": 136
         },
@@ -6085,7 +7115,7 @@
         },
         "Transform": {
           "x": 1435,
-          "y": 126,
+          "y": 190,
           "width": 116,
           "height": 26
         },
@@ -6378,7 +7408,7 @@
         },
         "Transform": {
           "x": 1463.0,
-          "y": 160,
+          "y": 224,
           "width": 60,
           "height": 60
         },
@@ -6444,7 +7474,7 @@
         },
         "Transform": {
           "x": 1429,
-          "y": 230,
+          "y": 294,
           "width": 128,
           "height": 18
         },
@@ -6496,7 +7526,7 @@
         },
         "Transform": {
           "x": 24,
-          "y": 284,
+          "y": 348,
           "width": 856,
           "height": 330
         },
@@ -6553,7 +7583,7 @@
         },
         "Transform": {
           "x": 36,
-          "y": 294,
+          "y": 358,
           "width": 832,
           "height": 310
         },
@@ -29532,7 +30562,7 @@
         },
         "Transform": {
           "x": 896,
-          "y": 284,
+          "y": 348,
           "width": 680,
           "height": 330
         },
@@ -29589,7 +30619,7 @@
         },
         "Transform": {
           "x": 912,
-          "y": 294,
+          "y": 358,
           "width": 300,
           "height": 20
         },
@@ -29643,7 +30673,7 @@
         },
         "Transform": {
           "x": 912,
-          "y": 322,
+          "y": 386,
           "width": 318,
           "height": 280
         },
@@ -29848,7 +30878,7 @@
         },
         "Transform": {
           "x": 1244,
-          "y": 314,
+          "y": 378,
           "width": 322,
           "height": 292
         },
@@ -49378,7 +50408,7 @@
         },
         "Transform": {
           "x": 24,
-          "y": 630,
+          "y": 694,
           "width": 772,
           "height": 244
         },
@@ -49435,7 +50465,7 @@
         },
         "Transform": {
           "x": 40,
-          "y": 640,
+          "y": 704,
           "width": 300,
           "height": 20
         },
@@ -49488,7 +50518,7 @@
         },
         "Transform": {
           "x": 40,
-          "y": 664,
+          "y": 728,
           "width": 176,
           "height": 14
         },
@@ -49542,7 +50572,7 @@
         },
         "Transform": {
           "x": 40,
-          "y": 680,
+          "y": 744,
           "width": 176,
           "height": 56
         },
@@ -49645,7 +50675,7 @@
         },
         "Transform": {
           "x": 40,
-          "y": 742,
+          "y": 806,
           "width": 176,
           "height": 24
         },
@@ -49835,7 +50865,7 @@
         },
         "Transform": {
           "x": 46,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -49901,7 +50931,7 @@
         },
         "Transform": {
           "x": 39.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -49955,7 +50985,7 @@
         },
         "Transform": {
           "x": 90,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -50021,7 +51051,7 @@
         },
         "Transform": {
           "x": 83.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -50075,7 +51105,7 @@
         },
         "Transform": {
           "x": 134,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -50141,7 +51171,7 @@
         },
         "Transform": {
           "x": 127.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -50195,7 +51225,7 @@
         },
         "Transform": {
           "x": 178,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -50261,7 +51291,7 @@
         },
         "Transform": {
           "x": 171.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -50316,7 +51346,7 @@
         },
         "Transform": {
           "x": 46,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -50378,12 +51408,11 @@
           "controlSetId": "soft",
           "id": "ctrl_blofeld_0434",
           "controlType": "Label",
-          "attachedTo": "ctrl_blofeld_0433",
-          "visible": false
+          "attachedTo": "ctrl_blofeld_0433"
         },
         "Transform": {
           "x": 39.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -50438,7 +51467,7 @@
         },
         "Transform": {
           "x": 90,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -50500,12 +51529,11 @@
           "controlSetId": "soft",
           "id": "ctrl_blofeld_0436",
           "controlType": "Label",
-          "attachedTo": "ctrl_blofeld_0435",
-          "visible": false
+          "attachedTo": "ctrl_blofeld_0435"
         },
         "Transform": {
           "x": 83.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -50560,7 +51588,7 @@
         },
         "Transform": {
           "x": 134,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -50622,12 +51650,11 @@
           "controlSetId": "soft",
           "id": "ctrl_blofeld_0438",
           "controlType": "Label",
-          "attachedTo": "ctrl_blofeld_0437",
-          "visible": false
+          "attachedTo": "ctrl_blofeld_0437"
         },
         "Transform": {
           "x": 127.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -50680,7 +51707,7 @@
         },
         "Transform": {
           "x": 228,
-          "y": 664,
+          "y": 728,
           "width": 176,
           "height": 14
         },
@@ -50734,7 +51761,7 @@
         },
         "Transform": {
           "x": 228,
-          "y": 680,
+          "y": 744,
           "width": 176,
           "height": 56
         },
@@ -50837,7 +51864,7 @@
         },
         "Transform": {
           "x": 228,
-          "y": 742,
+          "y": 806,
           "width": 176,
           "height": 24
         },
@@ -51027,7 +52054,7 @@
         },
         "Transform": {
           "x": 234,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -51093,7 +52120,7 @@
         },
         "Transform": {
           "x": 227.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -51147,7 +52174,7 @@
         },
         "Transform": {
           "x": 278,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -51213,7 +52240,7 @@
         },
         "Transform": {
           "x": 271.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -51267,7 +52294,7 @@
         },
         "Transform": {
           "x": 322,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -51333,7 +52360,7 @@
         },
         "Transform": {
           "x": 315.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -51387,7 +52414,7 @@
         },
         "Transform": {
           "x": 366,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -51453,7 +52480,7 @@
         },
         "Transform": {
           "x": 359.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -51508,7 +52535,7 @@
         },
         "Transform": {
           "x": 234,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -51570,12 +52597,11 @@
           "controlSetId": "soft",
           "id": "ctrl_blofeld_0451",
           "controlType": "Label",
-          "attachedTo": "ctrl_blofeld_0450",
-          "visible": false
+          "attachedTo": "ctrl_blofeld_0450"
         },
         "Transform": {
           "x": 227.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -51630,7 +52656,7 @@
         },
         "Transform": {
           "x": 278,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -51692,12 +52718,11 @@
           "controlSetId": "soft",
           "id": "ctrl_blofeld_0453",
           "controlType": "Label",
-          "attachedTo": "ctrl_blofeld_0452",
-          "visible": false
+          "attachedTo": "ctrl_blofeld_0452"
         },
         "Transform": {
           "x": 271.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -51752,7 +52777,7 @@
         },
         "Transform": {
           "x": 322,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -51814,12 +52839,11 @@
           "controlSetId": "soft",
           "id": "ctrl_blofeld_0455",
           "controlType": "Label",
-          "attachedTo": "ctrl_blofeld_0454",
-          "visible": false
+          "attachedTo": "ctrl_blofeld_0454"
         },
         "Transform": {
           "x": 315.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -51872,7 +52896,7 @@
         },
         "Transform": {
           "x": 416,
-          "y": 664,
+          "y": 728,
           "width": 176,
           "height": 14
         },
@@ -51926,7 +52950,7 @@
         },
         "Transform": {
           "x": 416,
-          "y": 680,
+          "y": 744,
           "width": 176,
           "height": 56
         },
@@ -52029,7 +53053,7 @@
         },
         "Transform": {
           "x": 416,
-          "y": 742,
+          "y": 806,
           "width": 176,
           "height": 24
         },
@@ -52219,7 +53243,7 @@
         },
         "Transform": {
           "x": 422,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -52285,7 +53309,7 @@
         },
         "Transform": {
           "x": 415.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -52339,7 +53363,7 @@
         },
         "Transform": {
           "x": 466,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -52405,7 +53429,7 @@
         },
         "Transform": {
           "x": 459.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -52459,7 +53483,7 @@
         },
         "Transform": {
           "x": 510,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -52525,7 +53549,7 @@
         },
         "Transform": {
           "x": 503.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -52579,7 +53603,7 @@
         },
         "Transform": {
           "x": 554,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -52645,7 +53669,7 @@
         },
         "Transform": {
           "x": 547.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -52699,7 +53723,7 @@
         },
         "Transform": {
           "x": 422,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -52765,7 +53789,7 @@
         },
         "Transform": {
           "x": 415.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -52819,7 +53843,7 @@
         },
         "Transform": {
           "x": 466,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -52885,7 +53909,7 @@
         },
         "Transform": {
           "x": 459.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -52939,7 +53963,7 @@
         },
         "Transform": {
           "x": 510,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -53005,7 +54029,7 @@
         },
         "Transform": {
           "x": 503.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -53058,7 +54082,7 @@
         },
         "Transform": {
           "x": 604,
-          "y": 664,
+          "y": 728,
           "width": 176,
           "height": 14
         },
@@ -53112,7 +54136,7 @@
         },
         "Transform": {
           "x": 604,
-          "y": 680,
+          "y": 744,
           "width": 176,
           "height": 56
         },
@@ -53215,7 +54239,7 @@
         },
         "Transform": {
           "x": 604,
-          "y": 742,
+          "y": 806,
           "width": 176,
           "height": 24
         },
@@ -53405,7 +54429,7 @@
         },
         "Transform": {
           "x": 610,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -53471,7 +54495,7 @@
         },
         "Transform": {
           "x": 603.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -53525,7 +54549,7 @@
         },
         "Transform": {
           "x": 654,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -53591,7 +54615,7 @@
         },
         "Transform": {
           "x": 647.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -53645,7 +54669,7 @@
         },
         "Transform": {
           "x": 698,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -53711,7 +54735,7 @@
         },
         "Transform": {
           "x": 691.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -53765,7 +54789,7 @@
         },
         "Transform": {
           "x": 742,
-          "y": 772,
+          "y": 836,
           "width": 30,
           "height": 30
         },
@@ -53831,7 +54855,7 @@
         },
         "Transform": {
           "x": 735.0,
-          "y": 804,
+          "y": 868,
           "width": 44,
           "height": 14
         },
@@ -53885,7 +54909,7 @@
         },
         "Transform": {
           "x": 610,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -53951,7 +54975,7 @@
         },
         "Transform": {
           "x": 603.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -54005,7 +55029,7 @@
         },
         "Transform": {
           "x": 654,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -54071,7 +55095,7 @@
         },
         "Transform": {
           "x": 647.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -54125,7 +55149,7 @@
         },
         "Transform": {
           "x": 698,
-          "y": 820,
+          "y": 884,
           "width": 30,
           "height": 30
         },
@@ -54191,7 +55215,7 @@
         },
         "Transform": {
           "x": 691.0,
-          "y": 852,
+          "y": 916,
           "width": 44,
           "height": 14
         },
@@ -54243,7 +55267,7 @@
         },
         "Transform": {
           "x": 812,
-          "y": 630,
+          "y": 694,
           "width": 512,
           "height": 244
         },
@@ -54300,7 +55324,7 @@
         },
         "Transform": {
           "x": 828,
-          "y": 640,
+          "y": 704,
           "width": 300,
           "height": 20
         },
@@ -54353,7 +55377,7 @@
         },
         "Transform": {
           "x": 828,
-          "y": 664,
+          "y": 728,
           "width": 152,
           "height": 14
         },
@@ -54407,7 +55431,7 @@
         },
         "Transform": {
           "x": 828,
-          "y": 680,
+          "y": 744,
           "width": 152,
           "height": 48
         },
@@ -54487,7 +55511,7 @@
         },
         "Transform": {
           "x": 828,
-          "y": 734,
+          "y": 798,
           "width": 152,
           "height": 24
         },
@@ -54649,7 +55673,7 @@
         },
         "Transform": {
           "x": 835,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -54715,7 +55739,7 @@
         },
         "Transform": {
           "x": 827.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -54769,7 +55793,7 @@
         },
         "Transform": {
           "x": 873,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -54835,7 +55859,7 @@
         },
         "Transform": {
           "x": 865.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -54889,7 +55913,7 @@
         },
         "Transform": {
           "x": 911,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -54956,7 +55980,7 @@
         },
         "Transform": {
           "x": 903.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -55010,7 +56034,7 @@
         },
         "Transform": {
           "x": 949,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -55076,7 +56100,7 @@
         },
         "Transform": {
           "x": 941.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -55130,7 +56154,7 @@
         },
         "Transform": {
           "x": 835,
-          "y": 822,
+          "y": 886,
           "width": 28,
           "height": 28
         },
@@ -55196,7 +56220,7 @@
         },
         "Transform": {
           "x": 819.0,
-          "y": 852,
+          "y": 916,
           "width": 60,
           "height": 14
         },
@@ -55250,7 +56274,7 @@
         },
         "Transform": {
           "x": 874,
-          "y": 813,
+          "y": 877,
           "width": 50,
           "height": 12
         },
@@ -55304,7 +56328,7 @@
         },
         "Transform": {
           "x": 874,
-          "y": 828,
+          "y": 892,
           "width": 50,
           "height": 22
         },
@@ -55522,7 +56546,7 @@
         },
         "Transform": {
           "x": 928,
-          "y": 813,
+          "y": 877,
           "width": 50,
           "height": 12
         },
@@ -55576,7 +56600,7 @@
         },
         "Transform": {
           "x": 928,
-          "y": 828,
+          "y": 892,
           "width": 50,
           "height": 22
         },
@@ -55793,7 +56817,7 @@
         },
         "Transform": {
           "x": 992,
-          "y": 664,
+          "y": 728,
           "width": 152,
           "height": 14
         },
@@ -55847,7 +56871,7 @@
         },
         "Transform": {
           "x": 992,
-          "y": 680,
+          "y": 744,
           "width": 152,
           "height": 48
         },
@@ -55927,7 +56951,7 @@
         },
         "Transform": {
           "x": 992,
-          "y": 734,
+          "y": 798,
           "width": 152,
           "height": 24
         },
@@ -56089,7 +57113,7 @@
         },
         "Transform": {
           "x": 999,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -56155,7 +57179,7 @@
         },
         "Transform": {
           "x": 991.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -56209,7 +57233,7 @@
         },
         "Transform": {
           "x": 1037,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -56275,7 +57299,7 @@
         },
         "Transform": {
           "x": 1029.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -56329,7 +57353,7 @@
         },
         "Transform": {
           "x": 1075,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -56396,7 +57420,7 @@
         },
         "Transform": {
           "x": 1067.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -56450,7 +57474,7 @@
         },
         "Transform": {
           "x": 1113,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -56516,7 +57540,7 @@
         },
         "Transform": {
           "x": 1105.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -56570,7 +57594,7 @@
         },
         "Transform": {
           "x": 999,
-          "y": 822,
+          "y": 886,
           "width": 28,
           "height": 28
         },
@@ -56636,7 +57660,7 @@
         },
         "Transform": {
           "x": 983.0,
-          "y": 852,
+          "y": 916,
           "width": 60,
           "height": 14
         },
@@ -56690,7 +57714,7 @@
         },
         "Transform": {
           "x": 1038,
-          "y": 813,
+          "y": 877,
           "width": 50,
           "height": 12
         },
@@ -56744,7 +57768,7 @@
         },
         "Transform": {
           "x": 1038,
-          "y": 828,
+          "y": 892,
           "width": 50,
           "height": 22
         },
@@ -56962,7 +57986,7 @@
         },
         "Transform": {
           "x": 1092,
-          "y": 813,
+          "y": 877,
           "width": 50,
           "height": 12
         },
@@ -57016,7 +58040,7 @@
         },
         "Transform": {
           "x": 1092,
-          "y": 828,
+          "y": 892,
           "width": 50,
           "height": 22
         },
@@ -57233,7 +58257,7 @@
         },
         "Transform": {
           "x": 1156,
-          "y": 664,
+          "y": 728,
           "width": 152,
           "height": 14
         },
@@ -57287,7 +58311,7 @@
         },
         "Transform": {
           "x": 1156,
-          "y": 680,
+          "y": 744,
           "width": 152,
           "height": 48
         },
@@ -57367,7 +58391,7 @@
         },
         "Transform": {
           "x": 1156,
-          "y": 734,
+          "y": 798,
           "width": 152,
           "height": 24
         },
@@ -57529,7 +58553,7 @@
         },
         "Transform": {
           "x": 1163,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -57595,7 +58619,7 @@
         },
         "Transform": {
           "x": 1155.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -57649,7 +58673,7 @@
         },
         "Transform": {
           "x": 1201,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -57715,7 +58739,7 @@
         },
         "Transform": {
           "x": 1193.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -57769,7 +58793,7 @@
         },
         "Transform": {
           "x": 1239,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -57836,7 +58860,7 @@
         },
         "Transform": {
           "x": 1231.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -57890,7 +58914,7 @@
         },
         "Transform": {
           "x": 1277,
-          "y": 766,
+          "y": 830,
           "width": 28,
           "height": 28
         },
@@ -57956,7 +58980,7 @@
         },
         "Transform": {
           "x": 1269.0,
-          "y": 796,
+          "y": 860,
           "width": 44,
           "height": 14
         },
@@ -58010,7 +59034,7 @@
         },
         "Transform": {
           "x": 1163,
-          "y": 822,
+          "y": 886,
           "width": 28,
           "height": 28
         },
@@ -58076,7 +59100,7 @@
         },
         "Transform": {
           "x": 1147.0,
-          "y": 852,
+          "y": 916,
           "width": 60,
           "height": 14
         },
@@ -58130,7 +59154,7 @@
         },
         "Transform": {
           "x": 1202,
-          "y": 813,
+          "y": 877,
           "width": 50,
           "height": 12
         },
@@ -58184,7 +59208,7 @@
         },
         "Transform": {
           "x": 1202,
-          "y": 828,
+          "y": 892,
           "width": 50,
           "height": 22
         },
@@ -58402,7 +59426,7 @@
         },
         "Transform": {
           "x": 1256,
-          "y": 813,
+          "y": 877,
           "width": 50,
           "height": 12
         },
@@ -58456,7 +59480,7 @@
         },
         "Transform": {
           "x": 1256,
-          "y": 828,
+          "y": 892,
           "width": 50,
           "height": 22
         },
@@ -58672,7 +59696,7 @@
         },
         "Transform": {
           "x": 1340,
-          "y": 630,
+          "y": 694,
           "width": 236,
           "height": 244
         },
@@ -58729,7 +59753,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 640,
+          "y": 704,
           "width": 300,
           "height": 20
         },
@@ -58783,7 +59807,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 664,
+          "y": 728,
           "width": 204,
           "height": 14
         },
@@ -58837,7 +59861,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 680,
+          "y": 744,
           "width": 204,
           "height": 24
         },
@@ -59040,7 +60064,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 708,
+          "y": 772,
           "width": 144,
           "height": 14
         },
@@ -59094,7 +60118,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 724,
+          "y": 788,
           "width": 144,
           "height": 24
         },
@@ -59241,7 +60265,7 @@
         },
         "Transform": {
           "x": 1506,
-          "y": 724,
+          "y": 788,
           "width": 54,
           "height": 24
         },
@@ -59459,7 +60483,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 752,
+          "y": 816,
           "width": 204,
           "height": 14
         },
@@ -59513,7 +60537,7 @@
         },
         "Transform": {
           "x": 1356,
-          "y": 768,
+          "y": 832,
           "width": 204,
           "height": 24
         },
@@ -59849,7 +60873,7 @@
         },
         "Transform": {
           "x": 1372,
-          "y": 812,
+          "y": 876,
           "width": 32,
           "height": 32
         },
@@ -59915,7 +60939,7 @@
         },
         "Transform": {
           "x": 1352.0,
-          "y": 846,
+          "y": 910,
           "width": 72,
           "height": 14
         },
@@ -59969,7 +60993,7 @@
         },
         "Transform": {
           "x": 1444,
-          "y": 812,
+          "y": 876,
           "width": 32,
           "height": 32
         },
@@ -60035,7 +61059,7 @@
         },
         "Transform": {
           "x": 1424.0,
-          "y": 846,
+          "y": 910,
           "width": 72,
           "height": 14
         },
@@ -60089,7 +61113,7 @@
         },
         "Transform": {
           "x": 1516,
-          "y": 812,
+          "y": 876,
           "width": 32,
           "height": 32
         },
@@ -60156,7 +61180,7 @@
         },
         "Transform": {
           "x": 1496.0,
-          "y": 846,
+          "y": 910,
           "width": 72,
           "height": 14
         },
@@ -60209,7 +61233,7 @@
         },
         "Transform": {
           "x": 24,
-          "y": 888,
+          "y": 952,
           "width": 1552,
           "height": 96
         },
