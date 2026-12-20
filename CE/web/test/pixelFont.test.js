@@ -76,8 +76,10 @@ test('fitting, the caret and wrapping all measure by the same widths', () => {
   assert.deepEqual(wrapPixelText('ab cd', 0, { h: 8 }), ['ab cd']);
 });
 
-test('measuring a sheet finds each glyph\'s ink, and gives an empty one a third of its height', () => {
-  // Two 4 x 6 cells: the first empty, the second lit in columns 1 and 2.
-  const lit = (x, y) => y === 1 && (x === 5 || x === 6);
-  assert.deepEqual(measureGlyphSpans(lit, { glyphW: 4, glyphH: 6, cols: 2, count: 2 }), { widths: [2, 2], lefts: [0, 1] });
+test('measuring a sheet finds each glyph\'s ink, and gives an empty one half the median glyph', () => {
+  // Three 6 x 6 cells: the first empty, the second lit in columns 1 and 2, the third in 0 to 5.
+  const lit = (x, y) => y === 1 && (x === 7 || x === 8 || x >= 12);
+  assert.deepEqual(measureGlyphSpans(lit, { glyphW: 6, glyphH: 6, cols: 3, count: 3 }), { widths: [3, 2, 6], lefts: [0, 1, 0] });
+  // A sheet with no ink at all gives its spaces half a cell.
+  assert.deepEqual(measureGlyphSpans(() => false, { glyphW: 6, glyphH: 6, cols: 1, count: 1 }), { widths: [3], lefts: [0] });
 });

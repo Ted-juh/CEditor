@@ -46,6 +46,7 @@
     cfFirst = 32,
     cfWidths = null,             // proportional spacing: each glyph's ink width, and its left column
     cfLefts = null,
+    splashFontSettings = null,   // a second sheet, the power-on splash's alone: { src, glyphW, glyphH, cols, first, widths, lefts }
     texts = [],                  // pixel-positioned strings: {x, y, h, w, align, content}
     anims = [],                  // placeable animations: {id, x, y, w, h, mode, src, frames, fps, loop, preset, speed}
     animMode = 'off',            // off | file | preset
@@ -269,19 +270,21 @@
   // 1-bit glyphs keyed by char code, so text elements can opt into a bespoke
   // face instead of the built-in 5×7. ---
   let customFont = $state(null); // { glyphs: Map<code, Uint8Array>, gw, gh }
-  let cfToken = 0;
-  $effect(() => {
-    const src = String(customFontSrc ?? '');
-    const gw = Math.max(2, Math.round(Number(cfGlyphW) || 0));
-    const gh = Math.max(2, Math.round(Number(cfGlyphH) || 0));
-    const cols = Math.max(1, Math.round(Number(cfCols) || 0));
-    const first = Math.max(0, Math.round(Number(cfFirst) || 32));
-    const token = ++cfToken;
-    customFont = null;
-    if (!src) return;
+  let splashFont = $state(null);  // the splash's own sheet, decoded the same way
+
+  // Decode a sheet of glyph cells into 1-bit glyphs keyed by char code; `done` gets
+  // { glyphs, gw, gh } once the image has loaded. Returns the cleanup for an $effect.
+  function decodeFontSheet(srcValue, glyphW, glyphH, colsValue, firstValue, done) {
+    const src = String(srcValue ?? '');
+    const gw = Math.max(2, Math.round(Number(glyphW) || 0));
+    const gh = Math.max(2, Math.round(Number(glyphH) || 0));
+    const cols = Math.max(1, Math.round(Number(colsValue) || 0));
+    const first = Math.max(0, Math.round(Number(firstValue) || 32));
+    if (!src) return undefined;
+    let live = true;
     const image = new Image();
     image.onload = () => {
-      if (token !== cfToken) return;
+      if (!live) return;
       const rows = Math.max(1, Math.floor(image.height / gh));
       const glyphs = new Map();
       let code = first;
@@ -292,23 +295,33 @@
           code += 1;
         }
       }
-      customFont = { glyphs, gw, gh };
+      done({ glyphs, gw, gh });
     };
     image.onerror = () => {};
     image.src = src;
     return () => {
+      live = false;
       image.onload = null;
       image.onerror = null;
     };
+  }
+  $effect(() => {
+    customFont = null;
+    return decodeFontSheet(customFontSrc, cfGlyphW, cfGlyphH, cfCols, cfFirst, (font) => { customFont = font; });
+  });
+  $effect(() => {
+    const f = splashFontSettings;
+    splashFont = null;
+    return decodeFontSheet(f?.src, f?.glyphW ?? 6, f?.glyphH ?? 8, f?.cols ?? 16, f?.first ?? 32, (font) => { splashFont = font; });
   });
 
   // Draw a string using the custom font glyphs (mirrors drawTextInto). A font that carries widths
   // is spaced by them (pixelFont.customGlyphSpan): each glyph drawn from its ink's left column for
   // its width, the next one dot after it.
-  function drawCustomTextInto(target, tw, th, text, x, y, scale, align, boxW, font) {
+  function drawCustomTextInto(target, tw, th, text, x, y, scale, align, boxW, font,
+    settings = { glyphW: font.gw, first: cfFirst, widths: cfWidths, lefts: cfLefts }) {
     const s = Math.max(1, Math.round(scale));
     const { glyphs, gw, gh } = font;
-    const settings = { glyphW: gw, first: cfFirst, widths: cfWidths, lefts: cfLefts };
     const str = String(text ?? '');
     const spans = Array.from(str, (ch) => customGlyphSpan(settings, ch));
     const textW = spans.length > 0 ? spans.reduce((sum, sp) => sum + (sp.width + 1) * s, 0) - s : 0;
@@ -894,16 +907,26 @@
     return { bits: frame.bits, fade: frame.fade, playing: true };
   }
   function splashFor() {
-    // The custom font's sheet decodes after the display mounts: until it has, the splash waits in
-    // the built-in face's layout, and is laid out again in the custom one once it is there.
-    const fontSettings = customFontSrc && customFont
-      ? { src: customFontSrc, glyphW: cfGlyphW, glyphH: cfGlyphH, first: cfFirst, widths: cfWidths, lefts: cfLefts } : null;
-    const key = `${splashText}|${pixW}|${pixH}|${fontSettings ? `${customFontSrc.length}:${cfGlyphH}:${cfWidths?.length ?? 0}` : ''}`;
+    // Its own sheet if the display has one, else the custom font, else the built-in face. A sheet
+    // decodes after the display mounts: until it has, the splash is laid out in the next face down,
+    // and again in its own once that is there.
+    const own = splashFontSettings?.src && splashFont ? { settings: splashFontSettings, decoded: splashFont } : null;
+    const custom = customFontSrc && customFont
+      ? { settings: { src: customFontSrc, glyphW: cfGlyphW, glyphH: cfGlyphH, first: cfFirst, widths: cfWidths, lefts: cfLefts }, decoded: customFont }
+      : null;
+    const face = own ?? custom;
+    const key = `${splashText}|${pixW}|${pixH}|${face ? `${own ? 'splash' : 'custom'}:${face.settings.src.length}:${face.settings.glyphH}:${face.settings.widths?.length ?? 0}` : ''}`;
     if (fxSplash?.key === key) return fxSplash;
-    const { lines, glyphs } = splashLayout(splashText, pixW, pixH, fontSettings);
+    const { lines, glyphs } = splashLayout(splashText, pixW, pixH, face?.settings ?? null);
     const bits = new Uint8Array(pixW * pixH);
     for (const line of lines) {
-      const b = textElementBitmap(line);
+      let b = null;
+      if (face) {
+        b = new Uint8Array(pixW * pixH);
+        drawCustomTextInto(b, pixW, pixH, line.content, line.x, line.y, 1, line.align, line.w, face.decoded, face.settings);
+      } else {
+        b = textElementBitmap(line);
+      }
       if (b) for (let i = 0; i < bits.length; i += 1) if (b[i]) bits[i] = 1;
     }
     fxSplash = { key, bits, glyphs };
@@ -1194,7 +1217,7 @@
     void widgets; void caret; void bitmaps; void texts; void anims; void elAnimCaches; void animMode; void animCache;
     void customFont;
     void animPreset; void animSpeed; void animLoop; void animTick; void imageColour; void animColour;
-    void fxNow; void live; void power; void powerAt; void splashText; void change; void pageKey; void pageEffect;
+    void fxNow; void live; void power; void powerAt; void splashText; void splashFont; void change; void pageKey; void pageEffect;
     void afterglowMs; void burnIn;
     try {
       draw();

@@ -693,7 +693,7 @@
           powerFrame = 0;
           const at = performance.now();
           powerAt = at;
-          const splashGlyphs = f.power === 'splash' ? splashLayout(f.splash, pixW, pixH, pixel?.customFont).glyphs.length : 5;
+          const splashGlyphs = f.power === 'splash' ? splashLayout(f.splash, pixW, pixH, pixel?.splashFont?.src ? pixel.splashFont : pixel?.customFont).glyphs.length : 5;
           startArrival(at + (f.power === 'warmup' ? 0 : powerDuration(f.power, { glyphCount: splashGlyphs })));
         };
         if (typeof requestAnimationFrame === 'function') powerFrame = requestAnimationFrame(() => { powerFrame = requestAnimationFrame(begin); });
@@ -812,6 +812,7 @@
       cfFirst={numberOr(pixel?.customFont?.first, 32)}
       cfWidths={pixel?.customFont?.widths ?? null}
       cfLefts={pixel?.customFont?.lefts ?? null}
+      splashFontSettings={pixel?.splashFont ?? null}
       caret={caretRect}
       anims={animElements}
       animMode={animMode}

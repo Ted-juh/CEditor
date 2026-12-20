@@ -932,7 +932,9 @@ multiple of it. **Spacing** says how the cells are set: **Fixed** gives every ch
 cell, as a font made for it wants; **Proportional** measures each glyph's ink in the sheet and gives
 it only that, a dot apart, as a typeface such as Nunito Sans is spaced, so an i is no longer as wide
 as an M. A new sheet starts fixed. A **Power** splash is written in the custom font too, at its own
-size rather than enlarged. The Waldorf Blofeld panel's screen is set this way.
+size rather than enlarged; for larger letters there, give it a **Splash sheet**, a second font with the
+same settings that the splash alone uses. The Waldorf Blofeld panel's screen has both: Nunito Sans at
+13 dots for its words and at 22 for its splash.
 
 ### The keyboard
 

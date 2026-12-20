@@ -59,6 +59,7 @@ const EXEMPT = {
   // still what the inspector is for.
   'pixel.pages': 'the switching rules are an authoring surface; layout() shows a layout as a soft key does',
   'pixel.customFont': 'a font file, chosen once',
+  'pixel.splashFont': 'a font file, chosen once',
   // Text-entry plumbing: what an edit is ALLOWED to be, which the inspector decides once. The
   // buffer itself is no longer here — `editText` gained a verb (proposal 3), and the two entries
   // that used to excuse it were found by the assertion below rather than by anybody remembering.

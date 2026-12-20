@@ -126,8 +126,9 @@ export function wrapPixelText(str, boxW, element, customFont = null) {
 /**
  * Measure a sheet's glyphs for proportional spacing: `lit(x, y)` says whether the sheet's dot at
  * (x, y) is lit. Each glyph's ink runs from its leftmost lit column to its rightmost; a glyph with
- * none (the space) is given a third of the cell's height, about a typeface's own space. Returns
- * { widths, lefts }, one entry per cell.
+ * none (the space) is given half the sheet's median glyph width, about a typeface's own space (a
+ * share of the cell's height would count the room below the line that tall cells keep for g and y).
+ * Returns { widths, lefts }, one entry per cell.
  */
 export function measureGlyphSpans(lit, { glyphW, glyphH, cols, count }) {
   const widths = []; const lefts = [];
@@ -139,10 +140,13 @@ export function measureGlyphSpans(lit, { glyphW, glyphH, cols, count }) {
         if (lit(cx + x, cy + y)) { if (lo < 0) lo = x; hi = x; break; }
       }
     }
-    if (lo < 0) { widths.push(Math.max(1, Math.round(glyphH / 3))); lefts.push(0); }
+    if (lo < 0) { widths.push(null); lefts.push(0); }
     else { widths.push(hi - lo + 1); lefts.push(lo); }
   }
-  return { widths, lefts };
+  const inked = widths.filter((w) => w !== null).sort((a, b) => a - b);
+  const median = inked.length ? inked[Math.floor(inked.length / 2)] : glyphW;
+  const space = Math.max(1, Math.round(median / 2));
+  return { widths: widths.map((w) => (w === null ? space : w)), lefts };
 }
 
 // Match the canvas's integer-scaled glyphs when wrapping, selecting or editing
