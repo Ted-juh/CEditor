@@ -317,6 +317,11 @@ if(CEDITOR_BUILD_APP)
 
     # --- Standalone GUI app ---
     juce_add_gui_app(CEditor
+        # Off Windows the editor's page runs in the system web view (WebKitGTK on Linux), and JUCE
+        # only adds that module's compile and link flags when asked. HoSTage has asked since its
+        # Linux port; without it juce_gui_extra stops at <gtk/gtk.h>.
+        NEEDS_WEB_BROWSER TRUE
+        NEEDS_CURL TRUE
         PRODUCT_NAME "CEditor"
         COMPANY_NAME "Tedjuh-inc"
         ICON_BIG   "${CE_ROOT}/include/MainApplication/logo.png"
