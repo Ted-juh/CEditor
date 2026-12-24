@@ -136,7 +136,7 @@ bool isCtrl49MacControlInput (const juce::String& identifier)
     return false;
 }
 
-std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints()
+std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::File&)
 {
     MIDIDeviceRef selected = 0;
     for (ItemCount i = 0; i < MIDIGetNumberOfDevices(); ++i)
