@@ -391,6 +391,42 @@ persistent selected outlines on Sounds/Zone and Plug-ins/VST3 pane/List with
 the pointer elsewhere. VendorPresets tests cover identification, discovery,
 truncated/invalid chunks and factory trailing padding; all passed.
 
+## Apple Silicon: native build, installer and install (2026-12-24)
+
+Built, packaged, installed and started inside macOS 27.2.1 (26B131) on arm64. That macOS ran in
+a VM whose ARM processor is translated by software on an x86-64 PC (the arm-engine project), so
+this proves the ARM code runs, **not** its speed or audio latency on a real Mac.
+
+- Tools: AppleClang 21.0.0 (Command Line Tools 26.6, SDK 26.5) in `~/Developer` through
+  `DEVELOPER_DIR`, CMake 4.5.1, Ninja 1.13.2, JUCE 8.0.7 juceaide built there. No Node: the web
+  interface came prebuilt from Linux, from the same commit (`HOSTAGE_WEB_PREBUILT=1`).
+- Clean Release build with 7 jobs: 228 s, no errors, 16 warnings (JUCE/VST3 SDK and deprecated calls).
+- Two faults of the merge had to be fixed first: `discoverCtrl49Endpoints` had kept its old
+  signature on the Mac (the app did not link), and `Link-Licenses.txt` and `Hardware instruments`
+  lay in `Contents/MacOS`, where codesign refuses them. They are in `Contents/Resources` now.
+- The five native tests pass. The real-VST smoke passes with the *installed* scanner and worker,
+  the checkout moved away: Dexed 1.1.1, SuperWave P8 2.0.1, Surge XT, TDR Nova 2.2.3.
+- `installer.sh` makes `HoSTage-0.1.4-macOS-Apple-Silicon.pkg`. Installed twice for the current
+  user: with `installer -target CurrentUserHomeDirectory` over an older app, and through
+  Apple's Installer window after removing the app. "For all users" was not tried.
+- In the installed app: plug-in scan, Dexed loaded, its floating editor, notes from the on-screen
+  keyboard present in the recorded output, rack saved, app reinstalled, rack back and playing.
+- Not tried: MIDI hardware, the CTRL49, the sidebar editor, long sessions, the player/product
+  export on the Mac, a downloaded (quarantined) installer, a real Apple Silicon Mac.
+- Open: with access to Documents declined, HoSTage's scan reported Surge XT as failed; the same
+  module passed the smoke from a shell. Not examined further.
+
+```sh
+source ~/Developer/hostage-tools/env.sh
+bash tools/macos/bootstrap-tools.sh            # once
+bash tools/macos/build.sh arm64                # or HOSTAGE_WEB_PREBUILT=1 with CE/web/dist-embed in place
+bash tools/macos/package.sh build/hostage-macos-arm64 build/mac-arm64-1
+bash tools/macos/installer.sh build/mac-arm64-1
+```
+
+The installer is not signed or notarized: after a download macOS will refuse it until the user
+allows it in System Settings > Privacy & Security. A public release needs a Developer ID.
+
 ## Reference points
 
 - [Apple: universal macOS binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)
