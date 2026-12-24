@@ -76,6 +76,29 @@
         "CEDITOR_PLUGIN_WORKER": "ON",
         "CEDITOR_REAL_VST_SMOKE": "ON"
       }
+    },
+    {
+      "name": "hostage-macos-arm64",
+      "displayName": "HoSTage macOS Apple Silicon preview",
+      "inherits": "native",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "binaryDir": "${sourceDir}/build/hostage-macos-arm64",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
+        "CEDITOR_JUCE_HELPER_DIR": "${sourceDir}/build/macos-tools/bin",
+        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
+        "CEDITOR_BUILD_APP": "ON",
+        "CEDITOR_DEV_MODE": "OFF",
+        "CEDITOR_SCANNER_WORKER": "ON",
+        "CE_VST_GENERIC_PLAYER": "ON",
+        "CEDITOR_PLUGIN_WORKER": "ON",
+        "CEDITOR_REAL_VST_SMOKE": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -109,6 +132,15 @@
     {
       "name": "hostage-macos-universal-release",
       "configurePreset": "hostage-macos-universal",
+      "configuration": "Release",
+      "targets": [
+        "HoSTageMac"
+      ],
+      "jobs": 2
+    },
+    {
+      "name": "hostage-macos-arm64-release",
+      "configurePreset": "hostage-macos-arm64",
       "configuration": "Release",
       "targets": [
         "HoSTageMac"
