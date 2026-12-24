@@ -13537,8 +13537,13 @@ void InstrumentHostService::pollHardwareDiscovery()
         if (options.dataDirectory != juce::File())
             options.dataDirectory.getChildFile("ignored-synths.txt").readLines(discovery.ignored);
     }
-    const auto catalog = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                           .getSiblingFile("Hardware instruments");
+    const auto programFolder = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+   #if JUCE_MAC
+    // Contents/Resources: only code may lie beside the program in a signed Mac app.
+    const auto catalog = programFolder.getSiblingFile("Resources").getChildFile("Hardware instruments");
+   #else
+    const auto catalog = programFolder.getChildFile("Hardware instruments");
+   #endif
     if (!catalog.isDirectory()) return;
     const auto outputs = listMidiOutputsNow();
     const auto inputs = juce::MidiInput::getAvailableDevices();
