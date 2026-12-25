@@ -82,9 +82,8 @@ Ctrl49Session::buildStartupSequence (const Bytes& rawLua, const std::vector<PngA
     for (std::size_t index = 1; index < objectFrames.size(); ++index)
     {
         sequence.push_back ({ objectFrames[index], 2 });
-       #if defined (__linux__) || defined (__APPLE__)
-        // ALSA and CoreMIDI pace the Lua upload too: the page takes seconds, and the device
-        // watchdog allows about 900 ms, so keep it fed throughout.
+       #if defined (__linux__)
+        // ALSA paces the Lua upload too; keep the device watchdog fed throughout it.
         if (keepaliveEveryUploadFrames > 0 && index % static_cast<size_t> (keepaliveEveryUploadFrames) == 0)
             sequence.push_back ({ buildKeepalive(), 2 });
        #endif
@@ -317,7 +316,16 @@ void Ctrl49Session::callLua (const std::string& function, const Bytes& args, boo
         throw std::logic_error ("CTRL49 session is not ready");
 
     std::lock_guard<std::mutex> lock (midiMutex_);
+    // The first set_skin of a theme decodes its images, and the keyboard reads nothing until that
+    // is done: 3.3 s measured for live_knobs.png, where its VIP timeout is 3 s. The keepalives then
+    // wait unread and its own screen comes back. So the timeout is off for this one call; the write
+    // that turns it on again is itself a frame, which starts the 3 s afresh.
+    const bool decodesImages = function == "set_skin";
+    if (decodesImages)
+        sendLocked (buildSetSetting (setting::kDisableVipTimeout, 1));
     sendLocked (buildLuaCall (kTarget, function, args));
+    if (decodesImages)
+        sendLocked (buildSetSetting (setting::kDisableVipTimeout, 0));
     if (redraw)
         sendLocked (buildDraw (kTarget, {}));
 }

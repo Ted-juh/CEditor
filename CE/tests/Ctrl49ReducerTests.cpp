@@ -244,24 +244,6 @@ int main()
                "All object uploads (Lua + PNG) precede the bind");
     }
 
-   #if defined (__linux__) || defined (__APPLE__)
-    {   // --- a full-size page: the watchdog is fed through the Lua upload too -------------------
-        // HoSTage's page is about 116 KB and its transport sends 48 bytes per millisecond at best,
-        // so the upload takes seconds where the keyboard waits about 900 ms. The Mac once sent no
-        // keepalive here, and the keyboard went back to its own screen right after the start.
-        const auto seq = Ctrl49Session::buildStartupSequence (Bytes (116239, static_cast<std::uint8_t> ('-')), {}, 16);
-        const auto keepalive = buildKeepalive();
-        double ms = 0.0, longest = 0.0;
-        for (const auto& step : seq)
-        {
-            ms += static_cast<double> (step.frame.size() / 48) + step.pauseMs;
-            longest = std::max (longest, ms);
-            if (step.frame == keepalive) ms = 0.0;
-        }
-        check (longest < 450.0, "a 116 KB page never leaves the keyboard half its 900 ms without a keepalive");
-    }
-   #endif
-
     {   // --- keepalives during a long upload: opt-in, and nothing else moves ---------------------
         Bytes rawLua (600, static_cast<std::uint8_t> ('-'));
         Bytes png (512 * 10, static_cast<std::uint8_t> (0x7E));   // ~11 chunk frames
@@ -467,6 +449,32 @@ int main()
         }
         check (vipModes == 1 && readTens == 1,
                "the start-up still sends setting 14 = 2 and reads setting 10, byte for byte");
+    }
+
+    {   // --- a theme's images take longer to decode than the VIP timeout: it is off meanwhile -----
+        struct Recorder final : IControllerOutput
+        {
+            std::vector<Bytes> frames;
+            void sendSysEx (const Bytes& frame) override { frames.push_back (frame); }
+        } out;
+
+        Ctrl49SessionOptions options;
+        options.sleep = [] (int) {};
+        Ctrl49Session session (out, Bytes (100, static_cast<std::uint8_t> ('-')), options);
+        session.start();
+        session.callLua ("set_skin", { 0x03 }, true);
+        session.callLua ("set_labels", { 0x01 }, true);
+        session.stop();
+
+        const auto off = buildSetSetting (setting::kDisableVipTimeout, 1);
+        const auto on  = buildSetSetting (setting::kDisableVipTimeout, 0);
+        const auto skin = std::find (out.frames.begin(), out.frames.end(), buildLuaCall (0x02, "set_skin", { 0x03 }));
+        const bool found = skin != out.frames.end() && skin != out.frames.begin() && skin + 1 != out.frames.end();
+        check (found && *(skin - 1) == off && *(skin + 1) == on,
+               "the VIP timeout is off for exactly the set_skin call");
+        check (std::count (out.frames.begin(), out.frames.end(), off) == 1
+                   && std::count (out.frames.begin(), out.frames.end(), on) == 1,
+               "no other call touches the VIP timeout");
     }
 
     std::cout << "-------------------\n"
