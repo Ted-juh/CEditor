@@ -21031,8 +21031,8 @@ bool InstrumentHostService::nudgeControlSlot (const juce::String& pageId, const 
     // follow the hardware — plug-in nudges reach the UI through the drain instead.
     if (isVirtualParameterId (b.parameterId))
     {
-        savePerformance();
-        emitState();
+        schedulePerformanceSave();
+        emitStateSoon();
     }
     return true;
 }
@@ -25890,6 +25890,24 @@ void InstrumentHostService::emitState()
         options.emit ("instrumentHostState", buildStatePayload());
 }
 
+// For a knob on the keyboard: the whole state asks the plug-ins for the text of every control on
+// every page, 0.13 s with Surge XT in a macOS VM, and a turn is a couple of hundred steps. Emitted
+// per step, the keyboard's screen, which does not need it, was 22 s behind the hand.
+void InstrumentHostService::emitStateSoon()
+{
+    if (stateEmitPending.exchange (true))
+        return;
+
+    const auto lifetime = alive;
+    juce::Timer::callAfterDelay (250, [this, lifetime]
+    {
+        if (! lifetime->load())
+            return;
+        stateEmitPending.store (false);
+        emitState();
+    });
+}
+
 void InstrumentHostService::emitError (const juce::String& message)
 {
     ++sequenceErrorCount;
@@ -26936,9 +26954,9 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
         transport.setTempo (tempo);
         const_cast<Performance&> (rack.getPerformance()).transport.tempo = tempo;
         // Once, when the knob rests: a turn is dozens of steps, and each save asks every plug-in
-        // for its state. Saved per step, the keyboard's screen ran seconds behind the hand.
+        // for its state. The same goes for the app's picture of it (emitStateSoon).
         schedulePerformanceSave();
-        emitState();
+        emitStateSoon();
         return true;
     }
 
@@ -26950,7 +26968,7 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
         // setMasterLevel would record it a second time for replay.
         rack.setMasterLevel (juce::jlimit (0.0f, 2.0f, rack.getPerformance().masterLevel + amount));
         schedulePerformanceSave();
-        emitState();
+        emitStateSoon();
         return true;
     }
 
@@ -27012,7 +27030,7 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
 
     recompilePerformance();
     schedulePerformanceSave();
-    emitState();
+    emitStateSoon();
     return true;
 }
 

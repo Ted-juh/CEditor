@@ -1184,6 +1184,8 @@ private:
     };
 
     void emitState();
+    void emitStateSoon();                       // at most four a second
+    std::atomic<bool> stateEmitPending { false };
     juce::String historyModel() const;
     juce::String historySnapshot (bool capturePluginState = true);
     juce::String historyBlockedReason(bool includePendingLoads = true);

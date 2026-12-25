@@ -15135,15 +15135,14 @@ void testPerformanceSurfaceAndScripting()
            "relatively, like every other encoder in this app");
 
     h.service->nudgePerformanceEncoder (InstrumentHostService::SurfaceEncoder::rate, 1);
-    check ((int) h.emits.lastState()->getProperty ("performance", {})
-               .getProperty ("patterns", {})[0].getProperty ("lanes", {})[0]
-               .getProperty ("stepsPerBeat", 0) == 6,
+    // Read from the rack: a knob's steps reach the app's state a few times a second, not each.
+    const auto focusedLane = [&h] { return h.service->getRackHost().getPerformance().toVar()
+                                        .getProperty ("patterns", {})[0].getProperty ("lanes", {})[0]; };
+    check ((int) focusedLane().getProperty ("stepsPerBeat", 0) == 6,
            "the rate encoder steps through the musical divisions, not every integer");
 
     h.service->nudgePerformanceEncoder (InstrumentHostService::SurfaceEncoder::velocity, 10);
-    const auto nudged = h.emits.lastState()->getProperty ("performance", {})
-                            .getProperty ("patterns", {})[0].getProperty ("lanes", {})[0]
-                            .getProperty ("steps", {});
+    const auto nudged = focusedLane().getProperty ("steps", {});
     check ((int) nudged[2].getProperty ("velocity", 0) == 110,
            "and the velocity encoder moves every active step of the focused lane together");
 
