@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 
 #include "Ctrl49Reducer.h"
 #include "Ctrl49ChainEditor.h"
@@ -325,6 +326,9 @@ private:
     bool shownOnKeyboard = false;
     juce::String deviceError;                // the keyboard's last refusal, by name
     int deviceRefusals = 0;
+    bool vipModeSeen = false;               // since this keyboard was connected
+    int ownModeReplies = 0;                 // keepalives in a row answered from its own mode
+    std::atomic<bool> vipModeMissing { false };   // read by the session's threads
     // Why discovery last came back empty: "unplugged", "noDriver", "portBusy",
     // "captureFailed", or "error" for anything else. Empty while connecting or connected.
     juce::String searchReason;

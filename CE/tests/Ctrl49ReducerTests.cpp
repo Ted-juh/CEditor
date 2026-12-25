@@ -477,6 +477,31 @@ int main()
                "no other call touches the VIP timeout");
     }
 
+    {   // --- a keyboard that missed the request for VIP mode is asked again, once per report ------
+        struct Recorder final : IControllerOutput
+        {
+            std::vector<Bytes> frames;
+            void sendSysEx (const Bytes& frame) override { frames.push_back (frame); }
+        } out;
+
+        const auto request = buildSetSetting (setting::kRequestedMode, 2);
+        const auto countRequests = [&] { return std::count (out.frames.begin(), out.frames.end(), request); };
+        Ctrl49SessionOptions options;
+        options.sleep = [] (int) {};
+        options.vipModeMissing = [&out] { return out.frames.size() == 30; };
+        Ctrl49Session session (out, Bytes (20000, static_cast<std::uint8_t> ('-')), options);
+        session.start();
+        session.stop();
+        check (countRequests() == 2 && out.frames.size() > 31 && out.frames[30] == request,
+               "a missed VIP mode is asked for again right away, during the upload");
+
+        const Bytes own { 0xF0, 0x00, 0x01, 0x05, 0x31, 0x08, 0x03, 0x01, 0x00, 0x01, 0x01, 0xF7 };
+        Bytes vip = own; vip[10] = 0x02;
+        check (parseKeepaliveMode (own) == 1 && parseKeepaliveMode (vip) == kVipMode
+                   && ! parseKeepaliveMode (buildKeepalive()),
+               "the keyboard's mode is read from the answer to a keepalive");
+    }
+
     std::cout << "-------------------\n"
               << (failures == 0 ? "ALL PASS" : std::to_string (failures) + " FAILED") << std::endl;
     return failures == 0 ? 0 : 1;

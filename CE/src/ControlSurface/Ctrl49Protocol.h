@@ -309,6 +309,11 @@ std::optional<Ctrl49SettingValue> parseSettingReply (const Bytes& frame);
 // True for the keyboard's answer to a ping: 06/03 with one zero byte.
 bool isPingReply (const Bytes& frame);
 
+// 03/01, the answer to every keepalive: the firmware's current mode. 2 is VIP mode, the only one
+// that shows HoSTage's page; 1 is the keyboard's own screen.
+inline constexpr std::uint8_t kVipMode = 2;
+std::optional<std::uint8_t> parseKeepaliveMode (const Bytes& frame);
+
 // "OK", "bad argument", "out of memory", "not found", "Lua script error", "error", or
 // "status 0xNN" for a value the firmware was not seen to use.
 std::string ackStatusName (std::uint8_t status);

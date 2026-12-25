@@ -145,6 +145,15 @@ void Ctrl49Session::sendLocked (const Bytes& frame)
     output_.sendSysEx (frame);
 }
 
+// The start-up asks for VIP mode once, among its first frames. A keyboard still being set up by
+// the host when they arrive answers everything and stays on its own screen: seen on macOS, where
+// the frames wait in the driver and then go out in one burst.
+void Ctrl49Session::requestVipModeAgainLocked()
+{
+    if (options_.vipModeMissing && options_.vipModeMissing())
+        sendLocked (buildSetSetting (setting::kRequestedMode, 2));
+}
+
 void Ctrl49Session::start()
 {
     if (ready_.load() || keepaliveThread_.joinable())
@@ -167,6 +176,7 @@ void Ctrl49Session::start()
             sendLocked (step.frame);
             if (step.pauseMs > 0)
                 options_.sleep (step.pauseMs);
+            requestVipModeAgainLocked();
         }
     }
 
@@ -197,6 +207,7 @@ void Ctrl49Session::start()
                 sendLocked (buildKeepalive());
                 sinceKeepalive = 0;
             }
+            requestVipModeAgainLocked();
             if (options_.playIntro)
                 sendLocked (buildIntroFrame (waited / kIntroFrameMs));
             sendLocked (buildDraw (kTarget, {}));
@@ -235,6 +246,7 @@ void Ctrl49Session::keepaliveLoop()
         {
             std::lock_guard<std::mutex> lock (midiMutex_);
             sendLocked (buildKeepalive());
+            requestVipModeAgainLocked();
         }
         catch (const std::exception& error)
         {
