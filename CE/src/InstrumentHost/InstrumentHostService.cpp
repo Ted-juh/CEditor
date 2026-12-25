@@ -26935,7 +26935,9 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
         const auto tempo = juce::jlimit (20.0, 300.0, transport.getTempo() + (double) delta);
         transport.setTempo (tempo);
         const_cast<Performance&> (rack.getPerformance()).transport.tempo = tempo;
-        savePerformance();
+        // Once, when the knob rests: a turn is dozens of steps, and each save asks every plug-in
+        // for its state. Saved per step, the keyboard's screen ran seconds behind the hand.
+        schedulePerformanceSave();
         emitState();
         return true;
     }
@@ -27009,7 +27011,7 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
     }
 
     recompilePerformance();
-    savePerformance();
+    schedulePerformanceSave();
     emitState();
     return true;
 }
