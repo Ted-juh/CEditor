@@ -14077,7 +14077,9 @@ void testVirtualAddressesAndMacroSlots()
     check (juce::approximatelyEqual (partVolume(), 2.0f), "a page slot drives the fader");
 
     check (h.service->nudgeControlSlot (pageId, "s1", -64), "a nudge is accepted");
-    check (std::abs (partVolume() - (2.0f - 64.0f / 127.0f * 2.0f)) < 0.02f,
+    // Read from the rack: a knob's steps reach the app's state a few times a second, not each.
+    check (std::abs (h.service->getRackHost().getPerformance().parts.getReference (0).volume
+                     - (2.0f - 64.0f / 127.0f * 2.0f)) < 0.02f,
            "and moves the fader relatively");
 
     const auto slots = h.service->surfaceSlots (pageId);
