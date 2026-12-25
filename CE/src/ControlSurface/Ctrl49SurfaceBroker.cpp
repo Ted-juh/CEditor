@@ -1183,7 +1183,11 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             if (page >= old.rack) return layout.rack + (page - old.rack);
             return layout.performance + (page - old.performance);
         };
-        int nextPage = remap (pageBeforeCountChange);
+        // Without control pages the first page is Performance, and that is where a keyboard starts
+        // while the rack still loads: nobody chose it. When the knobs arrive, show them; Performance
+        // without clips is an empty screen.
+        const auto startedWithoutPages = old.control == 0 && controlPages > 0 && pageBeforeCountChange == 0;
+        int nextPage = startedWithoutPages ? 0 : remap (pageBeforeCountChange);
         if (pageBeforeCountChange < old.control)
             for (int i = 0; i < controlPages; ++i)
                 if (performance.pages.getReference (i).pageId == lastControlPage) { nextPage = i; break; }
