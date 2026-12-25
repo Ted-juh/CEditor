@@ -2,6 +2,7 @@
 #include "Ctrl49MacEndpoints.h"
 
 #if JUCE_MAC
+#include <atomic>
 #include <CoreMIDI/CoreMIDI.h>
 #include <algorithm>
 #include <chrono>
@@ -48,6 +49,18 @@ struct MacSurface final : IControllerOutput, juce::MidiInputCallback
     std::mutex mutex;
     std::deque<Bytes> messages;
     bool overflowed = false;
+    std::atomic<bool> unplugged { false };
+
+    // CoreMIDI keeps an unplugged keyboard's endpoints, marks them offline and still accepts what
+    // is sent to them. Plugged in again they come back as they were, but the keyboard has started
+    // afresh and has no page. So offline once is the end of this connection, however short it was.
+    bool lost()
+    {
+        SInt32 offline = 0;
+        const auto status = MIDIObjectGetIntegerProperty (display, kMIDIPropertyOffline, &offline);
+        if (status == kMIDIObjectNotFound || (status == noErr && offline != 0)) unplugged.store (true);
+        return unplugged.load();
+    }
 
     ~MacSurface() override
     {
@@ -88,6 +101,7 @@ struct MacSurface final : IControllerOutput, juce::MidiInputCallback
             const std::lock_guard<std::mutex> lock (mutex);
             if (overflowed) return "CTRL49 control input overflowed; reconnecting";
         }
+        if (lost()) return "CTRL49 MIDI endpoint disconnected";
         const auto present = [] (const auto& devices, const auto& id)
         {
             for (const auto& device : devices) if (device.identifier == id) return true;
@@ -103,6 +117,7 @@ struct MacSurface final : IControllerOutput, juce::MidiInputCallback
     {
         // Preserve the Linux transport's USB pacing. JUCE/CoreMIDI sends raw MIDI
         // packets; continuation packets need not begin a new SysEx message.
+        if (lost()) throw std::runtime_error ("CTRL49 MIDI endpoint disconnected");
         for (size_t offset = 0; offset < frame.size();)
         {
             const auto count = std::min<size_t> (48, frame.size() - offset);
