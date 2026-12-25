@@ -12539,7 +12539,13 @@ void InstrumentHostService::enableAvailableMidiInputs()
     for (const auto& input : juce::MidiInput::getAvailableDevices())
     {
        #if JUCE_MAC
-        if (ceditor::ctrl49::isCtrl49MacControlInput (input.identifier)) continue;
+        if (ceditor::ctrl49::isCtrl49MacControlInput (input.identifier))
+        {
+            // The surface broker's own input. It may have been opened for playing while the
+            // keyboard's four ports were still appearing one by one.
+            deviceManager.setMidiInputDeviceEnabled (input.identifier, false);
+            continue;
+        }
        #endif
        #if JUCE_LINUX
         // The surface broker reads the VIP controls and screen replies on USB cable 2.
@@ -12632,8 +12638,9 @@ void InstrumentHostService::startAudio()
     admitExpectedAudio();
     deviceManager.addMidiInputDeviceCallback ({}, &playerGate);
     deviceManager.addMidiInputDeviceCallback ({}, &midiObserver);
-   #if JUCE_WINDOWS
-    // WinRT enumerates paired MIDI devices asynchronously. A pedal can also wake after startup.
+   #if JUCE_WINDOWS || JUCE_MAC
+    // WinRT enumerates paired MIDI devices asynchronously. A pedal can also wake after startup,
+    // and on a Mac a keyboard plugged in later would otherwise stay switched off.
     midiInputListener = juce::MidiDeviceListConnection::make ([this]
     {
         if (! audioRunning) return;
@@ -14014,7 +14021,7 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
-   #if JUCE_WINDOWS
+   #if JUCE_WINDOWS || JUCE_MAC
     midiInputListener.reset();
    #endif
     rack.endTalkback(); talkOwner.clear();

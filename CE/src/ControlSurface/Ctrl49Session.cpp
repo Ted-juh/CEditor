@@ -82,8 +82,9 @@ Ctrl49Session::buildStartupSequence (const Bytes& rawLua, const std::vector<PngA
     for (std::size_t index = 1; index < objectFrames.size(); ++index)
     {
         sequence.push_back ({ objectFrames[index], 2 });
-       #if defined (__linux__)
-        // ALSA paces the Lua upload too; keep the device watchdog fed throughout it.
+       #if defined (__linux__) || defined (__APPLE__)
+        // ALSA and CoreMIDI pace the Lua upload too: the page takes seconds, and the device
+        // watchdog allows about 900 ms, so keep it fed throughout.
         if (keepaliveEveryUploadFrames > 0 && index % static_cast<size_t> (keepaliveEveryUploadFrames) == 0)
             sequence.push_back ({ buildKeepalive(), 2 });
        #endif

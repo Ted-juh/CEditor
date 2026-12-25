@@ -1546,7 +1546,7 @@ private:
     double nextListenPoll=0;
     void refreshClockOutput();
     void enableAvailableMidiInputs();
-   #if JUCE_WINDOWS
+   #if JUCE_WINDOWS || JUCE_MAC
     juce::MidiDeviceListConnection midiInputListener;
    #endif
     juce::MidiDeviceListConnection clockPortListener;

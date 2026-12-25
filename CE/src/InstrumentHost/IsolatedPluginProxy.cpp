@@ -1450,8 +1450,18 @@ juce::String IsolatedPluginProxy::parameterText (int index, float value, int max
     object->setProperty ("pickUpMs", 40);
     juce::MemoryBlock reply;
     juce::String error;
-    if (request (MessageType::parameterText, jsonPayload (juce::var (object)),
-                 MessageType::parameterText, reply, 250, error))
+    // One label is short, but a rack asks for hundreds in a row: with Surge XT's window busy,
+    // 250 ms of retries for each froze the host for over a minute. So a busy plug-in is not
+    // asked again at once, and after one refusal its labels are plain numbers for a second.
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    const bool asking = now >= parameterTextRetryAtMs.load (std::memory_order_relaxed);
+    const bool answered = asking
+        && request (MessageType::parameterText, jsonPayload (juce::var (object)),
+                    MessageType::parameterText, reply, 250, error, false);
+    if (asking && ! answered)
+        parameterTextRetryAtMs.store (juce::Time::getMillisecondCounterHiRes() + 1000.0,
+                                      std::memory_order_relaxed);
+    if (answered)
     {
         Message message;
         message.payload = reply;
