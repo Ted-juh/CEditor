@@ -12523,14 +12523,13 @@ void testMackieSection()
                     return pg.getProperty ("faderLayers", {});
             return {};
         };
-        const auto send = [&h] (const juce::MidiMessage& message,
-                              const char* port =
-                             #if JUCE_MAC
-                                  "CTRL49 Port 4"
-                             #else
-                                  "CTRL49 Mackie/HUI"
-                             #endif
-                              )
+        // Pickup is kept per port, so every move here has to come from the same one.
+       #if JUCE_MAC
+        static constexpr const char* mackiePort = "CTRL49 Port 4";
+       #else
+        static constexpr const char* mackiePort = "CTRL49 Mackie/HUI";
+       #endif
+        const auto send = [&h] (const juce::MidiMessage& message, const char* port = mackiePort)
         {
             h.service->noteMidiActivity (port, message);
             h.service->drainParameterEvents();
@@ -12561,9 +12560,9 @@ void testMackieSection()
                 spare = pg.getProperty ("pageId", {}).toString();
         h.service->noteSurfacePage (pageId);
         h.service->onCtrl49RedButton = [&] (int, bool) { h.service->noteSurfacePage (spare); return true; };
-        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::pitchWheel (1, 4915));
-        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::noteOn (1, 0, (juce::uint8) 127));
-        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::pitchWheel (1, 14745));
+        h.service->noteMidiActivity (mackiePort, juce::MidiMessage::pitchWheel (1, 4915));
+        h.service->noteMidiActivity (mackiePort, juce::MidiMessage::noteOn (1, 0, (juce::uint8) 127));
+        h.service->noteMidiActivity (mackiePort, juce::MidiMessage::pitchWheel (1, 14745));
         h.service->drainParameterEvents();
         h.service->onCtrl49RedButton = {};
         check (std::abs (cutoff() - 0.3f) < 0.01f, "a button between two fader moves redirects only the later move");
