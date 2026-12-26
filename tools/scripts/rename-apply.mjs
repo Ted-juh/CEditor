@@ -2,7 +2,8 @@
 //
 //   node tools/scripts/rename-apply.mjs                         what it would do; changes nothing
 //   node tools/scripts/rename-apply.mjs --write                 do it, in a clean work tree
-//   node tools/scripts/rename-apply.mjs --decisions <file.json> how to settle the survey's cant-tell hits
+//   node tools/scripts/rename-apply.mjs --decisions <file.json> settle cant-tell hits another way
+//                                                              (default: rename-decisions.json, beside this)
 //
 // It takes every hit rename-survey.mjs marks must-change and changes it as plan 8.1 says: text in
 // place, files renamed with `git mv` so history follows them. It leaves alone:
@@ -15,7 +16,7 @@
 //   - a company name that would put a space inside an identifier (`TedjuhFoo`).
 //
 // The decisions file: { "change": ["docs/README.md", "docs/design/x.md"],
-//                       "hostage": ["CEditorPluginWorkerProtocolTests", ...] }
+//                       "hostage": ["CEditorPluginWorkerProtocolTests", ...], "remove": [".vite/"] }
 // "change" settles cant-tell hits in those files as must-change; "hostage" renames those compound
 // names to HoSTage* rather than CONspire* (8.1: a name only HoSTage uses).
 //
@@ -145,7 +146,7 @@ function report({ edits, moves, left }) {
                  'always by hand:', ...ALWAYS_BY_HAND.map((item) => `  ${item}`)];
   const groups = new Map();
   for (const h of left) {
-    const key = h.leave === 'by-hand' ? `by hand${h.group ? ` (${h.group})` : ''}${h.why ? `: ${h.why}` : ''}` : h.leave;
+    const key = h.leave === 'undecided' ? 'left as written (records, and what no decision covers)' : h.leave === 'by-hand' ? `by hand${h.group ? ` (${h.group})` : ''}${h.why ? `: ${h.why}` : ''}` : h.leave;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(h);
   }
@@ -165,8 +166,9 @@ function report({ edits, moves, left }) {
 
 async function main() {
   const args = process.argv.slice(2);
+  // The decisions file beside this script settles the survey's cant-tell hits unless another is named.
   const at = args.indexOf('--decisions');
-  const decisions = at >= 0 ? JSON.parse(readFileSync(args[at + 1], 'utf8')) : {};
+  const decisions = JSON.parse(readFileSync(at >= 0 ? args[at + 1] : path.join(REPO, 'tools/scripts/rename-decisions.json'), 'utf8'));
   const hits = survey(REPO);
   const work = plan(hits, decisions);
   const write = args.includes('--write');
@@ -178,6 +180,13 @@ async function main() {
     }
   }
   const left = apply(REPO, work, decisions, { write });
+  // What the decisions file says to delete rather than rename.
+  for (const gone of decisions.remove ?? []) {
+    const tracked = execFileSync('git', ['ls-files', '--', gone], { cwd: REPO }).toString().trim();
+    if (!tracked) continue;
+    console.log(`${write ? 'removed' : 'would remove'}: ${gone} (${tracked.split('\n').length} files)`);
+    if (write) execFileSync('git', ['rm', '-r', '-q', '--', gone], { cwd: REPO });
+  }
   console.log(report({ ...work, left: [...work.left, ...left] }));
   if (!write) console.log('\n(nothing changed; --write to do it)');
 }

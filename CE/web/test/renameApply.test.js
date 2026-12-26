@@ -100,3 +100,14 @@ test('protected and undecided hits are never replaced', () => {
   assert.deepEqual(replacementFor({ verdict: 'must-not-change', form: 'CEditor', to: 'CONspire' }, ''), { leave: 'protected' });
   assert.deepEqual(replacementFor({ verdict: 'cant-tell', form: 'CEditor', to: 'CONspire', file: 'x' }, ''), { leave: 'undecided' });
 });
+
+test('the decisions file names only files that exist and names the survey asks about', async () => {
+  const repo = path.resolve(import.meta.dirname, '..', '..', '..');
+  const decisions = JSON.parse(readFileSync(path.join(repo, 'tools/scripts/rename-decisions.json'), 'utf8'));
+  for (const file of decisions.change) assert.ok(existsSync(path.join(repo, file)), file);
+  for (const name of decisions.hostage) assert.match(name, /^(CEditor|CEDITOR)/, name);
+  assert.ok(!decisions.hostage.includes('CEditor'), 'the product itself is never HoSTage-only');
+  const { classify } = await import('../../../tools/scripts/rename-survey.mjs');
+  assert.equal(classify('tools/scripts/rename-decisions.json', '"CEditorPluginWorker"', { form: 'CEditor', at: 1 }).verdict,
+    'must-not-change', 'the decisions file keeps the old names it decides about');
+});

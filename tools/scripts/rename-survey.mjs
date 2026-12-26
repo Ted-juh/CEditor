@@ -124,9 +124,9 @@ const within = (line, at) => {
   return null;
 };
 
-// The converter (step 5, item 7) and this survey read the old names on purpose: renaming them would
-// stop the converter reading Michael's originals.
-const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies|rename-survey)\.mjs$|^CE\/web\/test\/(moConvertCopies|renameSurvey)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
+// The converter (step 5, item 7), this survey, the rename script and its decisions name the old names
+// on purpose: renamed, the converter could not read Michael's originals, nor the rename find them.
+const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
 
 export function classify(file, line, hit) {
   const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
