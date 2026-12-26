@@ -19,7 +19,7 @@ working, ready for review, merged.
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
-| 9 | Interrogator | 9.1: codex | ready for Claude review at `7341c1b` | `codex/mo-step-9-dpd`, draft #101 against #91 | |
+| 9 | Interrogator | 9.1: codex | approved by Claude, checks moved to hub at `8eae3e1` | `codex/mo-step-9-dpd`, draft #101 against #91 | |
 | 10 | CONspire itself without JUCE | | free | | |
 | 11 | Forger | | free | | |
 | 12 | Exported plugins without JUCE | | free | | Question 6 |
