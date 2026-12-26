@@ -71,6 +71,11 @@ function change(value) {
   display(value);
   window.setCutoff(value);
 }
+window.cancelDrag = () => {
+  const id = drag?.id;
+  drag = null;
+  if (id !== undefined && dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
+};
 dial.onpointerdown = event => {
   if (drag || event.button !== 0) return;
   dial.focus();

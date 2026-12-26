@@ -8,7 +8,8 @@
 
 namespace probe
 {
-// One instance per plug-in. Only the current value crosses between the host and UI threads.
+// Keep the recall generation and the 7-bit value in one atomic word. An edit
+// already taken by process() cannot overwrite a newer project recall.
 class Knob
 {
 public:
@@ -17,14 +18,22 @@ public:
     using Message = std::array<std::uint8_t, 3>;
     using State = std::array<std::uint8_t, 5>;
 
-    int value() const noexcept { return current.load (std::memory_order_relaxed); }
+    using Snapshot = std::uint32_t;
+    Snapshot snapshot() const noexcept { return current.load(); }
+    int value() const noexcept { return static_cast<int> (snapshot() & 127u); }
+
+    bool applyEdit (Snapshot before, int next) noexcept
+    {
+        if (next < 0 || next > 127) return false;
+        const auto after = (before & ~127u) | static_cast<Snapshot> (next);
+        return current.compare_exchange_strong (before, after);
+    }
 
     bool set (double next) noexcept
     {
         if (! std::isfinite (next) || next < 0 || next > 127)
             return false;
-        current.store (static_cast<int> (std::lround (next)), std::memory_order_relaxed);
-        return true;
+        return applyEdit (snapshot(), static_cast<int> (std::lround (next)));
     }
 
     Message midi() const noexcept { return { 0xb0, controller, static_cast<std::uint8_t> (value()) }; }
@@ -32,14 +41,22 @@ public:
     // Fixed bytes keep the file independent of compiler padding and byte order.
     State save() const noexcept { return { 'M', 'O', 'P', 1, static_cast<std::uint8_t> (value()) }; }
 
-    bool restore (std::span<const std::uint8_t> bytes) noexcept
+    static bool valid (std::span<const std::uint8_t> bytes) noexcept
     {
         return bytes.size() == State{}.size() && bytes[0] == 'M' && bytes[1] == 'O'
-            && bytes[2] == 'P' && bytes[3] == 1 && set (bytes[4]);
+            && bytes[2] == 'P' && bytes[3] == 1 && bytes[4] <= 127;
+    }
+
+    bool restore (std::span<const std::uint8_t> bytes) noexcept
+    {
+        if (!valid (bytes)) return false;
+        // Only the main thread advances the generation.
+        current.store (((snapshot() & ~127u) + 128u) | bytes[4]);
+        return true;
     }
 
 private:
-    static_assert (std::atomic<int>::is_always_lock_free);
-    std::atomic<int> current { initial };
+    static_assert (std::atomic<Snapshot>::is_always_lock_free);
+    std::atomic<Snapshot> current { initial };
 };
 }

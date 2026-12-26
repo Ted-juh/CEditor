@@ -25,6 +25,9 @@ int main()
         CHECK (second.restore (first.save()));
         CHECK (second.value() == i && second.midi()[2] == i);
     }
+    const auto inFlight = reopenedA.snapshot();
+    CHECK (reopenedA.restore (a)); // same value, different project generation
+    CHECK (!reopenedA.applyEdit (inFlight, 27));
     CHECK (!reopenedA.set (std::numeric_limits<double>::quiet_NaN()));
     CHECK (!reopenedA.set (-1));
     CHECK (!reopenedA.set (128));

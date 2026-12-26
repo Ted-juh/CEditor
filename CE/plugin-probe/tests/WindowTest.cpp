@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iostream>
 #include <thread>
+#include <vector>
 
 #define CHECK(condition) do { if (!(condition)) { std::cerr << "Failed at line " << __LINE__ << ": " #condition "\n"; std::exit (1); } } while (false)
 
@@ -26,7 +27,9 @@ struct Host
             return true;
         }
     };
-    clap_host_params_t params { nullptr, nullptr, [] (const clap_host_t* h) { get (h).flush = true; } };
+    clap_host_params_t params { [] (const clap_host_t*, clap_param_rescan_flags flags) {
+        CHECK (flags == CLAP_PARAM_RESCAN_VALUES);
+    }, nullptr, [] (const clap_host_t* h) { get (h).flush = true; } };
     clap_host_t host { CLAP_VERSION, this, "Probe GTK host", "", "", "1",
         [] (const clap_host_t* h, const char* id) -> const void* {
             if (!std::strcmp (id, CLAP_EXT_TIMER_SUPPORT)) return &get (h).timers;
@@ -133,6 +136,62 @@ struct Panel
         CHECK (count == 3 && value() == from + delta);
     }
 
+    void sendAndWait (const char* script)
+    {
+        h.flush = false;
+        webkit_web_view_evaluate_javascript (view, script, -1, nullptr, nullptr, nullptr, nullptr, nullptr);
+        for (int i = 0; i < 300 && !h.flush; ++i)
+        {
+            timer->on_timer (p, 9);
+            g_usleep (10000);
+        }
+        CHECK (h.flush);
+    }
+
+    enum class Interrupt { hide, ready, recall };
+
+    void interruptDrag (Interrupt reason)
+    {
+        // No process calls. Each gesture end needs its own host flush request.
+        std::vector<int> events;
+        clap_output_events_t out { &events, [] (const clap_output_events_t* output, const clap_event_header_t* event) {
+            static_cast<std::vector<int>*> (output->ctx)->push_back (event->type);
+            return true;
+        } };
+        sendAndWait ("window.cutoffGesture(true); window.setCutoff(41)");
+        params->flush (p, nullptr, &out);
+        CHECK (value() == 41);
+        CHECK (events == std::vector<int> ({ CLAP_EVENT_PARAM_GESTURE_BEGIN, CLAP_EVENT_PARAM_VALUE }));
+        h.flush = false;
+        if (reason == Interrupt::hide)
+        {
+            CHECK (gui->hide (p));
+            CHECK (gui->show (p));
+        }
+        else if (reason == Interrupt::ready)
+        {
+            sendAndWait ("window.probeReady()");
+        }
+        else
+        {
+            sendAndWait ("window.setCutoff(88)"); // still pending when the project loads
+            h.flush = false;
+            auto* state = static_cast<const clap_plugin_state_t*> (p->get_extension (p, CLAP_EXT_STATE));
+            clap_istream_t stream { nullptr, [] (const clap_istream_t*, void* bytes, uint64_t size) -> int64_t {
+                const unsigned char data[] { 'M', 'O', 'P', 1, 76 };
+                CHECK (size == sizeof data);
+                std::memcpy (bytes, data, sizeof data);
+                return sizeof data;
+            } };
+            CHECK (state && state->load (p, &stream));
+        }
+        CHECK (h.flush);
+        params->flush (p, nullptr, &out);
+        params->flush (p, nullptr, &out);
+        CHECK (events.size() == 3 && events.back() == CLAP_EVENT_PARAM_GESTURE_END);
+        CHECK (value() == (reason == Interrupt::recall ? 76 : 41));
+    }
+
     void close()
     {
         CHECK (gui->hide (p));
@@ -164,6 +223,10 @@ int main()
         b.edit (63, -1);
         a.attach();
         a.edit (66, 1);
+        a.interruptDrag (Panel::Interrupt::hide);
+        a.interruptDrag (Panel::Interrupt::ready);
+        a.interruptDrag (Panel::Interrupt::recall);
+        a.edit (76, 1);
         CHECK (b.value() == 62);
         b.close();
         a.close();

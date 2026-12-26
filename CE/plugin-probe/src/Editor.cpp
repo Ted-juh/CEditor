@@ -61,6 +61,7 @@ struct Window final : Editor
     bool attach (const clap_window_t& parent) override
     {
         if (!supports (parent.api, false)) return false;
+        if (child) resetDrag(); // VST3 hosts can reattach without a preceding hide.
 #ifdef _WIN32
         if (!parent.win32) return false;
         auto handle = static_cast<HWND> (view->getViewHandle());
@@ -91,6 +92,7 @@ struct Window final : Editor
     bool show (bool visible) override
     {
         if (!child) return false;
+        if (!visible) resetDrag();
 #ifdef _WIN32
         ShowWindow (child, visible ? SW_SHOWNA : SW_HIDE);
 #else
@@ -110,13 +112,22 @@ struct Window final : Editor
             host->request_process (host);
     }
 
+    void resetDrag() override
+    {
+        displayed = -1;
+        if (ready && view)
+            view->evaluateJavascript ("window.cancelDrag?.()");
+        if (edits.finish()) requestFlush();
+        refresh();
+    }
+
     void load (choc::ui::WebView& browser)
     {
         using namespace choc::value;
         if (!browser.bind ("probeReady", [this] (const ValueView&) -> Value
             {
                 ready = true;
-                refresh();
+                resetDrag();
                 return {};
             })) return;
         if (!browser.bind ("cutoffGesture", [this] (const ValueView& args) -> Value

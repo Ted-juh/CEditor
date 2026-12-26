@@ -13,6 +13,7 @@ struct Editor
     static bool supports (const char*, bool floating);
     virtual ~Editor() = default;
     virtual bool attach (const clap_window_t&) = 0;
+    virtual void resetDrag() = 0;
     virtual bool show (bool visible) = 0;
     virtual void tick (clap_id) = 0;
     static std::unique_ptr<Editor> create (const clap_host_t*, const Knob&, Edits& edits);

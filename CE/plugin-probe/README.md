@@ -57,7 +57,11 @@ routing limitations with each result. Use a fresh project and a MIDI monitor dow
 4. In the text field, type letters, spaces and digits, then edit with arrows and Backspace.
    Check that transport and host shortcuts stay idle. Click the arrangement and check shortcuts resume.
 5. Close and reopen each editor ten times. Check for blank views, stale values or lost input.
-   Remove one instance while the other is playing and confirm the remaining editor still works.
+   On Windows try closing the host window before reopening the same view. Check that WebView2
+   reappears and accepts input. Remove one instance while the other is playing and check the other.
+6. While dragging, hide the editor or recall a preset with playback stopped. Confirm the host
+   releases Touch mode and the next edit works. In VST3 also deactivate and reactivate mid-drag.
+   Record whether automation resumes after releasing the mouse and starting a new drag.
 
 ## Third-party notices
 

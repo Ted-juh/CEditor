@@ -42,11 +42,9 @@ struct Instance
 
     void events (const clap_input_events_t* input, const clap_output_events_t* output, uint32_t frames)
     {
-        if (auto value = edits.emit (output, cutoff); value >= 0)
-        {
-            knob.set (value);
+        const auto snapshot = knob.snapshot();
+        if (auto value = edits.emit (output, cutoff); knob.applyEdit (snapshot, value))
             pending.store (true);
-        }
         // A stopped host may never deliver another block. Request a main-thread
         // flush if the output queue filled or another edit arrived in the meantime.
         if (edits.needsFlush() && host->request_callback)
@@ -147,11 +145,20 @@ const clap_plugin_state_t state {
         Knob::State data {};
         auto& self = instance (p);
         if (!transfer (data, [stream] (auto* bytes, auto n) { return stream->read (stream, bytes, n); })
-            || !self.knob.restore (data)) return false;
+            || !Knob::valid (data)) return false;
         self.edits.cancel();
+        self.knob.restore (data);
+#ifdef PROBE_EDITOR
+        if (self.editor) self.editor->resetDrag();
+#endif
         self.pending.store (true);
         if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))
+        {
             ext->rescan (self.host, CLAP_PARAM_RESCAN_VALUES);
+            ext->request_flush (self.host);
+        }
+        else if (self.host->request_process)
+            self.host->request_process (self.host);
         return true;
     }
 };

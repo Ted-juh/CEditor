@@ -48,6 +48,13 @@ try {
   assert.deepEqual(await a.evaluate(() => window.changes), [true, 54, false, 127, 0, 1]);
   assert.deepEqual(await b.evaluate(() => window.changes), []);
   assert.equal(await b.getByRole('slider').getAttribute('aria-valuenow'), '72');
+  await dial.hover();
+  await a.mouse.down();
+  await a.evaluate(() => { window.cancelDrag(); window.showCutoff(76); });
+  await a.mouse.move(box.x + 20, box.y + 20);
+  await a.mouse.up();
+  assert.equal(await dial.getAttribute('aria-valuenow'), '76');
+  assert.deepEqual(await a.evaluate(() => window.changes.slice(6)), [true]);
   await a.setViewportSize({ width: 227, height: 227 }); // 340 physical pixels at 150%
   await a.waitForFunction(() => document.querySelector('input').getBoundingClientRect().bottom <= innerHeight);
   const bounds = await field.boundingBox();
