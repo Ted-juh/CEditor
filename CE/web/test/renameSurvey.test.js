@@ -140,3 +140,12 @@ test('the survey of the repository finds no hit in JUCE or third-party code, and
   for (const [from, to] of RENAMES)
     assert.notEqual(from, to);
 });
+
+test('a QA sheet keeps its GUID when the rename changes its file name', async () => {
+  const { SHEETS, serializeSheet } = await import('../../../tools/scripts/qa/make-qa-panels.mjs');
+  const guid = (sheet) => JSON.parse(serializeSheet(sheet)).panelGuid;
+  const sheet = SHEETS[0];
+  assert.equal(guid({ ...sheet, file: sheet.file.replace(/\.[^.]+$/, '.conspire') }), guid(sheet));
+  const line = '  const seed = `${sheet.file.replace(/\\.[^.]+$/, \'\')}.cepanel`;';
+  assert.ok(surveyFile('tools/scripts/qa/make-qa-panels.mjs', line).every((h) => h.verdict === 'must-not-change'));
+});

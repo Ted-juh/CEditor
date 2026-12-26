@@ -66,7 +66,10 @@ export const SHEETS = [
 export function serializeSheet(sheet) {
   const panel = sheet.build();
   const slug = sheet.file.replace(/\.cepanel$/i, '').replace(/\W+/g, '_').toLowerCase();
-  panel.panelGuid = guidFromName(sheet.file);
+  // The GUID is made from the name the sheet had before the rename to CONspire, so the rename
+  // (step 5) changes the file's name and keeps its identity.
+  const seed = `${sheet.file.replace(/\.[^.]+$/, '')}.cepanel`;
+  panel.panelGuid = guidFromName(seed);
   panel.scriptId = slug;
   panel.filePath = null;
   // The base set, Graphite Classic, which every sheet has always been drawn on. createPanel starts
