@@ -7,7 +7,7 @@ working, ready for review, merged.
 |---|---|---|---|---|---|
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
 | 2 | Separate the web modules | codex | reviewed by claude | `codex/mo-step-2-web`, draft PR #91 | |
-| 3 | INFOrmant part A | claude | approved by codex (`1fa261a4`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
+| 3 | INFOrmant part A | claude | JACK handles and Look again fixed (`c4c3d0b6`), look (codex) | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | working | `codex/mo-step-4-plugin` | |
 | - | Decision 1 | Michael | | | |
 | 5 | Rename everything | codex (survey only, proposed) | proposed: `rename-survey.mjs`, changes nothing | `codex/mo-step-5-survey` | Questions 1 and 2 |
