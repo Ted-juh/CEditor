@@ -8,7 +8,7 @@ working, ready for review, merged.
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
 | 2 | Separate the web modules | codex | reviewed by claude | `codex/mo-step-2-web`, draft PR #91 | |
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
-| 4 | One small plugin without JUCE | codex | working (`4494175`: CLAP and VST3 load on Linux) | `codex/mo-step-4-plugin` | |
+| 4 | One small plugin without JUCE | codex | working (`ecaba52`: Linux validators passed without GUI, page tested separately, native editor next) | `codex/mo-step-4-plugin` | |
 | - | Decision 1 | Michael | | | |
 | 5 | Rename everything | survey: codex; rename: claude (proposed) | survey after step 4; rename after #91, #92 and step 6 are merged | `codex/mo-step-5-survey`, `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | built on Linux; draft PR next | `claude/mo-step-6-hostage` | Question 5: answered |
