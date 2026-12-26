@@ -21,7 +21,7 @@ In x64 Visual Studio Developer PowerShell, from the repo root, run the first lin
 - #92 adds standalone INFOrmant.
 - #94 adds Panel Probe for CLAP and VST3.
 
-Run home checks. Open the editor, monitor and HoSTage. **Windows** — run `build-informant.cmd`, play a real synth and retry a busy port. Follow [Panel Probe’s build and DAW checks](https://github.com/Ted-juh/CEditor/blob/6d0115ac53a4ab054ca5d87c6141cffd0342730a/CE/plugin-probe/README.md) in both formats.
+Run home checks. Open the editor and the MIDI monitor. **Windows** — run `build-informant.cmd`, play a real synth and retry a busy port. Follow [Panel Probe’s build and DAW checks](https://github.com/Ted-juh/CEditor/blob/6d0115ac53a4ab054ca5d87c6141cffd0342730a/CE/plugin-probe/README.md) in both formats.
 
 **Decision 1** — tell us whether to continue without JUCE. The rename and HoSTage split stand either way.
 
