@@ -1345,15 +1345,15 @@
 
   {#if activeUtility === 'project' && !player && !creator.available}
     <p class="project-note project-elsewhere" data-testid="host-build-elsewhere">
-      Products are built in CEditor, the HoSTage creator. This HoSTage makes players instead: Shows,
-      Make a player.
+      Products are built in HoSTage itself, the program you installed. This one is a product or a
+      player, and makes players instead: Shows, Make a player.
     </p>
   {/if}
 
   {#if activeUtility === 'project' && !player && creator.available}
     <div class="project-panel" aria-label="Host Project">
       <!-- Said before the button, not after it fails (ProductBuilder.h): what a build makes, from
-           what, and the one part that needs more than CEditor, Inno Setup for the installer. -->
+           what, and the one part that needs more than HoSTage, Inno Setup for the installer. -->
       <p class="project-note" data-testid="host-build-needs">
         Build product makes this rack a product of its own: HoSTage's programs under the product's
         name, as a standalone and a VST3, with the show you are running. It goes in a folder you

@@ -175,7 +175,7 @@ test('the script workspace has a display switch of its own: the panel editor\'s 
 test('every other workspace keeps the display panel exactly as before', () => {
   for (const [activeTab, componentWorkspaceMode] of [
     [{ type: 'deviceProfile' }, 'panel'], [{ type: 'screen' }, 'panel'], [{ type: 'component' }, 'surface'],
-    [{ type: 'panel' }, 'surface'], [{ type: 'instrumentHost' }, 'panel'],
+    [{ type: 'panel' }, 'surface'],
   ]) {
     const state = resolveWorkspaceChrome({ activeTab, componentWorkspaceMode, viewportWidth: 1440, showDisplayPanel: true });
     assert.equal(state.showDisplayPanel, false, `${activeTab.type} (${componentWorkspaceMode})`);

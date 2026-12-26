@@ -132,54 +132,6 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
     Invoke-NativeChecks -BuildDir $buildDir -Vcvars $vcvars -Configuration $Configuration -Checks $Checks
 }
 
-# SHA-256 of a file as lowercase hex, straight from .NET. Not Get-FileHash: in Windows PowerShell
-# 5.1 that is a function in the Utility module's script part, and on a machine whose PSModulePath
-# has been changed (PowerShell 7 installed, an IDE's terminal, a user-level override) only the
-# module's compiled half loads, so Write-Host works and Get-FileHash is "not recognized" -- after
-# a full native build has already run.
-function Get-Sha256Hex([string]$Path) {
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    $stream = [System.IO.File]::OpenRead($Path)
-    try {
-        return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
-    }
-    finally {
-        $stream.Dispose()
-        $sha.Dispose()
-    }
-}
-
-function Archive-PrivateWorkerSymbols([string]$BuildDir, [string]$SymbolsRoot,
-                                      [string]$Version, [string]$Configuration) {
-    # These files are for support/development only. They deliberately live beside the packaging
-    # tree rather than below StageDir, so neither cmake --install nor Inno can ship them by accident.
-    $workerExe = Join-Path $BuildDir "$Configuration\CEditorPluginWorker.exe"
-    $workerPdb = Join-Path $BuildDir "symbols\$Configuration\CEditorPluginWorker.pdb"
-    if (-not (Test-Path -LiteralPath $workerExe)) {
-        throw "Could not archive worker symbols: $workerExe is missing."
-    }
-    if (-not (Test-Path -LiteralPath $workerPdb)) {
-        throw "Could not archive worker symbols: $workerPdb is missing."
-    }
-
-    $exeHash = Get-Sha256Hex $workerExe
-    $pdbHash = Get-Sha256Hex $workerPdb
-    $archiveDir = Join-Path (Join-Path $SymbolsRoot $Version) $exeHash.Substring(0, 16)
-    New-Item -ItemType Directory -Path $archiveDir -Force | Out-Null
-    Copy-Item -LiteralPath $workerPdb -Destination (Join-Path $archiveDir "CEditorPluginWorker.pdb") -Force
-
-    $manifest = [ordered]@{
-        schemaVersion = 1
-        visibility = "private-not-shipped"
-        product = [ordered]@{ name = "CEditor"; version = $Version }
-        binary = [ordered]@{ name = "CEditorPluginWorker.exe"; sha256 = $exeHash }
-        symbols = [ordered]@{ name = "CEditorPluginWorker.pdb"; sha256 = $pdbHash }
-    }
-    $manifest | ConvertTo-Json -Depth 4 |
-        Set-Content -LiteralPath (Join-Path $archiveDir "symbols.json") -Encoding UTF8
-    Write-Host "Archived private worker symbols: $archiveDir (not staged)"
-}
-
 function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string]$Configuration) {
     # The prebuilt player templates -- what makes the installed app able to export with no compiler.
     #
@@ -233,46 +185,6 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
     }
 }
 
-function Stage-HostTemplate([string]$RepoRoot, [string]$StageDir, [string]$Configuration) {
-    # HoSTage's own programs, for the Hostage tab to build products and make players from with
-    # nothing but CEditor installed (CE/src/InstrumentHost/ProductBuilder.h and PlayerCreator.h;
-    # docs/design/hostage-creator-editor-player.md, step 5). Build-And-Stage-Native built them with
-    # everything else; this copies them out of that tree into templates\hostage\. The exporter's
-    # template search lists templates\ for *.vst3, *.clap and *.lv2 and looks no deeper, so a
-    # folder called hostage is never taken for a panel template.
-    #
-    # The scanner and the live worker are not copied: CEditor installs the same two programs beside
-    # itself, and the tab takes them from there. Runs after Build-And-Stage-Templates, which empties
-    # templates\.
-    $buildDir = Join-Path $RepoRoot "build\package\build"
-    $hostDir = Join-Path $StageDir "templates\hostage"
-    Reset-Directory $hostDir
-
-    $standaloneSrc = Join-Path $buildDir "CEHostStandalone_artefacts\$Configuration"
-    # CMakeLists.txt copies the live plug-in worker beside every host target after it links, this
-    # one included, so the folder holds CEditorPluginWorker.exe as well. It is CEditor's (above), not
-    # the template's, and counting it made the first release-checks run stop here.
-    $programs = @(Get-ChildItem -LiteralPath $standaloneSrc -Filter "*.exe" -File |
-        Where-Object { $_.Name -ne "CEditorPluginWorker.exe" })
-    if ($programs.Count -ne 1) {
-        throw "Expected one HoSTage standalone in $standaloneSrc; found $($programs.Count)."
-    }
-    $standaloneDst = Join-Path $hostDir "Standalone"
-    New-Item -ItemType Directory -Path $standaloneDst -Force | Out-Null
-    Copy-Item -LiteralPath $programs[0].FullName -Destination $standaloneDst -Force
-
-    $vst3Src = Join-Path $buildDir "CEHostVST3_artefacts\$Configuration\VST3"
-    $bundles = @(Get-ChildItem -LiteralPath $vst3Src -Filter "*.vst3" -Directory)
-    if ($bundles.Count -ne 1) {
-        throw "Expected one HoSTage VST3 bundle in $vst3Src; found $($bundles.Count)."
-    }
-    $vst3Dst = Join-Path $hostDir "VST3"
-    New-Item -ItemType Directory -Path $vst3Dst -Force | Out-Null
-    Copy-Item -LiteralPath $bundles[0].FullName -Destination (Join-Path $vst3Dst $bundles[0].Name) -Recurse -Force
-
-    Write-Host "Staged HoSTage template: $($programs[0].Name), $($bundles[0].Name)"
-}
-
 function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
     # Stage the export pipeline + toolchain provisioning SCRIPTS (never the provisioned binaries — those
     # are downloaded on demand). This makes Settings -> Scripting Toolchains work in the installed app and
@@ -300,15 +212,6 @@ function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
     Copy-Item -LiteralPath (Join-Path $RepoRoot "JUCE\bin\JUCE-8.0.7\juce_vst3_helper.exe") -Destination $binDst -Force
     # The LV2 helper writes a copied template's manifests per export (export-panel-template.mjs).
     Copy-Item -LiteralPath (Join-Path $RepoRoot "JUCE\bin\JUCE-8.0.7\juce_lv2_helper.exe") -Destination $binDst -Force
-
-    # The script a product's installer is compiled from, when the Hostage tab builds a product on a
-    # computer with Inno Setup (ProductBuilder.h). Without it a product is built as its folder.
-    $installerDst = Join-Path $toolsDst "installer"
-    New-Item -ItemType Directory -Path $installerDst -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $toolsSrc "installer\HostProductTemplate.iss") -Destination $installerDst -Force
-    Copy-Item -LiteralPath (Join-Path $toolsSrc "installer\hostage.ico") -Destination $installerDst -Force
-
-    Copy-Item -LiteralPath (Join-Path $toolsSrc "installer\hostage.svg") -Destination $installerDst -Force
 
     # Toolchain provisioning scripts only: the top-level files (manifest.json, *.mjs, provision.cmd/.sh,
     # *.cmake, README). Get-ChildItem -File skips the provisioned binary subdirs (llvm-mingw/, dotnet/, ...).
@@ -397,7 +300,6 @@ $repoRoot = Get-RepoRoot
 #   build\package\installer      - the final CEditor-Setup-<ver>.exe
 $stageDir = Join-Path $repoRoot "build\package\stage\CEditor"
 $outputDir = Join-Path $repoRoot "build\package\installer"
-$privateSymbolsDir = Join-Path $repoRoot "build\package\private-symbols"
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = Get-ProjectVersion
@@ -409,10 +311,7 @@ New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 Build-Frontend -RepoRoot $repoRoot
 Invoke-WebChecks -WebRoot (Join-Path $repoRoot "CE\web") -Checks $Checks
 Build-And-Stage-Native -RepoRoot $repoRoot -StageDir $stageDir -Configuration $Configuration
-Archive-PrivateWorkerSymbols -BuildDir (Join-Path $repoRoot "build\package\build") `
-    -SymbolsRoot $privateSymbolsDir -Version $Version -Configuration $Configuration
 Build-And-Stage-Templates -RepoRoot $repoRoot -StageDir $stageDir -Configuration $Configuration
-Stage-HostTemplate -RepoRoot $repoRoot -StageDir $stageDir -Configuration $Configuration
 Stage-ExportPipeline -RepoRoot $repoRoot -StageDir $stageDir
 Stage-NodeRuntime -StageDir $stageDir
 Copy-OptionalPrerequisites -RepoRoot $repoRoot -StageDir $stageDir -WebView2InstallerPath $WebView2InstallerPath

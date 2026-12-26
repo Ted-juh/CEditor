@@ -47,6 +47,11 @@ export function normalizeProject(raw) {
     // absent field means "do not publish my stage notes", which is what every project written
     // before this existed meant whether or not it knew it.
     includeStageNotes: raw?.includeStageNotes === true,
+    // HoSTage itself (tools/installer/hostage-windows.json) builds products: Build product moved
+    // there from the editor's Hostage tab (Modus Operandi step 6). It ships the installer script a
+    // product is compiled from beside the program, where HostRuntimeShared.h looks for it. A
+    // product someone builds is never a creator, so the default is off.
+    includeCreatorTools: raw?.includeCreatorTools === true,
   };
 
   const errors = [];
@@ -267,6 +272,11 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
       if (performanceJson)
         ops.push({ kind: 'writeFile', contents: performanceJson, to: path.join(stageDir, 'Standalone', 'factory-performance.json') });
       ops.push({ kind: 'writeFile', contents: hostageManifestJson(project, show), to: path.join(stageDir, 'Standalone', 'hostage.json') });
+      if (project.includeCreatorTools) {
+        const tools = artifacts.creatorTools ?? path.join(REPO, 'tools', 'installer');
+        for (const name of ['HostProductTemplate.iss', 'hostage.ico'])
+          ops.push({ kind: 'copyFile', from: path.join(tools, name), to: path.join(stageDir, 'Standalone', 'tools', 'installer', name) });
+      }
       if (show)
         ops.push({ kind: 'writeFile', contents: showJson, to: path.join(stageDir, 'Standalone', 'shows', show) });
     }

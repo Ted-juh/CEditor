@@ -324,7 +324,6 @@ if(CEDITOR_BUILD_APP)
     )
 
     target_sources(CEditor PRIVATE
-        "${CE_ROOT}/src/InstrumentHost/HardwarePanelWindow.cpp"
         "${CE_ROOT}/src/Player/PlayerHost.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         "${CE_ROOT}/src/Main.cpp"
@@ -345,49 +344,9 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/ValueTreeBridge.cpp"
         "${CE_ROOT}/src/ValueTreeBridgeHandlers.cpp"
         "${CE_ROOT}/src/ValueTreeBridgeState.cpp"
-        "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
-        "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"
-        "${CE_ROOT}/src/Performance/PatternModel.cpp"
-        "${CE_ROOT}/src/Performance/PatternCompiler.cpp"
-        "${CE_ROOT}/src/Performance/PerformanceEngine.cpp"
-        "${CE_ROOT}/src/InstrumentHost/RackModel.cpp"
-        "${CE_ROOT}/src/InstrumentHost/InstrumentRackHost.cpp"
-        "${CE_ROOT}/src/InstrumentHost/IsolatedPluginProxy.cpp"
-        "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
-        "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
-        "${CE_ROOT}/src/Performance/PracticeScore.cpp"
-        "${CE_ROOT}/src/Performance/PracticeSession.cpp"
-        "${CE_ROOT}/src/InstrumentHost/InstrumentHostService.cpp"
-        "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
-        "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
-        "${CE_ROOT}/src/InstrumentHost/SonicAnalysisWorker.cpp"
-        "${CE_ROOT}/src/InstrumentHost/SnapshotStore.cpp"
-        "${CE_ROOT}/src/ControlSurface/SurfaceBrowse.cpp"
-        "${CE_ROOT}/src/InstrumentHost/PlatformMatrix.cpp"
-        "${CE_ROOT}/src/InstrumentHost/SupportBundle.cpp"
         "${CE_ROOT}/src/Licensing/Licence.cpp"
         "${CE_ROOT}/src/Licensing/Entitlements.cpp"
         "${CE_ROOT}/src/Licensing/LicenceStore.cpp"
-        "${CE_ROOT}/src/ControlSurface/SurfaceProfile.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49RackDisplay.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49PerformanceDisplay.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49StagePages.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49Session.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49Reducer.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49SurfaceBroker.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49WindowsEndpoints.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49LinuxEndpoints.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49MacEndpoints.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49WinMmOutput.cpp"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49PrivateInput.cpp"
-        "${CTRL49_EMBED_OUT}"
-        "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
-        "${CE_ROOT}/src/InstrumentHost/ParameterModel.cpp"
-        "${CE_ROOT}/src/InstrumentHost/Library.cpp"
-        "${CE_ROOT}/src/InstrumentHost/LibraryStore.cpp"
-        "${CE_ROOT}/src/InstrumentHost/PluginEditorHost.cpp"
-        "${CE_ROOT}/src/InstrumentHost/FloatingEditorWindows.cpp"
-        "${CE_ROOT}/src/InstrumentHost/EditorSnapshot.cpp"
     )
 
     target_compile_definitions(CEditor PRIVATE
@@ -395,34 +354,10 @@ if(CEDITOR_BUILD_APP)
         JUCE_WEB_BROWSER=1
         JUCE_USE_WIN_WEBVIEW2=1
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
-        # Hostage: the editor scans and hosts inner VST3
-        # instruments. The scanner runs out-of-process (CEditorPluginScanner below); this is
-        # the in-editor hosting half — catalogue resolution, instantiation, the rack.
-        JUCE_PLUGINHOST_VST3=1
         # Dev mode: load from Vite dev server (http://localhost:5173)
         # Set to 0 for production builds that serve files from the installed bundle
         CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
     )
-
-    # The Creator licence (docs/design/hostage-creator-editor-player.md, step 5). The public half
-    # of the key Creator licences are signed with — the public.key that `CEditorLicenceTool
-    # keypair` writes — compiled into the creator. Unset, Build product asks for no licence,
-    # which is every build until the owner decides to sell one. Set and unreadable, the configure
-    # stops: a build asked to require a licence must not quietly ship without the check.
-    set(CEDITOR_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH
-        "public.key the Creator licences are verified against; empty = Build product needs no licence")
-    if (CEDITOR_CREATOR_PUBLIC_KEY_FILE)
-        if (NOT EXISTS "${CEDITOR_CREATOR_PUBLIC_KEY_FILE}")
-            message(FATAL_ERROR "CEDITOR_CREATOR_PUBLIC_KEY_FILE names ${CEDITOR_CREATOR_PUBLIC_KEY_FILE}, which is not there.")
-        endif()
-        file(READ "${CEDITOR_CREATOR_PUBLIC_KEY_FILE}" CE_CREATOR_PUBLIC_KEY)
-        string(STRIP "${CE_CREATOR_PUBLIC_KEY}" CE_CREATOR_PUBLIC_KEY)
-        if (NOT CE_CREATOR_PUBLIC_KEY MATCHES "^[0-9a-fA-F]+,[0-9a-fA-F]+$")
-            message(FATAL_ERROR "${CEDITOR_CREATOR_PUBLIC_KEY_FILE} is not a key CEditorLicenceTool wrote (hex,hex).")
-        endif()
-        target_compile_definitions(CEditor PRIVATE CEDITOR_CREATOR_PUBLIC_KEY="${CE_CREATOR_PUBLIC_KEY}")
-        message(STATUS "CEditor: Build product needs a Creator licence (key from ${CEDITOR_CREATOR_PUBLIC_KEY_FILE}).")
-    endif()
 
     target_include_directories(CEditor PRIVATE
         "${WEBVIEW2_INCLUDE}"
@@ -437,15 +372,11 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/BinaryData"
     )
 
-    target_link_libraries(CEditor PRIVATE ce_sqlite PlayerWebData
-        $<$<PLATFORM_ID:Windows>:winmm>   # CTRL49 WinMM transport, see the test target's note
+    target_link_libraries(CEditor PRIVATE PlayerWebData
         juce::juce_core
         juce::juce_cryptography
         juce::juce_audio_basics
         juce::juce_audio_devices
-        juce::juce_audio_processors
-        juce::juce_audio_utils
-        juce::juce_dsp           # the auditioner's FFT: SonicProbe's spectral centroid
         juce::juce_midi_ci
         juce::juce_data_structures
         juce::juce_events
@@ -899,7 +830,32 @@ if(CEDITOR_BUILD_APP)
         CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
         CEHOST_PRODUCT_NAME="${CE_HOST_PRODUCT_NAME}"
         CEHOST_PRODUCT_VERSION="${CE_HOST_PRODUCT_VERSION}"
+        # Where a dev build finds tools/installer/HostProductTemplate.iss for Build product.
+        CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
     )
+
+    # The Creator licence (docs/design/hostage-creator-editor-player.md, step 5). Build product
+    # moved from the editor's Hostage tab to the plain HoSTage standalone (Modus Operandi step 6),
+    # and the key with it. The public half
+    # of the key Creator licences are signed with — the public.key that `CEditorLicenceTool
+    # keypair` writes — compiled into the creator. Unset, Build product asks for no licence,
+    # which is every build until the owner decides to sell one. Set and unreadable, the configure
+    # stops: a build asked to require a licence must not quietly ship without the check.
+    set(CEDITOR_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH
+        "public.key the Creator licences are verified against; empty = Build product needs no licence")
+    if (CEDITOR_CREATOR_PUBLIC_KEY_FILE)
+        if (NOT EXISTS "${CEDITOR_CREATOR_PUBLIC_KEY_FILE}")
+            message(FATAL_ERROR "CEDITOR_CREATOR_PUBLIC_KEY_FILE names ${CEDITOR_CREATOR_PUBLIC_KEY_FILE}, which is not there.")
+        endif()
+        file(READ "${CEDITOR_CREATOR_PUBLIC_KEY_FILE}" CE_CREATOR_PUBLIC_KEY)
+        string(STRIP "${CE_CREATOR_PUBLIC_KEY}" CE_CREATOR_PUBLIC_KEY)
+        if (NOT CE_CREATOR_PUBLIC_KEY MATCHES "^[0-9a-fA-F]+,[0-9a-fA-F]+$")
+            message(FATAL_ERROR "${CEDITOR_CREATOR_PUBLIC_KEY_FILE} is not a key CEditorLicenceTool wrote (hex,hex).")
+        endif()
+        target_compile_definitions(CEHostStandalone PRIVATE CEDITOR_CREATOR_PUBLIC_KEY="${CE_CREATOR_PUBLIC_KEY}")
+        message(STATUS "HoSTage: Build product needs a Creator licence (key from ${CEDITOR_CREATOR_PUBLIC_KEY_FILE}).")
+    endif()
+
 
     target_include_directories(CEHostStandalone PRIVATE
         "$<$<PLATFORM_ID:Windows>:${WEBVIEW2_INCLUDE}>"
@@ -2491,12 +2447,8 @@ if (TARGET CEditor)
         RUNTIME DESTINATION "." COMPONENT CEditor
         RESOURCE DESTINATION "." COMPONENT CEditor
     )
-    if (TARGET CEditorPluginScanner)
-        install(TARGETS CEditorPluginScanner RUNTIME DESTINATION "." COMPONENT CEditor)
-    endif()
-    if (TARGET CEditorPluginWorker)
-        install(TARGETS CEditorPluginWorker RUNTIME DESTINATION "." COMPONENT CEditor)
-    endif()
+    # The plug-in scanner and worker are HoSTage's, and ship with HoSTage alone: the editor hosts
+    # no plug-ins since HoSTage left it (Modus Operandi step 6).
 
     if (EXISTS "${CE_ROOT}/web/dist")
         install(DIRECTORY "${CE_ROOT}/web/dist/"

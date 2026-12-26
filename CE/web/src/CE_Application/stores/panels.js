@@ -15,7 +15,6 @@ import {
   buildVst3 as bridgeBuildVst3,
   onBuildProgress,
   onBuildComplete,
-  sendInstrumentHostCommand,
 } from '../bridge/bridge.js';
 import { clog, cinfo, cwarn, cerror } from './console.js';
 import { notify } from './scriptUi.js';
@@ -460,20 +459,9 @@ export const activePanelId = writable(null);
 export const settingsTabOpen = writable(false);
 /** Settings page requested by a menu or a contextual "Manage" link. */
 export const settingsSection = writable('general');
-export const instrumentHostTabOpen = writable(false);
 /** Whether the Documentation tab is open. The manual's place (tab or its own window) and what it
  *  shows are stores/documentation.js's; only the tab itself lives here, beside its siblings. */
 export const documentationTabOpen = writable(false);
-
-// The CTRL49 belongs to HoSTage while its tab is open, and goes back to its own screen when the
-// tab closes — not only when the whole program exits. Sent on changes only, and never before the
-// tab has been open once, so starting CEditor does not start the host just to say "not now".
-let instrumentHostTabWasOpen = false;
-instrumentHostTabOpen.subscribe((open) => {
-  if (open === instrumentHostTabWasOpen) return;
-  instrumentHostTabWasOpen = open;
-  sendInstrumentHostCommand({ cmd: 'setSurfaceActive', active: open });
-});
 
 /** Open device profile editor tabs */
 export const deviceProfileTabs = writable([]);
@@ -486,7 +474,7 @@ export const deviceProfileTabs = writable([]);
  */
 export const animationDesignerTabs = writable([]);
 
-/** Active editor tab descriptor: { type: 'panel'|'settings'|'documentation'|'instrumentHost'|'deviceProfile'|'component'|'script'|'screen'|'animation', id } */
+/** Active editor tab descriptor: { type: 'panel'|'settings'|'documentation'|'deviceProfile'|'component'|'script'|'screen'|'animation', id } */
 export const activeEditorTab = writable({ type: 'panel', id: null });
 
 /** Per-panel Device Profile Designer companions keyed by panel id. */
@@ -526,8 +514,8 @@ export const scriptRuntimePanelId = derived(
 
 /** All editor tabs shown in the top tab bar */
 export const editorTabs = derived(
-  [panels, settingsTabOpen, instrumentHostTabOpen, deviceProfileTabs, componentDocuments, scriptDocuments, screenDocuments, documentationTabOpen, animationDesignerTabs],
-  ([$panels, $settingsTabOpen, $instrumentHostTabOpen, $deviceProfileTabs, $componentDocuments, $scriptDocuments, $screenDocuments, $documentationTabOpen, $animationDesignerTabs]) => {
+  [panels, settingsTabOpen, deviceProfileTabs, componentDocuments, scriptDocuments, screenDocuments, documentationTabOpen, animationDesignerTabs],
+  ([$panels, $settingsTabOpen, $deviceProfileTabs, $componentDocuments, $scriptDocuments, $screenDocuments, $documentationTabOpen, $animationDesignerTabs]) => {
     const tabs = $panels.map(panel => ({
       id: panel.id,
       tabType: 'panel',
@@ -540,15 +528,6 @@ export const editorTabs = derived(
         id: 'settings',
         tabType: 'settings',
         name: 'Settings',
-        modified: false,
-      });
-    }
-
-    if ($instrumentHostTabOpen) {
-      tabs.push({
-        id: 'instrumentHost',
-        tabType: 'instrumentHost',
-        name: 'Hostage',
         modified: false,
       });
     }
@@ -612,7 +591,6 @@ export const editorTabs = derived(
 function resolvePanelSelection(list, activeId, tab) {
   if (!Array.isArray(list) || list.length === 0) return null;
   if (tab?.type === 'settings') return null;
-  if (tab?.type === 'instrumentHost') return null;
   if (tab?.type === 'documentation') return null;
   if (tab?.type === 'component') return null;
   if (tab?.type === 'deviceProfile') return null;
@@ -683,34 +661,13 @@ export function openSettingsTab(section = '') {
   clearSelection();
 }
 
-/** Open the global Hostage workspace tab and activate it */
-export function openInstrumentHostTab() {
-  instrumentHostTabOpen.set(true);
-  activeEditorTab.set({ type: 'instrumentHost', id: 'instrumentHost' });
-  clearSelection();
-}
-
-/** Close the global Hostage workspace tab */
-export function closeInstrumentHostTab() {
-  instrumentHostTabOpen.set(false);
-
-  const panelId = get(activePanelId);
-  if (panelId != null) {
-    activeEditorTab.set({ type: 'panel', id: panelId });
-  } else if (get(settingsTabOpen)) {
-    activeEditorTab.set({ type: 'settings', id: 'settings' });
-  } else {
-    activeEditorTab.set({ type: 'panel', id: null });
-  }
-}
-
 /** Open the Documentation tab and bring it to the front. What it shows: stores/documentation.js. */
 export function openDocumentationTab() {
   documentationTabOpen.set(true);
   activeEditorTab.set({ type: 'documentation', id: 'documentation' });
 }
 
-/** Close the Documentation tab, falling back to the panel, then Settings, then Hostage. */
+/** Close the Documentation tab, falling back to the panel, then Settings. */
 export function closeDocumentationTab() {
   const wasActive = get(activeEditorTab)?.type === 'documentation';
   documentationTabOpen.set(false);
@@ -721,8 +678,6 @@ export function closeDocumentationTab() {
     activeEditorTab.set({ type: 'panel', id: panelId });
   } else if (get(settingsTabOpen)) {
     activeEditorTab.set({ type: 'settings', id: 'settings' });
-  } else if (get(instrumentHostTabOpen)) {
-    activeEditorTab.set({ type: 'instrumentHost', id: 'instrumentHost' });
   } else {
     activeEditorTab.set({ type: 'panel', id: null });
   }
@@ -841,8 +796,6 @@ export function closeDeviceProfileTab(id) {
       activeEditorTab.set({ type: 'panel', id: panelId });
     } else if (get(settingsTabOpen)) {
       activeEditorTab.set({ type: 'settings', id: 'settings' });
-    } else if (get(instrumentHostTabOpen)) {
-      activeEditorTab.set({ type: 'instrumentHost', id: 'instrumentHost' });
     } else {
       activeEditorTab.set({ type: 'panel', id: null });
     }
@@ -979,8 +932,6 @@ export function closePanel(id) {
         activeEditorTab.set({ type: 'panel', id: nextPanelId });
       } else if (get(settingsTabOpen)) {
         activeEditorTab.set({ type: 'settings', id: 'settings' });
-      } else if (get(instrumentHostTabOpen)) {
-        activeEditorTab.set({ type: 'instrumentHost', id: 'instrumentHost' });
       } else {
         activeEditorTab.set({ type: 'panel', id: null });
       }
@@ -1043,11 +994,6 @@ export function setActiveEditorTab(tab) {
 
   if (tab.tabType === 'settings' || tab.type === 'settings' || tab.id === 'settings') {
     openSettingsTab();
-    return;
-  }
-
-  if (tab.tabType === 'instrumentHost' || tab.type === 'instrumentHost') {
-    openInstrumentHostTab();
     return;
   }
 
@@ -1115,11 +1061,6 @@ export function closeActiveEditorTab() {
 
   if (tab.type === 'settings') {
     closeSettingsTab();
-    return;
-  }
-
-  if (tab.type === 'instrumentHost') {
-    closeInstrumentHostTab();
     return;
   }
 
@@ -1380,7 +1321,7 @@ function persistOpenPanelPaths() {
 
 function syncPanelSelection() {
   const tab = get(activeEditorTab);
-  if (tab?.type === 'settings' || tab?.type === 'instrumentHost' || tab?.type === 'documentation' || tab?.type === 'deviceProfile' || tab?.type === 'component' || tab?.type === 'script' || tab?.type === 'screen' || tab?.type === 'animation') return;
+  if (tab?.type === 'settings' || tab?.type === 'documentation' || tab?.type === 'deviceProfile' || tab?.type === 'component' || tab?.type === 'script' || tab?.type === 'screen' || tab?.type === 'animation') return;
 
   const list = get(panels);
   const activeId = get(activePanelId);

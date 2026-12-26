@@ -68,8 +68,8 @@ test('in the preview, a build ends as one without Inno Setup does, and asks for 
 test('the Project utility is the creator\'s, says what it needs, and asks for a licence when the build does', () => {
   const view = source('sections/InstrumentHostView.svelte');
   assert.match(view, /hostUtilities\.filter\(\(u\) => !\(u\.id === 'project' && \(player \|\| !creator\.available\)\)\)/,
-    'a HoSTage program has no Project utility: it makes players');
-  assert.match(view, /data-testid="host-build-elsewhere">\s*Products are built in CEditor/,
+    'a product or a player has no Project utility: it makes players');
+  assert.match(view, /data-testid="host-build-elsewhere">\s*Products are built in HoSTage itself/,
     'and says where products are made if it is reached anyway');
   assert.match(view, /data-testid="host-build"\s+disabled=\{!creatorCanBuild\(creator\)\}/);
   assert.match(view, /\{#if creator\.licence\.required\}/, 'the licence box is there only when the build asks');
@@ -104,23 +104,31 @@ test('the creator compiles the installer the developer\'s script does: the same 
     /OutputBaseFilename=\{#MySetupBase\}-Setup-\{#MyAppVersion\}/);
 });
 
-test('an installed CEditor has what it builds from, and Node.js is not in the way', () => {
-  const handlers = repo('CE', 'src', 'ValueTreeBridgeHandlers.cpp');
-  assert.match(handlers, /options\.creator = true;/);
-  assert.match(handlers, /findInstalledTemplate \(root\.getChildFile \("templates"\)\.getChildFile \("hostage"\), exeDir\)/);
-  assert.match(handlers, /getChildFile \("HostProductTemplate\.iss"\)/);
-  assert.doesNotMatch(handlers, /build-host-product\.mjs/, 'no Node.js between the button and the product');
+test('HoSTage itself is the creator, has what it builds from, and Node.js is not in the way', () => {
+  // Build product moved from the editor's Hostage tab to HoSTage (Modus Operandi step 6).
+  const shared = repo('CE', 'src', 'InstrumentHost', 'HostRuntimeShared.h');
+  assert.match(shared, /manifest\.appId == normaliseProductId \(hostageOwnAppId\)/,
+    'the HoSTage that ships is a product with HoSTage\'s own id, and is the creator');
+  assert.match(shared, /if \(! asPlugin && isHostageItself && ! manifest\.player\)\s*\{\s*options\.creator = true;/,
+    'a product built with it, a player and the VST3 are not');
+  assert.match(shared, /getChildFile \("HostProductTemplate\.iss"\)/);
+  assert.doesNotMatch(shared, /build-host-product\.mjs/, 'no Node.js between the button and the product');
 
+  const ownId = repo('CE', 'src', 'InstrumentHost', 'HostageManifest.h')
+    .match(/hostageOwnAppId = "([0-9A-F-]{36})"/)?.[1];
+  assert.ok(ownId, 'HoSTage\'s own id is named once in C++');
+  const windows = JSON.parse(repo('tools', 'installer', 'hostage-windows.json'));
+  assert.equal(windows.appId, ownId, 'and is the id its Windows package carries (the Linux one reads it)');
+  assert.equal(JSON.parse(repo('tools', 'macos', 'hostage.json')).product.appId, ownId, 'and its macOS one');
+  assert.equal(windows.includeCreatorTools, true, 'the Windows HoSTage ships the product installer script');
+
+  const editor = repo('CE', 'src', 'ValueTreeBridgeHandlers.cpp');
+  assert.doesNotMatch(editor, /options\.creator|InstrumentHost/, 'the editor is not a creator, or a host, any more');
   const packaging = repo('tools', 'scripts', 'package-installer.ps1');
-  assert.match(packaging, /\nBuild-And-Stage-Templates [^\n]*\nStage-HostTemplate /,
-    'the HoSTage programs are staged after the templates folder is emptied, not before');
-  assert.match(packaging, /Join-Path \$StageDir "templates\\hostage"/);
-  assert.match(packaging, /installer\\HostProductTemplate\.iss/, 'and the installer\'s script beside the tools');
-  assert.match(repo('tools', 'installer', 'CEditor.iss'),
-    /Source: "\{#MySourceDir\}\\templates\\\*";[^\n]*recursesubdirs/, 'which CEditor\'s installer ships');
+  assert.doesNotMatch(packaging, /templates\\hostage|HostProductTemplate/, 'and its installer carries no copy of HoSTage');
   assert.match(repo('tools', 'scripts', 'export-panel-template.mjs'),
     /readdirSync\(templatesDir\)\.find\(\(entry\) => entry\.toLowerCase\(\)\.endsWith\(format\.ext\)\)/,
-    'the panel exporter looks no deeper than templates/, so templates/hostage is never a panel template');
+    'the panel exporter looks no deeper than templates/');
 });
 
 test('the Creator licence is a licence for one fixed id, and a build asks for it only when given the key', () => {
@@ -132,9 +140,9 @@ test('the Creator licence is a licence for one fixed id, and a build asks for it
 
   const cmake = repo('CMakeLists.txt');
   assert.match(cmake, /set\(CEDITOR_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH/, 'no key unless one is given');
-  assert.match(cmake, /target_compile_definitions\(CEditor PRIVATE CEDITOR_CREATOR_PUBLIC_KEY=/);
+  assert.match(cmake, /target_compile_definitions\(CEHostStandalone PRIVATE CEDITOR_CREATOR_PUBLIC_KEY=/);
   assert.match(cmake, /message\(FATAL_ERROR "CEDITOR_CREATOR_PUBLIC_KEY_FILE names/,
     'a key asked for and not there stops the configure, rather than shipping the check open');
-  assert.match(repo('CE', 'src', 'ValueTreeBridgeHandlers.cpp'),
+  assert.match(repo('CE', 'src', 'InstrumentHost', 'HostRuntimeShared.h'),
     /#if defined \(CEDITOR_CREATOR_PUBLIC_KEY\)\s*\/\/[^\n]*\n[^\n]*\n\s*options\.creatorPublicKey = CEDITOR_CREATOR_PUBLIC_KEY;/);
 });

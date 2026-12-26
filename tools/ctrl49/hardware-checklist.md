@@ -39,7 +39,7 @@ The big dial under the screen moves five at a time.
 
 ## 1. HoSTage's pages on the keyboard
 
-Open CEditor, then File > Hostage..., then the **Controller** workspace. The CTRL49 screen card
+Start HoSTage (it is no longer a tab in CEditor), then open the **Controller** workspace. The CTRL49 screen card
 is at the bottom.
 
 - [x] The card says **Showing on the keyboard too**, and the keyboard shows the same page.
@@ -268,7 +268,7 @@ press Page Right twice to AMP ENVELOPE, and turn knobs 1-4 (attack, decay, susta
 
 ## 6. The knob pages
 
-Start `build\native\CEditor_artefacts\Release\CEditor.exe`, File > Hostage..., with a part that has
+Start HoSTage (`build\native\CEHostStandalone_artefacts\Release\Hostage.exe` in a dev build), with a part that has
 a plug-in loaded and a control page assigned to it. On the keyboard:
 
 - [ ] Each knob shows the plug-in's own value ("2.40 kHz", "27 %", "Saw"), not a number 0-127.

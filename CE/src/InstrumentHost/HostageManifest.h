@@ -40,6 +40,12 @@ struct HostageManifest
     bool hasProduct() const noexcept { return appId.isNotEmpty(); }
 };
 
+/** HoSTage's own appId: the program Michael ships is packaged as a product with this id
+    (tools/installer/hostage-windows.json, tools/macos/hostage.json; the Linux package reads the
+    Windows file). It is the creator, which builds products; a product someone builds with it has
+    an id of its own (CE/web/test/hostageCreator.test.js keeps the three in step). */
+inline constexpr const char* hostageOwnAppId = "65AA2836-54F6-4465-A9E1-C2DB912EED34";
+
 /** A GUID in its dashed 8-4-4-4-12 form, upper-cased, or empty. It becomes a folder name, so
     nothing but hex digits in that pattern gets through — "..", a slash or a drive never does. */
 inline juce::String normaliseProductId (const juce::String& raw)
