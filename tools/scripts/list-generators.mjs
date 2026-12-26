@@ -242,7 +242,7 @@ export function listGenerators(repo = root) {
   exclude(web + '/scripts', 'create-custom-component-showcase-panel embed-web validate-script-exports');
   exclude('tools/profiles', 'crosscheck-midi-guide roland/extract-text roland/parse-address-map');
   // Survey reports and one-off migration tools are outside the regeneration plan.
-  exclude(scripts, 'rename-apply rename-survey mo-convert-copies');
+  exclude(scripts, 'rename-apply rename-by-hand rename-survey mo-convert-copies');
   exclude(scripts, 'build-host-product ctrlr-import displayDemos/inlineStandalone export-panel-template ' +
     'export-panel-vst3 measure-loop-budget prepare-export-panel rebake-export-params validate-plugins');
   exclude(scripts + '/nativeHandlers', 'cpp/genCpp csharp/genCsharp engineE2E java/genJava probe-panel');
