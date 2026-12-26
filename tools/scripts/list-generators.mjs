@@ -169,12 +169,16 @@ export function listGenerators(repo = root) {
 
   for (const [name, profile, prefix] of [
     ['an1x', 'yamaha-an1x-dpd', 'Yamaha AN1x'], ['gaia', 'roland-gaia-sh01', 'Roland GAIA SH-01'],
-    ['sh201', 'roland-sh-201', 'Roland SH-201'],
   ]) {
     const dir = scripts + '/' + name + '-panel';
     add(dir + '/make-' + name + '-panel.mjs', names.filter(p => p.startsWith(panels + '/' + prefix)),
       [profileById.get(profile), dir + '/'], [name + 'Panel']);
   }
+  // make-sh201-panel.mjs:28 and sh201Panel.test.js:3 make the edited files authoritative.
+  // Its --check compares against the initial draft. The panel tests check behavior instead.
+  add(scripts + '/sh201-panel/make-sh201-panel.mjs', names.filter(p => p.startsWith(panels + '/Roland SH-201')),
+    [profileById.get('roland-sh-201'), scripts + '/sh201-panel/'], [],
+    { manual: 'initial draft only, preserve hand-edited panels (sh201Panel.test.js)' });
   add(scripts + '/nativeHandlers/make-selftest-panel.mjs', [scripts + '/nativeHandlers/selftest.cepanel'],
     ['panelModel.js', 'native handler examples'], ['selftestPanel']);
   add(scripts + '/qa/make-qa-panels.mjs', ['CE/qa/QA-*'], [scripts + '/qa/', 'panelModel.js'], ['qaPanels']);

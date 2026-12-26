@@ -57,6 +57,14 @@ test('the order is reproducible, skips manual work and runs prerequisites first'
   assert.ok(!steps.some(s => /google-icons|import-manual|gen-manual-media/.test(s)));
 });
 
+test('the SH-201 draft builder cannot overwrite the hand-edited panels during regeneration', () => {
+  const draft = generators.find(g => g.file.endsWith('/make-sh201-panel.mjs'));
+  assert.ok(draft.outputs.some(p => p.includes('Roland SH-201 (hardware look)')));
+  assert.equal(draft.check, '--check');
+  assert.equal(draft.command, null);
+  assert.ok(!order.some(([, args]) => args.includes(draft.file)));
+});
+
 test('identity inputs point to the original source text, including file extensions', () => {
   for (const { file, line, input } of identities) {
     const text = readFileSync(join(root, file), 'utf8').split('\n')[line - 1];
