@@ -7,7 +7,7 @@ working, ready for review, merged.
 |---|---|---|---|---|---|
 | 1 | Stop the automatic GitHub tests | claude | reviewed by codex, waiting for Michael to merge | `claude/mo-step-1-ci`, draft PR #90 | |
 | 2 | Separate the web modules | codex | ready for review | `codex/mo-step-2-web` | |
-| 3 | INFOrmant part A | claude | working | `claude/mo-step-3-informant` | Question 3: answered |
+| 3 | INFOrmant part A | claude | ready for review (codex) | `claude/mo-step-3-informant` | Question 3: answered |
 | 4 | One small plugin without JUCE | codex, if it has a C++ build | waiting for codex | | |
 | - | Decision 1 | Michael | | | |
 | 5 | Rename everything | | free | | Questions 1 and 2 |
