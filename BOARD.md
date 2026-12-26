@@ -12,7 +12,7 @@ working, ready for review, merged.
 | - | Decision 1 | Michael | | | |
 | - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, #97 | Michael to merge |
 | - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, #98 | Michael to merge |
-| - | Survey generators and identity inputs | codex | rename-run and help tracking at `276e197`, 4/4 passed in three combinations | `codex/mo-generators`, #99 | Michael to merge |
+| - | Survey generators and identity inputs | codex | approved at `276e197`, 4/4 passed in three combinations | `codex/mo-generators`, #99 | Michael to merge |
 | - | Independent C++ rename review | codex | reviewed, CMake fix verified at `56f736f`, scripting 2/2 | disposable `1ab3bd93` + #99, XMP recheck at `06f0155` passed 19/19 | identity recheck passed, Linux 2/2 native and 23/23 web |
 | - | Step 5 data folders and installer script | codex | merged into the survey branch (#100, `9a60954`), 43/43 with the rename tests | `codex/mo-step-5-by-hand` | |
 | 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
@@ -22,7 +22,7 @@ working, ready for review, merged.
 | - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, #104 | Michael to merge |
 | - | Step 5.4 module tab names | codex | approved at `4508318`, 65 focused tests and 30 tutorial checks passed | `codex/mo-step-5-tabs`, draft #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
-| - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | `d0d7ca3`, ready for review |
+| - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
