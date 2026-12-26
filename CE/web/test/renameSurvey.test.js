@@ -36,6 +36,31 @@ test('names inside longer names are found, and the longest form wins', () => {
   assert.equal(hit.compound, 'CEditorInstrumentHostServiceTests');
 });
 
+test('file types and format tags end at a word\'s end, and each tag has its own entry', () => {
+  assert.equal(renamedPath('Piano.cepanelled .ceanimation'), 'Piano.cepanelled .ceanimation');
+  assert.deepEqual(forms('"format": "ceditor-panel"'), ['ceditor-panel']);
+  assert.deepEqual(forms('"format": "ceditor-component-library"'), ['ceditor-component-library']);
+  assert.deepEqual(forms('"type": "ceditor-component"'), ['ceditor-component']);
+  assert.equal(hitsIn('"ceditor-panel"')[0].to, 'mo-panel');
+  assert.equal(hitsIn('"ceditor-component-library"')[0].to, 'mo-component-library');
+  assert.deepEqual(forms('ceditor-panel-x'), ['ceditor'], 'not the tag: only the product name in it');
+});
+
+test('only the address itself is protected, not the rest of its line', () => {
+  const hits = surveyFile('README.md', 'CEditor https://github.com/Ted-juh/CEditor');
+  assert.deepEqual(hits.map((h) => h.verdict), ['must-change', 'must-not-change']);
+  const ns = surveyFile('CE/web/src/x.js', "// CEditor layers: 'https://github.com/Ted-juh/CEditor/ns/layers/1.0/'");
+  assert.deepEqual(ns.map((h) => h.verdict), ['must-change', 'must-not-change']);
+  assert.match(ns[1].reason, /namespace/);
+});
+
+test('the converter, the survey and their tests keep the old names', () => {
+  for (const file of ['tools/scripts/mo-convert-copies.mjs', 'tools/scripts/rename-survey.mjs',
+                      'CE/web/test/moConvertCopies.test.js', 'CE/web/test/renameSurvey.test.js',
+                      'CE/web/test/fixtures/mo-convert/a.cepanel'])
+    assert.equal(one(file, "const OLD = '.cepanel';").verdict, 'must-not-change', file);
+});
+
 test('a renamed path follows 8.1, and a reserved Windows name is caught (8.2: never con)', () => {
   assert.equal(renamedPath('CE/panels/Roland/GAIA.cepanel'), 'CE/panels/Roland/GAIA.conspire');
   assert.equal(renamedPath('CE/profiles/test/roland-gaia.ceditor-device.json'), 'CE/profiles/test/roland-gaia.mo-device.json');
@@ -52,9 +77,9 @@ test('a renamed path follows 8.1, and a reserved Windows name is caught (8.2: ne
 });
 
 test('each kind of place gets the verdict the plan gives it', () => {
-  assert.equal(one('README.md', 'git clone https://github.com/Ted-juh/CEditor.git').verdict, 'must-not-change');
-  assert.match(one('CE/web/src/x.js', "const NS = 'https://github.com/Ted-juh/CEditor/ns/layers/1.0/';").reason, /namespace/);
-  const update = one('CE/src/UpdateCheck.h', '"repos/Ted-juh/CEditor/releases/latest"');
+  assert.equal(surveyFile('README.md', 'git clone https://github.com/Ted-juh/CEditor.git')[0].verdict, 'must-not-change');
+  assert.match(surveyFile('CE/web/src/x.js', "const NS = 'https://github.com/Ted-juh/CEditor/ns/layers/1.0/';")[0].reason, /namespace/);
+  const [update] = surveyFile('CE/src/UpdateCheck.h', '"repos/Ted-juh/CEditor/releases/latest"');
   assert.deepEqual([update.verdict, update.group], ['cant-tell', 'update-check']);
   assert.equal(one('docs/design/modus-operandi-modules.md', 'Product `CEditor`').verdict, 'must-not-change');
   assert.equal(one('docs/design/old-plan.md', 'CEditor did this').verdict, 'cant-tell', 'a record or a current document: a person decides');

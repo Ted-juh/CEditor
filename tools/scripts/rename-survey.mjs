@@ -30,10 +30,12 @@ export const RENAMES = [
   ['CEditorInstrumentHost', 'HoSTage', 'data folder: %APPDATA%/Modus Operandi/HoSTage'],
   ['CEditorPluginScanner', 'HoSTagePluginScanner', 'HoSTage only'],
   ['CEditorPluginWorker', 'HoSTagePluginWorker', 'HoSTage only'],
+  ['ceditor-component-library', 'mo-component-library', 'text inside files'],
   ['ceditor-animation-preset', 'mo-animation-preset', 'text inside files'],
   ['ceditor-preset-bank', 'mo-preset-bank', 'text inside files'],
   ['ceditor-controlset', 'mo-controlset', 'text inside files'],
   ['ceditor-component', 'mo-component', 'text inside files'],
+  ['ceditor-panel', 'mo-panel', 'text inside files'],
   ['.ceditor-device.json', '.mo-device.json', 'file type'],
   ['.ceditor-component.json', '.mo-component.json', 'file type'],
   ['.ceditor-controlset.json', '.mo-controlset.json', 'file type'],
@@ -55,13 +57,14 @@ export const RENAMES = [
 // isCEditor), since their own case already keeps PanicEditor out.
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const NEEDS_EDGE = (form) => /^[a-z]/.test(form);
-// The data folder's name is a whole word; inside a longer name (CEditorInstrumentHostServiceTests)
-// it is the product's prefix and a HoSTage-only name (below).
-const WHOLE = new Set(['CEditorInstrumentHost']);
+// Some forms end at a word's end: a file type (`.cepanelled` is not `.cepanel`), a format tag
+// (`ceditor-panel-x` is not the `ceditor-panel` tag), and the data folder's name, which inside a
+// longer name (CEditorInstrumentHostServiceTests) is the product's prefix and a HoSTage-only name.
+const ENDS = (from) => from.startsWith('.') || /^ceditor-/.test(from) || from === 'CEditorInstrumentHost';
 export const PATTERN = new RegExp(RENAMES.map(([from]) =>
   (from.startsWith('.') ? escape(from)
     : NEEDS_EDGE(from) ? `(?<![A-Za-z0-9])${escape(from)}` : `(?<![A-Z])${escape(from)}`)
-  + (WHOLE.has(from) ? '(?![A-Za-z0-9_])' : '')).join('|'), 'g');
+  + (ENDS(from) ? '(?![A-Za-z0-9_-])' : '')).join('|'), 'g');
 
 export function hitsIn(text) {
   const hits = [];
@@ -113,12 +116,27 @@ const HOSTAGE_HINT = /PluginWorker|PluginScanner|ScannerStub|InstrumentHost|Real
 // Files a person saved: the conversion script (step 5, item 7) has to map what is inside them.
 const SAVED = /\.(cepanel|cepanelpkg|ceanim)$|^CE\/(panels|sets|profiles)\/.*\.json$/;
 
+// Only the hit inside one of these is protected, not every hit on its line.
+const ADDRESS = /(?:https?:\/\/)?github\.com\/Ted-juh\/CEditor(\/ns\/[^\s'"`)>]*)?|Ted-juh\/CEditor/gi;
+const within = (line, at) => {
+  for (const m of (line ?? '').matchAll(ADDRESS))
+    if (at >= m.index && at < m.index + m[0].length) return m;
+  return null;
+};
+
+// The converter (step 5, item 7) and this survey read the old names on purpose: renaming them would
+// stop the converter reading Michael's originals.
+const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies|rename-survey)\.mjs$|^CE\/web\/test\/(moConvertCopies|renameSurvey)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
+
 export function classify(file, line, hit) {
   const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
 
-  if (/github\.com\/Ted-juh\/CEditor\/ns\//.test(line ?? ''))
+  if (READS_OLD_NAMES.test(file))
+    return { ...base, verdict: 'must-not-change', reason: 'the converter and the survey read the old names on purpose' };
+  const address = line == null ? null : within(line, hit.at);
+  if (address?.[1])
     return { ...base, verdict: 'must-not-change', reason: 'an XML namespace id written into files (layered images), not a link' };
-  if (/github\.com\/Ted-juh\/CEditor|Ted-juh\/CEditor/i.test(line ?? '')) {
+  if (address) {
     if (/UpdateCheck\.h$/.test(file))
       return { ...base, verdict: 'cant-tell', group: 'update-check', reason: 'the update check asks GitHub for this repository; it changes when the owner has a new address (8.2)' };
     return { ...base, verdict: 'must-not-change', reason: 'the GitHub address; it changes only if the repository is renamed' };
