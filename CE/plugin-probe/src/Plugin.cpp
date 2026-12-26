@@ -25,6 +25,7 @@ struct Instance
     Knob knob;
     probe::Edits edits;
 #ifdef PROBE_EDITOR
+    std::atomic<const void*> guiThread { nullptr };
     std::unique_ptr<probe::Editor> editor;
 #endif
     // flush() can arrive while playback is stopped. Only process() can send MIDI.
@@ -48,7 +49,7 @@ struct Instance
         }
         // A stopped host may never deliver another block. Request a main-thread
         // flush if the output queue filled or another edit arrived in the meantime.
-        if ((edits.active >= 0 || edits.latest.load() >= 0) && host->request_callback)
+        if (edits.needsFlush() && host->request_callback)
             host->request_callback (host);
         if (frames && pending.exchange (false))
             send (output, 0);
@@ -61,7 +62,8 @@ struct Instance
                 || header->size < sizeof (clap_event_param_value_t))
                 continue;
             const auto* change = reinterpret_cast<const clap_event_param_value_t*> (header);
-            if (change->param_id != cutoff || !knob.set (change->value))
+            const auto before = knob.value();
+            if (change->param_id != cutoff || !knob.set (change->value) || knob.value() == before)
                 continue;
             if (header->time < frames)
                 send (output, header->time);
@@ -146,6 +148,7 @@ const clap_plugin_state_t state {
         auto& self = instance (p);
         if (!transfer (data, [stream] (auto* bytes, auto n) { return stream->read (stream, bytes, n); })
             || !self.knob.restore (data)) return false;
+        self.edits.cancel();
         self.pending.store (true);
         if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))
             ext->rescan (self.host, CLAP_PARAM_RESCAN_VALUES);
@@ -196,6 +199,8 @@ clap_process_status CLAP_ABI process (const clap_plugin_t* p, const clap_process
 
 #ifdef PROBE_EDITOR
 using probe::Editor;
+// A wrapper idle thread may deliver timers even while the main thread tears down the GUI.
+thread_local char threadToken;
 const clap_plugin_gui_t gui {
     [] (const clap_plugin_t*, const char* api, bool floating) { return Editor::supports (api, floating); },
     [] (const clap_plugin_t*, const char** api, bool* floating)
@@ -208,11 +213,18 @@ const clap_plugin_gui_t gui {
     {
         auto& self = instance (p);
         if (self.editor || !Editor::supports (api, floating)) return false;
-        try { self.editor = Editor::create (self.host, self.knob, self.edits.latest); }
+        try { self.editor = Editor::create (self.host, self.knob, self.edits); }
         catch (...) { return false; }
+        if (self.editor) self.guiThread.store (&threadToken);
         return self.editor != nullptr;
     },
-    [] (const clap_plugin_t* p) { instance (p).editor.reset(); },
+    [] (const clap_plugin_t* p)
+    {
+        auto& self = instance (p);
+        self.guiThread.store (nullptr);
+        self.editor.reset();
+        if (self.edits.finish()) p->on_main_thread (p);
+    },
     [] (const clap_plugin_t*, double) { return false; },
     [] (const clap_plugin_t*, uint32_t* w, uint32_t* h) { *w = *h = Editor::size; return true; },
     [] (const clap_plugin_t*) { return false; },
@@ -233,7 +245,9 @@ const clap_plugin_gui_t gui {
 const clap_plugin_timer_support_t timers {
     [] (const clap_plugin_t* p, clap_id id)
     {
-        if (auto& editor = instance (p).editor)
+        auto& self = instance (p);
+        if (self.guiThread.load() != &threadToken) return;
+        if (auto& editor = self.editor)
             editor->tick (id);
     }
 };

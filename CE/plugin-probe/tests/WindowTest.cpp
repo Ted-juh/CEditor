@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <thread>
 
 #define CHECK(condition) do { if (!(condition)) { std::cerr << "Failed at line " << __LINE__ << ": " #condition "\n"; std::exit (1); } } while (false)
 
@@ -41,44 +42,81 @@ void visit (GtkWidget* widget, gpointer target)
     else if (GTK_IS_CONTAINER (widget))
         gtk_container_foreach (GTK_CONTAINER (widget), visit, target);
 }
-}
 
-int main()
+struct Panel
 {
-    if (!std::getenv ("DISPLAY")) return 77;
-    CHECK (gtk_init_check (nullptr, nullptr));
-    CHECK (clap_entry.init ("Panel Probe.clap"));
-    auto* factory = static_cast<const clap_plugin_factory_t*> (clap_entry.get_factory (CLAP_PLUGIN_FACTORY_ID));
     Host h;
-    auto* p = factory->create_plugin (factory, &h.host, factory->get_plugin_descriptor (factory, 0)->id);
-    CHECK (p && p->init (p));
-    auto* gui = static_cast<const clap_plugin_gui_t*> (p->get_extension (p, CLAP_EXT_GUI));
-    auto* timer = static_cast<const clap_plugin_timer_support_t*> (p->get_extension (p, CLAP_EXT_TIMER_SUPPORT));
-    auto* params = static_cast<const clap_plugin_params_t*> (p->get_extension (p, CLAP_EXT_PARAMS));
-    CHECK (gui && timer && params);
-    for (int n = 0; n < 2; ++n)
+    const clap_plugin_t* p;
+    const clap_plugin_gui_t* gui;
+    const clap_plugin_timer_support_t* timer;
+    const clap_plugin_params_t* params;
+    GtkWidget* parent = nullptr;
+    WebKitWebView* view = nullptr;
+
+    explicit Panel (const clap_plugin_factory_t* factory)
     {
-        auto* parent = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+        p = factory->create_plugin (factory, &h.host, factory->get_plugin_descriptor (factory, 0)->id);
+        CHECK (p && p->init (p));
+        gui = static_cast<const clap_plugin_gui_t*> (p->get_extension (p, CLAP_EXT_GUI));
+        timer = static_cast<const clap_plugin_timer_support_t*> (p->get_extension (p, CLAP_EXT_TIMER_SUPPORT));
+        params = static_cast<const clap_plugin_params_t*> (p->get_extension (p, CLAP_EXT_PARAMS));
+        CHECK (gui && timer && params);
+    }
+
+    ~Panel() { p->destroy (p); }
+
+    void attach()
+    {
+        auto* old = parent;
+        parent = gtk_window_new (GTK_WINDOW_TOPLEVEL);
         auto* socket = gtk_socket_new();
         gtk_container_add (GTK_CONTAINER (parent), socket);
         gtk_widget_show_all (parent);
         clap_window_t window {};
         window.api = CLAP_WINDOW_API_X11;
         window.x11 = gtk_socket_get_id (GTK_SOCKET (socket));
-        CHECK (gui->create (p, window.api, false) && h.registered);
+        if (!old) CHECK (gui->create (p, window.api, false) && h.registered);
         CHECK (gui->set_parent (p, &window) && gui->show (p));
-        WebKitWebView* view = nullptr;
+        if (old) gtk_widget_destroy (old);
+        view = nullptr;
         visit (parent, &view);
         CHECK (view);
+    }
+
+    void checkThread()
+    {
+        // A timer on the wrapper's fallback thread must not pump even a single GTK event.
+        bool ran = false;
+        auto source = g_idle_add_full (G_PRIORITY_HIGH, [] (gpointer data) -> gboolean {
+            *static_cast<bool*> (data) = true;
+            return G_SOURCE_REMOVE;
+        }, &ran, nullptr);
+        std::thread other ([this] { timer->on_timer (p, 9); });
+        other.join();
+        CHECK (!ran);
+        CHECK (g_source_remove (source));
+    }
+
+    int value() const
+    {
+        double result = 0;
+        CHECK (params->get_value (p, 1, &result));
+        return static_cast<int> (result);
+    }
+
+    void edit (int from, int delta, bool useTimer = true)
+    {
+        CHECK (value() == from);
         h.flush = false;
         for (int i = 0; i < 400 && !h.flush; ++i)
         {
-            timer->on_timer (p, 9);
+            if (useTimer) timer->on_timer (p, 9);
+            else for (int j = 0; j < 12 && g_main_context_iteration (nullptr, FALSE); ++j) {}
             if (i % 10 == 5)
             {
                 auto script = "if (document.querySelector('output')?.textContent === 'Cutoff "
-                    + std::to_string (64 + n) + "') document.querySelector('#dial').dispatchEvent("
-                      "new KeyboardEvent('keydown',{key:'ArrowUp'}))";
+                    + std::to_string (from) + "') document.querySelector('#dial').dispatchEvent("
+                      "new KeyboardEvent('keydown',{key:'" + (delta > 0 ? "ArrowUp" : "ArrowDown") + "'}))";
                 webkit_web_view_evaluate_javascript (view, script.c_str(), -1, nullptr, nullptr, nullptr, nullptr, nullptr);
             }
             g_usleep (20000);
@@ -92,13 +130,43 @@ int main()
             return true;
         } };
         params->flush (p, nullptr, &out);
-        double value = 0;
-        CHECK (count == 3 && params->get_value (p, 1, &value) && value == 65 + n);
+        CHECK (count == 3 && value() == from + delta);
+    }
+
+    void close()
+    {
         CHECK (gui->hide (p));
         gui->destroy (p);
         CHECK (!h.registered);
         gtk_widget_destroy (parent);
+        parent = nullptr;
     }
-    p->destroy (p);
+};
+}
+
+int main()
+{
+    if (!std::getenv ("DISPLAY")) return 77;
+    CHECK (gtk_init_check (nullptr, nullptr));
+    CHECK (clap_entry.init ("Panel Probe.clap"));
+    auto* factory = static_cast<const clap_plugin_factory_t*> (clap_entry.get_factory (CLAP_PLUGIN_FACTORY_ID));
+    {
+        Panel a (factory), b (factory);
+        a.attach();
+        b.attach();
+        a.checkThread();
+        a.edit (64, 1, false); // no plugin timer during initial load
+        CHECK (!b.h.flush);
+        b.edit (64, -1);
+        a.attach(); // move the same view to another host window
+        a.edit (65, 1);
+        a.close();
+        b.edit (63, -1);
+        a.attach();
+        a.edit (66, 1);
+        CHECK (b.value() == 62);
+        b.close();
+        a.close();
+    }
     clap_entry.deinit();
 }

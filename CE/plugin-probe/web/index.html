@@ -5,8 +5,8 @@
 <title>Panel Probe</title>
 <style>
 * { box-sizing: border-box }
-body { margin: 0; background: #141b20; color: #f4f5ea; font: 14px system-ui, sans-serif; user-select: none; }
-main { width: 100%; padding: 20px 24px; text-align: center }
+body { overflow: hidden; margin: 0; background: #141b20; color: #f4f5ea; font: 14px system-ui, sans-serif; user-select: none; }
+main { width: 340px; transform-origin: top left; padding: 20px 24px; text-align: center }
 header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid #38434b }
 strong { font-size: 17px; letter-spacing: -.4px }
 small, label { color: #afbec6; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase }
@@ -41,6 +41,13 @@ input { display: block; width: 100%; border: 1px solid #42515c; background: #0c1
 </main>
 <script>
 'use strict';
+// A fixed physical host window can have fewer CSS pixels on a scaled display.
+const panel = document.querySelector('main');
+function fitPanel() {
+  panel.style.transform = 'scale(' + Math.min(innerWidth, innerHeight) / 340 + ')';
+}
+window.addEventListener('resize', fitPanel);
+fitPanel();
 const dial = document.querySelector('#dial');
 const label = document.querySelector('#value');
 const pointer = document.querySelector('#pointer');
@@ -68,13 +75,17 @@ dial.onpointerdown = event => {
   if (drag || event.button !== 0) return;
   dial.focus();
   dial.setPointerCapture(event.pointerId);
+  window.cutoffGesture(true);
   drag = { id: event.pointerId, y: event.clientY, start: current };
 };
 dial.onpointermove = event => {
   if (drag && event.pointerId === drag.id) change(drag.start + drag.y - event.clientY);
 };
-dial.onlostpointercapture = event => {
-  if (drag && event.pointerId === drag.id) drag = null;
+dial.onpointerup = dial.onpointercancel = dial.onlostpointercapture = event => {
+  if (drag && event.pointerId === drag.id) {
+    drag = null;
+    window.cutoffGesture(false);
+  }
 };
 dial.onkeydown = event => {
   const values = { ArrowUp: current + 1, ArrowRight: current + 1, ArrowDown: current - 1,

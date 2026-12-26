@@ -1,5 +1,6 @@
 #pragma once
 #include "Knob.h"
+#include "Edits.h"
 #include <clap/clap.h>
 #include <memory>
 
@@ -14,6 +15,6 @@ struct Editor
     virtual bool attach (const clap_window_t&) = 0;
     virtual bool show (bool visible) = 0;
     virtual void tick (clap_id) = 0;
-    static std::unique_ptr<Editor> create (const clap_host_t*, const Knob&, std::atomic<int>& edits);
+    static std::unique_ptr<Editor> create (const clap_host_t*, const Knob&, Edits& edits);
 };
 }

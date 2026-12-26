@@ -28,11 +28,11 @@ struct Window final : Editor
 {
     const clap_host_t* host;
     const Knob& knob;
-    std::atomic<int>& edits;
+    Edits& edits;
     const clap_host_timer_support_t* timers;
     clap_id timer = CLAP_INVALID_ID;
     std::unique_ptr<choc::ui::WebView> view;
-    bool loaded = false, ready = false;
+    bool ready = false;
     int displayed = -1;
 #ifdef _WIN32
     HWND child = nullptr;
@@ -40,7 +40,7 @@ struct Window final : Editor
     GtkWidget* child = nullptr;
 #endif
 
-    Window (const clap_host_t* h, const Knob& k, std::atomic<int>& e)
+    Window (const clap_host_t* h, const Knob& k, Edits& e)
         : host (h), knob (k), edits (e),
           timers (static_cast<const clap_host_timer_support_t*> (h->get_extension (h, CLAP_EXT_TIMER_SUPPORT))) {}
 
@@ -60,7 +60,7 @@ struct Window final : Editor
 
     bool attach (const clap_window_t& parent) override
     {
-        if (child || !supports (parent.api, false)) return false;
+        if (!supports (parent.api, false)) return false;
 #ifdef _WIN32
         if (!parent.win32) return false;
         auto handle = static_cast<HWND> (view->getViewHandle());
@@ -72,6 +72,13 @@ struct Window final : Editor
         return MoveWindow (child, 0, 0, size, size, TRUE) != 0;
 #else
         if (!parent.x11 || !GDK_IS_X11_DISPLAY (gdk_display_get_default())) return false;
+        if (child)
+        {
+            // choc retains its own reference to the web view across reparenting.
+            gtk_container_remove (GTK_CONTAINER (child), GTK_WIDGET (view->getViewHandle()));
+            gtk_widget_destroy (child);
+            g_object_unref (child);
+        }
         child = gtk_plug_new (parent.x11);
         if (!child) return false;
         g_object_ref_sink (child);
@@ -95,51 +102,76 @@ struct Window final : Editor
         return true;
     }
 
+    void requestFlush()
+    {
+        if (auto* params = static_cast<const clap_host_params_t*> (host->get_extension (host, CLAP_EXT_PARAMS)))
+            params->request_flush (host);
+        else
+            host->request_process (host);
+    }
+
+    void load (choc::ui::WebView& browser)
+    {
+        using namespace choc::value;
+        if (!browser.bind ("probeReady", [this] (const ValueView&) -> Value
+            {
+                ready = true;
+                refresh();
+                return {};
+            })) return;
+        if (!browser.bind ("cutoffGesture", [this] (const ValueView& args) -> Value
+            {
+                if (args.size() != 1 || !args[0].isBool()) return {};
+                if (args[0].get<bool>()) edits.begin();
+                else if (edits.finish())
+                {
+                    displayed = -1;
+                    requestFlush();
+                }
+                return {};
+            })) return;
+        if (!browser.bind ("setCutoff", [this] (const ValueView& args) -> Value
+            {
+                if (args.size() != 1 || (!args[0].isInt() && !args[0].isFloat())) return {};
+                auto value = args[0].get<double>();
+                if (!(value >= 0 && value <= 127 && value == std::floor (value))) return {};
+                edits.publish (static_cast<int> (value));
+                displayed = -1;
+                requestFlush();
+                return {};
+            })) return;
+        browser.setHTML (page);
+    }
+
+    void refresh()
+    {
+        const auto value = knob.value();
+        if (ready && view && !edits.latest.load() && !edits.dragging.load() && displayed != value
+            && view->evaluateJavascript ("window.showCutoff(" + std::to_string (value) + ")"))
+            displayed = value;
+    }
+
     void tick (clap_id id) override
     {
         if (timer != id || !view) return;
 #ifdef __linux__
-        // Some audio hosts have an X11 loop but no GTK loop. Bound the work per tick.
-        for (int i = 0; i < 12 && g_main_context_iteration (nullptr, FALSE); ++i) {}
+        // Only supply GTK dispatch when the host isn't already dispatching GLib.
+        if (g_main_depth() == 0)
+            for (int i = 0; i < 12 && g_main_context_iteration (nullptr, FALSE); ++i) {}
 #endif
-        if (!view->isReady()) return; // WebView2 initialises asynchronously.
-        if (!loaded)
-        {
-            using namespace choc::value;
-            if (!view->bind ("probeReady", [this] (const ValueView&) -> Value
-                {
-                    ready = true;
-                    displayed = -1;
-                    return {};
-                })) return;
-            if (!view->bind ("setCutoff", [this] (const ValueView& args) -> Value
-                {
-                    if (args.size() != 1 || (!args[0].isInt() && !args[0].isFloat())) return {};
-                    auto value = args[0].get<double>();
-                    if (!(value >= 0 && value <= 127 && value == std::floor (value))) return {};
-                    edits.store (static_cast<int> (value));
-                    displayed = -1;
-                    if (auto* params = static_cast<const clap_host_params_t*> (host->get_extension (host, CLAP_EXT_PARAMS)))
-                        params->request_flush (host);
-                    else
-                        host->request_process (host);
-                    return {};
-                })) return;
-            loaded = view->setHTML (page);
-        }
-        const auto value = knob.value();
-        if (ready && edits.load() < 0 && displayed != value
-            && view->evaluateJavascript ("window.showCutoff(" + std::to_string (value) + ")"))
-            displayed = value;
+        refresh();
     }
 };
 }
 
-std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& knob, std::atomic<int>& edits)
+std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& knob, Edits& edits)
 {
     auto result = std::make_unique<Window> (host, knob, edits);
     if (!result->timers) return {};
-    result->view = std::make_unique<choc::ui::WebView> (choc::ui::WebView::Options {});
+    choc::ui::WebView::Options options;
+    // GTK calls this during construction, WebView2 calls it asynchronously.
+    options.webviewIsReady = [window = result.get()] (auto& browser) { window->load (browser); };
+    result->view = std::make_unique<choc::ui::WebView> (options);
     if (!result->view->loadedOK() || !result->view->getViewHandle()) return {};
     clap_id id;
     if (!result->timers->register_timer (host, 33, &id)) return {};

@@ -3,7 +3,7 @@
 Step 4 of the Modus Operandi plan. This experimental stereo effect passes audio through unchanged.
 Automating Cutoff in a host sends MIDI CC 74 on channel 1. Each instance saves its own value (0–127).
 The fixed 340 × 340 editor uses choc and requires host timer support. It sends the latest knob
-position per host flush or audio block as a complete parameter gesture. A stopped host can store
+position per host flush or audio block. A drag is one gesture. Each key edit has its own gesture. A stopped host can store
 edits immediately. MIDI goes out when processing resumes.
 
 ## Build and test
@@ -28,7 +28,8 @@ two instances, save and restore through short reads and writes, and retry after 
 It does not exercise a DAW. Some hosts ignore VST3 legacy MIDI CC output. Check routing in both formats.
 
 On Linux with WebKitGTK 2.40 or newer the Window test embeds the actual editor in a GTK host.
-It drives the dial through JavaScript, checks the host gesture, reopens the editor and checks recall.
+It opens two instances, checks a timer on another thread cannot dispatch GTK events, drives the
+dials through JavaScript, moves a view to a new parent, reopens it and checks recall.
 Without DISPLAY this test skips. Run `xvfb-run -a ctest --test-dir build/probe --output-on-failure`
 to exercise it on a headless machine. Run both validators with GUI checks enabled as described
 in `docs/plugin-validation.md` before DAW testing.
@@ -45,9 +46,11 @@ edits, and text input. A browser cannot verify shortcut handling inside a host.
 Repeat for each supported format. Record the OS, host version, plugin commit, format and any
 routing limitations with each result. Use a fresh project and a MIDI monitor downstream.
 
-1. Load two instances. Set Cutoff to 24 and 72 respectively. Check the host controls and each
+1. On Windows confirm WebView2 is installed. Record any blank view and check that the text field
+   stays visible at 100% and 150% display scaling. Load two instances. Set Cutoff to 24 and 72 respectively. Check the host controls and each
    editor agree. Moving one knob should leave the other alone.
-2. Record a sweep and play it back with the editor closed. Check for channel 1 CC 74, values
+2. Record one drag in Touch mode and check it makes one continuous gesture. Play it back with
+   the editor closed. Check for channel 1 CC 74, values
    0 through 127, and unchanged stereo audio. Reopen during playback and check the dial follows.
 3. Stop playback, restore the two distinct settings, save, close the host and reload the project.
    Check both values before touching a knob.

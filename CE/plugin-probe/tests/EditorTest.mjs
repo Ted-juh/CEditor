@@ -13,6 +13,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.evaluate(value => {
       window.changes = [];
+      window.cutoffGesture = open => window.changes.push(open);
       window.setCutoff = next => window.changes.push(next);
       window.probeReady = () => window.showCutoff(value);
     }, restored);
@@ -44,9 +45,13 @@ try {
   await field.press('ArrowLeft');
   await field.press('Backspace');
   assert.equal(await field.inputValue(), 'a s d 13');
-  assert.deepEqual(await a.evaluate(() => window.changes), [54, 127, 0, 1]);
+  assert.deepEqual(await a.evaluate(() => window.changes), [true, 54, false, 127, 0, 1]);
   assert.deepEqual(await b.evaluate(() => window.changes), []);
   assert.equal(await b.getByRole('slider').getAttribute('aria-valuenow'), '72');
+  await a.setViewportSize({ width: 227, height: 227 }); // 340 physical pixels at 150%
+  await a.waitForFunction(() => document.querySelector('input').getBoundingClientRect().bottom <= innerHeight);
+  const bounds = await field.boundingBox();
+  assert.ok(bounds.width > 180 && bounds.x + bounds.width <= 227);
   assert.deepEqual(errors, []);
   console.log('Editor passed: two views, restore, drag, keys, focus and no parameter echo.');
 } finally {

@@ -110,14 +110,39 @@ int main()
         ++q.count;
         return true;
     } };
-    edits.latest = 15;
+    edits.publish (15);
     for (int i = 0; i < 6; ++i)
     {
         queue.full = false;
-        if (i == 1) edits.latest = 27;
+        if (i == 1) edits.publish (27);
         CHECK (edits.emit (&limited, 1) == (i == 1 ? 15 : i == 4 ? 27 : -1));
     }
-    CHECK (queue.count == 6 && edits.active == -1 && edits.latest == -1);
+    CHECK (queue.count == 6 && !edits.needsFlush());
+
+    std::vector<int> types;
+    clap_output_events_t record { &types, [] (const clap_output_events_t* events, const clap_event_header_t* e) {
+        static_cast<std::vector<int>*> (events->ctx)->push_back (e->type);
+        return true;
+    } };
+    edits.begin();
+    for (int position : { 21, 22, 23 })
+    {
+        edits.publish (position);
+        CHECK (edits.emit (&record, 1) == position && !edits.needsFlush());
+    }
+    CHECK (edits.finish() && edits.needsFlush());
+    CHECK (edits.emit (&record, 1) == -1);
+    CHECK (types == std::vector<int> ({ CLAP_EVENT_PARAM_GESTURE_BEGIN, CLAP_EVENT_PARAM_VALUE,
+        CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_PARAM_GESTURE_END }));
+    types.clear();
+    edits.begin();
+    edits.publish (25);
+    queue.full = false;
+    CHECK (edits.emit (&limited, 1) == -1); // begin accepted, value deferred
+    edits.publish (26);
+    edits.cancel();
+    CHECK (edits.emit (&record, 1) == -1 && !edits.needsFlush());
+    CHECK (types == std::vector<int> ({ CLAP_EVENT_PARAM_GESTURE_END }));
 
     clap_host_t host {};
     host.clap_version = CLAP_VERSION;
@@ -175,6 +200,7 @@ int main()
     block.accept = true;
     block.run (second);
     block.expect (0, 0, 37);
+    block.change (0, 37); // automation echo
     block.run (second);
     CHECK (block.midi.empty());
     destroy (reopened);
