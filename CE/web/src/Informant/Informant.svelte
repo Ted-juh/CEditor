@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { available, call, listen } from './bridge.js';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
+  import { portKey } from './ports.js';
   import About from './About.svelte';
 
   let state = $state(null);
@@ -37,6 +38,8 @@
       const answer = await call('setPortOpen', {
         displayName: port.displayName,
         portName: port.portName,
+        deviceName: port.deviceName ?? '',
+        handle: port.handle ?? '',
         open: !port.wanted,
       });
       state = answer;
@@ -90,8 +93,9 @@
 
   onMount(() => {
     if (!available()) return;
+    // The receiver first, then "pageReady": the program holds MIDI back until it hears that.
     const stop = listen({ onBatch: receive, onState: (s) => (state = s) });
-    refresh();
+    call('pageReady').then((s) => (state = s), (e) => (lastError = e.message));
     return stop;
   });
 </script>
@@ -142,7 +146,7 @@
         <p class="quiet">No MIDI inputs found. Connect a synth or a MIDI interface; it appears here by itself.</p>
       {/if}
       <ul data-testid="ports">
-        {#each state?.ports ?? [] as port (port.portName + '\n' + port.displayName)}
+        {#each state?.ports ?? [] as port (portKey(port))}
           <li class:open={port.open} class:absent={!port.present}>
             <label>
               <input type="checkbox" checked={port.wanted} onchange={() => togglePort(port)} />

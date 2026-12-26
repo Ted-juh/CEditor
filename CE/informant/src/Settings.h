@@ -22,7 +22,8 @@ namespace informant
 struct PortName
 {
     std::string displayName;    // what the person sees
-    std::string portName;       // what the MIDI system calls it; matched first
+    std::string portName;       // what the MIDI system calls it
+    std::string deviceName;     // the client that owns it (ALSA, CoreMIDI); empty where there is none (WinMM)
 };
 
 struct Settings

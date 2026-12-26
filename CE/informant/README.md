@@ -37,8 +37,10 @@ configure here never finds CEditor's backend libraries at all.
 
 - `INFOrmantUnit`: the message queue (Clock and Active Sensing filtered until asked, a flood capped
   and counted, a long SysEx cut and its length kept), the JSON the page reads, the settings file
-  (round trip, a broken file set aside, names outside ASCII), the words for a port in use, and the
-  MIDI inputs on every MIDI system the build has, working or not.
+  (round trip, a broken file set aside, names outside ASCII), the words for a port in use, which
+  port a tick or a remembered name means when two share a name (`PortSelection.h`), that MIDI
+  played before the page listens is kept for it (`PageDelivery.h`), and the MIDI inputs on every
+  MIDI system the build has, working or not.
 - `INFOrmantHasNoJuce` (`cmake/CheckNoJuce.cmake`): fails when INFOrmant's sources, its page's
   sources, its build cache or the built program include, link or mention JUCE (plan, 7.1).
 - `INFOrmantJackLoop` (Linux, with `INFORMANT_JACK=ON`): MIDI end to end with no hardware. It

@@ -131,8 +131,9 @@ int main()
     }
     CHECK (synth->present && ! synth->open);
 
-    const PortName synthName { synth->displayName, synth->portName };
-    CHECK (inputs.setPortWanted (synthName, true).empty());
+    const PortName synthName { synth->displayName, synth->portName, synth->deviceName };
+    CHECK (! synth->handle.empty());
+    CHECK (inputs.setPortWanted (synthName, true, synth->handle).empty());   // as the page ticks it
     synth = find (inputs.ports(), "Test Synth");
     CHECK (synth != nullptr && synth->open && synth->id > 0);
     const int id = synth ? synth->id : 0;

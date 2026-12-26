@@ -73,7 +73,8 @@ std::string settingsToJSON (const Settings& s)
 {
     auto inputs = choc::value::createEmptyArray();
     for (auto& p : s.openInputs)
-        inputs.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName));
+        inputs.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName,
+                                                    "deviceName", p.deviceName));
 
     auto window = choc::json::create ("width", s.windowWidth, "height", s.windowHeight);
 
@@ -102,7 +103,8 @@ Settings settingsFromJSON (const std::string& json)
         for (uint32_t i = 0; i < inputs.size(); ++i)
             if (inputs[i].isObject())
                 s.openInputs.push_back ({ inputs[i]["displayName"].getWithDefault<std::string> ({}),
-                                          inputs[i]["portName"].getWithDefault<std::string> ({}) });
+                                          inputs[i]["portName"].getWithDefault<std::string> ({}),
+                                          inputs[i]["deviceName"].getWithDefault<std::string> ({}) });
 
     if (auto window = root["window"]; window.isObject())
     {

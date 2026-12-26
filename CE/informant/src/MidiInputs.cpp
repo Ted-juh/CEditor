@@ -12,7 +12,18 @@ struct MidiInputs::Open
 {
     std::unique_ptr<libremidi::midi_in> in;
     int id = 0;
+    std::string identity;   // identityOf the names it had when opened
 };
+
+static PortName namesOf (const libremidi::input_port& p)
+{
+    return { p.display_name, p.port_name, p.device_name };
+}
+
+static std::string handleOf (const libremidi::input_port& p)
+{
+    return std::to_string (static_cast<unsigned long long> (p.port));
+}
 
 // Other programs (a patchbay, aconnect, a DAW) show the client's name; libremidi's own default is
 // "libremidi client". Only some MIDI systems have a client name, hence the check.
@@ -63,7 +74,8 @@ std::string MidiInputs::setApi (const std::string& apiName)
 {
     closeAll();
     observer.reset();
-    errors.clear();
+    openErrors.clear();
+    ambiguous.clear();
     problem.clear();
 
     // The one asked for if it is built in; else the system's usual one; else the first there is.
@@ -162,28 +174,48 @@ std::string MidiInputs::describeOpenFailure (const std::string& apiName, const s
     return text;
 }
 
-std::string MidiInputs::openPort (const PortName& name)
+std::string MidiInputs::describeAmbiguous (const std::string& label)
+{
+    return "More than one input is called \"" + label + "\", so INFOrmant did not guess which one you meant."
+           " Tick the one you want.";
+}
+
+std::vector<LivePort> MidiInputs::livePorts() const
+{
+    std::vector<LivePort> live;
+    if (observer)
+        for (auto& p : observer->get_input_ports())
+            live.push_back ({ handleOf (p), namesOf (p) });
+    return live;
+}
+
+std::map<std::string, std::string> MidiInputs::openedIdentities() const
+{
+    std::map<std::string, std::string> opened;
+    for (auto& [handle, entry] : open)
+        opened[handle] = entry->identity;
+    return opened;
+}
+
+std::string MidiInputs::openPort (const LivePort& port)
 {
     if (! observer)
         return problem;
-
-    const auto key = keyOf (name);
-    if (open.count (key) != 0)
+    if (open.count (port.handle) != 0)
         return {};
 
-    // The same port, as the MIDI system lists it now: by its system name first, since two ports
-    // can share a display name ("USB MIDI Interface" twice), then by what the person saw.
+    // libremidi opens an input_port, so take the one listed now with this handle and these names.
     auto available = observer->get_input_ports();
-    auto found = std::find_if (available.begin(), available.end(),
-                               [&] (auto& p) { return p.port_name == name.portName && p.display_name == name.displayName; });
+    auto found = std::find_if (available.begin(), available.end(), [&] (auto& p)
+    {
+        return handleOf (p) == port.handle && identityOf (namesOf (p)) == identityOf (port.name);
+    });
     if (found == available.end())
-        found = std::find_if (available.begin(), available.end(),
-                              [&] (auto& p) { return p.display_name == name.displayName; });
-    if (found == available.end())
-        return {};   // not present now; reopened when it comes back
+        return {};   // gone since it was listed; reopened when it comes back
 
     auto entry = std::make_unique<Open>();
     entry->id = nextId++;
+    entry->identity = identityOf (port.name);
 
     libremidi::input_configuration config;
     config.on_message = [&q = queue, id = entry->id] (libremidi::message&& m)
@@ -226,35 +258,65 @@ std::string MidiInputs::openPort (const PortName& name)
                 if (! lastErrorText.empty())
                     detail = lastErrorText;
         }
-        auto message = describeOpenFailure (currentApiName(), name.displayName, detail);
-        errors[key] = message;
+        auto message = describeOpenFailure (currentApiName(), labelFor (port.name), detail);
+        openErrors[port.handle] = message;
         return message;
     }
 
-    errors.erase (key);
-    open[key] = std::move (entry);
+    openErrors.erase (port.handle);
+    ambiguous.erase (entry->identity);
+    open[port.handle] = std::move (entry);
     return {};
 }
 
-std::string MidiInputs::setPortWanted (const PortName& name, bool shouldBeWanted)
+void MidiInputs::closePort (const std::string& handle)
 {
-    const auto key = keyOf (name);
-    auto it = std::find_if (wanted.begin(), wanted.end(), [&] (auto& p) { return keyOf (p) == key; });
+    if (auto o = open.find (handle); o != open.end())
+    {
+        if (o->second->in)
+            o->second->in->close_port();
+        open.erase (o);
+    }
+}
+
+std::string MidiInputs::setPortWanted (const PortName& name, bool shouldBeWanted, const std::string& handle)
+{
+    const auto identity = identityOf (name);
+    auto it = std::find_if (wanted.begin(), wanted.end(), [&] (auto& p) { return identityOf (p) == identity; });
 
     if (shouldBeWanted)
     {
         if (it == wanted.end())
             wanted.push_back (name);
-        return openPort (name);
+
+        const auto live = livePorts();
+        auto choice = choosePort (live, name, handle);
+        if (choice.ambiguous)
+        {
+            auto message = describeAmbiguous (labelFor (name));
+            ambiguous[identity] = message;
+            return message;
+        }
+        if (choice.port == nullptr)
+            return {};   // not present now; opened when it comes back
+        return openPort (*choice.port);
     }
 
-    if (it != wanted.end())
-        wanted.erase (it);
-    errors.erase (key);
-    if (auto o = open.find (key); o != open.end())
+    // Unticked: that port closes. The input stays wanted only while a namesake is still open.
+    openErrors.erase (handle);
+    if (! handle.empty())
+        closePort (handle);
+    else
+        for (auto& [h, identityOfOpen] : openedIdentities())
+            if (identityOfOpen == identity)
+                closePort (h);
+
+    const auto opened = openedIdentities();
+    const bool namesakeOpen = std::any_of (opened.begin(), opened.end(), [&] (auto& o) { return o.second == identity; });
+    if (! namesakeOpen && it != wanted.end())
     {
-        o->second->in->close_port();
-        open.erase (o);
+        wanted.erase (it);
+        ambiguous.erase (identity);
     }
     return {};
 }
@@ -264,30 +326,27 @@ void MidiInputs::reconcile()
     if (! observer)
         return;
 
-    auto available = observer->get_input_ports();
-    auto isPresent = [&] (const std::string& key)
-    {
-        return std::any_of (available.begin(), available.end(),
-                            [&] (auto& p) { return keyOf ({ p.display_name, p.port_name }) == key; });
-    };
+    const auto live = livePorts();
+    const auto plan = planReconcile (live, wanted, openedIdentities());
 
-    // Close what has gone. Its "wanted" stays, so it opens again when it comes back.
-    for (auto it = open.begin(); it != open.end();)
+    for (auto& handle : plan.close)
+        closePort (handle);
+
+    // An error belongs to a port listed now; a handle that has gone takes its error with it.
+    for (auto it = openErrors.begin(); it != openErrors.end();)
     {
-        if (! isPresent (it->first))
-        {
-            it->second->in->close_port();
-            it = open.erase (it);
-        }
-        else
-        {
-            ++it;
-        }
+        const bool listed = std::any_of (live.begin(), live.end(), [&] (auto& p) { return p.handle == it->first; });
+        it = listed ? std::next (it) : openErrors.erase (it);
     }
 
-    for (auto& w : wanted)
-        if (open.count (keyOf (w)) == 0 && isPresent (keyOf (w)))
-            openPort (w);
+    ambiguous.clear();
+    for (auto& identity : plan.ambiguous)
+        for (auto& w : wanted)
+            if (identityOf (w) == identity)
+                ambiguous[identity] = describeAmbiguous (labelFor (w));
+
+    for (auto* port : plan.open)
+        openPort (*port);
 }
 
 std::string MidiInputs::systemNote() const
@@ -303,59 +362,76 @@ std::string MidiInputs::systemNote() const
     return note;
 }
 
-std::string MidiInputs::labelFor (const std::string& displayName, const std::string& portName)
+std::string MidiInputs::labelFor (const PortName& name)
 {
+    const auto& displayName = name.displayName;
+    const auto& portName = name.portName;
     const auto suffix = ":" + displayName;
     if (! displayName.empty() && portName.size() > suffix.size()
          && portName.compare (portName.size() - suffix.size(), suffix.size(), suffix) == 0)
-        return portName.substr (0, portName.size() - suffix.size()) + ": " + displayName;
+        return portName.substr (0, portName.size() - suffix.size()) + ": " + displayName;   // JACK
+
+    if (! name.deviceName.empty() && displayName.find (name.deviceName) == std::string::npos)
+        return name.deviceName + ": " + displayName;   // ALSA's "out" of a program called "Sequencer"
+
     return displayName;
 }
 
 std::vector<PortState> MidiInputs::ports() const
 {
     std::vector<PortState> result;
-    if (observer)
-    {
-        for (auto& p : observer->get_input_ports())
-        {
-            PortState s;
-            s.displayName = p.display_name;
-            s.portName = p.port_name;
-            s.present = true;
-            result.push_back (std::move (s));
-        }
-    }
+    const auto live = livePorts();
 
-    // Wanted ports that are not here now are listed too, so the person sees they are waiting for them.
-    for (auto& w : wanted)
-        if (std::none_of (result.begin(), result.end(), [&] (auto& s) { return keyOf ({ s.displayName, s.portName }) == keyOf (w); }))
-        {
-            PortState waiting;
-            waiting.displayName = w.displayName;
-            waiting.portName = w.portName;
-            result.push_back (std::move (waiting));
-        }
-
-    for (auto& s : result)
+    for (auto& p : live)
     {
-        const auto key = keyOf ({ s.displayName, s.portName });
-        s.label = labelFor (s.displayName, s.portName);
-        s.wanted = std::any_of (wanted.begin(), wanted.end(), [&] (auto& w) { return keyOf (w) == key; });
-        if (auto o = open.find (key); o != open.end())
+        PortState s;
+        s.displayName = p.name.displayName;
+        s.portName = p.name.portName;
+        s.deviceName = p.name.deviceName;
+        s.handle = p.handle;
+        s.present = true;
+
+        const auto identity = identityOf (p.name);
+        const bool identityWanted = std::any_of (wanted.begin(), wanted.end(),
+                                                 [&] (auto& w) { return identityOf (w) == identity; });
+        const auto namesakes = livePortsNamed (live, p.name).size();
+
+        if (auto o = open.find (p.handle); o != open.end())
         {
             s.open = true;
             s.id = o->second->id;
         }
-        if (auto e = errors.find (key); e != errors.end())
+        // A namesake's tick shows only on the port that is open, or on the only port so named.
+        s.wanted = s.open || (identityWanted && namesakes == 1);
+
+        if (auto e = openErrors.find (p.handle); e != openErrors.end())
             s.error = e->second;
+        else if (auto a = ambiguous.find (identity); a != ambiguous.end() && ! s.open)
+            s.error = a->second;
+
+        result.push_back (std::move (s));
     }
+
+    // Wanted inputs that are not here now are listed too, so the person sees they are waiting for them.
+    for (auto& w : wanted)
+        if (livePortsNamed (live, w).empty())
+        {
+            PortState waiting;
+            waiting.displayName = w.displayName;
+            waiting.portName = w.portName;
+            waiting.deviceName = w.deviceName;
+            waiting.wanted = true;
+            result.push_back (std::move (waiting));
+        }
+
+    for (auto& s : result)
+        s.label = labelFor ({ s.displayName, s.portName, s.deviceName });
     return result;
 }
 
 void MidiInputs::closeAll()
 {
-    for (auto& [key, entry] : open)
+    for (auto& [handle, entry] : open)
         if (entry->in)
             entry->in->close_port();
     open.clear();

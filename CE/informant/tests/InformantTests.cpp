@@ -4,6 +4,8 @@
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
+#include "PageDelivery.h"
+#include "PortSelection.h"
 #include "Settings.h"
 
 #include <choc/text/choc_JSON.h>
@@ -133,8 +135,8 @@ static void settingsSurviveARoundTrip()
 {
     Settings s;
     s.api = "alsa_seq";
-    s.openInputs = { { "Fantom-6 MIDI 1", "Fantom-6:Fantom-6 MIDI 1 24:0" },
-                     { "Synthé « Ü » 音", "port:0" } };   // not ASCII: the name must come back as written
+    s.openInputs = { { "Fantom-6 MIDI 1", "Fantom-6:Fantom-6 MIDI 1 24:0", "Fantom-6" },
+                     { "Synthé « Ü » 音", "port:0", "" } };   // not ASCII: the name must come back as written
     s.showClock = true;
     s.windowWidth = 1200;
     s.windowHeight = 700;
@@ -144,6 +146,8 @@ static void settingsSurviveARoundTrip()
     CHECK (back.openInputs.size() == 2);
     CHECK (back.openInputs[1].displayName == "Synthé « Ü » 音");
     CHECK (back.openInputs[0].portName == "Fantom-6:Fantom-6 MIDI 1 24:0");
+    CHECK (back.openInputs[0].deviceName == "Fantom-6");
+    CHECK (back.openInputs[1].deviceName.empty());
     CHECK (back.showClock);
     CHECK (! back.showActiveSensing);
     CHECK (back.windowWidth == 1200 && back.windowHeight == 700);
@@ -229,10 +233,91 @@ static void aPortInUseIsExplainedInPlainWords()
 
 static void aJackPortIsLabelledWithItsOwner()
 {
-    CHECK (MidiInputs::labelFor ("out", "Sequencer:out") == "Sequencer: out");
-    CHECK (MidiInputs::labelFor ("Fantom-6 MIDI 1", "Fantom-6:Fantom-6 MIDI 1 24:0") == "Fantom-6 MIDI 1");
-    CHECK (MidiInputs::labelFor ("loopMIDI Port", "loopMIDI Port") == "loopMIDI Port");
-    CHECK (MidiInputs::labelFor ("", ":") == "");
+    // JACK: the client is in the port's system name, and libremidi's client field is INFOrmant's own.
+    CHECK (MidiInputs::labelFor ({ "out", "Sequencer:out", "INFOrmant" }) == "Sequencer: out");
+    // ALSA: the client is apart; a port name that already holds it is left alone.
+    CHECK (MidiInputs::labelFor ({ "out", "out", "Sequencer" }) == "Sequencer: out");
+    CHECK (MidiInputs::labelFor ({ "Fantom-6 MIDI 1", "Fantom-6 MIDI 1", "Fantom-6" }) == "Fantom-6 MIDI 1");
+    // WinMM: no client at all.
+    CHECK (MidiInputs::labelFor ({ "loopMIDI Port", "loopMIDI Port", "" }) == "loopMIDI Port");
+    CHECK (MidiInputs::labelFor ({ "", ":", "" }) == "");
+}
+
+// Two ALSA programs, each with an input called "out": the same port name and display name, told
+// apart only by the client. And two identical synths, which share even that.
+static const PortName sequencerOut { "out", "out", "Sequencer" };
+static const PortName arpOut { "out", "out", "Arpeggiator" };
+static const PortName fantom { "Fantom-6 MIDI 1", "Fantom-6 MIDI 1", "Fantom-6" };
+
+static void aTickOpensThePortClickedNotANamesake()
+{
+    std::vector<LivePort> live { { "10", arpOut }, { "20", sequencerOut } };
+
+    // The client tells them apart, with or without a handle.
+    CHECK (choosePort (live, sequencerOut, "").port == &live[1]);
+    CHECK (choosePort (live, arpOut, "").port == &live[0]);
+    CHECK (identityOf (sequencerOut) != identityOf (arpOut));
+
+    // Two identical synths: the handle the page sends picks the one clicked.
+    std::vector<LivePort> twins { { "30", fantom }, { "31", fantom } };
+    CHECK (choosePort (twins, fantom, "31").port == &twins[1]);
+    CHECK (choosePort (twins, fantom, "30").port == &twins[0]);
+
+    // No handle, or a stale one, and two match: nothing is guessed.
+    auto guess = choosePort (twins, fantom, "");
+    CHECK (guess.port == nullptr && guess.ambiguous);
+    CHECK (choosePort (twins, fantom, "99").ambiguous);
+
+    // A handle that now belongs to a port with other names is not trusted.
+    CHECK (choosePort (live, sequencerOut, "10").port == &live[1]);
+}
+
+static void aRememberedInputIsNotGuessedAmongNamesakes()
+{
+    std::vector<LivePort> live { { "10", arpOut }, { "20", sequencerOut } };
+    auto plan = planReconcile (live, { sequencerOut }, {});
+    CHECK (plan.open.size() == 1 && plan.open[0]->handle == "20");
+    CHECK (plan.ambiguous.empty() && plan.close.empty());
+
+    std::vector<LivePort> twins { { "30", fantom }, { "31", fantom } };
+    auto ambiguous = planReconcile (twins, { fantom }, {});
+    CHECK (ambiguous.open.empty());
+    CHECK (ambiguous.ambiguous.size() == 1 && ambiguous.ambiguous[0] == identityOf (fantom));
+
+    // One of the twins was opened by a tick: it stays, and the other is not opened as well.
+    auto oneOpen = planReconcile (twins, { fantom }, { { "31", identityOf (fantom) } });
+    CHECK (oneOpen.open.empty() && oneOpen.close.empty() && oneOpen.ambiguous.empty());
+
+    // The open one is unplugged and its twin remains: closed, and the twin is not guessed either.
+    std::vector<LivePort> oneLeft { { "30", fantom } };
+    auto unplugged = planReconcile (oneLeft, { fantom }, { { "31", identityOf (fantom) } });
+    CHECK (unplugged.close.size() == 1 && unplugged.close[0] == "31");
+    CHECK (unplugged.open.size() == 1 && unplugged.open[0]->handle == "30");   // now the only one so named
+
+    // A handle reused by a port with other names is closed, and the wanted input waits.
+    auto reused = planReconcile ({ { "20", arpOut } }, { sequencerOut }, { { "20", identityOf (sequencerOut) } });
+    CHECK (reused.close.size() == 1 && reused.open.empty());
+
+    // Unticked: closed.
+    auto unwanted = planReconcile (live, {}, { { "20", identityOf (sequencerOut) } });
+    CHECK (unwanted.close.size() == 1);
+}
+
+static void aNoteBeforeThePageListensIsKeptForIt()
+{
+    MessageQueue q;
+    PageDelivery delivery (q);
+    push (q, 1, { 0x90, 0x3C, 0x64 });   // played while the page is still loading
+
+    CHECK (delivery.takeScript().empty());
+    CHECK (delivery.takeScript().empty());   // a second tick of the timer takes nothing either
+
+    delivery.pageConnected();
+    auto script = delivery.takeScript();
+    CHECK (script.find ("window.informantReceive(") == 0);
+    CHECK (script.find ("\"hex\":\"90 3C 64\"") != std::string::npos);
+    CHECK (script.find ("\"dropped\":0") != std::string::npos);
+    CHECK (delivery.takeScript().empty());   // taken once
 }
 
 static void midiInputsNeverThrowWhateverTheSystem()
@@ -287,6 +372,9 @@ int main()
     theDataFolderIsINFOrmantsOwn();
     aPortInUseIsExplainedInPlainWords();
     aJackPortIsLabelledWithItsOwner();
+    aTickOpensThePortClickedNotANamesake();
+    aRememberedInputIsNotGuessedAmongNamesakes();
+    aNoteBeforeThePageListensIsKeptForIt();
     midiInputsNeverThrowWhateverTheSystem();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);

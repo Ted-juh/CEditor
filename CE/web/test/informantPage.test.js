@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   appendBatch, describeMidi, filterRows, formatTime, noteName, parseHex, ROW_LIMIT,
 } from '../src/Informant/midiDescribe.js';
+import { portKey } from '../src/Informant/ports.js';
 import { readInformantLicences } from '../vite.informant.config.js';
 import { EMBEDDED_PAGES } from '../scripts/embed-web.mjs';
 
@@ -139,4 +140,14 @@ test('the licences are read from the vendored libraries, whole', () => {
 test("INFOrmant is not one of CEditor's pages", () => {
   assert.ok(!EMBEDDED_PAGES.includes('informant.html'));
   assert.doesNotMatch(readFileSync(path.join(web, 'vite.config.js'), 'utf8'), /informant/i);
+});
+
+test('two inputs with the same names are two rows', () => {
+  const a = { displayName: 'out', portName: 'out', deviceName: 'Sequencer', handle: '8388608' };
+  const b = { displayName: 'out', portName: 'out', deviceName: 'Sequencer', handle: '8454144' };
+  assert.notEqual(portKey(a), portKey(b));
+  const absent = { displayName: 'out', portName: 'out', deviceName: 'Sequencer', handle: '' };
+  const otherClient = { ...absent, deviceName: 'Arpeggiator' };
+  assert.notEqual(portKey(absent), portKey(otherClient));
+  assert.notEqual(portKey(absent), portKey(a));
 });

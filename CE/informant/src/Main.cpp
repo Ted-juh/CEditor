@@ -2,11 +2,12 @@
 //
 // A choc window holds a choc web view, which shows the Svelte page from CE/web (informant.html).
 // The page asks with window.informant_call(command, args); the program answers, and sends
-// incoming MIDI to window.informantReceive(batch) every 30 ms, and a changed port list to
-// window.informantState(state).
+// incoming MIDI to window.informantReceive(batch) every 30 ms, once the page has said "pageReady"
+// (PageDelivery.h), and a changed port list to window.informantState(state).
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
+#include "PageDelivery.h"
 #include "Settings.h"
 #include "WebResources.h"
 
@@ -212,14 +213,24 @@ private:
 
     choc::value::Value handle (const std::string& command, const choc::value::ValueView& argument)
     {
+        if (command == "pageReady")
+        {
+            // The page has installed window.informantReceive: MIDI may go to it from now on.
+            delivery.pageConnected();
+            log ("the page is listening");
+            return state();
+        }
+
         if (command == "getState")
             return state();
 
         if (command == "setPortOpen")
         {
             PortName port { argument["displayName"].getWithDefault<std::string> ({}),
-                            argument["portName"].getWithDefault<std::string> ({}) };
-            auto error = inputs->setPortWanted (port, argument["open"].getWithDefault<bool> (false));
+                            argument["portName"].getWithDefault<std::string> ({}),
+                            argument["deviceName"].getWithDefault<std::string> ({}) };
+            auto error = inputs->setPortWanted (port, argument["open"].getWithDefault<bool> (false),
+                                                argument["handle"].getWithDefault<std::string> ({}));
             saveSoon();
             auto result = state();
             result.addMember ("error", error);
@@ -263,6 +274,8 @@ private:
             ports.addArrayElement (choc::json::create ("displayName", p.displayName,
                                                        "label", p.label,
                                                        "portName", p.portName,
+                                                       "deviceName", p.deviceName,
+                                                       "handle", p.handle,
                                                        "present", p.present,
                                                        "wanted", p.wanted,
                                                        "open", p.open,
@@ -292,10 +305,10 @@ private:
 
     void sendBatch()
     {
-        auto batch = queue.takeBatch();
-        if (! batch.empty() && webview)
-            webview->evaluateJavascript ("window.informantReceive && window.informantReceive("
-                                         + MessageQueue::toJSON (batch) + ")");
+        if (! webview)
+            return;
+        if (auto script = delivery.takeScript(); ! script.empty())
+            webview->evaluateJavascript (script);
     }
 
     void saveSoon()
@@ -327,6 +340,7 @@ private:
     Settings settings;
     std::string settingsProblem, saveProblem;
     MessageQueue queue;
+    PageDelivery delivery { queue };
     std::unique_ptr<MidiInputs> inputs;
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<choc::ui::WebView> webview;
