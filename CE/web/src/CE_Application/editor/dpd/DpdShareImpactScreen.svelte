@@ -16,14 +16,13 @@
   //
   // THE ANALYSIS IS NOT HERE. `utils/profileImpact.js` is pure and tested; this renders it.
 
-  import { panels } from '../../stores/panels.js';
   import { deviceRoleMappings, profileSources } from '../../stores/deviceProfileStores.js';
   import {
     impactOfChange, collectBindings, profileConsumers, shareManifest, shareReadiness,
   } from '../../utils/profileImpact.js';
 
   // `shown`: mounted with every other screen; what an edit would break is worked out when this one shows.
-  let { model, merged, profileId = '', shown = true } = $props();
+  let { panels, model, merged, profileId = '', shown = true } = $props();
 
   // The published profile is what is stored in the engine; `model` is the working copy. The
   // difference between them IS the impact, which is why nothing else has to be diffed by hand.
@@ -37,8 +36,8 @@
     Object.entries($deviceRoleMappings ?? {}).map(([role, mapping]) => [role, String(mapping?.profileId ?? '')]),
   ));
 
-  let consumers = $derived(profileConsumers(profileId, $panels, roleProfiles));
-  let bindings = $derived(collectBindings($panels, roleProfiles).filter((b) => b.profileId === profileId));
+  let consumers = $derived(profileConsumers(profileId, panels, roleProfiles));
+  let bindings = $derived(collectBindings(panels, roleProfiles).filter((b) => b.profileId === profileId));
   let impact = $derived(shown && saved ? impactOfChange(saved, merged ?? model, bindings) : null);
   let manifest = $derived(shareManifest(merged ?? model));
   let readiness = $derived(shareReadiness(merged ?? model));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { preprocess } from 'svelte/compiler';
 import ts from 'typescript';
@@ -35,17 +35,27 @@ async function dependencies(file) {
   return imports;
 }
 
-for (const entry of ['stores/deviceProfiles.js', 'components/MidiMonitorTab.svelte', 'sections/InstrumentHostView.svelte']) {
-  test(entry + ' stays independent of the panel and control stores', async () => {
-    const start = join(root, entry);
-    const paths = new Map([[start, [entry]]]);
-    for (const [file, chain] of paths) {
-      for (const target of await dependencies(file)) {
-        if (paths.has(target)) continue;
-        const next = [...chain, relative(root, target)];
-        assert.ok(!forbidden.has(target), next.join(' -> '));
-        paths.set(target, next);
-      }
+async function checkImports(entries) {
+  const paths = new Map(entries.map(entry => [join(root, entry), [entry]]));
+  for (const [file, chain] of paths) {
+    for (const target of await dependencies(file)) {
+      if (paths.has(target)) continue;
+      const next = [...chain, relative(root, target)];
+      assert.ok(!forbidden.has(target), next.join(' -> '));
+      paths.set(target, next);
     }
-  });
+  }
 }
+
+for (const entry of ['stores/deviceProfiles.js', 'components/MidiMonitorTab.svelte', 'sections/InstrumentHostView.svelte']) {
+  test(entry + ' stays independent of the panel and control stores', () => checkImports([entry]));
+}
+
+test('the Device Profile Designer and its helpers stay independent of the panel and control stores', () => {
+  // Include screens even when no current tab opens them.
+  const dir = 'editor/dpd';
+  const helpers = readdirSync(join(root, dir), { recursive: true })
+    .filter(file => /\.(?:[cm]?js|ts|svelte)$/.test(file))
+    .map(file => join(dir, file));
+  return checkImports(['editor/DeviceProfileDesignerV2.svelte', ...helpers]);
+});

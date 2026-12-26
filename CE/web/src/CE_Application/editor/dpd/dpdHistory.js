@@ -19,14 +19,6 @@
  * the component is logic no test can reach.
  */
 
-import {
-  registerHistoryContext,
-  resetHistoryBaseline,
-  scheduleSnapshot,
-  markContextSaved,
-  clearHistory,
-} from '../../stores/history.js';
-
 /** The `kind` half of the designer's history key. Also the editor tab's type. */
 export const DPD_HISTORY_KIND = 'deviceProfile';
 
@@ -65,7 +57,8 @@ export function designerOwnsUndo({ activeTab, profileId, focusWithin } = {}) {
  * The caller drives it by handing every state of the model to `observe()`.
  * Returns the handle the designer keeps for the life of the registration.
  */
-export function createDeviceProfileHistory({ id, isActive, applyModel }) {
+export function createDeviceProfileHistory({ history, id, isActive, applyModel }) {
+  const { registerHistoryContext, resetHistoryBaseline, scheduleSnapshot, markContextSaved, clearHistory } = history;
   // The plain (non-proxy) model as history last saw it, and its serialisation.
   // History compares snapshots by value and so does the dirty flag; keeping the
   // string means neither costs a second walk of the model.

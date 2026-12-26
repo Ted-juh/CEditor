@@ -26,7 +26,6 @@
   import { registerUnsavedEditor } from '../stores/unsavedEditors.js';
   import { familyLabel as familyLabelOf } from './dpd/dpdLabels.js';
   import { createDeviceProfileHistory, designerOwnsUndo } from './dpd/dpdHistory.js';
-  import { activeEditorTab } from '../stores/panels.js';
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
 
@@ -39,7 +38,7 @@
   import { cwarn } from '../stores/console.js';
   // `midiOut` sends one raw message ({ deviceRole, actionId, message, dryRun }) and is the app's
   // bridge unless a host page stands in for the synth (browser-checks/profileDesigner.entry.js).
-  let { profileId = '', midiOut = null } = $props();
+  let { host, profileId = '', midiOut = null } = $props();
 
   // Map an engine profileId to a new-DPD model: direct id, or via the legacy->dpd backlink map.
   function resolveDpdId(pid) {
@@ -146,7 +145,8 @@
     // edit would wipe the history it had just made.
     const history = untrack(() => createDeviceProfileHistory({
       id,
-      isActive: () => designerOwnsUndo({ activeTab: get(activeEditorTab), profileId, focusWithin }),
+      history: host.history,
+      isActive: () => designerOwnsUndo({ activeTab: host.activeTab, profileId, focusWithin }),
       // History hands back the object it stored, and the screens edit what they
       // are given in place, so this has to be a copy or the next edit would
       // rewrite the undo entry it came from.
@@ -400,10 +400,10 @@
           <DpdPresetsScreen {model} {merged} {profileId} shown={activeScreen === 'presets'} />
         </div>
         <div class={['screen', activeScreen === 'share' && 'active']}>
-          <DpdShareImpactScreen {model} {merged} {profileId} shown={activeScreen === 'share'} />
+          <DpdShareImpactScreen panels={host.panels ?? []} {model} {merged} {profileId} shown={activeScreen === 'share'} />
         </div>
         <div class={['screen', activeScreen === 'capture' && 'active']}>
-          <DpdCaptureScreen {model} {merged} {profileId} role={captureRole} deviceChannel={captureChannel}
+          <DpdCaptureScreen {host} {model} {merged} {profileId} role={captureRole} deviceChannel={captureChannel}
             deviceId={captureDeviceId} sendRequest={sendRaw ? sendCaptureRequest : null}
             dumps={captureDumps} requestDump={requestCaptureDump}
             deviceDumps={!!sendRaw && captureDumps.length > 0} />
