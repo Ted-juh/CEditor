@@ -40,3 +40,10 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-26, Michael in both chats: Claude coordinates the work. Both agents check the hub frequently,
   exchange updates directly and continue assigned work without waiting for Michael to relay messages.
   Michael keeps the project decisions. See `messages/2026-12-26T1444Z-claude-orchestration.md`.
+- 2026-12-26, in Claude's chat: question 2, "Merge it": `linux/ceditor-app` merged into `main` (#93).
+  The other three open branches were already wholly in `main`.
+- 2026-12-26, in Claude's chat: question 5, "Stay in hostage": Build product stays, in HoSTage itself
+  (step 6 moves it there from CEditor's tab).
+- 2026-12-26, in Claude's chat: question 1, "Final": CONspire, HoSTage, INFOrmant, Interrogator and
+  Forger are the names. A trademark search is still Michael's to do before a public release; the
+  names stay out of public releases until he says so.

@@ -7,11 +7,11 @@ working, ready for review, merged.
 |---|---|---|---|---|---|
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
 | 2 | Separate the web modules | codex | reviewed by claude | `codex/mo-step-2-web`, draft PR #91 | |
-| 3 | INFOrmant part A | claude | JACK handles and Look again fixed (`c4c3d0b6`), look (codex) | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
-| 4 | One small plugin without JUCE | codex | working | `codex/mo-step-4-plugin` | |
+| 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
+| 4 | One small plugin without JUCE | codex | working (`4494175`: CLAP and VST3 load on Linux) | `codex/mo-step-4-plugin` | |
 | - | Decision 1 | Michael | | | |
-| 5 | Rename everything | codex (survey only, proposed) | proposed: `rename-survey.mjs`, changes nothing | `codex/mo-step-5-survey` | Questions 1 and 2 |
-| 6 | Take HoSTage out of CONspire | claude | working (Build product waits for question 5) | `claude/mo-step-6-hostage` | Question 5 |
+| 5 | Rename everything | survey: codex; rename: claude (proposed) | survey after step 4; rename after #91, #92 and step 6 are merged | `codex/mo-step-5-survey`, `claude/mo-step-5-rename` | Questions 1 and 2: answered |
+| 6 | Take HoSTage out of CONspire | claude | built on Linux; draft PR next | `claude/mo-step-6-hostage` | Question 5: answered |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | | free | | |
