@@ -8,7 +8,7 @@ working, ready for review, merged.
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
 | 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`), waiting for Michael | `codex/mo-step-2-web`, PR #91 | |
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
-| 4 | One small plugin without JUCE | codex | approved at `6d0115a`, Windows header fix `2db758e` for review, DAW tests pending | `codex/mo-step-4-plugin`, PR #94 | Decision 1 after |
+| 4 | One small plugin without JUCE | codex | approved at `2db758e`, DAW tests pending | `codex/mo-step-4-plugin`, PR #94 | Decision 1 after |
 | - | Decision 1 | Michael | | | |
 | - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, #97 | Michael to merge |
 | - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, #98 | Michael to merge |
@@ -26,7 +26,8 @@ working, ready for review, merged.
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, ready #109 | approved at `240c1db` |
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
-| - | Windows syntax checks | codex | #117 draft, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
+| - | Combined browser trial | codex | full browser and component checks running in sequence, then 4× if green | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
+| - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | ready #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
 | - | Incoming MIDI parameter names | codex | ready #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | ready #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
