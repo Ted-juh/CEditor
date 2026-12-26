@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -111,6 +112,12 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(surveyFile('CMakeLists.txt', 'ceditor:default')[0].verdict, 'must-change', 'only the XMP keys are kept');
   assert.equal(surveyFile('CE/web/test/updateCheck.test.js', String.raw`assert.match(src, /Ted-juh\/CEditor\/releases\/latest/);`)[0].verdict,
     'must-not-change', 'the address inside a regular expression');
+});
+
+test('the summary counts a form found escaped under its plain spelling', () => {
+  const out = execFileSync(process.execPath, [path.join(repo, 'tools/scripts/rename-survey.mjs')], { cwd: repo }).toString();
+  assert.match(out, /^forms:$/m);
+  assert.doesNotMatch(out, /\\\./, 'no escaped form in the table');
 });
 
 test('the survey of the repository finds no hit in JUCE or third-party code, and no reserved name', () => {

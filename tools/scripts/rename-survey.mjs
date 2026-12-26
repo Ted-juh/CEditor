@@ -260,7 +260,8 @@ function summary(hits) {
   for (const [group, n] of count(hits.filter((h) => h.group), 'group'))
     lines.push(`  ${group.padEnd(16)} ${String(n).padStart(6)} hits  ${[...new Set(hits.filter((h) => h.group === group).map((h) => h.file))].slice(0, 4).join(', ')}`);
   lines.push('', 'forms:');
-  for (const [form, n] of count(hits, 'form'))
+  // A form found escaped (`.ceditor-device\.json`) counts with its plain spelling.
+  for (const [form, n] of count(hits.map((h) => ({ ...h, form: h.form.replaceAll('\\.', '.') })), 'form'))
     lines.push(`  ${form.padEnd(26)} ${String(n).padStart(6)}  -> ${RENAMES.find(([f]) => f === form)[1]}`);
   const renamedFiles = hits.filter((h) => h.kind === 'file-name');
   lines.push('', `${files(renamedFiles)} files to rename`);
