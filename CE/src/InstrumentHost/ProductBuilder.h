@@ -158,6 +158,8 @@ inline juce::StringArray problemsWith (const player::Template& from, const Reque
         problems.add ("The version \"" + project.version + "\" is not dotted numbers, like 1.0.0.");
     if (project.appId.isEmpty())
         problems.add ("The Host Project has no installer identity.");
+    else if (isReservedProductId (project.appId))
+        problems.add ("That installer identity is HoSTage's own. A product needs one of its own.");
     if (! project.standalone && ! project.vst3)
         problems.add ("The Host Project has no targets enabled — nothing to build.");
     if (project.standalone && ! from.hasStandalone())

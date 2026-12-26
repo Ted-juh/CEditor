@@ -107,10 +107,11 @@ test('the creator compiles the installer the developer\'s script does: the same 
 test('HoSTage itself is the creator, has what it builds from, and Node.js is not in the way', () => {
   // Build product moved from the editor's Hostage tab to HoSTage (Modus Operandi step 6).
   const shared = repo('CE', 'src', 'InstrumentHost', 'HostRuntimeShared.h');
-  assert.match(shared, /manifest\.appId == normaliseProductId \(hostageOwnAppId\)/,
-    'the HoSTage that ships is a product with HoSTage\'s own id, and is the creator');
-  assert.match(shared, /if \(! asPlugin && isHostageItself && ! manifest\.player\)\s*\{\s*options\.creator = true;/,
-    'a product built with it, a player and the VST3 are not');
+  const manifestHeader = repo('CE', 'src', 'InstrumentHost', 'HostageManifest.h');
+  assert.match(manifestHeader, /if \(! manifest\.present\)\s*return true;\s*return manifest\.appId == normaliseProductId \(hostageOwnAppId\);/,
+    'a dev build with no manifest, or the HoSTage that ships with its own id, is the creator; a broken manifest is not');
+  assert.match(shared, /if \(isCreator \(manifest, asPlugin\)\)\s*\{\s*options\.creator = true;/,
+    'a product built with it, a player and the VST3 are not (InstrumentHostServiceTests: testCreatorRule)');
   assert.match(shared, /getChildFile \("HostProductTemplate\.iss"\)/);
   assert.doesNotMatch(shared, /build-host-product\.mjs/, 'no Node.js between the button and the product');
 
@@ -121,6 +122,10 @@ test('HoSTage itself is the creator, has what it builds from, and Node.js is not
   assert.equal(windows.appId, ownId, 'and is the id its Windows package carries (the Linux one reads it)');
   assert.equal(JSON.parse(repo('tools', 'macos', 'hostage.json')).product.appId, ownId, 'and its macOS one');
   assert.equal(windows.includeCreatorTools, true, 'the Windows HoSTage ships the product installer script');
+  assert.match(repo('tools', 'scripts', 'build-host-product.mjs'), new RegExp(`HOSTAGE_OWN_APP_ID = '${ownId}'`),
+    'the packaging script reserves the same id');
+  assert.match(repo('tools', 'scripts', 'package-hostage.ps1'), /hostage-windows\.json"\) --official-hostage/,
+    'and only HoSTage\'s own packaging may use it');
 
   const editor = repo('CE', 'src', 'ValueTreeBridgeHandlers.cpp');
   assert.doesNotMatch(editor, /options\.creator|InstrumentHost/, 'the editor is not a creator, or a host, any more');

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import {
-  normalizeProject, sanitizeBaseName, artifactCandidateDirs, resolveArtifacts,
+  normalizeProject, HOSTAGE_OWN_APP_ID, sanitizeBaseName, artifactCandidateDirs, resolveArtifacts,
   stagePlan, privateSymbolPlan, isccArgs, TEMPLATE_DEFINES, factoryPerformance,
   hostageManifestJson, showFileNameFor, factoryShow, backingFileIds,
 } from '../../../tools/scripts/build-host-product.mjs';
@@ -127,15 +127,36 @@ test('HoSTage itself ships the product installer script beside it; a product bui
   // Build product moved from the editor's Hostage tab to HoSTage (Modus Operandi step 6), which
   // looks for tools/installer/HostProductTemplate.iss beside itself (HostRuntimeShared.h).
   const script = path.join('/s', 'Standalone', 'tools', 'installer', 'HostProductTemplate.iss');
-  const creator = normalizeProject({ ...goodProject, includeCreatorTools: true }).project;
+  const official = { ...goodProject, appId: HOSTAGE_OWN_APP_ID, includeCreatorTools: true };
+  const creator = normalizeProject(official, { officialHostage: true }).project;
   const creatorOps = stagePlan({ project: creator, artifacts: foundArtifacts, stageDir: '/s' }).ops;
   assert.ok(creatorOps.some((op) => op.to === script));
   assert.ok(creatorOps.some((op) => op.to === path.join('/s', 'Standalone', 'tools', 'installer', 'hostage.ico')));
 
   const product = normalizeProject(goodProject).project;
   assert.equal(product.includeCreatorTools, false, 'off unless asked for');
+  const asked = normalizeProject({ ...goodProject, includeCreatorTools: true });
+  assert.equal(asked.project.includeCreatorTools, false, 'and never for a product someone builds');
+  assert.match(asked.errors.join(), /includeCreatorTools is only for HoSTage itself/);
   assert.ok(stagePlan({ project: product, artifacts: foundArtifacts, stageDir: '/s' }).ops
     .every((op) => !op.to.includes(path.join('tools', 'installer'))));
+});
+
+test("HoSTage's own id is reserved for HoSTage's own packaging", () => {
+  // A product with it would be a creator (isCreator, HostageManifest.h) and share HoSTage's data
+  // folder and installer identity.
+  for (const appId of [HOSTAGE_OWN_APP_ID, HOSTAGE_OWN_APP_ID.toLowerCase()])
+    assert.match(normalizeProject({ ...goodProject, appId }).errors.join(), /HoSTage's own/);
+  assert.deepEqual(normalizeProject({ ...goodProject, appId: HOSTAGE_OWN_APP_ID }, { officialHostage: true }).errors, []);
+  assert.match(normalizeProject(goodProject, { officialHostage: true }).errors.join(),
+    /--official-hostage is only for HoSTage's own project/);
+});
+
+test('an appId must be a GUID with its dashes, which the runtime reads the same way', () => {
+  // HostageManifest.h's normaliseProductId clears anything else, and a product with no id would
+  // lose its own data folder.
+  for (const appId of ['A'.repeat(36), '-'.repeat(36), '9B2C4E86-1D2E-4F30-8A4B-00000000000', '9B2C4E861D2E-4F30-8A4B-0000-00000001'])
+    assert.match(normalizeProject({ ...goodProject, appId }).errors.join(), /appId/, appId);
 });
 
 test('a disabled target stages nothing of itself', () => {

@@ -2,6 +2,7 @@
 //
 //   node tools/scripts/build-host-product.mjs --project <host-project.json> [--build-dir <dir>]
 //        [--config Release] [--out <dir>] [--iscc <ISCC.exe>] [--stage-only] [--prerequisites-dir <dir>]
+//        [--official-hostage]   (HoSTage's own packaging only: its reserved appId and includeCreatorTools)
 //
 // WHAT THIS DOES AND DOES NOT DO. The C++ targets (CEHostStandalone, CEHostVST3, the scan and
 // live-processing workers) are already built by CMake; this script finds them and stages them
@@ -35,7 +36,14 @@ const REPO = path.resolve(HERE, '../..');
 
 /** Fills defaults and reports what makes the manifest unbuildable. Never throws: the CLI turns
     errors into a readable refusal, tests assert on them. */
-export function normalizeProject(raw) {
+/** HoSTage's own installer identity (HostageManifest.h, hostageOwnAppId). Only HoSTage's own
+ *  packaging (tools/installer/hostage-windows.json, with --official-hostage) may build with it: a
+ *  product carrying it would be a creator, and would share HoSTage's data folder and installer. */
+export const HOSTAGE_OWN_APP_ID = '65AA2836-54F6-4465-A9E1-C2DB912EED34';
+
+const GUID = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
+
+export function normalizeProject(raw, { officialHostage = false } = {}) {
   const project = {
     productName: String(raw?.productName ?? '').trim(),
     version: String(raw?.version ?? '').trim() || '1.0.0',
@@ -49,15 +57,22 @@ export function normalizeProject(raw) {
     includeStageNotes: raw?.includeStageNotes === true,
     // HoSTage itself (tools/installer/hostage-windows.json) builds products: Build product moved
     // there from the editor's Hostage tab (Modus Operandi step 6). It ships the installer script a
-    // product is compiled from beside the program, where HostRuntimeShared.h looks for it. A
-    // product someone builds is never a creator, so the default is off.
-    includeCreatorTools: raw?.includeCreatorTools === true,
+    // product is compiled from beside the program, where HostRuntimeShared.h looks for it. Only
+    // HoSTage's own packaging (--official-hostage) may: a product someone builds is never a creator.
+    includeCreatorTools: officialHostage && raw?.includeCreatorTools === true,
   };
 
   const errors = [];
   if (!project.productName) errors.push('productName is empty');
   if (!/^\d+(\.\d+)*$/.test(project.version)) errors.push(`version "${project.version}" is not dotted numbers`);
-  if (!/^[0-9A-Fa-f-]{36}$/.test(project.appId)) errors.push('appId is missing or not a GUID (the editor mints it — build from a saved Host Project)');
+  if (!GUID.test(project.appId)) errors.push('appId is missing or not a GUID (the editor mints it — build from a saved Host Project)');
+  const isHostage = project.appId.toUpperCase() === HOSTAGE_OWN_APP_ID;
+  if (isHostage && !officialHostage)
+    errors.push("appId is HoSTage's own; a product needs one of its own (only HoSTage's packaging passes --official-hostage)");
+  if (officialHostage && !isHostage)
+    errors.push("--official-hostage is only for HoSTage's own project (tools/installer/hostage-windows.json)");
+  if (raw?.includeCreatorTools === true && !officialHostage)
+    errors.push('includeCreatorTools is only for HoSTage itself (--official-hostage)');
   if (!project.includeStandalone && !project.includeVst3) errors.push('no targets enabled');
   return { project, errors };
 }
@@ -424,6 +439,7 @@ function parseArgs(argv) {
     else if (flag === '--installer-dir') out.installerDir = next();
     else if (flag === '--performance') out.performance = next();
     else if (flag === '--show') out.show = next();
+    else if (flag === '--official-hostage') out.officialHostage = true;
     else throw new Error(`unknown argument: ${flag}`);
   }
   if (!out.project) throw new Error('--project <host-project.json> is required');
@@ -444,7 +460,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
 
   const rawProject = JSON.parse(readFileSync(args.project, 'utf8'));
-  const { project, errors } = normalizeProject(rawProject);
+  const { project, errors } = normalizeProject(rawProject, { officialHostage: args.officialHostage === true });
   if (rawProject.bundleWindowsRuntimes && !args.stageOnly && !args.prerequisitesDir)
     errors.push('--prerequisites-dir must point to the x64 VC++ and WebView2 offline installers');
   if (errors.length > 0) {

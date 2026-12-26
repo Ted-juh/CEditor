@@ -269,14 +269,8 @@ inline HostageManifest configureForThisProgram (InstrumentHostService::Options& 
     options.player = manifest.player;
     labelProductDataDirectory (options.dataDirectory, manifest);
 
-    // Build product (ProductBuilder.h) was the editor's Hostage tab until HoSTage left the editor
-    // (Modus Operandi step 6); the HoSTage standalone is the creator now: the one Michael ships,
-    // packaged as a product with HoSTage's own id, or a dev build with no manifest at all. A
-    // product built with it is the same program with an id of its own, and is not one; nor is a
-    // player, nor the VST3, which cannot know where an installer could run.
-    const bool isHostageItself = ! manifest.hasProduct()
-                              || manifest.appId == normaliseProductId (hostageOwnAppId);
-    if (! asPlugin && isHostageItself && ! manifest.player)
+    // Build product belongs to HoSTage itself (isCreator, HostageManifest.h).
+    if (isCreator (manifest, asPlugin))
     {
         options.creator = true;
         options.installerScript = findProductInstallerScript (programDir);
