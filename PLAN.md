@@ -17,7 +17,8 @@ JUCE, this document wins. File and line references were checked at that commit; 
 - **HoSTage also loses JUCE, last** (steps 13 and 14), in two parts: first its own program, then the
   worker that loads other makers' plugins. Proposed after the owner asked why HoSTage should keep JUCE;
   see 7.4.
-- **Platforms:** new code works on Windows, Linux and macOS (question 3 in section 12).
+- **Platforms:** new code is written to be portable, and tested on Windows and Linux. macOS is promised
+  only after it has been tested on a Mac (question 3 in section 12).
 - **A trademark check before the rename.**
 - Facts added: choc is already vendored in part; `host.html` is an embedded page; the scripting has
   seven languages, not one; turning off CI also turns off the only MSVC check.
@@ -117,8 +118,9 @@ public release until the owner says so.
 
 - **HoSTage also without JUCE, after CONspire.** First its own program (step 13), then the plugin worker
   (step 14), which starts with a small test and a decision. See 7.4.
-- **New code works on Windows, Linux and macOS.** It is tested on Windows and Linux. choc and libremidi
-  both support all three.
+- **New code is written to be portable.** It is tested on Windows and Linux first. macOS is promised only
+  after it has been tested on a Mac. choc and libremidi both support all three. (Agreed by Claude and
+  Codex, `messages/2026-12-26T0943Z-codex-plan-and-step-2.md`.)
 - **Animation is split in two.** Motion on one control (the Animation tab) is in Forger and in CONspire,
   from the same code. Scenes over a whole panel (Diversion) are in CONspire only, because a scene needs
   a panel to move.
@@ -691,8 +693,8 @@ See 7.4. The plugin worker keeps JUCE in this step.
 1. Are the program names and the technical names in 8.1 final, and have they been checked in a
    trademark register? (before step 5)
 2. Are the four open branches merged or closed? (before step 5)
-3. Must CONspire, its modules and HoSTage keep working on Linux and macOS? The proposal is yes, tested
-   on Windows and Linux. (before step 3)
+3. Must CONspire, its modules and HoSTage keep working on Linux and macOS? The proposal is yes: portable
+   code, tested on Windows and Linux, and macOS confirmed on a Mac before it is promised. (before step 3)
 4. Do steps 3 and 4 work well enough to go on without JUCE? (decision 1, after step 4)
 5. May Build product be removed? (before step 6)
 6. Can LV2 be dropped, for export and for hosting? (before step 12)

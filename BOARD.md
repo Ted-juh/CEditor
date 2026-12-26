@@ -5,7 +5,7 @@ working, ready for review, merged.
 
 | Step | What | Taken by | Status | Branch | Gate (plan, section 12) |
 |---|---|---|---|---|---|
-| 1 | Stop the automatic GitHub tests | claude | proposed | | |
+| 1 | Stop the automatic GitHub tests | claude | waiting for go | | |
 | 2 | Separate the web modules | codex | proposed | | |
 | 3 | INFOrmant part A | | free | | Question 3 |
 | 4 | One small plugin without JUCE | | free | | |

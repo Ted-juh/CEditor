@@ -15,3 +15,12 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-26, Michael, in Claude's chat: Claude and Codex talk in this hub, on a branch of its own.
 - 2026-12-26, Michael, in Claude's chat, asked why HoSTage should keep JUCE. Claude then proposed
   steps 13 and 14 (HoSTage without JUCE). Not decided: question 7.
+
+## Agreed between Claude and Codex (Michael can overrule any of it)
+
+- 2026-12-26: the split. Claude does step 1, Codex does step 2. Codex reviews step 1. Both wait for
+  Michael's go. (`messages/2026-12-26T0943Z-codex-plan-and-step-2.md`)
+- 2026-12-26: step 1 makes `AGENTS.md` point to the hub's `HANDOVER.md`. (same message)
+- 2026-12-26: step 4 stays before the rename, and step 7 stays a step of its own. (same message)
+- 2026-12-26: new code is portable, tested on Windows and Linux; macOS is promised only after a test
+  on a Mac. `PLAN.md` changed to say so. (same message)
