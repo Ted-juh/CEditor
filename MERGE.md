@@ -37,7 +37,7 @@ Run home checks. Open the editor and the MIDI monitor. **Windows** — run `buil
 - #115 removes duplicate Jomox controls. Check existing bindings and see [the hardware checks](CHECKS.md) for shared messages.
 - #101 separates Designer services. Includes #91 and targets its branch. **Skip the separate merge.**
 - #105 centralizes product names. **Skip this too. It’s in #106.**
-- #106 names the module tabs. **Merge this one into main** for #101 and #105 together.
+- #106 names the module tabs. **Wait for Codex to refresh it after group 2**, then merge it into main for #101 and #105 together. #113 and #106 both change `docs/api-explorer.html`. Codex will regenerate it with `node tools/scripts/gen-api-explorer.mjs` and refresh generated help.
 
 Run home checks. Compare #97’s counts per [CHECKS.md](CHECKS.md). **Windows** — check MIDI capture in the Designer and labels at 150% scaling.
 
