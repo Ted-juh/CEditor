@@ -47,3 +47,4 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-26, in Claude's chat: question 1, "Final": CONspire, HoSTage, INFOrmant, Interrogator and
   Forger are the names. A trademark search is still Michael's to do before a public release; the
   names stay out of public releases until he says so.
+- 2026-12-26, Michael in Codex's chat, Forger 11.1: one component open at a time in the first version. Saving to the library leaves existing panels unchanged. Users update copies explicitly in CONspire. See `messages/2026-12-26T2136Z-codex-forger-decided.md`.
