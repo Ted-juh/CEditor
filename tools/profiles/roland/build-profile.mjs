@@ -138,7 +138,8 @@ function buildParameter(row, block, address, stripName) {
   // A wire range below zero on an unsigned encoding is a display range printed in the wrong
   // column (the GAIA-2's and JUPITER-X's AMP MOD, -100 - 100 on two nibbles). No byte on the wire
   // can carry it, so the parameter is read-only rather than a control that sends nonsense.
-  const impossible = row.min < 0;
+  // The RD-700GX also prints 0..149 for Arpeggio Style on one 7-bit byte.
+  const impossible = row.min < 0 || row.max > (row.nibbles ? 16 ** row.nibbles - 1 : 127);
   const base = {
     id: `${block.id}.${camel(leafName) || 'value'}`,
     name: printedName,
