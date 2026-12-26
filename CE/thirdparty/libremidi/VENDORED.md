@@ -37,3 +37,8 @@ are upstream. Left out: `tests/` (34 MB), `examples/`, `book/`, `bindings/`. No 
 Clone upstream at a new release tag, copy the same files over this folder, and update the table.
 Check `LICENSE.md` for a change of licence, and the option names above against upstream's
 `CMakeLists.txt`.
+
+Three files upstream has with Windows line endings (`cmake/libremidi.cppwinrt.cmake`,
+`include/libremidi/port_comparison.hpp`, `include/libremidi/port_information.hpp`) are stored here
+with LF, as `.gitattributes` asks of every text file. A comparison with upstream that does not
+ignore line endings shows them as wholly changed; nothing else in them is.
