@@ -206,7 +206,7 @@
   // as one, or the editor trying its show — makes no screens or pages and does not build; the
   // host refuses those commands, and these hide the buttons that would only be refused.
   let player = $derived($hostState.player === true);
-  // Build product is the creator's (CEditor's tab), not a HoSTage program's: those make players.
+  // Build product is the creator's (HoSTage itself), not a product's or a player's: those make players.
   let creator = $derived($hostState.creator);
   let creatorLicenceText = $state('');
   let legacyData = $derived($hostState.product.data);
@@ -1359,12 +1359,12 @@
         name, as a standalone and a VST3, with the show you are running. It goes in a folder you
         choose{#if creator.installer}, with its installer{/if}.
         {#if !creator.standalone && !creator.vst3}
-          <span data-testid="host-build-nothing">This CEditor has no HoSTage programs to build from. An
-          installed CEditor has them in its templates folder; in a source checkout, build
-          CEHostStandalone and CEHostVST3 first.</span>
+          <span data-testid="host-build-nothing">This HoSTage has no programs to build from. An installed
+          HoSTage builds from itself; in a source checkout, build CEHostStandalone and CEHostVST3
+          first.</span>
         {:else if !creator.helpers}
           <span data-testid="host-build-helpers">The plug-in scanner or the live plug-in worker is missing
-          beside CEditor, and every product needs both.</span>
+          beside HoSTage, and every product needs both.</span>
         {:else if !creator.installer}
           <span data-testid="host-build-no-installer">Inno Setup 6 was not found, so a build is the folder
           without an installer. Install Inno Setup 6 (free, from jrsoftware.org) for one; the folder
