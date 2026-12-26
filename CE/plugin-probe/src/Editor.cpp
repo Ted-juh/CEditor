@@ -1,5 +1,12 @@
 #include "Editor.h"
 #include "Page.h"
+#ifdef _WIN32
+ // Give choc the SDK loader declarations before its DynamicLibrary fallback.
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
 #include <choc/gui/choc_WebView.h>
 #include <cstring>
 #ifdef __linux__
