@@ -42,13 +42,15 @@ export function replacementFor(hit, line, decisions = {}) {
   // the namespace id or the files that name the old forms on purpose.
   if (hit.verdict === 'must-not-change') return { leave: 'protected' };
   const settled = hit.verdict === 'cant-tell' && (decisions.change ?? []).includes(hit.file);
-  if (hit.verdict !== 'must-change' && !settled && !(decisions.hostage ?? []).includes(hit.compound))
+  // A HoSTage-only name in any case: 'ceditorpluginscanner.exe' is CEditorPluginScanner's file.
+  const hostage = !!hit.compound && (decisions.hostage ?? []).some((n) => n.toLowerCase() === hit.compound.toLowerCase());
+  if (hit.verdict !== 'must-change' && !settled && !hostage)
     return { leave: 'undecided' };
   if (hit.group === 'generated') return { leave: 'generated' };
   if (BY_HAND.has(hit.group)) return { leave: 'by-hand' };
   // 8.1: HoSTage*, HOSTAGE_* for a name only HoSTage uses: only the product prefix changes.
-  if (hit.compound && (decisions.hostage ?? []).includes(hit.compound))
-    return { to: hit.form.replace(/^CEditor/, 'HoSTage').replace(/^CEDITOR/, 'HOSTAGE'), hostage: true };
+  if (hostage)
+    return { to: hit.form.replace(/^CEditor/, 'HoSTage').replace(/^CEDITOR/, 'HOSTAGE').replace(/^ceditor/, 'hostage'), hostage: true };
   if (hit.to.includes(' ') && line != null) {
     const before = line[hit.at - 1] ?? '';
     const after = line[hit.at + hit.form.length] ?? '';
@@ -192,6 +194,8 @@ export function generators(repo) {
     ['node', ['tools/profiles/roland/make-cc-profiles.mjs'], repo],
     ['node', ['tools/profiles/catalogue.mjs'], repo],
     ['npm', ['run', '-s', 'gen:panel-validator'], web],
+    // The script modules' generated blocks and their cost table, which weighs the preludes in bytes.
+    ['node', ['--import', './CE/web/test/support/register-svelte.mjs', 'tools/scripts/gen-script-modules.mjs', '--write'], repo],
     // The committed panels the collections and the QA sheets write, compared byte for byte by tests.
     ['node', ['tools/scripts/qa/make-qa-panels.mjs'], repo],
     ...['export-control-set-starters', 'export-film-festival', 'export-showcases', 'export-song-book']

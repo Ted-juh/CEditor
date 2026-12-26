@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync
 import os from 'node:os';
 import path from 'node:path';
 
-import { survey } from '../../../tools/scripts/rename-survey.mjs';
+import { survey, surveyFile } from '../../../tools/scripts/rename-survey.mjs';
 import { plan, apply, replacementFor, rewriteText, preflight, VENDORED_HEADERS } from '../../../tools/scripts/rename-apply.mjs';
 
 function repoWith(files) {
@@ -94,6 +94,14 @@ test('without --write nothing changes', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a HoSTage-only name is found in any case', () => {
+  const decisions = { hostage: ['CEditorPluginScanner'] };
+  const line = "(n) => n.toLowerCase() === 'ceditorpluginscanner.exe'";
+  const hits = surveyFile('tools/scripts/build-host-product.mjs', line);
+  assert.equal(rewriteText(line, hits.map((h) => ({ ...h, line: 1 })), decisions).text,
+    "(n) => n.toLowerCase() === 'hostagepluginscanner.exe'");
 });
 
 test('protected and undecided hits are never replaced', () => {

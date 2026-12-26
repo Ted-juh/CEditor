@@ -43,6 +43,10 @@ export const RENAMES = [
   ['.cepanelpkg', '.conspirepkg', 'file type'],
   ['.cepanel', '.conspire', 'file type'],
   ['.ceanim', '.mo-anim', 'file type'],
+  // The same without the dot: withFileExtension ("cepanel"), /\.(cepanel|json)$/.
+  ['cepanelpkg', 'conspirepkg', 'file type'],
+  ['cepanel', 'conspire', 'file type'],
+  ['ceanim', 'mo-anim', 'file type'],
   ['Tedjuh-inc', 'Modus Operandi', 'company'],
   ['Tedjuh', 'Modus Operandi', 'company'],
   ['Tdjh', 'MdOp', 'manufacturer code'],
@@ -60,27 +64,32 @@ const NEEDS_EDGE = (form) => /^[a-z]/.test(form);
 // Some forms end at a word's end: a file type (`.cepanelled` is not `.cepanel`), a format tag
 // (`ceditor-panel-x` is not the `ceditor-panel` tag), and the data folder's name, which inside a
 // longer name (CEditorInstrumentHostServiceTests) is the product's prefix and a HoSTage-only name.
-const ENDS = (from) => from.startsWith('.') || /^ceditor-/.test(from) || from === 'CEditorInstrumentHost';
+const ENDS = (from) => from.startsWith('.') || /^(ceditor-|cepanel|ceanim)/.test(from) || from === 'CEditorInstrumentHost';
+// Inside a regular expression a file type's inner dots are escaped (`\.ceditor-device\.json`).
+const dotted = (from) => from[0] + escape(from.slice(1)).replaceAll('\\.', '\\\\?\\.');
 export const PATTERN = new RegExp(RENAMES.map(([from]) =>
-  (from.startsWith('.') ? escape(from)
+  (from.startsWith('.') ? `\\${dotted(from)}`
     : NEEDS_EDGE(from) ? `(?<![A-Za-z0-9])${escape(from)}` : `(?<![A-Z])${escape(from)}`)
   + (ENDS(from) ? '(?![A-Za-z0-9_-])' : '')).join('|'), 'g');
 
 export function hitsIn(text) {
   const hits = [];
   for (const m of text.matchAll(PATTERN)) {
-    const [from, to, what] = RENAMES.find(([f]) => f === m[0]);
+    const plain = m[0].replaceAll('\\.', '.');
+    const [from, rename, what] = RENAMES.find(([f]) => f === plain);
+    // Escaped as it was found: `\.ceditor-device\.json` becomes `\.mo-device\.json`.
+    const to = m[0] === plain ? rename : rename[0] + rename.slice(1).replaceAll('.', '\\.');
     // The whole name it starts, for targets and options: CEditorPluginWorkerProtocolTests.
-    const compound = /^(CEditor|CEDITOR)/.test(from)
+    const compound = /^(CEditor|CEDITOR|ceditor)/.test(from)
       ? text.slice(m.index).match(/^[A-Za-z0-9_]+/)[0] : from;
-    hits.push({ form: from, to, what, compound, at: m.index });
+    hits.push({ form: m[0], to, what, compound, at: m.index });
   }
   return hits;
 }
 
 /** The name a file would get: every old form in its path replaced as 8.1 says. */
 export function renamedPath(file) {
-  return file.replace(PATTERN, (form) => RENAMES.find(([f]) => f === form)[1]);
+  return file.replace(PATTERN, (form) => RENAMES.find(([f]) => f === form.replaceAll('\\.', '.'))[1]);
 }
 
 // Windows refuses these as a file or folder name, with any extension (8.2: never `con`).
@@ -150,6 +159,11 @@ export function classify(file, line, hit) {
     return { ...base, verdict: 'must-not-change', reason: 'named by our patches in vendored JUCE and the CLAP wrapper' };
   if (file === 'CE/web/test/vendoredJucePatches.test.js')
     return { ...base, verdict: 'must-not-change', reason: 'describes the vendored patches, which keep their names' };
+  // The layered images' XMP prefix, written into files (by the Blender add-on) and read back by name
+  // (`<ceditor:linearEdges>`), like the namespace address it stands for.
+  if (line != null && hit.form === 'ceditor'
+      && (/^ceditor:(linearEdges|colourOf|metal)\b/.test(line.slice(hit.at)) || line.slice(hit.at - 6, hit.at) === 'xmlns:'))
+    return { ...base, verdict: 'must-not-change', reason: 'the XMP prefix of the layered images, written into files' };
   // A hash seed is an identity, not a name: the generators number every control and make every
   // panelGuid from one (festivalKit's `seed: 'ceditor-film'`), so a renamed seed renumbers them all.
   if (/\bseed\s*[:=]/i.test(line ?? ''))

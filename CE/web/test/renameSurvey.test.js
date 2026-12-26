@@ -105,6 +105,10 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('LICENSE', 'Copyright (c) Tedjuh').verdict, 'cant-tell');
   assert.equal(one('CE/web/scripts/festivalKit.js', "export const FILM_KIND = Object.freeze({ seed: 'ceditor-film', script: 'film' });").verdict,
     'must-not-change', 'a hash seed keeps every id made from it');
+  for (const line of ["const block = /<ceditor:linearEdges>([\\s\\S]*?)<\\/ceditor:linearEdges>/.exec(xmp);",
+                      'xmp = \'<rdf:Description xmlns:ceditor="https://github.com/Ted-juh/CEditor/ns/layers/1.0/">\''])
+    assert.ok(surveyFile('CE/web/src/x.js', line).every((h) => h.verdict === 'must-not-change'), line);
+  assert.equal(surveyFile('CMakeLists.txt', 'ceditor:default')[0].verdict, 'must-change', 'only the XMP keys are kept');
   assert.equal(surveyFile('CE/web/test/updateCheck.test.js', String.raw`assert.match(src, /Ted-juh\/CEditor\/releases\/latest/);`)[0].verdict,
     'must-not-change', 'the address inside a regular expression');
 });
