@@ -48,7 +48,3 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
   Forger are the names. A trademark search is still Michael's to do before a public release; the
   names stay out of public releases until he says so.
 - 2026-12-26, Michael in Codex's chat, Forger 11.1: one component open at a time in the first version. Saving to the library leaves existing panels unchanged. Users update copies explicitly in CONspire. See `messages/2026-12-26T2136Z-codex-forger-decided.md`.
-
-**2026-12-26, Forger (step 11), Michael, through Codex** (message `2026-12-26T2136Z-codex-forger-decided.md`):
-- Forger's first version opens one component at a time. CONspire keeps its tabs.
-- Saving to the library doesn't change existing panels. People update copies themselves in CONspire.
