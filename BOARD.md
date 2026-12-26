@@ -10,7 +10,8 @@ working, ready for review, merged.
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | approved by claude (`6d0115a`), ready for Michael’s DAW tests | `codex/mo-step-4-plugin`, PR #94 | Decision 1 after |
 | - | Decision 1 | Michael | | | |
-| - | Measure current JSON behaviour | codex | ready for review (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, draft #97 | Measurement only, step 7 waits |
+| - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, #97 | Michael to merge |
+| - | Map C++ JSON writers and measure precision | codex | in progress | `codex/mo-json-writers` | Measurement only, step 7 waits |
 | 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | 7 | Our own value type | | free | | |
