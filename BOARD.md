@@ -17,7 +17,7 @@ working, ready for review, merged.
 | - | Step 5 data folders and installer script | codex | merged into the survey branch (#100, `9a60954`), 43/43 with the rename tests | `codex/mo-step-5-by-hand` | |
 | 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
-| - | Step 5: which documents change | codex | proposed by claude | `codex/mo-step-5-docs` | |
+| - | Step 5: which documents change | codex | reviewing survey at `9a60954` | `codex/mo-step-5-docs` | |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
