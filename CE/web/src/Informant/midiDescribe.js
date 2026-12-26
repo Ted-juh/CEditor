@@ -123,14 +123,19 @@ export const ROW_LIMIT = 5000;
 /**
  * The rows after a batch from the program. Rows carry a running number, so the list can key them
  * and a paused view can say how many arrived since. Pure: returns new arrays, changes nothing.
+ *
+ * `nameOf(bytes, port)`, when given, says what the message means to the synth on that input, from
+ * its device profile (profileNames.js): `{ name, value }`, `{ plumbing: true }` for a CC that only
+ * chose an NRPN, or null. A SysEx cut short is not named: half a message names nothing reliably.
  */
-export function appendBatch(rows, batch, nextNumber, portNames = {}) {
+export function appendBatch(rows, batch, nextNumber, portNames = {}, nameOf = null) {
   const messages = Array.isArray(batch?.messages) ? batch.messages : [];
   if (!messages.length) return { rows, nextNumber };
   let number = nextNumber;
   const added = messages.map((m) => {
     const bytes = parseHex(m.hex);
     const length = Number(m.length) || bytes.length;
+    const named = nameOf && length === bytes.length ? nameOf(bytes, m.port) : null;
     return {
       number: number++,
       port: m.port,
@@ -139,6 +144,8 @@ export function appendBatch(rows, batch, nextNumber, portNames = {}) {
       hex: m.hex,
       length,
       ...describeMidi(bytes, length),
+      parameter: named?.name ? (named.value ? `${named.name} = ${named.value}` : named.name) : '',
+      plumbing: named?.plumbing === true,
     };
   });
   const all = rows.concat(added);
@@ -150,5 +157,5 @@ export function filterRows(rows, text) {
   const needle = String(text ?? '').trim().toLowerCase();
   if (!needle) return rows;
   return rows.filter((r) =>
-    `${r.kind} ${r.detail} ${r.hex} ${r.portName} ${r.channel ?? ''}`.toLowerCase().includes(needle));
+    `${r.kind} ${r.detail} ${r.parameter ?? ''} ${r.hex} ${r.portName} ${r.channel ?? ''}`.toLowerCase().includes(needle));
 }

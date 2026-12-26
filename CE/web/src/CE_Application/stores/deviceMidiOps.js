@@ -34,9 +34,11 @@ import {
   localCompileParameter,
   localDumpDiagnostics,
   localParseDumpMessage,
+} from './deviceProfileLocalEngine.js';
+import {
   localProfileMode,
   parseProfileSourceText,
-} from './deviceProfileLocalEngine.js';
+} from './deviceProfileSource.js';
 import { queueContinuousParameterSend, discardPendingParameterSends } from './deviceMidiRuntime.js';
 import { initDeviceProfileBridge, normalizeSyncDirection, refreshProfileParameters } from './deviceProfileSession.js';
 import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';

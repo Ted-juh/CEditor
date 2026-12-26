@@ -117,7 +117,7 @@ import {
   deviceWriteUnknownWords, deviceWriteNoProfileWords, deviceBindUnknownWords, DEVICE_OVERRIDES, deviceOverrideValue,
   deviceSetNoNameWords, deviceTimingUnknownWords, deviceNoIdWords, deviceNotOptionsWords, devicePortsDirectionWords, deviceSetNoProfileWords, profileDumpKinds, dumpKindUnknownWords,
 } from './deviceWords.js';
-import { parseProfileSourceText } from '../stores/deviceProfileLocalEngine.js';
+import { parseProfileSourceText } from '../stores/deviceProfileSource.js';
 import { mapDeviceRole } from '../stores/deviceProfileSession.js';
 import {
   defineParameter as defineRuntimeParameter, defineDump as defineRuntimeDump,
