@@ -11,5 +11,6 @@ its pull request is merged.
 | #94 | 4, Panel Probe | Build and run CTest with MSVC using `CE/plugin-probe/README.md`. Follow its DAW checklist in CLAP and VST3. Check 150% scaling, close and reopen mid-drag, and recall a preset while stopped. In VST3 also deactivate and reactivate during a drag. | WebView2 parenting, DPI and real DAW gestures |
 | #95 | 6, HoSTage out | `ctest` (all, Release); `cd CE/web && npm run test:all`; `tools/scripts/package-installer.ps1` and `tools/scripts/package-hostage.ps1` both finish; install HoSTage and check **Project → Build product** is there; check CEditor has no Hostage menu item; **Release checks** before a release (packaging changed) | MSVC, both Windows installers, Inno Setup |
 | #96 | 5, copy converter | After the rename, use the command in #96 with a small folder of your own test files and a new destination. Check the report, open the copies, and verify linked profiles and images. Keep originals. | Windows paths and the renamed app |
+| #97 | Current JSON behaviour | Build `MoValueCorpusTests` in Release and run `ctest --test-dir build/native -C Release -R "^MoValueCorpus$" -V`. Compare the counts with #97. | Check whether MSVC and Windows produce the same numeric results as Linux. |
 
 When a row is done, tell either agent "#NN checked" (or what failed) and we update it.
