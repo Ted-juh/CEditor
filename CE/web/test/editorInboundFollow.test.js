@@ -191,3 +191,32 @@ test('the selector CCs of an NRPN move nothing on their own', () => {
   followInboundMessage({ deviceRole: 'primary', hex: 'B0 62 05' });
   assert.deepEqual(get(deviceRuntimeState), {});
 });
+
+test('a remapped role forgets the NRPN selected before', async () => {
+  const { localCompileParameter } = await import('../src/CE_Application/stores/deviceProfileLocalEngine.js');
+  // The selection came from the old input; the new one's Data Entry is not for it.
+  const source = readText(fileURLToPath(new URL('../../profiles/test/asm-hydrasynth.ceditor-device.json', import.meta.url)));
+  const profile = JSON.parse(source);
+  clearInboundIndexCache();
+  deviceRuntimeState.set({});
+  deviceRoleMappings.set({ primary: { role: 'primary', profileId: profile.id, midiInput: { id: 'a' } } });
+  profileSources.set({ [profile.id]: { profileId: profile.id, source } });
+  // osc.allOscCent's NRPN, selected on input a; its value then arrives on input b.
+  const [select99, select98, coarse, fine] = localCompileParameter(profile, { parameterId: 'osc.allOscCent', value: 64 })
+    .hex.match(/(?:[0-9A-F]{2} ?){3}/g).map((m) => m.trim());
+  followInboundMessage({ deviceRole: 'primary', hex: select99 });
+  followInboundMessage({ deviceRole: 'primary', hex: select98 });
+  deviceRoleMappings.set({ primary: { role: 'primary', profileId: profile.id, midiInput: { id: 'b' } } });
+  followInboundMessage({ deviceRole: 'primary', hex: coarse });
+  followInboundMessage({ deviceRole: 'primary', hex: fine });
+  assert.deepEqual(get(deviceRuntimeState).primary ?? {}, {});
+
+  // The same mapping again, as the store hands it out after another role changed: the selection
+  // made before it is kept.
+  followInboundMessage({ deviceRole: 'primary', hex: select99 });
+  followInboundMessage({ deviceRole: 'primary', hex: select98 });
+  deviceRoleMappings.set({ primary: { role: 'primary', profileId: profile.id, midiInput: { id: 'b' } }, other: { role: 'other' } });
+  followInboundMessage({ deviceRole: 'primary', hex: coarse });
+  followInboundMessage({ deviceRole: 'primary', hex: fine });
+  assert.equal(get(deviceRuntimeState).primary?.['osc.allOscCent'], 64);
+});

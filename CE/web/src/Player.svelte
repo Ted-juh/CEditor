@@ -108,6 +108,7 @@
   // until its value arrives (utils/inboundNrpn.js). Not $state: read per message, never drawn.
   let inboundEntry = null;
   let nrpnReader = null;
+  let nrpnReaderFor = '';
 
   // Until the profile source arrives (it is fetched over the bridge, asynchronously) fall back to
   // the generated map, so inbound never goes backwards from where it was. Both are the same shape
@@ -612,7 +613,14 @@
   // independent of `panel`: the index describes the instrument, not the layout.
   $effect(() => {
     const entry = inboundIndexFor(profileId, $profileSources?.[profileId]?.source);
-    if (entry !== inboundEntry) nrpnReader = entry?.nrpn ? createNrpnReader(entry.nrpn) : null;
+    // A fresh reader for another profile, role or input: a selection made on one says nothing
+    // about the next.
+    const mapping = $deviceRoleMappings?.[deviceRole];
+    const owner = JSON.stringify([deviceRole, mapping?.midiInput?.id ?? '', mapping?.variables ?? {}]);
+    if (entry !== inboundEntry || owner !== nrpnReaderFor) {
+      nrpnReader = entry?.nrpn ? createNrpnReader(entry.nrpn) : null;
+      nrpnReaderFor = owner;
+    }
     inboundEntry = entry ?? null;
     inboundIndex = entry?.index ?? null;
   });

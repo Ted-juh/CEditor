@@ -201,14 +201,18 @@ function mergeRuntimeValues(delta) {
   if (next !== current) deviceRuntimeState.set(next);
 }
 
-// One NRPN reader per device role, for the profile it was made for: an NRPN arrives as several
-// messages, and what CC 99 and 98 selected has to be remembered until CC 6 brings the value.
+// One NRPN reader per device role, for the profile and mapping it was made for: an NRPN arrives as
+// several messages, and what CC 99 and 98 selected has to be remembered until CC 6 brings the value.
+// A remapped role (another input, profile or channel) starts afresh.
 const nrpnReaders = new Map();
-function nrpnReaderFor(role, table) {
+function nrpnReaderFor(role, table, mapping) {
+  // By what the mapping says, not by its object: the store hands out new objects for changes to
+  // other roles, and those must not drop a selection half way through an NRPN.
+  const owner = JSON.stringify([mapping?.profileId ?? '', mapping?.midiInput?.id ?? '', mapping?.variables ?? {}]);
   const held = nrpnReaders.get(role);
-  if (held?.table === table) return held.reader;
+  if (held?.table === table && held.owner === owner) return held.reader;
   const reader = createNrpnReader(table);
-  nrpnReaders.set(role, { table, reader });
+  nrpnReaders.set(role, { table, owner, reader });
   return reader;
 }
 
@@ -239,7 +243,7 @@ export function followInboundMessage(payload) {
   // The role's own variables, because a profile can put two parameters on one controller and tell
   // them apart only by channel — the JP-08's Upper and Lower parts — and which channel each part is
   // on is this session's setting, not the profile's.
-  const hit = decodeInboundWithNrpn(indexed, nrpnReaderFor(role, indexed.nrpn), hex, values,
+  const hit = decodeInboundWithNrpn(indexed, nrpnReaderFor(role, indexed.nrpn, get(deviceRoleMappings)?.[role]), hex, values,
     get(deviceRoleMappings)?.[role]?.variables ?? {});
   if (!hit) return;
 

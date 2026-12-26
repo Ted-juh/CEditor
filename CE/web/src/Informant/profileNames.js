@@ -134,6 +134,8 @@ export function createNamer(loaded) {
       return { name: alternatives(nrpn.ambiguous), value: `${nrpn.value7}: ${nrpn.ambiguous.length} parameters send the same message` };
     }
     if (nrpn?.unknown) {
+      const asCc = asParameter(hex, own);
+      if (asCc) return asCc;
       const { kind, msb, lsb } = nrpn.unknown;
       return { name: `${kind === 'rpn' ? 'RPN' : 'NRPN'} ${msb}:${lsb}`, value: `${nrpn.value7} (not in this profile)` };
     }

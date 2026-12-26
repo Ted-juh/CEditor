@@ -52,6 +52,8 @@ export function buildNrpnTable(profile) {
   return { byNumber, parameters, lowControllers, size: parameters.size };
 }
 
+const hexOf = (bytes) => bytes.slice(0, 3).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+
 function bytesOf(message) {
   if (Array.isArray(message)) return message;
   return String(message ?? '').trim().split(/\s+/).filter(Boolean).map((b) => parseInt(b, 16));
@@ -64,7 +66,8 @@ function bytesOf(message) {
  * read(message) takes one message, as bytes or hex, and returns
  *   { parameterId, value }                    an NRPN of the profile's, complete
  *   { ambiguous: [ids], value7 }              several parameters send exactly this
- *   { unknown: { kind, msb, lsb }, value7 }   an NRPN the profile does not have
+ *   { unknown: { kind, msb, lsb }, value7 }   an NRPN the profile does not have (the CC may still
+ *                                             be one of its own: the caller asks the index)
  *   { plumbing: true, selector: boolean }     a CC that only moved the machine along
  *   null                                      not NRPN at all: read it as an ordinary message
  * A `selector` CC may still be a parameter of its own (the PRO-800 sends one on CC 100): the caller
@@ -116,11 +119,33 @@ export function createNrpnReader(table) {
     const channel = (bytes[0] & 0x0f) + 1;
     const [, controller, data] = bytes;
     const selected = machine.channels?.[channel];
+    const selectedEntries = selected?.msb !== undefined && selected?.lsb !== undefined
+      ? table.byNumber.get(`${selected.kind}:${selected.msb}:${selected.lsb}`) ?? [] : [];
+
+    // Reset All Controllers clears the selection, and with it what was held for it. It is not NRPN
+    // data, so it is still read as an ordinary CC after: the LXR-02 has a parameter on CC 121.
+    // A new selection drops what was held for the old one, or a minilogue's low bits sent before a
+    // reset would land on the next value.
+    if (controller === 121 || SELECTORS.has(controller)) {
+      delete low[channel];
+      delete nullCoarse[channel];
+    }
+    if (controller === 121) {
+      machine = applyNrpnEvents(machine, expressionEventsFromHex(hexOf(bytes))).state;
+      return null;
+    }
+
+    // CC 38 is the fine half only of an NRPN that has one. After a 7-bit NRPN, or one the profile does
+    // not know, it is an ordinary controller: the Peak and Summit put a parameter there.
+    if (controller === 38 && !(selected?.msb === 127 && selected?.lsb === 127)
+        && !selectedEntries.some((entry) => entry.resolution === 14 && !entry.low)
+        && !selectedEntries.some((entry) => entry.low?.controller === 38)) {
+      return null;
+    }
 
     // Korg's low bits, when the NRPN selected on the channel takes them on this controller.
-    if (table.lowControllers.has(controller) && selected?.msb !== undefined && selected?.lsb !== undefined) {
-      const entries = table.byNumber.get(`${selected.kind}:${selected.msb}:${selected.lsb}`) ?? [];
-      if (entries.some((entry) => entry.low?.controller === controller)) {
+    if (table.lowControllers.has(controller)) {
+      if (selectedEntries.some((entry) => entry.low?.controller === controller)) {
         low[channel] = data;
         return { plumbing: true, selector: false };
       }
@@ -140,9 +165,7 @@ export function createNrpnReader(table) {
       }
     }
 
-    // The editor's own reading of the CC, so Reset All Controllers (CC 121) clears the selection.
-    const hex = bytes.slice(0, 3).map((b) => b.toString(16).padStart(2, '0')).join(' ');
-    const { state, assembled } = applyNrpnEvents(machine, expressionEventsFromHex(hex));
+    const { state, assembled } = applyNrpnEvents(machine, expressionEventsFromHex(hexOf(bytes)));
     const moved = state !== machine;
     machine = state;
     for (const reading of assembled) {
@@ -172,6 +195,8 @@ export function createNrpnReader(table) {
 export function decodeInboundWithNrpn(indexed, reader, hex, values, variables) {
   const nrpn = indexed?.nrpn?.size ? reader.read(hex) : null;
   if (nrpn?.parameterId) return { parameterId: nrpn.parameterId, value: nrpn.value };
-  if (nrpn && !(nrpn.plumbing && nrpn.selector)) return null;
+  // A selector or an NRPN the profile does not have may be a CC of its own; anything else NRPN
+  // carried sets nothing by itself.
+  if (nrpn && !(nrpn.plumbing && nrpn.selector) && !nrpn.unknown) return null;
   return decodeInbound(indexed.index, hex, values, variables);
 }
