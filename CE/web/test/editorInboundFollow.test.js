@@ -159,3 +159,27 @@ test('a part on a channel of its own moves its own controls, on the channels the
   assert.equal(valueFor('primary', 'upper.vcf.cutoff'), 32);
   assert.equal(valueFor('primary', 'lower.vcf.cutoff'), 64, 'and the Lower part stayed where it was');
 });
+
+test('connecting a panel forwards the next decoded CC to the preview queue', async (t) => {
+  const { wireDevicePanelPreview } = await import('../src/CE_Application/utils/wireDevicePanelPreview.js');
+  const { deviceParameterValue } = await import('../src/CE_Application/stores/deviceParameterValues.js');
+  const { setDevicePanelPreview } = await import('../src/CE_Application/stores/deviceProfileSession.js');
+  const previous = globalThis.requestAnimationFrame;
+  let flush;
+  globalThis.requestAnimationFrame = callback => { flush = callback; return 1; };
+  t.after(() => {
+    setDevicePanelPreview(null);
+    if (previous) globalThis.requestAnimationFrame = previous;
+    else delete globalThis.requestAnimationFrame;
+  });
+
+  setUp();
+  followInboundMessage({ deviceRole: 'primary', hex: 'B0 66 23' });
+  assert.equal(flush, undefined);
+  assert.equal(valueFor('primary', 'tone1.filter.cutoff'), 35);
+
+  wireDevicePanelPreview();
+  followInboundMessage({ deviceRole: 'primary', hex: 'B0 66 24' });
+  flush();
+  assert.equal(deviceParameterValue('primary', 'tone1.filter.cutoff'), 36);
+});

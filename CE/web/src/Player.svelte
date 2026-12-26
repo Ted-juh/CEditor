@@ -46,6 +46,9 @@
   import { DEFAULT_DEVICE_ROLE } from './CE_Application/stores/deviceConstants.js';
   import { flatControls } from './CE_Application/utils/containment.js';
   import { queueIncomingFeedback, incomingFeedbackEntries, incomingFeedbackPatch } from './CE_Application/utils/incomingFeedback.js';
+  import { wireDevicePanelPreview } from './CE_Application/utils/wireDevicePanelPreview.js';
+
+  wireDevicePanelPreview();
 
   // $state.raw keeps the document cloneable by PanelPreviewSurface. Loads replace it wholesale;
   // script-driven visual writes replace its shallow shell after mutating the addressed field.
