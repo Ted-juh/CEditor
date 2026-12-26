@@ -208,3 +208,13 @@ test('a dated section a decision keeps stays as written, found by its text', asy
   for (const k of decided.keep ?? [])
     assert.ok(keptLines(k.file, readFileSync(path.resolve(import.meta.dirname, '../../..', k.file), 'utf8').split('\n'), { keep: [k] }).size > 0, k.from);
 });
+
+test('rename-run runs the steps in the order the rename needs, each of them a script that exists', async () => {
+  const { STEPS } = await import('../../../tools/scripts/rename-run.mjs');
+  const root = path.resolve(import.meta.dirname, '../../..');
+  assert.deepEqual(STEPS.map((s) => s[0]), ['names and generators', 'data folders and AppId', 'help bundle']);
+  for (const [, , args, cwd] of STEPS.slice(0, 2)) assert.ok(existsSync(path.join(root, cwd, args[0])), args[0]);
+  assert.deepEqual(STEPS[0][2].slice(1), ['--write', '--regenerate']);
+  const pkg = JSON.parse(readFileSync(path.join(root, 'CE/web/package.json'), 'utf8'));
+  assert.ok(pkg.scripts['docs:help'], 'CE/web has docs:help');
+});

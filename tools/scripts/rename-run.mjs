@@ -1,0 +1,58 @@
+// rename-run.mjs — the whole rename of plan step 5, in the order it has to run, as one command.
+//
+//   node tools/scripts/rename-run.mjs          in a clean work tree, with CE/web's npm ci done
+//
+// 1. rename-apply.mjs --write --regenerate   names in files and paths, then every generator
+// 2. rename-by-hand.mjs --write              the data folders and the installer's AppId
+// 3. npm run docs:help (CE/web)               the help bundle, which includes the documents step 2 changed
+// 4. the survey again                         done when nothing is left to change
+//
+// It stops at the first step that fails, and exits 1 when the survey still finds places that must
+// change, listing them. What is left over is reported, not hidden: the update check (by hand, once
+// the repository has its new address) and the records, which stay as written.
+
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+export const STEPS = [
+  ['names and generators', process.execPath, ['tools/scripts/rename-apply.mjs', '--write', '--regenerate'], '.'],
+  ['data folders and AppId', process.execPath, ['tools/scripts/rename-by-hand.mjs', '--write'], '.'],
+  ['help bundle', npm, ['run', '-s', 'docs:help'], 'CE/web'],
+];
+
+/** What the survey still finds, by verdict; `mustChange` lists each place. */
+export async function leftOver(repo) {
+  const { survey } = await import(pathToFileURL(path.join(repo, 'tools/scripts/rename-survey.mjs')).href + `?t=${Date.now()}`);
+  const hits = survey(repo);
+  const by = (v) => hits.filter((h) => h.verdict === v);
+  return { mustChange: by('must-change'), cantTell: by('cant-tell'), mustNotChange: by('must-not-change') };
+}
+
+async function main() {
+  for (const [what, cmd, args, cwd] of STEPS) {
+    console.log(`\n=== ${what}: ${path.basename(cmd)} ${args.join(' ')}`);
+    try {
+      execFileSync(cmd, args, { cwd: path.join(REPO, cwd), stdio: 'inherit', shell: process.platform === 'win32' && cmd === npm });
+    } catch (error) {
+      console.error(`\nSTOPPED at "${what}" (exit ${error.status ?? error.message}). Nothing after it ran.`);
+      process.exit(error.status || 2);
+    }
+  }
+  const left = await leftOver(REPO);
+  const groups = {};
+  for (const h of left.cantTell) groups[h.group || h.reason] = (groups[h.group || h.reason] ?? 0) + 1;
+  console.log(`\n=== survey: ${left.mustChange.length} to change, ${left.cantTell.length} left by decision, ${left.mustNotChange.length} kept on purpose`);
+  for (const [why, n] of Object.entries(groups)) console.log(`  left: ${String(n).padStart(5)}  ${why}`);
+  if (left.mustChange.length) {
+    for (const h of left.mustChange) console.log(`  CHANGE ${h.file}:${h.line}  ${h.form}${h.group ? ` (${h.group})` : ''}`);
+    console.error(`\n${left.mustChange.length} places still have to change: the rename is not finished.`);
+    process.exit(1);
+  }
+  console.log('\nRenamed. Review the diff, then commit it as one change.');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

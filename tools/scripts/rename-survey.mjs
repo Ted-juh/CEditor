@@ -160,7 +160,7 @@ const within = (line, at) => {
 
 // The converter (step 5, item 7), this survey, the rename script and its decisions name the old names
 // on purpose: renamed, the converter could not read Michael's originals, nor the rename find them.
-const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-by-hand\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply|renameByHand)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
+const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-by-hand\.mjs|rename-run\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply|renameByHand)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
 
 const documentNeedsReview = file => /^docs\/design\//.test(file) || /^RELEASE-NOTES\.md$/.test(file) || /CHANGELOG/i.test(file);
 
