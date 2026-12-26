@@ -34,7 +34,11 @@ import { survey, reservedPart } from './rename-survey.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const BY_HAND = new Set(['version', 'plugin-identity', 'installer-appid', 'data-folders', 'update-check']);
+// What a person does. The version (found by text in three places) and the plug-in identity (worked
+// out in C++ and in JavaScript) are not here: 8.2's trap is that their places must change together,
+// and this script changes them all in one run. Leaving one side by hand is what breaks them: the
+// first C++ build of a trial rename failed on PanelIdentitySidecar.h left as it was.
+export const BY_HAND = new Set(['installer-appid', 'data-folders', 'update-check']);
 
 /** What a hit becomes, or null to leave it. */
 export function replacementFor(hit, line, decisions = {}) {

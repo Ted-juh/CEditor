@@ -57,8 +57,8 @@ test('it changes the text 8.1 renames and leaves what 8.2 says a person decides'
     assert.ok(left.some((h) => h.why === 'a space inside an identifier'));
 
     assert.equal(read('README.md'), 'CONspire lives at https://github.com/Ted-juh/CEditor\n', 'the address stays; the name before it changes');
-    assert.equal(read('CMakeLists.txt'), files['CMakeLists.txt'], 'the version line is by hand, the HoSTage-only target undecided');
-    assert.ok(left.some((h) => h.group === 'version' && h.leave === 'by-hand'));
+    assert.match(read('CMakeLists.txt'), /^project\(CONspire VERSION 0\.3\.2\)$/m, 'the version line changes with the two that read it');
+    assert.match(read('CMakeLists.txt'), /add_executable\(CEditorPluginWorkerProtocolTests/, 'the HoSTage-only target is undecided');
     assert.equal(read('docs/design/old.md'), files['docs/design/old.md'], 'a record is not changed unless decided');
     assert.equal(read('tools/scripts/mo-convert-copies.mjs'), files['tools/scripts/mo-convert-copies.mjs'], 'the converter keeps its input names');
 
@@ -80,7 +80,7 @@ test('the decisions file settles cant-tell hits: a record to change, and HoSTage
     assert.match(read('CMakeLists.txt'), /add_executable\(HoSTagePluginWorkerProtocolTests x\.cpp\)/);
     assert.match(read('CMakeLists.txt'), /add_executable\(HoSTageCtrl49ReducerTests y\.cpp\)/);
     assert.match(read('CMakeLists.txt'), /option\(HOSTAGE_REAL_VST_SMOKE /);
-    assert.match(read('CMakeLists.txt'), /^project\(CEditor VERSION/, 'the version line is still by hand');
+    assert.match(read('CMakeLists.txt'), /^project\(CONspire VERSION/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
