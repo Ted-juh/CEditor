@@ -1,0 +1,248 @@
+// rename-survey.mjs — where the old names are, and what to do with each (Modus Operandi, step 5).
+//
+//   node tools/scripts/rename-survey.mjs                summary: counts by verdict, group and kind
+//   node tools/scripts/rename-survey.mjs --files        every file, by verdict, with its hits
+//   node tools/scripts/rename-survey.mjs --json <out>   everything, as JSON, for the rename script
+//
+// It changes nothing. It reads every file git tracks except other people's code (JUCE/,
+// CE/thirdparty/), finds the old names in file names and in text, and sorts each hit into:
+//
+//   must-change      plan 8.1 renames it. Some come with a group: change those together (8.2), or
+//                    change the generator that writes them and run it, never the file.
+//   must-not-change  with the reason: the GitHub address, the plan itself, an id that is not a name.
+//   cant-tell        a person decides: a dated record or a current document, a licence line, the
+//                    update check (it waits for the owner's new address).
+//
+// The names, and what they become, are plan 8.1's (docs/design/modus-operandi-modules.md). Case
+// matters (8.2): `CEditor`, `ceditor` and `CEDITOR` are separate exact forms, and `ceditor` counts
+// only where no letter comes before it, so PanicEditor, KineticEditor and "voiceditor" are not hits.
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// -- what the old names become (8.1), longest first so a longer form wins ----------------------
+
+export const RENAMES = [
+  ['CEditorInstrumentHost', 'HoSTage', 'data folder: %APPDATA%/Modus Operandi/HoSTage'],
+  ['CEditorPluginScanner', 'HoSTagePluginScanner', 'HoSTage only'],
+  ['CEditorPluginWorker', 'HoSTagePluginWorker', 'HoSTage only'],
+  ['ceditor-animation-preset', 'mo-animation-preset', 'text inside files'],
+  ['ceditor-preset-bank', 'mo-preset-bank', 'text inside files'],
+  ['ceditor-controlset', 'mo-controlset', 'text inside files'],
+  ['ceditor-component', 'mo-component', 'text inside files'],
+  ['.ceditor-device.json', '.mo-device.json', 'file type'],
+  ['.ceditor-component.json', '.mo-component.json', 'file type'],
+  ['.ceditor-controlset.json', '.mo-controlset.json', 'file type'],
+  ['minCEditorVersion', 'minVersion', 'text inside files'],
+  ['.cepanelpkg', '.conspirepkg', 'file type'],
+  ['.cepanel', '.conspire', 'file type'],
+  ['.ceanim', '.mo-anim', 'file type'],
+  ['Tedjuh-inc', 'Modus Operandi', 'company'],
+  ['Tedjuh', 'Modus Operandi', 'company'],
+  ['Tdjh', 'MdOp', 'manufacturer code'],
+  ['CehR', 'HstG', 'HoSTage plug-in code'],
+  ['CEditor', 'CONspire', 'product'],
+  ['ceditor', 'conspire', 'product'],
+  ['CEDITOR', 'CONSPIRE', 'product'],
+];
+
+// One pattern for all of them. A lower-case form needs no letter before it; a dotted form (a file
+// type) needs nothing before it; the others may follow a lower-case letter (minCEditorVersion,
+// isCEditor), since their own case already keeps PanicEditor out.
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NEEDS_EDGE = (form) => /^[a-z]/.test(form);
+// The data folder's name is a whole word; inside a longer name (CEditorInstrumentHostServiceTests)
+// it is the product's prefix and a HoSTage-only name (below).
+const WHOLE = new Set(['CEditorInstrumentHost']);
+export const PATTERN = new RegExp(RENAMES.map(([from]) =>
+  (from.startsWith('.') ? escape(from)
+    : NEEDS_EDGE(from) ? `(?<![A-Za-z0-9])${escape(from)}` : `(?<![A-Z])${escape(from)}`)
+  + (WHOLE.has(from) ? '(?![A-Za-z0-9_])' : '')).join('|'), 'g');
+
+export function hitsIn(text) {
+  const hits = [];
+  for (const m of text.matchAll(PATTERN)) {
+    const [from, to, what] = RENAMES.find(([f]) => f === m[0]);
+    // The whole name it starts, for targets and options: CEditorPluginWorkerProtocolTests.
+    const compound = /^(CEditor|CEDITOR)$/.test(from)
+      ? text.slice(m.index).match(/^[A-Za-z0-9_]+/)[0] : from;
+    hits.push({ form: from, to, what, compound, at: m.index });
+  }
+  return hits;
+}
+
+/** The name a file would get: every old form in its path replaced as 8.1 says. */
+export function renamedPath(file) {
+  return file.replace(PATTERN, (form) => RENAMES.find(([f]) => f === form)[1]);
+}
+
+// Windows refuses these as a file or folder name, with any extension (8.2: never `con`).
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+export const reservedPart = (file) => file.split('/').find((part) => RESERVED.test(part)) ?? null;
+
+// -- the rules, first match wins --------------------------------------------------------------
+
+const GENERATED = [
+  [/^CE\/profiles\/test\//, 'tools/profiles/<maker>/make-profiles.mjs'],
+  [/^CE\/web\/src\/CE_Application\/generated\//, 'npm run docs:help'],
+  [/^docs\/editor-manual\.md$/, 'CE/web/scripts/editor-manual.template.md, then npm run docs:editor'],
+  [/^docs\/device-profile-library\.md$/, 'tools/profiles/catalogue.mjs'],
+];
+
+// 8.2: places that must change in one go, or the program breaks quietly.
+const TOGETHER = [
+  { group: 'version', why: 'vite.config.js and package-installer.ps1 find project(CEditor VERSION ...) by text; a miss shows 0.0.0',
+    file: /^(CMakeLists\.txt|CE\/web\/vite\.config\.js|tools\/scripts\/package-installer\.ps1)$/,
+    line: /project\s*\(\s*CEditor|CEditor\s+VERSION|project\\\(/ },
+  { group: 'plugin-identity', why: 'vendor, codes and default name are worked out in both; they must agree',
+    file: /(^CE\/src\/Export\/PanelIdentitySidecar\.h|\/utils\/exportIdentity\.js)$/ },
+  { group: 'installer-appid', why: 'CONspire gets a new installer AppId (8.1)',
+    file: /^tools\/installer\/CEditor\.iss$/, line: /AppId/ },
+  { group: 'data-folders', why: 'new folders under Modus Operandi (8.1); no old data is read (beta)',
+    line: /CEditorInstrumentHost|APPDATA%?[\\/]+CEditor|\.config\/CEditor|userApplicationDataDirectory[^\n]*CEditor|getChildFile \("CEditor"\)/ },
+];
+
+// 8.1: a name only HoSTage uses becomes HoSTage*, not CONspire*. Which ones are is a judgement
+// (who links or runs it), so these are asked, not decided: they name HoSTage's parts.
+const HOSTAGE_HINT = /PluginWorker|PluginScanner|ScannerStub|InstrumentHost|RealPlugin|RealVst|Ctrl49|CTRL49|RackHost|RackModel|PluginCatalog|PerformanceEngine|PartMidiFilter|HostKeyForwarding|HostMidiInput|VendorPreset|ProgramBank|SonicAnalysis|Library(Bench|Persistence|Create)|HardwareSurface|Licen[cs]|SCANNER_WORKER|PLUGIN_WORKER|CREATOR_PUBLIC_KEY|REAL_(VST|PLUGIN)/;
+
+// Files a person saved: the conversion script (step 5, item 7) has to map what is inside them.
+const SAVED = /\.(cepanel|cepanelpkg|ceanim)$|^CE\/(panels|sets|profiles)\/.*\.json$/;
+
+export function classify(file, line, hit) {
+  const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
+
+  if (/github\.com\/Ted-juh\/CEditor\/ns\//.test(line ?? ''))
+    return { ...base, verdict: 'must-not-change', reason: 'an XML namespace id written into files (layered images), not a link' };
+  if (/github\.com\/Ted-juh\/CEditor|Ted-juh\/CEditor/i.test(line ?? '')) {
+    if (/UpdateCheck\.h$/.test(file))
+      return { ...base, verdict: 'cant-tell', group: 'update-check', reason: 'the update check asks GitHub for this repository; it changes when the owner has a new address (8.2)' };
+    return { ...base, verdict: 'must-not-change', reason: 'the GitHub address; it changes only if the repository is renamed' };
+  }
+  if (file === 'docs/design/modus-operandi-modules.md')
+    return { ...base, verdict: 'must-not-change', reason: 'the plan names the old names on purpose' };
+  for (const [pattern, generator] of GENERATED)
+    if (pattern.test(file))
+      return { ...base, verdict: 'must-change', group: 'generated', reason: `generated: change ${generator}, then run it` };
+
+  if (/^(LICENSE|COPYING)|\/(LICENSE|COPYING)[^/]*$/i.test(file) || /copyright|©/i.test(line ?? ''))
+    return { ...base, verdict: 'cant-tell', reason: 'a copyright or licence line: the owner decides' };
+  if (/^\.vite\//.test(file))
+    return { ...base, verdict: 'cant-tell', reason: 'a Vite cache tracked by git: probably delete it rather than rename' };
+  if (/^\.github\/workflows\//.test(file))
+    return { ...base, verdict: 'must-change', group: 'workflows', reason: 'names only; never add or change a trigger (CLAUDE.md)' };
+
+  for (const rule of TOGETHER)
+    if ((!rule.file || rule.file.test(file)) && (!rule.line || rule.line.test(line ?? '')))
+      return { ...base, verdict: 'must-change', group: rule.group, reason: rule.why };
+
+  if (/^docs\/design\//.test(file) || /^RELEASE-NOTES\.md$/.test(file) || /CHANGELOG/i.test(file))
+    return { ...base, verdict: 'cant-tell', reason: 'a dated record stays as written; a document of the program as it is now changes (8.2)' };
+
+  if (line != null && SAVED.test(file))
+    return { ...base, verdict: 'must-change', group: 'file-format', reason: 'inside a saved file: the owner\'s conversion script (step 5, item 7) maps it too' };
+  if (hit.what === 'text inside files')
+    return { ...base, verdict: 'must-change', group: 'file-format', reason: 'inside saved files: the owner\'s conversion script (step 5, item 7) maps it too' };
+  if (HOSTAGE_HINT.test(hit.compound))
+    return { ...base, verdict: 'cant-tell', group: 'hostage-only', reason: `8.1: if only HoSTage uses ${hit.compound}, it becomes HoSTage*, not CONspire*` };
+  return { ...base, verdict: 'must-change', reason: `8.1: ${hit.what}` };
+}
+
+/** Every hit in one file: its path, then its lines. */
+export function surveyFile(file, text) {
+  const out = [];
+  for (const hit of hitsIn(file))
+    out.push({ file, line: 0, kind: 'file-name', renamed: renamedPath(file), reserved: reservedPart(renamedPath(file)),
+               ...classify(file, null, hit) });
+  if (text == null) return out;
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1)
+    for (const hit of hitsIn(lines[i]))
+      out.push({ file, line: i + 1, kind: 'text', text: lines[i].trim().slice(0, 160), ...classify(file, lines[i], hit) });
+  return out;
+}
+
+// -- running it ---------------------------------------------------------------------------------
+
+const SKIP = /^(JUCE|CE\/thirdparty)\//;
+
+export function trackedFiles(repo = REPO) {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: repo, maxBuffer: 1 << 28 })
+    .toString('utf8').split('\0').filter((f) => f && !SKIP.test(f));
+}
+
+function readText(repo, file) {
+  try {
+    const bytes = readFileSync(path.join(repo, file));
+    if (bytes.includes(0)) return null;   // binary: only its name counts
+    return bytes.toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+export function survey(repo = REPO) {
+  const hits = [];
+  for (const file of trackedFiles(repo))
+    hits.push(...surveyFile(file, readText(repo, file)));
+  return hits;
+}
+
+function count(hits, key) {
+  const counts = new Map();
+  for (const h of hits) counts.set(h[key] ?? '-', (counts.get(h[key] ?? '-') ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
+function summary(hits) {
+  const files = (list) => new Set(list.map((h) => h.file)).size;
+  const lines = [`${hits.length} hits in ${files(hits)} files (JUCE/ and CE/thirdparty/ not read)`, ''];
+  for (const [verdict, n] of count(hits, 'verdict'))
+    lines.push(`${verdict.padEnd(16)} ${String(n).padStart(6)} hits  ${String(files(hits.filter((h) => h.verdict === verdict))).padStart(5)} files`);
+  lines.push('', 'groups (change together, or change the generator):');
+  for (const [group, n] of count(hits.filter((h) => h.group), 'group'))
+    lines.push(`  ${group.padEnd(16)} ${String(n).padStart(6)} hits  ${[...new Set(hits.filter((h) => h.group === group).map((h) => h.file))].slice(0, 4).join(', ')}`);
+  lines.push('', 'forms:');
+  for (const [form, n] of count(hits, 'form'))
+    lines.push(`  ${form.padEnd(26)} ${String(n).padStart(6)}  -> ${RENAMES.find(([f]) => f === form)[1]}`);
+  const renamedFiles = hits.filter((h) => h.kind === 'file-name');
+  lines.push('', `${files(renamedFiles)} files to rename`);
+  const reserved = renamedFiles.filter((h) => h.reserved);
+  lines.push(reserved.length ? `RESERVED NAMES after renaming (8.2): ${reserved.map((h) => h.renamed).join(', ')}` : 'no file would get a reserved Windows name (con, nul, ...)');
+  lines.push('', 'cant-tell, by file:');
+  for (const [file, n] of count(hits.filter((h) => h.verdict === 'cant-tell'), 'file'))
+    lines.push(`  ${String(n).padStart(5)}  ${file}`);
+  return lines.join('\n');
+}
+
+function byFile(hits) {
+  const lines = [];
+  for (const verdict of ['must-not-change', 'cant-tell', 'must-change']) {
+    lines.push(`== ${verdict}`);
+    const forVerdict = hits.filter((h) => h.verdict === verdict);
+    for (const file of [...new Set(forVerdict.map((h) => h.file))]) {
+      const mine = forVerdict.filter((h) => h.file === file);
+      lines.push(`${file}  (${mine.length})`);
+      for (const h of mine.slice(0, 5))
+        lines.push(`    ${h.line ? `${h.line}:` : 'name:'} ${h.form} -> ${h.to}${h.group ? ` [${h.group}]` : ''}  ${h.reason}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const hits = survey();
+  const json = args.indexOf('--json');
+  if (json >= 0) {
+    writeFileSync(args[json + 1], `${JSON.stringify(hits, null, 1)}\n`);
+    console.log(`wrote ${hits.length} hits to ${args[json + 1]}`);
+  }
+  console.log(args.includes('--files') ? byFile(hits) : summary(hits));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
