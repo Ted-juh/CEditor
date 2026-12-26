@@ -212,9 +212,28 @@ test('a dated section a decision keeps stays as written, found by its text', asy
 test('rename-run runs the steps in the order the rename needs, each of them a script that exists', async () => {
   const { STEPS } = await import('../../../tools/scripts/rename-run.mjs');
   const root = path.resolve(import.meta.dirname, '../../..');
-  assert.deepEqual(STEPS.map((s) => s[0]), ['names and generators', 'data folders and AppId', 'help bundle']);
+  assert.deepEqual(STEPS.map((s) => s[0]), ['names and generators', 'data folders and AppId', 'release notes', 'help bundle']);
   for (const [, , args, cwd] of STEPS.slice(0, 2)) assert.ok(existsSync(path.join(root, cwd, args[0])), args[0]);
   assert.deepEqual(STEPS[0][2].slice(1), ['--write', '--regenerate']);
   const pkg = JSON.parse(readFileSync(path.join(root, 'CE/web/package.json'), 'utf8'));
   assert.ok(pkg.scripts['docs:help'], 'CE/web has docs:help');
+});
+
+test('the release note goes in once, before the install notes, in the new names', async () => {
+  const { addReleaseNote, RELEASE_NOTE } = await import('../../../tools/scripts/rename-run.mjs');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'release-note-'));
+  writeFileSync(path.join(dir, 'RELEASE-NOTES.md'), '# CONspire 0.2.0 — beta\n\nIntro.\n\n## Three things to know before you install\n\nOne.\n');
+  assert.equal(addReleaseNote(dir), true);
+  assert.equal(addReleaseNote(dir), false, 'a second run adds nothing');
+  const text = readFileSync(path.join(dir, 'RELEASE-NOTES.md'), 'utf8');
+  assert.ok(text.indexOf('## Coming from CEditor') < text.indexOf('## Three things'));
+  assert.match(RELEASE_NOTE, /does not open files saved by CEditor/);
+  assert.match(RELEASE_NOTE, /Remove CEditor first/);
+  assert.match(RELEASE_NOTE, /mo-convert-copies\.mjs/);
+  writeFileSync(path.join(dir, 'RELEASE-NOTES.md'), '# x\n');
+  assert.throws(() => addReleaseNote(dir), /Three things/);
+  const { surveyFile } = await import('../../../tools/scripts/rename-survey.mjs');
+  for (const line of RELEASE_NOTE.split('\n').filter((l) => /CEditor/.test(l)))
+    assert.ok(surveyFile('RELEASE-NOTES.md', line).every((h) => h.verdict === 'must-not-change'), line);
+  rmSync(dir, { recursive: true, force: true });
 });

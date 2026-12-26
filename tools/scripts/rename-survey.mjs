@@ -21,6 +21,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { RELEASE_NOTE } from './rename-release-note.mjs';
+
+const NOTE_LINES = new Set(RELEASE_NOTE.split('\n').map((l) => l.trim()).filter(Boolean));
+const NOTE_LINES_JSON = [...NOTE_LINES].filter((l) => /CEditor/.test(l)).map((l) => JSON.stringify(l).slice(1, -1));
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -162,7 +166,7 @@ const within = (line, at) => {
 
 // The converter (step 5, item 7), this survey, the rename script and its decisions name the old names
 // on purpose: renamed, the converter could not read Michael's originals, nor the rename find them.
-const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-by-hand\.mjs|rename-run\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply|renameByHand)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
+const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-by-hand\.mjs|rename-run\.mjs|rename-release-note\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply|renameByHand)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
 
 const documentNeedsReview = file => /^docs\/design\//.test(file) || /^RELEASE-NOTES\.md$/.test(file) || /CHANGELOG/i.test(file);
 
@@ -174,6 +178,15 @@ export function keepRecord(file, decisions) {
 
 export function classify(file, line, hit) {
   const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
+
+  // The release notes' word on the old name, which rename-run writes after the rename: it names
+  // the old program on purpose.
+  if (file === 'RELEASE-NOTES.md' && line != null && line.trim() && NOTE_LINES.has(line.trim()))
+    return { ...base, verdict: 'must-not-change', reason: 'the release notes tell testers about the old name (step 5.6)' };
+  // The help bundle holds the release notes as one JSON string: the note's lines, escaped.
+  if (file === 'CE/web/src/CE_Application/generated/helpDocs.js' && line != null && hit.at != null
+      && NOTE_LINES_JSON.some((l) => { for (let i = line.indexOf(l); i >= 0; i = line.indexOf(l, i + 1)) if (hit.at >= i && hit.at < i + l.length) return true; return false; }))
+    return { ...base, verdict: 'must-not-change', reason: 'the release notes tell testers about the old name (step 5.6), in the help bundle' };
 
   if (READS_OLD_NAMES.test(file))
     return { ...base, verdict: 'must-not-change', reason: 'the converter and the survey read the old names on purpose' };

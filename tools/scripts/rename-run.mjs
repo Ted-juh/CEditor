@@ -4,24 +4,42 @@
 //
 // 1. rename-apply.mjs --write --regenerate   names in files and paths, then every generator
 // 2. rename-by-hand.mjs --write              the data folders and the installer's AppId
-// 3. npm run docs:help (CE/web)               the help bundle, which includes the documents step 2 changed
-// 4. the survey again                         done when nothing is left to change
+// 3. the release notes                       "Coming from CEditor" (plan step 5.6), in the new names
+// 4. npm run docs:help (CE/web)               the help bundle, which includes the documents steps 2 and 3 changed
+// 5. the survey again                         done when nothing is left to change
 //
 // It stops at the first step that fails, and exits 1 when the survey still finds places that must
 // change, listing them. What is left over is reported, not hidden: the update check (by hand, once
 // the repository has its new address) and the records, which stay as written.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
+import { RELEASE_NOTE } from './rename-release-note.mjs';
+export { RELEASE_NOTE };
+
+const NOTE_BEFORE = '## Three things to know before you install';
+
+/** Puts RELEASE_NOTE into RELEASE-NOTES.md, before the install notes; once. */
+export function addReleaseNote(repo) {
+  const file = path.join(repo, 'RELEASE-NOTES.md');
+  const text = readFileSync(file, 'utf8');
+  const heading = RELEASE_NOTE.split('\n')[0];
+  if (text.includes(heading)) return false;
+  if (!text.includes(NOTE_BEFORE)) throw new Error(`RELEASE-NOTES.md has no "${NOTE_BEFORE}" to put the note before`);
+  writeFileSync(file, text.replace(NOTE_BEFORE, RELEASE_NOTE + NOTE_BEFORE));
+  return true;
+}
+
 export const STEPS = [
   ['names and generators', process.execPath, ['tools/scripts/rename-apply.mjs', '--write', '--regenerate'], '.'],
   ['data folders and AppId', process.execPath, ['tools/scripts/rename-by-hand.mjs', '--write'], '.'],
+  ['release notes', null, addReleaseNote, '.'],
   ['help bundle', npm, ['run', '-s', 'docs:help'], 'CE/web'],
 ];
 
@@ -45,6 +63,10 @@ export async function leftOver(repo, decisions = JSON.parse(readFileSync(path.jo
 
 async function main() {
   for (const [what, cmd, args, cwd] of STEPS) {
+    if (typeof args === 'function') {
+      console.log(`\n=== ${what}: ${args(REPO) ? 'written' : 'already there'}`);
+      continue;
+    }
     console.log(`\n=== ${what}: ${path.basename(cmd)} ${args.join(' ')}`);
     try {
       execFileSync(cmd, args, { cwd: path.join(REPO, cwd), stdio: 'inherit', shell: process.platform === 'win32' && cmd === npm });
