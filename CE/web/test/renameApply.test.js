@@ -111,7 +111,7 @@ test('protected and undecided hits are never replaced', () => {
 
 test('the decisions file names only files that exist and names the survey asks about', async () => {
   const repo = path.resolve(import.meta.dirname, '..', '..', '..');
-  const decisions = JSON.parse(readFileSync(path.join(repo, 'tools/scripts/rename-decisions.json'), 'utf8'));
+  const decisions = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../../tools/scripts/rename-decisions.json'), 'utf8'));
   for (const file of decisions.change) assert.ok(existsSync(path.join(repo, file)), file);
   for (const name of decisions.hostage) assert.match(name, /^(CEditor|CEDITOR)/, name);
   assert.ok(!decisions.hostage.includes('CEditor'), 'the product itself is never HoSTage-only');
@@ -122,7 +122,7 @@ test('the decisions file names only files that exist and names the survey asks a
 
 test('no decision reaches a protected hit, the real decisions file included', () => {
   const repo = path.resolve(import.meta.dirname, '..', '..', '..');
-  const decisions = JSON.parse(readFileSync(path.join(repo, 'tools/scripts/rename-decisions.json'), 'utf8'));
+  const decisions = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../../tools/scripts/rename-decisions.json'), 'utf8'));
   const all = survey(repo);
   for (const file of ['tools/scripts/rename-decisions.json', 'CE/web/test/renameApply.test.js', 'tools/scripts/rename-apply.mjs']) {
     const text = readFileSync(path.join(repo, file), 'utf8');
@@ -189,4 +189,22 @@ test('a value worked out from a name follows it on its line, and only there', as
   assert.match(out[2], /"urn:conspire:com\.modus-operandi\.gaia-filter\.983f0fe7"/);
   assert.match(out[3], /\^com\\\.modus-operandi\\\.gaia-filter/, 'the slug inside a regular expression');
   assert.match(out[4], /@tedjuh/, 'a person keeps their name');
+});
+
+test('a dated section a decision keeps stays as written, found by its text', async () => {
+  const { keptLines, rewriteText } = await import('../../../tools/scripts/rename-apply.mjs');
+  const { surveyFile } = await import('../../../tools/scripts/rename-survey.mjs');
+  const file = 'docs/design/x.md';
+  const text = ['# CEditor now', 'CEditor was', 'still CEditor', 'CEditor again', '## Open', 'CEditor later'].join('\n');
+  const decisions = { change: [file], keep: [{ file, from: 'CEditor was', to: 'still' }, { file, from: '## Open', to: 'end' }] };
+  assert.deepEqual([...keptLines(file, text.split('\n'), decisions)], [2, 3, 5, 6]);
+  const hits = text.split('\n').flatMap((l, i) => surveyFile(file, l).map((h) => ({ ...h, line: i + 1 })));
+  const out = rewriteText(text, hits, decisions).text.split('\n');
+  assert.deepEqual(out, ['# CONspire now', 'CEditor was', 'still CEditor', 'CONspire again', '## Open', 'CEditor later']);
+  assert.throws(() => keptLines(file, ['a'], { keep: [{ file, from: 'missing' }] }), /is not a line/);
+
+  // Every section the real decisions keep is found in its document.
+  const decided = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../../tools/scripts/rename-decisions.json'), 'utf8'));
+  for (const k of decided.keep ?? [])
+    assert.ok(keptLines(k.file, readFileSync(path.resolve(import.meta.dirname, '../../..', k.file), 'utf8').split('\n'), { keep: [k] }).size > 0, k.from);
 });

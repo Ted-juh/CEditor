@@ -3,7 +3,8 @@
     "change": "Plan 8.2: dated documents are records and stay as written. These three describe the program as it is: the index of docs/design (it names current paths), and the two modules written as manual pages.",
     "hostage": "Plan 8.1: a name only HoSTage uses becomes HoSTage* or HOSTAGE_*. Checked on claude/mo-step-6-hostage (#95): none of these appears in the editor own sources, its bridge or its installer. Licensing is HoSTage Creator licence only (CMakeLists, CEDITOR_CREATOR_PUBLIC_KEY_FILE).",
     "remove": "A Vite dependency cache committed by mistake; .vite/ is a cache, not a source.",
-    "records": "Everything else the survey cannot tell is a record: docs/design/* (dated, with a status line), its release-audit folder, RELEASE-NOTES.md."
+    "records": "Everything else the survey cannot tell is a record: docs/design/* (dated, with a status line), its release-audit folder, RELEASE-NOTES.md.",
+    "keep": "Dated sections inside documents that otherwise change (Codex, hub 2026-12-26T1847Z): what was true then stays as written. Anchored by text, so a merge that moves them does not move what is kept."
   },
   "change": [
     "docs/design/README.md",
@@ -62,5 +63,43 @@
   ],
   "remove": [
     ".vite/"
+  ],
+  "keep": [
+    {
+      "file": "docs/design/control-set-integration.md",
+      "from": "The September 2026 integration brings",
+      "to": "and other instruments. Those pictures were not evidence"
+    },
+    {
+      "file": "docs/design/control-sets.md",
+      "from": "# Control sets — one design, every control",
+      "to": "the knob body's colour if that reads"
+    },
+    {
+      "file": "docs/design/ce-patch-module.md",
+      "from": "## Open decisions",
+      "to": "end"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [Hostage integration audit](instrument-host-integration-audit.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [HoSTage dock: the Chain tab](hostage-dock-chain-design.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [HoSTage: the smaller Build features](hostage-build-small-design.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [Four more ways in](import-formats.md)"
+    },
+    {
+      "file": "docs/design/plugin-process-isolation.md",
+      "from": "Automatic Failover's native completion gate passed on 2026-09-03",
+      "to": "own workers and restored captured state successfully."
+    }
   ]
 }

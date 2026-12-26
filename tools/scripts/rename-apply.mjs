@@ -124,8 +124,31 @@ export function plan(hits, decisions = {}) {
 }
 
 /** A file's text with every allowed replacement made, and what was left. */
+/** The lines a decision keeps as written: dated sections of a document that otherwise changes.
+    decisions.keep is a list of { file, from, to }: the section starts at the first line that starts
+    with `from` (spaces ignored) and ends at the first after it that starts with `to`, "end" for the
+    file's last line, or at `from`'s own line when there is no `to`. Text, not line numbers, so a
+    merge that moves the section does not move what is kept; a `from` that is not found is an error. */
+export function keptLines(file, lines, decisions = {}) {
+  const kept = new Set();
+  for (const k of (decisions.keep ?? []).filter((k) => k.file === file)) {
+    const starts = (i, text) => lines[i].trim().startsWith(text.trim());
+    const first = lines.findIndex((_, i) => starts(i, k.from));
+    if (first < 0) throw new Error(`keep: "${k.from}" is not a line of ${file}`);
+    let last = first;
+    if (k.to === 'end') last = lines.length - 1;
+    else if (k.to) {
+      last = lines.findIndex((_, i) => i > first && starts(i, k.to));
+      if (last < 0) throw new Error(`keep: "${k.to}" does not follow "${k.from}" in ${file}`);
+    }
+    for (let i = first; i <= last; i += 1) kept.add(i + 1);
+  }
+  return kept;
+}
+
 export function rewriteText(text, hits, decisions = {}) {
   const lines = text.split('\n');
+  const kept = hits.length ? keptLines(hits[0].file, lines, decisions) : new Set();
   const byLine = new Map();
   for (const h of hits) {
     if (!byLine.has(h.line)) byLine.set(h.line, []);
@@ -133,6 +156,10 @@ export function rewriteText(text, hits, decisions = {}) {
   }
   const left = [];
   for (const [n, lineHits] of byLine) {
+    if (kept.has(n)) {
+      left.push(...lineHits.map((h) => ({ ...h, leave: 'record', why: 'a dated section kept as written (decisions.keep)' })));
+      continue;
+    }
     const r = rewriteLine(lines[n - 1], lineHits, decisions);
     lines[n - 1] = r.line;
     left.push(...r.left);
