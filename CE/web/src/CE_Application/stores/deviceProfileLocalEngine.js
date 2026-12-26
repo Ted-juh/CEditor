@@ -433,6 +433,18 @@ export function encodeParameterValue(parameter, value) {
   return encodeWireValue(parameter, value);
 }
 
+function encodeNibbles(parameter, number) {
+  const { nibbles, error } = nibbleCount(parameter);
+  if (error) return { error };
+  const max = 16 ** nibbles;
+  if (!(number >= 0 && number < max)) {
+    return { error: `Nibbled value outside 0-${max - 1} for ${parameter.id ?? ''}` };
+  }
+  const bytes = [];
+  for (let shift = (nibbles - 1) * 4; shift >= 0; shift -= 4) bytes.push((number >> shift) & 0x0f);
+  return { bytes, number, normalized: max > 1 ? number / (max - 1) : 0, displayed: String(number) };
+}
+
 function encodeWireValue(parameter, value) {
   const encoding = String(parameter?.encoding?.type ?? 'u7');
   const id = parameter?.id ?? '';
@@ -451,8 +463,13 @@ function encodeWireValue(parameter, value) {
     // A choice with a 14-bit encoding carries 0 - 16383, in two bytes as a 14-bit number does (the
     // Hydrasynth's OSC2 Mode "WaveScan" is 1 * 128 + 1), as DeviceProfileEngine.cpp encodes it.
     const wide = encoding === 'u14' || encoding === '14bit' || encoding === 'u14-msb-lsb' || encoding === 'u14-lsb-msb';
-    if (!Number.isInteger(number) || number < 0 || number > (wide ? 16383 : 127)) return { error: `Choice encoded value outside MIDI data byte range for ${parameter.id ?? ''}` };
-    const bytes = !wide ? [number] : encoding === 'u14-lsb-msb' ? [number & 0x7f, (number >> 7) & 0x7f] : [(number >> 7) & 0x7f, number & 0x7f];
+    const nibbled = encoding === 'nibbled';
+    if (!Number.isInteger(number) || number < 0 || (!nibbled && number > (wide ? 16383 : 127))) {
+      return { error: `Choice encoded value outside MIDI data byte range for ${parameter.id ?? ''}` };
+    }
+    const encoded = nibbled ? encodeNibbles(parameter, number) : null;
+    if (encoded?.error) return encoded;
+    const bytes = encoded?.bytes ?? (!wide ? [number] : encoding === 'u14-lsb-msb' ? [number & 0x7f, (number >> 7) & 0x7f] : [(number >> 7) & 0x7f, number & 0x7f]);
     return { bytes, number, semantic: choice.id,
       normalized: choices.length > 1 ? choices.indexOf(choice) / (choices.length - 1) : 1,
       displayed: choice.label || choice.id };
@@ -524,18 +541,7 @@ function encodeWireValue(parameter, value) {
     const wire = number & 0x3fff;
     return { bytes: [wire & 0x7f, (wire >> 7) & 0x7f], number, normalized: (number + 8192) / 16383, displayed: String(number) };
   }
-  if (encoding === 'nibbled') {
-    const { nibbles, error } = nibbleCount(parameter);
-    if (error) return { error };
-    const max = 16 ** nibbles;
-    const number = rounded;
-    if (!(number >= 0 && number < max)) {
-      return { error: `Nibbled value outside 0-${max - 1} for ${id}` };
-    }
-    const bytes = [];
-    for (let shift = (nibbles - 1) * 4; shift >= 0; shift -= 4) bytes.push((number >> shift) & 0x0f);
-    return { bytes, number, normalized: max > 1 ? number / (max - 1) : 0, displayed: String(number) };
-  }
+  if (encoding === 'nibbled') return encodeNibbles(parameter, rounded);
   if (encoding === 's7') {
     // Signed 7-bit: the value plus its bias (64 unless the profile says otherwise), the reverse of
     // decodeParameterValue's s7 branch, and what DeviceProfileEngine.cpp and the DPD's codecs.mjs

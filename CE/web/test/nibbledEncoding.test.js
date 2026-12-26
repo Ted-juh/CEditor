@@ -175,3 +175,12 @@ test('the checksum covers the nibbles that are actually sent', () => {
   const sum = covered.reduce((n, b) => n + b, 0);
   assert.equal(checksum, (128 - (sum % 128)) % 128, 'the checksum does not match the bytes it covers');
 });
+
+test('AX-Edge Program Tone sends portamento time and the TONE choice as two nibbles', () => {
+  const profile = JSON.parse(readText(fileURLToPath(
+    new URL('../../profiles/test/roland-ax-edge.ceditor-device.json', import.meta.url))));
+  for (const [value, expected] of [[127, '07 0F'], ['tone', '08 00']]) {
+    const sent = localCompileParameter(profile, { parameterId: 'part1.portamentoTime', value });
+    assert.equal(sent.transaction.encodedValueHex, expected);
+  }
+});
