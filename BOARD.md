@@ -19,7 +19,7 @@ working, ready for review, merged.
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
-| - | Home checks for Michael | codex | implementing and testing with local substitutes | `codex/home-checks` | from `60d5fdf` |
+| - | Home checks for Michael | codex | ready for review at `f68bb27`, PowerShell 7 dry run and mock checks passed | `codex/home-checks`, draft #104 | Windows PowerShell 5.1 pending |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
