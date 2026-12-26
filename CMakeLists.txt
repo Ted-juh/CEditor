@@ -2453,6 +2453,20 @@ ce_configure_test(CEditorPlayerScriptTests)
     message(STATUS "CEditor: build target CEditorScriptingTests and run it to verify the engine.")
 endif()
 
+# Characterise JSON precision at existing save boundaries.
+add_executable(MoJsonWriterTests
+    "${CE_ROOT}/src/Performance/PatternModel.cpp"
+    "${CE_ROOT}/src/InstrumentHost/RackModel.cpp"
+    "${CE_ROOT}/src/InstrumentHost/Library.cpp"
+    "${CE_ROOT}/src/InstrumentHost/LibraryStore.cpp"
+    "${CE_ROOT}/tests/MoJsonWriterTests.cpp"
+)
+target_compile_features(MoJsonWriterTests PRIVATE cxx_std_23)
+target_include_directories(MoJsonWriterTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(MoJsonWriterTests PRIVATE ce_sqlite juce::juce_core juce::juce_cryptography)
+add_test(NAME MoJsonWriters COMMAND MoJsonWriterTests)
+ce_configure_test(MoJsonWriterTests)
+
 if(WIN32 AND TARGET CEHostStandalone AND TARGET CEditorPluginScanner AND TARGET CEditorPluginWorker)
     # Refresh both helpers even on an incremental build that does not relink the host.
     add_custom_target(HoSTageWindows
