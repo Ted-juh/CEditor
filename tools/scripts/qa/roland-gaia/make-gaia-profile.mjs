@@ -525,7 +525,7 @@ function dt1Hex(deviceId, address, value) {
 function buildTests(deviceId, parameters) {
   const byId = new Map(parameters.map((p) => [p.id, p]));
   const vectors = [
-    { name: 'Universal Identity Request', kind: 'identityRequest', expectedHex: `F0 7E ${formatBytes([deviceId])} 06 01 F7` },
+    { name: 'Universal Identity Request', kind: 'identityRequest', expectedHex: 'F0 7E 7F 06 01 F7' },
     // Both engines run a request test by its id. The manual's user-patch
     // example has no such request, so gaiaProfile.test.js checks it separately.
     {

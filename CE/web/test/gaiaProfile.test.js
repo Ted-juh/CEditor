@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 import { addressFor, addressForUserPatch, buildProfile, rq1Hex } from '../../../tools/scripts/qa/roland-gaia/make-gaia-profile.mjs';
 import {
-  localCompileDeviceRequest, localCompileParameter, localCompilePresetRecall, localParseDumpMessage,
+  localCompileDeviceRequest, localCompileIdentityRequest, localCompileParameter, localCompilePresetRecall, localParseDumpMessage,
 } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 import {
   BLOCK_SIZES, BLOCKS, PATCH_ARPEGGIO_COMMON, PATCH_COMMON, PATCH_DELAY, PATCH_DISTORTION,
@@ -77,6 +77,12 @@ test('the profile reproduces the manual\'s DT1 example, byte for byte', () => {
 
 test('the generator reproduces the manual\'s RQ1 example, byte for byte', () => {
   assert.equal(rq1Hex(profile.variables.deviceId, addressForUserPatch(1, BLOCKS.reverb), BLOCK_SIZES.reverb), MANUAL_EXAMPLE_2);
+});
+
+test('the universal identity vector uses all call even when the patch uses device 17', () => {
+  const vector = profile.tests.find((t) => t.kind === 'identityRequest');
+  assert.equal(vector.expectedHex, 'F0 7E 7F 06 01 F7');
+  assert.equal(localCompileIdentityRequest(profile).transaction.hex, vector.expectedHex);
 });
 
 test('the reverb test in the profile compiles through the engine as a request', () => {

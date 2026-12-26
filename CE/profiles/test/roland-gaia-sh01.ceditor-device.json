@@ -46100,7 +46100,7 @@
     {
       "name": "Universal Identity Request",
       "kind": "identityRequest",
-      "expectedHex": "F0 7E 10 06 01 F7"
+      "expectedHex": "F0 7E 7F 06 01 F7"
     },
     {
       "name": "Reverb block request in the temporary patch",
