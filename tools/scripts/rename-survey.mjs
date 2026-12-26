@@ -26,6 +26,10 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 
 // -- what the old names become (8.1), longest first so a longer form wins ----------------------
 
+// Inno uses this fixed identity for every subsequent CONspire upgrade.
+const OLD_APP_ID = 'A596A8F4-643D-48E0-9E17-E0A9EADAF3CB';
+export const CONSPIRE_APP_ID = 'A2A27CEB-3650-443D-AED0-446E9B4F4792';
+
 export const RENAMES = [
   ['CEditorInstrumentHost', 'HoSTage', 'data folder: %APPDATA%/Modus Operandi/HoSTage'],
   // The vendor's slug, as exportIdentity.js and PanelIdentitySidecar.h make it for a CLAP id and an
@@ -132,7 +136,9 @@ const TOGETHER = [
   { group: 'plugin-identity', why: 'vendor, codes and default name are worked out in both; they must agree',
     file: /(^CE\/src\/Export\/PanelIdentitySidecar\.h|\/utils\/exportIdentity\.js)$/ },
   { group: 'installer-appid', why: 'CONspire gets a new installer AppId (8.1)',
-    file: /^tools\/installer\/CEditor\.iss$/, line: /AppId.*/ },
+    file: /^tools\/installer\/(CEditor|CONspire)\.iss$/, line: /AppId.*/ },
+  { group: 'data-folders', why: 'settings and machine id use the same application folder (8.1)',
+    file: /^CE\/src\/(AppSettings|Player\/PluginProcessor)\.h$/, line: /options\.folderName\s*=\s*"CEditor"/ },
   { group: 'data-folders', why: 'new folders under Modus Operandi (8.1); no old data is read (beta)',
     line: /CEditorInstrumentHost(?![A-Za-z0-9_])|APPDATA%?[\\/]+CEditor|\.config\/CEditor|userApplicationDataDirectory[^\n]*CEditor|getChildFile \("CEditor"\)/ },
 ];
@@ -154,7 +160,7 @@ const within = (line, at) => {
 
 // The converter (step 5, item 7), this survey, the rename script and its decisions name the old names
 // on purpose: renamed, the converter could not read Michael's originals, nor the rename find them.
-const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
+const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-by-hand\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply|renameByHand)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
 
 export function classify(file, line, hit) {
   const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
@@ -227,6 +233,15 @@ export function surveyFile(file, text) {
                ...classify(file, null, hit) });
   if (text == null) return out;
   const lines = text.split('\n');
+  // The old installer id contains no product name. Only this exact directive belongs to 8.1.
+  if (/^tools\/installer\/(CEditor|CONspire)\.iss$/.test(file)) {
+    const form = OLD_APP_ID;
+    lines.forEach((line, i) => {
+      if (line.trim() !== 'AppId={{' + form + '}') return;
+      const hit = { form, to: CONSPIRE_APP_ID, at: line.indexOf(form), what: 'installer AppId' };
+      out.push({ file, line: i + 1, kind: 'text', text: line.trim(), ...hit, ...classify(file, line, hit) });
+    });
+  }
   for (let i = 0; i < lines.length; i += 1)
     for (const hit of hitsIn(lines[i]))
       out.push({ file, line: i + 1, at: hit.at, kind: 'text', text: lines[i].trim().slice(0, 160), ...classify(file, lines[i], hit) });
@@ -276,7 +291,7 @@ function summary(hits) {
   lines.push('', 'forms:');
   // A form found escaped (`.ceditor-device\.json`) counts with its plain spelling.
   for (const [form, n] of count(hits.map((h) => ({ ...h, form: h.form.replaceAll('\\.', '.') })), 'form'))
-    lines.push(`  ${form.padEnd(26)} ${String(n).padStart(6)}  -> ${RENAMES.find(([f]) => f === form)[1]}`);
+    lines.push(`  ${form.padEnd(26)} ${String(n).padStart(6)}  -> ${form === OLD_APP_ID ? CONSPIRE_APP_ID : RENAMES.find(([f]) => f === form)[1]}`);
   const renamedFiles = hits.filter((h) => h.kind === 'file-name');
   lines.push('', `${files(renamedFiles)} files to rename`);
   const reserved = renamedFiles.filter((h) => h.reserved);

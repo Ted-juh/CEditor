@@ -21,8 +21,8 @@
 // "change" settles cant-tell hits in those files as must-change; "hostage" renames those compound
 // names to HoSTage* rather than CONspire* (8.1: a name only HoSTage uses).
 //
-// Afterwards: run the generators (--regenerate does, in GENERATORS' order), go through the by-hand
-// list, regenerate once more (the help bundle bakes in documents changed by hand), then run the
+// Afterwards: run the generators (--regenerate does, in GENERATORS' order), run rename-by-hand.mjs
+// --write, check the remaining list, regenerate once more (help includes the docs), then run the
 // survey again. Done when it finds only must-not-change and settled cant-tell hits (step 5).
 
 import { execFileSync } from 'node:child_process';
@@ -229,7 +229,6 @@ export async function generatorOrder(repo) {
 
 // 8.2 items no survey can see, because the line holds no old name.
 export const ALWAYS_BY_HAND = [
-  'tools/installer/CEditor.iss (CONspire.iss after the rename): a new AppId GUID for CONspire (8.1)',
   'CE/src/UpdateCheck.h: the release address, once the owner has chosen one (8.2)',
 ];
 
