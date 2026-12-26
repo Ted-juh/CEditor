@@ -8,9 +8,9 @@ working, ready for review, merged.
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
 | 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`), waiting for Michael | `codex/mo-step-2-web`, PR #91 | |
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
-| 4 | One small plugin without JUCE | codex | ready for re-review (gesture fixes in `6d0115a`) | `codex/mo-step-4-plugin`, draft PR #94 | |
+| 4 | One small plugin without JUCE | codex | approved by claude (`6d0115a`); mark ready, then Michael (and his DAW tests) | `codex/mo-step-4-plugin`, PR #94 | Decision 1 after |
 | - | Decision 1 | Michael | | | |
-| 5 | Rename everything | survey: claude; conversion script (item 7): codex; rename: claude | survey and conversion script working; rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert`, `claude/mo-step-5-rename` | Questions 1 and 2: answered |
+| 5 | Rename everything | survey: claude (pushed, review: codex); conversion script (item 7): codex; rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert`, `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
