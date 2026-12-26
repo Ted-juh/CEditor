@@ -15,6 +15,7 @@ its pull request is merged.
 | #101 | 9.1, Designer | Check capture isolation in both split positions and in the separate tab as described below. | Windows UI and MIDI input. |
 | #104 | Home checks | In Windows PowerShell 5.1 run `.\tools\scripts\home-checks.ps1 -WhatIf`, then in x64 VS Developer PowerShell run `.\tools\scripts\home-checks.ps1` and compare the printed summary with the dated file. | Linux verification used PowerShell 7 and stand-in commands. |
 | #106 | Step 5.4 module tabs | From New open Forger (components), Interrogator (device profiles) and Diversion (animations) with a panel open. At 150% scaling check the tab prefix and document name, the overflow menu, the library’s **Open in Forger (components)**, the bindings’ **Interrogator (device profiles)** and the picker’s **Open in Interrogator (device profiles)** for clipping or awkward wrapping. | Windows WebView2 scaling |
+| #107 | Step 5 panel and profile loading | Run `node tools/scripts/open-all.mjs`. Expect zero failures. Build `cmake --build build/native --config Release --target CEditorDeviceProfileTests` and run `ctest --test-dir build/native -C Release -R '^DeviceProfileEngine$' --output-on-failure` for the full GAIA SH-01 vectors. | Windows MSVC |
 
 When a row is done, tell either agent "#NN checked" (or what failed) and we update it.
 
