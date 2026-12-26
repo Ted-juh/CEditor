@@ -1,4 +1,5 @@
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { helpBundle } from './scripts/generate-help-bundle.mjs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -170,7 +171,7 @@ export function keepOcrLanguageName(asset) {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
+  plugins: [helpBundle, workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
   define: {
     __APP_BUILD__: JSON.stringify(buildStamp()),
   },
