@@ -1,133 +1,50 @@
 # CLAUDE.md
 
 Working notes for Claude Code in this repository. Read this before touching anything, and read
-[the CI section](#ci-is-free-here-and-that-is-not-a-licence-to-iterate-against-it) before you push.
+[Tests and CI](#tests-and-ci) before you push.
 
 ---
 
-## CI is free here, and that is not a licence to iterate against it
+## Tests and CI
 
-**This repository is public, so GitHub Actions costs nothing.** Standard GitHub-hosted runners are
-free and unmetered on public repositories, and `windows-latest` is a standard runner. There is no
-allowance to exhaust and no 2× multiplier to pay.
+- Never start a GitHub Actions run, and never re-run one. Only Michael does that.
+- Never add or change a workflow trigger.
+- Run only the tests that cover your change, then push.
+- Michael runs the full test suites on his own PC. Tell him which ones to run.
+- Don't wait for CI. No CI result on a pull request is normal.
+- A build on Linux doesn't check MSVC or code behind `#if JUCE_WINDOWS`. GCC and Clang accept some
+  code that MSVC refuses. Say so when you report a change to C++ code.
 
-Checked rather than assumed, on 2026-08-23:
+Every workflow in `.github/workflows/` starts only by hand, from the Actions tab. A push or a pull
+request starts nothing. So compile a change to `CE/src/**` here before you push
+([Local verification](#local-verification) says how): nothing else compiles it before Michael does.
+Commit `ba41774` is the kind of thing only MSVC finds: it fixed a `C3861` that GCC and Clang both
+accept, caused by a function behind the wrong `#if`.
 
-- The repo API reports `"private": false, "visibility": "public"`.
-- `GET /repos/Ted-juh/CEditor/actions/runs/32562104194/timing` — run #161, a full Windows build
-  that took 21.9 minutes of wall clock — returns `billable.WINDOWS.total_ms: 0`. Nothing to bill is
-  what zero billable milliseconds means.
+**Release checks.** `.github/workflows/release-checks.yml` holds the three slowest checks: a
+plug-in with C++, C# and Java handlers exported the way an installed CEditor exports one (its
+provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for every handler having
+run; the installer packaged end to end; and the Blender add-on (`tools/blender/ceditor_layers.py`)
+held to Blender's own renders of a knob and a fader. Michael starts it before a release. Tell him
+when a change touches the exporter, the native-handler loader, the packaging or the add-on. Two of
+its three parts run here: `tools/scripts/nativeHandlers/probe-panel.mjs` says how for the handlers;
+for the add-on, `apt-get install blender`, then
+`blender -b --factory-startup --python tools/blender/test_ceditor_layers.py -- <out-dir>` (two or
+three minutes); add `--fixture` to regenerate the web suite's
+`CE/web/test/fixtures/blender-knob.psd` and its references after changing what the add-on writes.
 
-### Why this file used to say the opposite
+## The Modus Operandi plan
 
-It is worth recording, because the claim was emphatic and somebody will be tempted to put it back.
-Commit `e91a55f` (2026-08-21) introduced a section headed "CI minutes are a hard budget", stating
-that the allowance was "close to exhausted" and that Windows runners "bill at 2× minutes". The
-second half is true of private repositories and irrelevant to a public one.
-
-Whether the repo was private then and has since been flipped, or whether the allowance was asserted
-without checking visibility, is not recoverable from here — GitHub does not expose a history of it.
-Either way the rules were derived from a cost that is not being charged today, and the lesson is the
-same in both cases: the premise was never in the file, only the conclusion, so nobody could check
-it. That is why the evidence above is written down with the run number in it.
-
-**The condition that brings it back.** If this repository is ever made private, all of it becomes
-true again the same minute — Windows at 2×, a monthly allowance, and a hung run at
-`timeout-minutes: 90` costing 180 minutes. Larger or custom runners bill even on a public repo. If
-either changes, restore the budget framing; until then, do not reason about CI as if it were
-metered.
-
-### The rules that survive, and what actually justifies them
-
-Most of the old rules were right for the wrong reason. A CI run costs no money and still costs
-sixteen minutes of somebody's attention (four jobs side by side; `ci.yml`'s header has the timings)
-and a main branch that may be broken while they wait.
-
-1. **Verify locally, then push.** Unchanged, and it was never really about minutes: a red run is
-   sixteen minutes of *your* wall clock before you learn anything, and everything except the
-   Windows-only targets runs on this machine — see [Local verification](#local-verification).
-2. **Batch your commits.** Commit locally as often as you like. Push when the change is *finished
-   and locally green*. One push per completed change keeps the run history a record of changes
-   rather than of keystrokes.
-3. **Do not iterate against the runner.** `concurrency: cancel-in-progress` is set, so a second
-   push kills the first run mid-flight. Pushing three speculative fixes does not get you three
-   answers — it gets you one, sixteen minutes later, and you will not know which fix produced it.
-4. **Use `[skip ci]` for changes that cannot affect the build.** Markdown and docs, comments,
-   `.gitignore`, `LICENSE`, review notes. Not a saving any more — a signal-to-noise one. A run
-   history where every entry means something is a history somebody reads.
-
-   ```
-   git commit -m "docs: correct the export gate ordering [skip ci]"
-   ```
-
-   GitHub honours `[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]` and `[actions skip]` on
-   `push` and `pull_request` events. What counts is the **head commit of the push** — so if you are
-   pushing several commits, the marker must be on the last one. Never put it on the final commit of
-   a change that does need verifying; a skipped run on real code is worse than no run, because it
-   looks green.
-5. **When CI is red, reproduce it locally before pushing a fix.** Read the job log, make the
-   failure happen here, fix everything you can see, then push once. You may now push a second time
-   without it costing anything, which is exactly why the discipline has to come from somewhere
-   else: a fix you have not reproduced is a guess, and guessing at sixteen minutes a turn is slow
-   however free it is.
-6. **Do not widen CI without asking.** Kept, with a different justification — not cost, but that
-   the shape of the project's automation is the owner's call, and every job added is time on
-   every future PR. No new workflow, no extra job, no build matrix, no `schedule:` trigger, no
-   `push:` on all branches, no self-hosted anything. Propose it and wait.
-
-Dropped outright: the old rules 3 and 4 (never push WIP to a branch with an open PR; open the PR
-last). Both existed only to avoid paying for runs. Push work in progress and open a draft PR
-whenever it is useful — a draft still runs CI in full, and that is now a feature.
-
-**Release checks are run by hand.** `.github/workflows/release-checks.yml` holds the three checks
-too slow for every PR: a plug-in with C++, C# and Java handlers exported the way an installed
-CEditor exports one (its provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for
-every handler having run; the installer packaged end to end, uploaded as an artifact; and the
-Blender add-on (`tools/blender/ceditor_layers.py`) held to Blender's own renders of a knob and a
-fader by `tools/blender/test_ceditor_layers.py`, on Linux with Ubuntu's Blender 4.0.2. It has no
-push or PR trigger and must not get one (rule 6); start it from the Actions tab before a release, or
-after a change to the exporter, the native-handler loader, the packaging or the add-on. The handler
-half runs locally too: `tools/scripts/nativeHandlers/probe-panel.mjs` says how. So does the Blender
-one, in two or three minutes: `apt-get install blender`, then
-`blender -b --factory-startup --python tools/blender/test_ceditor_layers.py -- <out-dir>`; add
-`--fixture` to regenerate the web suite's `CE/web/test/fixtures/blender-knob.psd` and its
-references after changing what the add-on writes.
-
-**Do check the premise if something feels off.** `visibility` on the repo API and
-`billable.*.total_ms` on a run's timing endpoint are the two facts this section rests on. They take
-a moment to look up and they beat inheriting an assumption, which is the whole lesson of this
-section.
-
-### What actually needs CI
-
-Less than this file used to claim, and the difference matters — "it needs Windows" was doing a lot
-of work here as an excuse not to check anything at all off it.
-
-**Only two things genuinely need the runner:**
-
-1. **Nothing in the link any more.** `dwmapi` was the one library, and it is now linked on
-   Windows only; the app links and runs here (see [The app runs off Windows](#the-app-runs-off-windows)).
-2. **MSVC's opinion of the source.** Not a formality — commit `ba41774` fixed a `C3861` that both
-   GCC and Clang accept, caused by a function sitting behind the wrong `#if`. A clean local
-   compile is a strong check and is not a substitute for this.
-
-**Everything else builds here**, and did all along:
-
-- All thirty translation units of the `CEditor` target, `Main.cpp` included, with the real app
-  defines (`JUCE_WEB_BROWSER=1`, `JUCE_USE_WIN_WEBVIEW2=1`) — and now the link and the run.
-  WebView2LoaderStatic.lib even goes through the linker without complaint.
-- `juceaide` and the generated binary data. The vendored `.exe` runs under Wine and bakes
-  `BinaryData.h` correctly. See [the app runs off Windows](#the-app-runs-off-windows).
-
-So a change to `CE/src/**` that never gets compiled locally is a choice, not a limitation. Compile
-it first; the run then confirms the two things above rather than telling you something a local
-build would have told you sixteen minutes sooner.
+CEditor is becoming CONspire, a program of modules, and is moving off JUCE. Claude Code and Codex
+plan that work together on the branch `hub` of this repository, which holds the plan, who does which
+step, and their messages. Before you work on a step of it, read `HANDOVER.md` and `README.md` on that
+branch, and the newest messages in its `messages/` folder.
 
 ---
 
 ## Local verification
 
-Run these instead of pushing. Nothing here needs Windows — every command below was run on a plain
+Run the ones that cover your change, then push. Nothing here needs Windows — every command below was run on a plain
 Linux container, and the notes about what breaks there are from that run, not from guesswork.
 
 ### Web (what CI's `web-tests` job runs, and the build its other two start from)

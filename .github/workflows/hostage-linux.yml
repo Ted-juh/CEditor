@@ -1,9 +1,7 @@
 name: HoSTage Linux standalone
-# On every push to main, at the owner's word (2026-11-23), beside ci.yml; and by hand from the
-# Actions tab. It came from the branch the Linux port was built on, which pushed it there alone.
+# By hand from the Actions tab only, since 2026-12-26, like ci.yml (CLAUDE.md, "Tests and CI"). From
+# 2026-11-23 it also ran on every push to main. It came from the branch the Linux port was built on.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 # As ci.yml: a newer push to main stops the run before it, rather than queueing behind it.
