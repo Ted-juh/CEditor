@@ -62,7 +62,7 @@ import {
   startDeviceSync,
 } from '../bridge/bridge.js';
 import { fileDataText, profileSourceText } from '../utils/fileDataPayload.js';
-import { decodeInbound } from '../utils/inboundParameterIndex.js';
+import { createNrpnReader, decodeInboundWithNrpn } from '../utils/inboundNrpn.js';
 import { createNativeRuntimeDelta } from '../utils/nativeRuntimeDelta.js';
 import { createInboundRefreshQueue } from '../utils/inboundRefresh.js';
 import { inboundIndexFor } from './inboundIndexCache.js';
@@ -201,6 +201,17 @@ function mergeRuntimeValues(delta) {
   if (next !== current) deviceRuntimeState.set(next);
 }
 
+// One NRPN reader per device role, for the profile it was made for: an NRPN arrives as several
+// messages, and what CC 99 and 98 selected has to be remembered until CC 6 brings the value.
+const nrpnReaders = new Map();
+function nrpnReaderFor(role, table) {
+  const held = nrpnReaders.get(role);
+  if (held?.table === table) return held.reader;
+  const reader = createNrpnReader(table);
+  nrpnReaders.set(role, { table, reader });
+  return reader;
+}
+
 export function followInboundMessage(payload) {
   const hex = String(payload?.hex ?? '');
   if (!hex) return;
@@ -228,7 +239,8 @@ export function followInboundMessage(payload) {
   // The role's own variables, because a profile can put two parameters on one controller and tell
   // them apart only by channel — the JP-08's Upper and Lower parts — and which channel each part is
   // on is this session's setting, not the profile's.
-  const hit = decodeInbound(indexed.index, hex, values, get(deviceRoleMappings)?.[role]?.variables ?? {});
+  const hit = decodeInboundWithNrpn(indexed, nrpnReaderFor(role, indexed.nrpn), hex, values,
+    get(deviceRoleMappings)?.[role]?.variables ?? {});
   if (!hit) return;
 
   noteDeviceFeedbackReceived(role, { [hit.parameterId]: hit.value });

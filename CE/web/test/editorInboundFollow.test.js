@@ -159,3 +159,35 @@ test('a part on a channel of its own moves its own controls, on the channels the
   assert.equal(valueFor('primary', 'upper.vcf.cutoff'), 32);
   assert.equal(valueFor('primary', 'lower.vcf.cutoff'), 64, 'and the Lower part stayed where it was');
 });
+
+// An NRPN is several CCs, and a MIDI input delivers them one at a time, which the index (one message,
+// one parameter) could not read: an NRPN knob turned on the synth moved nothing on the panel. With
+// every NRPN profile in the library, that was 65 instruments. utils/inboundNrpn.js remembers the
+// selection per role until the value arrives.
+test("an NRPN, sent as the synth sends it, one CC at a time, moves its parameter", async () => {
+  const { localCompileParameter } = await import('../src/CE_Application/stores/deviceProfileLocalEngine.js');
+  const cases = [
+    ['asm-hydrasynth', 'osc.allOscCent', 64],          // 14-bit, CC 6 and 38
+    ['korg-minilogue-xd', 'controllers.2Range', 100],  // Korg's low bits on CC 63 first
+    ['oberheim-ob-6', 'sequencer.recOnOff', 1],         // on 127:127, MIDI's "nothing selected"
+  ];
+  for (const [file, parameterId, value] of cases) {
+    const source = readText(fileURLToPath(new URL(`../../profiles/test/${file}.ceditor-device.json`, import.meta.url)));
+    const profile = JSON.parse(source);
+    clearInboundIndexCache();
+    deviceRuntimeState.set({});
+    deviceRoleMappings.set({ primary: { role: 'primary', profileId: profile.id } });
+    profileSources.set({ [profile.id]: { profileId: profile.id, source } });
+    const hex = localCompileParameter(profile, { parameterId, value }).hex;
+    for (const message of hex.match(/(?:[0-9A-F]{2} ?){3}/g)) followInboundMessage({ deviceRole: 'primary', hex: message.trim() });
+    assert.equal(valueFor('primary', parameterId), value, `${file} ${parameterId}`);
+    assert.equal(Object.keys(get(deviceRuntimeState).primary ?? {}).length, 1, `${file}: only that parameter moved`);
+  }
+});
+
+test('the selector CCs of an NRPN move nothing on their own', () => {
+  setUp();
+  followInboundMessage({ deviceRole: 'primary', hex: 'B0 63 00' });
+  followInboundMessage({ deviceRole: 'primary', hex: 'B0 62 05' });
+  assert.deepEqual(get(deviceRuntimeState), {});
+});

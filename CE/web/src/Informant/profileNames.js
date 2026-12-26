@@ -16,13 +16,8 @@
  */
 
 import { buildInboundIndex, decodeInbound } from '../CE_Application/utils/inboundParameterIndex.js';
-import { applyNrpnEvents, EMPTY_NRPN_STATE } from '../CE_Application/utils/nrpn.js';
-import { expressionEventsFromHex } from '../CE_Application/utils/midiNoteInput.js';
-import {
-  decodeParameterValue,
-  localParseDumpMessage,
-  parseProfileJSON,
-} from '../CE_Application/stores/deviceProfileLocalEngine.js';
+import { buildNrpnTable, createNrpnReader } from '../CE_Application/utils/inboundNrpn.js';
+import { localParseDumpMessage, parseProfileJSON } from '../CE_Application/stores/deviceProfileLocalEngine.js';
 
 /**
  * Reads a profile's text and gets it ready to name messages.
@@ -41,9 +36,9 @@ export function loadProfile(text) {
   } catch (error) {
     return { ok: false, error: `This profile could not be read: ${error?.message ?? error}` };
   }
-  const nrpn = nrpnParameters(profile);
+  const nrpn = buildNrpnTable(profile);
   const known = new Set(index.entries.flatMap((entry) => entry.parameterIds));
-  for (const list of nrpn.values()) for (const entry of list) known.add(entry.id);
+  for (const id of nrpn.parameters.keys()) known.add(id);
   return {
     ok: true,
     profile,
@@ -62,33 +57,6 @@ export function profileName(profile) {
   const device = profile?.device ?? {};
   const words = [device.manufacturer, device.model ?? device.name].filter(Boolean).join(' ');
   return String(profile?.name || words || profile?.id || 'Device profile');
-}
-
-/**
- * The parameters an NRPN or RPN selects, by "nrpn:msb:lsb". The index cannot hold these: an NRPN is
- * four messages, and the index matches one. Which number a recipe selects is read from the recipe
- * (the two numbers it puts on CC 99 and 98, or 101 and 100); the value is still decoded by the
- * parameter's own encoder.
- */
-function nrpnParameters(profile) {
-  const recipes = new Map((profile.messageRecipes ?? []).map((recipe) => [String(recipe?.id ?? ''), recipe]));
-  const byNumber = new Map();
-  for (const parameter of profile.parameters ?? []) {
-    const recipe = recipes.get(String(parameter?.messageRecipe ?? ''));
-    const kind = String(recipe?.kind ?? '');
-    if (kind !== 'nrpn' && kind !== 'rpn') continue;
-    const msb = Number(recipe.parameterMsb);
-    const lsb = Number(recipe.parameterLsb);
-    if (!Number.isInteger(msb) || !Number.isInteger(lsb)) continue;
-    const key = `${kind}:${msb}:${lsb}`;
-    if (!byNumber.has(key)) byNumber.set(key, []);
-    // Korg's data entry: the low `lowBits` bits first, on a controller of their own (CC 63 on the
-    // minilogue family), then the rest on CC 6, as deviceProfileLocalEngine builds it.
-    const low = Number.isInteger(recipe.lowBitsController) && Number.isInteger(recipe.lowBits)
-      ? { controller: recipe.lowBitsController, bits: recipe.lowBits } : null;
-    byNumber.get(key).push({ id: String(parameter.id), resolution: Number(recipe.valueResolution) === 14 ? 14 : 7, low });
-  }
-  return byNumber;
 }
 
 /** A parameter's value as words: its choice's label, its unit, or the number. */
@@ -121,26 +89,10 @@ const hex2 = (b) => b.toString(16).toUpperCase().padStart(2, '0');
  */
 export function createNamer(loaded) {
   const parameters = new Map((loaded.profile.parameters ?? []).map((p) => [String(p.id), p]));
-  const lowControllers = new Set([...loaded.nrpn.values()].flat().filter((e) => e.low).map((e) => e.low.controller));
   const inputs = new Map();
   const memory = (input) => {
-    if (!inputs.has(input)) inputs.set(input, { nrpn: EMPTY_NRPN_STATE, values: {}, low: {} });
+    if (!inputs.has(input)) inputs.set(input, { nrpn: createNrpnReader(loaded.nrpn), values: {} });
     return inputs.get(input);
-  };
-
-  // The number an NRPN carried, read by the parameter's own decoder. The wire is given as an
-  // unsigned 14-bit pair whatever order the parameter keeps its bytes in elsewhere, because that is
-  // how the engine puts a 14-bit value on CC 6 and 38.
-  const nrpnValue = (entry, reading, low) => {
-    const parameter = parameters.get(entry.id);
-    if (entry.low) {
-      const number = (reading.value7 << entry.low.bits) | ((low ?? 0) & ((1 << entry.low.bits) - 1));
-      return decodeParameterValue({ ...parameter, encoding: { ...parameter?.encoding, type: 'u14' } }, [number >> 7, number & 0x7f]);
-    }
-    if (entry.resolution === 14) {
-      return decodeParameterValue({ ...parameter, encoding: { ...parameter?.encoding, type: 'u14' } }, [reading.value14 >> 7, reading.value14 & 0x7f]);
-    }
-    return decodeParameterValue(parameter, [reading.value7]);
   };
 
   const describe = (parameterId, value) => {
@@ -164,99 +116,37 @@ export function createNamer(loaded) {
     }).join(' or ');
   };
 
-  // The candidates whose declared range holds the number this NRPN carried; all of them when
-  // none or several do.
-  const byRange = (entries, reading, low) => {
-    const inRange = entries.filter((entry) => {
-      const range = parameters.get(entry.id)?.range;
-      if (!range || !Number.isFinite(range.min) || !Number.isFinite(range.max)) return false;
-      const number = entry.low ? (reading.value7 << entry.low.bits) | ((low ?? 0) & ((1 << entry.low.bits) - 1))
-        : entry.resolution === 14 ? reading.value14 : reading.value7;
-      return number >= range.min && number <= range.max;
-    });
-    return inRange.length === 1 ? inRange : entries;
+  const asParameter = (hex, own) => {
+    const hit = safe(() => decodeInbound(loaded.index, hex, own.values));
+    if (!hit?.parameterId) return null;
+    own.values[hit.parameterId] = hit.value;
+    return describe(hit.parameterId, hit.value);
   };
 
   function name(bytes, input = '') {
     if (!bytes?.length) return null;
     const own = memory(input);
     const hex = bytes.map(hex2).join(' ');
-    const status = bytes[0];
 
-    if ((status & 0xf0) === 0xb0) {
-      // Korg's low bits, for the Data Entry that follows, when the NRPN selected on the channel is
-      // one that takes them. Taken before the assembler sees the CC: the NTS-1 sends them on CC 38,
-      // which would otherwise read as the Data Entry's fine half.
-      const channel = (status & 0x0f) + 1;
-      const selected = own.nrpn.channels?.[channel];
-      if (lowControllers.has(bytes[1]) && selected?.msb !== undefined && selected?.lsb !== undefined) {
-        const entries = loaded.nrpn.get(`${selected.kind}:${selected.msb}:${selected.lsb}`) ?? [];
-        if (entries.some((entry) => entry.low?.controller === bytes[1])) {
-          own.low[channel] = bytes[2] ?? 0;
-          return { plumbing: true };
-        }
-      }
-      // 127:127 is MIDI's "nothing selected", and the assembler reads no Data Entry after it. The
-      // MiniNova puts its arpeggiator switch there all the same; a profile that says so is believed.
-      // The OB-6 does the same with a 14-bit value, whose fine half follows on CC 38.
-      const nulled = selected?.msb === 127 && selected?.lsb === 127
-        ? loaded.nrpn.get(`${selected.kind}:127:127`) ?? [] : [];
-      if (nulled.length === 1 && (bytes[1] === 6 || bytes[1] === 38)) {
-        const [entry] = nulled;
-        const data = bytes[2] ?? 0;
-        if (bytes[1] === 6) own.nullCoarse = { ...own.nullCoarse, [channel]: data };
-        if (entry.resolution === 14 && bytes[1] === 6) return { plumbing: true };
-        const coarse = bytes[1] === 6 ? data : own.nullCoarse?.[channel];
-        if (coarse !== undefined) {
-          const reading = { value7: coarse, value14: (coarse << 7) | (bytes[1] === 38 ? data : 0) };
-          const value = nrpnValue(entry, reading, own.low[channel]);
-          if (value !== null) return describe(entry.id, value);
-        }
-      }
-      const { state, assembled } = applyNrpnEvents(own.nrpn, expressionEventsFromHex(hex));
-      const moved = state !== own.nrpn;
-      own.nrpn = state;
-      for (const reading of assembled) {
-        const kind = reading.kind === 'rpn' ? 'RPN' : 'NRPN';
-        const sharing = loaded.nrpn.get(`${reading.kind}:${reading.parameterMsb}:${reading.parameterLsb}`) ?? [];
-        // Some synths put several parameters on one number and tell them apart by the value: the
-        // Hydrasynth's envelope delay is 3072-3199 on the NRPN that also carries its LFO waves.
-        const matches = sharing.length > 1 ? byRange(sharing, reading, own.low[reading.channel]) : sharing;
-        if (matches.length > 1) {
-          return {
-            name: alternatives(matches.map((entry) => entry.id)),
-            value: `${reading.value7}: ${matches.length} parameters send the same message`,
-          };
-        }
-        if (matches.length === 1) {
-          const value = nrpnValue(matches[0], reading, own.low[reading.channel]);
-          delete own.low[reading.channel];
-          if (value !== null) return describe(matches[0].id, value);
-        }
-        return { name: `${kind} ${reading.parameterMsb}:${reading.parameterLsb}`, value: `${reading.value7} (not in this profile)` };
-      }
-      // CC 99, 98, 101 and 100 only choose which NRPN the next Data Entry is for, unless the
-      // profile has a parameter on that controller of its own: the PRO-800 sends a fine VCA decay
-      // on CC 100. Then it is that parameter, and the selection is still followed.
-      if (moved) {
-        const asCc = safe(() => decodeInbound(loaded.index, hex, own.values));
-        if (asCc?.parameterId) {
-          own.values[asCc.parameterId] = asCc.value;
-          return describe(asCc.parameterId, asCc.value);
-        }
-        return { plumbing: true };
-      }
+    const nrpn = own.nrpn.read(bytes);
+    if (nrpn?.parameterId) return describe(nrpn.parameterId, nrpn.value);
+    if (nrpn?.ambiguous) {
+      return { name: alternatives(nrpn.ambiguous), value: `${nrpn.value7}: ${nrpn.ambiguous.length} parameters send the same message` };
     }
+    if (nrpn?.unknown) {
+      const { kind, msb, lsb } = nrpn.unknown;
+      return { name: `${kind === 'rpn' ? 'RPN' : 'NRPN'} ${msb}:${lsb}`, value: `${nrpn.value7} (not in this profile)` };
+    }
+    // CC 99, 98, 101 and 100 only choose which NRPN the next Data Entry is for, unless the profile
+    // has a parameter on that controller of its own: the PRO-800 sends a fine VCA decay on CC 100.
+    if (nrpn?.plumbing) return (nrpn.selector && asParameter(hex, own)) || { plumbing: true };
 
-    const hit = safe(() => decodeInbound(loaded.index, hex, own.values));
-    if (hit?.parameterId) {
-      own.values[hit.parameterId] = hit.value;
-      return describe(hit.parameterId, hit.value);
-    }
+    const hit = asParameter(hex, own);
+    if (hit) return hit;
 
     // A dump after a single parameter: some profiles declare a one-parameter reply as a dump too
     // (the Matriarch's global settings), and its parameter's name says more than "Dump".
-    if (status === 0xf0) {
+    if (bytes[0] === 0xf0) {
       const dump = safe(() => localParseDumpMessage(loaded.profile, hex));
       if (dump?.ok) {
         const count = Object.keys(dump.values ?? {}).length;

@@ -35,6 +35,7 @@
   import { injectPresetRowsIntoPanel } from './CE_Application/utils/presetChoiceRows.js';
   import { decodeInbound, inboundReadTargets } from './CE_Application/utils/inboundParameterIndex.js';
   import { inboundIndexFor } from './CE_Application/stores/inboundIndexCache.js';
+  import { createNrpnReader, decodeInboundWithNrpn } from './CE_Application/utils/inboundNrpn.js';
   import { activeMidiControlBindings, matchesMidiControl, midiControlValue } from './CE_Application/utils/midiControlBindings.js';
   import { EMPTY_NRPN_STATE, applyNrpnEvents } from './CE_Application/utils/nrpn.js';
   import { expressionEventsFromHex } from './CE_Application/utils/midiNoteInput.js';
@@ -103,6 +104,10 @@
   // of the GAIA's 793 parameters and named 12 the profile no longer has, so turning a knob on the
   // instrument moved the matching control for 39 of them and silently did nothing for the rest.
   let inboundIndex = $state(null);
+  // The profile's index with its NRPN table, and the reader that remembers an NRPN's selection
+  // until its value arrives (utils/inboundNrpn.js). Not $state: read per message, never drawn.
+  let inboundEntry = null;
+  let nrpnReader = null;
 
   // Until the profile source arrives (it is fetched over the bridge, asynchronously) fall back to
   // the generated map, so inbound never goes backwards from where it was. Both are the same shape
@@ -347,7 +352,10 @@
   // with the coarse half the instrument sent just before it.
   const inboundValues = {};
   function applyDecoded(hex) {
-    const hit = decodeInbound(inboundIndex, hex, inboundValues, get(deviceRoleMappings)?.[deviceRole]?.variables ?? {});
+    const variables = get(deviceRoleMappings)?.[deviceRole]?.variables ?? {};
+    const hit = inboundEntry && nrpnReader
+      ? decodeInboundWithNrpn(inboundEntry, nrpnReader, hex, inboundValues, variables)
+      : decodeInbound(inboundIndex, hex, inboundValues, variables);
     if (!hit) return;
     inboundValues[hit.parameterId] = hit.value;
     queueControlValue(hit.parameterId, hit.value);
@@ -603,7 +611,10 @@
   // tab reads the same cache, so the two cannot disagree about what a message means. Deliberately
   // independent of `panel`: the index describes the instrument, not the layout.
   $effect(() => {
-    inboundIndex = inboundIndexFor(profileId, $profileSources?.[profileId]?.source)?.index ?? null;
+    const entry = inboundIndexFor(profileId, $profileSources?.[profileId]?.source);
+    if (entry !== inboundEntry) nrpnReader = entry?.nrpn ? createNrpnReader(entry.nrpn) : null;
+    inboundEntry = entry ?? null;
+    inboundIndex = entry?.index ?? null;
   });
 
   // Fit the panel inside the viewport (whole panel visible), capped at 1x.
