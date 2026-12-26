@@ -1184,6 +1184,8 @@ private:
     };
 
     void emitState();
+    void emitStateSoon();                       // at most four a second
+    std::atomic<bool> stateEmitPending { false };
     juce::String historyModel() const;
     juce::String historySnapshot (bool capturePluginState = true);
     juce::String historyBlockedReason(bool includePendingLoads = true);
@@ -1546,7 +1548,7 @@ private:
     double nextListenPoll=0;
     void refreshClockOutput();
     void enableAvailableMidiInputs();
-   #if JUCE_WINDOWS
+   #if JUCE_WINDOWS || JUCE_MAC
     juce::MidiDeviceListConnection midiInputListener;
    #endif
     juce::MidiDeviceListConnection clockPortListener;

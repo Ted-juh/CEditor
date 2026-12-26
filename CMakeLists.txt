@@ -317,6 +317,11 @@ if(CEDITOR_BUILD_APP)
 
     # --- Standalone GUI app ---
     juce_add_gui_app(CEditor
+        # Off Windows the editor's page runs in the system web view (WebKitGTK on Linux), and JUCE
+        # only adds that module's compile and link flags when asked. HoSTage has asked since its
+        # Linux port; without it juce_gui_extra stops at <gtk/gtk.h>.
+        NEEDS_WEB_BROWSER TRUE
+        NEEDS_CURL TRUE
         PRODUCT_NAME "CEditor"
         COMPANY_NAME "Tedjuh-inc"
         ICON_BIG   "${CE_ROOT}/include/MainApplication/logo.png"
@@ -803,13 +808,21 @@ if(CEDITOR_BUILD_APP)
         ${CE_HOST_PANEL_SOURCES}
     )
 
+    # Data files go beside the program, but on the Mac into Contents/Resources: codesign takes
+    # everything in Contents/MacOS for code and refuses a bundle with a text file there.
+    if(APPLE)
+        set(CE_HOST_DATA_DIR "$<TARGET_BUNDLE_CONTENT_DIR:CEHostStandalone>/Resources")
+    else()
+        set(CE_HOST_DATA_DIR "$<TARGET_FILE_DIR:CEHostStandalone>")
+    endif()
     add_custom_command(TARGET CEHostStandalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CE_HOST_DATA_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt"
-            "$<TARGET_FILE_DIR:CEHostStandalone>/Link-Licenses.txt")
+            "${CE_HOST_DATA_DIR}/Link-Licenses.txt")
 
     function(stage_hostage_instrument profile panel)
-        set(catalog "$<TARGET_FILE_DIR:CEHostStandalone>/Hardware instruments")
+        set(catalog "${CE_HOST_DATA_DIR}/Hardware instruments")
         add_custom_command(TARGET CEHostStandalone POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory "${catalog}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different

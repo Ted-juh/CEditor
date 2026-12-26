@@ -438,6 +438,7 @@ void Ctrl49SurfaceBroker::beginSessionStart()
             // fires mid-upload never shows the splash that follows. Every 16 chunks is ~8 KB.
             sessionOptions.keepaliveEveryUploadFrames = options.keepaliveEveryUploadFrames;
             sessionOptions.sleep = options.sessionSleep;
+            sessionOptions.vipModeMissing = [this] { return vipModeMissing.exchange (false); };
             // The page as the keyboard needs it: comments, indentation and empty lines out
             // (Ctrl49LuaStrip.h). The file stays written to be read; the upload is a third smaller.
             session = std::make_unique<Ctrl49Session> (*endpoints->output, stripLuaForUpload (options.pageLua),
@@ -578,6 +579,9 @@ void Ctrl49SurfaceBroker::tick()
                 endpoints = std::move (found);
                 deviceError.clear();
                 deviceRefusals = 0;
+                vipModeSeen = false;
+                ownModeReplies = 0;
+                vipModeMissing.store (false);
                 searchReason.clear();
                 enter (State::connecting, endpoints->description);
                 beginSessionStart();
@@ -1118,6 +1122,20 @@ juce::String Ctrl49SurfaceBroker::rackPadPage() const
 
 void Ctrl49SurfaceBroker::checkDisplayReply (const Bytes& message)
 {
+    // Every keepalive's answer names the keyboard's mode. The first comes before the request for
+    // VIP mode, so two in a row mean the request was lost. Only until VIP mode has been seen once:
+    // after that, a player who leaves HoSTage's page on the keyboard is not pulled back to it.
+    if (const auto mode = parseKeepaliveMode (message); mode && ! vipModeSeen)
+    {
+        if (*mode == kVipMode)
+            vipModeSeen = true;
+        else if (++ownModeReplies >= 2)
+        {
+            ownModeReplies = 0;
+            vipModeMissing.store (true);
+        }
+    }
+
     if (const auto ack = parseAck (message); ack && ! ack->ok())
     {
         ++deviceRefusals;
@@ -1165,7 +1183,11 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             if (page >= old.rack) return layout.rack + (page - old.rack);
             return layout.performance + (page - old.performance);
         };
-        int nextPage = remap (pageBeforeCountChange);
+        // Without control pages the first page is Performance, and that is where a keyboard starts
+        // while the rack still loads: nobody chose it. When the knobs arrive, show them; Performance
+        // without clips is an empty screen.
+        const auto startedWithoutPages = old.control == 0 && controlPages > 0 && pageBeforeCountChange == 0;
+        int nextPage = startedWithoutPages ? 0 : remap (pageBeforeCountChange);
         if (pageBeforeCountChange < old.control)
             for (int i = 0; i < controlPages; ++i)
                 if (performance.pages.getReference (i).pageId == lastControlPage) { nextPage = i; break; }

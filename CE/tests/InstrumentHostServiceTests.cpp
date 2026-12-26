@@ -12523,14 +12523,13 @@ void testMackieSection()
                     return pg.getProperty ("faderLayers", {});
             return {};
         };
-        const auto send = [&h] (const juce::MidiMessage& message,
-                              const char* port =
-                             #if JUCE_MAC
-                                  "CTRL49 Port 4"
-                             #else
-                                  "CTRL49 Mackie/HUI"
-                             #endif
-                              )
+        // Pickup is kept per port, so every move here has to come from the same one.
+       #if JUCE_MAC
+        static constexpr const char* mackiePort = "CTRL49 Port 4";
+       #else
+        static constexpr const char* mackiePort = "CTRL49 Mackie/HUI";
+       #endif
+        const auto send = [&h] (const juce::MidiMessage& message, const char* port = mackiePort)
         {
             h.service->noteMidiActivity (port, message);
             h.service->drainParameterEvents();
@@ -12561,9 +12560,9 @@ void testMackieSection()
                 spare = pg.getProperty ("pageId", {}).toString();
         h.service->noteSurfacePage (pageId);
         h.service->onCtrl49RedButton = [&] (int, bool) { h.service->noteSurfacePage (spare); return true; };
-        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::pitchWheel (1, 4915));
-        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::noteOn (1, 0, (juce::uint8) 127));
-        h.service->noteMidiActivity ("CTRL49 Mackie/HUI", juce::MidiMessage::pitchWheel (1, 14745));
+        h.service->noteMidiActivity (mackiePort, juce::MidiMessage::pitchWheel (1, 4915));
+        h.service->noteMidiActivity (mackiePort, juce::MidiMessage::noteOn (1, 0, (juce::uint8) 127));
+        h.service->noteMidiActivity (mackiePort, juce::MidiMessage::pitchWheel (1, 14745));
         h.service->drainParameterEvents();
         h.service->onCtrl49RedButton = {};
         check (std::abs (cutoff() - 0.3f) < 0.01f, "a button between two fader moves redirects only the later move");
@@ -14078,7 +14077,9 @@ void testVirtualAddressesAndMacroSlots()
     check (juce::approximatelyEqual (partVolume(), 2.0f), "a page slot drives the fader");
 
     check (h.service->nudgeControlSlot (pageId, "s1", -64), "a nudge is accepted");
-    check (std::abs (partVolume() - (2.0f - 64.0f / 127.0f * 2.0f)) < 0.02f,
+    // Read from the rack: a knob's steps reach the app's state a few times a second, not each.
+    check (std::abs (h.service->getRackHost().getPerformance().parts.getReference (0).volume
+                     - (2.0f - 64.0f / 127.0f * 2.0f)) < 0.02f,
            "and moves the fader relatively");
 
     const auto slots = h.service->surfaceSlots (pageId);
@@ -15136,15 +15137,14 @@ void testPerformanceSurfaceAndScripting()
            "relatively, like every other encoder in this app");
 
     h.service->nudgePerformanceEncoder (InstrumentHostService::SurfaceEncoder::rate, 1);
-    check ((int) h.emits.lastState()->getProperty ("performance", {})
-               .getProperty ("patterns", {})[0].getProperty ("lanes", {})[0]
-               .getProperty ("stepsPerBeat", 0) == 6,
+    // Read from the rack: a knob's steps reach the app's state a few times a second, not each.
+    const auto focusedLane = [&h] { return h.service->getRackHost().getPerformance().toVar()
+                                        .getProperty ("patterns", {})[0].getProperty ("lanes", {})[0]; };
+    check ((int) focusedLane().getProperty ("stepsPerBeat", 0) == 6,
            "the rate encoder steps through the musical divisions, not every integer");
 
     h.service->nudgePerformanceEncoder (InstrumentHostService::SurfaceEncoder::velocity, 10);
-    const auto nudged = h.emits.lastState()->getProperty ("performance", {})
-                            .getProperty ("patterns", {})[0].getProperty ("lanes", {})[0]
-                            .getProperty ("steps", {});
+    const auto nudged = focusedLane().getProperty ("steps", {});
     check ((int) nudged[2].getProperty ("velocity", 0) == 110,
            "and the velocity encoder moves every active step of the focused lane together");
 

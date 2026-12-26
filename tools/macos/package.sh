@@ -1,6 +1,7 @@
 #!/bin/bash
 # Package an already built app. The destination must not exist; the build tree stays untouched.
 # Local preview: bash tools/macos/package.sh build/hostage-macos-intel build/mac-preview
+# Then, for an installer: bash tools/macos/installer.sh build/mac-preview
 # Signed distribution: set HOSTAGE_SIGN_IDENTITY and optionally HOSTAGE_NOTARY_PROFILE.
 set -euo pipefail
 [[ "$(uname -s)" == Darwin ]] || { echo 'Packaging requires macOS.' >&2; exit 1; }
@@ -39,5 +40,5 @@ if [[ -n "$profile" ]]; then
 else
     echo 'Not notarized. This archive is a development preview, not a public release.'
 fi
-/usr/bin/shasum -a 256 "$out/HoSTage-macOS.zip" > "$out/SHA256SUMS.txt"
+(cd "$out" && /usr/bin/shasum -a 256 HoSTage-macOS.zip > SHA256SUMS.txt)
 echo "$out/HoSTage-macOS.zip"

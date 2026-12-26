@@ -12539,7 +12539,13 @@ void InstrumentHostService::enableAvailableMidiInputs()
     for (const auto& input : juce::MidiInput::getAvailableDevices())
     {
        #if JUCE_MAC
-        if (ceditor::ctrl49::isCtrl49MacControlInput (input.identifier)) continue;
+        if (ceditor::ctrl49::isCtrl49MacControlInput (input.identifier))
+        {
+            // The surface broker's own input. It may have been opened for playing while the
+            // keyboard's four ports were still appearing one by one.
+            deviceManager.setMidiInputDeviceEnabled (input.identifier, false);
+            continue;
+        }
        #endif
        #if JUCE_LINUX
         // The surface broker reads the VIP controls and screen replies on USB cable 2.
@@ -12632,8 +12638,9 @@ void InstrumentHostService::startAudio()
     admitExpectedAudio();
     deviceManager.addMidiInputDeviceCallback ({}, &playerGate);
     deviceManager.addMidiInputDeviceCallback ({}, &midiObserver);
-   #if JUCE_WINDOWS
-    // WinRT enumerates paired MIDI devices asynchronously. A pedal can also wake after startup.
+   #if JUCE_WINDOWS || JUCE_MAC
+    // WinRT enumerates paired MIDI devices asynchronously. A pedal can also wake after startup,
+    // and on a Mac a keyboard plugged in later would otherwise stay switched off.
     midiInputListener = juce::MidiDeviceListConnection::make ([this]
     {
         if (! audioRunning) return;
@@ -13537,8 +13544,13 @@ void InstrumentHostService::pollHardwareDiscovery()
         if (options.dataDirectory != juce::File())
             options.dataDirectory.getChildFile("ignored-synths.txt").readLines(discovery.ignored);
     }
-    const auto catalog = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                           .getSiblingFile("Hardware instruments");
+    const auto programFolder = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+   #if JUCE_MAC
+    // Contents/Resources: only code may lie beside the program in a signed Mac app.
+    const auto catalog = programFolder.getSiblingFile("Resources").getChildFile("Hardware instruments");
+   #else
+    const auto catalog = programFolder.getChildFile("Hardware instruments");
+   #endif
     if (!catalog.isDirectory()) return;
     const auto outputs = listMidiOutputsNow();
     const auto inputs = juce::MidiInput::getAvailableDevices();
@@ -14009,7 +14021,7 @@ void InstrumentHostService::sendMicrotuningToEnabledParts()
 
 void InstrumentHostService::stopAudio()
 {
-   #if JUCE_WINDOWS
+   #if JUCE_WINDOWS || JUCE_MAC
     midiInputListener.reset();
    #endif
     rack.endTalkback(); talkOwner.clear();
@@ -21019,8 +21031,8 @@ bool InstrumentHostService::nudgeControlSlot (const juce::String& pageId, const 
     // follow the hardware — plug-in nudges reach the UI through the drain instead.
     if (isVirtualParameterId (b.parameterId))
     {
-        savePerformance();
-        emitState();
+        schedulePerformanceSave();
+        emitStateSoon();
     }
     return true;
 }
@@ -25878,6 +25890,24 @@ void InstrumentHostService::emitState()
         options.emit ("instrumentHostState", buildStatePayload());
 }
 
+// For a knob on the keyboard: the whole state asks the plug-ins for the text of every control on
+// every page, 0.13 s with Surge XT in a macOS VM, and a turn is a couple of hundred steps. Emitted
+// per step, the keyboard's screen, which does not need it, was 22 s behind the hand.
+void InstrumentHostService::emitStateSoon()
+{
+    if (stateEmitPending.exchange (true))
+        return;
+
+    const auto lifetime = alive;
+    juce::Timer::callAfterDelay (250, [this, lifetime]
+    {
+        if (! lifetime->load())
+            return;
+        stateEmitPending.store (false);
+        emitState();
+    });
+}
+
 void InstrumentHostService::emitError (const juce::String& message)
 {
     ++sequenceErrorCount;
@@ -26923,8 +26953,10 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
         const auto tempo = juce::jlimit (20.0, 300.0, transport.getTempo() + (double) delta);
         transport.setTempo (tempo);
         const_cast<Performance&> (rack.getPerformance()).transport.tempo = tempo;
-        savePerformance();
-        emitState();
+        // Once, when the knob rests: a turn is dozens of steps, and each save asks every plug-in
+        // for its state. The same goes for the app's picture of it (emitStateSoon).
+        schedulePerformanceSave();
+        emitStateSoon();
         return true;
     }
 
@@ -26936,7 +26968,7 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
         // setMasterLevel would record it a second time for replay.
         rack.setMasterLevel (juce::jlimit (0.0f, 2.0f, rack.getPerformance().masterLevel + amount));
         schedulePerformanceSave();
-        emitState();
+        emitStateSoon();
         return true;
     }
 
@@ -26997,8 +27029,8 @@ bool InstrumentHostService::nudgePerformanceEncoder (SurfaceEncoder encoder, int
     }
 
     recompilePerformance();
-    savePerformance();
-    emitState();
+    schedulePerformanceSave();
+    emitStateSoon();
     return true;
 }
 

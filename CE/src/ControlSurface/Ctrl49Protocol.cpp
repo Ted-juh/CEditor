@@ -499,6 +499,14 @@ bool isPingReply (const Bytes& frame)
     return payload && payload->size() == 1 && (*payload)[0] == 0x00;
 }
 
+std::optional<std::uint8_t> parseKeepaliveMode (const Bytes& frame)
+{
+    const auto payload = framePayload (frame, 0x03, 0x01);
+    if (! payload || payload->size() != 1)
+        return std::nullopt;
+    return (*payload)[0];
+}
+
 std::string ackStatusName (std::uint8_t status)
 {
     switch (status)

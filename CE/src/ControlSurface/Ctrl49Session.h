@@ -48,6 +48,9 @@ struct Ctrl49SessionOptions
 
     // Optional logger; defaults to discarding.
     std::function<void (const std::string&)> log;
+    // Asked between frames: true once when the keyboard has not taken up VIP mode, which is then
+    // requested again. Called from the starting thread and the keepalive worker.
+    std::function<bool()> vipModeMissing;
 };
 
 class Ctrl49Session
@@ -130,6 +133,7 @@ public:
 private:
     void keepaliveLoop();
     void sendLocked (const Bytes& frame);  // caller holds midiMutex_
+    void requestVipModeAgainLocked();      // caller holds midiMutex_
 
     IControllerOutput& output_;
     Bytes rawLua_;
