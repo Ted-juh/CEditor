@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Probe</title>
+<style>
+* { box-sizing: border-box }
+body { overflow: hidden; margin: 0; background: #141b20; color: #f4f5ea; font: 14px system-ui, sans-serif; user-select: none; }
+main { width: 340px; transform-origin: top left; padding: 20px 24px; text-align: center }
+header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid #38434b }
+strong { font-size: 17px; letter-spacing: -.4px }
+small, label { color: #afbec6; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase }
+small { color: #97e7c0 }
+#dial { width: 150px; height: 150px; margin: 12px auto 0; touch-action: none; cursor: ns-resize; border-radius: 50%; }
+#dial:focus-visible, input:focus { outline: 2px solid #97e7c0; outline-offset: 3px }
+svg { display: block; width: 100%; pointer-events: none }
+output { display: block; font-size: 20px; font-variant-numeric: tabular-nums; font-weight: 600; margin-top: -11px }
+label { display: block; text-align: left; margin: 18px 0 7px }
+input { display: block; width: 100%; border: 1px solid #42515c; background: #0c1217; color: inherit; padding: 9px 10px; border-radius: 5px; font: inherit; user-select: text }
+</style>
+<main>
+  <header><strong>Panel Probe</strong><small>CH 1 · CC 74</small></header>
+  <div id="dial" role="slider" tabindex="0" aria-label="Cutoff" aria-valuemin="0" aria-valuemax="127" aria-valuenow="64" aria-orientation="vertical">
+    <svg viewBox="0 0 150 150" aria-hidden="true">
+      <defs>
+        <linearGradient id="cap" x2="0" y2="1"><stop stop-color="#43515c"/><stop offset="1" stop-color="#202a31"/></linearGradient>
+        <path id="arc" d="M 31.16 118.84 A 62 62 0 1 1 118.84 118.84" pathLength="127"/>
+      </defs>
+      <g fill="none" stroke-width="5" stroke-linecap="round">
+        <use href="#arc" stroke="#414f58"/>
+        <use id="fill" href="#arc" stroke="#97e7c0" stroke-dasharray="64 127"/>
+      </g>
+      <circle cx="75" cy="75" r="51" fill="#10161a"/>
+      <circle cx="75" cy="73" r="47" fill="url(#cap)" stroke="#52616a"/>
+      <path id="pointer" d="M75 35 V49" stroke="#dcffed" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <output id="value">Cutoff 64</output>
+  <label for="focus">Keyboard focus test</label>
+  <input id="focus" autocomplete="off" spellcheck="false" placeholder="Type here to test DAW shortcuts">
+</main>
+<script>
+'use strict';
+// A fixed physical host window can have fewer CSS pixels on a scaled display.
+const panel = document.querySelector('main');
+function fitPanel() {
+  panel.style.transform = 'scale(' + Math.min(innerWidth, innerHeight) / 340 + ')';
+}
+window.addEventListener('resize', fitPanel);
+fitPanel();
+const dial = document.querySelector('#dial');
+const label = document.querySelector('#value');
+const pointer = document.querySelector('#pointer');
+const fill = document.querySelector('#fill');
+let current = 64;
+let drag = null;
+function display(value) {
+  current = value;
+  dial.setAttribute('aria-valuenow', value);
+  label.textContent = 'Cutoff ' + value;
+  fill.setAttribute('stroke-dasharray', value + ' 127');
+  pointer.setAttribute('transform', 'rotate(' + (270 * value / 127 - 135) + ' 75 75)');
+}
+// Native automation and project recall update the display without sending a change back.
+window.showCutoff = value => {
+  if (!drag && Number.isInteger(value) && value >= 0 && value <= 127) display(value);
+};
+function change(value) {
+  value = Math.max(0, Math.min(127, Math.round(value)));
+  if (current === value) return;
+  display(value);
+  window.setCutoff(value);
+}
+window.cancelDrag = () => {
+  const id = drag?.id;
+  drag = null;
+  if (id !== undefined && dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
+};
+dial.onpointerdown = event => {
+  if (drag || event.button !== 0) return;
+  dial.focus();
+  dial.setPointerCapture(event.pointerId);
+  window.cutoffGesture(true);
+  drag = { id: event.pointerId, y: event.clientY, start: current };
+};
+dial.onpointermove = event => {
+  if (drag && event.pointerId === drag.id) change(drag.start + drag.y - event.clientY);
+};
+dial.onpointerup = dial.onpointercancel = dial.onlostpointercapture = event => {
+  if (drag && event.pointerId === drag.id) {
+    drag = null;
+    window.cutoffGesture(false);
+  }
+};
+dial.onkeydown = event => {
+  const values = { ArrowUp: current + 1, ArrowRight: current + 1, ArrowDown: current - 1,
+    ArrowLeft: current - 1, Home: 0, End: 127, PageUp: current + 10, PageDown: current - 10 };
+  if (!Object.hasOwn(values, event.key)) return;
+  event.preventDefault();
+  change(values[event.key]);
+};
+display(current);
+window.probeReady();
+</script>
+</html>

@@ -1,0 +1,192 @@
+#include "Editor.h"
+#include "Page.h"
+#include <choc/gui/choc_WebView.h>
+#include <cstring>
+#ifdef __linux__
+ #include <gtk/gtkx.h>
+#endif
+
+namespace probe
+{
+const char* Editor::api()
+{
+#ifdef _WIN32
+    return CLAP_WINDOW_API_WIN32;
+#else
+    return CLAP_WINDOW_API_X11;
+#endif
+}
+
+bool Editor::supports (const char* name, bool floating)
+{
+    return !floating && name && std::strcmp (api(), name) == 0;
+}
+
+namespace
+{
+struct Window final : Editor
+{
+    const clap_host_t* host;
+    const Knob& knob;
+    Edits& edits;
+    const clap_host_timer_support_t* timers;
+    clap_id timer = CLAP_INVALID_ID;
+    std::unique_ptr<choc::ui::WebView> view;
+    bool ready = false;
+    int displayed = -1;
+#ifdef _WIN32
+    HWND child = nullptr;
+#else
+    GtkWidget* child = nullptr;
+#endif
+
+    Window (const clap_host_t* h, const Knob& k, Edits& e)
+        : host (h), knob (k), edits (e),
+          timers (static_cast<const clap_host_timer_support_t*> (h->get_extension (h, CLAP_EXT_TIMER_SUPPORT))) {}
+
+    ~Window() override
+    {
+        if (timer != CLAP_INVALID_ID) timers->unregister_timer (host, timer);
+        view.reset();
+#ifndef _WIN32
+        if (child)
+        {
+            gtk_widget_destroy (child);
+            g_object_unref (child);
+            gdk_display_sync (gdk_display_get_default ());
+        }
+#endif
+    }
+
+    bool attach (const clap_window_t& parent) override
+    {
+        if (!supports (parent.api, false)) return false;
+        if (child) resetDrag(); // VST3 hosts can reattach without a preceding hide.
+#ifdef _WIN32
+        if (!parent.win32) return false;
+        auto handle = static_cast<HWND> (view->getViewHandle());
+        auto style = GetWindowLongPtr (handle, GWL_STYLE);
+        SetWindowLongPtr (handle, GWL_STYLE, (style & ~WS_POPUP) | WS_CHILD);
+        SetLastError (ERROR_SUCCESS);
+        if (!SetParent (handle, static_cast<HWND> (parent.win32)) && GetLastError() != ERROR_SUCCESS) return false;
+        child = handle;
+        return MoveWindow (child, 0, 0, size, size, TRUE) != 0;
+#else
+        if (!parent.x11 || !GDK_IS_X11_DISPLAY (gdk_display_get_default())) return false;
+        if (child)
+        {
+            // choc retains its own reference to the web view across reparenting.
+            gtk_container_remove (GTK_CONTAINER (child), GTK_WIDGET (view->getViewHandle()));
+            gtk_widget_destroy (child);
+            g_object_unref (child);
+        }
+        child = gtk_plug_new (parent.x11);
+        if (!child) return false;
+        g_object_ref_sink (child);
+        gtk_widget_set_size_request (child, size, size);
+        gtk_container_add (GTK_CONTAINER (child), GTK_WIDGET (view->getViewHandle()));
+        return true;
+#endif
+    }
+
+    bool show (bool visible) override
+    {
+        if (!child) return false;
+        if (!visible) resetDrag();
+#ifdef _WIN32
+        ShowWindow (child, visible ? SW_SHOWNA : SW_HIDE);
+#else
+        if (visible) gtk_widget_show_all (child);
+        else gtk_widget_hide (child);
+        // Flush the separate GTK connection before the host can remove its X11 parent.
+        gdk_display_sync (gtk_widget_get_display (child));
+#endif
+        return true;
+    }
+
+    void requestFlush()
+    {
+        if (auto* params = static_cast<const clap_host_params_t*> (host->get_extension (host, CLAP_EXT_PARAMS)))
+            params->request_flush (host);
+        else
+            host->request_process (host);
+    }
+
+    void resetDrag() override
+    {
+        displayed = -1;
+        if (ready && view)
+            view->evaluateJavascript ("window.cancelDrag?.()");
+        if (edits.finish()) requestFlush();
+        refresh();
+    }
+
+    void load (choc::ui::WebView& browser)
+    {
+        using namespace choc::value;
+        if (!browser.bind ("probeReady", [this] (const ValueView&) -> Value
+            {
+                ready = true;
+                resetDrag();
+                return {};
+            })) return;
+        if (!browser.bind ("cutoffGesture", [this] (const ValueView& args) -> Value
+            {
+                if (args.size() != 1 || !args[0].isBool()) return {};
+                if (args[0].get<bool>()) edits.begin();
+                else if (edits.finish())
+                {
+                    displayed = -1;
+                    requestFlush();
+                }
+                return {};
+            })) return;
+        if (!browser.bind ("setCutoff", [this] (const ValueView& args) -> Value
+            {
+                if (args.size() != 1 || (!args[0].isInt() && !args[0].isFloat())) return {};
+                auto value = args[0].get<double>();
+                if (!(value >= 0 && value <= 127 && value == std::floor (value))) return {};
+                edits.publish (static_cast<int> (value));
+                displayed = -1;
+                requestFlush();
+                return {};
+            })) return;
+        browser.setHTML (page);
+    }
+
+    void refresh()
+    {
+        const auto value = knob.value();
+        if (ready && view && !edits.latest.load() && !edits.dragging.load() && displayed != value
+            && view->evaluateJavascript ("window.showCutoff(" + std::to_string (value) + ")"))
+            displayed = value;
+    }
+
+    void tick (clap_id id) override
+    {
+        if (timer != id || !view) return;
+#ifdef __linux__
+        // Only supply GTK dispatch when the host isn't already dispatching GLib.
+        if (g_main_depth() == 0)
+            for (int i = 0; i < 12 && g_main_context_iteration (nullptr, FALSE); ++i) {}
+#endif
+        refresh();
+    }
+};
+}
+
+std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& knob, Edits& edits)
+{
+    auto result = std::make_unique<Window> (host, knob, edits);
+    if (!result->timers) return {};
+    choc::ui::WebView::Options options;
+    // GTK calls this during construction, WebView2 calls it asynchronously.
+    options.webviewIsReady = [window = result.get()] (auto& browser) { window->load (browser); };
+    result->view = std::make_unique<choc::ui::WebView> (options);
+    if (!result->view->loadedOK() || !result->view->getViewHandle()) return {};
+    clap_id id;
+    if (!result->timers->register_timer (host, 33, &id)) return {};
+    result->timer = id;
+    return result;
+}
+}
