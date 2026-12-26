@@ -5,8 +5,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { survey, CONSPIRE_APP_ID as appId } from './rename-survey.mjs';
+import { survey, keepRecord, CONSPIRE_APP_ID as appId } from './rename-survey.mjs';
+import { keptLines } from './rename-apply.mjs';
 
+const defaultDecisions = new URL('./rename-decisions.json', import.meta.url);
 const folders = {
   company: 'Modus Operandi',
   editor: 'CONspire',
@@ -61,12 +63,19 @@ function edit(text, hit, eol) {
   return replace(folder(key, before.endsWith('\\') ? '\\' : '/'));
 }
 
-export function byHand(repo, { write = false } = {}) {
+export function byHand(repo, { write = false, decisions = JSON.parse(readFileSync(defaultDecisions, 'utf8')) } = {}) {
   const read = (file) => readFileSync(path.join(repo, file), 'utf8');
   if (!existsSync(path.join(repo, installer)) || existsSync(path.join(repo, 'tools/installer/CEditor.iss'))
       || !/^project\(CONspire\s+VERSION\b/m.test(read('CMakeLists.txt')))
     throw new Error('Run rename-apply --write first');
-  const hits = survey(repo).filter(h => h.group === 'data-folders' || h.group === 'installer-appid');
+  // A current document can quote an old data folder in a dated section.
+  const kept = new Map();
+  const hits = survey(repo).filter(h => {
+    if (h.group !== 'data-folders' && h.group !== 'installer-appid') return false;
+    if (keepRecord(h.file, decisions)) return false;
+    if (!kept.has(h.file)) kept.set(h.file, keptLines(h.file, read(h.file).split('\n'), decisions));
+    return !kept.get(h.file).has(h.line);
+  });
   const ids = hits.filter(h => h.group === 'installer-appid');
   const directives = read(installer).split(/\r?\n/).map(s => s.trim()).filter(s => /^AppId\s*=/i.test(s));
   if (directives.length !== 1 || ids.length > 1 ||
@@ -91,9 +100,12 @@ export function byHand(repo, { write = false } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  if (args.some(a => a !== '--write')) throw new Error('Usage: rename-by-hand.mjs [--write]');
+  const at = args.indexOf('--decisions');
+  const file = at < 0 ? defaultDecisions : args.splice(at, 2)[1];
+  if (!file || args.some(a => a !== '--write')) throw new Error('Usage: rename-by-hand.mjs [--write] [--decisions file.json]');
+  const decisions = JSON.parse(readFileSync(file, 'utf8'));
   const write = args.includes('--write');
-  const hits = byHand(fileURLToPath(new URL('../../', import.meta.url)), { write });
+  const hits = byHand(fileURLToPath(new URL('../../', import.meta.url)), { write, decisions });
   for (const h of hits) console.log(h.group, h.file + ':' + h.line);
   console.log(write ? 'Changed' : 'Would change', hits.length, 'places');
 }

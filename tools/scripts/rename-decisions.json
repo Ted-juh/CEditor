@@ -1,15 +1,35 @@
 {
   "_why": {
-    "change": "Plan 8.2: dated documents are records and stay as written. These three describe the program as it is: the index of docs/design (it names current paths), and the two modules written as manual pages.",
+    "change": {
+      "RELEASE-NOTES.md": "Both READMEs send beta testers here before installation. Step 5.6 also updates this current release.",
+      "docs/design/README.md": "The live design index links to the installer script by its current path.",
+      "docs/design/ce-ci-module.md": "The MIDI-CI command reference explains the device profiles users can open.",
+      "docs/design/ce-patch-module.md": "The patch command reference uses manual form. The keep rule preserves the historical Open decisions section.",
+      "docs/design/control-anatomy.md": "Editing explains the panel format that stores an authored control and how to verify it.",
+      "docs/design/control-set-integration.md": "Source and verification gives current regeneration commands and the CMake install component.",
+      "docs/design/control-sets.md": "The specimen rendering instructions give a control-set filename used by the browser harness.",
+      "docs/design/ctrl49-panel-scan.md": "The CTRL49 README links here for the scanner tool, test target and self-test.",
+      "docs/design/plugin-process-isolation.md": "The worker architecture and repeatable smoke-test commands name current build targets.",
+      "docs/design/vendor-preset-discovery.md": "The current recall instructions identify the worker target that checks a real preset.",
+      "docs/design/windows-installer.md": "The packaging script and Inno installer point here for build, staging, installation and testing."
+    },
     "hostage": "Plan 8.1: a name only HoSTage uses becomes HoSTage* or HOSTAGE_*. Checked on claude/mo-step-6-hostage (#95): none of these appears in the editor own sources, its bridge or its installer. Licensing is HoSTage Creator licence only (CMakeLists, CEDITOR_CREATOR_PUBLIC_KEY_FILE).",
     "remove": "A Vite dependency cache committed by mistake; .vite/ is a cache, not a source.",
-    "records": "Everything else the survey cannot tell is a record: docs/design/* (dated, with a status line), its release-audit folder, RELEASE-NOTES.md.",
+    "records": "Plan 8.2 keeps historical designs, mockups, measurements, handoffs, audits, prior release checks and superseded proposals as written. Only current references and working instructions are listed in change.",
     "keep": "Dated sections inside documents that otherwise change (Codex, hub 2026-12-26T1847Z): what was true then stays as written. Anchored by text, so a merge that moves them does not move what is kept."
   },
   "change": [
+    "RELEASE-NOTES.md",
     "docs/design/README.md",
     "docs/design/ce-ci-module.md",
-    "docs/design/ce-patch-module.md"
+    "docs/design/ce-patch-module.md",
+    "docs/design/control-anatomy.md",
+    "docs/design/control-set-integration.md",
+    "docs/design/control-sets.md",
+    "docs/design/ctrl49-panel-scan.md",
+    "docs/design/plugin-process-isolation.md",
+    "docs/design/vendor-preset-discovery.md",
+    "docs/design/windows-installer.md"
   ],
   "hostage": [
     "CEDITOR_CREATOR_PUBLIC_KEY",
@@ -83,6 +103,10 @@
     {
       "file": "docs/design/README.md",
       "from": "| [Hostage integration audit](instrument-host-integration-audit.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [HoSTage: creator, editor and player](hostage-creator-editor-player.md)"
     },
     {
       "file": "docs/design/README.md",

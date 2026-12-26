@@ -30,7 +30,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { survey, reservedPart } from './rename-survey.mjs';
+import { survey, reservedPart, keepRecord } from './rename-survey.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -45,6 +45,7 @@ export function replacementFor(hit, line, decisions = {}) {
   // A protected hit stays whatever the decisions say: no decision reaches into the GitHub address,
   // the namespace id or the files that name the old forms on purpose.
   if (hit.verdict === 'must-not-change') return { leave: 'protected' };
+  if (keepRecord(hit.file, decisions)) return { leave: 'undecided' };
   const settled = hit.verdict === 'cant-tell' && (decisions.change ?? []).includes(hit.file);
   // A HoSTage-only name in any case: 'ceditorpluginscanner.exe' is CEditorPluginScanner's file.
   const hostage = !!hit.compound && (decisions.hostage ?? []).some((n) => n.toLowerCase() === hit.compound.toLowerCase());

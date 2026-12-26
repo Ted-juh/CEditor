@@ -162,6 +162,14 @@ const within = (line, at) => {
 // on purpose: renamed, the converter could not read Michael's originals, nor the rename find them.
 const READS_OLD_NAMES = /^tools\/scripts\/(mo-convert-copies\.mjs|rename-survey\.mjs|rename-apply\.mjs|rename-by-hand\.mjs|rename-decisions\.json)$|^CE\/web\/test\/(moConvertCopies|renameSurvey|renameApply|renameByHand)\.test\.js$|^CE\/web\/test\/fixtures\/mo-convert\//;
 
+const documentNeedsReview = file => /^docs\/design\//.test(file) || /^RELEASE-NOTES\.md$/.test(file) || /CHANGELOG/i.test(file);
+
+// A folder or worker name in a report is evidence of what ran then. The document
+// decision takes precedence over both the mechanical and the follow-up pass.
+export function keepRecord(file, decisions) {
+  return documentNeedsReview(file) && !decisions.change?.includes(file);
+}
+
 export function classify(file, line, hit) {
   const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
 
@@ -216,7 +224,7 @@ export function classify(file, line, hit) {
     if ((!rule.file || rule.file.test(file)) && claims(rule))
       return { ...base, verdict: 'must-change', group: rule.group, reason: rule.why };
 
-  if (/^docs\/design\//.test(file) || /^RELEASE-NOTES\.md$/.test(file) || /CHANGELOG/i.test(file))
+  if (documentNeedsReview(file))
     return { ...base, verdict: 'cant-tell', reason: 'a dated record stays as written; a document of the program as it is now changes (8.2)' };
 
   if (line != null && SAVED.test(file))

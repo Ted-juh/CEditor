@@ -24,6 +24,13 @@ test('the two passes move only surveyed data locations and the editor installer 
     writeFileSync(path.join(repo, f), s);
   };
   const git = (...args) => execFileSync('git', args, { cwd: repo });
+  const example = 'CEditorPluginWorker used %APPDATA%\\CEditorInstrumentHost\r\n';
+  const decisions = {
+    change: ['docs/design/guide.md'], hostage: ['CEditorPluginWorker'],
+    keep: [{ file: 'docs/design/guide.md', from: 'Old example:' }],
+  };
+  put('docs/design/guide.md', example + 'Old example: ' + example);
+  put('docs/design/audit.md', example);
   put('CMakeLists.txt', 'project(CEditor VERSION 1.0)');
   put('tools/installer/CEditor.iss', old);
   put('tools/installer/HostProductTemplate.iss', old);
@@ -37,20 +44,22 @@ test('the two passes move only surveyed data locations and the editor installer 
   put('hostageBranding.test.js', String.raw`/getChildFile \("CEditorInstrumentHost"\)/`);
   git('init', '-q');
   git('add', '.');
-  assert.throws(() => byHand(repo, { write: true }), /rename-apply/);
-  apply(repo, plan(survey(repo)), {}, { write: true });
-  const preview = byHand(repo);
-  assert.equal(preview.length, 9);
+  assert.throws(() => byHand(repo, { write: true, decisions }), /rename-apply/);
+  apply(repo, plan(survey(repo), decisions), decisions, { write: true });
+  const preview = byHand(repo, { decisions });
+  assert.equal(preview.length, 10);
   assert.equal(read(installer), old);
   assert.match(read(host), /CEditorInstrumentHost/);
   put(installer, 'AppId={{other}');
-  assert.throws(() => byHand(repo, { write: true }), /AppId/);
+  assert.throws(() => byHand(repo, { write: true, decisions }), /AppId/);
   assert.match(read(host), /CEditorInstrumentHost/);
   put(installer, old);
-  assert.deepEqual(byHand(repo, { write: true }), preview);
+  assert.deepEqual(byHand(repo, { write: true, decisions }), preview);
   assert.equal(read(installer), 'AppId={{A2A27CEB-3650-443D-AED0-446E9B4F4792}');
   assert.equal(read('tools/installer/HostProductTemplate.iss'), old);
   assert.equal(read('CE/src/UpdateCheck.h'), update);
+  assert.equal(read('docs/design/audit.md'), example);
+  assert.equal(read('docs/design/guide.md'), 'HoSTagePluginWorker used %APPDATA%\\Modus Operandi\\HoSTage\r\nOld example: ' + example);
   assert.match(read(host), /#if JUCE_MAC\r\n +\.getChildFile \("Application Support"\)\r\n#endif/);
   assert.match(read(host), new RegExp(read('hostageBranding.test.js').slice(1, -1)));
   assert.ok(read('profiles.cpp').endsWith('.getChildFile ("Modus Operandi/Profiles");'));
@@ -61,7 +70,7 @@ test('the two passes move only surveyed data locations and the editor installer 
   }
   assert.equal(read('paths.md'), '%APPDATA%\\Modus Operandi\\CONspire and ~/.config/Modus Operandi/HoSTage/products/id');
   assert.equal(read('docs/wine-compile.md'), 'mkdir -p ~/.config/"Modus Operandi/CONspire"/instrument-host');
-  assert.deepEqual(byHand(repo, { write: true }), []);
+  assert.deepEqual(byHand(repo, { write: true, decisions }), []);
 });
 
 test('the rename leaves its own inputs intact', () => {
