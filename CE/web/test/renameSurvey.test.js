@@ -118,7 +118,13 @@ test('each kind of place gets the verdict the plan gives it', () => {
   for (const line of ["const block = /<ceditor:linearEdges>([\\s\\S]*?)<\\/ceditor:linearEdges>/.exec(xmp);",
                       'xmp = \'<rdf:Description xmlns:ceditor="https://github.com/Ted-juh/CEditor/ns/layers/1.0/">\''])
     assert.ok(surveyFile('CE/web/src/x.js', line).every((h) => h.verdict === 'must-not-change'), line);
+  for (const line of ['  const block = new RegExp(`<ceditor:${tag}>([\\s\\S]*?)</ceditor:${tag}>`).exec(xmp);',
+                      "            f'<ceditor:metal><rdf:Bag>{metals}</rdf:Bag></ceditor:metal>' if metals else \"\")"])
+    assert.ok(surveyFile('CE/web/src/x.js', line).every((h) => h.verdict === 'must-not-change'), line);
   assert.equal(surveyFile('CMakeLists.txt', 'ceditor:default')[0].verdict, 'must-change', 'only the XMP keys are kept');
+  assert.equal(surveyFile('CMakeLists.txt', 'set(CE_LV2_URI "urn:ceditor:default")')[0].verdict, 'must-change');
+  assert.equal(surveyFile('CE/src/x.cpp', 'std::unique_ptr<ceditor::device::DeviceProfileEngine> engine;')[0].verdict, 'must-change',
+    'a namespace in a template argument is not an XML tag');
   assert.equal(surveyFile('CE/web/test/updateCheck.test.js', String.raw`assert.match(src, /Ted-juh\/CEditor\/releases\/latest/);`)[0].verdict,
     'must-not-change', 'the address inside a regular expression');
 });

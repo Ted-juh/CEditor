@@ -165,7 +165,7 @@ export function classify(file, line, hit) {
   // The layered images' XMP prefix, written into files (by the Blender add-on) and read back by name
   // (`<ceditor:linearEdges>`), like the namespace address it stands for.
   if (line != null && hit.form === 'ceditor'
-      && (/^ceditor:(linearEdges|colourOf|metal)\b/.test(line.slice(hit.at)) || line.slice(hit.at - 6, hit.at) === 'xmlns:'))
+      && line[hit.at + 7] === ':' && line[hit.at + 8] !== ':' && (/<\\?\/?$/.test(line.slice(0, hit.at)) || line.slice(hit.at - 6, hit.at) === 'xmlns:'))
     return { ...base, verdict: 'must-not-change', reason: 'the XMP prefix of the layered images, written into files' };
   // A hash seed is an identity, not a name: the generators number every control and make every
   // panelGuid from one (festivalKit's `seed: 'ceditor-film'`, the starters' hashOf(`ceditor-starter:${id}`)),
