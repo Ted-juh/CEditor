@@ -2,12 +2,16 @@
 
 Step 4 of the Modus Operandi plan. This experimental stereo effect passes audio through unchanged.
 Automating Cutoff in a host sends MIDI CC 74 on channel 1. Each instance saves its own value (0–127).
-The current milestone uses the host's generic parameter controls. The editor page runs separately until the native window is connected.
+The fixed 340 × 340 editor uses choc and requires host timer support. It sends the latest knob
+position per host flush or audio block as a complete parameter gesture. A stopped host can store
+edits immediately. MIDI goes out when processing resumes.
 
 ## Build and test
 
 From the repository root with CMake 3.25 or newer and a C++20 compiler, run the following.
-On Windows use a Visual Studio 2022 x64 Developer shell with Ninja on the path.
+On Windows use a Visual Studio 2022 x64 Developer shell with Ninja on the path and install the
+WebView2 Runtime. On Linux install pkg-config, GTK 3 with X11 support and WebKitGTK 4.1 development
+packages. Use an X11 session or XWayland with GDK_BACKEND=x11. Other platforms omit the editor.
 
 ```
 cmake -S CE/plugin-probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -22,6 +26,12 @@ does not need to fetch SDKs. For development, `-DSDK_DIR=/path/to/sdks` override
 The Plugin test drives the CLAP entry point in-process. It checks MIDI timing, stereo pass-through,
 two instances, save and restore through short reads and writes, and retry after a full event queue.
 It does not exercise a DAW. Some hosts ignore VST3 legacy MIDI CC output. Check routing in both formats.
+
+On Linux with WebKitGTK 2.40 or newer the Window test embeds the actual editor in a GTK host.
+It drives the dial through JavaScript, checks the host gesture, reopens the editor and checks recall.
+Without DISPLAY this test skips. Run `xvfb-run -a ctest --test-dir build/probe --output-on-failure`
+to exercise it on a headless machine. Run both validators with GUI checks enabled as described
+in `docs/plugin-validation.md` before DAW testing.
 
 ## Editor page test
 

@@ -1,4 +1,8 @@
 #include "Knob.h"
+#include "Edits.h"
+#ifdef PROBE_EDITOR
+ #include "Editor.h"
+#endif
 #include <clap/clap.h>
 #include <charconv>
 #include <cstring>
@@ -19,6 +23,10 @@ struct Instance
     clap_plugin_t plugin {};
     const clap_host_t* host;
     Knob knob;
+    probe::Edits edits;
+#ifdef PROBE_EDITOR
+    std::unique_ptr<probe::Editor> editor;
+#endif
     // flush() can arrive while playback is stopped. Only process() can send MIDI.
     std::atomic<bool> pending { false };
 
@@ -33,6 +41,15 @@ struct Instance
 
     void events (const clap_input_events_t* input, const clap_output_events_t* output, uint32_t frames)
     {
+        if (auto value = edits.emit (output, cutoff); value >= 0)
+        {
+            knob.set (value);
+            pending.store (true);
+        }
+        // A stopped host may never deliver another block. Request a main-thread
+        // flush if the output queue filled or another edit arrived in the meantime.
+        if ((edits.active >= 0 || edits.latest.load() >= 0) && host->request_callback)
+            host->request_callback (host);
         if (frames && pending.exchange (false))
             send (output, 0);
         if (!input) return;
@@ -96,9 +113,9 @@ const clap_plugin_params_t params {
         *value = number;
         return true;
     },
-    [] (const clap_plugin_t* p, const clap_input_events_t* in, const clap_output_events_t*)
+    [] (const clap_plugin_t* p, const clap_input_events_t* in, const clap_output_events_t* out)
     {
-        instance (p).events (in, nullptr, 0);
+        instance (p).events (in, out, 0);
     }
 };
 
@@ -177,8 +194,57 @@ clap_process_status CLAP_ABI process (const clap_plugin_t* p, const clap_process
     return CLAP_PROCESS_CONTINUE;
 }
 
+#ifdef PROBE_EDITOR
+using probe::Editor;
+const clap_plugin_gui_t gui {
+    [] (const clap_plugin_t*, const char* api, bool floating) { return Editor::supports (api, floating); },
+    [] (const clap_plugin_t*, const char** api, bool* floating)
+    {
+        *api = Editor::api();
+        *floating = false;
+        return true;
+    },
+    [] (const clap_plugin_t* p, const char* api, bool floating)
+    {
+        auto& self = instance (p);
+        if (self.editor || !Editor::supports (api, floating)) return false;
+        try { self.editor = Editor::create (self.host, self.knob, self.edits.latest); }
+        catch (...) { return false; }
+        return self.editor != nullptr;
+    },
+    [] (const clap_plugin_t* p) { instance (p).editor.reset(); },
+    [] (const clap_plugin_t*, double) { return false; },
+    [] (const clap_plugin_t*, uint32_t* w, uint32_t* h) { *w = *h = Editor::size; return true; },
+    [] (const clap_plugin_t*) { return false; },
+    [] (const clap_plugin_t*, clap_gui_resize_hints_t*) { return false; },
+    [] (const clap_plugin_t*, uint32_t*, uint32_t*) { return false; },
+    [] (const clap_plugin_t*, uint32_t w, uint32_t h) { return w == Editor::size && h == Editor::size; },
+    [] (const clap_plugin_t* p, const clap_window_t* parent)
+    {
+        auto& editor = instance (p).editor;
+        return editor && parent && editor->attach (*parent);
+    },
+    [] (const clap_plugin_t*, const clap_window_t*) { return false; },
+    [] (const clap_plugin_t*, const char*) {},
+    [] (const clap_plugin_t* p) { auto& e = instance (p).editor; return e && e->show (true); },
+    [] (const clap_plugin_t* p) { auto& e = instance (p).editor; return e && e->show (false); }
+};
+
+const clap_plugin_timer_support_t timers {
+    [] (const clap_plugin_t* p, clap_id id)
+    {
+        if (auto& editor = instance (p).editor)
+            editor->tick (id);
+    }
+};
+#endif
+
 const void* CLAP_ABI extension (const clap_plugin_t*, const char* id)
 {
+#ifdef PROBE_EDITOR
+    if (!std::strcmp (id, CLAP_EXT_GUI)) return &gui;
+    if (!std::strcmp (id, CLAP_EXT_TIMER_SUPPORT)) return &timers;
+#endif
     if (!std::strcmp (id, CLAP_EXT_PARAMS)) return &params;
     if (!std::strcmp (id, CLAP_EXT_STATE)) return &state;
     if (!std::strcmp (id, CLAP_EXT_AUDIO_PORTS)) return &audio;
@@ -204,7 +270,14 @@ const clap_plugin_factory_t factory {
             [] (const clap_plugin_t*) { return true; },
             [] (const clap_plugin_t*) {},
             [] (const clap_plugin_t*) {},
-            process, extension, [] (const clap_plugin_t*) {}
+            process, extension, [] (const clap_plugin_t* p)
+            {
+                auto* h = instance (p).host;
+                if (auto* ext = static_cast<const clap_host_params_t*> (h->get_extension (h, CLAP_EXT_PARAMS)))
+                    ext->request_flush (h);
+                else
+                    h->request_process (h);
+            }
         };
         return &self->plugin;
     }

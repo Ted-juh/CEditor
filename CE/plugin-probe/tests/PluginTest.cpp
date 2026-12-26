@@ -1,3 +1,4 @@
+#include "Edits.h"
 #include <clap/clap.h>
 #include <array>
 #include <cstdlib>
@@ -91,6 +92,33 @@ struct Block
 
 int main()
 {
+    // Accept just one event per call. Each gesture must finish exactly once
+    // even when the next edit arrives before the previous one is complete.
+    probe::Edits edits;
+    struct Queue { int count = 0; bool full = false; } queue;
+    clap_output_events_t limited { &queue, [] (const clap_output_events_t* events, const clap_event_header_t* e) {
+        auto& q = *static_cast<Queue*> (events->ctx);
+        if (q.full) return false;
+        q.full = true;
+        const int expected[] { CLAP_EVENT_PARAM_GESTURE_BEGIN, CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_PARAM_GESTURE_END };
+        CHECK (e->type == expected[q.count % 3] && e->time == 0);
+        if (q.count % 3 == 1)
+        {
+            auto* v = reinterpret_cast<const clap_event_param_value_t*> (e);
+            CHECK (v->param_id == 1 && v->value == (q.count == 1 ? 15 : 27));
+        }
+        ++q.count;
+        return true;
+    } };
+    edits.latest = 15;
+    for (int i = 0; i < 6; ++i)
+    {
+        queue.full = false;
+        if (i == 1) edits.latest = 27;
+        CHECK (edits.emit (&limited, 1) == (i == 1 ? 15 : i == 4 ? 27 : -1));
+    }
+    CHECK (queue.count == 6 && edits.active == -1 && edits.latest == -1);
+
     clap_host_t host {};
     host.clap_version = CLAP_VERSION;
     host.name = "Probe test";
