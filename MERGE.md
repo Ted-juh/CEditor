@@ -20,8 +20,9 @@ In x64 Visual Studio Developer PowerShell, from the repo root, run the first lin
 - #91 separates the MIDI monitor from the editor.
 - #92 adds standalone INFOrmant. Review #111 and #112 together. #113 follows #112 and targets its branch. #113 already includes #114’s regression tests. Skip #114. If landing the stack together, bring #113 into #112 before #112 goes into #92. Check the combined page and program before landing #92.
 - #94 adds Panel Probe for CLAP and VST3.
+- #116 adds the shared monitor functions only. Neither app uses them yet.
 
-Run home checks. Open the editor and the MIDI monitor. **Windows** — run `build-informant.cmd`, play a real synth and retry a busy port. Follow [Panel Probe’s build and DAW checks](https://github.com/Ted-juh/CEditor/blob/6d0115ac53a4ab054ca5d87c6141cffd0342730a/CE/plugin-probe/README.md) in both formats.
+Run home checks. Open the editor and the MIDI monitor. **Windows** — run `build-informant.cmd`, play a real synth and retry a busy port. Follow [Panel Probe’s build and DAW checks](https://github.com/Ted-juh/CEditor/blob/2db758e6b62a01dbe245ed6f7ca95f23fbd6a618/CE/plugin-probe/README.md) in both formats.
 
 **Decision 1** — tell us whether to continue without JUCE. The rename and HoSTage split stand either way.
 
