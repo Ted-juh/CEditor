@@ -45,6 +45,7 @@ export const RENAMES = [
   ['minCEditorVersion', 'minVersion', 'text inside files'],
   ['.cepanelpkg', '.conspirepkg', 'file type'],
   ['.cepanel', '.conspire', 'file type'],
+  ['.CEPANEL', '.CONSPIRE', 'file type, as a case-blind test writes it'],
   ['.ceanim', '.mo-anim', 'file type'],
   // The same without the dot: withFileExtension ("cepanel"), /\.(cepanel|json)$/.
   ['cepanelpkg', 'conspirepkg', 'file type'],

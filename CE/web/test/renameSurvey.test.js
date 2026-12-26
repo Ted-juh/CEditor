@@ -161,3 +161,7 @@ test('a define on a command line is a hit: -DCEDITOR_SCRIPTING and /DCEDITOR_', 
     assert.deepEqual(hitsIn(text).map((h) => h.form), ['CEDITOR'], text);
   assert.deepEqual(hitsIn('XDCEDITOR ADCEditor'), [], 'a capital that is part of another word still is');
 });
+
+test('a file type in capitals is a hit too', () => {
+  assert.deepEqual(hitsIn("filePath: '/home/user/panels/my-rig.CEPANEL'").map((h) => h.to), ['.CONSPIRE']);
+});
