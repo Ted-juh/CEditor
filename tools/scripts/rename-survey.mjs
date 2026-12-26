@@ -71,7 +71,7 @@ export function hitsIn(text) {
   for (const m of text.matchAll(PATTERN)) {
     const [from, to, what] = RENAMES.find(([f]) => f === m[0]);
     // The whole name it starts, for targets and options: CEditorPluginWorkerProtocolTests.
-    const compound = /^(CEditor|CEDITOR)$/.test(from)
+    const compound = /^(CEditor|CEDITOR)/.test(from)
       ? text.slice(m.index).match(/^[A-Za-z0-9_]+/)[0] : from;
     hits.push({ form: from, to, what, compound, at: m.index });
   }
@@ -100,7 +100,7 @@ const GENERATED = [
 const TOGETHER = [
   { group: 'version', why: 'vite.config.js and package-installer.ps1 find project(CEditor VERSION ...) by text; a miss shows 0.0.0',
     file: /^(CMakeLists\.txt|CE\/web\/vite\.config\.js|tools\/scripts\/package-installer\.ps1)$/,
-    line: /project\s*\(\s*CEditor|CEditor\s+VERSION|project\\\(/ },
+    line: /project[^\n]*CEditor[^\n]*VERSION/ },
   { group: 'plugin-identity', why: 'vendor, codes and default name are worked out in both; they must agree',
     file: /(^CE\/src\/Export\/PanelIdentitySidecar\.h|\/utils\/exportIdentity\.js)$/ },
   { group: 'installer-appid', why: 'CONspire gets a new installer AppId (8.1)',
@@ -174,13 +174,13 @@ export function classify(file, line, hit) {
 export function surveyFile(file, text) {
   const out = [];
   for (const hit of hitsIn(file))
-    out.push({ file, line: 0, kind: 'file-name', renamed: renamedPath(file), reserved: reservedPart(renamedPath(file)),
+    out.push({ file, line: 0, at: hit.at, kind: 'file-name', renamed: renamedPath(file), reserved: reservedPart(renamedPath(file)),
                ...classify(file, null, hit) });
   if (text == null) return out;
   const lines = text.split('\n');
   for (let i = 0; i < lines.length; i += 1)
     for (const hit of hitsIn(lines[i]))
-      out.push({ file, line: i + 1, kind: 'text', text: lines[i].trim().slice(0, 160), ...classify(file, lines[i], hit) });
+      out.push({ file, line: i + 1, at: hit.at, kind: 'text', text: lines[i].trim().slice(0, 160), ...classify(file, lines[i], hit) });
   return out;
 }
 

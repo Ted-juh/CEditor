@@ -1,0 +1,102 @@
+// The rename script (Modus Operandi, step 5, item 1), run on a small repository of its own: what it
+// changes, what it renames with git, and what it leaves for a person (plan 8.2).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { survey } from '../../../tools/scripts/rename-survey.mjs';
+import { plan, apply, replacementFor } from '../../../tools/scripts/rename-apply.mjs';
+
+function repoWith(files) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'rename-apply-'));
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), text);
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'start');
+  return dir;
+}
+
+const files = {
+  'CE/panels/Synths/GAIA.cepanel': '{\n  "minCEditorVersion": "0.3",\n  "manufacturerCode": "Tdjh",\n  "type": "ceditor-controlset"\n}\n',
+  'CE/src/Thing.cpp': 'namespace ceditor { auto name = "CEditor"; auto company = "Tedjuh-inc"; int TedjuhCount = 0; }\n// PanicEditor stays\n',
+  'README.md': 'CEditor lives at https://github.com/Ted-juh/CEditor\n',
+  'CMakeLists.txt': 'project(CEditor VERSION 0.3.2)\nadd_executable(CEditorPluginWorkerProtocolTests x.cpp)\nadd_executable(CEditorCtrl49ReducerTests y.cpp)\noption(CEDITOR_REAL_VST_SMOKE "x" OFF)\n',
+  'CE/profiles/test/gaia.ceditor-device.json': '{ "minCEditorVersion": "1" }\n',
+  'docs/design/old.md': 'CEditor did this, in October.\n',
+  'tools/scripts/mo-convert-copies.mjs': "const FROM = '.cepanel';\n",
+};
+
+test('it changes the text 8.1 renames and leaves what 8.2 says a person decides', () => {
+  const dir = repoWith(files);
+  try {
+    const work = plan(survey(dir));
+    const left = apply(dir, work, {}, { write: true });
+    const read = (f) => readFileSync(path.join(dir, f), 'utf8');
+
+    assert.ok(existsSync(path.join(dir, 'CE/panels/Synths/GAIA.conspire')), 'renamed');
+    assert.ok(!existsSync(path.join(dir, 'CE/panels/Synths/GAIA.cepanel')));
+    const status = execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString();
+    assert.match(status, /^R. +CE\/panels\/Synths\/GAIA\.cepanel -> CE\/panels\/Synths\/GAIA\.conspire/m, 'with git, so history follows');
+
+    const panel = read('CE/panels/Synths/GAIA.conspire');
+    assert.match(panel, /"minVersion": "0\.3"/);
+    assert.match(panel, /"manufacturerCode": "MdOp"/);
+    assert.match(panel, /"type": "mo-controlset"/);
+
+    const cpp = read('CE/src/Thing.cpp');
+    assert.match(cpp, /namespace conspire \{ auto name = "CONspire"; auto company = "Modus Operandi";/);
+    assert.match(cpp, /int TedjuhCount = 0/, 'a space is never put inside an identifier');
+    assert.match(cpp, /PanicEditor stays/);
+    assert.ok(left.some((h) => h.why === 'a space inside an identifier'));
+
+    assert.equal(read('README.md'), 'CONspire lives at https://github.com/Ted-juh/CEditor\n', 'the address stays; the name before it changes');
+    assert.equal(read('CMakeLists.txt'), files['CMakeLists.txt'], 'the version line is by hand, the HoSTage-only target undecided');
+    assert.ok(left.some((h) => h.group === 'version' && h.leave === 'by-hand'));
+    assert.equal(read('docs/design/old.md'), files['docs/design/old.md'], 'a record is not changed unless decided');
+    assert.equal(read('tools/scripts/mo-convert-copies.mjs'), files['tools/scripts/mo-convert-copies.mjs'], 'the converter keeps its input names');
+
+    assert.ok(existsSync(path.join(dir, 'CE/profiles/test/gaia.mo-device.json')), 'a generated file is renamed, so its history follows');
+    assert.equal(read('CE/profiles/test/gaia.mo-device.json'), files['CE/profiles/test/gaia.ceditor-device.json'], 'but its text waits for its generator');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the decisions file settles cant-tell hits: a record to change, and HoSTage-only names', () => {
+  const dir = repoWith(files);
+  try {
+    const decisions = { change: ['docs/design/old.md'],
+                        hostage: ['CEditorPluginWorkerProtocolTests', 'CEditorCtrl49ReducerTests', 'CEDITOR_REAL_VST_SMOKE'] };
+    apply(dir, plan(survey(dir), decisions), decisions, { write: true });
+    const read = (f) => readFileSync(path.join(dir, f), 'utf8');
+    assert.equal(read('docs/design/old.md'), 'CONspire did this, in October.\n');
+    assert.match(read('CMakeLists.txt'), /add_executable\(HoSTagePluginWorkerProtocolTests x\.cpp\)/);
+    assert.match(read('CMakeLists.txt'), /add_executable\(HoSTageCtrl49ReducerTests y\.cpp\)/);
+    assert.match(read('CMakeLists.txt'), /option\(HOSTAGE_REAL_VST_SMOKE /);
+    assert.match(read('CMakeLists.txt'), /^project\(CEditor VERSION/, 'the version line is still by hand');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('without --write nothing changes', () => {
+  const dir = repoWith(files);
+  try {
+    apply(dir, plan(survey(dir)), {}, { write: false });
+    assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString(), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('protected and undecided hits are never replaced', () => {
+  assert.deepEqual(replacementFor({ verdict: 'must-not-change', form: 'CEditor', to: 'CONspire' }, ''), { leave: 'protected' });
+  assert.deepEqual(replacementFor({ verdict: 'cant-tell', form: 'CEditor', to: 'CONspire', file: 'x' }, ''), { leave: 'undecided' });
+});

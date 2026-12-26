@@ -1,0 +1,185 @@
+// rename-apply.mjs — do the rename the survey describes (Modus Operandi, step 5, item 1).
+//
+//   node tools/scripts/rename-apply.mjs                         what it would do; changes nothing
+//   node tools/scripts/rename-apply.mjs --write                 do it, in a clean work tree
+//   node tools/scripts/rename-apply.mjs --decisions <file.json> how to settle the survey's cant-tell hits
+//
+// It takes every hit rename-survey.mjs marks must-change and changes it as plan 8.1 says: text in
+// place, files renamed with `git mv` so history follows them. It leaves alone:
+//
+//   - must-not-change hits (the GitHub address, the namespace id, the converter's own input names);
+//   - cant-tell hits, unless the decisions file settles them;
+//   - the generated files (their generator is renamed; run it afterwards: the survey names it);
+//   - the traps of 8.2 that need a person: the version found by text, the plug-in identity worked
+//     out twice, the installer AppId, the data folders, the update check. It lists each, by line;
+//   - a company name that would put a space inside an identifier (`TedjuhFoo`).
+//
+// The decisions file: { "change": ["docs/README.md", "docs/design/x.md"],
+//                       "hostage": ["CEditorPluginWorkerProtocolTests", ...] }
+// "change" settles cant-tell hits in those files as must-change; "hostage" renames those compound
+// names to HoSTage* rather than CONspire* (8.1: a name only HoSTage uses).
+//
+// Afterwards: run the generators the report names, go through the by-hand list, then run the
+// survey again. Done when it finds only must-not-change and settled cant-tell hits (step 5).
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { survey, reservedPart } from './rename-survey.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+export const BY_HAND = new Set(['version', 'plugin-identity', 'installer-appid', 'data-folders', 'update-check']);
+
+/** What a hit becomes, or null to leave it. */
+export function replacementFor(hit, line, decisions = {}) {
+  const settled = hit.verdict === 'cant-tell' && (decisions.change ?? []).includes(hit.file);
+  if (hit.verdict !== 'must-change' && !settled && !(decisions.hostage ?? []).includes(hit.compound))
+    return { leave: hit.verdict === 'must-not-change' ? 'protected' : 'undecided' };
+  if (hit.group === 'generated') return { leave: 'generated' };
+  if (BY_HAND.has(hit.group)) return { leave: 'by-hand' };
+  // 8.1: HoSTage*, HOSTAGE_* for a name only HoSTage uses: only the product prefix changes.
+  if (hit.compound && (decisions.hostage ?? []).includes(hit.compound))
+    return { to: hit.form.replace(/^CEditor/, 'HoSTage').replace(/^CEDITOR/, 'HOSTAGE'), hostage: true };
+  if (hit.to.includes(' ') && line != null) {
+    const before = line[hit.at - 1] ?? '';
+    const after = line[hit.at + hit.form.length] ?? '';
+    if (/[A-Za-z0-9_]/.test(before) || /[A-Za-z0-9_]/.test(after)) return { leave: 'by-hand', why: 'a space inside an identifier' };
+  }
+  return { to: hit.to };
+}
+
+/** One line with every replacement made, right to left so the positions stay true. */
+export function rewriteLine(line, hits, decisions) {
+  let out = line;
+  const left = [];
+  for (const hit of [...hits].sort((a, b) => b.at - a.at)) {
+    const r = replacementFor(hit, line, decisions);
+    if (r.leave) { left.push({ ...hit, leave: r.leave, why: r.why }); continue; }
+    out = out.slice(0, hit.at) + r.to + out.slice(hit.at + hit.form.length);
+  }
+  return { line: out, left };
+}
+
+/** A file's new path, renaming only the parts the survey allows. */
+export function newPathFor(file, nameHits, decisions) {
+  let out = file;
+  const left = [];
+  for (const hit of [...nameHits].sort((a, b) => b.at - a.at)) {
+    const r = replacementFor(hit, file, decisions);
+    if (r.leave && r.leave !== 'generated') { left.push({ ...hit, leave: r.leave }); continue; }
+    out = out.slice(0, hit.at) + (r.to ?? hit.to) + out.slice(hit.at + hit.form.length);
+  }
+  return { path: out, left };
+}
+
+export function plan(hits, decisions = {}) {
+  const byFile = new Map();
+  for (const h of hits) {
+    if (!byFile.has(h.file)) byFile.set(h.file, []);
+    byFile.get(h.file).push(h);
+  }
+  const edits = [];
+  const moves = [];
+  const left = [];
+  for (const [file, fileHits] of byFile) {
+    const nameHits = fileHits.filter((h) => h.kind === 'file-name');
+    const textHits = fileHits.filter((h) => h.kind === 'text');
+    if (nameHits.length) {
+      const moved = newPathFor(file, nameHits, decisions);
+      left.push(...moved.left);
+      if (moved.path !== file) {
+        const reserved = reservedPart(moved.path);
+        if (reserved) left.push({ file, leave: 'by-hand', why: `would be named ${reserved}, which Windows reserves` });
+        else moves.push({ from: file, to: moved.path });
+      }
+    }
+    if (textHits.length) edits.push({ file, hits: textHits });
+  }
+  return { edits, moves, left };
+}
+
+/** A file's text with every allowed replacement made, and what was left. */
+export function rewriteText(text, hits, decisions = {}) {
+  const lines = text.split('\n');
+  const byLine = new Map();
+  for (const h of hits) {
+    if (!byLine.has(h.line)) byLine.set(h.line, []);
+    byLine.get(h.line).push(h);
+  }
+  const left = [];
+  for (const [n, lineHits] of byLine) {
+    const r = rewriteLine(lines[n - 1], lineHits, decisions);
+    lines[n - 1] = r.line;
+    left.push(...r.left);
+  }
+  return { text: lines.join('\n'), left };
+}
+
+/** Every edit worked out in memory; written only when `write` is set. Moves only with `write`. */
+export function apply(repo, { edits, moves }, decisions = {}, { write = false } = {}) {
+  const left = [];
+  for (const { file, hits } of edits) {
+    const full = path.join(repo, file);
+    const r = rewriteText(readFileSync(full, 'utf8'), hits, decisions);
+    left.push(...r.left);
+    if (write) writeFileSync(full, r.text);
+  }
+  if (write)
+    // Deepest first, so a folder is renamed after what is in it.
+    for (const { from, to } of [...moves].sort((a, b) => b.from.split('/').length - a.from.split('/').length))
+      execFileSync('git', ['mv', from, to], { cwd: repo });
+  return left;
+}
+
+// 8.2 items no survey can see, because the line holds no old name.
+export const ALWAYS_BY_HAND = [
+  'tools/installer/CEditor.iss (CONspire.iss after the rename): a new AppId GUID for CONspire (8.1)',
+  'CE/src/UpdateCheck.h: the release address, once the owner has chosen one (8.2)',
+];
+
+function report({ edits, moves, left }) {
+  const lines = [`${edits.length} files to edit, ${moves.length} files to rename`, '',
+                 'always by hand:', ...ALWAYS_BY_HAND.map((item) => `  ${item}`)];
+  const groups = new Map();
+  for (const h of left) {
+    const key = h.leave === 'by-hand' ? `by hand${h.group ? ` (${h.group})` : ''}${h.why ? `: ${h.why}` : ''}` : h.leave;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(h);
+  }
+  for (const [key, hits] of groups) {
+    lines.push('', `${key}: ${hits.length}`);
+    if (key === 'generated') {
+      // One line per generator: the files follow when it runs.
+      const generators = new Map();
+      for (const h of hits) generators.set(h.reason, (generators.get(h.reason) ?? 0) + 1);
+      for (const [reason, n] of generators) lines.push(`  ${n} hits: ${reason}`);
+    } else if (key.startsWith('by hand')) {
+      for (const h of hits) lines.push(`  ${h.file}${h.line ? `:${h.line}` : ''}  ${h.form}  ${h.reason ?? ''}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--decisions');
+  const decisions = at >= 0 ? JSON.parse(readFileSync(args[at + 1], 'utf8')) : {};
+  const hits = survey(REPO);
+  const work = plan(hits, decisions);
+  const write = args.includes('--write');
+  if (write) {
+    const status = execFileSync('git', ['status', '--porcelain'], { cwd: REPO }).toString().trim();
+    if (status) {
+      console.error('REFUSED: the work tree has changes; commit or stash them first, so the rename is one reviewable diff');
+      process.exit(2);
+    }
+  }
+  const left = apply(REPO, work, decisions, { write });
+  console.log(report({ ...work, left: [...work.left, ...left] }));
+  if (!write) console.log('\n(nothing changed; --write to do it)');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

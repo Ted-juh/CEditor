@@ -87,6 +87,8 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('CE/web/src/CE_Application/generated/helpDocs.js', 'Copyright CEditor').group, 'generated',
     'a generated file is changed through its generator, even where it quotes a copyright line');
   assert.equal(one('CMakeLists.txt', 'project(CEditor VERSION 0.3.2)').group, 'version');
+  assert.equal(one('CE/web/vite.config.js', String.raw`cmake.match(/project\s*\(\s*CEditor\s+VERSION\s+([0-9.]+)\s*\)/)`).group, 'version');
+  assert.equal(one('tools/scripts/package-installer.ps1', String.raw`-Pattern 'project\s*\(\s*CEditor\s+VERSION'`).group, 'version');
   assert.equal(one('CE/src/Export/PanelIdentitySidecar.h', 'juce::String vendor = "Tedjuh";').group, 'plugin-identity');
   assert.equal(one('CE/web/src/CE_Application/utils/exportIdentity.js', "const VENDOR = 'Tedjuh';").group, 'plugin-identity');
   assert.equal(one('tools/installer/CEditor.iss', 'AppId={{CEditor-1234}').group, 'installer-appid');
