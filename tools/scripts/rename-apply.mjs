@@ -205,6 +205,14 @@ export function generators(repo) {
   ];
 }
 
+/** The generators in order: list-generators.mjs's when the repository has it, else the list above. */
+export async function generatorOrder(repo) {
+  const lister = path.join(repo, 'tools/scripts/list-generators.mjs');
+  if (!existsSync(lister)) return generators(repo);
+  const { listGenerators } = await import(pathToFileURL(lister).href);
+  return listGenerators(repo).order.map(([cmd, cmdArgs, cwd]) => [cmd, cmdArgs, path.resolve(repo, cwd)]);
+}
+
 // 8.2 items no survey can see, because the line holds no old name.
 export const ALWAYS_BY_HAND = [
   'tools/installer/CEditor.iss (CONspire.iss after the rename): a new AppId GUID for CONspire (8.1)',
@@ -242,6 +250,9 @@ async function main() {
   const hits = survey(REPO);
   const work = plan(hits, decisions);
   const write = args.includes('--write');
+  // The generators, listed before anything is renamed: list-generators.mjs (Codex, #99) reads the
+  // code to find them and their order, and the code is what the rename changes.
+  const order = await generatorOrder(REPO);
   if (write) {
     const status = execFileSync('git', ['status', '--porcelain'], { cwd: REPO }).toString().trim();
     if (status) {
@@ -261,7 +272,7 @@ async function main() {
   }
   console.log(report({ ...work, left: [...work.left, ...left] }));
   if (write && args.includes('--regenerate'))
-    for (const [cmd, cmdArgs, cwd] of generators(REPO)) {
+    for (const [cmd, cmdArgs, cwd] of order) {
       console.log(`regenerating: ${cmd} ${cmdArgs.join(' ')}`);
       execFileSync(cmd, cmdArgs, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
     }
