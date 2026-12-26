@@ -106,6 +106,11 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('LICENSE', 'Copyright (c) Tedjuh').verdict, 'cant-tell');
   assert.equal(one('CE/web/scripts/festivalKit.js', "export const FILM_KIND = Object.freeze({ seed: 'ceditor-film', script: 'film' });").verdict,
     'must-not-change', 'a hash seed keeps every id made from it');
+  for (const line of ['let n = 1_700_000_000_000 + (parseInt(hashOf(`ceditor-starter-controls:${id}`).slice(0, 12), 16));',
+                      'const h = hashOf(`ceditor-starter:${id}`);', "createHash('sha256').update('ceditor-x').digest('hex')"])
+    assert.equal(one('CE/web/scripts/export-control-set-starters.mjs', line).verdict, 'must-not-change', line);
+  assert.equal(one('CE/web/src/x.js', "const name = 'ceditor-starter'; hashOf(name);").verdict, 'must-change',
+    'only text inside the hash call itself');
   for (const line of ["const block = /<ceditor:linearEdges>([\\s\\S]*?)<\\/ceditor:linearEdges>/.exec(xmp);",
                       'xmp = \'<rdf:Description xmlns:ceditor="https://github.com/Ted-juh/CEditor/ns/layers/1.0/">\''])
     assert.ok(surveyFile('CE/web/src/x.js', line).every((h) => h.verdict === 'must-not-change'), line);

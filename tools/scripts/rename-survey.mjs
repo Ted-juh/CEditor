@@ -165,8 +165,9 @@ export function classify(file, line, hit) {
       && (/^ceditor:(linearEdges|colourOf|metal)\b/.test(line.slice(hit.at)) || line.slice(hit.at - 6, hit.at) === 'xmlns:'))
     return { ...base, verdict: 'must-not-change', reason: 'the XMP prefix of the layered images, written into files' };
   // A hash seed is an identity, not a name: the generators number every control and make every
-  // panelGuid from one (festivalKit's `seed: 'ceditor-film'`), so a renamed seed renumbers them all.
-  if (/\bseed\s*[:=]/i.test(line ?? ''))
+  // panelGuid from one (festivalKit's `seed: 'ceditor-film'`, the starters' hashOf(`ceditor-starter:${id}`)),
+  // so a renamed seed renumbers them all.
+  if (/\bseed\s*[:=]/i.test(line ?? '') || /\b(hash[A-Za-z]*|createHash\([^)]*\)\.update)\s*\(\s*[`'"][^`'"]*$/i.test((line ?? '').slice(0, hit.at)))
     return { ...base, verdict: 'must-not-change', reason: 'a hash seed: every id made from it would change' };
   const address = line == null ? null : within(line, hit.at);
   if (address?.[1])
