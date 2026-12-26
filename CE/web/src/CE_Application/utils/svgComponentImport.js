@@ -39,6 +39,7 @@ import { createPartNode } from './customComponentFactory.js';
 import { SECTION_DEFAULTS } from '../models/sectionDefaults.js';
 import { deepClone } from './deepClone.js';
 import { artworkRole, buildArtworkComponent, drawnAtAngle, nameWords, uniqueLayerName } from './artworkComponent.js';
+import { PRODUCT_NAME } from '../product.js';
 
 const IDENTITY = [1, 0, 0, 1, 0, 0];
 // More layers than a component stays quick to edit with (detailed artwork makes a few hundred; a PDF
@@ -769,7 +770,7 @@ export function planSvgComponentImport(text, { fileName = '', files = {}, geomet
   try {
     root = parseXml(source, { offsets: true, doctypeSubset: 'skip' });
   } catch (error) {
-    return { ok: false, error: `This is not an SVG file CEditor can read (${error?.message ?? error}).` };
+    return { ok: false, error: `This is not an SVG file ${PRODUCT_NAME} can read (${error?.message ?? error}).` };
   }
   if (root?.name !== 'svg') return { ok: false, error: 'This file has no <svg> element at its root.' };
   const frame = documentFrame(root);

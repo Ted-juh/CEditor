@@ -16,6 +16,7 @@ import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 import { invalidateDeviceFeedback } from './deviceSyncFeedback.js';
 
 import { deepClone } from '../utils/deepClone.js';
+import { PRODUCT_NAME } from '../product.js';
 const STORAGE_KEY = 'ce.presetLibrarian.v1';
 
 function normalizeEntry(entry) {
@@ -240,7 +241,7 @@ export function exportLibraryBankJson(profileId, bankId) {
 export function importLibraryBankJson(profileId, payload) {
   const bank = normalizeBank(payload?.bank);
   if (payload?.kind !== 'ceditor-preset-bank' || !bank) {
-    return { ok: false, error: 'Not a CEditor preset bank export.', bankId: '' };
+    return { ok: false, error: `Not a ${PRODUCT_NAME} preset bank export.`, bankId: '' };
   }
   const id = mintBankId(); // re-mint so imports never collide with existing banks
   updateLibrary((library) => {

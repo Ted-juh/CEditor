@@ -9,6 +9,7 @@
 #include <cstring>
 #include <functional>
 #include <optional>
+#include "ProductName.h"
 
 namespace
 {
@@ -295,7 +296,7 @@ std::optional<juce::WebBrowserComponent::Resource> provideFrontendResource (cons
 
 juce::String makeMissingWebView2Message()
 {
-    return "CEditor could not start the Microsoft Edge WebView2 browser engine.\n\n"
+    return juce::String (ceditor::product::name) + " could not start the Microsoft Edge WebView2 browser engine.\n\n"
            "Install or repair the Microsoft Edge WebView2 Runtime, then launch the app again.\n\n"
            "Frontend bundle expected at:\n"
            + getFrontendDistFolder().getChildFile ("index.html").getFullPathName();

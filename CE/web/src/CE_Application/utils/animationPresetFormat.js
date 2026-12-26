@@ -12,6 +12,8 @@
  * equal to the model's: the animation kinds, and the rule for an animation's name.
  */
 
+import { PRODUCT_NAME } from '../product.js';
+
 /**
  * The animation kinds a preset may hold: animationModel.js ANIMATION_KINDS, VALUE_KIND (what a
  * knob's value draws, step 6) and EMIT_KIND (words thrown from its pointer, the Components' Knob).
@@ -639,9 +641,9 @@ export function readPresetFile(textValue) {
   let raw;
   try { raw = JSON.parse(source); } catch { return { error: 'This file is not an animation preset: it is not JSON.' }; }
   if (raw?.format !== PRESET_FORMAT) return { error: 'This file is not an animation preset.' };
-  if (Number(raw.version) > PRESET_FORMAT_VERSION) return { error: 'This animation preset was saved by a newer CEditor.' };
+  if (Number(raw.version) > PRESET_FORMAT_VERSION) return { error: `This animation preset was saved by a newer ${PRODUCT_NAME}.` };
   const preset = cleanPreset(raw);
-  if (!preset) return { error: 'This animation preset has nothing in it this CEditor can play.' };
+  if (!preset) return { error: `This animation preset has nothing in it this ${PRODUCT_NAME} can play.` };
   return { preset };
 }
 

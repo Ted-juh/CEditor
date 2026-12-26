@@ -8,6 +8,8 @@
  * Its steps read the screen through `find` alone: what the Designer shows says how far the person got.
  */
 
+import { PRODUCT_NAME } from '../product.js';
+
 const screenOpen = (ctx, id) => !!ctx.find(`[data-tour="dpd-${id}"].active`);
 const formatAdded = (ctx) => !!ctx.find('[data-tour="manual-verify-format"]');
 
@@ -107,7 +109,7 @@ export const manualTutorial = {
     {
       id: 'save',
       title: 'Save it',
-      text: 'Save to engine keeps the profile in CEditor\'s library, ready for any panel. Export portable profile writes a file to share.',
+      text: `Save to engine keeps the profile in ${PRODUCT_NAME}'s library, ready for any panel. Export portable profile writes a file to share.`,
       free: true,
       hints: [
         { target: '[data-tour="dpd-save"]', text: 'Click Save to engine. That is the whole tutorial.' },

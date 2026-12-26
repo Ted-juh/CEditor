@@ -2,6 +2,7 @@
 
 #include <juce_data_structures/juce_data_structures.h>
 #include "SharedPropertiesFile.h"
+#include "ProductName.h"
 
 /**
  * Persistent application settings stored as a properties file
@@ -13,7 +14,7 @@ public:
     AppSettings()
     {
         juce::PropertiesFile::Options options;
-        options.applicationName     = "CEditor";
+        options.applicationName     = ceditor::product::name;
         options.filenameSuffix      = ".settings";
         options.folderName          = "CEditor";
         options.osxLibrarySubFolder = "Application Support";
