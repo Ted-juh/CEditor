@@ -451,6 +451,57 @@ int main()
                "the start-up still sends setting 14 = 2 and reads setting 10, byte for byte");
     }
 
+    {   // --- a theme's images take longer to decode than the VIP timeout: it is off meanwhile -----
+        struct Recorder final : IControllerOutput
+        {
+            std::vector<Bytes> frames;
+            void sendSysEx (const Bytes& frame) override { frames.push_back (frame); }
+        } out;
+
+        Ctrl49SessionOptions options;
+        options.sleep = [] (int) {};
+        Ctrl49Session session (out, Bytes (100, static_cast<std::uint8_t> ('-')), options);
+        session.start();
+        session.callLua ("set_skin", { 0x03 }, true);
+        session.callLua ("set_labels", { 0x01 }, true);
+        session.stop();
+
+        const auto off = buildSetSetting (setting::kDisableVipTimeout, 1);
+        const auto on  = buildSetSetting (setting::kDisableVipTimeout, 0);
+        const auto skin = std::find (out.frames.begin(), out.frames.end(), buildLuaCall (0x02, "set_skin", { 0x03 }));
+        const bool found = skin != out.frames.end() && skin != out.frames.begin() && skin + 1 != out.frames.end();
+        check (found && *(skin - 1) == off && *(skin + 1) == on,
+               "the VIP timeout is off for exactly the set_skin call");
+        check (std::count (out.frames.begin(), out.frames.end(), off) == 1
+                   && std::count (out.frames.begin(), out.frames.end(), on) == 1,
+               "no other call touches the VIP timeout");
+    }
+
+    {   // --- a keyboard that missed the request for VIP mode is asked again, once per report ------
+        struct Recorder final : IControllerOutput
+        {
+            std::vector<Bytes> frames;
+            void sendSysEx (const Bytes& frame) override { frames.push_back (frame); }
+        } out;
+
+        const auto request = buildSetSetting (setting::kRequestedMode, 2);
+        const auto countRequests = [&] { return std::count (out.frames.begin(), out.frames.end(), request); };
+        Ctrl49SessionOptions options;
+        options.sleep = [] (int) {};
+        options.vipModeMissing = [&out] { return out.frames.size() == 30; };
+        Ctrl49Session session (out, Bytes (20000, static_cast<std::uint8_t> ('-')), options);
+        session.start();
+        session.stop();
+        check (countRequests() == 2 && out.frames.size() > 31 && out.frames[30] == request,
+               "a missed VIP mode is asked for again right away, during the upload");
+
+        const Bytes own { 0xF0, 0x00, 0x01, 0x05, 0x31, 0x08, 0x03, 0x01, 0x00, 0x01, 0x01, 0xF7 };
+        Bytes vip = own; vip[10] = 0x02;
+        check (parseKeepaliveMode (own) == 1 && parseKeepaliveMode (vip) == kVipMode
+                   && ! parseKeepaliveMode (buildKeepalive()),
+               "the keyboard's mode is read from the answer to a keepalive");
+    }
+
     std::cout << "-------------------\n"
               << (failures == 0 ? "ALL PASS" : std::to_string (failures) + " FAILED") << std::endl;
     return failures == 0 ? 0 : 1;

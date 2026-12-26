@@ -165,6 +165,7 @@ private:
     size_t parameterScanCursor = 0;
     std::atomic<juce::int64> nextRequestId { 1 };
     std::atomic<juce::int64> lastControlActivityMs { juce::Time::currentTimeMillis() };
+    std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
     std::atomic<bool> controlFailed { false };
     std::atomic<int> workerFailureReason { 0 };
     juce::CriticalSection requestLock;

@@ -145,6 +145,15 @@ void Ctrl49Session::sendLocked (const Bytes& frame)
     output_.sendSysEx (frame);
 }
 
+// The start-up asks for VIP mode once, among its first frames. A keyboard still being set up by
+// the host when they arrive answers everything and stays on its own screen: seen on macOS, where
+// the frames wait in the driver and then go out in one burst.
+void Ctrl49Session::requestVipModeAgainLocked()
+{
+    if (options_.vipModeMissing && options_.vipModeMissing())
+        sendLocked (buildSetSetting (setting::kRequestedMode, 2));
+}
+
 void Ctrl49Session::start()
 {
     if (ready_.load() || keepaliveThread_.joinable())
@@ -167,6 +176,7 @@ void Ctrl49Session::start()
             sendLocked (step.frame);
             if (step.pauseMs > 0)
                 options_.sleep (step.pauseMs);
+            requestVipModeAgainLocked();
         }
     }
 
@@ -197,6 +207,7 @@ void Ctrl49Session::start()
                 sendLocked (buildKeepalive());
                 sinceKeepalive = 0;
             }
+            requestVipModeAgainLocked();
             if (options_.playIntro)
                 sendLocked (buildIntroFrame (waited / kIntroFrameMs));
             sendLocked (buildDraw (kTarget, {}));
@@ -235,6 +246,7 @@ void Ctrl49Session::keepaliveLoop()
         {
             std::lock_guard<std::mutex> lock (midiMutex_);
             sendLocked (buildKeepalive());
+            requestVipModeAgainLocked();
         }
         catch (const std::exception& error)
         {
@@ -316,7 +328,16 @@ void Ctrl49Session::callLua (const std::string& function, const Bytes& args, boo
         throw std::logic_error ("CTRL49 session is not ready");
 
     std::lock_guard<std::mutex> lock (midiMutex_);
+    // The first set_skin of a theme decodes its images, and the keyboard reads nothing until that
+    // is done: 3.3 s measured for live_knobs.png, where its VIP timeout is 3 s. The keepalives then
+    // wait unread and its own screen comes back. So the timeout is off for this one call; the write
+    // that turns it on again is itself a frame, which starts the 3 s afresh.
+    const bool decodesImages = function == "set_skin";
+    if (decodesImages)
+        sendLocked (buildSetSetting (setting::kDisableVipTimeout, 1));
     sendLocked (buildLuaCall (kTarget, function, args));
+    if (decodesImages)
+        sendLocked (buildSetSetting (setting::kDisableVipTimeout, 0));
     if (redraw)
         sendLocked (buildDraw (kTarget, {}));
 }
