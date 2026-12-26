@@ -104,7 +104,8 @@ test('each kind of place gets the verdict the plan gives it', () => {
 
 test('the survey of the repository finds no hit in JUCE or third-party code, and no reserved name', () => {
   const hits = survey(repo);
-  assert.ok(hits.length > 1000, 'it does find the old names');
+  // After the rename only the protected hits remain (the address, the rename tools), so: some.
+  assert.ok(hits.length > 0, 'it does find the old names');
   assert.ok(hits.every((h) => !/^(JUCE|CE\/thirdparty)\//.test(h.file)));
   assert.deepEqual(hits.filter((h) => h.reserved).map((h) => h.renamed), []);
   assert.ok(hits.every((h) => ['must-change', 'must-not-change', 'cant-tell'].includes(h.verdict) && h.reason),

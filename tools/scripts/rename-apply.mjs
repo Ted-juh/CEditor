@@ -24,7 +24,7 @@
 // survey again. Done when it finds only must-not-change and settled cant-tell hits (step 5).
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -36,9 +36,12 @@ export const BY_HAND = new Set(['version', 'plugin-identity', 'installer-appid',
 
 /** What a hit becomes, or null to leave it. */
 export function replacementFor(hit, line, decisions = {}) {
+  // A protected hit stays whatever the decisions say: no decision reaches into the GitHub address,
+  // the namespace id or the files that name the old forms on purpose.
+  if (hit.verdict === 'must-not-change') return { leave: 'protected' };
   const settled = hit.verdict === 'cant-tell' && (decisions.change ?? []).includes(hit.file);
   if (hit.verdict !== 'must-change' && !settled && !(decisions.hostage ?? []).includes(hit.compound))
-    return { leave: hit.verdict === 'must-not-change' ? 'protected' : 'undecided' };
+    return { leave: 'undecided' };
   if (hit.group === 'generated') return { leave: 'generated' };
   if (BY_HAND.has(hit.group)) return { leave: 'by-hand' };
   // 8.1: HoSTage*, HOSTAGE_* for a name only HoSTage uses: only the product prefix changes.
@@ -119,8 +122,30 @@ export function rewriteText(text, hits, decisions = {}) {
   return { text: lines.join('\n'), left };
 }
 
+/** Every move checked before anything is written: no two files onto one name (as Windows compares
+ *  names, ignoring case), none onto a file that is there and is not moving away. */
+export function preflight(repo, moves) {
+  const problems = [];
+  const leaving = new Set(moves.map((m) => m.from.toLowerCase()));
+  const landing = new Map();
+  for (const { from, to } of moves) {
+    const key = to.toLowerCase();
+    if (landing.has(key)) problems.push(`${from} and ${landing.get(key)} would both become ${to}`);
+    landing.set(key, from);
+    if (existsSync(path.join(repo, to)) && !leaving.has(key)) problems.push(`${from} would land on ${to}, which is there already`);
+  }
+  return problems;
+}
+
+// What `remove` may delete: caches only, never a source.
+export const REMOVABLE = /^\.vite\//;
+
 /** Every edit worked out in memory; written only when `write` is set. Moves only with `write`. */
 export function apply(repo, { edits, moves }, decisions = {}, { write = false } = {}) {
+  const problems = preflight(repo, moves);
+  for (const gone of decisions.remove ?? [])
+    if (!REMOVABLE.test(gone)) problems.push(`remove names ${gone}; only the .vite/ cache may be deleted`);
+  if (problems.length) throw new Error(`REFUSED before any change:\n  ${problems.join('\n  ')}`);
   const left = [];
   for (const { file, hits } of edits) {
     const full = path.join(repo, file);
@@ -129,9 +154,11 @@ export function apply(repo, { edits, moves }, decisions = {}, { write = false } 
     if (write) writeFileSync(full, r.text);
   }
   if (write)
-    // Deepest first, so a folder is renamed after what is in it.
-    for (const { from, to } of [...moves].sort((a, b) => b.from.split('/').length - a.from.split('/').length))
+    // git tracks files, not folders: a renamed folder is a new parent for each file moved into it.
+    for (const { from, to } of moves) {
+      mkdirSync(path.dirname(path.join(repo, to)), { recursive: true });
       execFileSync('git', ['mv', from, to], { cwd: repo });
+    }
   return left;
 }
 

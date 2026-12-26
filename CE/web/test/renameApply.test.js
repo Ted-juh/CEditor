@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { survey } from '../../../tools/scripts/rename-survey.mjs';
-import { plan, apply, replacementFor } from '../../../tools/scripts/rename-apply.mjs';
+import { plan, apply, replacementFor, rewriteText, preflight } from '../../../tools/scripts/rename-apply.mjs';
 
 function repoWith(files) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'rename-apply-'));
@@ -110,4 +110,42 @@ test('the decisions file names only files that exist and names the survey asks a
   const { classify } = await import('../../../tools/scripts/rename-survey.mjs');
   assert.equal(classify('tools/scripts/rename-decisions.json', '"CEditorPluginWorker"', { form: 'CEditor', at: 1 }).verdict,
     'must-not-change', 'the decisions file keeps the old names it decides about');
+});
+
+test('no decision reaches a protected hit, the real decisions file included', () => {
+  const repo = path.resolve(import.meta.dirname, '..', '..', '..');
+  const decisions = JSON.parse(readFileSync(path.join(repo, 'tools/scripts/rename-decisions.json'), 'utf8'));
+  for (const file of ['tools/scripts/rename-decisions.json', 'CE/web/test/renameApply.test.js', 'tools/scripts/rename-apply.mjs']) {
+    const text = readFileSync(path.join(repo, file), 'utf8');
+    const hits = survey(repo).filter((h) => h.file === file && h.kind === 'text');
+    assert.ok(hits.length > 0, file);
+    assert.equal(rewriteText(text, hits, decisions).text, text, `${file} is left as it is`);
+  }
+  assert.deepEqual(replacementFor({ verdict: 'must-not-change', form: 'CEditor', to: 'CONspire', compound: 'CEditor' }, '',
+                                  { hostage: ['CEditor'] }), { leave: 'protected' });
+});
+
+test('moves are checked before anything is written', () => {
+  const dir = repoWith({ 'CEditor/data.cepanel': '{}\n', 'a/X.cepanel': '{}\n', 'a/x.cepanel': '{}\n', 'b/Y.cepanel': '{}\n', 'b/Y.conspire': '{}\n' });
+  try {
+    const problems = preflight(dir, [{ from: 'a/X.cepanel', to: 'a/X.conspire' }, { from: 'a/x.cepanel', to: 'a/x.conspire' },
+                                     { from: 'b/Y.cepanel', to: 'b/Y.conspire' }]);
+    assert.equal(problems.length, 2, problems.join('\n'));
+    assert.throws(() => apply(dir, { edits: [{ file: 'CEditor/data.cepanel', hits: [] }],
+                                     moves: [{ from: 'b/Y.cepanel', to: 'b/Y.conspire' }] }, {}, { write: true }), /REFUSED before any change/);
+    assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString(), '', 'nothing changed');
+    assert.throws(() => apply(dir, { edits: [], moves: [] }, { remove: ['CE/src/'] }, { write: true }), /only the \.vite\/ cache/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a file in a renamed folder gets its new parent', () => {
+  const dir = repoWith({ 'CEditor/data.cepanel': '{}\n' });
+  try {
+    apply(dir, plan(survey(dir)), {}, { write: true });
+    assert.ok(existsSync(path.join(dir, 'CONspire/data.conspire')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
