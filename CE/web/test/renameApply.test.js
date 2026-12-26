@@ -136,7 +136,7 @@ test('moves are checked before anything is written', () => {
                                      moves: [{ from: 'b/Y.cepanel', to: 'b/Y.conspire' }] }, {}, { write: true }), /REFUSED before any change/);
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString(), '', 'nothing changed');
     for (const remove of [['CE/src/'], ['.vite/deps/x.js'], ['.vite']])
-      assert.throws(() => apply(dir, { edits: [], moves: [] }, { remove }, { write: true }), /only `\.vite\/`/, remove[0]);
+      assert.throws(() => apply(dir, { edits: [], moves: [] }, { remove }, { write: true }), /only "\.vite\/"/, remove[0]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
