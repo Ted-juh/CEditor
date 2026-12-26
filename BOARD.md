@@ -10,7 +10,7 @@ working, ready for review, merged.
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | approved by claude (`6d0115a`), ready for Michael’s DAW tests | `codex/mo-step-4-plugin`, PR #94 | Decision 1 after |
 | - | Decision 1 | Michael | | | |
-| 5 | Rename everything | survey: claude (pushed, review: codex); conversion script (item 7): codex, draft #96 ready for review; rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert`, `claude/mo-step-5-rename` | Questions 1 and 2: answered |
+| 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96, approved by claude at `03576dc8`); rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
