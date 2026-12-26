@@ -2,6 +2,7 @@
 //
 //   node tools/scripts/rename-apply.mjs                         what it would do; changes nothing
 //   node tools/scripts/rename-apply.mjs --write                 do it, in a clean work tree
+//   node tools/scripts/rename-apply.mjs --write --regenerate    and then run every generator (CE/web needs npm ci)
 //   node tools/scripts/rename-apply.mjs --decisions <file.json> settle cant-tell hits another way
 //                                                              (default: rename-decisions.json, beside this)
 //
@@ -20,11 +21,12 @@
 // "change" settles cant-tell hits in those files as must-change; "hostage" renames those compound
 // names to HoSTage* rather than CONspire* (8.1: a name only HoSTage uses).
 //
-// Afterwards: run the generators the report names, go through the by-hand list, then run the
+// Afterwards: run the generators (--regenerate does, in GENERATORS' order), go through the by-hand
+// list, regenerate once more (the help bundle bakes in documents changed by hand), then run the
 // survey again. Done when it finds only must-not-change and settled cant-tell hits (step 5).
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -162,6 +164,24 @@ export function apply(repo, { edits, moves }, decisions = {}, { write = false } 
   return left;
 }
 
+// Every generator whose output the survey marks generated, in an order where each reads what the
+// one before wrote: profiles, then the catalogue of them, the panel validator, then the manual and
+// the help bundle that bakes the manual in.
+export function generators(repo) {
+  const makers = readdirSync(path.join(repo, 'tools/profiles'), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(path.join(repo, 'tools/profiles', d.name, 'make-profiles.mjs')))
+    .map((d) => ['node', [`tools/profiles/${d.name}/make-profiles.mjs`], repo]);
+  const web = path.join(repo, 'CE/web');
+  return [
+    ...makers,
+    ['node', ['tools/profiles/roland/make-cc-profiles.mjs'], repo],
+    ['node', ['tools/profiles/catalogue.mjs'], repo],
+    ['npm', ['run', '-s', 'gen:panel-validator'], web],
+    ['npm', ['run', '-s', 'docs:editor'], web],
+    ['npm', ['run', '-s', 'docs:help'], web],
+  ];
+}
+
 // 8.2 items no survey can see, because the line holds no old name.
 export const ALWAYS_BY_HAND = [
   'tools/installer/CEditor.iss (CONspire.iss after the rename): a new AppId GUID for CONspire (8.1)',
@@ -215,6 +235,11 @@ async function main() {
     if (write) execFileSync('git', ['rm', '-r', '-q', '--', gone], { cwd: REPO });
   }
   console.log(report({ ...work, left: [...work.left, ...left] }));
+  if (write && args.includes('--regenerate'))
+    for (const [cmd, cmdArgs, cwd] of generators(REPO)) {
+      console.log(`regenerating: ${cmd} ${cmdArgs.join(' ')}`);
+      execFileSync(cmd, cmdArgs, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
+    }
   if (!write) console.log('\n(nothing changed; --write to do it)');
 }
 

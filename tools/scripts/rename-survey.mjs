@@ -91,10 +91,21 @@ export const reservedPart = (file) => file.split('/').find((part) => RESERVED.te
 
 const GENERATED = [
   [/^CE\/profiles\/test\//, 'tools/profiles/<maker>/make-profiles.mjs'],
-  [/^CE\/web\/src\/CE_Application\/generated\//, 'npm run docs:help'],
+  [/^CE\/web\/src\/CE_Application\/generated\/helpDocs\.js$/, 'the documents it bakes in, then npm run docs:help'],
+  [/^CE\/web\/src\/CE_Application\/generated\/panelDocumentValidator\.js$/, 'utils/panelDocumentSchema.js, then npm run gen:panel-validator'],
+  [/^CE\/web\/src\/CE_Application\/generated\//, 'the generator its header names'],
   [/^docs\/editor-manual\.md$/, 'CE/web/scripts/editor-manual.template.md, then npm run docs:editor'],
-  [/^docs\/device-profile-library\.md$/, 'tools/profiles/catalogue.mjs'],
 ];
+
+// Files in those places that no generator writes, found by running every generator on a renamed tree
+// (2026-12-26) and seeing what still held an old name: hand-made test profiles, profiles a one-off
+// script wrote once, the DPD emit and read code that lives beside the generated tables, and the
+// catalogue page, of which only the block between its markers is generated. These change in place.
+const NOT_GENERATED = new RegExp([
+  String.raw`^CE/profiles/test/(test-(cc|nrpn|sysex|transform)-synth|generic-cc-dpd|roland-gaia(-dpd|-sh01)?|roland-sh-201|yamaha-an1x-dpd)\.(ceditor|mo)-device\.json$`,
+  String.raw`^CE/web/src/CE_Application/generated/dpd/(emit-legacy-core|from-legacy-core)\.mjs$`,
+  String.raw`^docs/device-profile-library\.md$`,
+].join('|'));
 
 // 8.2: places that must change in one go, or the program breaks quietly.
 const TOGETHER = [
@@ -144,7 +155,7 @@ export function classify(file, line, hit) {
   if (file === 'docs/design/modus-operandi-modules.md')
     return { ...base, verdict: 'must-not-change', reason: 'the plan names the old names on purpose' };
   for (const [pattern, generator] of GENERATED)
-    if (pattern.test(file))
+    if (pattern.test(file) && !NOT_GENERATED.test(file))
       return { ...base, verdict: 'must-change', group: 'generated', reason: `generated: change ${generator}, then run it` };
 
   if (/^(LICENSE|COPYING)|\/(LICENSE|COPYING)[^/]*$/i.test(file) || /copyright|©/i.test(line ?? ''))

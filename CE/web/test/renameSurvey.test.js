@@ -84,6 +84,9 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('docs/design/modus-operandi-modules.md', 'Product `CEditor`').verdict, 'must-not-change');
   assert.equal(one('docs/design/old-plan.md', 'CEditor did this').verdict, 'cant-tell', 'a record or a current document: a person decides');
   assert.equal(one('CE/profiles/test/x.ceditor-device.json', '"minCEditorVersion": "1"').group, 'generated');
+  for (const file of ['CE/profiles/test/test-cc-synth.ceditor-device.json', 'CE/profiles/test/roland-gaia.ceditor-device.json',
+                      'CE/web/src/CE_Application/generated/dpd/emit-legacy-core.mjs', 'docs/device-profile-library.md'])
+    assert.notEqual(one(file, '"minCEditorVersion": "1"').group, 'generated', `${file}: no generator writes it`);
   assert.equal(one('CE/web/src/CE_Application/generated/helpDocs.js', 'Copyright CEditor').group, 'generated',
     'a generated file is changed through its generator, even where it quotes a copyright line');
   assert.equal(one('CMakeLists.txt', 'project(CEditor VERSION 0.3.2)').group, 'version');
