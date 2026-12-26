@@ -31,6 +31,7 @@ Run home checks. Open the editor and the MIDI monitor. **Windows** — run `buil
 - #97 checks 829 saved documents.
 - #98 measures number precision when saving and searching.
 - #99 lists generators and names that must stay fixed.
+- #109 removes false profile warnings. Check DeviceProfileEngine in the home checks.
 - #101 separates Designer services. Includes #91 and targets its branch. **Skip the separate merge.**
 - #105 centralizes product names. **Skip this too. It’s in #106.**
 - #106 names the module tabs. **Merge this one into main** for #101 and #105 together.
