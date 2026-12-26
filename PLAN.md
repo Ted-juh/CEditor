@@ -544,20 +544,21 @@ Every later step depends on this one, so it is designed once, here, with its own
 1. One value type for what `juce::var`, `DynamicObject`, `Array<var>` and `JSON` do in our code today:
    null, true and false, whole numbers, decimal numbers, text, lists, objects, and binary data where
    our code uses it.
-2. JSON in and out. Test with every panel and every device profile in the repo:
-   - whole numbers stay whole numbers,
-   - Unicode survives,
-   - object keys keep their order.
-   
-   Where our files depend on how JUCE writes JSON, compare by running both (7.1). Never read JUCE's
-   source.
-3. Check that every script engine can use it, before you go on: QuickJS, Lua through sol2, CPython, and
-   the native handler interface (6.1). Write a small test for each.
-4. The adapter from 7.3, converting to and from `juce::var`, lives outside the value type, in code that
-   JUCE programs use.
+2. Check the reader against `from_chars` and the writer separately against `to_chars`. Write the
+   shortest decimal that reads back to the same bits. Keep a decimal marker when needed. Test
+   signed limits, adjacent doubles, exponents, subnormals and negative zero.
+3. Run #97's panels and profiles and #98's saved-state cases both ways with old and new readers.
+   Check library filters after float reload in JSON and SQLite, including the seven-place writers.
+   Keep raw page text intact. Reopen nested JSON in DAW XML, racks and takes. Check unchanged
+   saves, undo, gig comparisons and show hashes. Test narrower model fields separately.
+4. Run shared cases through QuickJS, Lua through sol2, CPython, native handlers (6.1) and the
+   adapter (7.3). Define how to handle unsafe JS integers, binary, duplicate keys and non-finite
+   numbers. Keep the adapter to and from `juce::var` outside the value type. Compare by running
+   both implementations (7.1). Never read JUCE source.
 
-**Done when:** the value type reads and writes every panel and profile in the repo without a
-difference, and contains no JUCE.
+**Done when:** every panel and profile round-trips with the same types and values, including
+exact integers, finite double bits, Unicode, array order and object key order. The saved-state
+and runtime checks pass and the value type contains no JUCE. Decision 1 still gates this step.
 
 ### Step 8: INFOrmant part B, make it useful
 
