@@ -6761,34 +6761,6 @@ void testProductBuilder()
     const auto vst3Args = product::isccArgs (from, vst3Only, folder, script);
     check (vst3Args.contains ("/DIncludeStandalone=0") && ! vst3Args.joinIntoString (" ").contains ("MyAppExeName"),
            "and only the parts that were built");
-
-    // What an installed CEditor builds from: templates/hostage beside it (package-installer.ps1),
-    // and the scanner and worker CEditor installs beside itself.
-   #if JUCE_WINDOWS
-    const juce::String exe (".exe");
-   #else
-    const juce::String exe;
-   #endif
-    const auto installed = freshDataDir ("installed-ceditor");
-    const auto hostage = installed.getChildFile ("templates").getChildFile ("hostage");
-    const auto make = [] (const juce::File& f) { f.getParentDirectory().createDirectory(); f.replaceWithText ("x"); return f; };
-    make (installed.getChildFile ("CEditorPluginScanner" + exe));
-    make (installed.getChildFile ("CEditorPluginWorker" + exe));
-    check (! player::findInstalledTemplate (hostage, installed).hasStandalone()
-             && player::findInstalledTemplate (hostage, installed).companions.isEmpty(),
-           "without templates/hostage there is nothing to build from, and no helpers are offered for nothing");
-    make (hostage.getChildFile ("Standalone").getChildFile ("Hostage" + exe));
-    make (hostage.getChildFile ("VST3").getChildFile ("Hostage.vst3").getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("Hostage.vst3"));
-    auto found = player::findInstalledTemplate (hostage, installed);
-    check (found.standalone == hostage.getChildFile ("Standalone").getChildFile ("Hostage" + exe)
-             && found.vst3Bundle == hostage.getChildFile ("VST3").getChildFile ("Hostage.vst3")
-             && found.companions.size() == 2 && found.companions[0].getParentDirectory() == installed,
-           "the installed template is found, with CEditor's own scanner and worker beside it");
-    make (hostage.getChildFile ("Standalone").getChildFile ("CEditorPluginScanner" + exe));
-    found = player::findInstalledTemplate (hostage, installed);
-    check (found.standalone.getFileNameWithoutExtension() == "Hostage"
-             && found.companions[0].getParentDirectory() == hostage.getChildFile ("Standalone"),
-           "a helper the template brings is preferred, and is never taken for the program");
 }
 
 void testBuildProductCommand()

@@ -5,6 +5,12 @@ part would take. Steps 1 to 6 — the player role, a data folder per product, th
 player, CEditor building the installer, and the USB stick player — are built; the Raspberry Pi is
 not. When this and the code disagree about what exists, the code is right.*
 
+*2026-12-26: HoSTage left CEditor (Modus Operandi, step 6, `docs/design/modus-operandi-modules.md`).
+There is no HoSTage tab in CEditor any more, and the creator is HoSTage itself: the installed
+HoSTage (its own app id) or a dev build with no manifest, which builds a product from its own
+programs. Where this record says CEditor's tab builds, or `templates\hostage`, read that as history.
+The owner decided Build product stays in HoSTage.*
+
 ## The intention, in the owner's words
 
 > The initial idea was to let CEditor create the "installer" to install the HoSTage program (as
