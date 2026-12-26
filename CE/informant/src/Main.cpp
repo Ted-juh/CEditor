@@ -224,11 +224,31 @@ private:
         if (command == "getState")
             return state();
 
-        if (command == "setPortOpen")
+        if (command == "readProfile")
+        {
+            auto name = argument["fileName"].getWithDefault<std::string> ({});
+            std::string text;
+            if (auto error = readProfile (dataFolder, name, text); ! error.empty())
+                return choc::json::create ("error", error);
+            return choc::json::create ("fileName", name, "text", text);
+        }
+
+        if (command == "setPortOpen" || command == "setPortProfile")
         {
             PortName port { argument["displayName"].getWithDefault<std::string> ({}),
                             argument["portName"].getWithDefault<std::string> ({}),
                             argument["deviceName"].getWithDefault<std::string> ({}) };
+            if (command == "setPortProfile")
+            {
+                if (! argument["text"].isString())
+                    return choc::json::create ("error", "Expected profile text.");
+                auto error = setPortProfile (dataFolder, settings, port,
+                                             argument["fileName"].getWithDefault<std::string> ({}),
+                                             argument["text"].get<std::string>());
+                auto result = state();
+                result.addMember ("error", error);
+                return result;
+            }
             auto error = inputs->setPortWanted (port, argument["open"].getWithDefault<bool> (false),
                                                 argument["handle"].getWithDefault<std::string> ({}));
             saveSoon();
@@ -271,16 +291,21 @@ private:
 
         auto ports = choc::value::createEmptyArray();
         for (auto& p : inputs->ports())
-            ports.addArrayElement (choc::json::create ("displayName", p.displayName,
-                                                       "label", p.label,
-                                                       "portName", p.portName,
-                                                       "deviceName", p.deviceName,
-                                                       "handle", p.handle,
-                                                       "present", p.present,
-                                                       "wanted", p.wanted,
-                                                       "open", p.open,
-                                                       "id", p.id,
-                                                       "error", p.error));
+        {
+            auto entry = choc::json::create ("displayName", p.displayName,
+                                             "label", p.label,
+                                             "portName", p.portName,
+                                             "deviceName", p.deviceName,
+                                             "handle", p.handle,
+                                             "present", p.present,
+                                             "wanted", p.wanted,
+                                             "open", p.open,
+                                             "id", p.id,
+                                             "error", p.error);
+            auto file = profileFor (settings, { p.displayName, p.portName, p.deviceName });
+            if (! file.empty()) entry.addMember ("profile", choc::json::create ("fileName", file));
+            ports.addArrayElement (entry);
+        }
 
         return choc::json::create ("program", std::string ("INFOrmant"),
                                    "version", std::string (INFORMANT_VERSION),
