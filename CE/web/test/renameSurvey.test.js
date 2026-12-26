@@ -103,6 +103,10 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.deepEqual([worker.verdict, worker.group], ['cant-tell', 'hostage-only']);
   assert.equal(one('CMakeLists.txt', 'juce_add_gui_app(CEditor').verdict, 'must-change');
   assert.equal(one('LICENSE', 'Copyright (c) Tedjuh').verdict, 'cant-tell');
+  assert.equal(one('CE/web/scripts/festivalKit.js', "export const FILM_KIND = Object.freeze({ seed: 'ceditor-film', script: 'film' });").verdict,
+    'must-not-change', 'a hash seed keeps every id made from it');
+  assert.equal(surveyFile('CE/web/test/updateCheck.test.js', String.raw`assert.match(src, /Ted-juh\/CEditor\/releases\/latest/);`)[0].verdict,
+    'must-not-change', 'the address inside a regular expression');
 });
 
 test('the survey of the repository finds no hit in JUCE or third-party code, and no reserved name', () => {

@@ -128,7 +128,7 @@ const HOSTAGE_HINT = /PluginWorker|PluginScanner|ScannerStub|InstrumentHost|Real
 const SAVED = /\.(cepanel|cepanelpkg|ceanim)$|^CE\/(panels|sets|profiles)\/.*\.json$/;
 
 // Only the hit inside one of these is protected, not every hit on its line.
-const ADDRESS = /(?:https?:\/\/)?github\.com\/Ted-juh\/CEditor(\/ns\/[^\s'"`)>]*)?|Ted-juh\/CEditor/gi;
+const ADDRESS = /(?:https?:\\?\/\\?\/)?github\.com\\?\/Ted-juh\\?\/CEditor(\\?\/ns\\?\/[^\s'"`)>]*)?|Ted-juh\\?\/CEditor/gi;
 const within = (line, at) => {
   for (const m of (line ?? '').matchAll(ADDRESS))
     if (at >= m.index && at < m.index + m[0].length) return m;
@@ -144,6 +144,16 @@ export function classify(file, line, hit) {
 
   if (READS_OLD_NAMES.test(file))
     return { ...base, verdict: 'must-not-change', reason: 'the converter and the survey read the old names on purpose' };
+  // Our patches inside vendored JUCE and the CLAP wrapper test this macro by name (JUCE/VENDORED.md),
+  // and those trees are not ours to rename; renamed here only, the patches would switch off quietly.
+  if (hit.compound === 'CEDITOR_SIDECAR_IDENTITY')
+    return { ...base, verdict: 'must-not-change', reason: 'named by our patches in vendored JUCE and the CLAP wrapper' };
+  if (file === 'CE/web/test/vendoredJucePatches.test.js')
+    return { ...base, verdict: 'must-not-change', reason: 'describes the vendored patches, which keep their names' };
+  // A hash seed is an identity, not a name: the generators number every control and make every
+  // panelGuid from one (festivalKit's `seed: 'ceditor-film'`), so a renamed seed renumbers them all.
+  if (/\bseed\s*[:=]/i.test(line ?? ''))
+    return { ...base, verdict: 'must-not-change', reason: 'a hash seed: every id made from it would change' };
   const address = line == null ? null : within(line, hit.at);
   if (address?.[1])
     return { ...base, verdict: 'must-not-change', reason: 'an XML namespace id written into files (layered images), not a link' };

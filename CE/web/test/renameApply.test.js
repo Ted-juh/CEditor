@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { survey } from '../../../tools/scripts/rename-survey.mjs';
-import { plan, apply, replacementFor, rewriteText, preflight } from '../../../tools/scripts/rename-apply.mjs';
+import { plan, apply, replacementFor, rewriteText, preflight, VENDORED_HEADERS } from '../../../tools/scripts/rename-apply.mjs';
 
 function repoWith(files) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'rename-apply-'));
@@ -150,4 +150,15 @@ test('a file in a renamed folder gets its new parent', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('every ceditor:: name in the vendored patches is declared in a header that gets the alias', () => {
+  const repo = path.resolve(import.meta.dirname, '..', '..', '..');
+  const vendored = execFileSync('git', ['grep', '-h', '-o', '-E', 'ceditor::[A-Za-z0-9_]+', '--', 'JUCE/include', 'CE/thirdparty'], { cwd: repo })
+    .toString().trim().split('\n').map((s) => s.slice('ceditor::'.length));
+  assert.ok(vendored.length > 0);
+  const headers = VENDORED_HEADERS.map((f) => readFileSync(path.join(repo, f), 'utf8')).join('\n');
+  for (const name of new Set(vendored)) assert.match(headers, new RegExp(`\\b${name}\\b`), name);
+  const [hit] = survey(repo).filter((h) => h.compound === 'CEDITOR_SIDECAR_IDENTITY');
+  assert.equal(hit.verdict, 'must-not-change');
 });

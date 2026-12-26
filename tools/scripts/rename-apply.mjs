@@ -164,6 +164,21 @@ export function apply(repo, { edits, moves }, decisions = {}, { write = false } 
   return left;
 }
 
+// The headers our patches in vendored JUCE and the CLAP wrapper include. Those patches call
+// `ceditor::` functions and are not renamed (the trees are left alone), so each header keeps the old
+// namespace as an alias of the new one.
+export const VENDORED_HEADERS = ['CE/src/Export/Lv2SidecarIdentity.h', 'CE/src/Export/Vst3SidecarIdentity.h',
+                                 'CE/src/Export/ClapSidecarIdentity.h', 'CE/src/Player/StateLoadReport.h'];
+export const VENDORED_ALIAS = '\n// JUCE/VENDORED.md: our patches in vendored JUCE and the CLAP wrapper name `ceditor::`.\nnamespace ceditor = conspire;\n';
+
+export function addVendoredAliases(repo) {
+  for (const file of VENDORED_HEADERS) {
+    const full = path.join(repo, file);
+    const text = readFileSync(full, 'utf8');
+    if (!text.includes('namespace ceditor = conspire;')) writeFileSync(full, text.replace(/\n*$/, '\n') + VENDORED_ALIAS);
+  }
+}
+
 // Every generator whose output the survey marks generated, in an order where each reads what the
 // one before wrote: profiles, then the catalogue of them, the panel validator, then the manual and
 // the help bundle that bakes the manual in.
@@ -177,6 +192,10 @@ export function generators(repo) {
     ['node', ['tools/profiles/roland/make-cc-profiles.mjs'], repo],
     ['node', ['tools/profiles/catalogue.mjs'], repo],
     ['npm', ['run', '-s', 'gen:panel-validator'], web],
+    // The committed panels the collections and the QA sheets write, compared byte for byte by tests.
+    ['node', ['tools/scripts/qa/make-qa-panels.mjs'], repo],
+    ...['export-control-set-starters', 'export-film-festival', 'export-showcases', 'export-song-book']
+      .map((g) => ['node', ['--import', './test/support/register-svelte.mjs', `scripts/${g}.mjs`], web]),
     ['npm', ['run', '-s', 'docs:editor'], web],
     ['npm', ['run', '-s', 'docs:help'], web],
   ];
@@ -227,6 +246,8 @@ async function main() {
     }
   }
   const left = apply(REPO, work, decisions, { write });
+  if (write) addVendoredAliases(REPO);
+  console.log(`${write ? 'aliased' : 'would alias'} ceditor = conspire in ${VENDORED_HEADERS.length} headers vendored patches include`);
   // What the decisions file says to delete rather than rename.
   for (const gone of decisions.remove ?? []) {
     const tracked = execFileSync('git', ['ls-files', '--', gone], { cwd: REPO }).toString().trim();
