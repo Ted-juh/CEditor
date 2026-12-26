@@ -20,7 +20,7 @@ working, ready for review, merged.
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
 | - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, #104 | Michael to merge |
-| - | Step 5.4 module tab names | codex | draft `e0ccbaf`, verifying browser and renamed copies | `codex/mo-step-5-tabs`, #106 | main with #101 |
+| - | Step 5.4 module tab names | codex | Claude’s review changes pushed at `4508318`, 65 focused tests and 30 tutorial checks passed | `codex/mo-step-5-tabs`, draft #106 | includes #101 and #105, Windows scaling pending |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
