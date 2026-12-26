@@ -67,12 +67,12 @@ function Add-ReleaseHints {
     $base = 'origin/main'
     git rev-parse --verify --quiet refs/remotes/origin/main *> $null
     if ($LASTEXITCODE -ne 0) { $base = 'main' }
-    $paths = @(git -c core.quotePath=false diff --no-renames --name-only "$base...$commit" -- CE/src CE/web/src tools)
+    $paths = @(git -c core.quotePath=false diff --no-renames --name-only "$base...$commit" -- CMakeLists.txt CE/src CE/web/src tools)
     if ($LASTEXITCODE -ne 0) { throw "Cannot compare with $base. Fetch main and retry." }
     $summary.Add("Release checks against $base (manual):")
     $rules = [ordered]@{
         'Handler export' = '^(CE/src/(Export/|Scripting/NativeHandler)|CE/web/src/.*/[^/]*export[^/]*$|tools/scripts/(nativeHandlers/|(?:lib/)?[^/]*export[^/]*$))'
-        'Installer' = '^tools/(installer/|scripts/package-(installer|hostage)\.ps1$)'
+        'Installer' = '^CMakeLists\.txt$|^tools/(installer/|scripts/package-(installer|hostage)\.ps1$)'
         'Blender' = '^tools/blender/'
     }
     $found = $false
