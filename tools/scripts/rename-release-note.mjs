@@ -12,7 +12,7 @@ keeps its settings and files in new folders, under Modus Operandi, so nothing of
 carries over by itself, and the two would only confuse each other.
 
 **Bring your own work across as a copy.** With a source checkout,
-\`node tools/scripts/mo-convert-copies.mjs <your folder> <a new folder>\` copies your panels, device
+\`node tools/scripts/mo-convert-copies.mjs "<your folder>" "<a new folder>"\` copies your panels, device
 profiles, components, control sets and animations into the new folder, with the new names and file
 types (\`.conspire\`, \`.mo-device.json\`). It never changes the originals, and it lists every file it
 changed and anything it did not recognise. Open the copies in CONspire.
