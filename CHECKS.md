@@ -16,6 +16,62 @@ its pull request is merged.
 | #104 | Home checks | In Windows PowerShell 5.1 run `.\tools\scripts\home-checks.ps1 -WhatIf`, then in x64 VS Developer PowerShell run `.\tools\scripts\home-checks.ps1` and compare the printed summary with the dated file. | Linux verification used PowerShell 7 and stand-in commands. |
 | #106 | Step 5.4 module tabs | From New open Forger (components), Interrogator (device profiles) and Diversion (animations) with a panel open. At 150% scaling check the tab prefix and document name, the overflow menu, the library’s **Open in Forger (components)**, the bindings’ **Interrogator (device profiles)** and the picker’s **Open in Interrogator (device profiles)** for clipping or awkward wrapping. | Windows WebView2 scaling |
 | #107 | Step 5 panel and profile loading | Run `node tools/scripts/open-all.mjs`. Expect zero failures. Build `cmake --build build/native --config Release --target CEditorDeviceProfileTests` and run `ctest --test-dir build/native -C Release -R '^DeviceProfileEngine$' --output-on-failure` for the full GAIA SH-01 vectors. | Windows MSVC |
+| #109 | Profile warnings | Build `CEditorDeviceProfileTests` in Release. Run `ctest --test-dir build/native -C Release -R '^DeviceProfileEngine Generated help | **Merge last, before the rename.** Wait for Codex to update from main and verify the merged manuals. Run the full web tests and rebuild the web bundle. In the installed app, open Help → Documentation and move a section to the separate window. Check it opens at the same heading. | Windows WebView2 |
+
+When a row is done, tell either agent "#NN checked" (or what failed) and we update it.
+
+## #101 — Interrogator web separation
+
+Run from `CE/web` with the web dependencies installed. These checks cover step 9.1.
+The editor supplies undo history, the current tab, open panels and capture storage.
+The isolated Designer page supplies history and runs without a panel document.
+
+### Node
+
+```sh
+node --import ./test/support/register-svelte.mjs --test --test-concurrency=3 \
+  test/dpd*.test.js test/capture*.test.js test/manual*.test.js test/dump*.test.js \
+  test/moduleImports.test.js test/deviceProfileSettingsUndo.test.js \
+  test/reviewCloseOutWiring.test.js test/unsavedWork.test.js test/profileImpact.test.js
+```
+
+The import check starts at the Designer and every module in its screen directory, including
+unused helpers. It reports the import chain if any path reaches the panel or control store.
+The undo tests cover tab and split focus, separate profiles, edits, saves and closing a profile.
+
+### Chromium
+
+Set `CHROMIUM_PATH` if the browser is outside Playwright's usual locations.
+Build just the Designer page with the existing browser configuration.
+
+```sh
+node --input-type=module -e "
+  import { build } from 'vite';
+  import config from './browser-checks/vite.config.mjs';
+  const options = config.build.rollupOptions;
+  options.input = options.input.filter(page => page.endsWith('/profileDesigner.html'));
+  await build({ ...config, configFile: false });
+"
+node browser-checks/profileDesigner.mjs
+node browser-checks/tutorial.mjs
+```
+
+The first check opens converted and hand-made profiles, edits parameters, imports manuals
+and exercises simulated MIDI capture and undo. The tutorial opens the Designer from the
+editor, creates a profile from a manual, checks its parameters and message shapes, then
+visits Capture and Save. No hardware is needed.
+
+### Panel capture isolation
+
+1. Open a panel with a local draft assigned to its synth and open the Designer beside it.
+2. Select Capture, send a controller change from the mapped input, start a session and
+   start capturing. Sweep CC 80, name it Drive and keep it. Empty sessions are discarded.
+   Check that the panel's saved capture session names that draft.
+3. Open the same draft in its own Designer tab. Capture should offer a new session because
+   the tab has no active panel.
+4. Return to the original panel and select Capture in the split view. Check for the
+   “Resumed from this panel” notice and the learned Drive control.
+ --output-on-failure`. In the editor check Yamaha reface DX and TWISTfm open without mapping warnings. | Windows MSVC and WebView2 |
 | #108 | Generated help | **Merge last, before the rename.** Wait for Codex to update from main and verify the merged manuals. Run the full web tests and rebuild the web bundle. In the installed app, open Help → Documentation and move a section to the separate window. Check it opens at the same heading. | Windows WebView2 |
 
 When a row is done, tell either agent "#NN checked" (or what failed) and we update it.
