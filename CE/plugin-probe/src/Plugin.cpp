@@ -1,0 +1,217 @@
+#include "Knob.h"
+#include <clap/clap.h>
+#include <charconv>
+#include <cstring>
+#include <new>
+
+namespace
+{
+using probe::Knob;
+constexpr clap_id cutoff = 1;
+const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr };
+const clap_plugin_descriptor_t descriptor {
+    CLAP_VERSION, "org.tedjuh.panel-probe", "Panel Probe", "Tedjuh",
+    "https://github.com/Ted-juh/CEditor", "", "", "0.1.0", "One knob sending MIDI CC 74", features
+};
+
+struct Instance
+{
+    clap_plugin_t plugin {};
+    const clap_host_t* host;
+    Knob knob;
+    // flush() can arrive while playback is stopped. Only process() can send MIDI.
+    std::atomic<bool> pending { false };
+
+    void send (const clap_output_events_t* output, uint32_t time) noexcept
+    {
+        clap_event_midi_t event {};
+        event.header = { sizeof event, time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0 };
+        const auto message = knob.midi();
+        std::memcpy (event.data, message.data(), message.size());
+        pending.store (!output || !output->try_push (output, &event.header));
+    }
+
+    void events (const clap_input_events_t* input, const clap_output_events_t* output, uint32_t frames)
+    {
+        if (frames && pending.exchange (false))
+            send (output, 0);
+        if (!input) return;
+        const auto count = input->size (input);
+        for (uint32_t index = 0; index < count; ++index)
+        {
+            const auto* header = input->get (input, index);
+            if (!header || header->space_id != CLAP_CORE_EVENT_SPACE_ID || header->type != CLAP_EVENT_PARAM_VALUE
+                || header->size < sizeof (clap_event_param_value_t))
+                continue;
+            const auto* change = reinterpret_cast<const clap_event_param_value_t*> (header);
+            if (change->param_id != cutoff || !knob.set (change->value))
+                continue;
+            if (header->time < frames)
+                send (output, header->time);
+            else
+                pending.store (true);
+        }
+    }
+};
+
+Instance& instance (const clap_plugin_t* plugin)
+{
+    return *static_cast<Instance*> (plugin->plugin_data);
+}
+
+const clap_plugin_params_t params {
+    [] (const clap_plugin_t*) -> uint32_t { return 1; },
+    [] (const clap_plugin_t*, uint32_t index, clap_param_info_t* info)
+    {
+        if (index != 0) return false;
+        *info = {};
+        info->id = cutoff;
+        info->flags = CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_REQUIRES_PROCESS;
+        std::strcpy (info->name, "Cutoff");
+        info->max_value = 127;
+        info->default_value = Knob::initial;
+        return true;
+    },
+    [] (const clap_plugin_t* p, clap_id id, double* value)
+    {
+        if (id != cutoff) return false;
+        *value = instance (p).knob.value();
+        return true;
+    },
+    [] (const clap_plugin_t*, clap_id id, double value, char* text, uint32_t capacity)
+    {
+        if (id != cutoff || capacity < 2 || !std::isfinite (value) || value < 0 || value > 127) return false;
+        auto result = std::to_chars (text, text + capacity - 1, std::lround (value));
+        if (result.ec != std::errc {}) return false;
+        *result.ptr = 0;
+        return true;
+    },
+    [] (const clap_plugin_t*, clap_id id, const char* text, double* value)
+    {
+        if (id != cutoff) return false;
+        const auto* end = text + std::strlen (text);
+        unsigned number = 0;
+        auto result = std::from_chars (text, end, number);
+        if (result.ec != std::errc {} || result.ptr != end || number > 127) return false;
+        *value = number;
+        return true;
+    },
+    [] (const clap_plugin_t* p, const clap_input_events_t* in, const clap_output_events_t*)
+    {
+        instance (p).events (in, nullptr, 0);
+    }
+};
+
+// Hosts may transfer fewer bytes than requested, including one byte per call.
+template<class Transfer>
+bool transfer (Knob::State& state, Transfer next)
+{
+    size_t pos = 0;
+    while (pos < state.size())
+    {
+        const auto remaining = state.size() - pos;
+        const auto n = next (state.data() + pos, remaining);
+        if (n <= 0 || static_cast<uint64_t> (n) > remaining) return false;
+        pos += static_cast<size_t> (n);
+    }
+    return true;
+}
+
+const clap_plugin_state_t state {
+    [] (const clap_plugin_t* p, const clap_ostream_t* stream)
+    {
+        auto data = instance (p).knob.save();
+        return transfer (data, [stream] (auto* bytes, auto n) { return stream->write (stream, bytes, n); });
+    },
+    [] (const clap_plugin_t* p, const clap_istream_t* stream)
+    {
+        Knob::State data {};
+        auto& self = instance (p);
+        if (!transfer (data, [stream] (auto* bytes, auto n) { return stream->read (stream, bytes, n); })
+            || !self.knob.restore (data)) return false;
+        self.pending.store (true);
+        if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))
+            ext->rescan (self.host, CLAP_PARAM_RESCAN_VALUES);
+        return true;
+    }
+};
+
+const clap_plugin_note_ports_t notes {
+    [] (const clap_plugin_t*, bool input) -> uint32_t { return input ? 0 : 1; },
+    [] (const clap_plugin_t*, uint32_t index, bool input, clap_note_port_info_t* info)
+    {
+        if (input || index != 0) return false;
+        *info = { 0, CLAP_NOTE_DIALECT_MIDI, CLAP_NOTE_DIALECT_MIDI, "MIDI Out" };
+        return true;
+    }
+};
+
+const clap_plugin_audio_ports_t audio {
+    [] (const clap_plugin_t*, bool) -> uint32_t { return 1; },
+    [] (const clap_plugin_t*, uint32_t index, bool input, clap_audio_port_info_t* info)
+    {
+        if (index != 0) return false;
+        *info = {};
+        std::strcpy (info->name, input ? "Input" : "Output");
+        info->flags = CLAP_AUDIO_PORT_IS_MAIN;
+        info->channel_count = 2;
+        info->port_type = CLAP_PORT_STEREO;
+        return true;
+    }
+};
+
+clap_process_status CLAP_ABI process (const clap_plugin_t* p, const clap_process_t* block)
+{
+    if (block->frames_count)
+    {
+        if (block->audio_inputs_count != 1 || block->audio_outputs_count != 1) return CLAP_PROCESS_ERROR;
+        const auto& in = block->audio_inputs[0];
+        auto& out = block->audio_outputs[0];
+        if (!in.data32 || !out.data32 || in.channel_count != 2 || out.channel_count != 2) return CLAP_PROCESS_ERROR;
+        for (unsigned i = 0; i < 2; ++i)
+            if (out.data32[i] != in.data32[i])
+                std::memcpy (out.data32[i], in.data32[i], sizeof (float) * block->frames_count);
+        out.constant_mask = in.constant_mask;
+    }
+    instance (p).events (block->in_events, block->out_events, block->frames_count);
+    return CLAP_PROCESS_CONTINUE;
+}
+
+const void* CLAP_ABI extension (const clap_plugin_t*, const char* id)
+{
+    if (!std::strcmp (id, CLAP_EXT_PARAMS)) return &params;
+    if (!std::strcmp (id, CLAP_EXT_STATE)) return &state;
+    if (!std::strcmp (id, CLAP_EXT_AUDIO_PORTS)) return &audio;
+    if (!std::strcmp (id, CLAP_EXT_NOTE_PORTS)) return &notes;
+    return nullptr;
+}
+
+const clap_plugin_factory_t factory {
+    [] (const clap_plugin_factory_t*) -> uint32_t { return 1; },
+    [] (const clap_plugin_factory_t*, uint32_t i) { return i == 0 ? &descriptor : nullptr; },
+    [] (const clap_plugin_factory_t*, const clap_host_t* host, const char* id) -> const clap_plugin_t*
+    {
+        if (!host || !clap_version_is_compatible (host->clap_version) || std::strcmp (id, descriptor.id)) return nullptr;
+        auto* self = new (std::nothrow) Instance;
+        if (!self) return nullptr;
+        self->host = host;
+        self->plugin = {
+            &descriptor, self,
+            [] (const clap_plugin_t*) { return true; },
+            [] (const clap_plugin_t* p) { delete &instance (p); },
+            [] (const clap_plugin_t*, double, uint32_t, uint32_t) { return true; },
+            [] (const clap_plugin_t*) {},
+            [] (const clap_plugin_t*) { return true; },
+            [] (const clap_plugin_t*) {},
+            [] (const clap_plugin_t*) {},
+            process, extension, [] (const clap_plugin_t*) {}
+        };
+        return &self->plugin;
+    }
+};
+}
+
+const void* CLAP_ABI probeFactory (const char* id)
+{
+    return std::strcmp (id, CLAP_PLUGIN_FACTORY_ID) == 0 ? &factory : nullptr;
+}
