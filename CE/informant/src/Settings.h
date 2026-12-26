@@ -21,21 +21,35 @@ namespace informant
 
 struct PortName
 {
+    bool operator== (const PortName&) const = default;
     std::string displayName;    // what the person sees
     std::string portName;       // what the MIDI system calls it
     std::string deviceName;     // the client that owns it (ALSA, CoreMIDI); empty where there is none (WinMM)
+};
+
+struct PortProfile
+{
+    PortName port;
+    std::string fileName;
 };
 
 struct Settings
 {
     std::string api;                    // libremidi's API name, e.g. "alsa_seq"; empty means the default
     std::vector<PortName> openInputs;   // the ports that were open, reopened at start
+    std::vector<PortProfile> portProfiles;
     bool showClock = false;
     bool showActiveSensing = false;
     int windowWidth = 980, windowHeight = 640;
 };
 
 std::filesystem::path defaultDataFolder();
+
+std::string profileFor (const Settings&, const PortName&);
+// Return an empty string on success or an explanation for the page. Empty text clears a choice.
+std::string setPortProfile (const std::filesystem::path&, Settings&, const PortName&,
+                            const std::string& fileName, const std::string& text);
+std::string readProfile (const std::filesystem::path&, const std::string& fileName, std::string& text);
 
 /** Reads settings.json from the folder. Never throws: a missing or broken file gives the defaults,
     and `problem` says what was wrong, for the page to show. */

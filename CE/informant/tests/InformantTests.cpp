@@ -165,6 +165,47 @@ static void settingsRefuseAWindowNoOneCouldUse()
     CHECK (! t.showClock);
 }
 
+static void profilesFollowThePort()
+{
+    auto folder = freshFolder ("profiles");
+    PortName first { "Keys", "In", "A" }, second { "Keys", "In", "B" };
+    Settings s;
+    s.openInputs = { first, second };
+    s.showClock = true;
+    std::string text, problem;
+    for (auto name : { "../x", "con.json", "LPT1.foo.json", "a\\b", "D:x", "a.", "a.tmp", "a " })
+    {
+        CHECK (! setPortProfile (folder, s, first, name, "{}").empty());
+        CHECK (! readProfile (folder, name, text).empty());
+    }
+    CHECK (s.portProfiles.empty());
+    CHECK (setPortProfile (folder, s, first, "keys.json", "{}").empty());
+    CHECK (profileFor (s, second).empty());
+    CHECK (setPortProfile (folder, s, second, "keys.json", "{}").empty());
+    auto file = folder / "profiles" / "keys.json";
+    CHECK (! fs::exists (folder / "profiles" / "keys.json.tmp"));
+    CHECK (! setPortProfile (folder, s, second, "keys.json", "different").empty());
+    CHECK (readProfile (folder, "keys.json", text).empty() && text == "{}");
+    s = loadSettings (folder, problem);
+    CHECK (problem.empty() && s.portProfiles.size() == 2);
+    CHECK (profileFor (s, first) == "keys.json" && profileFor (s, second) == "keys.json");
+    CHECK (setPortProfile (folder, s, first, "", "").empty());
+    CHECK (profileFor (s, first).empty() && fs::exists (file));
+    CHECK (setPortProfile (folder, s, second, "keys.json", "").empty());
+    CHECK (! fs::exists (file));
+    CHECK (loadSettings (folder, problem).portProfiles.empty());
+    CHECK (setPortProfile (folder, s, first, "keys.json", "{}").empty());
+    CHECK (setPortProfile (folder, s, second, "other.json", "{}").empty());
+    fs::resize_file (file, 64 * 1024 * 1024 + 1);
+    CHECK (! readProfile (folder, "keys.json", text).empty() && text.empty());
+    fs::remove (file);
+    auto restored = loadSettings (folder, problem);
+    CHECK (problem.find ("keys.json") != std::string::npos);
+    CHECK (profileFor (restored, first).empty() && profileFor (restored, second) == "other.json");
+    CHECK (restored.openInputs == s.openInputs && restored.showClock);
+    fs::remove_all (folder.parent_path());
+}
+
 static void settingsAreWrittenAndReadBack()
 {
     auto folder = freshFolder ("save") / "Modus Operandi" / "INFOrmant";   // not there yet: save makes it
@@ -415,6 +456,7 @@ int main()
     queueTimesGoForward();
     settingsSurviveARoundTrip();
     settingsRefuseAWindowNoOneCouldUse();
+    profilesFollowThePort();
     settingsAreWrittenAndReadBack();
     aBrokenSettingsFileIsSetAsideAndTheProgramStarts();
     theDataFolderIsINFOrmantsOwn();
