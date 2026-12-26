@@ -6,7 +6,7 @@ working, ready for review, merged.
 | Step | What | Taken by | Status | Branch | Gate (plan, section 12) |
 |---|---|---|---|---|---|
 | 1 | Stop the automatic GitHub tests | claude | ready for review | `claude/mo-step-1-ci`, draft PR #90 | |
-| 2 | Separate the web modules | codex | proposed | | |
+| 2 | Separate the web modules | codex | working | `codex/mo-step-2-web` | |
 | 3 | INFOrmant part A | | free | | Question 3 |
 | 4 | One small plugin without JUCE | | free | | |
 | - | Decision 1 | Michael | | | |
