@@ -30,6 +30,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const OLD_APP_ID = 'A596A8F4-643D-48E0-9E17-E0A9EADAF3CB';
 export const CONSPIRE_APP_ID = 'A2A27CEB-3650-443D-AED0-446E9B4F4792';
 
+export const PANEL_EXTENSIONS = ['.cepanel', '.conspire'];
+
 export const RENAMES = [
   ['CEditorInstrumentHost', 'HoSTage', 'data folder: %APPDATA%/Modus Operandi/HoSTage'],
   // The vendor's slug, as exportIdentity.js and PanelIdentitySidecar.h make it for a CLAP id and an
@@ -48,7 +50,7 @@ export const RENAMES = [
   ['.ceditor-controlset.json', '.mo-controlset.json', 'file type'],
   ['minCEditorVersion', 'minVersion', 'text inside files'],
   ['.cepanelpkg', '.conspirepkg', 'file type'],
-  ['.cepanel', '.conspire', 'file type'],
+  [...PANEL_EXTENSIONS, 'file type'],
   ['.CEPANEL', '.CONSPIRE', 'file type, as a case-blind test writes it'],
   ['.ceanim', '.mo-anim', 'file type'],
   // The same without the dot: withFileExtension ("cepanel"), /\.(cepanel|json)$/.

@@ -23,9 +23,9 @@ import { assertSameText, readText } from './support/readText.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { addressFor, buildProfile } from '../../../tools/scripts/qa/roland-gaia/make-gaia-profile.mjs';
+import { addressFor, addressForUserPatch, buildProfile, rq1Hex } from '../../../tools/scripts/qa/roland-gaia/make-gaia-profile.mjs';
 import {
-  localCompileParameter, localCompilePresetRecall, localParseDumpMessage,
+  localCompileDeviceRequest, localCompileParameter, localCompilePresetRecall, localParseDumpMessage,
 } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 import {
   BLOCK_SIZES, BLOCKS, PATCH_ARPEGGIO_COMMON, PATCH_COMMON, PATCH_DELAY, PATCH_DISTORTION,
@@ -75,10 +75,16 @@ test('the profile reproduces the manual\'s DT1 example, byte for byte', () => {
   assert.equal(vector.expectedHex, MANUAL_EXAMPLE_1);
 });
 
-test('the profile reproduces the manual\'s RQ1 example, byte for byte', () => {
-  const vector = profile.tests.find((t) => t.kind === 'rq1');
-  assert.ok(vector, 'the golden vector for the manual\'s RQ1 example is missing');
-  assert.equal(vector.expectedHex, MANUAL_EXAMPLE_2);
+test('the generator reproduces the manual\'s RQ1 example, byte for byte', () => {
+  assert.equal(rq1Hex(profile.variables.deviceId, addressForUserPatch(1, BLOCKS.reverb), BLOCK_SIZES.reverb), MANUAL_EXAMPLE_2);
+});
+
+test('the reverb test in the profile compiles through the engine as a request', () => {
+  const vector = profile.tests.find((t) => t.kind === 'request' && t.request === 'requestReverb');
+  assert.ok(vector);
+  const result = localCompileDeviceRequest(profile, vector);
+  assert.ok(result.ok, result.error);
+  assert.equal(result.transaction.hex, vector.expectedHex);
 });
 
 test('block sizes are the manual\'s, not ones we computed', () => {

@@ -177,7 +177,7 @@ export function addressFor(blockOffset, paramOffset) {
 }
 
 /** A block inside user patch slot `n` (0 = A-1, 1 = A-2, ... 63 = H-8). */
-function addressForUserPatch(slot, blockOffset) {
+export function addressForUserPatch(slot, blockOffset) {
   const bytes = parseBytes(USER_PATCH_A1);
   bytes[1] += slot;
   const block = parseBytes(blockOffset);
@@ -505,7 +505,7 @@ function buildPresets() {
 }
 
 /** An RQ1 read, as the exact bytes that should appear on the wire. */
-function rq1Hex(deviceId, address, size) {
+export function rq1Hex(deviceId, address, size) {
   const body = [...parseBytes(address), ...parseBytes(size)];
   return formatBytes([0xf0, 0x41, deviceId, 0x00, 0x00, 0x41, 0x11, ...body, rolandChecksum(body), 0xf7]);
 }
@@ -526,16 +526,13 @@ function buildTests(deviceId, parameters) {
   const byId = new Map(parameters.map((p) => [p.id, p]));
   const vectors = [
     { name: 'Universal Identity Request', kind: 'identityRequest', expectedHex: `F0 7E ${formatBytes([deviceId])} 06 01 F7` },
-    // The manual's Example 2, verbatim: RQ1 for REVERB in USER PATCH A-2. It is the only vector
-    // here that addresses a user patch rather than the edit buffer, and it is worth keeping for
-    // exactly that reason — it exercises the 20 nn 00 00 base and a size the manual states, so a
-    // mistake in either would show up against a printed answer rather than against our own.
+    // Both engines run a request test by its id. The manual's user-patch
+    // example has no such request, so gaiaProfile.test.js checks it separately.
     {
-      name: 'Reverb block request in User Patch A-2 (manual Example 2)',
-      kind: 'rq1',
-      address: addressForUserPatch(1, BLOCKS.reverb),
-      size: BLOCK_SIZES.reverb,
-      expectedHex: rq1Hex(deviceId, addressForUserPatch(1, BLOCKS.reverb), BLOCK_SIZES.reverb),
+      name: 'Reverb block request in the temporary patch',
+      kind: 'request',
+      request: requestIdFor('reverb'),
+      expectedHex: rq1Hex(deviceId, addressFor(BLOCKS.reverb, '00 00'), BLOCK_SIZES.reverb),
     },
   ];
 
