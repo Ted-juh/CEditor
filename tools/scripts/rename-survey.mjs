@@ -28,6 +28,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 
 export const RENAMES = [
   ['CEditorInstrumentHost', 'HoSTage', 'data folder: %APPDATA%/Modus Operandi/HoSTage'],
+  // The vendor's slug, as exportIdentity.js and PanelIdentitySidecar.h make it for a CLAP id and an
+  // LV2 URI. Only in that form: @tedjuh is a person and /Users/tedjuh/ a folder.
+  ['com.tedjuh.', 'com.modus-operandi.', 'reverse-DNS vendor slug'],
   ['CEditorPluginScanner', 'HoSTagePluginScanner', 'HoSTage only'],
   ['CEditorPluginWorker', 'HoSTagePluginWorker', 'HoSTage only'],
   ['ceditor-component-library', 'mo-component-library', 'text inside files'],
@@ -69,6 +72,7 @@ const ENDS = (from) => from.startsWith('.') || /^(ceditor-|cepanel|ceanim)/.test
 const dotted = (from) => from[0] + escape(from.slice(1)).replaceAll('\\.', '\\\\?\\.');
 export const PATTERN = new RegExp(RENAMES.map(([from]) =>
   (from.startsWith('.') ? `\\${dotted(from)}`
+    : from.includes('.') ? `(?<![A-Za-z0-9])${dotted(from)}`
     // A capital before a capitalised form is another word, except the D of a define on a command
     // line: -DCEDITOR_SCRIPTING=ON, and MSVC's /DCEDITOR_... (Codex: the exporter and the
     // installer passed the old flags to a CMake that only knew the new ones).

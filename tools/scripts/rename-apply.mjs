@@ -64,14 +64,24 @@ export function replacementFor(hit, line, decisions = {}) {
 }
 
 /** One line with every replacement made, right to left so the positions stay true. */
+// Values worked out from a name, which a test pins beside it: they follow the name on a line where
+// it changes, and stay where it does not ('T','d','j','h' with 0x54646A68 tests the packing, right
+// with any code).
+export const DERIVED = [
+  { form: 'Tdjh', from: '0x54646A68', to: '0x4D644F70' },   // the four letters, big-endian
+];
+
 export function rewriteLine(line, hits, decisions) {
   let out = line;
   const left = [];
+  const changed = new Set();
   for (const hit of [...hits].sort((a, b) => b.at - a.at)) {
     const r = replacementFor(hit, line, decisions);
     if (r.leave) { left.push({ ...hit, leave: r.leave, why: r.why }); continue; }
     out = out.slice(0, hit.at) + r.to + out.slice(hit.at + hit.form.length);
+    changed.add(hit.form);
   }
+  for (const d of DERIVED) if (changed.has(d.form)) out = out.replaceAll(d.from, d.to);
   return { line: out, left };
 }
 

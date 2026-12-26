@@ -170,3 +170,23 @@ test('every ceditor:: name in the vendored patches is declared in a header that 
   const [hit] = survey(repo).filter((h) => h.compound === 'CEDITOR_SIDECAR_IDENTITY');
   assert.equal(hit.verdict, 'must-not-change');
 });
+
+test('a value worked out from a name follows it on its line, and only there', async () => {
+  const { surveyFile } = await import('../../../tools/scripts/rename-survey.mjs');
+  const { rewriteText } = await import('../../../tools/scripts/rename-apply.mjs');
+  const file = 'CE/tests/PanelIdentitySidecarTests.cpp';
+  const text = [
+    '        check (ceditor::exporter::fourccFromCode ("Tdjh") == 0x54646A68u, "  \'Tdjh\' -> 0x54646A68");',
+    '        const auto id = juce::VST3ClientExtensions::convertJucePluginId (0x54646A68u, 0x43657031u,',
+    '        check (lv2.uri == "urn:ceditor:com.tedjuh.gaia-filter.983f0fe7", "  pinned");',
+    "  assert.match(id.clapId, /^com\\.tedjuh\\.gaia-filter\\.[0-9a-f]{8}$/,",
+    '    "contributors": ["@tedjuh"],',
+  ].join('\n');
+  const hits = text.split('\n').flatMap((l, i) => surveyFile(file, l).map((h) => ({ ...h, line: i + 1 })));
+  const out = rewriteText(text, hits).text.split('\n');
+  assert.equal(out[0], '        check (conspire::exporter::fourccFromCode ("MdOp") == 0x4D644F70u, "  \'MdOp\' -> 0x4D644F70");');
+  assert.match(out[1], /0x54646A68u/, 'no code on the line: the packing test stays as it is');
+  assert.match(out[2], /"urn:conspire:com\.modus-operandi\.gaia-filter\.983f0fe7"/);
+  assert.match(out[3], /\^com\\\.modus-operandi\\\.gaia-filter/, 'the slug inside a regular expression');
+  assert.match(out[4], /@tedjuh/, 'a person keeps their name');
+});
