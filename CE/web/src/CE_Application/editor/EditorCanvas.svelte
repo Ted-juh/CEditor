@@ -66,7 +66,18 @@
   import { panelPreviewDebugEnabled, previewModeEnabled, previewInspectedControlId, previewInspection, setPreviewInspectedControlId, syncPanelPreviewSessions } from '../stores/interactionPreview.js';
   import { activeComponentControl, closeComponentWorkspace, componentWorkspaceMode, createComponentDocument, openComponentSurfaceWorkspace } from '../stores/componentWorkspace.js';
   import { openComponentExport } from '../stores/componentExport.js';
-  import { flushHistory } from '../stores/history.js';
+  import { flushHistory, registerHistoryContext, resetHistoryBaseline, scheduleSnapshot, markContextSaved, clearHistory } from '../stores/history.js';
+  import { get } from 'svelte/store';
+
+  // The same Designer can run without a panel editor. Read the current tab at undo
+  // time, and keep the panel reads reactive when a split view changes documents.
+  const designerHost = {
+    history: { registerHistoryContext, resetHistoryBaseline, scheduleSnapshot, markContextSaved, clearHistory },
+    get activeTab() { return get(activeEditorTab); },
+    get panels() { return $panels; },
+    get captureSource() { return $activePanel; },
+    saveCaptureSession(id, captureSession) { updatePanel(id, { captureSession }); },
+  };
 
   // The four keys whose autorepeat is one undo step (see handleEditorKeyUp).
   const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
@@ -1023,7 +1034,7 @@
           {#if splitDeviceOnLeft}
             <div class="designer-pane" title={splitDeviceProfileName}>
               {#key splitDeviceProfileId}
-                <DeviceProfileDesignerV2 profileId={splitDeviceProfileId} />
+                <DeviceProfileDesignerV2 host={designerHost} profileId={splitDeviceProfileId} />
               {/key}
             </div>
           {/if}
@@ -1092,7 +1103,7 @@
           {#if !splitDeviceOnLeft}
             <div class="designer-pane" title={splitDeviceProfileName}>
               {#key splitDeviceProfileId}
-                <DeviceProfileDesignerV2 profileId={splitDeviceProfileId} />
+                <DeviceProfileDesignerV2 host={designerHost} profileId={splitDeviceProfileId} />
               {/key}
             </div>
           {/if}
@@ -1116,7 +1127,7 @@
           <ScreenBuilderEditor documentId={$activeEditorTab.id} />
         {/key}
       {:else if $activeEditorTab?.type === 'deviceProfile'}
-        <DeviceProfileDesignerV2 profileId={$activeEditorTab.id} />
+        <DeviceProfileDesignerV2 host={designerHost} profileId={$activeEditorTab.id} />
       {:else if $activeEditorTab?.type === 'animation'}
         {#key $activeEditorTab.id}
           {#await loadAnimationDesigner() then AnimationDesigner}
