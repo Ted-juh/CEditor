@@ -20,8 +20,14 @@ test('each tracked writer and npm generator has a reviewed destination or exclus
   ])), ['sync', 'async']);
   for (const g of generators) {
     assert.ok(tracked.has(g.file) && g.outputs.length && g.reads.length, g.file);
-    for (const path of [...g.tests, ...g.outputs.filter(o => !o.includes('*'))])
-      assert.ok(tracked.has(path), path);
+    for (const path of [...g.tests, ...g.outputs.filter(o => !o.includes('*'))]) {
+      // Vite generates the help module locally once the help-bundle change lands.
+      if (path === 'CE/web/src/CE_Application/generated/helpDocs.js' && !tracked.has(path)) {
+        assert.equal(execFileSync('git', ['check-ignore', '--', path], { cwd: root, encoding: 'utf8' }).trim(), path);
+      } else {
+        assert.ok(tracked.has(path), path);
+      }
+    }
     assert.ok(g.manual ? !g.command : order.includes(g.command), g.file);
   }
   const profiles = generators.filter(g => /make-(cc-)?profiles\.mjs$/.test(g.file)).flatMap(g => g.outputs);
