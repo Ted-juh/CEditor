@@ -23,7 +23,7 @@ working, ready for review, merged.
 | - | Step 5.4 module tab names | codex | approved at `4508318`, 65 focused tests and 30 tutorial checks passed | `codex/mo-step-5-tabs`, draft #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
 | - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
-| - | Profile warnings | codex | 360 collection members identified, checking byte examples | `codex/profile-warnings` | from `60d5fdf` |
+| - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, draft #109 | `240c1db`, ready for review |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
