@@ -184,3 +184,12 @@ test('AX-Edge Program Tone sends portamento time and the TONE choice as two nibb
     assert.equal(sent.transaction.encodedValueHex, expected);
   }
 });
+
+test('GAIA DPD filter depth keeps the signed offset at Tone + 00 14', () => {
+  const profile = JSON.parse(readText(fileURLToPath(
+    new URL('../../profiles/test/roland-gaia-dpd.ceditor-device.json', import.meta.url))));
+  for (const [value, expected] of [[-63, '01'], [0, '40'], [63, '7F']]) {
+    const sent = localCompileParameter(profile, { parameterId: 'filter.envDepth', value });
+    assert.equal(sent.transaction.encodedValueHex, expected);
+  }
+});
