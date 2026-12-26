@@ -44,3 +44,14 @@ test('visible text in the editor takes the program name from product.js', () => 
   }
   assert.deepEqual(found, [], `write ${name} as PRODUCT_NAME (from product.js) in these places`);
 });
+
+test('the pages take their titles from product.js, through the build', async () => {
+  const { productTitles } = await import('../vite.config.js');
+  const fill = productTitles().transformIndexHtml.handler;
+  for (const [page, title] of [['index.html', product.PRODUCT_NAME], ['help.html', `${product.PRODUCT_NAME} Documentation`],
+    ['player.html', product.PLAYER_NAME]]) {
+    const html = readFileSync(path.join(repo, 'CE/web', page), 'utf8');
+    assert.doesNotMatch(html, new RegExp(`(?<![A-Za-z0-9_])${product.PRODUCT_NAME}(?![A-Za-z0-9_])`), `${page} names the program by hand`);
+    assert.match(fill(html), new RegExp(`<title>${title}</title>`), page);
+  }
+});
