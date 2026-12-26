@@ -12,6 +12,7 @@
 // the repository has its new address) and the records, which stay as written.
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -24,10 +25,20 @@ export const STEPS = [
   ['help bundle', npm, ['run', '-s', 'docs:help'], 'CE/web'],
 ];
 
-/** What the survey still finds, by verdict; `mustChange` lists each place. */
-export async function leftOver(repo) {
-  const { survey } = await import(pathToFileURL(path.join(repo, 'tools/scripts/rename-survey.mjs')).href + `?t=${Date.now()}`);
-  const hits = survey(repo);
+/** What the survey still finds, by verdict; `mustChange` lists each place. A place the decisions
+    keep as written (a record, or a kept section of a current document) is left by decision, as
+    both passes left it, not a place still to change. */
+export async function leftOver(repo, decisions = JSON.parse(readFileSync(path.join(repo, 'tools/scripts/rename-decisions.json'), 'utf8'))) {
+  const fresh = (file) => import(pathToFileURL(path.join(repo, 'tools/scripts', file)).href + `?t=${Date.now()}`);
+  const { survey, keepRecord } = await fresh('rename-survey.mjs');
+  const { keptLines } = await fresh('rename-apply.mjs');
+  const kept = new Map();
+  const isKept = (h) => {
+    if (keepRecord(h.file, decisions)) return true;
+    if (!kept.has(h.file)) kept.set(h.file, keptLines(h.file, readFileSync(path.join(repo, h.file), 'utf8').split('\n'), decisions));
+    return kept.get(h.file).has(h.line);
+  };
+  const hits = survey(repo).map((h) => (h.verdict === 'must-change' && isKept(h) ? { ...h, verdict: 'cant-tell', reason: 'kept as written by decision (a record or a kept section)' } : h));
   const by = (v) => hits.filter((h) => h.verdict === v);
   return { mustChange: by('must-change'), cantTell: by('cant-tell'), mustNotChange: by('must-not-change') };
 }
