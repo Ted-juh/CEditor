@@ -19,7 +19,7 @@
 # FOUR JOBS, SIDE BY SIDE. Until October 2026 all of this was one job, and a run took thirty minutes:
 # the web tests (9.5 min) and the browser checks (8 min) ran one after the other before the C++ build
 # started, though neither uses anything the build makes, nor the build anything of theirs. Each now
-# has a runner of its own (standard runners cost nothing on a public repository; CLAUDE.md), and a
+# has a runner of its own (standard runners cost nothing on a public repository), and a
 # run takes as long as the longest of them. Measured on the first run (39043706780), with a warm
 # compiler cache, against 30 min before:
 #   web-tests       10.5 min  the node suite and the script-export validation
@@ -41,6 +41,10 @@
 # bundle is built by both jobs that use it rather than handed from one to the other: under a minute
 # each, in parallel, where an artifact would make one job wait on the other.
 #
+# STARTED BY HAND ONLY, since 2026-12-26 (the Modus Operandi plan, step 1). A push or a
+# pull request starts nothing; Michael starts a run from the Actions tab, and agents never do
+# (CLAUDE.md, "Tests and CI"). Until then it ran on every pull request and every push to main.
+#
 # The optional script engines are on too: embedded CPython (CEDITOR_PYTHON) and the loader for
 # compiled-at-export C++/C#/Java handlers (CEDITOR_NATIVE_HANDLERS). Both are what an export with
 # such scripts ships, and neither had been compiled by MSVC or tested on Windows before. The
@@ -49,9 +53,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
