@@ -108,10 +108,18 @@
         lastError = `${file.name}: ${loaded.error}`;
         return;
       }
-      state = await call('setPortProfile', {
+      const answer = await call('setPortProfile', {
         displayName: port.displayName, portName: port.portName, deviceName: port.deviceName ?? '',
         fileName: file.name, text,
       });
+      // The program answers a refusal with its state and an error beside it (bridge.js). Then
+      // nothing was stored, and the page keeps what it showed: the profile already held under that
+      // name may be another input's.
+      state = answer;
+      if (answer?.error) {
+        lastError = `${file.name}: ${answer.error}`;
+        return;
+      }
       profiles[file.name] = { summary: loaded.summary, namer: createNamer(loaded) };
     } catch (e) {
       lastError = e.message;
@@ -121,10 +129,12 @@
   async function forgetProfile(port) {
     lastError = '';
     try {
-      state = await call('setPortProfile', {
+      const answer = await call('setPortProfile', {
         displayName: port.displayName, portName: port.portName, deviceName: port.deviceName ?? '',
         fileName: port.profile?.fileName ?? '', text: '',
       });
+      state = answer;
+      if (answer?.error) lastError = answer.error;
     } catch (e) {
       lastError = e.message;
     }
