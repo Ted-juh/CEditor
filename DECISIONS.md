@@ -33,3 +33,7 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-26, in Claude's chat: "Go ahead, start step 1, Codex starts step 2." Steps 1 and 2 run at
   the same time, an exception to "finish a step before you start the next one" (plan, section 9).
   Codex opens its pull request only after step 1 is merged.
+- 2026-12-26, in Claude's chat: "take the proposal" for question 3. New code is portable, tested on
+  Windows and Linux; macOS is promised only after a test on a Mac.
+- 2026-12-26, in Claude's chat: go for steps 3 and 4, side by side. Claude takes step 3 (INFOrmant
+  part A); Codex takes step 4 if it can set up a C++ build, otherwise Claude does it after step 3.
