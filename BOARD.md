@@ -24,8 +24,9 @@ working, ready for review, merged.
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
 | - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, draft #109 | approved at `240c1db` |
+| - | NRPN and INFOrmant regression tests | codex | draft #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Incoming MIDI parameter names | codex | draft #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
-| - | INFOrmant profile storage | codex | draft #111, Linux passed, #112 collision reported | `codex/mo-step-8-program` | from #92 |
+| - | INFOrmant profile storage | codex | draft #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | 8.2 page: claude; 8.2 program (keeping the choice): codex; 8.3 map: codex, [proposal ready](MONITOR.md); 8.1 (C++ engine) waits for Decision 1 | 8.2 page: draft #112 into #92's branch, full web suite passes | `claude/mo-step-8-names`, #112 | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
