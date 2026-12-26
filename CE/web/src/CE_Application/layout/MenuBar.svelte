@@ -58,6 +58,7 @@
   import { newComponentFrom3dModel } from '../stores/scene3dActions.js';
   import WorkspacePicker from './WorkspacePicker.svelte';
   import { floating } from '../utils/floatingUi.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   // Menu state predicates, evaluated when a dropdown opens. A menu item that
   // is always enabled and never shows state cannot tell the user whether
@@ -141,7 +142,7 @@
     refreshDeviceProfiles();
     openProfilePicker({
       title: 'Open Device Profile',
-      actionLabel: 'Open in Designer',
+      actionLabel: 'Open in Interrogator (device profiles)',
       selectedId: get(selectedDeviceProfileId),
       panelProfileIds: [panelProfileId()],
       onPick: (id, profile) => openDeviceProfileEntry({ id, name: profile?.name || id }),
@@ -244,7 +245,7 @@
       { label: 'New Script Workspace', action: () => newScriptWorkspace() },
       { label: 'Open Script Workspace', action: () => openScriptWorkspaceFromFile() },
       // The panel in front's Animation Designer: its own tab (components/animationDesigner).
-      { label: 'Animation Designer', enabled: !!$activePanel, action: () => openAnimationDesigner() },
+      { label: 'Diversion (animations)', enabled: !!$activePanel, action: () => openAnimationDesigner() },
       // The CTRL49 keyboard's screens: pages of encoder assignments, saved as the .assignment.json
       // the native bridge loads (stores/screenBuilder.js). Reachable only from the start screen
       // before, and only while no document was open.
@@ -385,7 +386,7 @@
       // one thing a check costs, which is telling GitHub this machine's IP address. The answer
       // lands in the console and in About.
       { label: 'Check for Updates', action: () => { runUpdateCheck({ userAsked: true }); requestAbout(); } },
-      { label: 'About CEditor', action: () => requestAbout() },
+      { label: `About ${PRODUCT_NAME}`, action: () => requestAbout() },
     ],
   };
 

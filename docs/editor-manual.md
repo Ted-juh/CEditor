@@ -167,7 +167,7 @@ for the knob, and **Dry Run** off on the knob's **Device** tab; then you turn th
 it ends on **Sync**, which reads the synth's sound into the panel. Have the synth connected and
 switched on first. A step whose choice is already right can be skipped.
 
-**A device profile from a manual** makes a new profile in the Device Profile Designer and reads it
+**A device profile from a manual** makes a new profile in Interrogator (device profiles) and reads it
 from the synth's manual in **From the manual**: open the manual (a PDF, a scan or photographs), find
 its MIDI chart and check the rows, start the profile from them, add the manual's message format where
 it explains one, then check it on the synth in **Capture** with **Ask the synth**, and **Save to
@@ -279,15 +279,15 @@ show or hide the rulers, the guides and the distance labels.
 
 **View → Grid** shows the grid and **View → Snap to Grid** makes controls snap to it; the panel's
 **Grid** tab sets its size and look. The grid is an aid to editing: it is drawn on the canvas only,
-never in Preview, on the Animation Designer's stage or in an exported plug-in.
+never in Preview, on Diversion's stage or in an exported plug-in.
 
 Zoom with **Ctrl++** and **Ctrl+-**, or **Ctrl+scroll wheel** to zoom where the pointer is. **Ctrl+0**
 fits the whole panel in the window. The scroll wheel scrolls; **Shift+wheel** scrolls sideways. Hold
 **Space** and drag, or drag with the middle mouse button, to move around.
 
-The zoom keys zoom the canvas wherever you are, even while typing in a field, and the Component
-Designer's surface while it is open. **Ctrl+scroll wheel** zooms only the canvas, the Viewer and the
-Component Designer, whichever is under the pointer, also over a component in the designer's Preview,
+The zoom keys zoom the canvas wherever you are, even while typing in a field, and Forger's
+surface while it is open. **Ctrl+scroll wheel** zooms only the canvas, the Viewer and
+Forger (components), whichever is under the pointer, also over a component in the designer's Preview,
 where a plain scroll drives it; anywhere else it does nothing. The size of the whole window's contents, menus and panels included, is
 **Settings → General → Interface Size**, and the canvas's zoom works on top of it.
 
@@ -758,7 +758,7 @@ of the control set it is drawn with (the control's own set, or the panel's), in 
 Control Sets uses. Click one to link the colour to that role: the bar above the picker shows the link
 (🔗 Knob / fader cap), and the colour then follows the set, so a component placed on a panel with
 another set takes that set's colours. A colour picked after that, or a Panel or Recent chip, unlinks it.
-In the Component Designer the look bar marks a linked swatch and names its role. The swatch grid holds
+In Forger (components) the look bar marks a linked swatch and names its role. The swatch grid holds
 your own palettes: click an empty square to store the current colour, click a filled one to use it,
 right-click for more.
 
@@ -921,7 +921,7 @@ exported plugin step thirty times a second: about 40% lighter, and most look the
 
 A **Shape** draws a rectangle, ellipse, line, triangle, star, arrow and more; choose the **Kind** on its
 **Shape** tab, and resize the control to resize the shape. Drawing your own shapes with the pen tool is
-possible inside the Component Designer (see [chapter 10](#10-custom-components)).
+possible inside Forger (components) (see [chapter 10](#10-custom-components)).
 
 ### Displays
 
@@ -1753,7 +1753,7 @@ part of the drawing still a layer you can change.
    From a PDF or an Illustrator file, name the moving parts as top-level layers (**pointer**,
    **cap**, **lamp on**): those are the names the file keeps.
 
-The control opens in the Component Designer, ready to use and to change:
+The control opens in Forger (components), ready to use and to change:
 
 - **From SVG, PDF or Illustrator** (Illustrator, Inkscape, Affinity Designer, Figma, Sketch), every shape is a vector
   layer, with its colours, gradient (on its fill and its outline), pattern, outline and opacity. Text
@@ -1879,7 +1879,7 @@ lit lamp's outermost pixels as on the scene's own panel.
 ### Layer masks
 
 A mask says how much of a layer shows: white shows it, black or clear hides it, grey shows it
-partly. In the Component Designer's **Layers** list a masked layer shows its mask beside its own
+partly. In Forger's **Layers** list a masked layer shows its mask beside its own
 thumbnail. Click the mask to edit it in the dock's **Mask** tab; Shift-click it to turn it off and
 on (it is struck through while off). The link between the two says whether the mask moves with the
 layer; click it to unlink, and the mask stays put while the layer moves under it, as a pointer
@@ -1900,7 +1900,7 @@ In the **Mask** tab:
 
 A layer can be drawn as a lit object instead of from its fill and stroke: the picture a knob's
 rendered plate, a fader cap, a key or a meter's housing draws on the panel, lit by the set's lamp.
-Select the layer and open the dock's **Render** tab (in the Component Designer only):
+Select the layer and open the dock's **Render** tab (in Forger (components) only):
 
 - **Look**: Flat, or Rendered. Rendered turns the layer's fill on: its colour is the body's.
 - **Shape**: a **Turned Body**, round, the size of the layer's larger side (a knob, a lamp), or a
@@ -1996,7 +1996,7 @@ Each binding has a **Role** — the name of its device. Give the bindings for a 
 role, say **drums**, add that device in **Settings → MIDI** and give it its own ports.
 
 > **Not finished yet:** several tools work only with the device called **mainSynth**: the dock's
-> Device tool, **Detect devices** and **Presets** in the Device Profile Designer. A panel made with
+> Device tool, **Detect devices** and **Presets** in Interrogator (device profiles). A panel made with
 > **New Panel from Device Profile** uses a device called **primary**; give it ports in Settings → MIDI.
 > Note buttons and Panic only send when the panel uses exactly one device.
 
@@ -2052,16 +2052,16 @@ The dock's **Device** tool shows the parameters of a profile. Choose the profile
 the top, search with **Search parameters**, and bind by selecting a control and clicking a parameter.
 **Pull**, **Push** and **Live** set which way **Sync** copies values: from the synth to the panel, from
 the panel to the synth, or both, all the time. **Scan presets** asks the synth for its preset names, and
-**Designer** opens the profile beside the panel.
+**Interrogator (device profiles)** opens the profile beside the panel.
 
 Some synths send a knob as two controllers, a coarse one and a fine one, for 16,384 steps instead of
 128 (the Moog profiles do this wherever the manual prints both). CEditor sends both, and when you turn
 the knob on the synth the control follows either: the coarse controller on its own, the fine one
 together with it.
 
-### The Device Profile Designer
+### Interrogator (device profiles)
 
-Open it with **Designer** in the Device tool, **DPD** under the context bar's **Device** button, or **File → Open
+Open it with **Interrogator (device profiles)** in the Device tool, **Interrogator (device profiles)** under the context bar's **Device** button, or **File → Open
 Device Profile**. Its screens are listed on the left:
 
 - **Overview** — what the profile is based on, and how complete it is.
@@ -2295,7 +2295,7 @@ CEditor settings folder, and from then on it is loaded with the others every tim
 **File → Discover Device (MIDI-CI)...** opens a new profile on **Detect devices** instead, to start from
 what the device says about itself.
 
-> **Not finished yet:** the Device Profile Designer can show and edit the three profiles it was built
+> **Not finished yet:** Interrogator (device profiles) can show and edit the three profiles it was built
 > with — Generic MIDI CC, Roland GAIA SH-01 and Yamaha AN1x — profiles found over MIDI-CI and new ones,
 > but not other profiles you import. Apart from lists of choices, a parameter can only be edited as text
 > on the **Advanced** screen. **Capture** checks the names from a manual and learns new controllers from
@@ -2454,7 +2454,7 @@ There are four kinds, and two more for what a value draws:
   conic gradient spins while the control stays put. Where the fill has an image, a frame can also
   **pan** it across or down (percent of the box), **zoom** it and **spin** it, inside its clip: a
   slow push into a photograph, or a dial face turning behind the knob. **Image drift** and **Image
-  spin** in the Animation Designer's **Paint** effects are ready-made ones.
+  spin** in Diversion's **Paint** effects are ready-made ones.
   A control drawn with its parts (a meter or a button from most sets, and every knob and slider)
   has no face of its own for a colour frame on the whole control to paint, so its fill colours the
   part that stands for it: a meter's housing (else its face, its track, its indicator), a button's
@@ -2482,7 +2482,7 @@ There are four kinds, and two more for what a value draws:
   the labels on its handles. On a scale each number or tick is one piece, round the dial in order:
   a typewriter writes 0 2 4 6 8 10 one after another, and **Whole** plays them together. Ticks
   drawn as lines or dots take it too, so a scale can light a tick at a time. A text effect dropped
-  on a knob in the Animation Designer goes to its numbers, else its numeral ticks, its handle
+  on a knob in Diversion (animations) goes to its numbers, else its numeral ticks, its handle
   labels or its ticks, whichever it shows. A knob drawn as a form (picked under its form, not
   converted to parts) prints no numbers: there a text effect plays on its readout, whole, and on
   the ring of ticks the pointer, halo, skirt, vernier and scalloped forms have, a tick at a time.
@@ -2798,15 +2798,15 @@ nothing"), or when two animations fight over the same property ("clashes").
 
 A new transition changes nothing until you add something under **What it eases**.
 
-### The Animation Designer
+### Diversion (animations)
 
-The dock's **Animation** tool edits one control. The **Animation Designer** shows the whole panel:
+The dock's **Animation** tool edits one control. **Diversion (animations)** shows the whole panel:
 a **scene** is several controls' animations on one timeline, such as the panel's name typing itself
-in while the knobs fade up one after another. It opens in a tab of its own, "Animation · <panel>", in
+in while the knobs fade up one after another. It opens in a tab of its own, "Diversion (animations) · <panel>", in
 three ways:
 
-- **File › Animation Designer**, for the panel in front;
-- **+** at the end of the tabs › **Animation Designer**;
+- **File › Diversion (animations)**, for the panel in front;
+- **New** at the end of the tabs › **Diversion (animations)**;
 - the **⤢** button at the top of the dock's **Animation** tool.
 
 There is one Designer per panel, and it closes with its panel.
@@ -2977,7 +2977,7 @@ The scripting manual has the details.
 
 CEditor installs seven folders of example panels next to the **Control set starters**, in
 `CE/panels/`. Each panel shows off something the Designer can do. Open one with **File › Open**,
-then choose **Preview** to play it, or open the **Animation Designer** to see how it is made.
+then choose **Preview** to play it, or open **Diversion (animations)** to see how it is made.
 
 - **Film Festival:** title sequences in the manner of well-known films.
 - **Song Book:** panels named after songs, acting out what each is about.
@@ -3238,7 +3238,7 @@ left as it is. A stroke's dash is drawn in its row as the line it makes. An anim
 (`ce.anim.effect`, and a swap's in `ce.anim.swap`) is shown in its row on a small stand-in, and with
 the caret in it the library's effects and the panel's presets are under the row as cards that play
 while you point at them; a click on one writes its name. Where an effect plays is a dropdown of the
-control's places, named as the Animation Designer's timeline names them, and a scene's name
+control's places, named as Diversion's timeline names them, and a scene's name
 (`ce.anim.play`, `ce.anim.seek`) a dropdown of the panel's scenes.
 The lists are in the code as well: with the caret inside a
 value that has one, such as a curve's name, **Ctrl+Space** shows its choices with the one written
@@ -3269,13 +3269,12 @@ inputs, outputs and settings, so that every copy on a panel can carry, say, its 
 Import one or start one, change it, choose what a panel may change about it, and export it:
 
 1. Start from one of these:
-   - **File → New Custom Component** opens an empty component in a tab of its own.
+   - **File → New Custom Component** opens an empty component in a **Forger (components)** tab.
    - **File → Import Component...** (or a component file dropped on the window) brings in a
      `.ceditor-component.json` file, puts it in your library and opens it.
    - **File → Open Component from Library...** opens one you saved before.
    - On a panel: insert a **Custom Component** (Insert → Values & Sliders → Custom Component, or
-     from the icon rail), select it and press **Component Designer** on the canvas (or **Open
-     Component Designer** at the foot of the properties panel).
+     from the icon rail), select it and press **Forger (components)** on the canvas (or **Open Forger (components)** at the foot of the properties panel).
 2. Draw the component with the tools along the bottom of the canvas: **Select** (V), **Shape**,
    **Text** (T), **Hit Zone** (H) for the parts that react to the mouse, and **Interactive** (I) for
    ready-wired knobs, sliders and buttons. **Starters** gives you a beginning to work from. Press
@@ -3454,7 +3453,7 @@ becomes a setting, so every copy can have its own.
 ### Using saved components
 
 The dock's **Library** tool shows every saved component, drawn as it really looks. Double-click a
-card, drag it onto the panel, or press **Place a copy**. **Open in Designer** opens it in a tab of
+card, drag it onto the panel, or press **Place a copy**. **Open in Forger (components)** opens it in a tab of
 its own to change and export again, and **Save as file...** writes it as a `.ceditor-component.json`.
 The icon rail and the insert search list your saved components too.
 
@@ -3760,7 +3759,7 @@ CEditor is a beta. Things to know before you rely on it:
 - **Licence.** CEditor is AGPL-3.0, and exported plugins include JUCE, so they carry the AGPL too: if
   you give an exported plugin to others, you must offer its source. Your `.cepanel` designs are your
   own.
-- **The Device Profile Designer is partly built.** It edits the profiles it was built with, new ones
+- **Interrogator (device profiles) is partly built.** It edits the profiles it was built with, new ones
   and ones found over MIDI-CI, not other imported profiles. See
   [chapter 6](#6-describing-a-synth-device-profiles).
 - **One device for some tools.** The Device tool, Detect devices and Presets work only with the device
@@ -3797,13 +3796,13 @@ CEditor is a beta. Things to know before you rely on it:
 | **New Component from Photoshop Artwork...** | | The same from a Photoshop file, every layer a layer; a knob modelled in Blender comes in this way too, see [A knob modelled in Blender](#a-knob-modelled-in-blender). |
 | **New Component from 3D Model...** | | Makes a control of a glTF model's objects, rendered by CEditor; see [A 3D part](#a-3d-part). |
 | **Open Component from Library...** | | Opens a component from your library in its own tab. |
-| **New Device Profile** | | Starts a new device profile in the Device Profile Designer, from the standard MIDI controllers. |
+| **New Device Profile** | | Starts a new device profile in Interrogator (device profiles), from the standard MIDI controllers. |
 | **Open Device Profile** | | Opens a loaded device profile in the designer. |
 | **Import Device Profile...** | | Loads a device profile from a file. |
 | **Discover Device (MIDI-CI)...** | | Starts a new profile by asking a connected MIDI 2.0 device to describe itself. |
 | **New Script Workspace** | | Opens the scripts of the active panel in the Behavior Designer. |
 | **Open Script Workspace** | | Opens a saved script workspace file. |
-| **Animation Designer** | | Opens the panel in front's scenes and animations on one timeline, in a tab of its own; see [The Animation Designer](#the-animation-designer). |
+| **Diversion (animations)** | | Opens the panel in front's scenes and animations on one timeline, in a tab of its own; see [Diversion (animations)](#diversion-animations). |
 | **New CTRL49 Screen** | | Opens a new screen in the Screen Builder. |
 | **Open CTRL49 Screen...** | | Opens a saved screen (a `.assignment.json` file). |
 | **Save** | Ctrl+S | Saves the panel (or the script workspace or CTRL49 screen in front); with a component's own tab in front, opens **Export**. |
@@ -3883,8 +3882,8 @@ an open panel the items are greyed out.
 | **Colors** | The colour picker. When you clicked a colour swatch elsewhere, it shows what you are editing, with **Cancel** and **Done**. |
 | **Gradient** | Edits a gradient fill. |
 | **Effects** | The selected control's effects: shadows, glows, blur and more, and saved looks. |
-| **Mask** | In the Component Designer only: the selected layer's mask; see [Layer masks](#layer-masks). |
-| **Render** | In the Component Designer only: the selected layer's rendered look; see [Rendered layers](#rendered-layers). |
+| **Mask** | In Forger (components) only: the selected layer's mask; see [Layer masks](#layer-masks). |
+| **Render** | In Forger (components) only: the selected layer's rendered look; see [Rendered layers](#rendered-layers). |
 | **Text** | Every text setting of the selected control: font, size, spacing, alignment and more. |
 | **Assets** | A control's images, including filmstrips (one image holding every frame of a knob). |
 | **Screen** | Editors for LCD and pixel display controls. |

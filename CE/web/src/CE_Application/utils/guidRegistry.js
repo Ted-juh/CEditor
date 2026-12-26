@@ -17,6 +17,8 @@
 //
 // PURE. The registry is a plain record; the store persists it and the Export tab renders it.
 
+import { DEFAULT_PLUGIN_NAME } from '../product.js';
+
 /** Distinguishes a panel id from the same counter value assigned after an app restart. */
 export const REGISTRY_SESSION_ID = globalThis.crypto?.randomUUID?.()
   ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -174,14 +176,14 @@ export function newCopyIdentity(panel, makeGuid) {
     // one name and the user cannot tell them apart — which defeats the point of the fresh GUID.
     exportSettings: {
       ...(panel?.exportSettings ?? {}),
-      pluginName: nextCopyName(panel?.exportSettings?.pluginName || panel?.name || 'CEditor Panel'),
+      pluginName: nextCopyName(panel?.exportSettings?.pluginName || panel?.name || DEFAULT_PLUGIN_NAME),
     },
   };
 }
 
 /** "Bass Station" → "Bass Station 2" → "Bass Station 3". */
 export function nextCopyName(name) {
-  const text = String(name ?? '').trim() || 'CEditor Panel';
+  const text = String(name ?? '').trim() || DEFAULT_PLUGIN_NAME;
   const match = text.match(/^(.*?)\s+(\d+)$/);
   if (match) return `${match[1]} ${Number(match[2]) + 1}`;
   return `${text} 2`;

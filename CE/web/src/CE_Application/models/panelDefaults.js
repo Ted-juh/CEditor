@@ -9,6 +9,7 @@
 // document has always had them, since the committed panels are compared as text.
 
 import { createLayer } from '../utils/panelLayers.js';
+import { COMPANY_NAME } from '../product.js';
 
 /**
  * A new panel document. `name` null means "Untitled <id>"; the rest are written as given.
@@ -24,7 +25,7 @@ export function panelDefaults({
     // pluginName '' ⇒ fall back to the panel name. Together with panelGuid these drive the unique FUID.
     exportSettings: {
       pluginName: '',
-      vendor: 'Tedjuh',
+      vendor: COMPANY_NAME,
       manufacturerCode: 'Tdjh',
       version: '1.0.0',
       // Embed the native CPython runtime (full stdlib) so Python scripts run window-closed + offline.

@@ -312,7 +312,7 @@ its path or the gradient is written whole.
 A control that is bound to a parameter of your synth sends MIDI when its value changes — and that
 includes changes made by a script. `set("cutoff.value", 8000)` moves the knob *and* sends the new
 cutoff to the synth. The **device profile** works out the message: it is the description of your
-synth's parameters, messages and dumps that you make in the Device Profile Designer. So a script
+synth's parameters, messages and dumps that you make in Interrogator (device profiles). So a script
 deals in parameter names and real values, and never needs to know the bytes.
 
 ### When nothing is sent
@@ -1204,7 +1204,7 @@ Example: `defineAction("randomize", fn)` lets any script call fn with `run("rand
 
 Good to know:
 
-- The panel offers it wherever a control can trigger an action, and an Animation Designer scene's marker calls it as the scene passes the marker, with `{ scene, direction }`: the scene's name, and "forward", or "back" for a marker set to fire going back too as a hand moves a driven scene back past it.
+- The panel offers it wherever a control can trigger an action, and a scene marker in Diversion (animations) calls it as the scene passes the marker, with `{ scene, direction }`: the scene's name, and "forward", or "back" for a marker set to fire going back too as a hand moves a driven scene back past it.
 - A name this script defined: replaced. One another script defined: this one is ignored, with a console error.
 - Returns nothing. A name or a function left out: nothing is defined, without a word.
 
@@ -1949,7 +1949,7 @@ Good to know:
 
 ### ce.device: your synth
 
-Working with the synth through its device profile — the description of the synth's parameters, messages and dumps that you build in the Device Profile Designer. With a profile you work in parameter names and real values, and the profile turns them into MIDI. These commands ask the synth for its settings, recall presets, read and change parameters by name, and describe a synth from a script when it has no profile. `role` picks which device to talk to when a panel uses more than one; it defaults to "mainSynth".
+Working with the synth through its device profile — the description of the synth's parameters, messages and dumps that you build in Interrogator (device profiles). With a profile you work in parameter names and real values, and the profile turns them into MIDI. These commands ask the synth for its settings, recall presets, read and change parameters by name, and describe a synth from a script when it has no profile. `role` picks which device to talk to when a panel uses more than one; it defaults to "mainSynth".
 
 #### `ce.device.requestDump(kind [, fn [, opts]])`
 
@@ -4873,7 +4873,7 @@ Play one of a control's keyframe animations, text effects or value animations fr
 
 Example: `animatePlay("Lamp", "flash")` plays Lamp's flash animation; `animatePlay("Intro")` plays the panel's Intro scene.
 
-- `control` (text, required): The control's name; or, alone, the scene's name, as in the Animation Designer. Not case-sensitive.
+- `control` (text, required): The control's name; or, alone, the scene's name, as in Diversion (animations). Not case-sensitive.
 - `animation` (text, optional): The animation's name, as in the Animation tab. Not case-sensitive.<br>Left out: the first argument is a scene.
 - `opts` (options, optional): For a scene: the options below.
 
@@ -4881,7 +4881,7 @@ Good to know:
 
 - Returns true if the control has a keyframe animation, a text effect or a value animation (a knob's ring sweep) of that name. Already playing: restarts.
 - A transition cannot be played this way: rejected with a console error listing the animations it can play.
-- One name is a scene from the Animation Designer, whatever starts it there. Already playing: starts again from the beginning, and the run it cut short reports done(false).
+- One name is a scene from Diversion (animations), whatever starts it there. Already playing: starts again from the beginning, and the run it cut short reports done(false).
 - A scene that ends holds its last frame. With the panel's window closed: returns false, and nothing waits.
 
 *Short name: `animatePlay` · Panel window only.*
@@ -4898,7 +4898,7 @@ Hold a panel scene at a point of its length, still: a script that is the scene's
 
 Example: `animateSeek("Cover", 0.5)` holds the Cover scene halfway.
 
-- `scene` (text, required): The scene's name, as in the Animation Designer. Not case-sensitive.
+- `scene` (text, required): The scene's name, as in Diversion (animations). Not case-sensitive.
 - `position` (number, required): Where: 0 its start, 1 its end.<br>Outside 0 ↔ 1: clamped.
 
 Good to know:
@@ -4920,7 +4920,7 @@ Example: `animateEffect("Lamp", "Pop")` pops the Lamp; `animateEffect("Title.Tex
 
 Good to know:
 
-- The effects are the Animation Designer's library ("Fade in", "Pop", "Typewriter in", "Gradient sheen"…) and the presets the panel carries, by name, any case.
+- The effects are Diversion's library ("Fade in", "Pop", "Typewriter in", "Gradient sheen"…) and the presets the panel carries, by name, any case.
 - A target is a control's name, then .Text for its words, a part's name, or .Patterns.<name> for one of its patterns (.<part>.Patterns.<name> for one of a part's); the control alone is its whole box, or its words for a text effect (a knob's are the numbers round its scale, else its ticks or its handle labels), or its first pattern for a Pattern effect ("Pattern pulse"), a part's first when it has none of its own.
 - A value effect ("Ring sweep", "Rise to value", "Wiggle"…) moves what a value draws — a knob's or a slider's, the Macro's ring, a meter's needle or bar — then hands back to the value: the control alone is that, or name it as .Value. It moves the drawing only; the value, and what it sends, stay as they are.
 - A new effect on the same place replaces the last, which reports done(false). An effect that ends holds its last frame; a value effect ends on the value.

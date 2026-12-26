@@ -136,7 +136,7 @@ test('clearHistory takes a {kind,id} form for registered contexts', async () => 
 test('the device profile designer clears its stack through that form', () => {
   const s = src('CE_Application/editor/dpd/dpdHistory.js');
   assert.match(s, /clearHistory\(\{ kind: DPD_HISTORY_KIND, id \}\)/);
-  assert.match(s, /import \{[\s\S]*?\bclearHistory\b[\s\S]*?\} from '\.\.\/\.\.\/stores\/history\.js'/);
+  assert.match(s, /const \{[^}]*\bclearHistory\b[^}]*\} = history;/);
 });
 
 // --- B5: abandonment means the same thing in both in-flight colour modes -----------------------

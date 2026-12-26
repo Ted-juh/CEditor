@@ -5,6 +5,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { writeEmbeddedBundle } from './scripts/embed-web.mjs';
+import * as product from './src/CE_Application/product.js';
 
 // Stamp the build with the git commit + time so the running app can show
 // exactly which version it is — no more guessing whether an installer is current.
@@ -169,8 +170,21 @@ export function keepOcrLanguageName(asset) {
   return names.includes('eng.traineddata.gz') ? 'assets/ocr/[name][extname]' : 'assets/[name]-[hash][extname]';
 }
 
+// The pages' titles name the program as product.js does (plan step 5.3): index.html, help.html and
+// player.html say {{PRODUCT_NAME}} or {{PLAYER_NAME}}, filled in here for the dev server and the build.
+export function productTitles() {
+  const names = { PRODUCT_NAME: product.PRODUCT_NAME, PLAYER_NAME: product.PLAYER_NAME };
+  return {
+    name: 'product-titles',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => html.replace(/\{\{(PRODUCT_NAME|PLAYER_NAME)\}\}/g, (_, key) => names[key]),
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
-  plugins: [workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
+  plugins: [productTitles(), workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
   define: {
     __APP_BUILD__: JSON.stringify(buildStamp()),
   },

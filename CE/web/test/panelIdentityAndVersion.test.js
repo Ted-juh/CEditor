@@ -72,7 +72,7 @@ test('the status bar reads its version rather than hardcoding one', () => {
   assert.doesNotMatch(statusBar, /CEditor v\d+\.\d+\.\d+/,
     'StatusBar has a hardcoded version again — it will drift from the installer, which is how it '
     + 'came to say 0.1.0 while the installer said 0.2.0');
-  assert.match(statusBar, /CEditor v\{appVersion\}/);
+  assert.match(statusBar, /\{PRODUCT_NAME\} v\{appVersion\}/);
 });
 
 test('vite injects the version from the same line the installer script reads', () => {

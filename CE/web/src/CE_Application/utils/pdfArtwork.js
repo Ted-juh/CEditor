@@ -24,6 +24,7 @@
 
 import { pngDataUrl } from './pngEncode.js';
 import { pdfHazard } from './pdfGuard.js';
+import { PRODUCT_NAME } from '../product.js';
 
 /** The file types it reads, for a file dialog. */
 export const PDF_ARTWORK_EXTENSIONS = ['.pdf', '.ai'];
@@ -40,7 +41,7 @@ export function artworkFileKind(bytes) {
 }
 
 const AI_WITHOUT_PDF = 'This Illustrator file was saved without PDF compatibility, so its artwork is only in '
-  + 'Illustrator\'s own format, which CEditor cannot read. In Illustrator, choose File › Save As, tick '
+  + `Illustrator's own format, which ${PRODUCT_NAME} cannot read. In Illustrator, choose File › Save As, tick `
   + 'Create PDF Compatible File, and open it again; or use File › Export As › SVG.';
 
 /**

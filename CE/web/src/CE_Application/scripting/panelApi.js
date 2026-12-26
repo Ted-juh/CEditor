@@ -82,6 +82,7 @@ import {
   unknownOptionsMessage, memberRuntime, membersForRuntime, requiresDeviceHost, handlerNamesForRuntime,
   WEBVIEW_ONLY_MEMBERS, isValueMember, memberNames, ALL_HANDLER_NAMES, escapeForRe,
 } from './panelApiRuntime.js';
+import { PRODUCT_NAME } from '../product.js';
 
 export {
   SCRIPT_LANGUAGES, TIER1_LANGUAGES, RUNNABLE_LANGUAGES, SCRIPT_SCOPES, PANEL_TARGET,
@@ -893,7 +894,7 @@ export const COMMANDS = [
     id: 'defineAction', category: 'Events & Flow', signature: 'defineAction(name, fn)',
     summary: 'Name a function, so other scripts and the panel can call it.',
     notes: [
-      'The panel offers it wherever a control can trigger an action, and an Animation Designer scene\'s marker calls it as the scene passes the marker, with `{ scene, direction }`: the scene\'s name, and "forward", or "back" for a marker set to fire going back too as a hand moves a driven scene back past it.',
+      'The panel offers it wherever a control can trigger an action, and a scene marker in Diversion (animations) calls it as the scene passes the marker, with `{ scene, direction }`: the scene\'s name, and "forward", or "back" for a marker set to fire going back too as a hand moves a driven scene back past it.',
       'A name this script defined: replaced. One another script defined: this one is ignored, with a console error.',
       'Returns nothing. A name or a function left out: nothing is defined, without a word.',
     ],
@@ -1426,12 +1427,12 @@ export const COMMANDS = [
     notes: [
       'Returns true if the control has a keyframe animation, a text effect or a value animation (a knob\'s ring sweep) of that name. Already playing: restarts.',
       'A transition cannot be played this way: rejected with a console error listing the animations it can play.',
-      'One name is a scene from the Animation Designer, whatever starts it there. Already playing: starts again from the beginning, and the run it cut short reports done(false).',
+      'One name is a scene from Diversion (animations), whatever starts it there. Already playing: starts again from the beginning, and the run it cut short reports done(false).',
       'A scene that ends holds its last frame. With the panel\'s window closed: returns false, and nothing waits.',
     ],
     runtime: RUNTIME_WEBVIEW,
     params: [
-      { name: 'control', type: 'string', required: true, kind: 'controlOrScene', summary: 'The control\'s name; or, alone, the scene\'s name, as in the Animation Designer. Not case-sensitive.' },
+      { name: 'control', type: 'string', required: true, kind: 'controlOrScene', summary: 'The control\'s name; or, alone, the scene\'s name, as in Diversion (animations). Not case-sensitive.' },
       { name: 'animation', type: 'string', required: false, kind: 'animation', summary: 'The animation\'s name, as in the Animation tab. Not case-sensitive.\nLeft out: the first argument is a scene.' },
       { name: 'opts', type: 'object', required: false, summary: 'For a scene: the options below.',
         fields: optionFields(['done']) },
@@ -1452,7 +1453,7 @@ export const COMMANDS = [
     ],
     runtime: RUNTIME_WEBVIEW,
     params: [
-      { name: 'scene', type: 'string', required: true, kind: 'scene', summary: 'The scene\'s name, as in the Animation Designer. Not case-sensitive.' },
+      { name: 'scene', type: 'string', required: true, kind: 'scene', summary: 'The scene\'s name, as in Diversion (animations). Not case-sensitive.' },
       { name: 'position', type: 'number', required: true, summary: 'Where: 0 its start, 1 its end.\nOutside 0 ↔ 1: clamped.' },
     ],
     scopes: 'any',
@@ -1463,7 +1464,7 @@ export const COMMANDS = [
     summary: 'Play a library effect or one of the panel\'s animation presets on a control, its words or a part, without a scene.',
     example: '`animateEffect("Lamp", "Pop")` pops the Lamp; `animateEffect("Title.Text", "Typewriter in")` types its words in.',
     notes: [
-      'The effects are the Animation Designer\'s library ("Fade in", "Pop", "Typewriter in", "Gradient sheen"…) and the presets the panel carries, by name, any case.',
+      'The effects are Diversion\'s library ("Fade in", "Pop", "Typewriter in", "Gradient sheen"…) and the presets the panel carries, by name, any case.',
       'A target is a control\'s name, then .Text for its words, a part\'s name, or .Patterns.<name> for one of its patterns (.<part>.Patterns.<name> for one of a part\'s); the control alone is its whole box, or its words for a text effect (a knob\'s are the numbers round its scale, else its ticks or its handle labels), or its first pattern for a Pattern effect ("Pattern pulse"), a part\'s first when it has none of its own.',
       'A value effect ("Ring sweep", "Rise to value", "Wiggle"…) moves what a value draws — a knob\'s or a slider\'s, the Macro\'s ring, a meter\'s needle or bar — then hands back to the value: the control alone is that, or name it as .Value. It moves the drawing only; the value, and what it sends, stay as they are.',
       'A new effect on the same place replaces the last, which reports done(false). An effect that ends holds its last frame; a value effect ends on the value.',
@@ -3024,7 +3025,7 @@ export const COMMANDS = [
     notes: [
       'Each is { id, address, enabled }: `id` the profile\'s five bytes as hex text ("7E 21 09 01 00"), `address` "device" or a channel, 1 to 16.',
       'Without fn: the list as last heard, at once. With fn: the device is asked again, and fn is called with the fresh list.',
-      'A MIDI-CI profile is an agreed way for a device to behave, such as a drawbar organ. It is not one of CEditor\'s device profiles.',
+      `A MIDI-CI profile is an agreed way for a device to behave, such as a drawbar organ. It is not one of ${PRODUCT_NAME}'s device profiles.`,
     ],
     params: [
       { name: 'muid', type: 'number', required: true, summary: 'The device.' },

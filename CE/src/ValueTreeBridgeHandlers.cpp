@@ -16,6 +16,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstdlib>
+#include "ProductName.h"
 
 namespace
 {
@@ -937,7 +938,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 // documented media type pins the reply shape this parses.
                 auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
                                    .withExtraHeaders ("Accept: application/vnd.github+json\r\n"
-                                                      "User-Agent: CEditor\r\n")
+                                                      "User-Agent: " + juce::String (ceditor::product::name) + "\r\n")
                                    .withConnectionTimeoutMs (8000)
                                    .withStatusCode (&status);
 
@@ -1709,7 +1710,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 const auto guid     = obj->getProperty ("guid").toString();
                 auto productName    = obj->getProperty ("productName").toString().trim();
                 if (productName.isEmpty())
-                    productName = "CEditor Panel";
+                    productName = ceditor::product::defaultPluginName;
 
                 auto emitFail = [this] (const juce::String& message)
                 {
@@ -1772,7 +1773,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 const auto node = findNodeExecutable();
                 if (node == juce::File())
                 {
-                    emitFail ("Node.js (node.exe) was not found. Reinstall CEditor (it bundles Node) or "
+                    emitFail ("Node.js (node.exe) was not found. Reinstall " + juce::String (ceditor::product::name) + " (it bundles Node) or "
                               "install Node.js, then relaunch.");
                     return;
                 }
@@ -1791,7 +1792,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                     : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                         .getChildFile ("CEditor").getChildFile ("Exports");
                 auto safeProductName = productName.replaceCharacters ("\\/:*?\"<>|", "_________").trim();
-                if (safeProductName.isEmpty()) safeProductName = "CEditor Panel";
+                if (safeProductName.isEmpty()) safeProductName = ceditor::product::defaultPluginName;
                 const auto exportPath = exportDir.getChildFile (safeProductName + ".vst3").getFullPathName();
 
                 // The two exporters take the same first two arguments deliberately. The third differs:

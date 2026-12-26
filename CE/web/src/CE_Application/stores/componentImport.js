@@ -10,6 +10,7 @@ import { customComponentLibrary } from './customComponentLibrary.js';
 import { openComponentLibraryEntry } from './recentFileActions.js';
 import { normalizeCustomComponentEnvelope, normalizeCustomComponentLibraryEnvelope } from '../utils/customComponentPackage.js';
 import { notify } from './scriptUi.js';
+import { PRODUCT_NAME } from '../product.js';
 
 /** The packages in a file's text: one component, or every component of a library file. */
 export function componentPackagesFromText(text) {
@@ -23,7 +24,7 @@ export function componentPackagesFromText(text) {
   }
   const library = normalizeCustomComponentLibraryEnvelope(parsed);
   const envelopes = library?.packages ?? [normalizeCustomComponentEnvelope(parsed)].filter(Boolean);
-  return envelopes.length ? { envelopes, error: '' } : { envelopes: [], error: 'It holds no CEditor component.' };
+  return envelopes.length ? { envelopes, error: '' } : { envelopes: [], error: `It holds no ${PRODUCT_NAME} component.` };
 }
 
 /**
@@ -41,7 +42,7 @@ export function importComponentText(text, fileName = '') {
   if (imported.length === 1 && envelopes.length === 1) {
     const [entry] = imported;
     openComponentLibraryEntry(entry);
-    notify(`Imported ${entry.name} ${entry.version} into your library, and opened it in the Component Designer.`);
+    notify(`Imported ${entry.name} ${entry.version} into your library, and opened it in Forger (components).`);
   } else if (imported.length) {
     notify(`Imported ${imported.length} component${imported.length === 1 ? '' : 's'} into your library.`
       + (failures.length ? ` ${failures.length} could not be: ${failures[0].name}, ${failures[0].reason}.` : ''),

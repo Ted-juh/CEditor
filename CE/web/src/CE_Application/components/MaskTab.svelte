@@ -111,7 +111,7 @@
     {/if}
   </div>
   {#if !target}
-    <p class="empty">Select a layer in the Component Designer to give it a mask or edit the one it has. A mask says how much of the layer shows: white shows it, black or clear hides it.</p>
+    <p class="empty">Select a layer in Forger (components) to give it a mask or edit the one it has. A mask says how much of the layer shows: white shows it, black or clear hides it.</p>
   {:else}
     <div class="body">
       <div class="preview-well" title={mask ? 'The mask: white shows the layer, clear hides it' : 'No mask'}>

@@ -80,7 +80,7 @@
     <div class="dialog" role="dialog" aria-label="Export component" data-testid="component-export-dialog">
       <div class="dialog-title">Export component</div>
       {#if !control}
-        <p class="muted">Open a custom component in the Component Designer to export it.</p>
+        <p class="muted">Open a custom component in Forger (components) to export it.</p>
         <div class="actions"><button class="btn" onclick={closeComponentExport}>Close</button></div>
       {:else}
         <p class="muted">{name || 'The component'}, as it is now: what it draws, its values and its settings.</p>

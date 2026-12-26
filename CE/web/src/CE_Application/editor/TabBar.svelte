@@ -45,14 +45,14 @@
 
   const TAB_KIND_LABELS = {
     panel: 'Panel',
-    component: 'Custom Component',
-    deviceProfile: 'Device Profile',
+    component: 'Forger (components)',
+    deviceProfile: 'Interrogator (device profiles)',
     script: 'Script Workspace',
     settings: 'Settings',
     screen: 'Screen',
     instrumentHost: 'Hostage',
     documentation: 'Documentation',
-    animation: 'Animation Designer',
+    animation: 'Diversion (animations)',
   };
 
   function tabTooltip(tab) {
@@ -252,7 +252,7 @@
     refreshDeviceProfiles();
     openProfilePicker({
       title: 'Open Device Profile',
-      actionLabel: 'Open in Designer',
+      actionLabel: 'Open in Interrogator (device profiles)',
       panelProfileIds: [getPanelRequiredProfileId()],
       onPick: (id, profile) => openDeviceProfileEntry({ id, name: profile?.name || id }),
     });
@@ -382,6 +382,9 @@
         ondrop={(e) => handleDrop(e, tab)}
         ondragend={handleDragEnd}
       >
+        {#if ['component', 'deviceProfile', 'animation'].includes(tab.tabType)}
+          <span class="tab-module">{TAB_KIND_LABELS[tab.tabType]} ·</span>
+        {/if}
         <span class="tab-name">
           {tab.name}
           {#if tab.modified}<span class="modified-dot">●</span>{/if}
@@ -466,11 +469,11 @@
     {#if tray === 'new'}
       <div class="tray-menu" use:floating={{ anchor: 'parent', placement: 'bottom-end', offset: 6, fallbackPlacements: ['top-end'] }} role="menu" aria-label="New document">
         <button role="menuitem" onclick={() => runNew(openNewPanelDialog)}>Panel&hellip;</button>
-        <button role="menuitem" onclick={() => runNew(createComponentTab)}>Custom Component</button>
-        <button role="menuitem" onclick={() => runNew(createDeviceProfileTab)}>Device Profile Designer</button>
+        <button role="menuitem" onclick={() => runNew(createComponentTab)}>Forger (components)</button>
+        <button role="menuitem" onclick={() => runNew(createDeviceProfileTab)}>Interrogator (device profiles)</button>
         <button role="menuitem" onclick={() => runNew(createScriptTab)}>Script Workspace</button>
-        <button role="menuitem" disabled={!$panels.length} title="The Animation Designer of the panel in front"
-                onclick={() => runNew(() => openAnimationDesigner())}>Animation Designer</button>
+        <button role="menuitem" disabled={!$panels.length} title="Diversion (animations) of the panel in front"
+                onclick={() => runNew(() => openAnimationDesigner())}>Diversion (animations)</button>
       </div>
     {:else if tray === 'open'}
       <div class="tray-menu" use:floating={{ anchor: 'parent', placement: 'bottom-end', offset: 6, fallbackPlacements: ['top-end'] }} role="menu" aria-label="Open document">

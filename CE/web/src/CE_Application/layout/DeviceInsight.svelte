@@ -151,7 +151,7 @@
     address ? `address ${address}` : '',
     liveValue !== undefined && liveValue !== null && liveValue !== '' ? `now ${liveValue}` : '',
     String(compatibility?.warning ?? '').replace(/\.$/, ''),
-  ].filter(Boolean).join(' · ') + '. Click for the binding, Properties and DPD.');
+  ].filter(Boolean).join(' · ') + '. Click for the binding, Properties and Interrogator (device profiles).');
 
   function bindTo(param) {
     if (!core?.id || !param) return;
@@ -223,14 +223,14 @@
           {#if address}
             <span class="dev-addr" title="Hardware address (from the device profile)">{address}</span>
           {:else if address !== undefined}
-            <span class="dev-addr muted" title="Address lives in the device profile — open the DPD to see it">addr → DPD</span>
+            <span class="dev-addr muted" title="Address lives in the device profile — open Interrogator (device profiles) to see it">addr → profile</span>
           {/if}
           {#if liveValue !== undefined && liveValue !== null && liveValue !== ''}
             <span class="dev-live" title="Live device value">= {liveValue}</span>
           {/if}
           <span class="dev-actions">
             <button class="dev-jump" title="Edit this binding in Properties → Device Bindings" onclick={() => { detailsOpen = false; openInProperties(); }}>Properties</button>
-            <button class="dev-jump" title="Open this profile in the Device Profile Designer" onclick={() => { detailsOpen = false; openInDpd(); }}>DPD</button>
+            <button class="dev-jump" title="Open this profile in Interrogator (device profiles)" onclick={() => { detailsOpen = false; openInDpd(); }}>Interrogator (device profiles)</button>
           </span>
         </div>
       </div>

@@ -184,7 +184,7 @@
     <div class="empty">
       <strong>The library is empty.</strong>
       <p>
-        Export a custom component (Export… in the Component Designer, or Ctrl+S with one open in a
+        Export a custom component (Export… in Forger (components), or Ctrl+S with one open in a
         tab of its own), or bring one in with Import…, and it appears here, drawn by the same
         renderer that draws it on the canvas.
       </p>

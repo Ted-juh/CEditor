@@ -51,7 +51,7 @@ cd CE/web && node --import ./test/support/register-svelte.mjs --test \
 | [`kodamo/`](kodamo/README.md) | The Kodamo MASK1 (MASK1 EX, EX mk2) from its manual's MIDI implementation: every controller mapped to a voice parameter, grouped by its page. |
 | [`shorepine/`](shorepine/README.md) | The Shorepine AMYboard from the list its firmware's default patch is made from (`amyboard_patch_cc_defs` in AMY's `headers.py`, at a commit): the twelve controllers of patch 257, each as the controller it prints. The board has no fixed map; a sketch or the web editor can change them. |
 | `crosscheck-midi-guide.mjs` | Compares every profile's controller and NRPN numbers with a clone of the MIDI Guide dataset, as a check: never a source, and nothing from it is committed. [docs/device-profile-crosscheck.md](../../docs/device-profile-crosscheck.md) has the method and what the last run found. |
-| `../../CE/dpd/tools/from-legacy.mjs` | `--check`: every generated profile converts to the DPD model the Device Profile Designer opens for it (`CE/dpd/from-legacy-core.mjs`), and emitting that model gives the profile back. Run it after regenerating profiles; a profile in a shape the converter does not know fails it. |
+| `../../CE/dpd/tools/from-legacy.mjs` | `--check`: every generated profile converts to the DPD model Interrogator (device profiles) opens for it (`CE/dpd/from-legacy-core.mjs`), and emitting that model gives the profile back. Run it after regenerating profiles; a profile in a shape the converter does not know fails it. |
 | `check-factory-banks.mjs` | Reads a maker's factory sounds (raw SysEx, a Standard MIDI File, or with `--payload` a library's raw program data) through a profile's dump definitions and reports what does not read: a message no definition matches, a failed checksum, a value outside a parameter's range or choices. `--as` names an adapter for a bank addressed to memories. The banks are the makers' files and are not committed; [docs/device-profile-factory-banks.md](../../docs/device-profile-factory-banks.md) has what they showed. |
 | `catalogue.mjs` | The catalogue at the end of the docs page, written from the profiles themselves. |
 
@@ -180,7 +180,7 @@ They exist because each one was broken once, and the breakage looked like a work
 8. **Each parameter says where it is printed.** `source: { doc, page }` (or `line`, for a text
    file): `doc` the index of its document in the profile's `sources`, left out for the first. The
    generator takes it from the row the parameter was read from, so anyone can open the page and
-   check one parameter without reading the generator. The Device Profile Designer shows it beside
+   check one parameter without reading the generator. Interrogator (device profiles) shows it beside
    the parameter. `page` is the PDF's page as a viewer counts it, not the number printed on it (the
    microKORG's knob table is PDF page 62, printed 56). `table` names the table or section as the
    document prints it (`Drawbar Data List 2`, `§7.4`, a web page's heading); with a page, where only

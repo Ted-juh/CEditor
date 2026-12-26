@@ -13,6 +13,7 @@ import {
 } from './customComponentFactory.js';
 import { instantiateCustomComponentPackageControl } from './customComponentPackage.js';
 import { createScript } from '../scripting/scriptModel.js';
+import { PRODUCT_NAME } from '../product.js';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -445,7 +446,7 @@ function makeComponent({
       id: `stress-${slug}`,
       name,
       version: '1.0.0',
-      author: 'CEditor stress test',
+      author: `${PRODUCT_NAME} stress test`,
       description,
       category,
       tags,
@@ -1117,7 +1118,7 @@ end
   return panel;
 }
 
-export const CUSTOM_COMPONENT_STRESS_NOTES = `Custom Component Designer stress notes
+export const CUSTOM_COMPONENT_STRESS_NOTES = `Forger (components) stress notes
 
 Generated 14 saved custom components and loaded package instances into one panel:
 1. Neon Dial - circular arc/tick dial with pointer binding.

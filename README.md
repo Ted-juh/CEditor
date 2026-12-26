@@ -49,7 +49,7 @@ CE/web/src/                  Svelte frontend
   Player.svelte, player.js   The exported panel's own entry point
 ```
 
-The Custom Component designer lives in `CE_Application/sections/` (the `Custom*` editors),
+Forger (components) lives in `CE_Application/sections/` (the `Custom*` editors),
 not in a folder of its own.
 
 ## Getting Started

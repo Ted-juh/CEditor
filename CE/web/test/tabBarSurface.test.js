@@ -40,7 +40,7 @@ test('the hidden create/open mode is gone entirely', () => {
 test('New and Open are two named menus, each row saying what it does', () => {
   assert.match(markup, /aria-label="New document"/);
   assert.match(markup, /aria-label="Open document"/);
-  for (const label of ['Custom Component', 'Device Profile Designer', 'Script Workspace']) {
+  for (const label of ['Forger (components)', 'Interrogator (device profiles)', 'Diversion (animations)', 'Script Workspace']) {
     assert.ok(markup.includes(`>${label}<`), `New lists ${label} plainly`);
   }
   for (const label of ['Saved Custom Component', 'Device Profile', 'Import Device Profile']) {
@@ -179,4 +179,16 @@ test('opening a saved component or profile is the shared action, and records the
   const actions = readFileSync(join(here, '..', 'src', 'CE_Application', 'stores', 'recentFileActions.js'), 'utf8');
   assert.match(actions, /rememberRecentFile\(\{ kind: 'component'/);
   assert.match(actions, /rememberRecentFile\(\{ kind: 'deviceProfile'/);
+});
+
+test('the module name and purpose stay outside the truncated document name', () => {
+  for (const [kind, label] of Object.entries({
+    component: 'Forger (components)',
+    deviceProfile: 'Interrogator (device profiles)',
+    animation: 'Diversion (animations)',
+  })) {
+    assert.ok(script.includes(`${kind}: '${label}'`));
+    assert.ok(markup.includes(`>${label}<`));
+  }
+  assert.match(markup, /class="tab-module">\{TAB_KIND_LABELS\[tab.tabType\]\} ·<\/span>[\s\S]*?class="tab-name">\s*\{tab.name\}/);
 });

@@ -35,7 +35,6 @@ import {
   interfaceZoom,
   keyboardNudgeLarge,
 } from './runtimePreferences.js';
-import { restoreSessionFromPreferences } from './panels.js';
 import {
   buildFontFaceSource,
   createDefaultSettings,
@@ -875,7 +874,7 @@ export function ensureStoredFontLoaded(font, { allowFeatureBackfill = false, del
   }, delayMs);
 }
 
-export function initAppSettingsBridge() {
+export function initAppSettingsBridge(restoreSessionFromPreferences) {
   if (listenersInitialized) return;
   listenersInitialized = true;
 
@@ -885,7 +884,7 @@ export function initAppSettingsBridge() {
     setProjectDeviceSession(normalized.deviceSession);
     applyGeneralSettingsToRuntime(normalized.general);
     settingsLoaded = true;
-    restoreSessionFromPreferences();
+    restoreSessionFromPreferences?.();
     scheduleSettingsCompaction(normalized);
     return;
   }
@@ -897,7 +896,7 @@ export function initAppSettingsBridge() {
     setProjectDeviceSession(normalized.deviceSession);
     applyGeneralSettingsToRuntime(normalized.general);
     settingsLoaded = true;
-    restoreSessionFromPreferences();
+    restoreSessionFromPreferences?.();
     scheduleSettingsCompaction(normalized);
     stopTimer(`fonts=${normalized.fonts.length} icons=${normalized.icons.length}`);
   });

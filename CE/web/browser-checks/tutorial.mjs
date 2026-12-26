@@ -210,7 +210,9 @@ check('the button is as the steps made it', () => assert.deepEqual(made, { label
 await click('[data-tour="menu-Help"]');
 await page.locator('.dropdown-item', { hasText: 'Tutorials' }).first().click();
 await page.locator('.dropdown.submenu .dropdown-item', { hasText: 'A tour of the dock' }).first().click();
-await waitTitle('A panel to look at').catch(() => {});
+// The button tutorial left a panel and dock open. Both introductory steps
+// advance on their own. Wait for the first tool before looking for Next.
+await waitTitle('How things look');
 /** The dock tool the ring is round, if it is round one. */
 const ringedTool = () => page.evaluate(() => {
   const ring = document.querySelector('.tutorial-ring')?.getBoundingClientRect();
@@ -448,7 +450,8 @@ for (let turn = 0; turn < 8 && !(await ringedOn('[data-tour="scripts-open"]')); 
 await waitRing('[data-tour="scripts-open"]');
 await click('[data-tour="scripts-open"]');
 await waitTitle('A script that answers a knob');
-await waitRing('[data-tour="script-new-runtime"]');
+// The first visit loads the script workspace on demand.
+await waitRing('[data-tour="script-new-runtime"]', 15000);
 await click('[data-tour="script-new-runtime"]');
 await waitTitle('Attach it to the knob');
 await waitRing('[data-tour="script-target"]');

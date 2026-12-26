@@ -9,6 +9,8 @@
  * role, mainSynth: { profileId, midiDestination, midiInput }), previewOn, baseline and find.
  */
 
+import { PRODUCT_NAME } from '../product.js';
+
 const attr = (value) => `"${String(value).replace(/["\\]/g, '\\$&')}"`;
 const knobTarget = (ctx) => (ctx.knob ? `[data-control-id=${attr(ctx.knob._children.Core.id)}]` : null);
 const tabOpen = (ctx, id) => !!ctx.find(`[data-tab-id=${attr(id)}][aria-selected="true"]`);
@@ -85,7 +87,7 @@ export const synthTutorial = {
     {
       id: 'profile',
       title: 'Which synth it is',
-      text: 'A device profile lists every setting of a synth and the MIDI that changes it, so CEditor knows Cutoff by name. If the right one is already chosen, click Skip.',
+      text: `A device profile lists every setting of a synth and the MIDI that changes it, so ${PRODUCT_NAME} knows Cutoff by name. If the right one is already chosen, click Skip.`,
       free: true,
       hints: [
         { target: '[data-tour="profile-use"]', area: '.picker[role="dialog"]', text: 'Search for your synth, choose its profile, and click Use for mainSynth.' },

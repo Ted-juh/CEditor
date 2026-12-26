@@ -639,9 +639,9 @@ export function readPresetFile(textValue) {
   let raw;
   try { raw = JSON.parse(source); } catch { return { error: 'This file is not an animation preset: it is not JSON.' }; }
   if (raw?.format !== PRESET_FORMAT) return { error: 'This file is not an animation preset.' };
-  if (Number(raw.version) > PRESET_FORMAT_VERSION) return { error: 'This animation preset was saved by a newer CEditor.' };
+  if (Number(raw.version) > PRESET_FORMAT_VERSION) return { error: 'This animation preset was saved by a newer version.' };
   const preset = cleanPreset(raw);
-  if (!preset) return { error: 'This animation preset has nothing in it this CEditor can play.' };
+  if (!preset) return { error: 'This animation preset has nothing in it this version can play.' };
   return { preset };
 }
 

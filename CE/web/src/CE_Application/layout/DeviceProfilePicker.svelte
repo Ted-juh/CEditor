@@ -258,7 +258,7 @@
             </ul>
             <div class="source">
               <span>Read from</span>
-              <p>{selected.source || 'Made in the Device Profile Designer'}</p>
+              <p>{selected.source || 'Made in Interrogator (device profiles)'}</p>
             </div>
             {#if selected.hidden}
               <div class="notice">
@@ -271,8 +271,8 @@
             <div class="spacer"></div>
             <div class="actions">
               <button type="button" class="primary" data-tour="profile-use" onclick={() => pick()}>{request.actionLabel}</button>
-              {#if request.actionLabel !== 'Open in Designer'}
-                <button type="button" class="secondary" onclick={openInDesigner}>Open in Designer</button>
+              {#if request.actionLabel !== 'Open in Interrogator (device profiles)'}
+                <button type="button" class="secondary" onclick={openInDesigner}>Open in Interrogator (device profiles)</button>
               {/if}
             </div>
           {:else}

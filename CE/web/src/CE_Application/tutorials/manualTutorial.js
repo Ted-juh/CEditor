@@ -8,6 +8,8 @@
  * Its steps read the screen through `find` alone: what the Designer shows says how far the person got.
  */
 
+import { PRODUCT_NAME } from '../product.js';
+
 const screenOpen = (ctx, id) => !!ctx.find(`[data-tour="dpd-${id}"].active`);
 const formatAdded = (ctx) => !!ctx.find('[data-tour="manual-verify-format"]');
 
@@ -19,7 +21,7 @@ export const manualTutorial = {
     {
       id: 'designer',
       title: 'A new device profile',
-      text: 'A device profile lists every setting of a synth and the MIDI that changes it. The Device Profile Designer makes one; it opens in a tab of its own.',
+      text: 'A device profile lists every setting of a synth and the MIDI that changes it. Interrogator (device profiles) makes one; it opens in a tab of its own.',
       hints: [
         { target: '[data-tour="menu-new-device-profile"]', area: '.dropdown', text: 'Click New Device Profile.' },
         { target: '[data-tour="menu-File"]', text: 'Open the File menu.' },
@@ -107,7 +109,7 @@ export const manualTutorial = {
     {
       id: 'save',
       title: 'Save it',
-      text: 'Save to engine keeps the profile in CEditor\'s library, ready for any panel. Export portable profile writes a file to share.',
+      text: `Save to engine keeps the profile in ${PRODUCT_NAME}'s library, ready for any panel. Export portable profile writes a file to share.`,
       free: true,
       hints: [
         { target: '[data-tour="dpd-save"]', text: 'Click Save to engine. That is the whole tutorial.' },
