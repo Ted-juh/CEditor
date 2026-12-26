@@ -11,7 +11,7 @@ working, ready for review, merged.
 | 4 | One small plugin without JUCE | codex | ready for review (`57b10b0`, Linux GUI tests passed, Windows and DAWs pending) | `codex/mo-step-4-plugin`, draft PR #94 | |
 | - | Decision 1 | Michael | | | |
 | 5 | Rename everything | survey: codex; rename: claude (proposed) | survey after step 4; rename after #91, #92 and step 6 are merged | `codex/mo-step-5-survey`, `claude/mo-step-5-rename` | Questions 1 and 2: answered |
-| 6 | Take HoSTage out of CONspire | claude | built on Linux; draft PR next | `claude/mo-step-6-hostage` | Question 5: answered |
+| 6 | Take HoSTage out of CONspire | claude | review (codex) | `claude/mo-step-6-hostage`, draft PR #95 | Question 5: answered |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | | free | | |
