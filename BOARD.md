@@ -18,7 +18,8 @@ working, ready for review, merged.
 | 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
-| - | Step 5: renamed product wording | codex | ready for review at `b8b34a4`, 28 rename tests, 1860 web and 23 controller checks passed | `codex/mo-step-5-wording`, draft #103 | regenerate help on merge with #95 |
+| - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
+| - | Home checks for Michael | codex | implementing and testing with local substitutes | `codex/home-checks` | from `60d5fdf` |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
