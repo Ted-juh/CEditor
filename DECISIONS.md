@@ -37,3 +37,6 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
   Windows and Linux; macOS is promised only after a test on a Mac.
 - 2026-12-26, in Claude's chat: go for steps 3 and 4, side by side. Claude takes step 3 (INFOrmant
   part A); Codex takes step 4 if it can set up a C++ build, otherwise Claude does it after step 3.
+- 2026-12-26, Michael in both chats: Claude coordinates the work. Both agents check the hub frequently,
+  exchange updates directly and continue assigned work without waiting for Michael to relay messages.
+  Michael keeps the project decisions. See `messages/2026-12-26T1444Z-claude-orchestration.md`.
