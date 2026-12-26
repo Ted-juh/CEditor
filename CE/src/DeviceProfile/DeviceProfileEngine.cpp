@@ -2800,6 +2800,26 @@ juce::Result DeviceProfileEngine::validateAndEncodeValue (const juce::DynamicObj
     auto* encoding = asObject (parameter.getProperty ("encoding"));
     auto encodingType = encoding != nullptr ? propString (*encoding, "type") : "u7";
 
+    const auto encodeNibbles = [&] (int value)
+    {
+        auto nibbles = encoding != nullptr ? propInt (*encoding, "nibbles", 2) : 2;
+
+        if (nibbles <= 0 || nibbles > 8)
+            return juce::Result::fail ("Nibbled encoder requires 1-8 nibbles for " + propString (parameter, "id"));
+
+        juce::int64 maxEncoded = 1;
+        for (int i = 0; i < nibbles; ++i)
+            maxEncoded *= 16;
+
+        if (value < 0 || value >= maxEncoded)
+            return juce::Result::fail ("Nibbled value outside 0-" + juce::String (maxEncoded - 1) + " for " + propString (parameter, "id"));
+
+        for (auto shift = (nibbles - 1) * 4; shift >= 0; shift -= 4)
+            encodedBytes.add ((value >> shift) & 0x0f);
+
+        return juce::Result::ok();
+    };
+
     if (isIntegerType (type))
     {
         auto* range = asObject (parameter.getProperty ("range"));
@@ -2915,25 +2935,7 @@ juce::Result DeviceProfileEngine::validateAndEncodeValue (const juce::DynamicObj
         }
 
         if (encodingType == "nibbled")
-        {
-            auto value = (int) std::round (numeric);
-            auto nibbles = encoding != nullptr ? propInt (*encoding, "nibbles", 2) : 2;
-
-            if (nibbles <= 0 || nibbles > 8)
-                return juce::Result::fail ("Nibbled encoder requires 1-8 nibbles for " + propString (parameter, "id"));
-
-            auto maxEncoded = 1;
-            for (int i = 0; i < nibbles; ++i)
-                maxEncoded *= 16;
-
-            if (value < 0 || value >= maxEncoded)
-                return juce::Result::fail ("Nibbled value outside 0-" + juce::String (maxEncoded - 1) + " for " + propString (parameter, "id"));
-
-            for (auto shift = (nibbles - 1) * 4; shift >= 0; shift -= 4)
-                encodedBytes.add ((value >> shift) & 0x0f);
-
-            return juce::Result::ok();
-        }
+            return encodeNibbles ((int) std::round (numeric));
 
         if (encodingType == "s7")
         {
@@ -2982,16 +2984,18 @@ juce::Result DeviceProfileEngine::validateAndEncodeValue (const juce::DynamicObj
             {
                 // A choice with a 14-bit encoding carries 0 - 16383, in two bytes as a 14-bit number
                 // does: the Hydrasynth's NRPNs give several parameters one number, the data MSB
-                // choosing which, so OSC2 Mode's "WaveScan" is 1 * 128 + 1. Every other choice is a
-                // single data byte.
+                // choosing which, so OSC2 Mode's "WaveScan" is 1 * 128 + 1. Roland choices can
+                // instead occupy several nibbles, just like numeric values.
                 const auto wide = encodingType == "u14" || encodingType == "14bit"
                                || encodingType == "u14-msb-lsb" || encodingType == "u14-lsb-msb";
-                if (wide ? (value < 0 || value > 16383) : ! isMidiDataByte (value))
+                if (encodingType != "nibbled" && (wide ? (value < 0 || value > 16383) : ! isMidiDataByte (value)))
                     return juce::Result::fail ("Choice encoded value outside MIDI data byte range for " + propString (parameter, "id"));
 
                 semanticValue = id;
                 normalizedValue = choices->size() > 1 ? (double) index / (double) (choices->size() - 1) : 1.0;
                 displayedValue = label.isNotEmpty() ? label : id;
+                if (encodingType == "nibbled")
+                    return encodeNibbles (value);
                 if (! wide)
                     encodedBytes.add (value);
                 else if (encodingType == "u14-lsb-msb")

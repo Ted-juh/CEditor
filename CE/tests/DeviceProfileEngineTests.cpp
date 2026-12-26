@@ -5128,6 +5128,17 @@ int main (int argc, char** argv)
     failures += runCiScriptTests();
     failures += runCiServiceTests();
     failures += runChecksumTableTests();
+    {
+        ceditor::device::DeviceProfileEngine engine;
+        juce::String error;
+        if (! engine.loadFromFile (root.getChildFile ("roland-ax-edge.ceditor-device.json"), error)
+            || engine.compileSetParameter ("mainSynth", "part1.portamentoTime", "tone", true).transaction.encodedValueHex != "08 00"
+            || engine.compileSetParameter ("mainSynth", "part1.portamentoTime", 127, true).transaction.encodedValueHex != "07 0F")
+        {
+            std::cerr << "[FAIL] AX-Edge nibbled choices " << error << "\n";
+            ++failures;
+        }
+    }
     failures += runNibbledEncoderTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
     failures += runGaiaNoteChoiceTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
     failures += runPatchDumpTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
