@@ -124,9 +124,9 @@ const TOGETHER = [
   { group: 'plugin-identity', why: 'vendor, codes and default name are worked out in both; they must agree',
     file: /(^CE\/src\/Export\/PanelIdentitySidecar\.h|\/utils\/exportIdentity\.js)$/ },
   { group: 'installer-appid', why: 'CONspire gets a new installer AppId (8.1)',
-    file: /^tools\/installer\/CEditor\.iss$/, line: /AppId/ },
+    file: /^tools\/installer\/CEditor\.iss$/, line: /AppId.*/ },
   { group: 'data-folders', why: 'new folders under Modus Operandi (8.1); no old data is read (beta)',
-    line: /CEditorInstrumentHost|APPDATA%?[\\/]+CEditor|\.config\/CEditor|userApplicationDataDirectory[^\n]*CEditor|getChildFile \("CEditor"\)/ },
+    line: /CEditorInstrumentHost(?![A-Za-z0-9_])|APPDATA%?[\\/]+CEditor|\.config\/CEditor|userApplicationDataDirectory[^\n]*CEditor|getChildFile \("CEditor"\)/ },
 ];
 
 // 8.1: a name only HoSTage uses becomes HoSTage*, not CONspire*. Which ones are is a judgement
@@ -190,8 +190,12 @@ export function classify(file, line, hit) {
   if (/^\.github\/workflows\//.test(file))
     return { ...base, verdict: 'must-change', group: 'workflows', reason: 'names only; never add or change a trigger (CLAUDE.md)' };
 
+  // A rule with a line pattern claims the hits inside what it matched, not the rest of the line:
+  // `COMMAND CEditorInstrumentHostServiceTests $<TARGET_FILE:CEditorScannerStub>` names no folder.
+  const claims = (rule) => !rule.line || (line != null
+    && [...line.matchAll(new RegExp(rule.line.source, 'g'))].some((m) => hit.at >= m.index && hit.at < m.index + m[0].length));
   for (const rule of TOGETHER)
-    if ((!rule.file || rule.file.test(file)) && (!rule.line || rule.line.test(line ?? '')))
+    if ((!rule.file || rule.file.test(file)) && claims(rule))
       return { ...base, verdict: 'must-change', group: rule.group, reason: rule.why };
 
   if (/^docs\/design\//.test(file) || /^RELEASE-NOTES\.md$/.test(file) || /CHANGELOG/i.test(file))

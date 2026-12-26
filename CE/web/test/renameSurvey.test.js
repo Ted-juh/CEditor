@@ -98,6 +98,10 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('tools/installer/CEditor.iss', 'AppId={{CEditor-1234}').group, 'installer-appid');
   assert.equal(one('CE/src/Main.cpp', 'getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("CEditor")').group, 'data-folders');
   assert.equal(one('.github/workflows/ci.yml', '$env:CEDITOR_TEST_JOBS = 3').group, 'workflows');
+  const line = '         COMMAND CEditorInstrumentHostServiceTests $<TARGET_FILE:CEditorScannerStub>)';
+  assert.ok(surveyFile('CMakeLists.txt', line).every((h) => h.group !== 'data-folders'), 'a target named after the host is not its folder');
+  const mixed = surveyFile('CE/src/x.cpp', 'auto dir = root.getChildFile ("CEditor"); // CEditor keeps it here');
+  assert.deepEqual(mixed.map((h) => h.group ?? h.verdict), ['data-folders', 'must-change'], 'only the folder is by hand');
   assert.equal(one('CE/panels/A/B.cepanel', '"manufacturerCode": "Tdjh",').group, 'file-format');
   assert.equal(one('CE/web/src/x.js', "type: 'ceditor-controlset'").group, 'file-format');
   const worker = one('CMakeLists.txt', 'add_executable(CEditorPluginWorkerProtocolTests');
