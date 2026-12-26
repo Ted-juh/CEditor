@@ -43,8 +43,9 @@ visits Capture and Save. No hardware is needed.
 
 1. Open a panel with a local draft assigned to its synth and open the Designer beside it.
 2. Select Capture, send a controller change from the mapped input, start a session and
-   start capturing. Check that the panel's saved capture session names that draft.
+   start capturing. Sweep CC 80, name it Drive and keep it. Empty sessions are discarded.
+   Check that the panel's saved capture session names that draft.
 3. Open the same draft in its own Designer tab. Capture should offer a new session because
    the tab has no active panel.
 4. Return to the original panel and select Capture in the split view. Check for the
-   “Resumed from this panel” notice.
+   “Resumed from this panel” notice and the learned Drive control.
