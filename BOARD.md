@@ -24,9 +24,9 @@ working, ready for review, merged.
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
 | - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, ready #109 | approved at `240c1db` |
-| - | NRPN and INFOrmant regression tests | codex | approved #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
+| - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | draft #115, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
-| - | Shared monitor list module | codex | working, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
+| - | Shared monitor list module | codex | draft #116, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
 | - | Incoming MIDI parameter names | codex | ready #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | ready #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
