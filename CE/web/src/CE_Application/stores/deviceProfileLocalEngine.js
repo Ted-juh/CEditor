@@ -572,13 +572,30 @@ function encodeWireValue(parameter, value) {
   return { bytes: [rounded], number: rounded, normalized: rounded / 127, displayed: String(rounded) };
 }
 
-export function localCompileParameter(profile, request = {}) {
+// Scope the lookups to one indexing pass. A profile can have thousands of
+// parameters and recipes, and each fingerprint needs several compilations.
+export function createParameterCompiler(profile) {
+  const byId = items => {
+    const map = new Map();
+    for (const item of items ?? []) {
+      const id = String(item?.id ?? '');
+      if (!map.has(id)) map.set(id, item);
+    }
+    return map;
+  };
+  const lookup = { parameters: byId(profile.parameters), recipes: byId(profile.messageRecipes) };
+  return request => localCompileParameter(profile, request, lookup);
+}
+
+export function localCompileParameter(profile, request = {}, lookup = null) {
   const parameterId = String(request.parameterId ?? '');
-  const parameter = (profile.parameters ?? []).find((item) => String(item?.id ?? '') === parameterId);
+  const parameter = lookup ? lookup.parameters.get(parameterId)
+    : (profile.parameters ?? []).find((item) => String(item?.id ?? '') === parameterId);
   if (!parameter) return { ok: false, error: `Parameter "${parameterId}" is not in this profile.` };
 
   const recipeId = String(parameter.messageRecipe ?? '');
-  const recipe = (profile.messageRecipes ?? []).find((item) => String(item?.id ?? '') === recipeId);
+  const recipe = lookup ? lookup.recipes.get(recipeId)
+    : (profile.messageRecipes ?? []).find((item) => String(item?.id ?? '') === recipeId);
   if (!recipe) return { ok: false, error: `Recipe "${recipeId}" was not found for ${parameterId}.` };
 
   const variables = { channel: 1, deviceId: 16, ...(profile.variables ?? {}), ...(request.variables ?? {}) };
