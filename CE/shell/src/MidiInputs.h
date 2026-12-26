@@ -3,7 +3,7 @@
 // One MIDI system ("API") at a time: WinMM on Windows, ALSA on Linux (JACK too when built with
 // INFORMANT_JACK), CoreMIDI on macOS. Changing it closes every port.
 //
-// The person chooses ports by ticking them; INFOrmant remembers the ticked ones ("wanted") and
+// The person chooses ports by ticking them; the program remembers the ticked ones ("wanted") and
 // opens each whenever it is present, so a synth switched off and on again comes back by itself.
 // Which live port a name means, when two share it, is PortSelection.h's.
 // libremidi's observer says when a port appears or goes; that arrives on a thread of its own and
@@ -27,7 +27,7 @@
 
 namespace libremidi { class observer; class midi_in; }
 
-namespace informant
+namespace moshell
 {
 
 struct ApiInfo
@@ -128,4 +128,4 @@ private:
     std::string observerText;    // the last thing the observer's MIDI system said, at any time
 };
 
-} // namespace informant
+} // namespace moshell

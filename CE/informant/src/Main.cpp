@@ -1,72 +1,35 @@
 // INFOrmant — a MIDI monitor. The first program of the Modus Operandi plan (step 3), on choc and libremidi alone.
 //
-// A choc window holds a choc web view, which shows the Svelte page from CE/web (informant.html).
-// The page asks with window.informant_call(command, args); the program answers, and sends
-// incoming MIDI to window.informantReceive(batch) every 30 ms, once the page has said "pageReady"
-// (PageDelivery.h), and a changed port list to window.informantState(state).
+// A choc window holds a choc web view, which shows the Svelte page from CE/web (informant.html);
+// both come from CE/shell (WebApp.h), which Interrogator shares. The page asks with
+// window.informant_call(command, args); the program answers, and sends incoming MIDI to
+// window.informantReceive(batch) every 30 ms, once the page has said "pageReady" (PageDelivery.h),
+// and a changed port list to window.informantState(state).
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
 #include "PageDelivery.h"
+#include "PortsJSON.h"
 #include "Settings.h"
-#include "WebResources.h"
-
-// The message loop first: on Linux it brings in GTK, which choc's window header uses without including.
-#include <choc/gui/choc_MessageLoop.h>
-#include <choc/gui/choc_DesktopWindow.h>
-#include <choc/gui/choc_WebView.h>
-#include <choc/text/choc_JSON.h>
+#include "WebApp.h"
 
 #include <atomic>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <memory>
-#include <optional>
-#include <sstream>
-#include <string>
 
 #ifndef INFORMANT_VERSION
  #define INFORMANT_VERSION "0.0.0"
 #endif
 
+const moshell::Program& moshell::program()
+{
+    static const Program p { "INFOrmant", "INFORMANT", "informantReceive" };
+    return p;
+}
+
 namespace informant
 {
+using namespace moshell;
 namespace fs = std::filesystem;
-
-static std::string mimeTypeFor (const fs::path& file)
-{
-    auto ext = file.extension().string();
-    if (ext == ".html") return "text/html";
-    if (ext == ".js" || ext == ".mjs") return "text/javascript";
-    if (ext == ".css") return "text/css";
-    if (ext == ".svg") return "image/svg+xml";
-    if (ext == ".png") return "image/png";
-    if (ext == ".json") return "application/json";
-    if (ext == ".woff2") return "font/woff2";
-    return "application/octet-stream";
-}
-
-#if defined(_WIN32)
-/** Whether the WebView2 Runtime is installed. choc starts WebView2 without waiting for it, so a
-    missing runtime would otherwise give a window that never fills. This asks the loader choc
-    builds in, with WebView2's own GetAvailableCoreWebView2BrowserVersionString. */
-static bool webView2RuntimeIsInstalled()
-{
-    auto loader = choc::ui::getWebview2LoaderDLL();
-    if (! loader)
-        return false;
-    using GetVersionFn = HRESULT (STDAPICALLTYPE*) (PCWSTR, LPWSTR*);
-    auto getVersion = reinterpret_cast<GetVersionFn> (loader.findFunction ("GetAvailableCoreWebView2BrowserVersionString"));
-    if (getVersion == nullptr)
-        return false;
-    LPWSTR version = nullptr;
-    const bool found = SUCCEEDED (getVersion (nullptr, &version)) && version != nullptr && *version != 0;
-    CoTaskMemFree (version);
-    return found;
-}
-#endif
 
 class App
 {
@@ -76,9 +39,6 @@ public:
         dataFolder = defaultDataFolder();
         settings = loadSettings (dataFolder, settingsProblem);
 
-        if (const char* root = std::getenv ("INFORMANT_WEB_ROOT"); root != nullptr && *root != 0)
-            webRootOnDisk = fs::path (root);   // while working on the page: serve it from disk
-
         queue.setShowClock (settings.showClock);
         queue.setShowActiveSensing (settings.showActiveSensing);
 
@@ -87,7 +47,7 @@ public:
         // listing it, or new before it can be opened.
         inputs = std::make_unique<MidiInputs> (queue, [this]
         {
-            log ("the MIDI system reports a change of ports");
+            WebApp::log ("the MIDI system reports a change of ports");
             if (portUpdatePending.exchange (true))
                 return;
             choc::messageloop::postMessage ([this]
@@ -100,115 +60,34 @@ public:
         inputs->setWanted (settings.openInputs);
         inputs->setApi (settings.api);
 
-        window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { 80, 80, settings.windowWidth, settings.windowHeight });
-        window->setWindowTitle ("INFOrmant (MIDI monitor)");
-        window->setResizable (true);
-        window->setMinimumSize (520, 360);
-        window->windowClosed = [this] { quit(); };
-
-        choc::ui::WebView::Options options;
-        options.enableDebugMode = std::getenv ("INFORMANT_DEBUG") != nullptr;
-        options.fetchResource = [this] (const std::string& path) { return fetch (path); };
-        webview = std::make_unique<choc::ui::WebView> (options);
-
-        bool webViewWorks = webview->loadedOK();
-       #if defined(_WIN32)
-        webViewWorks = webViewWorks && webView2RuntimeIsInstalled();
-       #endif
-
-        if (! webViewWorks)
-        {
-            // A window with nothing in it would say nothing, so say why, and stop.
-            const char* why = "INFOrmant could not create its web view, so it cannot show its window.";
-           #if defined(_WIN32)
-            MessageBoxW (nullptr,
-                         L"INFOrmant needs the Microsoft Edge WebView2 Runtime, and could not start it.\n\n"
-                         L"Windows 11 has it. On Windows 10, install the \"Evergreen\" runtime from "
-                         L"https://developer.microsoft.com/microsoft-edge/webview2/ and start INFOrmant again.",
-                         L"INFOrmant", MB_OK | MB_ICONERROR);
-           #else
-            std::fprintf (stderr, "%s\n", why);
-           #endif
-            (void) why;
-            failedToStart = true;
+        app = std::make_unique<WebApp> (WebApp::Options { "INFOrmant (MIDI monitor)", "/informant.html", "informant_call",
+                                                          settings.windowWidth, settings.windowHeight },
+                                         [this] (const std::string& c, const choc::value::ValueView& a) { return handle (c, a); },
+                                         [this] { quit(); });
+        if (app->failedToStart())
             return;
-        }
-
-        webview->bind ("informant_call", [this] (const choc::value::ValueView& args) -> choc::value::Value
-        {
-            try
-            {
-                auto command = args.size() > 0 ? args[0].getWithDefault<std::string> ({}) : std::string();
-                auto argument = args.size() > 1 ? choc::value::Value (args[1]) : choc::value::Value();
-                return handle (command, argument);
-            }
-            catch (const std::exception& e)
-            {
-                return choc::json::create ("error", std::string (e.what()));
-            }
-        });
-
-        window->setContent (webview->getViewHandle());
-        window->setVisible (true);
-
-        batchTimer = choc::messageloop::Timer (30, [this] { sendBatch(); return true; });
+        app->deliverEvery30ms (delivery);
     }
 
-    bool failedToStart = false;
+    bool failedToStart() const      { return app->failedToStart(); }
 
     ~App()
     {
         closing = true;
-        batchTimer.clear();
         inputs.reset();
-        webview.reset();
-        window.reset();
+        app.reset();
     }
 
 private:
-    /** INFORMANT_LOG=1 writes what happens to the ports to stderr, for finding out why a port did not open. */
-    static void log (const std::string& text)
-    {
-        static const bool enabled = std::getenv ("INFORMANT_LOG") != nullptr;
-        if (enabled)
-            std::fprintf (stderr, "[INFOrmant] %s\n", text.c_str());
-    }
-
     void portsChangedNow()
     {
         if (closing)
             return;
         inputs->reconcile();
         for (auto& p : inputs->ports())
-            log ("  " + p.label + " (" + p.portName + "): " + (p.present ? "present" : "absent")
-                 + (p.wanted ? ", ticked" : "") + (p.open ? ", open" : "") + (p.error.empty() ? "" : ", " + p.error));
-        sendState();
-    }
-
-    std::optional<choc::ui::WebView::Options::Resource> fetch (const std::string& requested)
-    {
-        auto path = requested.empty() || requested == "/" ? std::string ("/informant.html") : requested;
-        if (auto query = path.find_first_of ("?#"); query != std::string::npos)
-            path.resize (query);
-
-        if (! webRootOnDisk.empty())
-        {
-            auto relative = fs::path (path.substr (1)).lexically_normal();
-            if (relative.empty() || *relative.begin() == "..")
-                return {};
-            std::ifstream in (webRootOnDisk / relative, std::ios::binary);
-            if (! in)
-                return {};
-            std::stringstream bytes;
-            bytes << in.rdbuf();
-            return choc::ui::WebView::Options::Resource (bytes.str(), mimeTypeFor (relative));
-        }
-
-        for (auto& r : webResources())
-            if (path == r.path)
-                return choc::ui::WebView::Options::Resource (std::string_view (reinterpret_cast<const char*> (r.data), r.size), r.mimeType);
-
-        return {};
+            WebApp::log ("  " + p.label + " (" + p.portName + "): " + (p.present ? "present" : "absent")
+                         + (p.wanted ? ", ticked" : "") + (p.open ? ", open" : "") + (p.error.empty() ? "" : ", " + p.error));
+        app->callPage ("informantState", state());
     }
 
     choc::value::Value handle (const std::string& command, const choc::value::ValueView& argument)
@@ -217,7 +96,7 @@ private:
         {
             // The page has installed window.informantReceive: MIDI may go to it from now on.
             delivery.pageConnected();
-            log ("the page is listening");
+            WebApp::log ("the page is listening");
             return state();
         }
 
@@ -226,10 +105,7 @@ private:
 
         if (command == "setPortOpen")
         {
-            PortName port { argument["displayName"].getWithDefault<std::string> ({}),
-                            argument["portName"].getWithDefault<std::string> ({}),
-                            argument["deviceName"].getWithDefault<std::string> ({}) };
-            auto error = inputs->setPortWanted (port, argument["open"].getWithDefault<bool> (false),
+            auto error = inputs->setPortWanted (portNameFrom (argument), argument["open"].getWithDefault<bool> (false),
                                                 argument["handle"].getWithDefault<std::string> ({}));
             saveSoon();
             auto result = state();
@@ -265,26 +141,9 @@ private:
 
     choc::value::Value state()
     {
-        auto apis = choc::value::createEmptyArray();
-        for (auto& a : inputs->availableApis())
-            apis.addArrayElement (choc::json::create ("name", a.name, "displayName", a.displayName));
-
-        auto ports = choc::value::createEmptyArray();
-        for (auto& p : inputs->ports())
-            ports.addArrayElement (choc::json::create ("displayName", p.displayName,
-                                                       "label", p.label,
-                                                       "portName", p.portName,
-                                                       "deviceName", p.deviceName,
-                                                       "handle", p.handle,
-                                                       "present", p.present,
-                                                       "wanted", p.wanted,
-                                                       "open", p.open,
-                                                       "id", p.id,
-                                                       "error", p.error));
-
         return choc::json::create ("program", std::string ("INFOrmant"),
                                    "version", std::string (INFORMANT_VERSION),
-                                   "apis", apis,
+                                   "apis", apisJSON (*inputs),
                                    "api", inputs->currentApiName(),
                                    "systemProblem", inputs->systemProblem(),
                                    "systemNote", inputs->systemNote(),
@@ -293,22 +152,7 @@ private:
                                    "dataFolder", pathToUTF8 (dataFolder),
                                    "showClock", queue.getShowClock(),
                                    "showActiveSensing", queue.getShowActiveSensing(),
-                                   "ports", ports);
-    }
-
-    void sendState()
-    {
-        if (webview)
-            webview->evaluateJavascript ("window.informantState && window.informantState("
-                                         + choc::json::toString (state()) + ")");
-    }
-
-    void sendBatch()
-    {
-        if (! webview)
-            return;
-        if (auto script = delivery.takeScript(); ! script.empty())
-            webview->evaluateJavascript (script);
+                                   "ports", inputsJSON (*inputs));
     }
 
     void saveSoon()
@@ -322,29 +166,23 @@ private:
 
     void quit()
     {
-        if (window)
+        if (auto b = app ? app->bounds() : std::nullopt; b && b->width >= 480 && b->height >= 320)
         {
-            auto b = window->getBounds();
-            if (b.width >= 480 && b.height >= 320)
-            {
-                settings.windowWidth = b.width;
-                settings.windowHeight = b.height;
-            }
+            settings.windowWidth = b->width;
+            settings.windowHeight = b->height;
         }
         saveSoon();
         closing = true;
         choc::messageloop::stop();
     }
 
-    fs::path dataFolder, webRootOnDisk;
+    fs::path dataFolder;
     Settings settings;
     std::string settingsProblem, saveProblem;
     MessageQueue queue;
     PageDelivery delivery { queue };
     std::unique_ptr<MidiInputs> inputs;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
-    choc::messageloop::Timer batchTimer;
+    std::unique_ptr<WebApp> app;
     std::atomic<bool> portUpdatePending { false };
     bool closing = false;
 };
@@ -366,7 +204,7 @@ int main (int argc, char** argv)
     choc::messageloop::initialise();
     {
         informant::App app;
-        if (app.failedToStart)
+        if (app.failedToStart())
             return 1;
         choc::messageloop::run();
     }

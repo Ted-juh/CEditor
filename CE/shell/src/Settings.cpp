@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include "Program.h"
 
 #include <choc/text/choc_JSON.h>
 
@@ -12,12 +13,11 @@
  #include <shlobj.h>
 #endif
 
-namespace informant
+namespace moshell
 {
 namespace fs = std::filesystem;
 
 static constexpr const char* company = "Modus Operandi";
-static constexpr const char* program = "INFOrmant";
 
 std::string pathToUTF8 (const fs::path& p)
 {
@@ -48,7 +48,7 @@ static fs::path folderFromEnvironment (const char* name)
 
 fs::path defaultDataFolder()
 {
-    if (auto overridden = folderFromEnvironment ("INFORMANT_DATA_DIR"); ! overridden.empty())
+    if (auto overridden = folderFromEnvironment ((program().environment + "_DATA_DIR").c_str()); ! overridden.empty())
         return overridden;
 
    #if defined(_WIN32)
@@ -59,13 +59,13 @@ fs::path defaultDataFolder()
     CoTaskMemFree (roaming);
     if (base.empty())
         base = folderFromEnvironment ("APPDATA");
-    return base / company / program;
+    return base / company / program().name;
    #elif defined(__APPLE__)
-    return folderFromEnvironment ("HOME") / "Library" / "Application Support" / company / program;
+    return folderFromEnvironment ("HOME") / "Library" / "Application Support" / company / program().name;
    #else
     if (auto xdg = folderFromEnvironment ("XDG_CONFIG_HOME"); ! xdg.empty())
-        return xdg / company / program;
-    return folderFromEnvironment ("HOME") / ".config" / company / program;
+        return xdg / company / program().name;
+    return folderFromEnvironment ("HOME") / ".config" / company / program().name;
    #endif
 }
 
@@ -77,12 +77,15 @@ std::string settingsToJSON (const Settings& s)
                                                     "deviceName", p.deviceName));
 
     auto window = choc::json::create ("width", s.windowWidth, "height", s.windowHeight);
+    auto output = choc::json::create ("displayName", s.output.displayName, "portName", s.output.portName,
+                                      "deviceName", s.output.deviceName);
 
     auto root = choc::json::create ("version", 1,
                                     "api", s.api,
                                     "openInputs", inputs,
                                     "showClock", s.showClock,
                                     "showActiveSensing", s.showActiveSensing,
+                                    "output", output,
                                     "window", window);
     return choc::json::toString (root, true);
 }
@@ -105,6 +108,11 @@ Settings settingsFromJSON (const std::string& json)
                 s.openInputs.push_back ({ inputs[i]["displayName"].getWithDefault<std::string> ({}),
                                           inputs[i]["portName"].getWithDefault<std::string> ({}),
                                           inputs[i]["deviceName"].getWithDefault<std::string> ({}) });
+
+    if (auto output = root["output"]; output.isObject())
+        s.output = { output["displayName"].getWithDefault<std::string> ({}),
+                     output["portName"].getWithDefault<std::string> ({}),
+                     output["deviceName"].getWithDefault<std::string> ({}) };
 
     if (auto window = root["window"]; window.isObject())
     {
@@ -144,7 +152,7 @@ Settings loadSettings (const fs::path& folder, std::string& problem)
     {
         fs::rename (file, folder / "settings.unreadable.json", ec);
         problem = "Your settings could not be read (" + std::string (e.what())
-                + "). INFOrmant started with the defaults and kept the old file as settings.unreadable.json.";
+                + "). " + program().name + " started with the defaults and kept the old file as settings.unreadable.json.";
         return {};
     }
 }
@@ -176,4 +184,4 @@ std::string saveSettings (const fs::path& folder, const Settings& s)
     return {};
 }
 
-} // namespace informant
+} // namespace moshell

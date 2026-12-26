@@ -1,23 +1,31 @@
-# CheckNoJuce.cmake — fails when INFOrmant includes, links or mentions JUCE (Modus Operandi plan, 7.1).
+# CheckNoJuce.cmake — fails when a program of the shell includes, links or mentions JUCE (Modus
+# Operandi plan, 7.1).
 #
-#   cmake -DSOURCES=<CE/informant> -DPROGRAM=<built program> -DCACHE=<CMakeCache.txt> -P CheckNoJuce.cmake
+#   cmake "-DNAME=INFOrmant" "-DSOURCES=<CE/informant>;<CE/shell>" "-DPAGE=<page files and globs>"
+#         -DPROGRAM=<built program> -DCACHE=<CMakeCache.txt> -P CheckNoJuce.cmake
 #
 # Three places it could come in:
-#   1. INFOrmant's own sources, CMake files and the page's sources: the word, in any case.
+#   1. The program's own sources, the shared ones (CE/shell), their CMake files and the page's
+#      sources: the word, in any case.
 #   2. The build's cache: a JUCE package, module or path found while configuring.
 #   3. The built program: JUCE's names in its symbols or strings (a static library pulled in
 #      by accident leaves them there even when no source of ours mentions it).
 # This file itself is left out of 1, since it has to name what it looks for, and so is the check's
-# own name where CMakeLists.txt calls it ("NoJuce").
+# own name where a CMakeLists.txt calls it ("NoJuce").
 
 cmake_policy (VERSION 3.22)
 
 set (pattern "[Jj][Uu][Cc][Ee]")
 set (found "")
 
-file (GLOB_RECURSE own LIST_DIRECTORIES false
-      "${SOURCES}/*.h" "${SOURCES}/*.hpp" "${SOURCES}/*.cpp" "${SOURCES}/*.txt" "${SOURCES}/*.cmake" "${SOURCES}/*.cmd"
-      "${SOURCES}/../web/src/Informant/*" "${SOURCES}/../web/informant.html" "${SOURCES}/../web/vite.informant.config.js")
+set (globs ${PAGE})
+foreach (dir IN LISTS SOURCES)
+    list (APPEND globs "${dir}/*.h" "${dir}/*.hpp" "${dir}/*.cpp" "${dir}/*.txt" "${dir}/*.cmake" "${dir}/*.cmd")
+endforeach()
+file (GLOB_RECURSE own LIST_DIRECTORIES false ${globs})
+if (NOT own)
+    message (FATAL_ERROR "The check found no files to read; SOURCES or PAGE is wrong")
+endif()
 foreach (file IN LISTS own)
     if (file MATCHES "CheckNoJuce\\.cmake$")
         continue()
@@ -51,6 +59,6 @@ if (PROGRAM)
 endif()
 
 if (found)
-    message (FATAL_ERROR "INFOrmant must not include, link or mention JUCE, and it does:\n${found}")
+    message (FATAL_ERROR "${NAME} must not include, link or mention JUCE, and it does:\n${found}")
 endif()
-message (STATUS "No JUCE in INFOrmant's sources, build or program")
+message (STATUS "No JUCE in ${NAME}'s sources, build or program")

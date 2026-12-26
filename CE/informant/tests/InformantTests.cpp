@@ -6,6 +6,7 @@
 #include "MidiInputs.h"
 #include "PageDelivery.h"
 #include "PortSelection.h"
+#include "Program.h"
 #include "Settings.h"
 
 #include <choc/text/choc_JSON.h>
@@ -18,7 +19,14 @@
 #include <string>
 #include <vector>
 
-using namespace informant;
+using namespace moshell;
+
+const moshell::Program& moshell::program()
+{
+    static const Program p { "INFOrmant", "INFORMANT", "informantReceive" };
+    return p;
+}
+
 namespace fs = std::filesystem;
 
 static int failures = 0, checks = 0;

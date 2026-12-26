@@ -1,14 +1,14 @@
 // WebResources.h — the page's files, built into the program.
 //
-// cmake/EmbedWeb.cmake writes the table from CE/web/dist-informant/ (`npm run build:informant`),
-// so INFOrmant is one file that runs on a PC without CEditor or anything else beside it.
+// cmake/EmbedWeb.cmake writes the table from the program's page (CE/web/dist-informant/ from
+// `npm run build:informant`, dist-interrogator/ likewise), so each program is one file that runs on a PC without CEditor or anything else beside it.
 
 #pragma once
 
 #include <cstddef>
 #include <span>
 
-namespace informant
+namespace moshell
 {
 
 struct WebResource
@@ -21,4 +21,4 @@ struct WebResource
 
 std::span<const WebResource> webResources();
 
-} // namespace informant
+} // namespace moshell

@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-namespace informant
+namespace moshell
 {
 
 struct ReceivedMessage
@@ -134,4 +134,4 @@ private:
     bool showClock = false, showActiveSensing = false;
 };
 
-} // namespace informant
+} // namespace moshell

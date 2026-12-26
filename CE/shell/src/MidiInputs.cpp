@@ -1,11 +1,13 @@
 #include "MidiInputs.h"
 
+#include "Program.h"
+
 #include <libremidi/libremidi.hpp>
 
 #include <algorithm>
 #include <variant>
 
-namespace informant
+namespace moshell
 {
 
 struct MidiInputs::Open
@@ -33,7 +35,7 @@ static Variant withClientName (Variant config)
     std::visit ([] (auto& c)
     {
         if constexpr (requires { c.client_name = std::string(); })
-            c.client_name = "INFOrmant";
+            c.client_name = program().name;
     }, config);
     return config;
 }
@@ -93,7 +95,7 @@ std::string MidiInputs::setApi (const std::string& apiName)
 
     fallbackNote.clear();
     if (! apiName.empty() && apiName != currentApiName())
-        fallbackNote = "The MIDI system \"" + apiName + "\" is not available on this computer now, so INFOrmant uses "
+        fallbackNote = "The MIDI system \"" + apiName + "\" is not available on this computer now, so " + program().name + " uses "
                      + std::string (libremidi::get_api_display_name (api)) + ".";
 
     {
@@ -177,13 +179,13 @@ std::string MidiInputs::describeOpenFailure (const std::string& apiName, const s
 
 std::string MidiInputs::describeAmbiguous (const std::string& label)
 {
-    return "More than one input is called \"" + label + "\", so INFOrmant did not guess which one you meant."
+    return "More than one input is called \"" + label + "\", so " + program().name + " did not guess which one you meant."
            " Tick the one you want.";
 }
 
 std::string MidiInputs::describeHeld (const std::string& label)
 {
-    return "The \"" + label + "\" you picked has gone. INFOrmant did not switch to another input with the same name;"
+    return "The \"" + label + "\" you picked has gone. " + program().name + " did not switch to another input with the same name;"
            " tick this one if you want it.";
 }
 
@@ -252,7 +254,7 @@ std::string MidiInputs::openPort (const LivePort& port)
     try
     {
         entry->in = std::make_unique<libremidi::midi_in> (config, withClientName (libremidi::midi_in_configuration_for (*observer)));
-        if (auto err = entry->in->open_port (*found, "INFOrmant"); err.is_set())
+        if (auto err = entry->in->open_port (*found, program().name); err.is_set())
             detail = errorText (err);
         else if (! entry->in->is_port_open())
             detail = "the MIDI system did not open it";
@@ -462,4 +464,4 @@ void MidiInputs::closeAll()
     open.clear();
 }
 
-} // namespace informant
+} // namespace moshell

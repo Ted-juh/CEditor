@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-namespace informant
+namespace moshell
 {
 
 struct LivePort
@@ -138,4 +138,4 @@ inline ReconcilePlan planReconcile (const std::vector<LivePort>& live, const std
     return plan;
 }
 
-} // namespace informant
+} // namespace moshell

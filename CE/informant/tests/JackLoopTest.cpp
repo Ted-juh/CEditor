@@ -10,6 +10,8 @@
 #include "MessageQueue.h"
 #include "MidiInputs.h"
 
+#include "Program.h"
+
 #include <libremidi/libremidi.hpp>
 
 #include <chrono>
@@ -24,7 +26,14 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-using namespace informant;
+const moshell::Program& moshell::program()
+{
+    static const moshell::Program p { "INFOrmant", "INFORMANT", "informantReceive" };
+    return p;
+}
+
+
+using namespace moshell;
 using namespace std::chrono_literals;
 
 static int failures = 0;
