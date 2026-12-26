@@ -44,6 +44,7 @@ Run home checks. Compare #97’s counts per [CHECKS.md](CHECKS.md). **Windows** 
 
 Run home checks. **Windows** — build both installers per [CHECKS.md](CHECKS.md), install them and check Build product in HoSTage and no HoSTage menu in CEditor.
 
+- #110 after #109. Check the Roland wire changes in CHECKS.md.
 - **#108 last.** Generates help during builds. Wait for Codex to refresh it from main and verify the merged manuals.
 
 Run home checks again. **Windows** — open Documentation in the rebuilt app and move the same heading into its own window.
