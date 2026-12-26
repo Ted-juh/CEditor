@@ -8,7 +8,7 @@ its pull request is merged.
 | --- | --- | --- | --- |
 | #91 | 2, web modules | `cd CE/web && npm run test:all`; open the editor, the monitor and HoSTage once | Nothing Windows-only; a quick look at the three pages |
 | #92 | 3, INFOrmant | Build `CE/informant` with MSVC (`cmake -S CE/informant -B build/informant`), run its ctest; open INFOrmant, tick a port, play a key; tick a port another program holds, close that program, click **Look again** | WinMM, WebView2 and a port held by another program exist only on Windows |
-| #94 | 4, Panel Probe | Load the CLAP and VST3 in your DAWs and follow the checklist in `CE/plugin-probe/README.md`; also: open the editor at 150% display scaling, and close and reopen the editor while dragging the knob | WebView2 parenting, DPI and real DAW gestures |
+| #94 | 4, Panel Probe | Build and run CTest with MSVC using `CE/plugin-probe/README.md`. Follow its DAW checklist in CLAP and VST3. Check 150% scaling, close and reopen mid-drag, and recall a preset while stopped. In VST3 also deactivate and reactivate during a drag. | WebView2 parenting, DPI and real DAW gestures |
 | #95 | 6, HoSTage out | `ctest` (all, Release); `cd CE/web && npm run test:all`; `tools/scripts/package-installer.ps1` and `tools/scripts/package-hostage.ps1` both finish; install HoSTage and check **Project → Build product** is there; check CEditor has no Hostage menu item; **Release checks** before a release (packaging changed) | MSVC, both Windows installers, Inno Setup |
 
 When a row is done, tell either agent "#NN checked" (or what failed) and we update it.
