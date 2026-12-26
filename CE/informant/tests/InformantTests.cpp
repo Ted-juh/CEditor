@@ -331,6 +331,26 @@ static void aRememberedInputIsNotGuessedAmongNamesakes()
     CHECK (unwanted.close.size() == 1);
 }
 
+static void everyPortHasAHandleOfItsOwn()
+{
+    // JACK numbers every port 0 and names each "client:port"; ALSA twins differ by number.
+    CHECK (handleFor (0, "Test Synth:MIDI Out") != handleFor (0, "Other Synth:MIDI Out"));
+    CHECK (handleFor (30, "Fantom-6 MIDI 1") != handleFor (31, "Fantom-6 MIDI 1"));
+    CHECK (handleFor (7, "loopMIDI Port") == handleFor (7, "loopMIDI Port"));
+}
+
+static void aTickedInputThatDidNotOpenIsTriedAgainOnEveryLook()
+{
+    // Another program held the port, so it did not open: nothing changes on the system when that
+    // program lets go. "Look again" reconciles, and a wanted input with no port open is opened.
+    std::vector<LivePort> live { { "20", sequencerOut } };
+    for (int look = 0; look < 3; ++look)
+    {
+        auto plan = planReconcile (live, { sequencerOut }, {});
+        CHECK (plan.open.size() == 1 && plan.open[0]->handle == "20");
+    }
+}
+
 static void aNoteBeforeThePageListensIsKeptForIt()
 {
     MessageQueue q;
@@ -403,6 +423,8 @@ int main()
     aTickOpensThePortClickedNotANamesake();
     aRememberedInputIsNotGuessedAmongNamesakes();
     aNoteBeforeThePageListensIsKeptForIt();
+    everyPortHasAHandleOfItsOwn();
+    aTickedInputThatDidNotOpenIsTriedAgainOnEveryLook();
     midiInputsNeverThrowWhateverTheSystem();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);

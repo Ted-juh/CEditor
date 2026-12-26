@@ -22,7 +22,7 @@ static PortName namesOf (const libremidi::input_port& p)
 
 static std::string handleOf (const libremidi::input_port& p)
 {
-    return std::to_string (static_cast<unsigned long long> (p.port));
+    return handleFor (static_cast<unsigned long long> (p.port), p.port_name);
 }
 
 // Other programs (a patchbay, aconnect, a DAW) show the client's name; libremidi's own default is

@@ -33,6 +33,14 @@ struct LivePort
     PortName name;
 };
 
+/** A live port's handle. libremidi's port number alone is not unique: JACK gives every port 0, and
+    names it uniquely instead ("client:port"); ALSA's number holds client and port; WinMM's is its
+    index. Number and system name together are unique on every one of them. */
+inline std::string handleFor (unsigned long long portNumber, const std::string& portName)
+{
+    return std::to_string (portNumber) + '\n' + portName;
+}
+
 inline std::string identityOf (const PortName& p)
 {
     return p.deviceName + '\n' + p.portName + '\n' + p.displayName;

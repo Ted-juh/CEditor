@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -73,12 +74,13 @@ static std::vector<ReceivedMessage> collect (MessageQueue& q, std::size_t atLeas
     return all;
 }
 
-static const PortState* find (const std::vector<PortState>& ports, const std::string& part)
+// A copy, not a pointer: the list it searches is usually a temporary (inputs.ports()).
+static std::optional<PortState> find (const std::vector<PortState>& ports, const std::string& part)
 {
     for (auto& p : ports)
         if (p.displayName.find (part) != std::string::npos || p.portName.find (part) != std::string::npos)
-            return &p;
-    return nullptr;
+            return p;
+    return std::nullopt;
 }
 
 int main()
@@ -122,9 +124,9 @@ int main()
     CHECK (inputs.currentApiName() == "jack");
 
     auto ports = inputs.ports();
-    auto* synth = find (ports, "Test Synth");
-    CHECK (synth != nullptr);
-    if (synth == nullptr)
+    auto synth = find (ports, "Test Synth");
+    CHECK (synth.has_value());
+    if (! synth.has_value())
     {
         for (auto& p : ports) std::printf ("  listed: %s (%s)\n", p.displayName.c_str(), p.portName.c_str());
         return 1;
@@ -135,7 +137,7 @@ int main()
     CHECK (! synth->handle.empty());
     CHECK (inputs.setPortWanted (synthName, true, synth->handle).empty());   // as the page ticks it
     synth = find (inputs.ports(), "Test Synth");
-    CHECK (synth != nullptr && synth->open && synth->id > 0);
+    CHECK (synth.has_value() && synth->open && synth->id > 0);
     const int id = synth ? synth->id : 0;
 
     std::this_thread::sleep_for (200ms);   // JACK connects on its next cycles
@@ -181,7 +183,7 @@ int main()
     std::this_thread::sleep_for (MidiInputs::settleMillis * 1ms);
     inputs.reconcile();
     synth = find (inputs.ports(), "Test Synth");
-    CHECK (synth != nullptr && synth->wanted && ! synth->present && ! synth->open);
+    CHECK (synth.has_value() && synth->wanted && ! synth->present && ! synth->open);
 
     before = changes.load();
     {
@@ -195,13 +197,55 @@ int main()
     std::this_thread::sleep_for (MidiInputs::settleMillis * 1ms);
     inputs.reconcile();
     synth = find (inputs.ports(), "Test Synth");
-    CHECK (synth != nullptr && synth->open);
+    CHECK (synth.has_value() && synth->open);
 
     std::this_thread::sleep_for (200ms);
     sender->send_message (0x90, 0x41, 0x50);
     auto after = collect (queue, 1, 3s);
     CHECK (after.size() == 1 && after[0].bytes == std::vector<uint8_t> ({ 0x90, 0x41, 0x50 }));
 
+    // A second program with an output of the same name. JACK numbers every port 0 and names it
+    // "client:port", so each must still be told apart, ticked and unticked on its own.
+    std::unique_ptr<libremidi::midi_out> other;
+    {
+        libremidi::jack_output_configuration jack;
+        jack.client_name = "Other Synth";
+        other = std::make_unique<libremidi::midi_out> (outConfig, jack);
+        CHECK (! other->open_virtual_port ("MIDI Out").is_set());
+    }
+    std::this_thread::sleep_for (MidiInputs::settleMillis * 1ms);
+    inputs.reconcile();
+    auto second = find (inputs.ports(), "Other Synth");
+    synth = find (inputs.ports(), "Test Synth");
+    CHECK (second.has_value() && synth.has_value());
+    if (second && synth)
+    {
+        CHECK (second->handle != synth->handle);
+        CHECK (inputs.setPortWanted ({ second->displayName, second->portName, second->deviceName }, true,
+                                     second->handle).empty());
+        second = find (inputs.ports(), "Other Synth");
+        synth = find (inputs.ports(), "Test Synth");
+        CHECK (second && second->open && synth && synth->open && second->id != synth->id);
+
+        std::this_thread::sleep_for (200ms);
+        sender->send_message (0x90, 0x30, 0x01);
+        other->send_message (0x90, 0x31, 0x02);
+        auto both = collect (queue, 2, 3s);
+        CHECK (both.size() == 2);
+        for (auto& m : both)
+            CHECK (m.portId == (m.bytes[1] == 0x30 ? synth->id : second->id));
+
+        // Unticking one leaves the other listening.
+        inputs.setPortWanted ({ second->displayName, second->portName, second->deviceName }, false, second->handle);
+        CHECK (! find (inputs.ports(), "Other Synth")->open && find (inputs.ports(), "Test Synth")->open);
+        std::this_thread::sleep_for (200ms);
+        other->send_message (0x90, 0x32, 0x03);
+        sender->send_message (0x90, 0x33, 0x04);
+        auto one = collect (queue, 2, 1s);   // waits the whole second: a second message would be wrong
+        CHECK (one.size() == 1 && one[0].bytes[1] == 0x33 && one[0].portId == synth->id);
+    }
+
+    other.reset();
     sender.reset();
     std::printf (failures == 0 ? "JACK loop: all checks passed\n" : "JACK loop: %d failed\n", failures);
     return failures == 0 ? 0 : 1;

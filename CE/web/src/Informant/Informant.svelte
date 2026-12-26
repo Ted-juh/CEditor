@@ -24,9 +24,11 @@
   const problems = $derived(
     [state?.systemProblem, state?.settingsProblem, state?.saveProblem, lastError].filter(Boolean));
 
+  // "Look again": the program lists the ports afresh and retries every ticked input that is not
+  // open, such as one another program held and has let go of, which no device change announces.
   async function refresh() {
     try {
-      state = await call('getState');
+      state = await call('refresh');
     } catch (e) {
       lastError = e.message;
     }

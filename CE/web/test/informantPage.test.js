@@ -159,3 +159,11 @@ test('a tick on a port that has gone says so at the top; a row\'s own error stay
   assert.equal(tickMessage({ error: busy, ports: [{ handle: '30', error: busy }] }), '');
   assert.equal(tickMessage({ error: '', ports: [] }), '');
 });
+
+test('"Look again" asks the program to reconcile, which retries ticked inputs that did not open', () => {
+  const page = readFileSync(path.join(pageFolder, 'Informant.svelte'), 'utf8');
+  assert.match(page, /async function refresh\(\) \{[^}]*call\('refresh'\)/);
+  assert.match(page, /onclick=\{refresh\}>Look again</);
+  const program = readFileSync(path.join(web, '..', 'informant', 'src', 'Main.cpp'), 'utf8');
+  assert.match(program, /if \(command == "refresh"\)\s*\{\s*inputs->reconcile\(\);/);
+});
