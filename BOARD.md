@@ -27,7 +27,7 @@ working, ready for review, merged.
 | - | Incoming MIDI parameter names | codex | draft #110, review requested | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | draft #111, Linux passed, page integration pending | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
-| 8 | INFOrmant part B | 8.2 and 8.3 (names from the JS engine, the page in CONspire): claude; 8.1 (C++ engine) waits for Decision 1 | working | `claude/mo-step-8-names` | |
+| 8 | INFOrmant part B | 8.2 page: claude; 8.2 program (keeping the choice): codex; 8.3 map: codex, queued; 8.1 (C++ engine) waits for Decision 1 | 8.2 page: draft #112 into #92's branch, full web suite passes | `claude/mo-step-8-names`, #112 | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
 | 10 | CONspire itself without JUCE | | free | | |
 | 11 | Forger | 11.1 map and short plan: codex | both choices approved by Michael | [FORGER.md](FORGER.md) | implementation waits for Decision 1 |
