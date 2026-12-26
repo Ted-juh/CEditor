@@ -1,3 +1,4 @@
+import { helpBundle } from '../scripts/generate-help-bundle.mjs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +9,7 @@ const page = (name) => fileURLToPath(new URL(`./${name}.html`, import.meta.url))
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
-  plugins: [svelte()],
+  plugins: [helpBundle, svelte()],
   // The app's entry reads a build stamp the main config injects. These harnesses do not care what
   // it says, only that the identifier resolves.
   define: { __APP_BUILD__: JSON.stringify({ sha: 'check', branch: 'check', time: '', version: '0.0.0' }) },
