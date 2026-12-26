@@ -966,7 +966,7 @@
   <div class="canvas-area">
     {#key `${$activeEditorTab?.type ?? 'panel'}:${$activeEditorTab?.id ?? 'none'}:${canvasPanel?.id ?? 'none'}`}
       {#if componentSurfaceWorkspaceActive}
-        <section class="component-workspace" aria-label="Forger (components) Workspace">
+        <section class="component-workspace" aria-label="Forger (components) workspace">
           <header class="component-workspace-header">
             <div class="component-workspace-title">
               <span>{$activeEditorTab?.type === 'component' ? 'Component Document' : 'Panel Canvas'}</span>
