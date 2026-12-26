@@ -290,7 +290,7 @@ paint: bare Xvfb has no window manager to expose it. Resize it once, `xdotool wi
 Xvfb :99 -screen 0 1920x1080x24 &
 DISPLAY=:99 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
   build/app/CEditor_artefacts/Release/CEditor &
-DISPLAY=:99 scrot shot.png          # xdotool drives clicks; File > Hostage… opens the host
+DISPLAY=:99 scrot shot.png          # xdotool drives clicks; the host is CEHostStandalone, not a tab
 ```
 
 Data lives in `~/.config/CEditor/instrument-host/`. Seed `scan-paths.json` with

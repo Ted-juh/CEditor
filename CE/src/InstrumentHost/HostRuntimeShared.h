@@ -226,6 +226,25 @@ inline juce::File findBuiltInShows()
     bundle, since it cannot know where a standalone was installed. */
 inline player::Template findPlayerTemplate (const HostageManifest& manifest, bool asPlugin);
 
+/** tools/installer/HostProductTemplate.iss, the script Build product's installer is made with:
+    beside the program as HoSTage's installer puts it, or in the checkout of a dev build. A file
+    that is not there means "build the folder only", which ProductBuilder.h already says aloud. */
+inline juce::File findProductInstallerScript (const juce::File& programDir)
+{
+    const auto under = [] (const juce::File& root)
+    {
+        return root.getChildFile ("tools").getChildFile ("installer").getChildFile ("HostProductTemplate.iss");
+    };
+    juce::Array<juce::File> roots { programDir, programDir.getParentDirectory() };
+   #if defined (CEDITOR_SOURCE_ROOT)
+    roots.add (juce::File (CEDITOR_SOURCE_ROOT));
+   #endif
+    for (const auto& root : roots)
+        if (under (root).existsAsFile())
+            return under (root);
+    return under (programDir);
+}
+
 inline HostageManifest configureForThisProgram (InstrumentHostService::Options& options,
                                                 bool asPlugin = false)
 {
@@ -249,6 +268,18 @@ inline HostageManifest configureForThisProgram (InstrumentHostService::Options& 
         options.legacyDataDirectory = hostDataRoot();
     options.player = manifest.player;
     labelProductDataDirectory (options.dataDirectory, manifest);
+
+    // Build product belongs to HoSTage itself (isCreator, HostageManifest.h).
+    if (isCreator (manifest, asPlugin))
+    {
+        options.creator = true;
+        options.installerScript = findProductInstallerScript (programDir);
+       #if defined (CEDITOR_CREATOR_PUBLIC_KEY)
+        // Set at configure time (CEDITOR_CREATOR_PUBLIC_KEY_FILE); without it Build product
+        // asks for no Creator licence.
+        options.creatorPublicKey = CEDITOR_CREATOR_PUBLIC_KEY;
+       #endif
+    }
     return manifest;
 }
 

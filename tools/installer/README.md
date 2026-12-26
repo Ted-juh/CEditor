@@ -58,15 +58,16 @@ What the script does:
 2. Configures CMake with `CEDITOR_DEV_MODE=OFF`.
 3. Builds the Release native app.
 4. Stages the install tree into `build\package\stage\CEditor` using `cmake --install`.
-5. Hashes the live-worker executable and matching PDB into
-   `build\package\private-symbols\<version>\<worker-hash>\`; this is outside the install tree.
-6. Copies `vc_redist.x64.exe` into the staging folder if Visual Studio provides it locally.
-7. Copies `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` into the staging folder if you placed it in `tools\installer\thirdparty\`.
-8. Compiles `tools/installer/CEditor.iss` with Inno Setup 6 if `ISCC.exe` is installed.
+5. Copies `vc_redist.x64.exe` into the staging folder if Visual Studio provides it locally.
+6. Copies `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` into the staging folder if you placed it in `tools\installer\thirdparty\`.
+7. Compiles `tools/installer/CEditor.iss` with Inno Setup 6 if `ISCC.exe` is installed.
 
-The private archive contains `CEditorPluginWorker.pdb` and a `symbols.json` manifest with SHA-256
-hashes for both the PDB and its exact executable. Keep it with release artefacts so opted-in worker
-minidumps can be symbolicated. It is never copied beneath `stage\CEditor` and is not installed.
+CEditor carries no plug-in scanner or worker, and no copy of HoSTage to build products from: HoSTage
+left CEditor (Modus Operandi, step 6) and is packaged on its own (`tools/scripts/package-hostage.ps1`).
+That packaging archives the worker's private symbols (`CEditorPluginWorker.pdb` and a `symbols.json`
+manifest with SHA-256 hashes for the PDB and its exact executable) under `private-symbols\` beside the
+HoSTage package, outside what is installed. Keep it with release artefacts so opted-in worker
+minidumps can be symbolicated.
 
 If you only want the staged files and not the final installer executable:
 
@@ -79,8 +80,6 @@ powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1 -
 `tools/installer/CEditor.iss` installs:
 
 - `CEditor.exe`
-- `CEditorPluginScanner.exe`
-- `CEditorPluginWorker.exe`
 - `web\dist\...`
 - optional `vc_redist.x64.exe`
 - optional `MicrosoftEdgeWebView2RuntimeInstallerX64.exe`
@@ -168,9 +167,9 @@ cd /tmp/stage && ./CEditor        # under Xvfb, as in CLAUDE.md
 ```
 
 Checked in October 2026: the tree had `CE/profiles`, `CE/sets`, the control-set starters, the app,
-the scanner and `web/dist`, and the app opened its editor from `/tmp`. The worker is missing there
-because it is a Windows-only target; `CEditor.iss` lists it without `skipifsourcedoesntexist`, so a
-Windows build without it fails to package, which is what it should do.
+the scanner and `web/dist`, and the app opened its editor from `/tmp`. Since December 2026 the
+scanner and worker are HoSTage's alone (Modus Operandi, step 6), and the CEditor component installs
+neither.
 
 ## Current external prerequisites
 

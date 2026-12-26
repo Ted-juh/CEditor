@@ -36,9 +36,18 @@ struct HostageManifest
         with it — the USB stick player (step 6). The standalone only: a VST3 lives wherever the
         DAW keeps plug-ins. */
     bool portable = false;
+    /** A hostage.json was there, whether or not it could be read. A program with none is a dev
+        build; one whose file is broken, old or holds no valid id is not, and is not the creator. */
+    bool present = false;
 
     bool hasProduct() const noexcept { return appId.isNotEmpty(); }
 };
+
+/** HoSTage's own appId: the program Michael ships is packaged as a product with this id
+    (tools/installer/hostage-windows.json, tools/macos/hostage.json; the Linux package reads the
+    Windows file). It is the creator, which builds products; a product someone builds with it has
+    an id of its own (CE/web/test/hostageCreator.test.js keeps the three in step). */
+inline constexpr const char* hostageOwnAppId = "65AA2836-54F6-4465-A9E1-C2DB912EED34";
 
 /** A GUID in its dashed 8-4-4-4-12 form, upper-cased, or empty. It becomes a folder name, so
     nothing but hex digits in that pattern gets through — "..", a slash or a drive never does. */
@@ -80,8 +89,33 @@ inline HostageManifest readHostageManifestBeside (const juce::File& moduleDir)
                                    moduleDir.getParentDirectory().getChildFile ("Resources")
                                             .getChildFile ("hostage.json") })
         if (candidate.existsAsFile())
-            return parseHostageManifest (juce::JSON::parse (candidate));
+        {
+            auto manifest = parseHostageManifest (juce::JSON::parse (candidate));
+            manifest.present = true;
+            return manifest;
+        }
     return {};
+}
+
+/** Whether this program builds products (Build product, ProductBuilder.h). Since HoSTage left the
+    editor (Modus Operandi step 6) the creator is the HoSTage standalone: the one Michael ships,
+    whose manifest carries HoSTage's own id, or a dev build with no manifest at all. Not a product
+    built with it (an id of its own), not a program whose manifest is broken or carries no valid
+    id, not a player, and not the VST3, which cannot know where an installer could run. */
+inline bool isCreator (const HostageManifest& manifest, bool asPlugin)
+{
+    if (asPlugin || manifest.player)
+        return false;
+    if (! manifest.present)
+        return true;
+    return manifest.appId == normaliseProductId (hostageOwnAppId);
+}
+
+/** HoSTage's own id is not for a product someone builds: that product would become a creator,
+    and would share HoSTage's data folder and installer identity. */
+inline bool isReservedProductId (const juce::String& appId)
+{
+    return normaliseProductId (appId) == normaliseProductId (hostageOwnAppId);
 }
 
 // -- where a program keeps its data ------------------------------------------------------------

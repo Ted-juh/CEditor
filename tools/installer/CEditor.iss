@@ -68,8 +68,6 @@ Source: "{#MySourceDir}\CE\panels\Animated Synths\*"; DestDir: "{app}\CE\panels\
 Source: "{#MySourceDir}\CE\panels\Showpieces\*"; DestDir: "{app}\CE\panels\Showpieces"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MySourceDir}\CE\panels\Components\*"; DestDir: "{app}\CE\panels\Components"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MySourceDir}\CEditor.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#MySourceDir}\CEditorPluginScanner.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#MySourceDir}\CEditorPluginWorker.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#MySourceDir}\web\dist\*"; DestDir: "{app}\web\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The export pipeline + toolchain provisioning scripts, AND a bundled Node runtime (tools\node\node.exe)
 ; so toolchain provisioning/management works with no system Node. Toolchain BINARIES are downloaded on

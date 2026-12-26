@@ -25,7 +25,7 @@ try {
 New-Item -ItemType Directory -Force -Path $prereqs | Out-Null
 Copy-Item -LiteralPath $vcRedist, $webView -Destination $prereqs -Force
 & node (Join-Path $PSScriptRoot "build-host-product.mjs") `
-    --project (Join-Path $repo "tools\installer\hostage-windows.json") `
+    --project (Join-Path $repo "tools\installer\hostage-windows.json") --official-hostage `
     --build-dir (Join-Path $repo "build\hostage-windows") --out $package `
     --prerequisites-dir $prereqs --installer-dir $output | Out-Host
 if ($LASTEXITCODE) { throw "Compiling the HoSTage installer failed." }

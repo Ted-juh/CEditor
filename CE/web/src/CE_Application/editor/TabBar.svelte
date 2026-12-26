@@ -1,6 +1,6 @@
 <script>
   import { tick } from 'svelte';
-  import { editorTabs, activeEditorTab, activePanel, activePanelDesignerSplit, closePanel, panels, setActiveEditorTab, openAnimationDesigner, closeAnimationDesigner, closeSettingsTab, closeInstrumentHostTab, closeDocumentationTab, closeDeviceProfileTab, closeScreenTab, openPanelFromFile, openStandaloneDeviceProfileTab, openTabToSide, swapEditorSplit, toggleEditorSplitOrientation } from '../stores/panels.js';
+  import { editorTabs, activeEditorTab, activePanel, activePanelDesignerSplit, closePanel, panels, setActiveEditorTab, openAnimationDesigner, closeAnimationDesigner, closeSettingsTab, closeDocumentationTab, closeDeviceProfileTab, closeScreenTab, openPanelFromFile, openStandaloneDeviceProfileTab, openTabToSide, swapEditorSplit, toggleEditorSplitOrientation } from '../stores/panels.js';
   import { closeComponentDocument, createComponentDocument } from '../stores/componentWorkspace.js';
   import { closeScriptWorkspaceDocument, getOrCreateScriptDocForPanel, openScriptWorkspaceFromFile, scriptDocuments } from '../stores/scriptWorkspace.js';
   import { createDeviceProfileDraft, importDeviceProfile, refreshDeviceProfiles } from '../stores/deviceProfiles.js';
@@ -50,7 +50,6 @@
     script: 'Script Workspace',
     settings: 'Settings',
     screen: 'Screen',
-    instrumentHost: 'Hostage',
     documentation: 'Documentation',
     animation: 'Animation Designer',
   };
@@ -303,8 +302,6 @@
   function closeTab(tab) {
     if (tab.tabType === 'settings') {
       closeSettingsTab();
-    } else if (tab.tabType === 'instrumentHost') {
-      closeInstrumentHostTab();
     } else if (tab.tabType === 'documentation') {
       closeDocumentationTab();
     } else if (tab.tabType === 'deviceProfile') {
