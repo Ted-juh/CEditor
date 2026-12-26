@@ -165,3 +165,10 @@ test('a define on a command line is a hit: -DCEDITOR_SCRIPTING and /DCEDITOR_', 
 test('a file type in capitals is a hit too', () => {
   assert.deepEqual(hitsIn("filePath: '/home/user/panels/my-rig.CEPANEL'").map((h) => h.to), ['.CONSPIRE']);
 });
+
+test('the alias the rename adds for the vendored patches is not renamed again', async () => {
+  const { VENDORED_ALIAS } = await import('../../../tools/scripts/rename-apply.mjs');
+  for (const line of VENDORED_ALIAS.split('\n').filter(Boolean))
+    assert.ok(surveyFile('CE/src/Player/StateLoadReport.h', line).every((h) => h.verdict === 'must-not-change'), line);
+  assert.equal(surveyFile('CE/src/x.h', 'namespace ceditor::exporter').at(0).verdict, 'must-change');
+});

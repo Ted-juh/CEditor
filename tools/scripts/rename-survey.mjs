@@ -171,6 +171,9 @@ export function classify(file, line, hit) {
   // and those trees are not ours to rename; renamed here only, the patches would switch off quietly.
   if (hit.compound === 'CEDITOR_SIDECAR_IDENTITY')
     return { ...base, verdict: 'must-not-change', reason: 'named by our patches in vendored JUCE and the CLAP wrapper' };
+  // The alias rename-apply adds for them (VENDORED_ALIAS), and the comment that says why.
+  if (/^namespace ceditor = conspire;$|^\/\/ JUCE\/VENDORED\.md: our patches in vendored JUCE/.test((line ?? '').trim()))
+    return { ...base, verdict: 'must-not-change', reason: 'the alias our vendored patches use: ceditor:: is conspire::' };
   if (file === 'CE/web/test/vendoredJucePatches.test.js')
     return { ...base, verdict: 'must-not-change', reason: 'describes the vendored patches, which keep their names' };
   // The layered images' XMP prefix, written into files (by the Blender add-on) and read back by name
