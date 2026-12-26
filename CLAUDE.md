@@ -57,6 +57,8 @@ npm run build        # the bundle, and with it dist-embed/: what the player and 
                      # gzipped, which CMakeLists embeds as PlayerWebData
 ```
 
+Before running a help test file directly on a fresh checkout, run `npm run docs:help` once in `CE/web`. `npm test` does this for you.
+
 The node suite takes about three and a half minutes here. `validate-script-exports` reports
 `SKIP` for any language whose toolchain is absent (commonly Lua and C#) — a skip is not a
 failure, but do not read a run full of skips as coverage.
