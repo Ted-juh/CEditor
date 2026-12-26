@@ -203,6 +203,14 @@ export function classify(file, line, hit) {
       return { ...base, verdict: 'cant-tell', group: 'update-check', reason: 'the update check asks GitHub for this repository; it changes when the owner has a new address (8.2)' };
     return { ...base, verdict: 'must-not-change', reason: 'the GitHub address; it changes only if the repository is renamed' };
   }
+  // Before separation the tab and its data belonged to CEditor. Preserve only those
+  // references, including in the generated manuals and the JSON-escaped help bundle.
+  if (line != null && hit.form === 'CEditor'
+      && ['docs/hostage-manual.md', 'CE/web/scripts/editor-manual.template.md',
+        'docs/editor-manual.md', 'CE/web/src/CE_Application/generated/helpDocs.js'].includes(file)
+      && (/(?:used to be|While HoSTage was) a tab in $/.test(line.slice(Math.max(0, hit.at - 40), hit.at))
+        || /^CEditor[\\/]+instrument-host[\\/]/.test(line.slice(hit.at))))
+    return { ...base, verdict: 'must-not-change', reason: 'the former HoSTage tab and its historical data folder' };
   if (file === 'docs/design/modus-operandi-modules.md')
     return { ...base, verdict: 'must-not-change', reason: 'the plan names the old names on purpose' };
   for (const [pattern, generator] of GENERATED)

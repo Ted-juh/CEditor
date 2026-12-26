@@ -3800,7 +3800,7 @@ export const COMMANDS = [
     summary: 'Play notes from the letter keys of the computer keyboard.',
     example: '`ce.keys.piano({ target = "Keys" })` plays through the Keyboard component named "Keys", which lights up as notes play.',
     notes: [
-      'The layout is the one Ableton Live and Hostage use, by the keys\' place: the middle letter row plays the white keys from C (A, S, D, F, G, H, J, K, L, ;, \'), the row above it the black ones (W, E, T, Y, U, O, P). On a German or French keyboard the same places play the same notes.',
+      'The layout is the one Ableton Live and HoSTage use, by the keys\' place: the middle letter row plays the white keys from C (A, S, D, F, G, H, J, K, L, ;, \'), the row above it the black ones (W, E, T, Y, U, O, P). On a German or French keyboard the same places play the same notes.',
       'A key held plays one note until it is let go; the system\'s key repeat is ignored. Keys pressed with Ctrl, Alt or Meta are left for shortcuts.',
       'With a `target`, the notes go through that Keyboard component: its channel, velocity, transpose, octave and scale lock apply, its keys show what is held, and it raises hit and release as for the mouse. Without one, the options below apply and the notes go to the device as sendNote sends them.',
       'Every note is let go when the panel loses the keyboard, when the piano is turned off, and on the panic key.',

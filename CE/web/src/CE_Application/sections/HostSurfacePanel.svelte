@@ -275,7 +275,7 @@
   function title(control) {
     const what = kindLabel[control.kind] ?? control.kind;
     const named = control.label ? `${what} ${control.label}` : what;
-    if (control.index < 0) return `${named} — on the keyboard, but CEditor does not map it`;
+    if (control.index < 0) return `${named} — on the keyboard, but HoSTage does not map it`;
     const layers = layersOf(control);
     const onLayer = layers.count > 1 ? ` (layer ${layers.active + 1} of ${layers.count})` : '';
 
@@ -288,7 +288,7 @@
              + '\nClick to inspect, or drop a parameter here to reassign it.';
     if (addressable(control))
       return `${named}${onLayer} — unassigned. Click to inspect, or drag a parameter onto it.`;
-    return `${named} — CEditor addresses this as ${control.kind} ${control.index}`;
+    return `${named} — HoSTage addresses this as ${control.kind} ${control.index}`;
   }
 
   // --- what the controls look like ------------------------------------------------------
@@ -538,7 +538,7 @@
     {/if}
     {#if !player}
       <button type="button" class="ghost" data-testid="surface-describe"
-              title="Any controller works — CEditor just needs to know what is on yours"
+              title="Any controller works — HoSTage just needs to know what is on yours"
               onclick={() => (describing = !describing)}>{layout.userSurface ? 'Edit controller' : 'Describe controller'}</button>
     {/if}
     <div class="page-picker">
@@ -675,7 +675,7 @@
       {#if player}
         No drawing for this controller. Its pages and MIDI learn work without one.
       {:else}
-        No drawing yet — CEditor has no built-in profile for what is connected. Pages and MIDI
+        No drawing yet — HoSTage has no built-in profile for what is connected. Pages and MIDI
         learn already work; press <strong>Describe controller</strong> and the picture follows.
       {/if}
     </div>

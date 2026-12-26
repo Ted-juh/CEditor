@@ -172,3 +172,15 @@ test('the alias the rename adds for the vendored patches is not renamed again', 
     assert.ok(surveyFile('CE/src/Player/StateLoadReport.h', line).every((h) => h.verdict === 'must-not-change'), line);
   assert.equal(surveyFile('CE/src/x.h', 'namespace ceditor::exporter').at(0).verdict, 'must-change');
 });
+
+test('the old tab and its data stay with CEditor while current manual references change', () => {
+  const file = 'docs/hostage-manual.md';
+  for (const line of ['While HoSTage was a tab in CEditor', '~/.config/CEditor/instrument-host/',
+    String.raw`%APPDATA%\CEditor\instrument-host\logs`])
+    assert.equal(one(file, line).verdict, 'must-not-change');
+  assert.equal(one('CE/web/scripts/editor-manual.template.md', 'It used to be a tab in CEditor.').verdict, 'must-not-change');
+  const help = JSON.stringify('It used to be a tab in CEditor. See CEditor for panels.');
+  assert.deepEqual(hitsIn(help).map(h => classify('CE/web/src/CE_Application/generated/helpDocs.js', help, h).verdict),
+    ['must-not-change', 'must-change']);
+  assert.equal(one(file, 'See the CEditor manual.').verdict, 'must-change');
+});
