@@ -12,12 +12,13 @@ working, ready for review, merged.
 | - | Decision 1 | Michael | | | |
 | - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, #97 | Michael to merge |
 | - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, #98 | Michael to merge |
-| - | Survey generators and identity inputs | codex | approved by Claude (`ae29f51`, 69 commands trialled) | `codex/mo-generators`, #99 | Michael to merge |
+| - | Survey generators and identity inputs | codex | approved at `ae29f51`, #100 exclusion at `b31fcd1`, 4/4 passed | `codex/mo-generators`, #99 | Michael to merge |
 | - | Independent C++ rename review | codex | reviewed, CMake fix verified at `56f736f`, scripting 2/2 | disposable `1ab3bd93` + #99, XMP recheck at `06f0155` passed 19/19 | identity recheck passed, Linux 2/2 native and 23/23 web |
 | - | Step 5 data folders and installer script | codex | merged into the survey branch (#100, `9a60954`), 43/43 with the rename tests | `codex/mo-step-5-by-hand` | |
 | 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | rename after #91, #92 and #95 are merged | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
-| - | Step 5: which documents change | codex | ready for review at `be7cc3e`, 27/27 tests, 594 protected lines unchanged | `codex/mo-step-5-docs`, draft #102 | based on `d63de368` |
+| - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
+| - | Step 5: renamed product wording | codex | checking combined branches | `codex/mo-step-5-wording` | based on `be7cc3e` |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
