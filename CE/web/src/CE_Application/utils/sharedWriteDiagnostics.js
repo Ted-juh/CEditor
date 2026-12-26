@@ -7,6 +7,8 @@
 // nothing about why the object is read-only or what to do. This adds the why, once per message,
 // beside the engine's own error rather than in place of it.
 
+import { PRODUCT_NAME } from '../product.js';
+
 // V8 (Chrome, Edge's WebView2, Node) and JavaScriptCore (WebKitGTK, Safari) word these differently.
 const FROZEN_WRITE = [
   /Cannot assign to read only property/i,       // V8: a property of a frozen object
@@ -24,7 +26,7 @@ export function describeSharedWrite(error) {
   if (!(error instanceof TypeError || typeof error === 'string') || !FROZEN_WRITE.some((pattern) => pattern.test(message))) {
     return null;
   }
-  return '[CEditor] A write went into part of a loaded panel that is shared, so it is frozen: either '
+  return `[${PRODUCT_NAME}] A write went into part of a loaded panel that is shared, so it is frozen: either `
     + 'several controls hold that section because they change it the same way, or it is a section '
     + 'left at its defaults, which every control of the type shares. Changing it in place would change '
     + 'all of them. Copy what the write passes through instead (setNestedValueShared, or a deepClone '

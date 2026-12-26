@@ -19,9 +19,11 @@
 // the third is `identityFromPanelDocument` in CE/src/Export/PanelIdentitySidecar.h, which cannot
 // import JavaScript and is instead pinned to the same expectations by test on both sides.
 
+import { COMPANY_NAME, PRODUCT_NAME } from '../product.js';
+
 /** The defaults, named rather than inlined, so a test can assert them and the C++ can match them. */
 export const IDENTITY_DEFAULTS = {
-  vendor: 'Tedjuh',
+  vendor: COMPANY_NAME,
   manufacturerCode: 'Tdjh',
   version: '1.0.0',
   /** JUCE requires exactly four characters; the exporter has always padded with 'x'. */
@@ -44,7 +46,7 @@ export function identityInputsFromPanel(panelDoc, panelFileName = '', overrides 
   const productName = trimmed(settings.pluginName)
     || trimmed(overrides.productName)
     || trimmed(panelDoc?.name)
-    || `CEditor ${String(panelFileName).replace(/\.[^.]+$/, '')}`.trim();
+    || `${PRODUCT_NAME} ${String(panelFileName).replace(/\.[^.]+$/, '')}`.trim();
 
   return {
     guid: trimmed(panelDoc?.panelGuid),

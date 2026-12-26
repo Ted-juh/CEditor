@@ -46,6 +46,7 @@
     requestTrials, roundTrip, roundTripParameters, packingProof, keepPacking,
   } from '../../utils/formatCheck.js';
   import { resolveParams } from '../../generated/dpd/resolve.mjs';
+  import { PRODUCT_NAME } from '../../product.js';
 
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
   // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
@@ -583,7 +584,7 @@
             controller for it: the synth will say which.{/if}
           {#if checking.page}<span class="vmeta">(page {checking.page})</span>{/if}</p>
         {#if !bridged}
-          <p class="note warn"><TriangleAlert size={11} /> Nothing arrives here outside the app. In CEditor, map the
+          <p class="note warn"><TriangleAlert size={11} /> Nothing arrives here outside the app. In {PRODUCT_NAME}, map the
             synth's MIDI input under its device role, and what it sends shows here.</p>
         {/if}
         <div class="row">
@@ -668,7 +669,7 @@
         <p class="vmeta">The value is put back afterwards. The patch's parameters are listed before the synth's own settings.</p>
       {/if}
       {#if !bridged && !sendRequest}
-        <p class="note warn"><TriangleAlert size={11} /> Nothing is sent or heard outside the app. In CEditor, map the
+        <p class="note warn"><TriangleAlert size={11} /> Nothing is sent or heard outside the app. In {PRODUCT_NAME}, map the
           synth's MIDI ports under its device role.</p>
       {/if}
       {#if formatNote}<p class="note warn fmt-note"><TriangleAlert size={11} /> {formatNote}</p>{/if}

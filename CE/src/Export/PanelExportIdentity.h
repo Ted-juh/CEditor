@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include "../ProductName.h"
 
 namespace ceditor::exporter
 {
@@ -98,7 +99,7 @@ inline PanelExportIdentity deriveIdentity (const juce::String& guid,
 {
     PanelExportIdentity id;
     id.guid = guid;
-    id.productName = panelName.isNotEmpty() ? panelName : juce::String ("CEditor Panel");
+    id.productName = panelName.isNotEmpty() ? panelName : juce::String (ceditor::product::defaultPluginName);
     id.vendorName = vendorName;
     id.manufacturerCode = manufacturerCode;
     id.version = version;

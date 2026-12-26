@@ -5,6 +5,7 @@
    * quit, Quit without saving, or Cancel. With nothing unsaved it never opens.
    */
   import { quitPrompt, quitWithoutSaving, saveAndQuit, stayOpen } from '../stores/quitGuard.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   const KIND = {
     panel: 'Panel', script: 'Script workspace', component: 'Component', screen: 'CTRL49 screen', deviceProfile: 'Device profile',
@@ -25,7 +26,7 @@
 {#if prompt}
   <div class="backdrop" role="presentation">
     <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="quit-title" data-testid="quit-dialog">
-      <div class="title" id="quit-title">Quit CEditor?</div>
+      <div class="title" id="quit-title">Quit {PRODUCT_NAME}?</div>
       <p class="lead">{prompt.documents.length === 1 ? 'This has' : `These ${prompt.documents.length} have`} unsaved changes:</p>
       <ul class="list">
         {#each prompt.documents as entry (entry.key)}

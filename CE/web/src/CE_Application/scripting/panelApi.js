@@ -82,6 +82,7 @@ import {
   unknownOptionsMessage, memberRuntime, membersForRuntime, requiresDeviceHost, handlerNamesForRuntime,
   WEBVIEW_ONLY_MEMBERS, isValueMember, memberNames, ALL_HANDLER_NAMES, escapeForRe,
 } from './panelApiRuntime.js';
+import { PRODUCT_NAME } from '../product.js';
 
 export {
   SCRIPT_LANGUAGES, TIER1_LANGUAGES, RUNNABLE_LANGUAGES, SCRIPT_SCOPES, PANEL_TARGET,
@@ -3024,7 +3025,7 @@ export const COMMANDS = [
     notes: [
       'Each is { id, address, enabled }: `id` the profile\'s five bytes as hex text ("7E 21 09 01 00"), `address` "device" or a channel, 1 to 16.',
       'Without fn: the list as last heard, at once. With fn: the device is asked again, and fn is called with the fresh list.',
-      'A MIDI-CI profile is an agreed way for a device to behave, such as a drawbar organ. It is not one of CEditor\'s device profiles.',
+      `A MIDI-CI profile is an agreed way for a device to behave, such as a drawbar organ. It is not one of ${PRODUCT_NAME}'s device profiles.`,
     ],
     params: [
       { name: 'muid', type: 'number', required: true, summary: 'The device.' },

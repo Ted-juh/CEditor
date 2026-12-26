@@ -13,6 +13,7 @@ import {
 } from './customComponentFactory.js';
 import { instantiateCustomComponentPackageControl } from './customComponentPackage.js';
 import { createScript } from '../scripting/scriptModel.js';
+import { PRODUCT_NAME } from '../product.js';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -445,7 +446,7 @@ function makeComponent({
       id: `stress-${slug}`,
       name,
       version: '1.0.0',
-      author: 'CEditor stress test',
+      author: `${PRODUCT_NAME} stress test`,
       description,
       category,
       tags,

@@ -6,6 +6,7 @@
 #include <juce_core/juce_core.h>
 
 #include "Export/PanelExportIdentity.h"
+#include "../ProductName.h"
 
 /**
  * Runtime plugin identity — the compiler-free export path.
@@ -103,7 +104,7 @@ struct SidecarIdentity
  */
 namespace fallback
 {
-    inline juce::String vendorName()      { return "Tedjuh"; }
+    inline juce::String vendorName()      { return ceditor::product::company; }
     inline juce::String manufacturerCode(){ return "Tdjh"; }
     inline juce::String version()         { return "1.0.0"; }
 
@@ -141,7 +142,7 @@ inline SidecarIdentity identityFromPanelDocument (const juce::var& document, con
     // it is a developer convenience on the command line, never part of a shipped export.
     auto productName = setting ("pluginName");
     if (productName.isEmpty()) productName = document.getProperty ("name", juce::var()).toString().trim();
-    if (productName.isEmpty()) productName = "CEditor " + panelFile.getFileNameWithoutExtension();
+    if (productName.isEmpty()) productName = juce::String (ceditor::product::name) + " " + panelFile.getFileNameWithoutExtension();
 
     auto vendor = setting ("vendor");
     if (vendor.isEmpty()) vendor = fallback::vendorName();

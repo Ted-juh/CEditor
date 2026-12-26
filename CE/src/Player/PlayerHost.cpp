@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstring>
 #include <optional>
+#include "../ProductName.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -267,7 +268,7 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
     if (! juce::WebBrowserComponent::areOptionsSupported (options))
     {
         showStatusMessage ("WebView2 Runtime Unavailable",
-                           "CEditor Player could not start the Microsoft Edge WebView2 engine.");
+                           juce::String (ceditor::product::player) + " could not start the Microsoft Edge WebView2 engine.");
         setSize (800, 480);
         return;
     }
