@@ -115,9 +115,10 @@ test('the decisions file names only files that exist and names the survey asks a
 test('no decision reaches a protected hit, the real decisions file included', () => {
   const repo = path.resolve(import.meta.dirname, '..', '..', '..');
   const decisions = JSON.parse(readFileSync(path.join(repo, 'tools/scripts/rename-decisions.json'), 'utf8'));
+  const all = survey(repo);
   for (const file of ['tools/scripts/rename-decisions.json', 'CE/web/test/renameApply.test.js', 'tools/scripts/rename-apply.mjs']) {
     const text = readFileSync(path.join(repo, file), 'utf8');
-    const hits = survey(repo).filter((h) => h.file === file && h.kind === 'text');
+    const hits = all.filter((h) => h.file === file && h.kind === 'text');
     assert.ok(hits.length > 0, file);
     assert.equal(rewriteText(text, hits, decisions).text, text, `${file} is left as it is`);
   }
@@ -134,7 +135,8 @@ test('moves are checked before anything is written', () => {
     assert.throws(() => apply(dir, { edits: [{ file: 'CEditor/data.cepanel', hits: [] }],
                                      moves: [{ from: 'b/Y.cepanel', to: 'b/Y.conspire' }] }, {}, { write: true }), /REFUSED before any change/);
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString(), '', 'nothing changed');
-    assert.throws(() => apply(dir, { edits: [], moves: [] }, { remove: ['CE/src/'] }, { write: true }), /only the \.vite\/ cache/);
+    for (const remove of [['CE/src/'], ['.vite/deps/x.js'], ['.vite']])
+      assert.throws(() => apply(dir, { edits: [], moves: [] }, { remove }, { write: true }), /only `\.vite\/`/, remove[0]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -138,13 +138,13 @@ export function preflight(repo, moves) {
 }
 
 // What `remove` may delete: caches only, never a source.
-export const REMOVABLE = /^\.vite\//;
+export const REMOVABLE = /^\.vite\/$/;
 
 /** Every edit worked out in memory; written only when `write` is set. Moves only with `write`. */
 export function apply(repo, { edits, moves }, decisions = {}, { write = false } = {}) {
   const problems = preflight(repo, moves);
   for (const gone of decisions.remove ?? [])
-    if (!REMOVABLE.test(gone)) problems.push(`remove names ${gone}; only the .vite/ cache may be deleted`);
+    if (!REMOVABLE.test(gone)) problems.push(`remove names ${gone}; only `.vite/`, the committed cache, may be deleted`);
   if (problems.length) throw new Error(`REFUSED before any change:\n  ${problems.join('\n  ')}`);
   const left = [];
   for (const { file, hits } of edits) {
