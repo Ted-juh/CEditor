@@ -14,7 +14,7 @@ its pull request is merged.
 | #97 | Current JSON behaviour | Build `MoValueCorpusTests` in Release and run `ctest --test-dir build/native -C Release -R "^MoValueCorpus$" -V`. Compare the counts with #97. | Check whether MSVC and Windows produce the same numeric results as Linux. |
 | #101 | 9.1, Designer | Check capture isolation in both split positions and in the separate tab as described below. | Windows UI and MIDI input. |
 | #104 | Home checks | In Windows PowerShell 5.1 run `.\tools\scripts\home-checks.ps1 -WhatIf`, then in x64 VS Developer PowerShell run `.\tools\scripts\home-checks.ps1` and compare the printed summary with the dated file. | Linux verification used PowerShell 7 and stand-in commands. |
-| #106 | Step 5.4 module tabs | From New open Forger (components), Interrogator (device profiles) and Diversion (animations) with a panel open. Check document names and the tab overflow menu at 150% scaling. | Windows WebView2 scaling |
+| #106 | Step 5.4 module tabs | From New open Forger (components), Interrogator (device profiles) and Diversion (animations) with a panel open. At 150% scaling check the tab prefix and document name, the overflow menu, the library’s **Open in Forger (components)**, the bindings’ **Interrogator (device profiles)** and the picker’s **Open in Interrogator (device profiles)** for clipping or awkward wrapping. | Windows WebView2 scaling |
 
 When a row is done, tell either agent "#NN checked" (or what failed) and we update it.
 
