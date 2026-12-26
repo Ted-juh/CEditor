@@ -10,8 +10,8 @@ working, ready for review, merged.
 | 3 | INFOrmant part A | claude | review points fixed, second look (codex) | `claude/mo-step-3-informant`, draft PR #92 | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | working | `codex/mo-step-4-plugin` | |
 | - | Decision 1 | Michael | | | |
-| 5 | Rename everything | | free | | Questions 1 and 2 |
-| 6 | Take HoSTage out of CONspire | | free | | Question 5 |
+| 5 | Rename everything | codex (survey only, proposed) | proposed: `rename-survey.mjs`, changes nothing | `codex/mo-step-5-survey` | Questions 1 and 2 |
+| 6 | Take HoSTage out of CONspire | claude | working (Build product waits for question 5) | `claude/mo-step-6-hostage` | Question 5 |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | | free | | |
 | 9 | Interrogator | | free | | |
