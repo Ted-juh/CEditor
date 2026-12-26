@@ -128,7 +128,7 @@
   {#if panel}
     <span class="status-item dim mono">{panel.width}×{panel.height}{panel.modified ? ' •' : ''}</span>
     {#if designer}
-      <span class="status-item dim" title="The Component Designer's grid and snap">grid {designer.snapSize} · snap {designer.snapEnabled ? 'on' : 'off'}</span>
+      <span class="status-item dim" title="Forger's grid and snap">grid {designer.snapSize} · snap {designer.snapEnabled ? 'on' : 'off'}</span>
     {:else}
       <span class="status-item dim">grid {panel.gridEnabled ? 'on' : 'off'} · snap {panel.snapToGrid ? 'on' : 'off'}</span>
     {/if}

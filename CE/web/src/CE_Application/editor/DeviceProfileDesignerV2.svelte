@@ -332,7 +332,7 @@
   <!-- Plain header — this is a tab inside CEditor, not an app of its own.
        (The mockup's fake macOS traffic lights + wordmark shipped here once.) -->
   <div class="titlebar">
-    <div class="crumb">Device Profile Designer · <b>{model?.label ?? profileId ?? 'No profile'}</b></div>
+    <div class="crumb">Interrogator (device profiles) · <b>{model?.label ?? profileId ?? 'No profile'}</b></div>
     <div class="spacer"></div>
     {#if model}
       <div class="device-chip"><span class="led"></span>{model.label} · <b>v{model.version}</b></div>
@@ -342,7 +342,7 @@
   <div class="body">
     <div class="side">
       <div class="profilecard">
-        <div class="pn"><span class="led"></span>{model?.label ?? 'No new-DPD profile'}</div>
+        <div class="pn"><span class="led"></span>{model?.label ?? 'No profile selected'}</div>
         <div class="pm">{familyLabel} family · {paramCount} params · {dumpCount} dumps</div>
       </div>
 
@@ -422,7 +422,7 @@
       <!-- The dirty mark is the visible half of the undo wiring: history knows
            which state was last saved, so undoing back to it clears this again
            instead of leaving it stuck on. -->
-      <div class="ft">Editing the new-DPD model for <b>{model.id}</b>{#if dirty} · <b>unsaved changes</b>{/if}{#if saveStatus} · <b style="color:var(--accent)">{saveStatus}</b>{/if}</div>
+      <div class="ft">Editing the profile for <b>{model.id}</b>{#if dirty} · <b>unsaved changes</b>{/if}{#if saveStatus} · <b style="color:var(--accent)">{saveStatus}</b>{/if}</div>
       <button class="btn" data-tour="dpd-save" onclick={() => save()}>Save to engine</button>
       <button class="btn primary" onclick={() => exportProfile()}>Export portable profile ⇩</button>
     </div>

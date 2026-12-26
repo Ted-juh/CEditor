@@ -70,7 +70,7 @@
     {/if}
   </div>
   {#if !object}
-    <p class="empty">Select a 3D part in the Component Designer, or draw one with the 3D tool: a knob CEditor renders from its objects, each with a shape, a material and a motion, lit by the set's lamp.</p>
+    <p class="empty">Select a 3D part in Forger (components), or draw one with the 3D tool: a knob CEditor renders from its objects, each with a shape, a material and a motion, lit by the set's lamp.</p>
   {:else}
     <div class="objects" role="listbox" aria-label="Objects">
       {#each recipe.objects as each, i (i)}

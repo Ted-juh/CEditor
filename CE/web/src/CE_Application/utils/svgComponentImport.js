@@ -1488,7 +1488,7 @@ export function planSvgComponentImport(text, { fileName = '', files = {}, geomet
   if (noted.has('link')) warnings.push(`Linked pictures that could not be read: ${list('link')}. Keep them beside the SVG, or embed them before exporting.`);
   if (noted.has('use')) warnings.push(`References to nothing in the file: ${list('use')}.`);
   if (noted.has('loop')) warnings.push(`References that loop back to what holds them, not drawn (as SVG does not draw them): ${list('loop')}.`);
-  if (noted.has('effect')) warnings.push(`SVG filters read as the layer's own blur, drop shadows or colour filters, which the Component Designer edits: ${list('effect')}.`);
+  if (noted.has('effect')) warnings.push(`SVG filters read as the layer's own blur, drop shadows or colour filters, which Forger (components) edits: ${list('effect')}.`);
   if (noted.has('filter')) warnings.push(`Drawn as pictures of themselves, with their SVG filters (blur, drop shadow, lighting) as SVG draws them: ${list('filter')}. They are pictures, not shapes to edit.`);
   if (noted.has('blend')) warnings.push(`Groups with a blend mode, each drawn as a picture of itself so it blends as one: ${list('blend')}.`);
   if (noted.has('unknown')) warnings.push(`Not read: ${list('unknown')}.`);

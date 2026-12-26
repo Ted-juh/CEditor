@@ -602,7 +602,7 @@ export const editorTabs = derived(
     for (const panelId of $animationDesignerTabs) {
       const panel = $panels.find((entry) => entry.id === panelId);
       if (!panel) continue;
-      tabs.push({ id: panelId, tabType: 'animation', name: `Animation · ${panel.name}`, modified: false });
+      tabs.push({ id: panelId, tabType: 'animation', name: panel.name, modified: false });
     }
 
     return tabs;

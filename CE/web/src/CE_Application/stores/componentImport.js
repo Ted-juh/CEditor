@@ -41,7 +41,7 @@ export function importComponentText(text, fileName = '') {
   if (imported.length === 1 && envelopes.length === 1) {
     const [entry] = imported;
     openComponentLibraryEntry(entry);
-    notify(`Imported ${entry.name} ${entry.version} into your library, and opened it in the Component Designer.`);
+    notify(`Imported ${entry.name} ${entry.version} into your library, and opened it in Forger (components).`);
   } else if (imported.length) {
     notify(`Imported ${imported.length} component${imported.length === 1 ? '' : 's'} into your library.`
       + (failures.length ? ` ${failures.length} could not be: ${failures[0].name}, ${failures[0].reason}.` : ''),

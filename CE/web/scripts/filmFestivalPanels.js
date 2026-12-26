@@ -263,7 +263,7 @@ function starSky(f, cname) {
 function starWars() {
   const f = film('starwars', 'Star Wars');
   starSky(f, 'Sky');
-  f.label('Before', 'Previously, in the Animation Designer....', 40, 180, 640, 40, { size: 22, colour: 'FF4BD5EE', family: 'Barlow', weight: 500 });
+  f.label('Before', 'Previously, in Diversion (animations)....', 40, 180, 640, 40, { size: 22, colour: 'FF4BD5EE', family: 'Barlow', weight: 500 });
   f.label('Logo', 'STAR WARS', 40, 130, 640, 130, { size: 104, colour: 'FFFFE81F', spacing: 4 });
   const lines = ['Episode XI', 'THE PANELS AWAKEN', 'Nine effects were not enough.', 'From a forgotten branch the', 'designers forged two more:', 'PART, that opens words like', 'doors, and REEL, that rolls', 'every letter into place....'];
   lines.forEach((words, i) => f.label(`Line${i + 1}`, words, 110, 398, 500, 34, { size: i < 2 ? 26 : 22, colour: 'FFFFE81F', family: 'Barlow Semi Condensed', weight: i < 2 ? 700 : 500 }));

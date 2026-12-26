@@ -30,7 +30,7 @@ each profile when it lists them (`DeviceProfileEngine::getCatalogSummary`), so c
 open a hundred profiles' parameters.
 
 Two profiles are kept but not offered: `roland-gaia` (15 parameters, made by hand) and
-`roland-gaia-dpd` (the Device Profile Designer's 40), both earlier versions of `roland-gaia-sh01`,
+`roland-gaia-dpd` (Interrogator's 40), both earlier versions of `roland-gaia-sh01`,
 which covers the whole SH-01 and is now named plainly **Roland GAIA SH-01**. Panels that name the
 older two still load them. The internal test profiles are not offered either.
 
@@ -655,14 +655,14 @@ These are recorded in [known issues](known-issues.md#device-profiles) with what 
 - **The preview engine does not check ranges.** The JavaScript engine compiles a value outside a
   parameter's range where the C++ engine refuses it, so a preview can show a message the program
   would not send.
-- **The largest profiles take a moment to open in the Device Profile Designer.** It converts the
+- **The largest profiles take a moment to open in Interrogator (device profiles).** It converts the
   profile each time it opens one: about 2.5 seconds for a KRONOS drum kit (20,352 parameters), 1.7
   for a FANTOM, under one for most. A drum kit's Bulk dumps screen takes about 3 more the first time
   it is shown, most of it checking the dump's round trip.
 
-## In the Device Profile Designer
+## In Interrogator (device profiles)
 
-The profiles are written in the format the engine reads. The Device Profile Designer opens each as a
+The profiles are written in the format the engine reads. Interrogator (device profiles) opens each as a
 DPD model, converted from the profile when it opens (`CE/dpd/from-legacy-core.mjs`): the parameters
 with their names, groups, ranges and choices and the message each is sent with, the message shapes,
 and the dumps with their framing, checksum and layout. SysEx written out in full for each parameter
@@ -875,7 +875,7 @@ authoring note.
 
 | Profile | Instrument | Family | Talks in | Parameters | Read from | Made by |
 |---|---|---|---|---:|---|---|
-| `generic-cc-dpd` | Generic MIDI CC (from DPD) | — | Control changes | 10 | — | Device Profile Designer |
+| `generic-cc-dpd` | Generic MIDI CC (from DPD) | — | Control changes | 10 | — | Interrogator (device profiles) |
 
 ### Gotharman (5)
 
@@ -1132,7 +1132,7 @@ authoring note.
 | `roland-sd-90` | Roland SD-90 | SD | SysEx parameters and dumps | 10,124 | SD-90 MIDI Implementation (version 1.02, December 12, 2001) | `roland/make-profiles.mjs` |
 | `roland-gaia-sh01` | Roland GAIA SH-01 | SH | SysEx parameters and dumps | 882 | Roland SH-01 GAIA MIDI Implementation (v1.01, Sep 2010) | before these tools |
 | `roland-gaia` | Roland GAIA SH-01 | SH | SysEx parameters | 15 | Roland SH-01 GAIA MIDI Implementation (v1.01, Sep 2010) | before these tools |
-| `roland-gaia-dpd` | Roland GAIA SH-01 (from DPD) | SH | SysEx parameters | 40 | — | Device Profile Designer |
+| `roland-gaia-dpd` | Roland GAIA SH-01 (from DPD) | SH | SysEx parameters | 40 | — | Interrogator (device profiles) |
 | `roland-sh-201` | Roland SH-201 | SH | SysEx parameters and dumps | 766 | Roland SH-201 MIDI Implementation | before these tools |
 | `roland-sh-32` | Roland SH-32 | SH | SysEx parameters and dumps | 4,827 | SH-32 MIDI Implementation (version 1.00, Dec. 12, 2001) | `roland/make-profiles.mjs` |
 | `roland-sh-4d` | Roland SH-4d | SH | Control changes | 32 | SH-4d Owner's Manual, MIDI implementation chart (version 2.00) | `roland/make-cc-profiles.mjs` |
@@ -1244,7 +1244,7 @@ authoring note.
 
 | Profile | Instrument | Family | Talks in | Parameters | Read from | Made by |
 |---|---|---|---|---:|---|---|
-| `yamaha-an1x-dpd` | Yamaha AN1x (from DPD) | AN | SysEx parameters and dumps | 1,296 | — | Device Profile Designer |
+| `yamaha-an1x-dpd` | Yamaha AN1x (from DPD) | AN | SysEx parameters and dumps | 1,296 | — | Interrogator (device profiles) |
 | `yamaha-cp1` | Yamaha CP1 | CP | SysEx parameters and dumps | 122 | CP1 Data List | `yamaha/make-profiles.mjs` |
 | `yamaha-cp4-stage` | Yamaha CP4 STAGE | CP | SysEx parameters and dumps | 277 | CP4 STAGE/CP40 STAGE Data List (A0) | `yamaha/make-profiles.mjs` |
 | `yamaha-cp40-stage` | Yamaha CP40 STAGE | CP | SysEx parameters and dumps | 277 | CP4 STAGE/CP40 STAGE Data List (A0) | `yamaha/make-profiles.mjs` |

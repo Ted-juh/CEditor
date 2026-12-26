@@ -53,7 +53,7 @@ try {
   await page.evaluate(() => window.__workflow.bind({ parameterId: 'filter.cutoff' }));
   await address(/^DT1 10 00 01 [0-9A-F]{2}$/);
   await page.evaluate(() => window.__workflow.bind({ parameterId: 'no.such.parameter' }));
-  await address(/^addr → DPD$/);
+  await address(/^addr → profile$/);
   await page.keyboard.press('Escape');
   await page.locator('.dev-details').waitFor({ state: 'detached' });
 

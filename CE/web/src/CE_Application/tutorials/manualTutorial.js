@@ -19,7 +19,7 @@ export const manualTutorial = {
     {
       id: 'designer',
       title: 'A new device profile',
-      text: 'A device profile lists every setting of a synth and the MIDI that changes it. The Device Profile Designer makes one; it opens in a tab of its own.',
+      text: 'A device profile lists every setting of a synth and the MIDI that changes it. Interrogator (device profiles) makes one; it opens in a tab of its own.',
       hints: [
         { target: '[data-tour="menu-new-device-profile"]', area: '.dropdown', text: 'Click New Device Profile.' },
         { target: '[data-tour="menu-File"]', text: 'Open the File menu.' },

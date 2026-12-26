@@ -514,7 +514,7 @@
                       </optgroup>
                     </select>
                     {#if named}
-                      <button type="button" disabled title="A library component is edited in the Component Designer, from the Library">Edit on Panel</button>
+                      <button type="button" disabled title="A library component is edited in Forger (components), from the Library">Edit on Panel</button>
                       <button type="button" onclick={() => clearFamilyComponent(type)} title={`Back to ${draft.name}'s own ${familyLabel(type).toLowerCase()}`}>Reset</button>
                     {:else}
                       <button type="button" onclick={() => editOnPanel(type)} disabled={!targetPanel} title={targetPanel ? `Place one of ${draft.name}'s ${familyLabel(type).toLowerCase()} on ${panelName} to style, then Apply to Set` : 'Open a panel first'}>Edit on Panel</button>

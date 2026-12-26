@@ -141,7 +141,7 @@
     refreshDeviceProfiles();
     openProfilePicker({
       title: 'Open Device Profile',
-      actionLabel: 'Open in Designer',
+      actionLabel: 'Open in Interrogator (device profiles)',
       selectedId: get(selectedDeviceProfileId),
       panelProfileIds: [panelProfileId()],
       onPick: (id, profile) => openDeviceProfileEntry({ id, name: profile?.name || id }),
@@ -244,7 +244,7 @@
       { label: 'New Script Workspace', action: () => newScriptWorkspace() },
       { label: 'Open Script Workspace', action: () => openScriptWorkspaceFromFile() },
       // The panel in front's Animation Designer: its own tab (components/animationDesigner).
-      { label: 'Animation Designer', enabled: !!$activePanel, action: () => openAnimationDesigner() },
+      { label: 'Diversion (animations)', enabled: !!$activePanel, action: () => openAnimationDesigner() },
       // The CTRL49 keyboard's screens: pages of encoder assignments, saved as the .assignment.json
       // the native bridge loads (stores/screenBuilder.js). Reachable only from the start screen
       // before, and only while no document was open.

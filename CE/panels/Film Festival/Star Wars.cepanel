@@ -150,7 +150,7 @@
         "Core": {"name":"Before","id":"ctrl_1728179645001","controlType":"Label"},
         "Transform": {"x":40,"y":180,"width":640,"height":40},
         "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
-        "Text": {"content":"Previously, in the Animation Designer....","_children":{"Fill":{"colour":"FF4BD5EE"},"Font":{"family":"Barlow","weight":"Medium","weightValue":500,"size":22}}}
+        "Text": {"content":"Previously, in Diversion (animations)....","_children":{"Fill":{"colour":"FF4BD5EE"},"Font":{"family":"Barlow","weight":"Medium","weightValue":500,"size":22}}}
       },
       "_type": "Control"
     },

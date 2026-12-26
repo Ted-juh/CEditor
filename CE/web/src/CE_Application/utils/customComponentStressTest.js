@@ -1117,7 +1117,7 @@ end
   return panel;
 }
 
-export const CUSTOM_COMPONENT_STRESS_NOTES = `Custom Component Designer stress notes
+export const CUSTOM_COMPONENT_STRESS_NOTES = `Forger (components) stress notes
 
 Generated 14 saved custom components and loaded package instances into one panel:
 1. Neon Dial - circular arc/tick dial with pointer binding.

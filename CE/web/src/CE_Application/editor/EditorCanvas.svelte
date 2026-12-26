@@ -966,18 +966,18 @@
   <div class="canvas-area">
     {#key `${$activeEditorTab?.type ?? 'panel'}:${$activeEditorTab?.id ?? 'none'}:${canvasPanel?.id ?? 'none'}`}
       {#if componentSurfaceWorkspaceActive}
-        <section class="component-workspace" aria-label="Component Designer Workspace">
+        <section class="component-workspace" aria-label="Forger (components) Workspace">
           <header class="component-workspace-header">
             <div class="component-workspace-title">
               <span>{$activeEditorTab?.type === 'component' ? 'Component Document' : 'Panel Canvas'}</span>
-              <span>Component Designer</span>
+              <span>Forger (components)</span>
               <strong>{selectedCustomComponentName}</strong>
             </div>
             <!-- No undo and redo here: the properties panel's toolbar has them, and in the designer
                  that panel is always on screen (utils/workspaceChrome.js), so this was a second pair. -->
             <div class="component-workspace-actions">
               {#if $componentDesignerStatus?.kind}
-                <div class="component-workspace-status" aria-label="Component designer status">
+                <div class="component-workspace-status" aria-label="Forger (components) status">
                   <span title={`Canvas size: ${$componentDesignerStatus.artboard}`}>Canvas <strong>{$componentDesignerStatus.artboard}</strong></span>
                   <span><strong>{$componentDesignerStatus.layerCount}</strong> {$componentDesignerStatus.layerCount === 1 ? 'layer' : 'layers'}</span>
                   <span><strong>{$componentDesignerStatus.zoneCount}</strong> {$componentDesignerStatus.zoneCount === 1 ? 'hit zone' : 'hit zones'}</span>
@@ -1021,7 +1021,7 @@
         </section>
       {:else if standaloneComponentTabLoading}
         <div class="workspace-empty-state">
-          <span class="workspace-empty-eyebrow">Component Designer</span>
+          <span class="workspace-empty-eyebrow">Forger (components)</span>
           <strong>Preparing component document</strong>
         </div>
       {:else if splitVisibleForActiveTab && splitDeviceProfileId && canvasPanel}
@@ -1133,7 +1133,7 @@
           {#await loadAnimationDesigner() then AnimationDesigner}
             <AnimationDesigner panelId={$activeEditorTab.id} />
           {:catch error}
-            <p class="designer-load-error" role="alert">The Animation Designer could not be loaded: {error?.message ?? error}</p>
+            <p class="designer-load-error" role="alert">Diversion (animations) could not be loaded: {error?.message ?? error}</p>
           {/await}
         {/key}
       {:else if $activeEditorTab?.type === 'script'}
@@ -1163,12 +1163,12 @@
               type="button"
               class="component-workspace-launch"
               data-testid="component-designer-launch"
-              aria-label="Open Component Designer"
-              title="Open Component Designer"
+              aria-label="Open Forger (components)"
+              title="Open Forger (components)"
               onpointerdown={(event) => event.stopPropagation()}
               onclick={launchComponentWorkspace}
             >
-              Component Designer
+              Forger (components)
             </button>
           </div>
         {/if}

@@ -36,7 +36,7 @@ test('it opens on the panel in front, in a tab of its own, named for the panel',
   assert.deepEqual(get(activeEditorTab), { type: 'animation', id });
   assert.deepEqual(get(animationDesignerTabs), [id]);
   const tab = get(editorTabs).find((entry) => entry.tabType === 'animation');
-  assert.equal(tab.name, 'Animation · Wave Demo');
+  assert.equal(tab.name, 'Wave Demo');
   assert.equal(tab.id, id);
   // Opened again, it goes to the same tab.
   setActiveEditorTab({ type: 'panel', id });

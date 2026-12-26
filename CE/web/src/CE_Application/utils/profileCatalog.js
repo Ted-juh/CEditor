@@ -15,7 +15,7 @@
  */
 export const SUPERSEDED_PROFILES = Object.freeze({
   'roland-gaia': { by: 'roland-gaia-sh01', note: 'The first GAIA SH-01 profile: 15 parameters, made by hand.' },
-  'roland-gaia-dpd': { by: 'roland-gaia-sh01', note: "The Device Profile Designer's own GAIA SH-01 profile: 40 parameters." },
+  'roland-gaia-dpd': { by: 'roland-gaia-sh01', note: "Interrogator's own GAIA SH-01 profile: 40 parameters." },
 });
 
 const INTERNAL_FAMILY = 'Internal Test';

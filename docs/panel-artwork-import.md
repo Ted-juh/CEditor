@@ -204,7 +204,7 @@ worked on, by the same rules as the SVG update below. Controls are matched to th
 
 Where the panel importers make a panel with the drawing as its picture, these make the drawing the
 control: a custom component, every shape (SVG, PDF, Illustrator) or layer (Photoshop) one of its
-layers, opened in the Component Designer to change and save (`utils/svgComponentImport.js`,
+layers, opened in Forger (components) to change and save (`utils/svgComponentImport.js`,
 `utils/psdComponentImport.js`). A PDF or an `.ai` is read as an SVG first, as for a panel above; its
 parts are named by its top-level layers, and the notice lists them.
 
@@ -223,7 +223,7 @@ parts are named by its top-level layers, and the notice lists them.
   joining the opacity; gradient stops are placed as SVG places them. A shape's own `mix-blend-mode`
   is its layer's, and so is a group's that holds one shape. A filter that is a blur or a drop shadow
   (as Inkscape, Illustrator and `feDropShadow` write them) on a shape is the layer's own blur or
-  shadow, which the Component Designer edits; so are its colour primitives (`saturate`,
+  shadow, which Forger (components) edits; so are its colour primitives (`saturate`,
   `hueRotate`, a grayscale, sepia, brightness or invert matrix, a component transfer that is
   brightness, contrast or invert) where the filter works in sRGB (`color-interpolation-filters`;
   SVG's default, linearRGB, changes colours differently) and they come in the order the layer's
@@ -268,7 +268,7 @@ of it there (`…Bounce`). Any other picture is changed in proportion, each pixe
 proportion to it; so too a layer that only follows another's colour (a turning part's reflection in
 a metal). Worked out on the pixels once per colour, before the outline mixing and the baking of
 parts that never change, so the editor, the Player, an exported plug-in and the filmstrip baker all
-draw the same picture. The Component Designer's look bar and the Colors dock edit it;
+draw the same picture. Forger's look bar and the Colors dock edit it;
 light (a picture that multiplies, adds or dodges, or is named shading, highlights, shadow,
 reflection, shine or bounce) has none, and points to the layer it lights. `Fill.imageTint` stays the
 30 % wash it is for panel backgrounds and textures.
@@ -313,7 +313,7 @@ group's blend mode).
 **File › New Component from 3D Model…** opens a glTF file, the exchange format Blender writes with
 File › Export › glTF 2.0 (a `.glb`, or a `.gltf` and the files it names beside it, which the desktop
 app reads from there; the browser cannot, and asks for a `.glb`). It makes a component whose 3D part
-(the Component Designer's, rendered by CEditor with three.js) is the model's objects
+(Forger's, rendered by CEditor with three.js) is the model's objects
 (`utils/scene3dGltf.js`):
 
 - Each top-level object is an object of the 3D part, moving by the words of its name, as the other

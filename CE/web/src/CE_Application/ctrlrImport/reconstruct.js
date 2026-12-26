@@ -421,7 +421,7 @@ export function planReconstruction(read, { profileId = '', deviceRole = 'primary
     notes.push(`${missingPictures.size} picture(s) are not in the file, so their controls are drawn plainly: `
       + [...missingPictures].map(([pictureName, why]) => `${pictureName} — ${why}`).join('; ') + '.');
   }
-  if (painted) notes.push(`${painted} component(s) drew themselves with a Lua paint callback. They are placed as plain boxes: rebuild that look in the Component Designer if it matters.`);
+  if (painted) notes.push(`${painted} component(s) drew themselves with a Lua paint callback. They are placed as plain boxes: rebuild that look in Forger (components) if it matters.`);
   if (unknown.length) notes.push(`${unknown.length} component(s) of a kind CEditor has no control for are placed as labels: ${[...new Set(unknown.map((e) => e.ctrlrType))].join(', ')}.`);
   if (unbound.length) notes.push(`${unbound.length} control(s) are placed but bound to nothing: their modulator did not become a parameter.`);
 

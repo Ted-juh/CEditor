@@ -40,7 +40,7 @@ and because each one will look like an oversight to the next person who finds it
 
 ---
 
-## Standing decisions from the custom-component designer reviews
+## Standing decisions from Forger (components) reviews
 
 The 2026-07-12 workspace review and the 2026-08-14 properties-panel review are both closed and
 retired. These are the things they raised that were deliberately **not** done, kept because each one
