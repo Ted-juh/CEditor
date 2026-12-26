@@ -1,0 +1,169 @@
+// INFOrmant's page (Modus Operandi plan, step 3): the MIDI decoder, the list, and the page's
+// separation from CEditor's editor code.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  appendBatch, describeMidi, filterRows, formatTime, noteName, parseHex, ROW_LIMIT,
+} from '../src/Informant/midiDescribe.js';
+import { portKey, tickMessage } from '../src/Informant/ports.js';
+import { readInformantLicences } from '../vite.informant.config.js';
+import { EMBEDDED_PAGES } from '../scripts/embed-web.mjs';
+
+const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pageFolder = path.join(web, 'src/Informant');
+
+test('notes are named with middle C as C3', () => {
+  assert.equal(noteName(60), 'C3');
+  assert.equal(noteName(61), 'C#3');
+  assert.equal(noteName(0), 'C-2');
+  assert.equal(noteName(127), 'G8');
+});
+
+test('channel messages are named, with the channel counted from 1', () => {
+  assert.deepEqual(describeMidi([0x90, 60, 100]), { kind: 'Note On', channel: 1, detail: 'C3 (60), velocity 100' });
+  assert.deepEqual(describeMidi([0x9f, 60, 0]), { kind: 'Note Off', channel: 16, detail: 'C3 (60), velocity 0' });
+  assert.equal(describeMidi([0x83, 64, 40]).kind, 'Note Off');
+  assert.equal(describeMidi([0xb0, 74, 90]).detail, 'CC 74 Cutoff = 90');
+  assert.equal(describeMidi([0xb0, 3, 9]).detail, 'CC 3 = 9');
+  assert.equal(describeMidi([0xc2, 0]).detail, 'program 1 (0)');
+  assert.equal(describeMidi([0xc2, 0]).channel, 3);
+  assert.equal(describeMidi([0xd0, 77]).kind, 'Channel Pressure');
+  assert.equal(describeMidi([0xa0, 60, 5]).kind, 'Poly Pressure');
+});
+
+test('pitch bend reads from the centre', () => {
+  assert.equal(describeMidi([0xe0, 0x00, 0x40]).detail, '0');
+  assert.equal(describeMidi([0xe0, 0x7f, 0x7f]).detail, '+8191');
+  assert.equal(describeMidi([0xe0, 0x00, 0x00]).detail, '-8192');
+});
+
+test('a SysEx names its maker and its real length, also when the program cut it', () => {
+  assert.equal(describeMidi([0xf0, 0x41, 0x10, 0x42, 0x12, 0xf7]).detail, 'Roland, 6 bytes');
+  assert.equal(describeMidi([0xf0, 0x00, 0x20, 0x29, 0x02, 0xf7]).detail, 'Novation, 6 bytes');
+  assert.equal(describeMidi([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]).detail, 'Universal (non-real-time), 6 bytes');
+  assert.equal(describeMidi([0xf0, 0x55, 0xf7]).detail, 'maker 55, 3 bytes');
+  assert.equal(describeMidi([0xf0, 0x41, 0x10], 4000).detail, 'Roland, 4000 bytes');
+  assert.match(describeMidi([0xf0, 0x41, 0x10]).detail, /no F7/);
+});
+
+test('system messages are named', () => {
+  assert.equal(describeMidi([0xf8]).kind, 'Clock');
+  assert.equal(describeMidi([0xfe]).kind, 'Active Sensing');
+  assert.equal(describeMidi([0xfa]).kind, 'Start');
+  assert.equal(describeMidi([0xf2, 0x10, 0x01]).detail, '144 sixteenths');
+  assert.equal(describeMidi([0xf9]).kind, 'System F9');
+  assert.equal(describeMidi([0x40, 0x10]).kind, 'Data (no status)');
+  assert.equal(describeMidi([]).kind, 'Empty');
+});
+
+test('the hex the program sends is read back to bytes', () => {
+  assert.deepEqual(parseHex('90 3C 64'), [0x90, 0x3c, 0x64]);
+  assert.deepEqual(parseHex(' f0  7e zz f7 '), [0xf0, 0x7e, 0xf7]);
+  assert.deepEqual(parseHex(undefined), []);
+});
+
+test('a batch becomes numbered rows, with the port named, and the list keeps the newest', () => {
+  const batch = {
+    messages: [
+      { port: 2, t: 1500.25, hex: '90 3C 64', length: 3 },
+      { port: 9, t: 1501, hex: 'F0 41 10', length: 900 },
+    ],
+    dropped: 0,
+  };
+  const { rows, nextNumber } = appendBatch([], batch, 1, { 2: 'Fantom-6' });
+  assert.equal(nextNumber, 3);
+  assert.equal(rows[0].portName, 'Fantom-6');
+  assert.equal(rows[0].kind, 'Note On');
+  assert.equal(rows[1].portName, 'port 9');
+  assert.equal(rows[1].length, 900);
+  assert.equal(rows[1].detail, 'Roland, 900 bytes');
+
+  const same = [];
+  assert.equal(appendBatch(same, { messages: [] }, 5).rows, same);
+
+  const many = { messages: Array.from({ length: ROW_LIMIT + 10 }, (_, i) => ({ port: 1, t: i, hex: 'F8', length: 1 })) };
+  const capped = appendBatch([], many, 1);
+  assert.equal(capped.rows.length, ROW_LIMIT);
+  assert.equal(capped.rows[0].number, 11);
+});
+
+test('the find box matches words and bytes in any case', () => {
+  const { rows } = appendBatch([], {
+    messages: [
+      { port: 1, t: 0, hex: '90 3C 64', length: 3 },
+      { port: 1, t: 1, hex: 'B0 4A 10', length: 3 },
+      { port: 1, t: 2, hex: 'F0 41 F7', length: 3 },
+    ],
+  }, 1, { 1: 'Fantom' });
+  assert.equal(filterRows(rows, '').length, 3);
+  assert.equal(filterRows(rows, 'cutoff').length, 1);
+  assert.equal(filterRows(rows, 'f0 41').length, 1);
+  assert.equal(filterRows(rows, 'NOTE').length, 1);
+  assert.equal(filterRows(rows, 'fantom').length, 3);
+});
+
+test('times show seconds to the millisecond', () => {
+  assert.equal(formatTime(12345.6), '12.346 s');
+  assert.equal(formatTime(-4), '0.000 s');
+  assert.equal(formatTime('x'), '0.000 s');
+});
+
+test("the page imports only its own files, svelte and its licences: none of CEditor's code", () => {
+  const files = readdirSync(pageFolder).filter((f) => /\.(js|svelte)$/.test(f));
+  assert.ok(files.includes('Informant.svelte') && files.includes('main.js'));
+  for (const file of files) {
+    const text = readFileSync(path.join(pageFolder, file), 'utf8');
+    const imports = [...text.matchAll(/\bimport\b[^'"]*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    for (const source of imports) {
+      const allowed = source === 'svelte' || source === 'virtual:informant-licences'
+        || (/^\.\/[^/]+$/.test(source) && files.includes(source.slice(2)));
+      assert.ok(allowed, `${file} imports ${source}`);
+    }
+  }
+});
+
+test('the licences are read from the vendored libraries, whole', () => {
+  const licences = readInformantLicences();
+  assert.deepEqual(licences.map((l) => l.name), ['choc', 'libremidi', 'WebView2Loader']);
+  assert.match(licences[0].text, /ISC|Permission to use, copy, modify/);
+  assert.match(licences[1].text, /RtMidi/);
+  assert.match(licences[2].text, /^Microsoft WebView2Loader\.dll redistributable file license:/);
+  assert.match(licences[2].text, /POSSIBILITY OF SUCH DAMAGE\.$/);
+  assert.ok(licences[2].text.length < 4000, 'only the licence, not the DLL beside it');
+});
+
+test("INFOrmant is not one of CEditor's pages", () => {
+  assert.ok(!EMBEDDED_PAGES.includes('informant.html'));
+  assert.doesNotMatch(readFileSync(path.join(web, 'vite.config.js'), 'utf8'), /informant/i);
+});
+
+test('two inputs with the same names are two rows', () => {
+  const a = { displayName: 'out', portName: 'out', deviceName: 'Sequencer', handle: '8388608' };
+  const b = { displayName: 'out', portName: 'out', deviceName: 'Sequencer', handle: '8454144' };
+  assert.notEqual(portKey(a), portKey(b));
+  const absent = { displayName: 'out', portName: 'out', deviceName: 'Sequencer', handle: '' };
+  const otherClient = { ...absent, deviceName: 'Arpeggiator' };
+  assert.notEqual(portKey(absent), portKey(otherClient));
+  assert.notEqual(portKey(absent), portKey(a));
+});
+
+test('a tick on a port that has gone says so at the top; a row\'s own error stays on its row', () => {
+  const gone = '"Fantom-6: Fantom-6 MIDI 1" is no longer there, so nothing was opened.';
+  assert.equal(tickMessage({ error: gone, ports: [{ handle: '30', error: '' }] }), gone);
+  const busy = 'Another program is using it.';
+  assert.equal(tickMessage({ error: busy, ports: [{ handle: '30', error: busy }] }), '');
+  assert.equal(tickMessage({ error: '', ports: [] }), '');
+});
+
+test('"Look again" asks the program to reconcile, which retries ticked inputs that did not open', () => {
+  const page = readFileSync(path.join(pageFolder, 'Informant.svelte'), 'utf8');
+  assert.match(page, /async function refresh\(\) \{[^}]*call\('refresh'\)/);
+  assert.match(page, /onclick=\{refresh\}>Look again</);
+  const program = readFileSync(path.join(web, '..', 'informant', 'src', 'Main.cpp'), 'utf8');
+  assert.match(program, /if \(command == "refresh"\)\s*\{\s*inputs->reconcile\(\);/);
+});
