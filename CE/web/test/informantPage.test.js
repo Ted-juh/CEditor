@@ -117,6 +117,7 @@ test('times show seconds to the millisecond', () => {
 // step 8.2). These and nothing else of the editor's; and they in turn import only each other.
 const SHARED_READERS = [
   '../CE_Application/utils/inboundParameterIndex.js',
+  '../CE_Application/utils/inboundNrpn.js',
   '../CE_Application/utils/nrpn.js',
   '../CE_Application/utils/midiNoteInput.js',
   '../CE_Application/stores/deviceProfileLocalEngine.js',
