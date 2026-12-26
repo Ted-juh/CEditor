@@ -25,10 +25,10 @@ working, ready for review, merged.
 | - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, draft #109 | `240c1db`, ready for review |
 | 7 | Our own value type | | free | | |
-| 8 | INFOrmant part B | | free | | |
+| 8 | INFOrmant part B | 8.2 and 8.3 (names from the JS engine, the page in CONspire): claude; 8.1 (C++ engine) waits for Decision 1 | working | `claude/mo-step-8-names` | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
 | 10 | CONspire itself without JUCE | | free | | |
-| 11 | Forger | | free | | |
+| 11 | Forger | 11.1 map and short plan: codex | working | `FORGER.md` on the hub | owner sees the plan first |
 | 12 | Exported plugins without JUCE | | free | | Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
