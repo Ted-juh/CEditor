@@ -25,11 +25,14 @@ import {
   localCompileParameter,
   localMatchIdentityReply,
   localParseDumpMessage,
-  localProfileMode,
   normalizeHex,
-  parseProfileSourceText,
   validateLocalProfileSource,
 } from './deviceProfileLocalEngine.js';
+import {
+  localProfileMode,
+  parseProfileSourceText,
+  profileSourceText,
+} from './deviceProfileSource.js';
 import { initDeviceProfileBridge } from './deviceProfileSession.js';
 import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 
@@ -178,7 +181,7 @@ export function validateProfileSource(profileId, source) {
   initDeviceProfileBridge();
   latestProfileSourceValidation.set({ profileId, running: true });
   if (!isJuceAvailable()) {
-    latestProfileSourceValidation.set(validateLocalProfileSource(profileId, source));
+    latestProfileSourceValidation.set(validateLocalProfileSource(profileId, profileSourceText(profileId, source)));
     return;
   }
   validateDeviceProfileSource({

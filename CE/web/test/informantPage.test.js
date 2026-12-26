@@ -113,18 +113,49 @@ test('times show seconds to the millisecond', () => {
   assert.equal(formatTime('x'), '0.000 s');
 });
 
-test("the page imports only its own files, svelte and its licences: none of CEditor's code", () => {
+// The editor's own reading of incoming MIDI, which the page uses to name what a synth sends (plan
+// step 8.2). These and nothing else of the editor's; and they in turn import only each other.
+const SHARED_READERS = [
+  '../CE_Application/utils/inboundParameterIndex.js',
+  '../CE_Application/utils/nrpn.js',
+  '../CE_Application/utils/midiNoteInput.js',
+  '../CE_Application/stores/deviceProfileLocalEngine.js',
+];
+const SHARED_SUPPORT = [
+  'src/CE_Application/stores/deviceConstants.js',
+  'src/CE_Application/utils/checksums.js',
+];
+// Import statements, not the word in a comment: an `import` at the start of a line, up to its `from`.
+const importsOf = (file) => [...readFileSync(file, 'utf8')
+  .matchAll(/^\s*import\s+(?:[^;'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+
+test("the page imports only its own files, svelte, its licences and the editor's MIDI readers", () => {
   const files = readdirSync(pageFolder).filter((f) => /\.(js|svelte)$/.test(f));
   assert.ok(files.includes('Informant.svelte') && files.includes('main.js'));
   for (const file of files) {
-    const text = readFileSync(path.join(pageFolder, file), 'utf8');
-    const imports = [...text.matchAll(/\bimport\b[^'"]*['"]([^'"]+)['"]/g)].map((m) => m[1]);
-    for (const source of imports) {
+    for (const source of importsOf(path.join(pageFolder, file))) {
       const allowed = source === 'svelte' || source === 'virtual:informant-licences'
-        || (/^\.\/[^/]+$/.test(source) && files.includes(source.slice(2)));
+        || (/^\.\/[^/]+$/.test(source) && files.includes(source.slice(2)))
+        || SHARED_READERS.includes(source);
       assert.ok(allowed, `${file} imports ${source}`);
     }
   }
+});
+
+test("the editor's MIDI readers the page uses import none of the editor's stores, bridge or views", () => {
+  const allowed = new Set([...SHARED_READERS.map((s) => path.resolve(pageFolder, s)), ...SHARED_SUPPORT.map((s) => path.join(web, s))]);
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    assert.ok(allowed.has(file), `${path.relative(web, file)} is reached from INFOrmant's page`);
+    for (const source of importsOf(file)) {
+      assert.ok(source.startsWith('.'), `${path.relative(web, file)} imports the package ${source}`);
+      visit(path.resolve(path.dirname(file), source));
+    }
+  };
+  for (const reader of SHARED_READERS) visit(path.resolve(pageFolder, reader));
+  assert.equal(seen.size, allowed.size, 'every listed file is reached, so the list says what is shared');
 });
 
 test('the licences are read from the vendored libraries, whole', () => {
