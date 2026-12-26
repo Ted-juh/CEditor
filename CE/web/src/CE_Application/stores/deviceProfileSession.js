@@ -67,10 +67,6 @@ import { createNativeRuntimeDelta } from '../utils/nativeRuntimeDelta.js';
 import { createInboundRefreshQueue } from '../utils/inboundRefresh.js';
 import { inboundIndexFor } from './inboundIndexCache.js';
 import { midiCiPropertiesToProfile } from '../generated/dpd/import-midici.mjs';
-import {
-  queueDeviceParameterPanelPreviewSync,
-  syncDeviceRuntimeStateToPanelPreview,
-} from '../utils/deviceBindingSync.js';
 import { appSettings, removeDeviceSessionRole, replaceDeviceSessionSettings, updateDeviceSessionSettings } from './appSettings.js';
 import {
   createProjectDeviceSessionSnapshot,
@@ -133,6 +129,14 @@ import { DEFAULT_DEVICE_ROLE, DEFAULT_ECHO_WINDOW_MS } from './deviceConstants.j
 // counterpart correctly. Dependency-free by design, so there is no cycle to avoid here.
 import { filterInboundMidi } from '../scripting/midiFilters.js';
 import { mergeMonitorEvents } from '../utils/midiMonitor.js';
+
+// The editor and player have panels. A standalone monitor only needs the device state.
+// Look up the callbacks at delivery time, even if a bridge listener was installed earlier.
+let panelPreview;
+
+export function setDevicePanelPreview(preview) {
+  panelPreview = preview;
+}
 
 // Echo window per role: role mapping timingOverrides.echoWindowMs wins, then the profile
 // source's timing.echoWindowMs, then the conservative default. The parsed value is cached per
@@ -236,7 +240,7 @@ export function followInboundMessage(payload) {
   markRuntimeOrigin(role, hit.parameterId, 'deviceInbound');
   recordRuntimeConflict(role, hit.parameterId, hit.value, { source: 'inbound' });
   mergeRuntimeValues({ [role]: { [hit.parameterId]: hit.value } });
-  queueDeviceParameterPanelPreviewSync(role, hit.parameterId, hit.value);
+  panelPreview?.queueParameter(role, hit.parameterId, hit.value);
 }
 
 let initialized = false;
@@ -749,7 +753,7 @@ export function initDeviceProfileBridge() {
       });
       if (value !== undefined) {
         mergeRuntimeValues({ [payload.deviceRole ?? DEFAULT_DEVICE_ROLE]: { [payload.parameterId]: value } });
-        queueDeviceParameterPanelPreviewSync(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, payload.parameterId, value, {
+        panelPreview?.queueParameter(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, payload.parameterId, value, {
           skipControlId: sourceControlIdFromRequestId(payload?.requestId),
         });
       }
@@ -776,7 +780,7 @@ export function initDeviceProfileBridge() {
           dumpId: payload?.dumpId ?? '',
         });
         if (shouldSuppressEcho(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, parameterId, value)) continue;
-        queueDeviceParameterPanelPreviewSync(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, parameterId, value);
+        panelPreview?.queueParameter(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, parameterId, value);
       }
     }
   });
@@ -796,7 +800,7 @@ export function initDeviceProfileBridge() {
           collectionId: payload?.collectionId ?? '',
         });
         if (shouldSuppressEcho(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, parameterId, value)) continue;
-        queueDeviceParameterPanelPreviewSync(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, parameterId, value);
+        panelPreview?.queueParameter(payload.deviceRole ?? DEFAULT_DEVICE_ROLE, parameterId, value);
       }
     }
   });
@@ -814,7 +818,7 @@ export function initDeviceProfileBridge() {
         if (!shouldSuppressEcho(role, parameterId, value)) filtered[role][parameterId] = value;
       }
     }
-    syncDeviceRuntimeStateToPanelPreview(filtered);
+    panelPreview?.syncRuntimeState(filtered);
   });
 
   onMidiMonitorEvents((payload) => {
