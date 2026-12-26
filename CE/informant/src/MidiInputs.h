@@ -19,6 +19,7 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -91,6 +92,12 @@ public:
     /** The words shown when a remembered input names more than one port. */
     static std::string describeAmbiguous (const std::string& label);
 
+    /** The words shown when the port picked has gone and a namesake is still listed. */
+    static std::string describeHeld (const std::string& label);
+
+    /** The words returned when a tick names a port that is no longer listed. */
+    static std::string describeStaleTick (const std::string& label);
+
     /** The words shown when a port cannot be opened. Public so the tests can read them. */
     static std::string describeOpenFailure (const std::string& apiName, const std::string& portName,
                                             const std::string& detail);
@@ -112,6 +119,7 @@ private:
     std::map<std::string, std::unique_ptr<Open>> open;      // by live handle
     std::map<std::string, std::string> openErrors;           // by live handle: why it did not open
     std::map<std::string, std::string> ambiguous;            // by identity: names more than one port
+    std::set<std::string> held;                              // by identity: its port went, a namesake stays shut
     int nextId = 1;
 
     std::string fallbackNote;

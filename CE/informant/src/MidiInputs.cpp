@@ -76,6 +76,7 @@ std::string MidiInputs::setApi (const std::string& apiName)
     observer.reset();
     openErrors.clear();
     ambiguous.clear();
+    held.clear();
     problem.clear();
 
     // The one asked for if it is built in; else the system's usual one; else the first there is.
@@ -178,6 +179,17 @@ std::string MidiInputs::describeAmbiguous (const std::string& label)
 {
     return "More than one input is called \"" + label + "\", so INFOrmant did not guess which one you meant."
            " Tick the one you want.";
+}
+
+std::string MidiInputs::describeHeld (const std::string& label)
+{
+    return "The \"" + label + "\" you picked has gone. INFOrmant did not switch to another input with the same name;"
+           " tick this one if you want it.";
+}
+
+std::string MidiInputs::describeStaleTick (const std::string& label)
+{
+    return "\"" + label + "\" is no longer there, so nothing was opened. The list now shows what is there.";
 }
 
 std::vector<LivePort> MidiInputs::livePorts() const
@@ -286,11 +298,18 @@ std::string MidiInputs::setPortWanted (const PortName& name, bool shouldBeWanted
 
     if (shouldBeWanted)
     {
-        if (it == wanted.end())
-            wanted.push_back (name);
-
         const auto live = livePorts();
         auto choice = choosePort (live, name, handle);
+
+        // The page's list was stale: the port clicked has gone. Nothing changes; the answer carries
+        // the list as it is now.
+        if (! handle.empty() && choice.port == nullptr)
+            return describeStaleTick (labelFor (name));
+
+        if (it == wanted.end())
+            wanted.push_back (name);
+        held.erase (identity);   // the person has picked again
+
         if (choice.ambiguous)
         {
             auto message = describeAmbiguous (labelFor (name));
@@ -317,6 +336,7 @@ std::string MidiInputs::setPortWanted (const PortName& name, bool shouldBeWanted
     {
         wanted.erase (it);
         ambiguous.erase (identity);
+        held.erase (identity);
     }
     return {};
 }
@@ -327,7 +347,8 @@ void MidiInputs::reconcile()
         return;
 
     const auto live = livePorts();
-    const auto plan = planReconcile (live, wanted, openedIdentities());
+    const auto plan = planReconcile (live, wanted, openedIdentities(), held);
+    held = plan.held;
 
     for (auto& handle : plan.close)
         closePort (handle);
@@ -402,10 +423,14 @@ std::vector<PortState> MidiInputs::ports() const
             s.id = o->second->id;
         }
         // A namesake's tick shows only on the port that is open, or on the only port so named.
-        s.wanted = s.open || (identityWanted && namesakes == 1);
+        // A held input's namesake shows unticked: it is not what the person picked.
+        const bool isHeld = held.count (identity) != 0;
+        s.wanted = s.open || (identityWanted && namesakes == 1 && ! isHeld);
 
         if (auto e = openErrors.find (p.handle); e != openErrors.end())
             s.error = e->second;
+        else if (isHeld && ! s.open)
+            s.error = describeHeld (labelFor (p.name));
         else if (auto a = ambiguous.find (identity); a != ambiguous.end() && ! s.open)
             s.error = a->second;
 

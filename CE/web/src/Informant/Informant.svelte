@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { available, call, listen } from './bridge.js';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
-  import { portKey } from './ports.js';
+  import { portKey, tickMessage } from './ports.js';
   import About from './About.svelte';
 
   let state = $state(null);
@@ -43,6 +43,7 @@
         open: !port.wanted,
       });
       state = answer;
+      lastError = tickMessage(answer);
     } catch (e) {
       lastError = e.message;
     }

@@ -263,13 +263,18 @@ static void aTickOpensThePortClickedNotANamesake()
     CHECK (choosePort (twins, fantom, "31").port == &twins[1]);
     CHECK (choosePort (twins, fantom, "30").port == &twins[0]);
 
-    // No handle, or a stale one, and two match: nothing is guessed.
+    // No handle and two match: nothing is guessed.
     auto guess = choosePort (twins, fantom, "");
     CHECK (guess.port == nullptr && guess.ambiguous);
-    CHECK (choosePort (twins, fantom, "99").ambiguous);
 
-    // A handle that now belongs to a port with other names is not trusted.
-    CHECK (choosePort (live, sequencerOut, "10").port == &live[1]);
+    // A stale click: 31 was clicked, but it has gone and only 30 is left. 30 is not opened instead.
+    std::vector<LivePort> onlyThirty { { "30", fantom } };
+    auto stale = choosePort (onlyThirty, fantom, "31");
+    CHECK (stale.port == nullptr && ! stale.ambiguous);
+    CHECK (choosePort (twins, fantom, "99").port == nullptr);
+
+    // A handle that now belongs to a port with other names opens nothing, not its namesake.
+    CHECK (choosePort (live, sequencerOut, "10").port == nullptr);
 }
 
 static void aRememberedInputIsNotGuessedAmongNamesakes()
@@ -288,11 +293,34 @@ static void aRememberedInputIsNotGuessedAmongNamesakes()
     auto oneOpen = planReconcile (twins, { fantom }, { { "31", identityOf (fantom) } });
     CHECK (oneOpen.open.empty() && oneOpen.close.empty() && oneOpen.ambiguous.empty());
 
-    // The open one is unplugged and its twin remains: closed, and the twin is not guessed either.
+    // 31 was picked and is unplugged; its twin 30 remains. 31 is closed, and 30 is not opened.
     std::vector<LivePort> oneLeft { { "30", fantom } };
     auto unplugged = planReconcile (oneLeft, { fantom }, { { "31", identityOf (fantom) } });
     CHECK (unplugged.close.size() == 1 && unplugged.close[0] == "31");
-    CHECK (unplugged.open.size() == 1 && unplugged.open[0]->handle == "30");   // now the only one so named
+    CHECK (unplugged.open.empty());
+    CHECK (unplugged.held.count (identityOf (fantom)) == 1);
+
+    // The next scan, and the one after, still leave 30 shut.
+    auto nextScan = planReconcile (oneLeft, { fantom }, {}, unplugged.held);
+    CHECK (nextScan.open.empty() && nextScan.held.count (identityOf (fantom)) == 1);
+    auto scanAfter = planReconcile (oneLeft, { fantom }, {}, nextScan.held);
+    CHECK (scanAfter.open.empty());
+
+    // 31 comes back beside 30: two again, so nothing is guessed, and it stays held.
+    auto bothBack = planReconcile (twins, { fantom }, {}, scanAfter.held);
+    CHECK (bothBack.open.empty() && bothBack.held.count (identityOf (fantom)) == 1);
+
+    // Every port with those names gone: free again, and the first to come back alone is opened.
+    auto allGone = planReconcile ({}, { fantom }, {}, bothBack.held);
+    CHECK (allGone.held.empty());
+    auto oneReturns = planReconcile (oneLeft, { fantom }, {}, allGone.held);
+    CHECK (oneReturns.open.size() == 1 && oneReturns.open[0]->handle == "30");
+
+    // A port with no namesake that is unplugged is not held: it reopens when it comes back.
+    auto alone = planReconcile ({ { "10", arpOut } }, { sequencerOut }, { { "20", identityOf (sequencerOut) } });
+    CHECK (alone.held.empty());
+    auto back = planReconcile (live, { sequencerOut }, {}, alone.held);
+    CHECK (back.open.size() == 1 && back.open[0]->handle == "20");
 
     // A handle reused by a port with other names is closed, and the wanted input waits.
     auto reused = planReconcile ({ { "20", arpOut } }, { sequencerOut }, { { "20", identityOf (sequencerOut) } });

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   appendBatch, describeMidi, filterRows, formatTime, noteName, parseHex, ROW_LIMIT,
 } from '../src/Informant/midiDescribe.js';
-import { portKey } from '../src/Informant/ports.js';
+import { portKey, tickMessage } from '../src/Informant/ports.js';
 import { readInformantLicences } from '../vite.informant.config.js';
 import { EMBEDDED_PAGES } from '../scripts/embed-web.mjs';
 
@@ -150,4 +150,12 @@ test('two inputs with the same names are two rows', () => {
   const otherClient = { ...absent, deviceName: 'Arpeggiator' };
   assert.notEqual(portKey(absent), portKey(otherClient));
   assert.notEqual(portKey(absent), portKey(a));
+});
+
+test('a tick on a port that has gone says so at the top; a row\'s own error stays on its row', () => {
+  const gone = '"Fantom-6: Fantom-6 MIDI 1" is no longer there, so nothing was opened.';
+  assert.equal(tickMessage({ error: gone, ports: [{ handle: '30', error: '' }] }), gone);
+  const busy = 'Another program is using it.';
+  assert.equal(tickMessage({ error: busy, ports: [{ handle: '30', error: busy }] }), '');
+  assert.equal(tickMessage({ error: '', ports: [] }), '');
 });
