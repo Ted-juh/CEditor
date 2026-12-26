@@ -125,3 +125,12 @@ test('refuse source links and malformed known files without modifying originals'
   assert.throws(() => bad.run(), /x.cepanel/);
   assert.equal(fs.readFileSync(path.join(bad.src, 'x.cepanel'), 'utf8'), '{');
 });
+
+test('recognise exact type tags without changing longer or differently cased text', t => {
+  const { run, write, read } = folders(t);
+  write('typed.json', '{"type":"ceditor-controlset","items":[{"type":"ceditor-component-extra"},{"type":"CEditor-component"}]}');
+  run();
+  assert.deepEqual(JSON.parse(read('typed.json')), {
+    type: 'mo-controlset', items: [{ type: 'ceditor-component-extra' }, { type: 'CEditor-component' }],
+  });
+});

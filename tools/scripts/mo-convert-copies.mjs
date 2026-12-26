@@ -47,7 +47,7 @@ function count(table, label) {
 
 function replacement(key, value, report) {
   let next = value;
-  if (key === 'format' || key === 'kind') next = formats.get(value) ?? value;
+  if (key === 'format' || key === 'kind' || key === 'type') next = formats.get(value) ?? value;
   else if (key === 'manufacturerCode' && value === 'Tdjh') next = 'MdOp';
   else if (key === 'vendor' && ['Tedjuh-inc', 'Tedjuh'].includes(value)) next = 'Modus Operandi';
   else if (['author', 'manufacturer'].includes(key) && value === 'CEditor') next = 'CONspire';
@@ -69,7 +69,7 @@ function jsonCopy(bytes, report, known) {
     count(report.unrecognised, 'unreadable JSON copied unchanged');
     return bytes;
   }
-  if (!known && !formats.has(root?.format) && !formats.has(root?.kind)) {
+  if (!known && !formats.has(root?.format) && !formats.has(root?.kind) && !formats.has(root?.type)) {
     count(report.unrecognised, 'unknown JSON copied unchanged');
     return bytes;
   }
