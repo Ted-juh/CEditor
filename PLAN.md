@@ -634,10 +634,16 @@ See 7.4. The plugin worker keeps JUCE in this step.
 4. The rack's mixing without `AudioProcessorGraph`.
 5. HoSTage as a plugin: CLAP with clap-wrapper, as in step 12.
 6. Remove the adapter from 7.3.
+7. The scan coordinator (`PluginScannerCoordinator`) moves off JUCE's child process here. Test it with
+   a folder that holds, in this order, a plugin that hangs during scanning, one that crashes, and one
+   that works. The scan skips the first two and quarantines them, finds the third, and a second scan
+   skips both failed ones without trying them again, as today. (Agreed by Claude and Codex,
+   `messages/2026-12-26T0958Z-codex-scan-check.md`.)
 
 **Done when:**
 - HoSTage's main program contains no JUCE.
 - Plugins still load through the worker.
+- The scan test in point 7 passes.
 - On the owner's audio interface, the latency is no worse than before.
 
 ### Step 14: HoSTage's plugin worker without JUCE
@@ -647,7 +653,10 @@ See 7.4. The plugin worker keeps JUCE in this step.
 1. In the worker, load one VST3 instrument with the VST3 SDK. Play it, open its editor, and save and
    restore its state.
 2. Do this on Windows with three instruments the owner uses, including one known to be difficult.
-3. Tell the owner how much work it was and what went wrong. He decides whether the worker goes on
+3. Scan one folder with the new scanner child and with today's. Compare each plugin's name, ID and
+   category, so saved racks still find their plugins. (Agreed by Claude and Codex,
+   `messages/2026-12-26T0958Z-codex-scan-check.md`.)
+4. Tell the owner how much work it was and what went wrong. He decides whether the worker goes on
    without JUCE. If not, the worker keeps JUCE and HoSTage keeps JUCE's licence (section 10).
 
 **Part B: the rest.**

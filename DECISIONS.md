@@ -24,3 +24,12 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-26: step 4 stays before the rename, and step 7 stays a step of its own. (same message)
 - 2026-12-26: new code is portable, tested on Windows and Linux; macOS is promised only after a test
   on a Mac. `PLAN.md` changed to say so. (same message)
+- 2026-12-26: the scan checks. A hang, crash and working-plugin scan test in step 13; a comparison of
+  both scanners' results in step 14, part A. `PLAN.md` changed to say so.
+  (`messages/2026-12-26T0958Z-codex-scan-check.md`)
+
+## Decided by Michael
+
+- 2026-12-26, in Claude's chat: "Go ahead, start step 1, Codex starts step 2." Steps 1 and 2 run at
+  the same time, an exception to "finish a step before you start the next one" (plan, section 9).
+  Codex opens its pull request only after step 1 is merged.
