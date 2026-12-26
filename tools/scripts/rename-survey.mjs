@@ -69,7 +69,10 @@ const ENDS = (from) => from.startsWith('.') || /^(ceditor-|cepanel|ceanim)/.test
 const dotted = (from) => from[0] + escape(from.slice(1)).replaceAll('\\.', '\\\\?\\.');
 export const PATTERN = new RegExp(RENAMES.map(([from]) =>
   (from.startsWith('.') ? `\\${dotted(from)}`
-    : NEEDS_EDGE(from) ? `(?<![A-Za-z0-9])${escape(from)}` : `(?<![A-Z])${escape(from)}`)
+    // A capital before a capitalised form is another word, except the D of a define on a command
+    // line: -DCEDITOR_SCRIPTING=ON, and MSVC's /DCEDITOR_... (Codex: the exporter and the
+    // installer passed the old flags to a CMake that only knew the new ones).
+    : NEEDS_EDGE(from) ? `(?<![A-Za-z0-9])${escape(from)}` : `(?:(?<=[-/]D)|(?<![A-Z]))${escape(from)}`)
   + (ENDS(from) ? '(?![A-Za-z0-9_-])' : '')).join('|'), 'g');
 
 export function hitsIn(text) {

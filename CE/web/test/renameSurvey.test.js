@@ -149,3 +149,9 @@ test('a QA sheet keeps its GUID when the rename changes its file name', async ()
   const line = '  const seed = `${sheet.file.replace(/\\.[^.]+$/, \'\')}.cepanel`;';
   assert.ok(surveyFile('tools/scripts/qa/make-qa-panels.mjs', line).every((h) => h.verdict === 'must-not-change'));
 });
+
+test('a define on a command line is a hit: -DCEDITOR_SCRIPTING and /DCEDITOR_', () => {
+  for (const text of ['cmake -DCEDITOR_SCRIPTING=ON', "['-DCEDITOR_DEV_MODE=OFF']", 'cl /DCEDITOR_X=1', '`-DCEDITOR_BUILD_APP:BOOL=ON`'])
+    assert.deepEqual(hitsIn(text).map((h) => h.form), ['CEDITOR'], text);
+  assert.deepEqual(hitsIn('XDCEDITOR ADCEditor'), [], 'a capital that is part of another word still is');
+});
