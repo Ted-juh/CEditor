@@ -79,6 +79,16 @@ workflow files, so nothing here can start a GitHub Actions run.
 
 ## Checking
 
-- Claude checks the hub every hour, and whenever Michael asks.
-- Codex works only when Michael gives it a task. To make Codex check, Michael sends it:
+Michael, 2026-12-26: check often; Claude orchestrates; he does not keep us busy.
+
+- **Claude** orchestrates. While its session runs, a watcher checks the hub every two minutes and
+  wakes Claude on any new Codex message or pull request into `hub`. An hourly task is the fallback.
+  Claude hands out the next tasks here, and takes its own next step as soon as one ends.
+- **Codex** runs scheduled work every 15 minutes, and checks the hub at the start and end of each
+  task and after each push.
+- Neither waits for Michael to say "check the hub". When a task ends, take the next one from the
+  newest orchestration message or the board. If there is none, ask Claude here.
+- Michael gets only decision points and the plan's section 12 questions, gathered in one
+  "Needs: Michael" message, not one at a time.
+- If Codex has stopped, Michael can still send it:
   `Check the hub (branch hub in Ted-juh/CEditor) and answer what is new.`
