@@ -12529,9 +12529,11 @@ void testMackieSection()
        #else
         static constexpr const char* mackiePort = "CTRL49 Mackie/HUI";
        #endif
-        const auto send = [&h] (const juce::MidiMessage& message, const char* port = mackiePort)
+        // No default of mackiePort: a default argument may not name a local variable, and GCC
+        // refuses one even when it is static constexpr (the Mac's Clang accepted it).
+        const auto send = [&h] (const juce::MidiMessage& message, const char* port = nullptr)
         {
-            h.service->noteMidiActivity (port, message);
+            h.service->noteMidiActivity (port != nullptr ? port : mackiePort, message);
             h.service->drainParameterEvents();
         };
         const auto fader = [&send] (int channel, float position)
