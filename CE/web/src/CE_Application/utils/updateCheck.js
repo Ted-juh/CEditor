@@ -14,6 +14,8 @@
 // program should do on its own the first time somebody starts it — so the setting defaults to off
 // and Help → Check for Updates is the always-available path, because choosing it is the consent.
 
+import { PRODUCT_NAME } from '../product.js';
+
 /** "1.2.3", "v1.2.3", "1.2", "1.2.3-beta.1" → {major, minor, patch} or null. */
 export function parseVersion(text) {
   let trimmed = String(text ?? '').trim();
@@ -98,6 +100,6 @@ export function updateCheckIsAllowed(settingEnabled, userAsked) {
 export function updateCheckSummary(result, currentVersion) {
   if (!result) return 'No update check has run yet.';
   if (!result.ok) return result.error || 'The update check did not complete.';
-  if (result.updateAvailable) return `CEditor ${result.latestVersion} is available. You have ${currentVersion}.`;
+  if (result.updateAvailable) return `${PRODUCT_NAME} ${result.latestVersion} is available. You have ${currentVersion}.`;
   return `You have the newest release (${currentVersion}).`;
 }

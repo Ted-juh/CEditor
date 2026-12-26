@@ -29,6 +29,7 @@
   import { displayTabRequest } from '../stores/displayTab.js';
   import { outputSends } from '../utils/midiEndpoints.js';
   import { panelLoopSummary, panelLoopLines, showNextLoop } from '../stores/loopBudgetStore.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let deviceRoles = $derived([...countRolesInControls($activePanel?.controls).keys()]);
   let deviceRole = $derived(deviceRoles.length === 1 ? deviceRoles[0] : deviceRoles.length ? '' : DEFAULT_DEVICE_ROLE);
@@ -163,7 +164,7 @@
       <button class="bar-btn" title="Fit to window (Ctrl+0)" onclick={() => (designer ? requestSurfaceZoom('fit-to-window') : requestFitToWindow())}><Maximize size={11} strokeWidth={1.6} /></button>
     </span>
   {/if}
-  <span class="status-item dim">CEditor v{appVersion}</span>
+  <span class="status-item dim">{PRODUCT_NAME} v{appVersion}</span>
 </div>
 
 <style>

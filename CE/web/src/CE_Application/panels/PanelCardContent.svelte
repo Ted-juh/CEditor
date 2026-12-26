@@ -73,6 +73,7 @@
     panelBackgroundLayerPatch,
     panelBackgroundLayerPayload,
   } from '../stores/backgroundLayerClipboard.js';
+  import { DEFAULT_PLUGIN_NAME } from '../product.js';
 
   let { tabId = '' } = $props();
 
@@ -117,7 +118,7 @@
   // --- Export / plugin identity (Export tab) ---
   let exportSettings = $derived(panel?.exportSettings ?? {});
   // The host-visible plugin name: explicit override, else the panel name.
-  let effectivePluginName = $derived((exportSettings.pluginName?.trim()) || panel?.name || 'CEditor Panel');
+  let effectivePluginName = $derived((exportSettings.pluginName?.trim()) || panel?.name || DEFAULT_PLUGIN_NAME);
   // 'ask' | 'always' | 'never'. A panel saved before the key existed reads as 'ask', matching
   // Player/RestorePolicy.h's parse so the editor and the plugin cannot disagree about the default.
   let oscSettings = $derived({

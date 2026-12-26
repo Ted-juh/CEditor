@@ -8,6 +8,8 @@
 // Browser-safe: uses TextEncoder (not Node's Buffer) for UTF-8 bytes — identical byte sequence, so
 // the hash is identical in both runtimes.
 
+import { DEFAULT_PLUGIN_NAME } from '../product.js';
+
 const MASK = (1n << 64n) - 1n;
 const FNV_OFFSET = 1469598103934665603n;
 const FNV_PRIME = 1099511628211n;
@@ -47,5 +49,5 @@ export function deriveIdentity(guid, name, vendor, mfrCode, version) {
   const auSubtype = code4(fnv1a(guid, 0xC2B2AE3D27D4EB4Fn));
   const shortGuid = ((fnv1a(guid, 0n) >> 32n) & 0xFFFFFFFFn).toString(16).padStart(8, '0');
   const clapId = `com.${slug(vendor || 'ceditor')}.${slug(name) ? slug(name) + '.' : ''}${shortGuid}`;
-  return { guid, productName: name || 'CEditor Panel', vendor, mfrCode, version, pluginCode, auSubtype, clapId };
+  return { guid, productName: name || DEFAULT_PLUGIN_NAME, vendor, mfrCode, version, pluginCode, auSubtype, clapId };
 }

@@ -1,18 +1,19 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "MainWindow.h"
 #include "AppSettings.h"
+#include "ProductName.h"
 
 class CEditorApplication : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override    { return "CEditor"; }
+    const juce::String getApplicationName() override    { return ceditor::product::name; }
     const juce::String getApplicationVersion() override { return "0.1.0"; }
     bool moreThanOneInstanceAllowed() override           { return false; }
 
     void initialise (const juce::String&) override
     {
         settings = std::make_unique<AppSettings>();
-        mainWindow = std::make_unique<MainWindow> ("CEditor", *settings);
+        mainWindow = std::make_unique<MainWindow> (ceditor::product::name, *settings);
     }
 
     void shutdown() override

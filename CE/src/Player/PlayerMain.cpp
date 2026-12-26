@@ -1,5 +1,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "PlayerHost.h"
+#include "../ProductName.h"
 
 #if JUCE_WINDOWS
  #include <dwmapi.h>
@@ -37,7 +38,7 @@ public:
 class CEditorPlayerApplication : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override    { return "CEditor Player"; }
+    const juce::String getApplicationName() override    { return ceditor::product::player; }
     const juce::String getApplicationVersion() override { return "0.1.0"; }
     bool moreThanOneInstanceAllowed() override           { return true; }
 
@@ -54,7 +55,7 @@ public:
             panelFile = candidate;
         }
 
-        mainWindow = std::make_unique<PlayerWindow> ("CEditor Player", panelFile);
+        mainWindow = std::make_unique<PlayerWindow> (ceditor::product::player, panelFile);
     }
 
     void shutdown() override { mainWindow = nullptr; }

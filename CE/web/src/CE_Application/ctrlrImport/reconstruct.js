@@ -27,6 +27,7 @@
 import { attr, attrNumber } from './xml.js';
 import { componentValueList } from './harvest.js';
 import { decodeJuceBase64, pictureSize, pictureType } from './binary.js';
+import { PRODUCT_NAME } from '../product.js';
 
 const NO_RESOURCE = new Set(['', '-- None', '--None', 'None']);
 
@@ -112,7 +113,7 @@ export function componentForCtrlr(node) {
     case 'uiprogressbar': return { type: 'ProgressBar', reason: type };
     case 'uicustomcomponent': return { type: 'Label', reason: `${type}, drawn by Lua`, paint: true };
     default:
-      return { type: 'Label', reason: `uiType "${type || '(none)'}" has no CEditor equivalent yet`, unknown: true };
+      return { type: 'Label', reason: `uiType "${type || '(none)'}" has no ${PRODUCT_NAME} equivalent yet`, unknown: true };
   }
 }
 
@@ -415,14 +416,14 @@ export function planReconstruction(read, { profileId = '', deviceRole = 'primary
   const strips = placed.filter((entry) => entry.picture?.kind === 'strip').length;
   const painted = placed.filter((entry) => entry.customPaint).length;
   const unknown = placed.filter((entry) => entry.unknownType);
-  notes.push('Fonts and drawing follow CEditor, not JUCE: the panel is laid out as it was and will look close, not identical.');
+  notes.push(`Fonts and drawing follow ${PRODUCT_NAME}, not JUCE: the panel is laid out as it was and will look close, not identical.`);
   if (strips) notes.push(`${strips} picture control(s) use the panel's own frames.`);
   if (missingPictures.size) {
     notes.push(`${missingPictures.size} picture(s) are not in the file, so their controls are drawn plainly: `
       + [...missingPictures].map(([pictureName, why]) => `${pictureName} — ${why}`).join('; ') + '.');
   }
   if (painted) notes.push(`${painted} component(s) drew themselves with a Lua paint callback. They are placed as plain boxes: rebuild that look in Forger (components) if it matters.`);
-  if (unknown.length) notes.push(`${unknown.length} component(s) of a kind CEditor has no control for are placed as labels: ${[...new Set(unknown.map((e) => e.ctrlrType))].join(', ')}.`);
+  if (unknown.length) notes.push(`${unknown.length} component(s) of a kind ${PRODUCT_NAME} has no control for are placed as labels: ${[...new Set(unknown.map((e) => e.ctrlrType))].join(', ')}.`);
   if (unbound.length) notes.push(`${unbound.length} control(s) are placed but bound to nothing: their modulator did not become a parameter.`);
 
   const hiddenLayers = layers.filter((layer) => !layer.visible);

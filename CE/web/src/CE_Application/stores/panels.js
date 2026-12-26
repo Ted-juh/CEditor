@@ -73,6 +73,7 @@ import {
   setActiveScreenDocument,
 } from './screenBuilder.js';
 import { withoutSettingsLinks } from '../utils/presetSettings.js';
+import { DEFAULT_PLUGIN_NAME, PRODUCT_NAME } from '../product.js';
 
 export { createPanel };
 
@@ -258,7 +259,7 @@ function persistUnsavedSessionSnapshot({ unloading = false } = {}) {
   }).then((stored) => {
     if (!stored && !recoveryWarningShown) {
       recoveryWarningShown = true;
-      notify('Automatic recovery could not save your latest changes. Save your open panels to files before closing CEditor.', { kind: 'error', duration: 0 });
+      notify(`Automatic recovery could not save your latest changes. Save your open panels to files before closing ${PRODUCT_NAME}.`, { kind: 'error', duration: 0 });
     } else if (stored) {
       recoveryWarningShown = false;
     }
@@ -1338,7 +1339,7 @@ export function buildActivePanelVst3({ identityChoice = null } = {}) {
   // Match the exporter's choice (Export settings pluginName overrides the panel name) so the
   // streamed "Build complete → path" reflects the real output file.
   const pluginName = panel.exportSettings?.pluginName?.trim();
-  const productName = pluginName || String(panel.name || 'CEditor Panel').trim() || 'CEditor Panel';
+  const productName = pluginName || String(panel.name || DEFAULT_PLUGIN_NAME).trim() || DEFAULT_PLUGIN_NAME;
   buildInFlight = true;
   beginRun({
     panelId: String(panel.id),

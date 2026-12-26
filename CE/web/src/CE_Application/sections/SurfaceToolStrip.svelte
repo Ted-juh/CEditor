@@ -18,6 +18,7 @@
    */
   import { floating } from '../utils/floatingUi.js';
   import { CUSTOM_COMPONENT_STARTERS, CUSTOM_ASSISTANT_RECIPES } from '../utils/customComponentFactory.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let {
     activeTool = 'select',
@@ -109,7 +110,7 @@
     <button
       type="button"
       class:active={activeTool === 'scene3d'}
-      title="3D: draw a knob CEditor renders, its every object a shape, a material and a motion you can change"
+      title="3D: draw a knob {PRODUCT_NAME} renders, its every object a shape, a material and a motion you can change"
       data-testid="tool-scene3d"
       onclick={() => setActiveTool('scene3d')}
     >

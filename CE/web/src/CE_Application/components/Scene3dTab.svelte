@@ -20,6 +20,7 @@
   import PropertyCell from '../properties/PropertyCell.svelte';
   import NumberCell from '../properties/NumberCell.svelte';
   import '../properties/propertyTheme.css';
+  import { PRODUCT_NAME } from '../product.js';
 
   let target = $derived(designerMaskTarget($componentDesignerStatus, $activePanel?.controls ?? [], $standaloneComponentControl));
   // The 3D part: the one selected, or the one that made the layer selected.
@@ -70,7 +71,7 @@
     {/if}
   </div>
   {#if !object}
-    <p class="empty">Select a 3D part in Forger (components), or draw one with the 3D tool: a knob CEditor renders from its objects, each with a shape, a material and a motion, lit by the set's lamp.</p>
+    <p class="empty">Select a 3D part in Forger (components), or draw one with the 3D tool: a knob {PRODUCT_NAME} renders from its objects, each with a shape, a material and a motion, lit by the set's lamp.</p>
   {:else}
     <div class="objects" role="listbox" aria-label="Objects">
       {#each recipe.objects as each, i (i)}
@@ -91,7 +92,7 @@
 
       <div class="group-head">Shape</div>
       {#if object.shape.kind === 'mesh'}
-        <p class="note">From {recipe.source?.fileName || 'the file'}{object.shape.triangles ? `: ${object.shape.triangles.toLocaleString()} triangles` : ''}. CEditor does not change a model's shape; its material and motion are yours. <button type="button" class="inline" onclick={() => replaceScene3dModel(target.controlId, sceneName)}>Replace Model…</button></p>
+        <p class="note">From {recipe.source?.fileName || 'the file'}{object.shape.triangles ? `: ${object.shape.triangles.toLocaleString()} triangles` : ''}. {PRODUCT_NAME} does not change a model's shape; its material and motion are yours. <button type="button" class="inline" onclick={() => replaceScene3dModel(target.controlId, sceneName)}>Replace Model…</button></p>
       {:else}
         <PropertyCell label="Kind" span={2} hint="A turned body (a knob's skirt, body or top), a block (a key, a fader cap), or a pointer.">
           <select class="val" value={object.shape.kind} onchange={(e) => shape('kind', e.target.value)}>

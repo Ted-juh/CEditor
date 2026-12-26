@@ -10,6 +10,7 @@ import { customComponentLibrary } from './customComponentLibrary.js';
 import { openComponentLibraryEntry } from './recentFileActions.js';
 import { normalizeCustomComponentEnvelope, normalizeCustomComponentLibraryEnvelope } from '../utils/customComponentPackage.js';
 import { notify } from './scriptUi.js';
+import { PRODUCT_NAME } from '../product.js';
 
 /** The packages in a file's text: one component, or every component of a library file. */
 export function componentPackagesFromText(text) {
@@ -23,7 +24,7 @@ export function componentPackagesFromText(text) {
   }
   const library = normalizeCustomComponentLibraryEnvelope(parsed);
   const envelopes = library?.packages ?? [normalizeCustomComponentEnvelope(parsed)].filter(Boolean);
-  return envelopes.length ? { envelopes, error: '' } : { envelopes: [], error: 'It holds no CEditor component.' };
+  return envelopes.length ? { envelopes, error: '' } : { envelopes: [], error: `It holds no ${PRODUCT_NAME} component.` };
 }
 
 /**
