@@ -106,6 +106,30 @@ if (MSVC)
 endif()
 
 # ---------------------------------------------------------------------------------------------
+# Packaging: the icon, and where the program goes when installed.
+#   Windows: tools/scripts/package-informant.ps1 builds tools/installer/INFOrmant.iss.
+#   Linux:   cmake --install build/informant [--prefix ~/.local] puts the program in bin/, a menu
+#            entry in share/applications and the icon in share/icons.
+set (INFORMANT_PACKAGING_DIR "${CMAKE_CURRENT_SOURCE_DIR}/packaging")
+if (WIN32)
+    configure_file (packaging/informant.rc.in "${CMAKE_CURRENT_BINARY_DIR}/informant.rc" @ONLY)
+    set_source_files_properties ("${CMAKE_CURRENT_BINARY_DIR}/informant.rc" PROPERTIES
+                                 OBJECT_DEPENDS "${INFORMANT_PACKAGING_DIR}/informant.ico")
+    target_sources (INFOrmant PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/informant.rc")
+endif()
+
+include (GNUInstallDirs)
+install (TARGETS INFOrmant
+         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+         BUNDLE DESTINATION .)
+install (FILES "${THIRDPARTY}/choc/LICENSE.md" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME choc.txt)
+install (FILES "${THIRDPARTY}/libremidi/LICENSE.md" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME libremidi.txt)
+if (UNIX AND NOT APPLE)
+    install (FILES packaging/informant.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install (FILES packaging/informant.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+endif()
+
+# ---------------------------------------------------------------------------------------------
 if (INFORMANT_TESTS)
     enable_testing()
 

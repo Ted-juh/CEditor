@@ -40,6 +40,25 @@ ctest --test-dir build/informant --output-on-failure
 `CE/informant` is a CMake project of its own and the root `CMakeLists.txt` does not add it, so a
 configure here never finds CONspire's backend libraries at all.
 
+## Install it
+
+**Windows:** `powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-informant.ps1`
+builds INFOrmant as above, then compiles `tools\installer\INFOrmant.iss` with Inno Setup 6 into
+`build\package\installer\INFOrmant-Setup-<version>.exe` (`-SkipBuild` uses the program already
+built). The installer is a product of its own under "Modus Operandi" (its own AppId, so Apps &
+features lists it apart from CONspire and HoSTage), puts `INFOrmant.exe` and the licences in
+`C:\Program Files\Modus Operandi\INFOrmant`, adds a Start menu entry, and installs WebView2 only
+where it is missing, when the offline WebView2 installer was placed at
+`tools\installer\thirdparty\MicrosoftEdgeWebView2RuntimeInstallerX64.exe` (as for HoSTage).
+Uninstalling leaves the data folder, with its settings and the Stash's patches.
+
+**Linux:** after building, `cmake --install build/informant --prefix ~/.local` (or `sudo cmake
+--install build/informant` for `/usr/local`) puts `INFOrmant` in `bin/`, a menu entry in
+`share/applications` and the icon in `share/icons/hicolor/scalable/apps`.
+
+The icon is `packaging/informant.svg`; `packaging/informant.ico` is drawn from it at 16 to 256
+pixels and built into the program on Windows.
+
 ## Tests
 
 - `INFOrmantUnit`: the message queue (Clock and Active Sensing filtered until asked, a flood capped

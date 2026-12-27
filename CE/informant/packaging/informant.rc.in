@@ -1,0 +1,2 @@
+// The icon Windows shows for INFOrmant.exe, in Explorer, the taskbar and Apps & features.
+1 ICON "@INFORMANT_PACKAGING_DIR@/informant.ico"
