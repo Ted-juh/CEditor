@@ -76,12 +76,13 @@ void MidiOutputs::runSender()
         auto next = std::move (queue.front());
         queue.pop_front();
         (next.fromPage ? pageBytes : queuedBytes) -= next.bytes.size();
+        const auto& done = next.done ? next.done : pageSendDone;
         if (next.generation != generation)
         {
-            if (next.fromPage && pageSendDone)
+            if (next.fromPage && done)
             {
                 guard.unlock();
-                pageSendDone (describeChangedBeforeSent());
+                done (describeChangedBeforeSent());
                 guard.lock();
             }
             continue;   // queued for an output that has since changed
@@ -112,8 +113,8 @@ void MidiOutputs::runSender()
 
         if (next.fromPage)
         {
-            if (pageSendDone)
-                pageSendDone (error.empty() ? error : "The output did not take the message: " + error);
+            if (done)
+                done (error.empty() ? error : "The output did not take the message: " + error);
             guard.lock();
             continue;
         }
@@ -412,7 +413,7 @@ std::set<int> MidiOutputs::getThruInputs() const
     return thruIds;
 }
 
-std::string MidiOutputs::send (std::span<const uint8_t> bytes)
+std::string MidiOutputs::send (std::span<const uint8_t> bytes, Completion done)
 {
     if (bytes.empty())
         return "There is nothing to send.";
@@ -422,7 +423,7 @@ std::string MidiOutputs::send (std::span<const uint8_t> bytes)
             return chosen ? describeNotOpen (MidiInputs::labelFor (*chosen)) : describeNothingChosen();
         if (pageBytes + bytes.size() > pageQueueBytes)
             return describeStillSending();
-        queue.push_back ({ generation, std::vector<uint8_t> (bytes.begin(), bytes.end()), true });
+        queue.push_back ({ generation, std::vector<uint8_t> (bytes.begin(), bytes.end()), true, std::move (done) });
         pageBytes += bytes.size();
     }
     queueChanged.notify_one();

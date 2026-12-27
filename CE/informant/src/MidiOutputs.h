@@ -83,7 +83,9 @@ public:
 
     /** Queues one message for the output. Returns at once: why it cannot be sent, or an empty string
         when it is on its way (pageSendDone says how it went). */
-    std::string send (std::span<const uint8_t>);
+    using Completion = std::function<void (std::string)>;
+    // An individual completion replaces pageSendDone for this one queued message.
+    std::string send (std::span<const uint8_t>, Completion = {});
 
     /** At most this many bytes from the page wait to go out; more is refused until they have. */
     static constexpr std::size_t pageQueueBytes = 4 << 20;
@@ -135,7 +137,7 @@ private:
     // into the MIDI system, because the inputs' callbacks take it.
     mutable std::mutex queueLock;
     std::condition_variable queueChanged;
-    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; };
+    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; Completion done {}; };
     std::deque<Queued> queue;
     std::size_t queuedBytes = 0;  // passed on by thru
     std::size_t pageBytes = 0;    // sent by the page

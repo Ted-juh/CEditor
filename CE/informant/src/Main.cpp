@@ -392,6 +392,32 @@ private:
                     go. If the output then does not take it, the state's sendError says so. */
     std::optional<choc::value::Value> handleOutput (const std::string& command, const choc::value::ValueView& argument)
     {
+        // Interrogate needs to know when the driver took this request, even if a long
+        // patch is ahead of it. Report its result separately from ordinary page sends.
+        if (command == "sendTracked")
+        {
+            const auto ticket = argument["ticket"].getWithDefault<int64_t> (0);
+            if (ticket <= 0)
+                return choc::json::create ("error", "Missing send ticket.");
+            std::string error;
+            auto bytes = bytesFrom (argument["bytes"], error);
+            if (error.empty())
+                error = outputs->send (bytes, [this, ticket] (std::string problem)
+                {
+                    choc::messageloop::postMessage ([this, ticket, problem]
+                    {
+                        if (closing || ! webview)
+                            return;
+                        const auto result = choc::json::create ("ticket", ticket, "error", problem);
+                        webview->evaluateJavascript ("window.informantSent && window.informantSent("
+                                                     + choc::json::toString (result) + ")");
+                    });
+                });
+            if (! error.empty())
+                return choc::json::create ("error", error);
+            return choc::json::create ("ok", true);
+        }
+
         if (command == "setOutput")
         {
             std::optional<PortName> port;

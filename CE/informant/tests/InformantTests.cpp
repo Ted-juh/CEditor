@@ -363,7 +363,13 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     const std::vector<uint8_t> patch (100 * 1024, 0x10), refused { 0xF0, 0x7F, 0xF7 };
     auto started = std::chrono::steady_clock::now();
     CHECK (outputs.send (patch).empty());
-    CHECK (outputs.send (refused).empty());
+    auto tracked = [&] (std::string error)
+    {
+        std::lock_guard g (m);
+        answers.push_back ("tracked: " + error);
+        cv.notify_all();
+    };
+    CHECK (outputs.send (refused, tracked).empty());
     {
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
@@ -383,7 +389,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
         CHECK (answers.size() == 2 && answers[0].empty()
-               && answers[1] == "The output did not take the message: refused");
+               && answers[1] == "tracked: The output did not take the message: refused");
     }
 
     // Queued, then the output goes before it is sent: answered, and not sent anywhere.
@@ -398,7 +404,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
     }
-    CHECK (outputs.send (patch).empty());   // waits behind the first
+    CHECK (outputs.send (patch, tracked).empty());   // waits behind the first
     std::thread change ([&] { outputs.choose (std::nullopt); });
     std::this_thread::sleep_for (50ms);
     {
@@ -411,7 +417,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
         CHECK (answers.size() == 2 && answers[0].empty()
-               && answers[1] == "The output changed before the message went, so it was not sent.");
+               && answers[1] == "tracked: The output changed before the message went, so it was not sent.");
     }
 }
 

@@ -19,11 +19,36 @@ export async function call(command, argument) {
   return answer;
 }
 
+// Install the listener before enqueueing. A short message may finish before the
+// bridge acknowledges it, while a request behind a patch dump may wait seconds.
+let nextTicket = Date.now();
+const waiting = new Map();
+export function sendTracked(bytes) {
+  const ticket = ++nextTicket;
+  return new Promise((resolve, reject) => {
+    waiting.set(ticket, { resolve, reject });
+    call('sendTracked', { ticket, bytes }).catch(error => {
+      waiting.delete(ticket);
+      reject(error);
+    });
+  });
+}
+
 /** Hands incoming batches and state changes to the page. Returns a function that stops it. */
 export function listen({ onBatch, onState }) {
+  window.informantSent = ({ ticket, error }) => {
+    const request = waiting.get(ticket);
+    if (!request) return;
+    waiting.delete(ticket);
+    if (error) request.reject(new Error(error));
+    else request.resolve();
+  };
   window.informantReceive = (batch) => onBatch?.(batch);
   window.informantState = (state) => onState?.(state);
   return () => {
+    delete window.informantSent;
+    for (const request of waiting.values()) request.reject(new Error('Monitor closed.'));
+    waiting.clear();
     delete window.informantReceive;
     delete window.informantState;
   };

@@ -1,6 +1,6 @@
 <script>
   import { onDestroy } from 'svelte';
-  import { call } from './bridge.js';
+  import { call, sendTracked } from './bridge.js';
   import { identityReply, identityRequest } from './interrogate.js';
 
   let { output, ports, profiles, paused } = $props();
@@ -41,20 +41,25 @@
       // A fast synth can answer before the bridge promise resolves.
       pending = new Map();
       listening = true;
+      deadline = Infinity;
+    }
+    try {
+      if (patch) {
+        await call('send', { bytes: [...patch] });
+        note = 'Patch requested. Look for SysEx in the monitor.';
+        return;
+      }
+      await sendTracked(identityRequest);
       deadline = performance.now() + 2000;
       timer = setTimeout(() => {
         devices = pending;
         listening = false;
         if (!replies.length) note = 'No identity reply in two seconds.';
       }, 2000);
-    }
-    try {
-      await call('send', { bytes: patch ? [...patch] : identityRequest });
-      if (patch) note = 'Patch requested. Look for SysEx in the monitor.';
     } catch (e) {
       clearTimeout(timer);
       listening = false;
-      if (!patch) devices = new Map();
+      if (!patch) { devices = new Map(); replies = []; }
       error = e.message;
     } finally {
       busy = false;
@@ -66,7 +71,7 @@
   <h2>Interrogate</h2>
   <button disabled={unavailable} onclick={() => ask(null)}>Who is there?</button>
   {#if listening}
-    <p>Listening for two seconds…</p>
+    <p>{busy ? 'Waiting for the output…' : 'Listening for two seconds…'}</p>
   {:else if paused}
     <p>Resume the monitor to ask for a reply.</p>
   {:else if !inputs.length || !output?.open}

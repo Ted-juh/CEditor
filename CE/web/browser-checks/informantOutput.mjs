@@ -47,6 +47,11 @@ try {
         return { ...state(), warning: warning() };
       }
       if (command === 'setThru') { ports[0].thru = args.on; return { ...state(), warning: args.on ? warning() : '' }; }
+      if (command === 'sendTracked') {
+        window.complete = (error = '') => window.informantSent({ ticket: args.ticket, error });
+        if (!window.hold) window.complete();
+        return { ok: true };
+      }
       if (command === 'send') return { ok: true };
       throw new Error(command);
     };
@@ -69,7 +74,7 @@ try {
   const query = page.getByRole('region', { name: 'Interrogate' });
   const who = query.getByRole('button', { name: 'Who is there?' });
   await who.click();
-  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['send', { bytes: [240, 126, 127, 6, 1, 247] }]);
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)[1].bytes), [240, 126, 127, 6, 1, 247]);
   await page.evaluate(() => window.informantReceive({ messages: [
     { port: 1, hex: 'F0 7E 10 06 02 41 41 02 00 00 00 03 00 00 F7', length: 15, t: 1 },
     { port: 1, hex: 'F0 7E 01 06 02 00 00 0E 1D 00 00 00 01 00 00 00 F7', length: 17, t: 2 },
@@ -87,10 +92,23 @@ try {
   }
   await checkPatch(0, 'the profile default');
   const deepMind = { port: 1, hex: 'F0 7E 03 06 02 00 20 32 01 00 00 00 01 00 00 00 F7', length: 17, t: 4 };
+  await page.evaluate(() => { window.hold = true; });
   await who.click();
-  await page.evaluate(reply => window.informantReceive({ messages: [reply] }), deepMind);
+  await query.getByText('Waiting for the output…').waitFor();
+  await page.evaluate(() => window.informantSent({ ticket: 1, error: '' }));
+  await page.waitForTimeout(2200); // backlog longer than the entire previous reply window
+  assert.equal(await who.isDisabled(), true);
+  await page.evaluate(reply => {
+    window.informantReceive({ messages: [reply] }); // Fast reply before completion reaches the page.
+    window.complete();
+  }, deepMind);
+  await query.getByText('Listening for two seconds…').waitFor();
   await checkPatch(3, 'its reply');
   await checkPatch(3, 'its reply');
+  await who.click();
+  await query.getByText('Waiting for the output…').waitFor();
+  await page.evaluate(() => { window.complete('Output changed'); window.hold = false; });
+  await query.getByRole('alert').filter({ hasText: 'Output changed' }).waitFor();
   await who.click();
   await query.getByText('No identity reply in two seconds.').waitFor();
   await page.evaluate(() => window.informantReceive({ messages: [
