@@ -141,9 +141,9 @@ try {
 
   if (want('loop')) {
     ids = await open('Loop');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.LapFlash, ids.Trail, ids.PlayedLit, ids.LapLamps], 6000, 25);
+    // On the page's own clock, as the Demo is: a page at 4x CPU, drawing about every 100 ms, saw one lap in 6 s, not two
+    // (2026-12-27). Paused and stepped, every frame is drawn and read however slow the page is.
+    const run = await sampleDemo(kit, sample, [ids.LapFlash, ids.Trail, ids.PlayedLit, ids.LapLamps], 6000, 25);
     await shot('looper-2-loop');
     check('Loop: the laps counted as the loop comes round, the lanes flashing each lap', () => {
       assert.ok(run[0].at(-1).laps >= 2, `${run[0].at(-1).laps} laps`);
@@ -166,9 +166,9 @@ try {
 
   if (want('curve')) {
     ids = await open('Curve');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.BeadGlow, ids.Readout, ids.Peaks, ids.Level], 3500, 25);
+    // On the page's own clock, as the Demo is: a page at 4x CPU, drawing about every 100 ms, saw a lane's level at six heights or fewer
+    // (2026-12-27). Paused and stepped, every frame is drawn and read however slow the page is.
+    const run = await sampleDemo(kit, sample, [ids.BeadGlow, ids.Readout, ids.Peaks, ids.Level], 3500, 25);
     await shot('looper-3-curve');
     check('Curve: the bead glows as high as the take is', () => {
       assert.ok(run[0].every((s) => s.glows.length === 2));
