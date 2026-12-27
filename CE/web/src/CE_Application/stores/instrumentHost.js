@@ -16,7 +16,7 @@ import { resizeCurve } from '../screen/graphicEq.js';
  */
 import { writable, derived, get } from 'svelte/store';
 import {
-  isJuceAvailable,
+  isHostAvailable,
   sendInstrumentHostCommand,
   onInstrumentHostState, onInstrumentHostPageLayout,
   onInstrumentHostScanProgress,
@@ -1008,7 +1008,7 @@ hostState.subscribe((state) => {
     everywhere else. */
 export const ctrl49Screen = derived(
   [hostSurfaceScreen, hostState, mockSurfaceCursor, hostLibrary],
-  ([live, state, cursor, library]) => (isJuceAvailable() ? live : mockSurfaceScreen(state, cursor, library)),
+  ([live, state, cursor, library]) => (isHostAvailable() ? live : mockSurfaceScreen(state, cursor, library)),
 );
 
 // MIDI learn: which slot is armed and listening right now. The bind itself lands in the
@@ -9108,7 +9108,7 @@ export function initInstrumentHostBridge() {
   if (initialized) return;
   initialized = true;
 
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     hostState.set(mockHostState());
     hostAudioDevices.set(mockAudioDevices());
     hostProject.set(mockHostProject());
@@ -9514,7 +9514,7 @@ function send(payload) {
     clearSaveNotice();
     hostLastError.set('');
   }
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     if (mockWorkingRegistry && !payload.cmd.startsWith('get') && !['hostNote','holdPartSound'].includes(payload.cmd))
       holdPartSound(get(hostState).heldSoundPart, false);
     if (payload.cmd === 'setParameter' || payload.cmd === 'setMacroValue') {
@@ -10814,7 +10814,7 @@ export function requestParameters(partId) {
   parameterRequestsInFlight.add(id);
   send({ cmd: 'getParameters', partId: id });
   // The browser mock answers synchronously inside send(); it has no bridge event to clear this.
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     parameterRequestsInFlight.delete(id);
     parameterRequestsPending.delete(id);
   }
@@ -10905,7 +10905,7 @@ export const sendHardwareProgram = (partId) => send({ cmd: 'sendHardwareProgram'
 // Capture is armed, never automatic: system-exclusive traffic is indistinguishable from any
 // other, so the window is the only thing that says "this dump is the patch".
 export const captureHardwarePatch = (partId) => {
-  if (!isJuceAvailable())
+  if (!isHostAvailable())
     hostPatchCapture.set({ armed: true, partId, messages: 2, bytes: mockPatchBytes });
   send({ cmd: 'captureHardwarePatch', partId });
 };
@@ -10914,7 +10914,7 @@ export const cancelHardwarePatchCapture = () => {
   send({ cmd: 'cancelHardwarePatchCapture' });
 };
 export const finishHardwarePatchCapture = (partId, name) => {
-  if (!isJuceAvailable())
+  if (!isHostAvailable())
     hostPatchCapture.set({ armed: false, partId: '', messages: 0, bytes: 0 });
   send({ cmd: 'finishHardwarePatchCapture', partId, name: name ?? '' });
 };
@@ -10928,7 +10928,7 @@ export const setHardwareHandshake = (partId, setting) =>
   send({ cmd: 'setHardwareHandshake', partId, ...normalizeHandshakeSetting(setting) });
 /** Where the part's captured patch and a library patch differ. */
 export const compareHardwarePatch = (partId, recordId) => {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     // No bytes in the browser, so the preview stands in a small, plausible answer: the
     // panel, the counts and the offset list are what is being exercised.
     const part = get(hostState).rack.parts.find((p) => p.partId === partId);
@@ -11027,7 +11027,7 @@ export const assignSurfaceControl = (pageId, kind, index, partId, parameterId, l
          ...(Number.isInteger(layer) ? { layer } : {}) });
 /** Arm MIDI learn on a physical control's slot, minting the slot if it has none yet. */
 export const learnSurfaceControl = (pageId, kind, index, layer) => {
-  if (!isJuceAvailable()) hostMidiLearn.set({ armed: false, pageId: '', slotId: '' });
+  if (!isHostAvailable()) hostMidiLearn.set({ armed: false, pageId: '', slotId: '' });
   else hostMidiLearn.set({ armed: true, pageId, slotId: surfaceSlotId(kind, index, layer ?? 0) });
   send({ cmd: 'learnSurfaceControl', pageId, kind, index, ...(Number.isInteger(layer) ? { layer } : {}) });
 };
@@ -11052,7 +11052,7 @@ export const setControlSlotValue = (pageId, slotId, value) => {
   send({ cmd: 'setControlSlotValue', pageId, slotId, value: position });
 };
 export const learnControlSlotMidi = (pageId, slotId) => {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     // The mock binds instantly (no hardware to wait for), so arming never sticks.
     hostMidiLearn.set({ armed: false, pageId: '', slotId: '' });
   } else {

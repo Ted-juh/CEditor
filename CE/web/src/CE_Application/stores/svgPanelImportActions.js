@@ -14,7 +14,7 @@
 
 import {
   browseImage,
-  isJuceAvailable,
+  isHostAvailable,
   onFileData,
   onImageBrowsed,
   requestFileData,
@@ -345,7 +345,7 @@ function fallbackPicker(handle) {
  * SVG, and says where a PDF's artwork came from (see svgFromPdfBytes).
  */
 export function chooseVectorArtwork(handle) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     fallbackPicker(handle);
     return;
   }

@@ -21,7 +21,7 @@
 
 import { get } from 'svelte/store';
 
-import { isJuceAvailable } from '../bridge/bridge.js';
+import { isHostAvailable } from '../bridge/bridge.js';
 import { fileCache, loadFile } from './fileCache.js';
 import { appSettings } from './appSettings.js';
 import { customComponentLibrary } from './customComponentLibrary.js';
@@ -67,7 +67,7 @@ function readAssetViaCache(filePath) {
   return new Promise((resolve) => {
     const cached = usableAsset(get(fileCache)[filePath]);
     if (cached) { resolve(cached); return; }
-    if (!isJuceAvailable()) { resolve(null); return; }
+    if (!isHostAvailable()) { resolve(null); return; }
 
     let settled = false;
     const finish = (value) => {

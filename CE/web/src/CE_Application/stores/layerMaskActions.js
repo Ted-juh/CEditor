@@ -5,7 +5,7 @@
 // on the open panel or a component open on its own. The mask itself is the part's `mask`
 // (utils/partMask.js), written whole, so one change is one undo step.
 
-import { isJuceAvailable, browseImage, onImageBrowsed } from '../bridge/bridge.js';
+import { isHostAvailable, browseImage, onImageBrowsed } from '../bridge/bridge.js';
 import { updateControlProperty } from './controls.js';
 import { readFileAsDataUrl } from './artworkComponentActions.js';
 import { flatControls } from '../utils/containment.js';
@@ -77,7 +77,7 @@ function browserPicker() {
 
 /** Ask for a picture: the app's own dialog, or the browser's. Resolves to a data URL, or ''. */
 export function chooseMaskPicture() {
-  if (!isJuceAvailable()) return browserPicker();
+  if (!isHostAvailable()) return browserPicker();
   if (!browseListening) {
     browseListening = true;
     onImageBrowsed(async (result) => {

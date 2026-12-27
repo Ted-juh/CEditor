@@ -29,7 +29,7 @@
     exportLibraryBankSyx,
     displayNameForSlot,
   } from '../../stores/presetLibrarian.js';
-  import { isJuceAvailable } from '../../bridge/bridge.js';
+  import { isHostAvailable } from '../../bridge/bridge.js';
   import NumberCell from '../../properties/NumberCell.svelte';
 
   // `shown`: mounted with every other screen; the engine probe is built only when this one shows.
@@ -103,7 +103,7 @@
   let shapeIds = $derived((merged?.messageShapes ?? []).map((s) => s.id));
 
   // ── librarian ──
-  let live = $derived(isJuceAvailable());
+  let live = $derived(isHostAvailable());
   let libraryKey = $derived(profileId || merged?.id || '');
   let scan = $derived($latestPresetListScan?.profileId === libraryKey ? $latestPresetListScan : null);
   let library = $derived($presetLibrary[libraryKey]?.banks ?? []);

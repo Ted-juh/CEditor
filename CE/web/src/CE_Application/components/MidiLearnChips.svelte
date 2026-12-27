@@ -31,7 +31,7 @@
     selectedDeviceProfileId,
   } from '../stores/deviceProfiles.js';
   import { requestProfileSource } from '../stores/deviceProfiles.js';
-  import { isJuceAvailable } from '../bridge/bridge.js';
+  import { isHostAvailable } from '../bridge/bridge.js';
   import { inboundIndexFor } from '../stores/inboundIndexCache.js';
   import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
   import { clearDeviceParameterDrag, startDeviceParameterDrag } from '../stores/deviceParameterDrag.js';
@@ -51,7 +51,7 @@
   // The profile source is what the index is built from, and it is fetched over the bridge. The
   // Device tab asks for it too; the request is idempotent.
   $effect(() => {
-    if (profileId && isJuceAvailable()) requestProfileSource(profileId);
+    if (profileId && isHostAvailable()) requestProfileSource(profileId);
   });
 
   // Whichever device is set up against this profile — the chips describe an instrument, and a

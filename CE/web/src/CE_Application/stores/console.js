@@ -1,5 +1,6 @@
 import { writable, get } from 'svelte/store';
-import { isJuceAvailable } from '../bridge/bridge.js';
+import { isHostAvailable } from '../bridge/bridge.js';
+import { hostBackend } from '../../shared/hostBridge.js';
 
 /**
  * Global debug console store.
@@ -84,8 +85,8 @@ console.debug = (...args) => { _origDebug(...args);  push('debug', 'js', args); 
 // --- Listen for C++ debug messages ---
 
 export function initConsoleBridge() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.addEventListener('debugLog', (payload) => {
+  if (!isHostAvailable()) return;
+  hostBackend().addEventListener('debugLog', (payload) => {
     const level = payload.level || 'log';
     const message = payload.message || JSON.stringify(payload);
     push(level, 'c++', [message]);

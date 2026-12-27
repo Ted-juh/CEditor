@@ -3,7 +3,7 @@
 // instead of the C++ one. Kept out of deviceProfileLocalEngine.js so that the engine imports nothing
 // of the editor's, and INFOrmant's page can use it.
 import { get } from 'svelte/store';
-import { isJuceAvailable } from '../bridge/bridge.js';
+import { isHostAvailable } from '../bridge/bridge.js';
 import { profileSources } from './deviceProfileStores.js';
 import { parseProfileJSON } from './deviceProfileLocalEngine.js';
 
@@ -17,5 +17,5 @@ export function parseProfileSourceText(profileId, source = '') {
 }
 
 export function localProfileMode(profileId, source = '') {
-  return !isJuceAvailable() || !!String(source ?? '').trim() || get(profileSources)?.[profileId]?.localDraft === true;
+  return !isHostAvailable() || !!String(source ?? '').trim() || get(profileSources)?.[profileId]?.localDraft === true;
 }

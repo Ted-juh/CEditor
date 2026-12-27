@@ -1,11 +1,12 @@
+import { hostBackend, hostInitialisationData } from '../../shared/hostBridge.js';
 // Reserve native space below global controls only in shells supporting this layout.
 export function setNativeDockVisible(visible) {
-  globalThis.window?.__JUCE__?.backend?.emitEvent('hostDockVisibility', visible);
+  hostBackend()?.emitEvent('hostDockVisibility', visible);
 }
 
 export function hostNativeDock(node, onLayout = () => {}) {
-  const juce = globalThis.window?.__JUCE__;
-  if (!juce?.initialisationData?.hostDockLayout?.[0] || !juce.backend) return {};
+  const backend = hostBackend();
+  if (!hostInitialisationData().hostDockLayout?.[0] || !backend) return {};
   let frame = 0;
   let previousTop = -1;
   const measure = () => {
@@ -15,10 +16,10 @@ export function hostNativeDock(node, onLayout = () => {}) {
       const top = body ? body.getBoundingClientRect().top / window.innerHeight : 1;
       if (Math.abs(top - previousTop) < 0.0001) return;
       previousTop = top;
-      juce.backend.emitEvent('hostDockMetrics', { topFraction: top });
+      backend.emitEvent('hostDockMetrics', { topFraction: top });
     });
   };
-  const listener = juce.backend.addEventListener('hostDockLayout', (layout) => {
+  const listener = backend.addEventListener('hostDockLayout', (layout) => {
     node.style.setProperty('--native-dock-width', `${layout.widthFraction * 100}%`);
     onLayout(layout);
   });
@@ -35,6 +36,6 @@ export function hostNativeDock(node, onLayout = () => {}) {
     cancelAnimationFrame(frame);
     mutations.disconnect();
     resize.disconnect();
-    juce.backend.removeEventListener(listener);
+    backend.removeEventListener(listener);
   } };
 }

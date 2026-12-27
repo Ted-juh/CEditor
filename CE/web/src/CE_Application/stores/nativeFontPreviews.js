@@ -1,5 +1,5 @@
 import { writable, get } from 'svelte/store';
-import { isJuceAvailable, renderFontPreview, onFontPreviewRendered } from '../bridge/bridge.js';
+import { isHostAvailable, renderFontPreview, onFontPreviewRendered } from '../bridge/bridge.js';
 import { createPerfDebugTimer, logPerfDebug } from '../utils/perfDebug.js';
 
 export const nativeFontPreviews = writable({});
@@ -9,7 +9,7 @@ let requestCounter = 0;
 const pendingRequests = new Map();
 
 function initListeners() {
-  if (listenersInitialized || !isJuceAvailable()) return;
+  if (listenersInitialized || !isHostAvailable()) return;
   listenersInitialized = true;
 
   onFontPreviewRendered((payload) => {
@@ -30,7 +30,7 @@ function initListeners() {
 }
 
 export function requestNativeFontPreview(cacheKey, payload) {
-  if (!cacheKey || !payload?.fontData || !isJuceAvailable()) return;
+  if (!cacheKey || !payload?.fontData || !isHostAvailable()) return;
 
   const current = get(nativeFontPreviews)[cacheKey];
   if (current?.data || current?.error) return;

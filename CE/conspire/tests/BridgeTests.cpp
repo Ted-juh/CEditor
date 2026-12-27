@@ -1,0 +1,176 @@
+// The bridge and the session events, with no web view: scripts the bridge would run are kept and
+// read back as events, and file events go to a folder of the test's own.
+
+#include "Bridge.h"
+#include "Session.h"
+
+#include "cb/Files.h"
+#include "cv/Json.h"
+
+#include <cstdio>
+#include <deque>
+#include <string>
+
+namespace
+{
+int failures = 0, checks = 0;
+void check (bool ok, const std::string& what)
+{
+    ++checks;
+    if (! ok) { ++failures; std::printf ("FAIL %s\n", what.c_str()); }
+}
+
+// Reads back what deliveryScript wrote: _deliver(<name>,<json text>).
+struct Sent { std::string name; cv::Value payload; };
+Sent decode (const std::string& script)
+{
+    const auto open = script.find ("_deliver(");
+    const auto args = cv::parse ("[" + script.substr (open + 9, script.rfind (");") - open - 9) + "]");
+    return { args.asArray()[0].asString(), cv::parse (args.asArray()[1].asString()) };
+}
+
+struct Fixture
+{
+    std::deque<Sent> sent;
+    conspire::Bridge bridge { [this] (const std::string& s) { sent.push_back (decode (s)); } };
+    std::deque<std::function<void()>> scheduled;
+    int quits = 0;
+    std::filesystem::path folder;
+    std::unique_ptr<conspire::Session> session;
+
+    explicit Fixture (std::filesystem::path f) : folder (std::move (f))
+    {
+        bridge.pageReady();
+        session = std::make_unique<conspire::Session> (bridge, folder, conspire::Session::Host {
+            [this] { ++quits; },
+            [this] (int, std::function<void()> work) { scheduled.push_back (std::move (work)); } });
+    }
+
+    void send (const std::string& name, const cv::Value& payload) { bridge.receive (name, cv::write (payload)); }
+    Sent take()
+    {
+        if (sent.empty()) return { "(nothing)", {} };
+        auto s = sent.front();
+        sent.pop_front();
+        return s;
+    }
+};
+}
+
+int main()
+{
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / cb::pathFromUtf8 ("conspire-bridge-tests \xE2\x99\xAF");
+    fs::remove_all (root);
+
+    // The delivery script carries anything, and runs once the page is ready.
+    {
+        std::vector<std::string> run;
+        conspire::Bridge b { [&] (const std::string& s) { run.push_back (s); } };
+        const cv::Value tricky (cv::Object { { "text", "a\"b\\c'\n</script>\xE2\x80\xA8" }, { "n", 1.5 } });
+        b.emit ("first", tricky);
+        b.emit ("second", cv::Value (2));
+        check (run.empty(), "nothing goes before the page is ready");
+        b.pageReady();
+        check (run.size() == 2, "waiting events go once ready");
+        check (decode (run[0]).name == "first" && decode (run[0]).payload == tricky, "payload arrives intact");
+        check (decode (run[1]).payload == cv::Value (2), "order kept");
+        check (run[0].find ("\n") == std::string::npos, "no raw newline in the script");
+    }
+
+    // Unknown events and bad payloads are reported, not thrown.
+    {
+        conspire::Bridge b { [] (const std::string&) {} };
+        std::vector<std::string> logged;
+        b.log = [&] (const std::string& l) { logged.push_back (l); };
+        b.receive ("nobody", "{}");
+        b.receive ("bad", "{not json");
+        check (b.unhandledEvents().size() == 1 && b.unhandledEvents()[0] == "nobody", "unhandled event recorded");
+        check (logged.size() == 2, "both logged");
+    }
+
+    // Settings and open documents persist across a restart.
+    {
+        Fixture f (root / "data");
+        f.send ("loadAppSettings", {});
+        auto s = f.take();
+        check (s.name == "appSettingsLoaded" && s.payload.isObject() && s.payload.asObject().empty(), "empty settings at first");
+        f.send ("updateAppSettings", cv::Value (cv::Object { { "theme", "dark" }, { "zoom", 110 } }));
+        const auto panel = cb::utf8FromPath (root / cb::pathFromUtf8 ("Synth \xC3\xA9.conspire"));
+        f.send ("updateOpenPanels", cv::Value (cv::Array { panel, 7 }));
+    }
+    {
+        Fixture f (root / "data");
+        f.send ("loadAppSettings", {});
+        auto s = f.take();
+        check (s.payload.find ("theme") && s.payload.find ("theme")->asString() == "dark", "settings kept");
+        f.send ("loadOpenPanels", {});
+        s = f.take();
+        check (s.name == "openPanelPaths" && s.payload.asArray().size() == 1, "open panels kept, non-text dropped");
+
+        // A panel that was open last time may be saved again; any other path may not.
+        const auto panel = root / cb::pathFromUtf8 ("Synth \xC3\xA9.conspire");
+        f.send ("savePanel", cv::Value (cv::Object { { "panelId", "p1" }, { "filePath", cb::utf8FromPath (panel) }, { "data", "{\"a\":1}" } }));
+        s = f.take();
+        check (s.name == "panelSaved" && s.payload.find ("ok")->asBool(), "save to a granted path");
+        check (cb::readFile (panel) == std::string ("{\"a\":1}"), "saved text on disk");
+
+        const auto other = root / "other.conspire";
+        f.send ("savePanel", cv::Value (cv::Object { { "panelId", "p2" }, { "filePath", cb::utf8FromPath (other) }, { "data", "x" } }));
+        s = f.take();
+        check (! s.payload.find ("ok")->asBool() && ! fs::exists (other), "save to an ungranted path refused");
+
+        f.send ("savePanel", cv::Value (cv::Object { { "panelId", "p3" }, { "filePath", "relative.conspire" }, { "data", "x" } }));
+        check (f.sent.empty(), "a relative path is ignored");
+
+        f.send ("openPanelFile", cv::Value (cv::Object { { "filePath", cb::utf8FromPath (panel) } }));
+        s = f.take();
+        check (s.name == "panelOpened" && s.payload.find ("byteSize")->asInt() == 7
+               && s.payload.find ("name")->asString() == "Synth \xC3\xA9" && s.payload.find ("deferredData")->asBool(),
+               "panelOpened describes the file");
+
+        f.send ("requestFileData", cv::Value (cv::Object { { "requestId", "r1" }, { "filePath", cb::utf8FromPath (panel) } }));
+        s = f.take();
+        check (s.payload.find ("data")->asString() == "data:application/json;base64," + cb::toBase64 ("{\"a\":1}"), "file data as base64");
+
+        // A picture beside the panel may be read; one elsewhere, or a text file beside it, may not.
+        cb::writeFileAtomically (root / "knob.png", "PNG");
+        cb::writeFileAtomically (root / "notes.txt", "secret");
+        f.send ("requestFileData", cv::Value (cv::Object { { "requestId", "r2" }, { "filePath", cb::utf8FromPath (root / "knob.png") } }));
+        s = f.take();
+        check (s.payload.find ("mimeType") && s.payload.find ("mimeType")->asString() == "image/png", "asset beside a document readable");
+        f.send ("requestFileData", cv::Value (cv::Object { { "requestId", "r3" }, { "filePath", cb::utf8FromPath (root / "notes.txt") } }));
+        s = f.take();
+        check (s.payload.find ("error") != nullptr, "non-asset beside a document refused");
+
+        f.send ("requestFileInfo", cv::Value (cv::Object { { "filePath", cb::utf8FromPath (panel) } }));
+        s = f.take();
+        check (s.name == "fileInfo" && s.payload.find ("size")->asInt() == 7 && s.payload.find ("modified")->asString().size() == 24, "file info");
+    }
+
+    // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.
+    {
+        Fixture f (root / "quit");
+        f.session->requestQuit();
+        check (f.take().name == "quitRequested", "page asked");
+        f.scheduled.front()();
+        check (f.quits == 1, "no answer quits");
+
+        Fixture g (root / "quit2");
+        g.session->requestQuit();
+        g.take();
+        g.send ("quitAnswer", cv::Value (cv::Object { { "answer", "asking" } }));
+        g.scheduled.front()();
+        check (g.quits == 0, "asking stops the clock");
+        g.send ("quitAnswer", cv::Value (cv::Object { { "answer", "stay" } }));
+        check (g.quits == 0, "stay stays");
+        g.session->requestQuit();
+        g.take();
+        g.send ("quitAnswer", cv::Value (cv::Object { { "answer", "quit" } }));
+        check (g.quits == 1, "quit quits");
+    }
+
+    fs::remove_all (root);
+    std::printf ("%d checks, %d failed\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}

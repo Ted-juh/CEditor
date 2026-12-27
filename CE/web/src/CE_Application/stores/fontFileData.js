@@ -4,7 +4,7 @@
 
 import { get } from 'svelte/store';
 
-import { isJuceAvailable } from '../bridge/bridge.js';
+import { isHostAvailable } from '../bridge/bridge.js';
 import { fileCache, loadFile } from './fileCache.js';
 
 const READ_TIMEOUT_MS = 4000;
@@ -14,7 +14,7 @@ export function readFontData(filePath) {
   const usable = (value) => (typeof value === 'string' && value.startsWith('data:') ? value : null);
   const cached = usable(get(fileCache)[filePath]);
   if (cached) return Promise.resolve(cached);
-  if (!filePath || !isJuceAvailable()) return Promise.resolve(null);
+  if (!filePath || !isHostAvailable()) return Promise.resolve(null);
   return new Promise((resolve) => {
     let settled = false;
     const finish = (value) => {

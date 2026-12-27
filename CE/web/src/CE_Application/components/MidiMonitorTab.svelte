@@ -17,7 +17,7 @@
   import MidiLearnChips from './MidiLearnChips.svelte';
   import { onDestroy } from 'svelte';
   import { latestMidiPreview, midiMonitorEvents, refreshDeviceProfiles } from '../stores/deviceProfiles.js';
-  import { clearMidiMonitorEvents, isJuceAvailable } from '../bridge/bridge.js';
+  import { clearMidiMonitorEvents, isHostAvailable } from '../bridge/bridge.js';
   import { createMonitorRows } from '../../shared/midiMonitorList.js';
   import { createMonitorNamer } from '../stores/monitorNames.js';
   import {
@@ -144,7 +144,7 @@
   </div>
 
   <div class="summary">
-    {#if !isJuceAvailable()}
+    {#if !isHostAvailable()}
       <!--
         Same distinction the MIDI settings page makes: in a browser there is no backend to collect
         anything, which is not the same as a quiet synth.

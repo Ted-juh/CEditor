@@ -37,7 +37,7 @@
   } from '../stores/deviceProfileStores.js';
   import { parseProfileDump } from '../stores/deviceMidiOps.js';
   import { rawMidiDraft } from '../stores/rawMidiDraft.js';
-  import { triggerRawMidiAction, listMidiDestinations, listMidiInputs, onRawMidiActionTriggered, isJuceAvailable } from '../bridge/bridge.js';
+  import { triggerRawMidiAction, listMidiDestinations, listMidiInputs, onRawMidiActionTriggered, isHostAvailable } from '../bridge/bridge.js';
   import { parseRawMidiHexText } from '../stores/deviceProfileLocalEngine.js';
 
   let rawHex = $state('');
@@ -98,7 +98,7 @@
 
   function sendRaw() {
     if (!rawCheck?.ok || !role) return;
-    if (!isJuceAvailable()) { sendNote = 'MIDI sending requires the desktop app.'; return; }
+    if (!isHostAvailable()) { sendNote = 'MIDI sending requires the desktop app.'; return; }
     sendRequestId = `workbench_${Date.now()}_${++requestSequence}`;
     sendNote = 'Send requested; see MIDI monitor.';
     const result = triggerRawMidiAction({

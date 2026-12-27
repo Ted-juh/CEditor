@@ -18,7 +18,7 @@
 
 import { get } from 'svelte/store';
 
-import { browseImage, isJuceAvailable, onFileData, onImageBrowsed, requestFileData } from '../bridge/bridge.js';
+import { browseImage, isHostAvailable, onFileData, onImageBrowsed, requestFileData } from '../bridge/bridge.js';
 import { addPanel } from './panels.js';
 import { cerror, cinfo, cwarn } from './console.js';
 import { notify } from './scriptUi.js';
@@ -251,7 +251,7 @@ function ensureListeners() {
 
 /** File → New Panel from Ctrlr Panel...: the app's own dialog, or the browser's. */
 export function newPanelFromCtrlrPanel() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     if (typeof window === 'undefined' || !window.document) return;
     const input = window.document.createElement('input');
     input.type = 'file';

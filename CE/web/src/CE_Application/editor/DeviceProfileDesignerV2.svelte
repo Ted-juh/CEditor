@@ -32,7 +32,7 @@
   import { modelToEmbed } from './dpd/saveEmbed.js';
   import { deepClone } from '../utils/deepClone.js';
   import { dumpSources, collectDump } from '../utils/captureDumpSource.js';
-  import { isJuceAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
+  import { isHostAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
   import { deviceRoleMappings, latestMidiInputMessage } from '../stores/deviceProfiles.js';
   import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
   import { cwarn } from '../stores/console.js';
@@ -251,7 +251,7 @@
   // The role is the one this profile is mapped to on the MIDI tab (its port, its device id); a
   // profile mapped to none asks on the main synth's. Worked out only while Capture is showing: a
   // FANTOM has 441 dumps and nobody else needs them.
-  let sendRaw = $derived(midiOut ?? (isJuceAvailable() ? triggerRawMidiAction : null));
+  let sendRaw = $derived(midiOut ?? (isHostAvailable() ? triggerRawMidiAction : null));
   let captureRole = $derived(Object.entries($deviceRoleMappings ?? {})
     .find(([, mapping]) => mapping?.profileId === profileId)?.[0] ?? DEFAULT_DEVICE_ROLE);
   // The channel the role's synth is set to: a controller learned on it needs no channel of its own.

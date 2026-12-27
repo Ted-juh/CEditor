@@ -11,7 +11,7 @@ import {
   setDeviceParameter,
   overrideDeviceIdentityMismatch as requestDeviceIdentityOverride,
   startDeviceSync as requestDeviceSync,
-  isJuceAvailable,
+  isHostAvailable,
 } from '../bridge/bridge.js';
 import {
   deviceProfiles,
@@ -122,13 +122,13 @@ export function overrideDeviceIdentityMismatch({
     profileId: resolvedProfileId,
     identityStatus: 'overridden',
     message: reason,
-    local: !isJuceAvailable(),
+    local: !isHostAvailable(),
   };
 
   latestDeviceIdentityOverride.set(local);
   latestDeviceIdentityMismatch.set(null);
 
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     deviceSessionState.update((state) => ({
       ...(state ?? {}),
       [role]: {

@@ -1,4 +1,5 @@
 <script>
+  import { hostBackend } from './shared/hostBridge.js';
   // Player mode (Phase B2): renders ONE panel read-only/interactive with no editor chrome.
   // Reuses the editor's PanelPreviewSurface so interaction -> device-binding MIDI works
   // identically. Boots from a panel document injected by the host (C++) or a test caller.
@@ -93,7 +94,7 @@
    * are decisions worth remembering.
    */
   function answerRestore(answer) {
-    const backend = typeof window !== 'undefined' && window.__JUCE__ && window.__JUCE__.backend;
+    const backend = hostBackend();
     if (backend && answer) backend.emitEvent('restoreAnswer', { answer });
     restorePromptDevice = '';
     // "Load from the synth": the processor drops the pending push and remembers nothing; the patch
@@ -556,7 +557,7 @@
     // once per session the processor hands over: the copy it sent is stale after the first write,
     // and a reload of the panel within the session keeps what was written since.
     const session = typeof window !== 'undefined' ? window.__CE_PLAYER_SESSION__ : null;
-    const backendForStorage = typeof window !== 'undefined' ? window.__JUCE__?.backend : null;
+    const backendForStorage = hostBackend();
     if (session !== instanceStorageSession) {
       instanceStorageSession = session;
       instanceStorage = session?.storage && backendForStorage
@@ -583,7 +584,7 @@
     // The off→on edge seeds sessions and then fires onPanelLoad/onPanelBuild/onPanelReady.
     setPreviewModeEnabled(true);
     // Ask the host to push current parameter values now that our maps exist (restored automation).
-    if (hasBridge && window.__JUCE__?.backend) window.__JUCE__.backend.emitEvent('requestParamSync', {});
+    if (hasBridge && hostBackend()) hostBackend().emitEvent('requestParamSync', {});
     if (panel?.bgImageEnabled && panel?.bgImage) loadFile(panel.bgImage);
     if (panel?.bgTextureEnabled && panel?.bgTexture) loadFile(panel.bgTexture);
     // Do NOT map to the default (previewOnly) on load — that would overwrite a port restored from
@@ -654,7 +655,7 @@
     window.__CE_LOAD_PANEL__ = loadPanel;
 
     // Native player host (B3): announce readiness, then receive the panel via "loadPanel".
-    const backend = typeof window !== 'undefined' && window.__JUCE__ && window.__JUCE__.backend;
+    const backend = hostBackend();
     hasBridge = !!backend;
     let loadToken = null;
     let portsUnsub = null;

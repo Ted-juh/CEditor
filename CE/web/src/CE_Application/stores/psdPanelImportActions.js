@@ -8,7 +8,7 @@
 // Panel from Photoshop Artwork" matches a revised file to the panel by layer name, exactly as the
 // SVG update matches by object name (utils/svgPanelReimport.js).
 
-import { browseImage, isJuceAvailable, onFileData, onImageBrowsed, requestFileData } from '../bridge/bridge.js';
+import { browseImage, isHostAvailable, onFileData, onImageBrowsed, requestFileData } from '../bridge/bridge.js';
 
 import { get } from 'svelte/store';
 
@@ -144,7 +144,7 @@ function ensureListeners() {
 
 /** Ask for a Photoshop file, then `handle(bytes, filePath)`: the app's own dialog, or the browser's. */
 export function choosePsd(handle) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     if (typeof window === 'undefined' || !window.document) return;
     const input = window.document.createElement('input');
     input.type = 'file';

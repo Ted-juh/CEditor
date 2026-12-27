@@ -4,7 +4,7 @@
   // profile from what the device reports (controllers, presets, identity). Picking one seeds the
   // Designer's model. The SysEx/dump layer is added afterwards from the manual or a capture.
   import { discoveredMidiCiProfiles, midiCiStatus, requestMidiCiDiscovery, setMidiCiProfile } from '../../stores/deviceProfiles.js';
-  import { isJuceAvailable } from '../../bridge/bridge.js';
+  import { isHostAvailable } from '../../bridge/bridge.js';
   import { DEFAULT_DEVICE_ROLE } from '../../stores/deviceConstants.js';
 
   let { onPick } = $props();
@@ -28,10 +28,10 @@
 <div class="note"><span>ⓘ</span><div>Needs a <b>hardware MIDI output + input</b> mapped for this device, and a <b>MIDI-CI-capable</b> synth. Discovery brings the controller map, presets and identity — not the SysEx address/dump structure.</div></div>
 
 <div class="rtbar">
-  <button class="asbtn primary" onclick={scan} disabled={scanning || !isJuceAvailable()}>
+  <button class="asbtn primary" onclick={scan} disabled={scanning || !isHostAvailable()}>
     {scanning ? '◌ Scanning…' : '◉ Scan for MIDI-CI devices'}
   </button>
-  {#if !isJuceAvailable()}<span class="lm">Discovery runs inside the app (the native bridge is required).</span>{/if}
+  {#if !isHostAvailable()}<span class="lm">Discovery runs inside the app (the native bridge is required).</span>{/if}
 </div>
 
 {#if errored}

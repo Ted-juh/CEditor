@@ -1,4 +1,4 @@
-import { isJuceAvailable, setPerfDebugEnabled as bridgeSetPerfDebugEnabled } from '../bridge/bridge.js';
+import { isHostAvailable, setPerfDebugEnabled as bridgeSetPerfDebugEnabled } from '../bridge/bridge.js';
 
 const PERF_QUERY_KEY = 'perf';
 const PERF_STORAGE_KEY = 'ce.debug.perf';
@@ -37,14 +37,14 @@ export function setPerfDebugEnabled(enabled) {
   }
 
   const nextEnabled = isPerfDebugEnabled();
-  if (isJuceAvailable()) {
+  if (isHostAvailable()) {
     bridgeSetPerfDebugEnabled(nextEnabled);
   }
   return nextEnabled;
 }
 
 export function syncPerfDebugToNative() {
-  if (!isJuceAvailable()) return;
+  if (!isHostAvailable()) return;
   bridgeSetPerfDebugEnabled(isPerfDebugEnabled());
 }
 

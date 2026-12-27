@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
-import { isJuceAvailable } from '../bridge/bridge.js';
+import { isHostAvailable } from '../bridge/bridge.js';
+import { hostBackend } from '../../shared/hostBridge.js';
 
 /**
  * Script trace/console store — the editor-side surface for the API-level debugger (#8) and
@@ -28,8 +29,8 @@ export function addScriptTrace(kind, scriptId, message) {
 export function clearScriptTrace() { scriptTrace.set([]); }
 
 export function initScriptConsoleBridge() {
-  if (!isJuceAvailable()) return;
-  const b = window.__JUCE__.backend;
+  if (!isHostAvailable()) return;
+  const b = hostBackend();
   const on = (event, kind) => b.addEventListener(event, (p) => addScriptTrace(kind, p?.scriptId, p?.message ?? JSON.stringify(p)));
   on('scriptLog', 'log');
   on('scriptError', 'error');

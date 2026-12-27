@@ -1,18 +1,14 @@
-/** Bridge between Svelte and the C++ JUCE backend via window.__JUCE__. */
+/** Events between the page and the program that shows it (../../shared/hostBridge.js). */
 import { filterOutboundMidi } from '../scripting/midiFilters.js';
 import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
+import { hostBackend, isHostAvailable } from '../../shared/hostBridge.js';
 
-/** Check if we're running inside a JUCE WebView with native integration */
-export function isJuceAvailable() {
-  return typeof window !== 'undefined' &&
-         window.__JUCE__ &&
-         window.__JUCE__.backend;
-}
+export { isHostAvailable };
 
 /** Ask the native host to close the application through its normal shutdown path. */
 export function closeApplication() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('closeApplication', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('closeApplication', {});
 }
 
 // --- Quitting (QuitGate.h, stores/quitGuard.js) ---
@@ -21,9 +17,9 @@ export function closeApplication() {
 
 /** Listen for 'quitRequested'. */
 export function onQuitRequested(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('quitRequested', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('quitRequested', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 // --- Documents of the page's own kinds (stores/typedDocuments.js) ---
@@ -31,50 +27,50 @@ export function onQuitRequested(callback) {
 // 'typedDocumentResult' { requestId, ok, cancelled, filePath, name, data }.
 
 export function saveTypedDocumentAs(requestId, kind, suggestedName, data) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('saveTypedDocumentAs', { requestId, kind, suggestedName, data });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('saveTypedDocumentAs', { requestId, kind, suggestedName, data });
 }
 
 export function saveTypedDocument(requestId, kind, filePath, data) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('saveTypedDocument', { requestId, kind, filePath, data });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('saveTypedDocument', { requestId, kind, filePath, data });
 }
 
 export function openTypedDocument(requestId, kind) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('openTypedDocument', { requestId, kind });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('openTypedDocument', { requestId, kind });
 }
 
 export function onTypedDocumentResult(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('typedDocumentResult', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('typedDocumentResult', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Answer a quit request: 'asking' | 'quit' | 'stay'. */
 export function answerQuit(answer) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('quitAnswer', { answer });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('quitAnswer', { answer });
 }
 
 // --- Panel file operations ---
 
 /** Request a "Save As" dialog for a panel. C++ will emit 'panelSaved' on success. */
 export function savePanelAs(panelId, data) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — savePanelAs ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('savePanelAs', { panelId: String(panelId), data });
+  hostBackend().emitEvent('savePanelAs', { panelId: String(panelId), data });
 }
 
 /** Save a panel to its existing file path. C++ will emit 'panelSaved' on success. */
 export function savePanel(panelId, filePath, data) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — savePanel ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('savePanel', { panelId: String(panelId), filePath, data });
+  hostBackend().emitEvent('savePanel', { panelId: String(panelId), filePath, data });
 }
 
 /**
@@ -83,11 +79,11 @@ export function savePanel(panelId, filePath, data) {
  * a final 'buildComplete' { ok, code, message, path }. `guid` is the panel's stable export GUID.
  */
 export function buildVst3(panelId, data, guid, productName) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — buildVst3 ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('buildVst3', {
+  hostBackend().emitEvent('buildVst3', {
     panelId: String(panelId), data, guid, productName,
   });
 }
@@ -95,45 +91,45 @@ export function buildVst3(panelId, data, guid, productName) {
 // --- Scripting Toolchains (Settings → Scripting Toolchains) ---------------------------------------
 /** Ask C++ for per-language toolchain status. C++ replies with the 'toolchainStatus' event. */
 export function requestToolchainStatus() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('toolchainStatus', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('toolchainStatus', {});
 }
 /** Subscribe to toolchain status ({ languages: [...] }). Returns an unsubscribe fn. */
 export function onToolchainStatus(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('toolchainStatus', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('toolchainStatus', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 /** Install the toolchains for the given language ids (array). Streams 'toolchainProgress', ends 'toolchainDone'. */
 export function provisionToolchains(languages) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('provisionToolchains', { languages });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('provisionToolchains', { languages });
 }
 /** Remove the (exclusive) toolchains for the given language ids (array). Ends with 'toolchainDone'. */
 export function removeToolchains(languages) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('removeToolchains', { languages });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('removeToolchains', { languages });
 }
 /** Subscribe to toolchain provision/remove progress lines ({ line }). Returns an unsubscribe fn. */
 export function onToolchainProgress(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('toolchainProgress', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('toolchainProgress', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 /** Subscribe to toolchain job completion ({ ok, code }). Returns an unsubscribe fn. */
 export function onToolchainDone(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('toolchainDone', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('toolchainDone', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Request an "Open" dialog. C++ will emit 'panelOpened' on success. */
 export function openPanel() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — openPanel ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('openPanel', {});
+  hostBackend().emitEvent('openPanel', {});
 }
 
 /**
@@ -141,242 +137,242 @@ export function openPanel() {
  * it (WebView2's ZoomFactor, JUCE/VENDORED.md patch 10); the engine's own Ctrl+wheel zoom is off.
  */
 export function setInterfaceZoom(percent) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('setInterfaceZoom', { factor: Number(percent) / 100 });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('setInterfaceZoom', { factor: Number(percent) / 100 });
 }
 
 /** Open a specific panel file by path (used for session restore). */
 export function openPanelFile(filePath) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('openPanelFile', { filePath });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('openPanelFile', { filePath });
 }
 
 /** Request list of previously open panel paths from settings. C++ emits 'openPanelPaths'. */
 export function loadOpenPanels() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('loadOpenPanels', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('loadOpenPanels', {});
 }
 
 /** Persist the current list of open panel file paths to settings. */
 export function updateOpenPanels(paths) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('updateOpenPanels', paths);
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('updateOpenPanels', paths);
 }
 
 // --- Script workspace file operations ---
 
 export function saveScriptWorkspaceAs(documentId, data) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — saveScriptWorkspaceAs ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('saveScriptWorkspaceAs', { documentId: String(documentId), data });
+  hostBackend().emitEvent('saveScriptWorkspaceAs', { documentId: String(documentId), data });
 }
 
 export function saveScriptWorkspace(documentId, filePath, data) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — saveScriptWorkspace ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('saveScriptWorkspace', { documentId: String(documentId), filePath, data });
+  hostBackend().emitEvent('saveScriptWorkspace', { documentId: String(documentId), filePath, data });
 }
 
 export function openScriptWorkspace() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — openScriptWorkspace ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('openScriptWorkspace', {});
+  hostBackend().emitEvent('openScriptWorkspace', {});
 }
 
 export function openScriptWorkspaceFile(filePath) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('openScriptWorkspaceFile', { filePath });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('openScriptWorkspaceFile', { filePath });
 }
 
 export function loadOpenScriptWorkspaces() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('loadOpenScriptWorkspaces', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('loadOpenScriptWorkspaces', {});
 }
 
 export function updateOpenScriptWorkspaces(paths) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('updateOpenScriptWorkspaces', paths);
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('updateOpenScriptWorkspaces', paths);
 }
 
 /** Request persisted app settings. C++ emits 'appSettingsLoaded'. */
 export function loadAppSettings() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('loadAppSettings', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('loadAppSettings', {});
 }
 
 /** Persist app settings payload. */
 export function updateAppSettings(settings) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('updateAppSettings', settings);
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('updateAppSettings', settings);
 }
 
 /** Enable or disable native perf debug logging. */
 export function setPerfDebugEnabled(enabled) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('setPerfDebugEnabled', enabled === true);
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('setPerfDebugEnabled', enabled === true);
 }
 
 // --- Device profile / MIDI preview operations ---
 
 export function listDeviceProfiles() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('listDeviceProfiles', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('listDeviceProfiles', {});
 }
 
 export function importDeviceProfile() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('importDeviceProfile', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('importDeviceProfile', {});
 }
 
 export function getDeviceProfileSource(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getDeviceProfileSource', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getDeviceProfileSource', payload ?? {});
 }
 
 export function validateDeviceProfileSource(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('validateDeviceProfileSource', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('validateDeviceProfileSource', payload ?? {});
 }
 
 export function saveDeviceProfileSource(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('saveDeviceProfileSource', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('saveDeviceProfileSource', payload ?? {});
 }
 
 export function saveProfileParameterDetail(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('saveProfileParameterDetail', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('saveProfileParameterDetail', payload ?? {});
 }
 
 export function setDeviceRoleMapping(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('setDeviceRoleMapping', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('setDeviceRoleMapping', payload ?? {});
 }
 
 export function listProfileParameters(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('listProfileParameters', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('listProfileParameters', payload ?? {});
 }
 
 export function getProfileParameterDetail(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getProfileParameterDetail', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getProfileParameterDetail', payload ?? {});
 }
 
 export function listMidiDestinations() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('listMidiDestinations', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('listMidiDestinations', {});
 }
 
 export function listMidiInputs() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('listMidiInputs', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('listMidiInputs', {});
 }
 
 export function getDeviceTransportCapabilities() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getDeviceTransportCapabilities', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getDeviceTransportCapabilities', {});
 }
 
 export function getDeviceSessionState() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getDeviceSessionState', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getDeviceSessionState', {});
 }
 
 export function overrideDeviceIdentityMismatch(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('overrideDeviceIdentityMismatch', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('overrideDeviceIdentityMismatch', payload ?? {});
 }
 
 export function startDeviceSync(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('startDeviceSync', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('startDeviceSync', payload ?? {});
 }
 
 export function startPresetListScan(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('startPresetListScan', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('startPresetListScan', payload ?? {});
 }
 
 export function cancelPresetListScan(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('cancelPresetListScan', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('cancelPresetListScan', payload ?? {});
 }
 
 export function getPresetListScans() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getPresetListScans', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getPresetListScans', {});
 }
 
 export function startBulkDumpSend(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('startBulkDumpSend', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('startBulkDumpSend', payload ?? {});
 }
 
 export function cancelBulkDumpSend(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('cancelBulkDumpSend', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('cancelBulkDumpSend', payload ?? {});
 }
 
 export function getBulkDumpSends() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getBulkDumpSends', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getBulkDumpSends', {});
 }
 
 export function compileParameterMessage(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('compileParameterMessage', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('compileParameterMessage', payload ?? {});
 }
 
 export function setDeviceParameter(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('setDeviceParameter', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('setDeviceParameter', payload ?? {});
 }
 
 export function compileRawMidiAction(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('compileRawMidiAction', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('compileRawMidiAction', payload ?? {});
 }
 
 export function triggerRawMidiAction(payload) {
-  if (!isJuceAvailable()) return { status: 'MIDI sending requires the desktop app.' };
+  if (!isHostAvailable()) return { status: 'MIDI sending requires the desktop app.' };
   // ce.midi.interceptOut sits here: this is the one door every outbound message goes through,
   // a control's own binding as much as a script's sendCC. Filtering only the scripting side would
   // leave the case that actually floods a synth — a fast drag — with no answer.
   const filtered = filterOutboundMidi(payload ?? {});
   if (filtered === null || filtered === undefined) return { status: 'Not sent: dropped by an outgoing MIDI filter.' };
-  window.__JUCE__.backend.emitEvent('triggerRawMidiAction', filtered);
+  hostBackend().emitEvent('triggerRawMidiAction', filtered);
 }
 
 export function parseDumpMessage(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('parseDumpMessage', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('parseDumpMessage', payload ?? {});
 }
 
 export function ingestIncomingMidiMessage(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('ingestIncomingMidiMessage', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('ingestIncomingMidiMessage', payload ?? {});
 }
 
 export function runDeviceProfileTests(payload) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('runDeviceProfileTests', payload ?? {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('runDeviceProfileTests', payload ?? {});
 }
 
 export function getDeviceRuntimeState() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getDeviceRuntimeState', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getDeviceRuntimeState', {});
 }
 
 export function getMidiMonitorEvents() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getMidiMonitorEvents', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getMidiMonitorEvents', {});
 }
 
 /**
@@ -386,125 +382,125 @@ export function getMidiMonitorEvents() {
  * emptying only the local store cleared the view until the next slider move brought it all back.
  */
 export function clearMidiMonitorEvents() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('clearMidiMonitorEvents', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('clearMidiMonitorEvents', {});
 }
 
 export function getDeviceDiagnostics() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('getDeviceDiagnostics', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('getDeviceDiagnostics', {});
 }
 
 export function requestMidiCiDiscovery(deviceRole = DEFAULT_DEVICE_ROLE) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('requestMidiCiDiscovery', { deviceRole });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('requestMidiCiDiscovery', { deviceRole });
 }
 
 export function onMidiCiDiscovered(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiCiDiscovered', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiCiDiscovered', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function setMidiCiProfile(muid, profileId, enabled) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('setMidiCiProfile', { muid, profileId, enabled: !!enabled });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('setMidiCiProfile', { muid, profileId, enabled: !!enabled });
 }
 
 export function onMidiCiDiscoveryStarted(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiCiDiscoveryStarted', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiCiDiscoveryStarted', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onMidiCiDiscoveryComplete(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiCiDiscoveryComplete', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiCiDiscoveryComplete', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceProfilesListed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceProfilesListed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceProfilesListed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceProfileImported(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceProfileImported', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceProfileImported', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceProfileSource(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceProfileSource', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceProfileSource', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceProfileSourceValidated(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceProfileSourceValidated', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceProfileSourceValidated', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceProfileSourceSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceProfileSourceSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceProfileSourceSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceRoleMappingSet(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceRoleMappingSet', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceRoleMappingSet', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onProfileParametersListed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('profileParametersListed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('profileParametersListed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onProfileParameterDetail(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('profileParameterDetail', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('profileParameterDetail', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onProfileParameterDetailSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('profileParameterDetailSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('profileParameterDetailSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onMidiDestinationsListed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiDestinationsListed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiDestinationsListed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onMidiInputsListed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiInputsListed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiInputsListed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceTransportCapabilities(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceTransportCapabilities', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceTransportCapabilities', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceSessionState(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceSessionState', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceSessionState', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onMidiInputMessage(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiInputMessage', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiInputMessage', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 // The DAW playhead, pushed by the exported plugin's editor timer at 30Hz and
@@ -512,159 +508,159 @@ export function onMidiInputMessage(callback) {
 // didn't report are ABSENT rather than zero — see utils/transportLayout.js's
 // parseHostPosition, which has to tell "no tempo yet" from "0 bpm".
 export function onHostTransport(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('hostTransport', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('hostTransport', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onSysexInputMessage(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('sysexInputMessage', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('sysexInputMessage', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceSyncStarted(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceSyncStarted', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceSyncStarted', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceRequestResolved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceRequestResolved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceRequestResolved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceRequestTimedOut(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceRequestTimedOut', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceRequestTimedOut', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceRequestContinued(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceRequestContinued', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceRequestContinued', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceIdentityReply(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceIdentityReply', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceIdentityReply', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceIdentityMismatch(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceIdentityMismatch', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceIdentityMismatch', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceIdentityOverride(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceIdentityOverride', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceIdentityOverride', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onPresetListScanStarted(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('presetListScanStarted', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('presetListScanStarted', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onPresetListScanUpdated(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('presetListScanUpdated', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('presetListScanUpdated', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onPresetListScans(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('presetListScans', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('presetListScans', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onBulkDumpSendStarted(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('bulkDumpSendStarted', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('bulkDumpSendStarted', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onBulkDumpSendUpdated(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('bulkDumpSendUpdated', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('bulkDumpSendUpdated', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onBulkDumpSends(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('bulkDumpSends', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('bulkDumpSends', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onMidiPreview(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiPreview', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiPreview', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceParameterSet(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceParameterSet', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceParameterSet', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onRawMidiPreview(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('rawMidiPreview', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('rawMidiPreview', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onRawMidiActionTriggered(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('rawMidiActionTriggered', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('rawMidiActionTriggered', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDumpMessageParsed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('dumpMessageParsed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('dumpMessageParsed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDumpCollectionUpdated(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('dumpCollectionUpdated', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('dumpCollectionUpdated', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onIncomingMidiIngested(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('incomingMidiIngested', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('incomingMidiIngested', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceProfileTestsFinished(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceProfileTestsFinished', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceProfileTestsFinished', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceRuntimeState(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceRuntimeState', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceRuntimeState', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onMidiMonitorEvents(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('midiMonitorEvents', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('midiMonitorEvents', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDeviceDiagnostics(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('deviceDiagnostics', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('deviceDiagnostics', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Request a font import dialog. C++ emits 'fontsImported' on success. */
@@ -674,104 +670,104 @@ export function onDeviceDiagnostics(callback) {
 // the host owns that directory and the WebView never touches the filesystem itself.
 
 export function listScriptModules() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('listScriptModules', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('listScriptModules', {});
 }
 
 /** Open a file picker and install whatever the user chooses. */
 export function importScriptModule() {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('importScriptModule', {});
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('importScriptModule', {});
 }
 
 /** Install a manifest we already hold — the copy an exported panel carries, typically. */
 export function installScriptModule(manifest) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('installScriptModule', { manifest });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('installScriptModule', { manifest });
 }
 
 export function removeScriptModule(moduleId) {
-  if (!isJuceAvailable()) return;
-  window.__JUCE__.backend.emitEvent('removeScriptModule', { id: moduleId });
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('removeScriptModule', { id: moduleId });
 }
 
 export function onScriptModulesListed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('scriptModulesListed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('scriptModulesListed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onScriptModuleChanged(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('scriptModuleChanged', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('scriptModuleChanged', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function importFonts() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — importFonts ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('importFonts', {});
+  hostBackend().emitEvent('importFonts', {});
 }
 
 /** Request an image file browser dialog. C++ will emit 'imageBrowsed' on success. */
 export function browseImage(requestId, { patterns = '', title = '' } = {}) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — browseImage ignored');
     return;
   }
   // `patterns` ("*.psd") narrows the picker for a caller that reads something other than an image.
-  window.__JUCE__.backend.emitEvent('browseImage', { requestId, ...(patterns ? { patterns } : {}), ...(title ? { title } : {}) });
+  hostBackend().emitEvent('browseImage', { requestId, ...(patterns ? { patterns } : {}), ...(title ? { title } : {}) });
 }
 
 /** Listen for 'imageBrowsed' events. Callback receives { requestId, filePath }. */
 export function onImageBrowsed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('imageBrowsed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('imageBrowsed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Request file metadata (size, created, modified). C++ will emit 'fileInfo' with { filePath, size, created, modified }. */
 export function requestFileInfo(filePath) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — requestFileInfo ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('requestFileInfo', { filePath });
+  hostBackend().emitEvent('requestFileInfo', { filePath });
 }
 
 /** Listen for 'fileInfo' events. Callback receives { filePath, size, created, modified }. */
 export function onFileInfo(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('fileInfo', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('fileInfo', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Request a file's contents as a data URL. C++ will emit 'fileData' with { requestId, data, mimeType }. */
 export function requestFileData(requestId, filePath) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — requestFileData ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('requestFileData', { requestId, filePath });
+  hostBackend().emitEvent('requestFileData', { requestId, filePath });
 }
 
 /** Listen for 'fileData' events. Callback receives { requestId, data, mimeType }. */
 export function onFileData(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('fileData', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('fileData', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Request a native-rendered text preview for a custom font. */
 export function renderFontPreview(requestId, payload) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — renderFontPreview ignored');
     return;
   }
 
-  window.__JUCE__.backend.emitEvent('renderFontPreview', {
+  hostBackend().emitEvent('renderFontPreview', {
     requestId,
     ...payload,
   });
@@ -779,37 +775,37 @@ export function renderFontPreview(requestId, payload) {
 
 /** Listen for native text preview results. Callback receives { requestId, data?, error? }. */
 export function onFontPreviewRendered(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('fontPreviewRendered', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('fontPreviewRendered', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'panelSaved' events. Callback receives { panelId, filePath, name? }. */
 export function onPanelSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('panelSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('panelSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'buildProgress' events during a VST3 build. Callback receives { line }. */
 export function onBuildProgress(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('buildProgress', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('buildProgress', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for the terminal 'buildComplete' event. Callback receives { ok, code, message, path }. */
 export function onBuildComplete(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('buildComplete', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('buildComplete', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'panelOpened' events. Callback receives metadata and may include data inline. */
 export function onPanelOpened(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('panelOpened', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('panelOpened', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 // --- Update check ---
@@ -819,18 +815,18 @@ export function onPanelOpened(callback) {
 
 /** Ask C++ to fetch the latest release. Answers on 'updateCheckResult'. */
 export function checkForUpdates() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — checkForUpdates ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('checkForUpdates', {});
+  hostBackend().emitEvent('checkForUpdates', {});
 }
 
 /** Listen for 'updateCheckResult'. Callback receives { ok, release } or { ok: false, error }. */
 export function onUpdateCheckResult(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('updateCheckResult', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('updateCheckResult', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 // --- Panel packages (.conspirepkg) ---
@@ -840,11 +836,11 @@ export function onUpdateCheckResult(callback) {
 
 /** Request a "Share Panel As" dialog. C++ emits 'panelPackageSaved' with { filePath, name, ok }. */
 export function savePanelPackageAs(suggestedName, data) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — savePanelPackageAs ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('savePanelPackageAs', { suggestedName, data });
+  hostBackend().emitEvent('savePanelPackageAs', { suggestedName, data });
 }
 
 // --- Pictures (File → Export Picture, stores/pictureExport.js) ---
@@ -853,80 +849,80 @@ export function savePanelPackageAs(suggestedName, data) {
 
 /** Request a "Save Picture As" dialog. C++ emits 'pictureSaved' with { ok, filePath, cancelled }. */
 export function savePictureAs(suggestedName, base64) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — savePictureAs ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('savePictureAs', { suggestedName, data: base64 });
+  hostBackend().emitEvent('savePictureAs', { suggestedName, data: base64 });
 }
 
 /** Listen for 'pictureSaved'. Callback receives { ok, filePath, cancelled }. */
 export function onPictureSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('pictureSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('pictureSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Request an "Open Shared Panel" dialog. C++ emits 'panelPackageOpened' with { filePath, name }. */
 export function openPanelPackage() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — openPanelPackage ignored');
     return;
   }
-  window.__JUCE__.backend.emitEvent('openPanelPackage', {});
+  hostBackend().emitEvent('openPanelPackage', {});
 }
 
 /** Listen for 'panelPackageSaved'. Callback receives { filePath, name, ok }. */
 export function onPanelPackageSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('panelPackageSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('panelPackageSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'panelPackageOpened'. Callback receives { filePath, name, byteSize }. */
 export function onPanelPackageOpened(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('panelPackageOpened', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('panelPackageOpened', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'openPanelPaths' events (session restore). Callback receives string[]. */
 export function onOpenPanelPaths(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('openPanelPaths', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('openPanelPaths', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onScriptWorkspaceSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('scriptWorkspaceSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('scriptWorkspaceSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onScriptWorkspaceOpened(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('scriptWorkspaceOpened', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('scriptWorkspaceOpened', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onOpenScriptWorkspacePaths(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('openScriptWorkspacePaths', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('openScriptWorkspacePaths', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'appSettingsLoaded' events. */
 export function onAppSettingsLoaded(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('appSettingsLoaded', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('appSettingsLoaded', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Listen for 'fontsImported' events. Callback receives imported font metadata array. */
 export function onFontsImported(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('fontsImported', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('fontsImported', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 // --- Hostage ---
@@ -935,316 +931,316 @@ export function onFontsImported(callback) {
 
 /** Send one instrument-host command ({ cmd: 'getState' | 'scan' | 'addPart' | ... }). */
 export function sendInstrumentHostCommand(payload) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     console.warn('[bridge] No JUCE backend — instrumentHost command ignored:', payload?.cmd);
     return;
   }
-  window.__JUCE__.backend.emitEvent('instrumentHost', payload ?? {});
+  hostBackend().emitEvent('instrumentHost', payload ?? {});
 }
 
 /** Full host state ({ instruments, modules, scanPaths, scanning, rack }), after every mutation. */
 export function onInstrumentHostPageLayout(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token=window.__JUCE__.backend.addEventListener('instrumentHostPageLayout',callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token=hostBackend().addEventListener('instrumentHostPageLayout',callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostState(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostState', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostState', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Scan progress lines ({ line, done }); done:true means "ask for state again". */
 export function onInstrumentHostScanProgress(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostScanProgress', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostScanProgress', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Auditioner progress ({ done, total, what, running }) while it plays the library. */
 export function onInstrumentHostAnalysisProgress(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostAnalysisProgress', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostAnalysisProgress', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Audition stages ({ recordId, stage, detail, phrase, bars }) — snapshot, live, silent. */
 export function onInstrumentHostAudition(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostAudition', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostAudition', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** A parameter-level comparison of two saves ({ recordId, nameA, nameB, parameters, … }). */
 export function onInstrumentHostVersionDiff(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostVersionDiff', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostVersionDiff', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The closest measured sounds to one ({ recordId, matches }). */
 export function onTouchedPageCandidates(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostTouchedPage',callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostTouchedPage',callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onRecordingMatches(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostRecordingMatches',callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostRecordingMatches',callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostSimilar(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSimilar', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSimilar', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** What you own and have never played, nearest first to what you reach for
     ({ enough, from, matches }). */
 export function onInstrumentHostUnplayed(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostUnplayed', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostUnplayed', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** A record's whole line ({ recordId, rootRecordId, nodes, truncated }). */
 export function onInstrumentHostRecordFamily(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostRecordFamily', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostRecordFamily', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** What a captured rack needs before it can play here ({ recordId, parts, needing }). */
 export function onInstrumentHostSubstitutes(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSubstitutes', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSubstitutes', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** What the hardware is showing while it browses ({ browsing, title, rows, encoders, pads }). */
 export function onInstrumentHostSurfaceBrowse(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSurfaceBrowse', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSurfaceBrowse', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Refused or failed commands ({ message }). */
 export function onInstrumentHostError(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostError', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostError', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostLineCheck(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLineCheck', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLineCheck', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostMidiPortLearn(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiPortLearn', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostMidiPortLearn', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostInputLearn(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostInputLearn', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostInputLearn', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onDrumFile(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostDrumFile',callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostDrumFile',callback);
+  return () => hostBackend().removeEventListener(token);
 }
 export function onInstrumentHostPractice(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostPractice', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostPractice', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Device enumeration answers ({ outputs, current, midiInputs }) to the getAudioDevices command. */
 export function onInstrumentHostAudioDevices(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostAudioDevices', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostAudioDevices', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The Host Project manifest ({ productName, version, publisher, appId, includeStandalone,
     includeVst3 }), answered by getHostProject and after every setHostProject. */
 export function onInstrumentHostProject(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostProject', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostProject', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Host product build lines ({ line, done, ok? }); done:true carries the verdict. */
 export function onInstrumentHostBuildProgress(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostBuildProgress', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostBuildProgress', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** One part's full parameter registry with live values ({ partId, parameters, warnings }),
     answered by the getParameters command. */
 export function onInstrumentHostParameters(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostParameters', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostParameters', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Coalesced parameter deltas ({ partId, changes:[{id,value,text}], gestures:[{id,phase}] })
     — vendor-editor edits and automation, drained at UI rate by the native side. */
 export function onInstrumentHostParamValues(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostParamValues', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostParamValues', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Stereo peak intervals, independent of rack/document snapshots. */
 export function onInstrumentHostMeters(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostMeters', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostMeters', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The Stage 4 library ({ records, counts, paths, query, type }), answered by getLibrary and
     after every library mutation. */
 export function onInstrumentHostLibrary(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLibrary', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLibrary', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Emitted only after a captured preset, chain or rack was written to the library file. */
 export function onInstrumentHostLibrarySaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLibrarySaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLibrarySaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Emitted when a player has been made: its name and the folder it was made in. */
 export function onInstrumentHostPlayerCreated(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostPlayerCreated', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostPlayerCreated', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Emitted when Build product finished well: { name, folder, installer } (installer empty when
  *  the product was built as its folder alone). */
 export function onInstrumentHostProductBuilt(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostProductBuilt', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostProductBuilt', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Emitted after a show was written: saved in the program's shows folder, or exported. */
 export function onInstrumentHostShowSaved(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostShowSaved', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostShowSaved', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Result of loading a library preset, including asynchronous instrument construction. */
 export function onInstrumentHostLibraryLoad(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLibraryLoad', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLibraryLoad', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** MIDI arriving from any enabled input ({ device, text }) — at most one per UI tick,
     carrying the latest message. The Audio & MIDI panel's "is it even plugged in" answer. */
 export function onInstrumentHostLayerNote(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLayerNote', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLayerNote', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostMidiActivity(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiActivity', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostMidiActivity', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** MIDI health while something is wrong ({ inputs, issues }) — once a second at most, so the
     ages in the Health panel tick without the whole rack being re-announced. The same block
     travels in state as reliability.midi whenever the set of issues changes. */
 export function onInstrumentHostMidiHealth(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiHealth', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostMidiHealth', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostSurface(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSurface', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSurface', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The CTRL49 display page's bytes, as the broker built them ({ labels, values, pageIndex,
     pageCount, pageKind, onKeyboard }) — sent whether or not a keyboard is there to show them. */
 export function onInstrumentHostSurfaceScreen(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSurfaceScreen', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSurfaceScreen', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostSurfaceLayout(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSurfaceLayout', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSurfaceLayout', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostMidiLearn(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostMidiLearn', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostMidiLearn', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostParamLearn(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostParamLearn', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostParamLearn', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostArpStep(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostArpStep', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostArpStep', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Lightweight control-rate meter updates for MIDI LFOs. The full rack stays authoritative;
     this event only replaces each oscillator's transient phase and value. */
 export function onInstrumentHostLfoActivity(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLfoActivity', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLfoActivity', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Lightweight ADSR stage/value updates; authored envelope settings still arrive in state. */
 export function onInstrumentHostEnvelopeActivity(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostEnvelopeActivity', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostEnvelopeActivity', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Lightweight MSEG playhead/value updates; the breakpoint curve remains authored state. */
 export function onInstrumentHostMsegActivity(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostMsegActivity', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostMsegActivity', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Lightweight seeded-random phase/value updates; authored settings remain in full state. */
 export function onInstrumentHostRandomModulatorActivity(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener(
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener(
     'instrumentHostRandomModulatorActivity', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The Chords module playing ({ partId, chord, step, pads }): the set chord it last played,
@@ -1252,63 +1248,63 @@ export function onInstrumentHostRandomModulatorActivity(callback) {
 /** The MIDI modules' lights ({ partId, slots: { slotId: count } }): how many blocks each module
     has changed something in; a count that moved means it just did. */
 export function onInstrumentHostModuleActivity(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostModuleActivity', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostModuleActivity', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostChordsLive(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostChordsLive', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostChordsLive', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 export function onInstrumentHostChordLearn(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostChordLearn', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostChordLearn', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** A hardware patch capture, while it runs ({ armed, partId, messages, bytes }). The counter
     is the whole feedback a person gets that the synth actually answered. */
 export function onInstrumentHostHardwarePatchCapture(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostHardwarePatchCapture', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostHardwarePatchCapture', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** A captured patch on its way back to the synth ({ partId, sent, total, done, delivered }).
     Paced by the native side, so this is progress rather than a promise. */
 export function onInstrumentHostHardwarePatchSend(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostHardwarePatchSend', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostHardwarePatchSend', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Where two hardware patches differ ({ partId, recordId, nameA, nameB, identical, messagesA,
     messagesB, bytesA, bytesB, totalDifferences, truncated, differences: [{ message, offset,
     before, after }] }). Offsets, never meanings — the bytes stay unread. */
 export function onInstrumentHostPatchCompare(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostPatchCompare', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostPatchCompare', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** Asked once when a session opens carrying patches whose policy is "ask"
     ({ parts: [{ partId, patchName }] }). Nothing has been transmitted when this arrives. */
 export function onInstrumentHostHardwarePatchPrompt(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostHardwarePatchPrompt', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostHardwarePatchPrompt', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The receipt for a released activation ({ receipt }). Emitted only when a seat was actually
     released — it is the one thing the customer needs to keep, so it travels as an event rather
     than as a return value nobody sees. */
 export function onInstrumentHostLicenceReceipt(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostLicenceReceipt', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostLicenceReceipt', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** The §17.7 support-bundle answer
@@ -1316,7 +1312,7 @@ export function onInstrumentHostLicenceReceipt(callback) {
     event carries the preview and the export, because they are the same list — the difference
     is only whether a file was written, which the payload says. */
 export function onInstrumentHostSupportBundle(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('instrumentHostSupportBundle', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSupportBundle', callback);
+  return () => hostBackend().removeEventListener(token);
 }
