@@ -118,3 +118,5 @@ For #135 with a DeepMind set to device ID 3 and a profile default of 0, check th
 ## #137 · INFOrmant send timing
 
 With a real synth, queue “Who is there?” behind a long dump known to be safe for that synth. Check the two-second reply window starts after the output accepts the request. A quick reply should count and an earlier unrelated reply should not.
+
+With Thru off, press **Send a test note** and immediately switch from output A to output B. Monitor both ports. A should receive middle C and its release. B should receive neither. Repeat with None, then let a normal test note play for 300 ms.
