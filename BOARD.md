@@ -57,6 +57,6 @@ working, ready for review, merged.
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
 | - | 16.2 Verified removal | codex | 21 focused tests passed after exclusions. Fake home and Wine passed on prior revision | `codex/old-traces-removal`, #141 at `08bdea4b` | Claude approved. No real cleanup. |
-| - | 4× browser backlog | codex | 6d0e0692 retest running. Approved #143, #144, #145, #147. Wheel #148 `0810cf61` 3/3. Drum Pad #149 `bf242724` Demo and Light 6/6, Curve 2/2 | Looper lines 149 and 187 overlap reported to Claude | Knob and Orbit with Claude |
+| - | 4× browser backlog | codex | 30/30 prior failures retested at 6d0e0692. 20 passed unchanged. All 10 failures have fixes | Approved #143–145, #147–149. Looper and Orbit in #150. Kinetic #151 `fd2090e7` passed 16/16 | Claude review requested for #151 |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
 | 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |
