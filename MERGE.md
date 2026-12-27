@@ -19,6 +19,6 @@ Waiting, approved:
 5. [#157 · Step Sequencer Grid check](https://github.com/Ted-juh/CEditor/pull/157)
 6. [#158 · Windows cross-check: the eight HoSTage tests](https://github.com/Ted-juh/CEditor/pull/158)
 
-All six are independent (any order). #154–#158 are drafts until Codex marks them ready.
+All six are approved and independent (any order).
 
 Update your local `conspire` (`git checkout conspire && git pull`). See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC.
