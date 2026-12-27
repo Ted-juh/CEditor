@@ -268,10 +268,13 @@ try {
   const openedMs = Date.now() - started;
   await kit.settle(400);
   const first = await viewer();
-  led.check(S, 'the whole file opens', `"Whole file" shows the file as Save writes it, ${expected.lines} lines, at the control that was selected, in under three seconds (${openedMs} ms here)`,
+  // The three-second budget is for real speed. Only compensate for the
+  // deliberate page slowdown applied by behaviourKit through Chromium.
+  const budgetMs = 3000 * kit.cpuThrottle;
+  led.check(S, 'the whole file opens', `"Whole file" opened in ${openedMs} ms (limit ${budgetMs} ms at ${kit.cpuThrottle}×), showing all ${expected.lines} saved lines at the selected control`,
     { header: true, atCutoff: true, quick: true },
     { header: (await kit.page.locator('.pf .pf-head .lang').textContent()).includes(expected.lines.toLocaleString('en')),
-      atCutoff: first.active === expected.cutoff && first.here.includes('tone1_filter_cutoff'), quick: openedMs < 3000 });
+      atCutoff: first.active === expected.cutoff && first.here.includes('tone1_filter_cutoff'), quick: openedMs < budgetMs });
   led.check(S, 'only the screen is drawn', 'of the whole file, only the lines on screen and a margin are drawn: a few hundred gutter rows, not tens of thousands',
     { fewRows: true, fewNodes: true }, { fewRows: first.rows < 400 && expected.lines > 50000, fewNodes: first.nodes < 2000 });
 
