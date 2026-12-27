@@ -612,15 +612,23 @@ HoSTage uses some of this code too, so build and test it after each part.
 
 ### Step 12: exported plugins without JUCE
 
+Every format an exported panel comes in is built with JUCE today: the VST3, CLAP and LV2 plugins and
+the **standalone player**, and the exporter itself builds them with JUCE's CMake (`juce_add_plugin`,
+juceaide). All of it is replaced here.
+
 1. Start from the plugin of step 4.
 2. Move the rest: parameters, programs, scripts, MIDI in and out, tempo, and several copies at once.
-3. Give each exported panel a fixed identity that comes from its GUID. It must stay the same after every
+3. **The standalone player without JUCE:** its own window and web view (as CONspire's, step 10), audio
+   and MIDI devices, and its saved state.
+4. **The exporter without JUCE:** it builds each format from our own sources and the formats' SDKs,
+   with no `juce_add_plugin` and no juceaide.
+5. Give each exported panel a fixed identity that comes from its GUID. It must stay the same after every
    new export.
-4. Run pluginval and clap-validator (`docs/plugin-validation.md`).
-5. Remove the last JUCE code from CONspire, and update the licence texts in the program and the manual.
+6. Run pluginval and clap-validator (`docs/plugin-validation.md`).
+7. Remove the last JUCE code from CONspire, and update the licence texts in the program and the manual.
 
-**Done when:** an exported panel works in the owner's DAWs, keeps its settings after reopening the
-project, and contains no JUCE.
+**Done when:** an exported panel works in the owner's DAWs as every plugin format and as a standalone
+program, keeps its settings after reopening, and neither it nor the exporter contains JUCE.
 
 ### Step 13: HoSTage's own program without JUCE
 
