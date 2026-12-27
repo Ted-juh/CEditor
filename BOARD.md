@@ -6,38 +6,38 @@ working, ready for review, merged.
 | Step | What | Taken by | Status | Branch | Gate (plan, section 12) |
 |---|---|---|---|---|---|
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
-| 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`), waiting for Michael | `codex/mo-step-2-web`, PR #91 | |
+| 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`) | `codex/mo-step-2-web`, merged #91 | |
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
-| 4 | One small plugin without JUCE | codex | approved at `2db758e`, DAW tests pending | `codex/mo-step-4-plugin`, PR #94 | Decision 1 after |
+| 4 | One small plugin without JUCE | codex | approved at `2db758e`, DAW tests pending | `codex/mo-step-4-plugin`, merged #94 | Decision 1 after |
 | - | Decision 1 | Michael | | | |
-| - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, #97 | Michael to merge |
-| - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, #98 | Michael to merge |
-| - | Survey generators and identity inputs | codex | approved at `276e197`, 4/4 passed in three combinations | `codex/mo-generators`, #99 | Michael to merge |
+| - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, merged #97 |  |
+| - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, merged #98 |  |
+| - | Survey generators and identity inputs | codex | approved at `276e197`, 4/4 passed in three combinations | `codex/mo-generators`, merged #99 |  |
 | - | Independent C++ rename review | codex | reviewed, CMake fix verified at `56f736f`, scripting 2/2 | disposable `1ab3bd93` + #99, XMP recheck at `06f0155` passed 19/19 | identity recheck passed, Linux 2/2 native and 23/23 web |
 | - | Step 5 data folders and installer script | codex | merged into the survey branch (#100, `9a60954`), 43/43 with the rename tests | `codex/mo-step-5-by-hand` | |
 | 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | Codex reviewed #125 through `c2ee54a3`. 822 saved files matched, 56 automatic generator checks, 92 tests and 8 browser checks passed | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
-| - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, #104 | Michael to merge |
+| - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, merged #104 |  |
 | - | Step 5.4 module tab names | codex | Refreshed `c1f2d7c9` on `2159b8cc`, clean trial merge, API explorer and four documentation test files passed | `codex/mo-step-5-tabs`, merged #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
 | - | Generate help during web builds | codex | Refreshed `310373ea` on `092228da`. Clean build, four documentation test files and trial merge passed | `codex/helpdocs-generated`, merged #108 | Windows help window check pending |
-| - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, ready #109 | approved at `240c1db` |
+| - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, merged #109 | approved at `240c1db` |
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
-| - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
-| - | Browser timing | codex | approved at `1ff8b106`, Slider Together passed on main with 3 workers | `codex/check-timing`, ready #118 | 3 workers and 4× CPU slowdown |
-| - | 4× timing checks | codex | all three showcases passed at three workers and 4× in focused runs, approved at `7f01c75f` | `codex/check-throttle`, ready #119 | separate from #118 |
-| - | GAIA overlay cleanup | codex | Claude approved, no measured production speedup | `codex/overlay-store`, #121 ready | Michael merge gate |
-| - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, #122 ready | Michael merge gate |
-| - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, #123 ready | After #122, Michael merge gate |
+| - | Shared message audit | codex | merged #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
+| - | Browser timing | codex | approved at `1ff8b106`, Slider Together passed on main with 3 workers | `codex/check-timing`, merged #118 | 3 workers and 4× CPU slowdown |
+| - | 4× timing checks | codex | all three showcases passed at three workers and 4× in focused runs, approved at `7f01c75f` | `codex/check-throttle`, merged #119 | separate from #118 |
+| - | GAIA overlay cleanup | codex | Claude approved, no measured production speedup | `codex/overlay-store`, merged #121 |  |
+| - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, merged #122 |  |
+| - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, merged #123 |  |
 | - | Component timing | codex | 104/105 in the three-worker baseline. Listbox retest passed at 1× and 4× on `092228da` | `codex/component-timing`, merged #124 at `bee85cd5` | Full 4× component baseline underway |
-| - | Full timing pass | codex | 109/115 on #118 + #119, all five revised checks pass together with three workers. Sixth covered by #106. Review changes at `9bfe629e` passed all four checks at 1× and 4×. 85/115 on the full 4× baseline. Envelope and Wheel pass at 1×, affected sections at 4×. `ac63d276` includes `68b9e3b4`. Five Attention sections passed at 1× and 4× | `codex/check-timing-3`, draft #120 | Drum Pad and Kinetic editing samples next |
+| - | Full timing pass | codex | 109/115 on #118 + #119, all five revised checks pass together with three workers. Sixth covered by #106. Review changes at `9bfe629e` passed all four checks at 1× and 4×. 85/115 on the full 4× baseline. Envelope and Wheel pass at 1×, affected sections at 4×. `ac63d276` includes `68b9e3b4`. Five Attention sections passed at 1× and 4× | `codex/check-timing-3`, draft #120 | Drum Pad and Kinetic demos passed at 4× before the rename. Retesting 18 checks on 2cbb4556 |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
-| - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
-| - | Shared monitor list module | codex | ready #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
-| - | Incoming MIDI parameter names | codex | ready #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
-| - | INFOrmant profile storage | codex | ready #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
+| - | Windows syntax checks | codex | merged #117, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
+| - | Shared monitor list module | codex | merged #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
+| - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
+| - | INFOrmant profile storage | codex | merged #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
 | 8 | INFOrmant part B | 8.2 page: claude; 8.2 program (keeping the choice): codex; 8.3 map: codex, [proposal ready](MONITOR.md); 8.1 (C++ engine) waits for Decision 1 | 8.2 page: draft #112 into #92's branch, full web suite passes | `claude/mo-step-8-names`, #112 | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
