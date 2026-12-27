@@ -132,7 +132,7 @@
   let validation = $derived(validateScripts(scripts, panel));
   let problems = $derived([
     ...liveDiagnostics.map((d) => ({ severity: 'error', message: `Line ${d.line}: ${d.message}` })),
-    ...(validation.find(({ script }) => script === selected)?.problems ?? []),
+    ...(selected ? validation.find(({ script }) => script.id === selected.id)?.problems ?? [] : []),
   ]);
 
   // Target attachment: the panel's control names, plus the "Any control" wildcard. A legacy
