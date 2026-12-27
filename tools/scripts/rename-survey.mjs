@@ -1,6 +1,7 @@
 // rename-survey.mjs — where the old names are, and what to do with each (Modus Operandi, step 5).
 //
 //   node tools/scripts/rename-survey.mjs                summary: counts by verdict, group and kind
+//   node tools/scripts/rename-survey.mjs --check        list must-change hits (line 0 for names), exit 1 if any remain
 //   node tools/scripts/rename-survey.mjs --files        every file, by verdict, with its hits
 //   node tools/scripts/rename-survey.mjs --json <out>   everything, as JSON, for the rename script
 //
@@ -19,6 +20,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { RELEASE_NOTE } from './rename-release-note.mjs';
@@ -218,6 +220,10 @@ export function classify(file, line, hit) {
       return { ...base, verdict: 'cant-tell', group: 'update-check', reason: 'the update check asks GitHub for this repository; it changes when the owner has a new address (8.2)' };
     return { ...base, verdict: 'must-not-change', reason: 'the GitHub address; it changes only if the repository is renamed' };
   }
+  // The uninstaller warning must identify the old program, even after the rename.
+  if (line != null && hit.form === 'CEditor' && /^CEditor\b/.test(line.slice(hit.at))
+      && /\bHoSTage (?:inside|that came with|that left) $/.test(line.slice(0, hit.at)))
+    return { ...base, verdict: 'must-not-change', reason: 'the old product that shipped with HoSTage' };
   // Before separation the tab and its data belonged to CEditor. Preserve only those
   // references, including in the generated manuals and the JSON-escaped help bundle.
   if (line != null && hit.form === 'CEditor'
@@ -352,14 +358,28 @@ function byFile(hits) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const { values } = parseArgs({ options: {
+    check: { type: 'boolean' },
+    files: { type: 'boolean' },
+    json: { type: 'string' },
+  } });
   const hits = survey();
-  const json = args.indexOf('--json');
-  if (json >= 0) {
-    writeFileSync(args[json + 1], `${JSON.stringify(hits, null, 1)}\n`);
-    console.log(`wrote ${hits.length} hits to ${args[json + 1]}`);
+  if (values.json !== undefined) {
+    writeFileSync(values.json, `${JSON.stringify(hits, null, 1)}\n`);
+    console.log(`wrote ${hits.length} hits to ${values.json}`);
   }
-  console.log(args.includes('--files') ? byFile(hits) : summary(hits));
+  if (values.check) {
+    const remaining = hits.filter(h => h.verdict === 'must-change');
+    for (const h of remaining) console.log(`${h.file}:${h.line} ${h.form} -> ${h.to}`);
+    if (remaining.length) process.exitCode = 1;
+  }
+  if (values.files) console.log(byFile(hits));
+  else if (!values.check) console.log(summary(hits));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 2;
+  });
+}

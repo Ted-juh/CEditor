@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -183,4 +185,44 @@ test('the old tab and its data stay with CEditor while current manual references
   assert.deepEqual(hitsIn(help).map(h => classify('CE/web/src/CE_Application/generated/helpDocs.js', help, h).verdict),
     ['must-not-change', 'must-change']);
   assert.equal(one(file, 'See the CEditor manual.').verdict, 'must-change');
+});
+
+test('the six HoSTage references to the old product survive the rename', () => {
+  for (const [file, sentence] of [
+    ['CE/src/InstrumentHost/HostageManifest.h', 'the HoSTage inside CEditor shipped with, so the old one can be found'],
+    ['CE/web/test/hostageCreator.test.js', 'The HoSTage that left CEditor (Modus Operandi step 6) installs as a new program'],
+    ['CE/web/test/hostageCreator.test.js', 'not the id the HoSTage inside CEditor shipped with'],
+    ['tools/installer/HostProductTemplate.iss', 'not where the HoSTage inside CEditor did, so neither'],
+    ['tools/installer/HostProductTemplate.iss', 'The HoSTage that came with CEditor installed under the same name'],
+    ['tools/installer/HostProductTemplate.iss', 'The HoSTage that came with CEditor is still installed.'],
+  ]) assert.equal(one(file, sentence).verdict, 'must-not-change', sentence);
+
+  const text = 'CEditor runs HoSTage. The HoSTage inside CEditor came first. Start CEditor.';
+  assert.deepEqual(surveyFile('new.cpp', text).map(h => h.verdict),
+    ['must-change', 'must-not-change', 'must-change']);
+  assert.equal(one('new.cpp', 'HoSTage inside CEditorTools').verdict, 'must-change');
+});
+
+test('survey --check reports each unresolved hit and rejects unknown options', t => {
+  const cwd = mkdtempSync(path.join(tmpdir(), 'rename-survey-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(path.join(cwd, 'tools/scripts'), { recursive: true });
+  for (const name of ['rename-survey.mjs', 'rename-release-note.mjs'])
+    copyFileSync(path.join(repo, 'tools/scripts', name), path.join(cwd, 'tools/scripts', name));
+  const run = (...args) => spawnSync(process.execPath, ['tools/scripts/rename-survey.mjs', ...args],
+    { cwd, encoding: 'utf8' });
+  execFileSync('git', ['init', '-q'], { cwd });
+  const file = path.join(cwd, 'new.cpp');
+  writeFileSync(file, '// The HoSTage that came with CEditor\n');
+  execFileSync('git', ['add', 'new.cpp'], { cwd });
+  const clean = run('--check');
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.equal(clean.stdout, '');
+  const typo = run('--chek');
+  assert.notEqual(typo.status, 0);
+  assert.match(typo.stderr, /--chek/);
+  writeFileSync(file, '// The HoSTage inside CEditor\n"CEditor";\n"CEditor";\n');
+  const result = run('--check');
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n').map(line => line.split(' ')[0]), ['new.cpp:2', 'new.cpp:3']);
 });
