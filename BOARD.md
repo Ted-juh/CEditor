@@ -54,3 +54,4 @@ working, ready for review, merged.
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist: codex | [checklist ready](CLEAN-REPO.md) | PLAN.md step 15 | Michael creates the destination before transfer |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, ready #130 at `9d0cb078` | list only, Windows registry check pending |
+| 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |

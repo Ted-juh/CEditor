@@ -704,6 +704,21 @@ fresh installs of CONspire, HoSTage and INFOrmant.
    program's own uninstaller. It never touches the new programs' folders.
 3. The copies are the test material for the fresh installs.
 
+### Step 17 (last): our own code in place of choc and libremidi
+
+Michael, 2026-12-27: "Keep it for last step.. first get it working with open source." Every program is
+built and working on choc (window and web view) and libremidi (MIDI ports) first. Only then are they
+replaced, one at a time, by code of our own:
+
+1. Our own MIDI layer for Windows (WinMM) and Linux (ALSA, then JACK), behind the interface
+   INFOrmant's `MidiInputs` and `MidiOutputs` already use, held to the same tests, and compared side by
+   side with libremidi on Michael's synths and interfaces before libremidi goes.
+2. Our own window and web view (WebView2 on Windows, WebKitGTK on Linux), the same way.
+
+**Done when:** no program needs choc or libremidi, the same tests pass, and Michael's hardware checks
+pass on both. Until then the vendored copies stay, patched where needed and recorded in their
+`VENDORED.md`.
+
 ## 10. Licences
 
 - Everything is under AGPLv3 today because of JUCE (`docs/license-decision.md`). That stays so until the
