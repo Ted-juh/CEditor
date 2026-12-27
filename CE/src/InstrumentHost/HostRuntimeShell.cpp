@@ -364,7 +364,7 @@ HostRuntimeShell::HostRuntimeShell()
             service->offerEditorSnapshot (partId, picture);
     };
 
-    auto webViewOptions = makeHostWebViewOptions ("CEHost_WebView2",
+    auto webViewOptions = makeHostWebViewOptions ("HoSTage_WebView2",
         [safe = juce::Component::SafePointer<HostRuntimeShell> (this)] (const juce::var& payload)
         {
             if (safe != nullptr && safe->service != nullptr)

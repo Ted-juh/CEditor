@@ -49,7 +49,7 @@
 #endif
 
 [Setup]
-#if MyAppId == "65AA2836-54F6-4465-A9E1-C2DB912EED34"
+#if MyAppId == "6CD338E9-0864-4072-894C-B4AC9BEAE5DF"
 SetupIconFile=hostage.ico
 #endif
 AppId={{{#MyAppId}}
@@ -58,8 +58,15 @@ AppVersion={#MyAppVersion}
 #if MyAppPublisher != ""
 AppPublisher={#MyAppPublisher}
 #endif
+#if MyAppId == "6CD338E9-0864-4072-894C-B4AC9BEAE5DF"
+; HoSTage itself installs under its vendor, not where the HoSTage inside CEditor did, so neither
+; uninstaller can remove the other's files. A product built with it keeps its own name's folder.
+DefaultDirName={autopf}\Modus Operandi\{#MyAppName}
+DefaultGroupName=Modus Operandi\{#MyAppName}
+#else
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
+#endif
 #if IncludeStandalone == "1"
 UninstallDisplayIcon={app}\{#MyAppExeName}
 #endif
@@ -103,6 +110,29 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+#endif
+
+#if MyAppId == "6CD338E9-0864-4072-894C-B4AC9BEAE5DF"
+[Code]
+// The HoSTage that came with CEditor installed under the same name, with the same desktop link and
+// plug-in names. While it is installed, uninstalling it could take this one's shortcuts and files
+// with it. So this installer stops until it is gone (Michael's clean start: the old one first).
+const
+  OldHostageUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{65AA2836-54F6-4465-A9E1-C2DB912EED34}_is1';
+
+function OldHostageInstalled: Boolean;
+begin
+  Result := RegKeyExists(HKLM64, OldHostageUninstallKey) or RegKeyExists(HKLM32, OldHostageUninstallKey)
+    or RegKeyExists(HKCU, OldHostageUninstallKey);
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := not OldHostageInstalled;
+  if not Result then
+    SuppressibleMsgBox('The HoSTage that came with CEditor is still installed. It uses the same shortcuts and plug-in names as this one, so uninstall it first (Settings, Apps), then run this installer again.',
+      mbError, MB_OK, IDOK);
+end;
 #endif
 
 #if WindowsPrerequisitesDir != ""

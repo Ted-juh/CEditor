@@ -48,7 +48,7 @@ public:
             owner.getService().offerEditorSnapshot (targetId, picture);
         };
 
-        auto webViewOptions = makeHostWebViewOptions ("CEHost_WebView2",
+        auto webViewOptions = makeHostWebViewOptions ("HoSTage_WebView2",
             [safe = juce::Component::SafePointer<HostPluginEditor> (this)] (const juce::var& payload)
             {
                 if (safe != nullptr)

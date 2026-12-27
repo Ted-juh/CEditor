@@ -118,6 +118,20 @@ test('HoSTage itself is the creator, has what it builds from, and Node.js is not
   const ownId = repo('CE', 'src', 'InstrumentHost', 'HostageManifest.h')
     .match(/hostageOwnAppId = "([0-9A-F-]{36})"/)?.[1];
   assert.ok(ownId, 'HoSTage\'s own id is named once in C++');
+  // The HoSTage that left CEditor (Modus Operandi step 6) installs as a new program: its old id would
+  // make the installer upgrade the old HoSTage in place and keep its leftovers, and the clean-start
+  // inventory could not tell the two apart. Nor does it share the old WebView2 folder.
+  assert.notEqual(ownId, '65AA2836-54F6-4465-A9E1-C2DB912EED34', 'not the id the HoSTage inside CEditor shipped with');
+  for (const file of ['HostRuntimeShell.cpp', 'HostPluginProcessor.cpp'])
+    assert.doesNotMatch(repo('CE', 'src', 'InstrumentHost', file), /CEHost_WebView2/, `${file}: not the old WebView2 folder`);
+  // Both are called HoSTage, so the new one installs under its vendor, and its installer stops while
+  // the old one is installed: otherwise either uninstaller could take the other's shortcuts and files.
+  const template = repo('tools', 'installer', 'HostProductTemplate.iss');
+  const ownBlocks = template.split(`#if MyAppId == "${ownId}"`).slice(1).map((part) => part.split('#endif')[0]);
+  assert.ok(ownBlocks.some((b) => /DefaultDirName=\{autopf\}\\Modus Operandi\\\{#MyAppName\}/.test(b)
+    && /DefaultGroupName=Modus Operandi\\\{#MyAppName\}/.test(b)), 'HoSTage installs under Modus Operandi');
+  assert.ok(ownBlocks.some((b) => b.includes('{65AA2836-54F6-4465-A9E1-C2DB912EED34}_is1') && /function InitializeSetup/.test(b)),
+    'and stops while the old HoSTage is installed');
   const windows = JSON.parse(repo('tools', 'installer', 'hostage-windows.json'));
   assert.equal(windows.appId, ownId, 'and is the id its Windows package carries (the Linux one reads it)');
   assert.equal(JSON.parse(repo('tools', 'macos', 'hostage.json')).product.appId, ownId, 'and its macOS one');
