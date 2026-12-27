@@ -91,11 +91,7 @@ public:
 
   int process(jack_nframes_t nframes)
   {
-    // LOCAL PATCH: read the port once; it may be cleared by close_port at any moment.
-    jack_port_t* const port = this->port;
-    if (port == nullptr)
-      return 0;
-    void* buff = jack_port_get_buffer(port, nframes);
+    void* buff = jack_port_get_buffer(this->port, nframes);
     jack_midi_clear_buffer(buff);
 
     this->m_queue.read(buff);
@@ -134,11 +130,7 @@ public:
 
   int process(jack_nframes_t nframes)
   {
-    // LOCAL PATCH: read the port once; it may be cleared by close_port at any moment.
-    jack_port_t* const port = this->port;
-    if (port == nullptr)
-      return 0;
-    void* buff = jack_port_get_buffer(port, nframes);
+    void* buff = jack_port_get_buffer(this->port, nframes);
     jack_midi_clear_buffer(buff);
     return 0;
   }

@@ -1,7 +1,6 @@
 // MidiInputs.h — the MIDI input ports, on libremidi.
 //
-// One MIDI system ("API") at a time: WinMM on Windows, ALSA on Linux (JACK too when built with
-// INFORMANT_JACK), CoreMIDI on macOS. Changing it closes every port.
+// One MIDI system ("API") at a time: WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Changing it closes every port.
 //
 // The person chooses ports by ticking them; INFOrmant remembers the ticked ones ("wanted") and
 // opens each whenever it is present, so a synth switched off and on again comes back by itself.

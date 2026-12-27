@@ -5,12 +5,9 @@
 #include <libremidi/detail/semaphore.hpp>
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <cstring>
-#include <functional>
 #include <memory>
-#include <thread>
 
 NAMESPACE_LIBREMIDI
 {
@@ -118,18 +115,6 @@ struct jack_helpers : jack_client
 
   semaphore_pair_lock thread_lock;
 
-  // LOCAL PATCH (INFOrmant, see CE/thirdparty/libremidi/VENDORED.md), for a client this object
-  // opened itself (owned_client): in_cycle is true while its process callback runs, set before the
-  // callback reads the port, so that do_close_port can wait for a cycle that read the port before it
-  // was cleared. It replaces thread_lock for that client: thread_lock's wait does not wait (every
-  // cycle released its binary semaphore, which is undefined once the semaphore is already full).
-  // A client from configuration.context is left as upstream has it. Upstream's main line (after
-  // v5.4.3) does the same with port_state::in_cycle.
-  std::atomic<bool> in_cycle{false};
-  bool owned_client{false};
-  // LOCAL PATCH: how connect() opened the owned client, to open it again after do_close_port closed it.
-  std::function<void()> reopen_client;
-
   jack_helpers()
   {
     static std::atomic_int64_t instance{};
@@ -179,17 +164,17 @@ struct jack_helpers : jack_client
 
         jack_set_process_callback(this->client, +[](jack_nframes_t nf, void* ctx) -> int {
           auto& self = *static_cast<Self*>(ctx);
-          // LOCAL PATCH: mark the cycle first; process() reads the port once and checks it.
-          // No thread_lock here: do_close_port waits on in_cycle for this client.
-          self.in_cycle.store(true);
-          if (self.port != nullptr)
-            self.process(nf);
+          jack_port_t* port = self.port;
 
-          self.in_cycle.store(false);
+          // Is port created?
+          if (port == nullptr)
+            return 0;
+
+          self.process(nf);
+
+          self.thread_lock.check_client_released();
           return 0;
         }, &self);
-        this->owned_client = true;
-        this->reopen_client = [this, &self] { this->connect(self); };
         jack_activate(this->client);
       }
       return status;
@@ -216,17 +201,6 @@ struct jack_helpers : jack_client
   stdx::error create_local_port(
       const auto& self, std::string_view portName, const char* type, JackPortFlags flags)
   {
-    // LOCAL PATCH: an owned client is closed with its port (do_close_port); open it again.
-    if (!this->client && this->reopen_client)
-    {
-      this->reopen_client();
-      if (!this->client)
-      {
-        self.libremidi_handle_error(self.configuration, "could not open the JACK client again");
-        return std::errc::not_connected;
-      }
-    }
-
     // full name: "client_name:port_name\0"
     if (portName.empty())
       portName = flags & JackPortIsInput ? "i" : "o";
@@ -260,35 +234,8 @@ struct jack_helpers : jack_client
     jack_port_t* port_ptr = this->port.impl->load();
     this->port = nullptr;
 
-    if (this->owned_client)
-    {
-      // LOCAL PATCH: wait for a cycle that may have read the port before it was cleared. A cycle
-      // still running after a second means a wedged server: then nothing is freed (a timeout is no
-      // proof the cycle is done); the port stays, unused, until the object is destroyed.
-      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-      while (this->in_cycle.load())
-      {
-        if (std::chrono::steady_clock::now() >= deadline)
-          return std::errc::timed_out;
-        std::this_thread::sleep_for(std::chrono::microseconds(100));
-      }
-
-      // LOCAL PATCH: close the client rather than unregister the port. JACK2's
-      // jack_port_unregister erases the port from the client's port list on this thread, while
-      // the client's notification thread may be walking that list for a latency callback
-      // (JackClient::PortUnRegister and HandleLatencyCallback, jack2 1.9.21): a crash in libjack
-      // whenever another client comes or goes at that moment. jack_client_close stops the
-      // notification thread first, then frees the client's ports. This client holds this one port.
-      jack_client_close(this->client);
-      this->client = nullptr;
-      this->owned_client = false;
-      return stdx::error{};
-    }
-    else
-    {
-      // 2. Signal through the semaphore and wait for the signal return
-      this->thread_lock.prepare_release_client();
-    }
+    // 2. Signal through the semaphore and wait for the signal return
+    this->thread_lock.prepare_release_client();
 
     // 3. Now we are sure that the client is not going to use the port anymore
     int err = jack_port_unregister(this->client, port_ptr);

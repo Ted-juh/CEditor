@@ -7,13 +7,15 @@ on choc and libremidi alone, apart from CONspire's backend.
 
 - **Window and page:** a choc window with a choc web view (WebView2 on Windows, WebKitGTK on
   Linux, WebKit on macOS) showing a Svelte page, `CE/web/informant.html`, built into the program.
-- **MIDI:** libremidi. WinMM on Windows, ALSA on Linux (JACK as well, when built with
-  `INFORMANT_JACK=ON`), CoreMIDI on macOS.
+- **MIDI:** libremidi. WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Not JACK: an
+  end-to-end test over a JACK server lost and doubled messages under load, and closing a port
+  could crash inside libjack itself (a race in JACK2), so it was dropped (2026-12-27). ALSA ports
+  are there under PipeWire and JACK desktops too.
 - **MIDI out and thru:** one output, picked under Output. An input ticked "Thru" passes what
   arrives on it on to the output as it arrives, so INFOrmant can sit between a DAW and a synth
   (a virtual cable such as loopMIDI in, the synth out) and show what goes by. "Send a test note"
-  plays middle C on the output. The output's MIDI client is called "INFOrmant Out": JACK refuses
-  two clients called "INFOrmant", and a patchbay then tells inputs and output apart.
+  plays middle C on the output. The output's MIDI client is called "INFOrmant Out", so a
+  patchbay tells inputs and output apart.
 - **Its own data folder:** `%APPDATA%\Modus Operandi\INFOrmant` on Windows,
   `~/.config/Modus Operandi/INFOrmant` on Linux, `~/Library/Application Support/Modus
   Operandi/INFOrmant` on macOS. `settings.json` there keeps the MIDI system, the ticked inputs, the
@@ -28,9 +30,9 @@ C++ workload and Node, as the CONspire build does.
 **Linux:**
 
 ```bash
-apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libasound2-dev   # and libjack-jackd2-dev jackd2 for the JACK test
+apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libasound2-dev
 (cd CE/web && npm ci && npm run build:informant)
-cmake -S CE/informant -B build/informant -G Ninja -DCMAKE_BUILD_TYPE=Release -DINFORMANT_JACK=ON
+cmake -S CE/informant -B build/informant -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/informant
 ctest --test-dir build/informant --output-on-failure
 ```
@@ -48,9 +50,6 @@ configure here never finds CONspire's backend libraries at all.
   MIDI system the build has, working or not.
 - `INFOrmantHasNoJuce` (`cmake/CheckNoJuce.cmake`): fails when INFOrmant's sources, its page's
   sources, its build cache or the built program include, link or mention JUCE (plan, 7.1).
-- `INFOrmantJackLoop` (Linux, with `INFORMANT_JACK=ON`): MIDI end to end with no hardware. It
-  starts a JACK server on the dummy driver, sends from a JACK port, and checks what arrives; a port
-  that goes away and comes back is reopened by itself. Skipped when `jackd` is not installed.
 - `CE/web/test/informantPage.test.js`: the page's MIDI names, the list, the find box, the licences,
   and that the page imports nothing of CONspire's editor.
 

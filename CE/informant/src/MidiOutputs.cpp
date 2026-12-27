@@ -19,9 +19,7 @@ static std::string handleOf (const libremidi::output_port& p)
     return handleFor (static_cast<unsigned long long> (p.port), p.port_name);
 }
 
-// A client name of its own: JACK refuses a second client called "INFOrmant" (the inputs' observer)
-// with an error, and the inputs' observer would then say JACK cannot be used. It also tells the
-// output apart from the inputs in a patchbay.
+// A client name of its own, so that a patchbay tells the output apart from the inputs.
 static constexpr const char* clientName = "INFOrmant Out";
 
 template <typename Variant>
