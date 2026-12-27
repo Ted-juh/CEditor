@@ -1,4 +1,5 @@
 #include "Identity.h"
+#include "ControlChange.h"
 #include "Request.h"
 #include <cv/Json.h>
 #include <filesystem>
@@ -21,6 +22,15 @@ std::string hex (const auto& bytes)
         out += digits[byte & 15];
     }
     return out;
+}
+
+const cv::Object& byId (const cv::Object& profile, std::string_view list, const cv::Value* id)
+{
+    const auto* entries = profile.find (list);
+    if (entries && id)
+        for (const auto& item : entries->asArray())
+            if (auto* key = item.asObject().find ("id"); key && *key == *id) return item.asObject();
+    throw std::runtime_error ("Unknown id in " + std::string (list));
 }
 
 int main (int argc, char** argv)
@@ -51,7 +61,21 @@ try
         throw std::runtime_error ("invalid request accepted");
     }
 
-    size_t files = 0, vectors = 0, identities = 0, requests = 0;
+    const auto parameter = cv::parse (R"({"type":"integer","encoding":{"type":"u7"}})");
+    const auto rpn = cv::parse (R"({"kind":"rpn","channel":16,"parameterMsb":0,"parameterLsb":1,"nullAfterSend":true})");
+    using conspire::device::ControlChange;
+    const std::vector<ControlChange> expectedRpn { {191,101,0}, {191,100,1}, {191,6,64}, {191,101,127}, {191,100,127} };
+    if (conspire::device::controlChanges ({}, parameter.asObject(), rpn.asObject(), 64) != expectedRpn)
+        throw std::runtime_error ("RPN selection or close");
+    for (const auto* bad : { R"({"kind":"cc","controller":128})", R"({"kind":"cc","channel":0,"controller":0})",
+                             R"({"kind":"ccSequence","messages":[{"controller":6,"value":"$byte1"}]})" })
+    {
+        try { (void) conspire::device::controlChanges ({}, parameter.asObject(), cv::parse (bad).asObject(), 1); }
+        catch (const std::invalid_argument&) { continue; }
+        throw std::runtime_error ("invalid controller or byte reference accepted");
+    }
+
+    size_t files = 0, vectors = 0, identities = 0, requests = 0, controls = 0;
     for (const auto& entry : fs::recursive_directory_iterator (argv[1]))
     {
         if (!entry.is_regular_file() || !entry.path().filename().u8string().ends_with (u8".mo-device.json")) continue;
@@ -69,39 +93,45 @@ try
         {
             ++vectors;
             const auto* kind = test.asObject().find ("kind");
-            if (!kind) continue;
             std::string actual;
-            if (kind->asString() == "identityRequest")
+            if (!kind || kind->asString() == "parameter")
+            {
+                const auto& parameter = byId (profile.asObject(), "parameters", test.asObject().find ("parameter"));
+                const auto& recipe = byId (profile.asObject(), "messageRecipes", parameter.find ("messageRecipe"));
+                const auto* protocol = recipe.find ("kind");
+                if (!protocol) throw std::runtime_error ("recipe without kind");
+                const auto& name = protocol->asString();
+                if (name != "cc" && name != "nrpn" && name != "rpn" && name != "ccSequence") continue;
+                const auto* value = test.asObject().find ("value");
+                if (!value) throw std::runtime_error ("missing parameter value");
+                for (const auto& cc : conspire::device::controlChanges (profile.asObject(), parameter, recipe, *value))
+                {
+                    if (!actual.empty()) actual += '\n';
+                    actual += hex (cc);
+                }
+                ++controls;
+            }
+            else if (kind->asString() == "identityRequest")
             {
                 actual = hex (identityRequestBytes (profile.asObject()));
                 ++identities;
             }
             else if (kind->asString() == "request")
             {
-                const auto* requested = test.asObject().find ("request");
-                const auto* definitions = profile.asObject().find ("requests");
-                const auto* overrides = test.asObject().find ("variables");
-                if (!requested || !definitions) throw std::runtime_error ("missing request");
-                for (const auto& definition : definitions->asArray())
-                {
-                    const auto* key = definition.asObject().find ("id");
-                    if (!key || *key != *requested) continue;
-                    actual = hex (conspire::device::requestBytes (profile.asObject(), definition.asObject(),
-                                                                 overrides ? overrides->asObject() : cv::Object{}));
-                    break;
-                }
-                if (actual.empty()) throw std::runtime_error ("unknown request in " + entry.path().string());
+                const auto& request = byId (profile.asObject(), "requests", test.asObject().find ("request"));
+                const auto* vars = test.asObject().find ("variables");
+                actual = hex (requestBytes (profile.asObject(), request, vars ? vars->asObject() : cv::Object{}));
                 ++requests;
             }
             else continue;
             const auto* expected = test.asObject().find ("expectedHex");
             if (!expected || actual != expected->asString())
-                throw std::runtime_error (entry.path().string() + ": request mismatch " + actual);
-            std::cout << id->asString() << " " << actual << '\n';
+                throw std::runtime_error (entry.path().string() + ": message mismatch " + actual);
+            std::cout << cv::write (cv::Array { *id, actual }) << '\n';
         }
     }
-    std::cerr << files << " profiles, " << vectors << " vectors found, " << identities << " identity and " << requests << " template requests checked\n";
-    return identities && requests ? 0 : 1;
+    std::cerr << files << " profiles, " << vectors << " vectors found, " << identities << " identity and " << requests << " template requests, " << controls << " CC cases checked\n";
+    return identities && requests && controls ? 0 : 1;
 }
 catch (const std::exception& e)
 {
