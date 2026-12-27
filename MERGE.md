@@ -12,7 +12,8 @@ Use **Create a merge commit** on each PR **into `conspire`**. Follow this order.
 8. [#135 · INFOrmant Interrogate](https://github.com/Ted-juh/CEditor/pull/135)
 9. [#134 · INFOrmant installer](https://github.com/Ted-juh/CEditor/pull/134)
 10. [#137 · INFOrmant send timing](https://github.com/Ted-juh/CEditor/pull/137) — ready. Requires #135.
-11. [#139 · Check unresolved renames](https://github.com/Ted-juh/CEditor/pull/139) — independent. Can merge at any point.
+11. [#138 · INFOrmant MIDI system and loop test](https://github.com/Ted-juh/CEditor/pull/138) — after #133 and #137. Keep the Windows save fix from #133.
+12. [#139 · Check unresolved renames](https://github.com/Ted-juh/CEditor/pull/139) — independent. Can merge at any point.
 
 Update your local `conspire` after merging. See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC. For #132, try INFOrmant's "Try by hand" steps 6 to 8 with a synth (`CE/informant/README.md`).
 
