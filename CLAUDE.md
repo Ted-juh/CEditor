@@ -21,6 +21,18 @@ request starts nothing. So compile a change to `CE/src/**` here before you push
 Commit `ba41774` is the kind of thing only MSVC finds: it fixed a `C3861` that GCC and Clang both
 accept, caused by a function behind the wrong `#if`.
 
+**Home checks (Michael, Windows).** From the repository root in an x64 Visual Studio Developer
+PowerShell, run `.\tools\scripts\home-checks.ps1`. It runs the web install, tests and build, the
+native Release build and tests, changed browser checks and component behavior checks. It prints
+the results and manual release hints and saves them in `home-checks-<branch>-<date>.txt` at the
+root. A failed step leaves the rest running and gives a nonzero exit code.
+
+Use `-Only web,cxx,browser,behavior,release-hint` with just the parts you want. Only `web` runs
+`npm ci`. Use `-WhatIf` to preview without installing, building, testing or writing a report.
+`-Branch <name>` checks that HEAD matches that branch. With just `-Only release-hint` you can
+inspect another branch without switching. Hints compare committed changes with the merge base
+of `origin/main` (local `main` if absent). Fetch first for up-to-date hints.
+
 **Release checks.** `.github/workflows/release-checks.yml` holds the three slowest checks: a
 plug-in with C++, C# and Java handlers exported the way an installed CEditor exports one (its
 provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for every handler having
