@@ -1,5 +1,6 @@
 // Characterisation only. Never write a corpus file. Inspect the original tokens as
 // well as JSON::toString output, since parsing alone can already lose information.
+#include "MoCorpusFiles.h"
 #include <juce_core/juce_core.h>
 #include <algorithm>
 #include <bit>
@@ -237,13 +238,7 @@ void measure (const fs::path& file, Report& report)
 {
     const auto name = file.generic_u8string();
     report.file.assign (reinterpret_cast<const char*> (name.data()), name.size());
-    std::ifstream stream (file, std::ios::binary);
-    if (!stream) throw std::runtime_error ("cannot read document");
-    const auto length = fs::file_size (file);
-    if (length > 0x7fffffff) throw std::runtime_error ("document too large for fromUTF8");
-    std::string input (static_cast<size_t> (length), 0);
-    if (!stream.read (input.data(), static_cast<std::streamsize> (length)))
-        throw std::runtime_error ("incomplete document read");
+    const auto input = moCorpus::read (file);
     juce::var root;
     const auto result = juce::JSON::parse (juce::String::fromUTF8 (input.data(), static_cast<int> (input.size())), root);
     if (result.failed())
@@ -299,23 +294,7 @@ int main()
     {
         checkObserver();
         showBoundaryCases();
-        size_t total = 0;
-        for (auto folder : { "panels", "profiles", "sets", "qa", "tests/fixtures", "web/test/fixtures" })
-        {
-            std::vector<fs::path> files;
-            for (auto& entry : fs::recursive_directory_iterator (folder))
-            {
-                if (!entry.is_regular_file()) continue;
-                const auto ext = entry.path().extension();
-                if (ext == ".json" || ext == ".conspire" || ext == ".mo-anim" || ext == ".conspirepkg" || ext == ".cemodule")
-                    files.push_back (entry.path());
-            }
-            if (files.empty()) throw std::runtime_error (std::string ("empty corpus folder: ") + folder);
-            std::sort (files.begin(), files.end());
-            for (const auto& file : files) measure (file, report);
-            std::cout << folder << " " << files.size() << std::endl;
-            total += files.size();
-        }
+        const auto total = moCorpus::forEachDocument ([&] (const fs::path& file) { measure (file, report); });
         std::cout << "Documents " << total << "\nObservation | count | first example (zero-based offset)\n";
         for (const auto& [name, row] : report.rows)
             std::cout << name << " | " << row.count << " | " << row.example << '\n';
