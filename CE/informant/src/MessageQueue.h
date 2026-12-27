@@ -40,6 +40,13 @@ public:
 
     MessageQueue() : start (std::chrono::steady_clock::now()) {}
 
+    // Use the same clock and tenth-millisecond resolution as the incoming JSON timestamps.
+    double timestamp (std::chrono::steady_clock::time_point when) const
+    {
+        const auto ms = std::chrono::duration<double, std::milli> (when - start).count();
+        return static_cast<long long> (ms * 10.0 + 0.5) / 10.0;
+    }
+
     void setShowClock (bool show)           { std::lock_guard lock (mutex); showClock = show; }
     void setShowActiveSensing (bool show)   { std::lock_guard lock (mutex); showActiveSensing = show; }
     bool getShowClock() const               { std::lock_guard lock (mutex); return showClock; }

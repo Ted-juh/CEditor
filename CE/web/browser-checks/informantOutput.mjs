@@ -48,7 +48,7 @@ try {
       }
       if (command === 'setThru') { ports[0].thru = args.on; return { ...state(), warning: args.on ? warning() : '' }; }
       if (command === 'sendTracked') {
-        window.complete = (error = '') => window.informantSent({ ticket: args.ticket, error });
+        window.complete = (error = '', sentAt = 0) => window.informantSent({ ticket: args.ticket, error, sentAt });
         if (!window.hold) window.complete();
         return { ok: true };
       }
@@ -96,11 +96,13 @@ try {
   await who.click();
   await query.getByText('Waiting for the output…').waitFor();
   await page.evaluate(() => window.informantSent({ ticket: 1, error: '' }));
+  await page.evaluate(reply => window.informantReceive({ messages: [{ ...reply, t: 1 }] }), deepMind);
   await page.waitForTimeout(2200); // backlog longer than the entire previous reply window
   assert.equal(await who.isDisabled(), true);
   await page.evaluate(reply => {
     window.informantReceive({ messages: [reply] }); // Fast reply before completion reaches the page.
-    window.complete();
+    window.complete('', 3);
+    window.informantReceive({ messages: [{ ...reply, t: 2 }] }); // Old batch delivered late.
   }, deepMind);
   await query.getByText('Listening for two seconds…').waitFor();
   await checkPatch(3, 'its reply');

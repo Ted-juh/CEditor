@@ -402,13 +402,14 @@ private:
             std::string error;
             auto bytes = bytesFrom (argument["bytes"], error);
             if (error.empty())
-                error = outputs->send (bytes, [this, ticket] (std::string problem)
+                error = outputs->send (bytes, [this, ticket] (std::string problem, MidiOutputs::SendTime started)
                 {
-                    choc::messageloop::postMessage ([this, ticket, problem]
+                    choc::messageloop::postMessage ([this, ticket, problem, started]
                     {
                         if (closing || ! webview)
                             return;
-                        const auto result = choc::json::create ("ticket", ticket, "error", problem);
+                        const auto result = choc::json::create ("ticket", ticket, "error", problem,
+                                                               "sentAt", problem.empty() ? queue.timestamp (started) : 0.0);
                         webview->evaluateJavascript ("window.informantSent && window.informantSent("
                                                      + choc::json::toString (result) + ")");
                     });

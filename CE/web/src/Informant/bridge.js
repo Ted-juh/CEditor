@@ -36,12 +36,12 @@ export function sendTracked(bytes) {
 
 /** Hands incoming batches and state changes to the page. Returns a function that stops it. */
 export function listen({ onBatch, onState }) {
-  window.informantSent = ({ ticket, error }) => {
+  window.informantSent = ({ ticket, error, sentAt }) => {
     const request = waiting.get(ticket);
     if (!request) return;
     waiting.delete(ticket);
     if (error) request.reject(new Error(error));
-    else request.resolve();
+    else request.resolve(sentAt);
   };
   window.informantReceive = (batch) => onBatch?.(batch);
   window.informantState = (state) => onState?.(state);

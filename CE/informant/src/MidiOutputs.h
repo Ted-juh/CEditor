@@ -26,6 +26,7 @@
 #include "PortSelection.h"
 #include "Settings.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -83,7 +84,8 @@ public:
 
     /** Queues one message for the output. Returns at once: why it cannot be sent, or an empty string
         when it is on its way (pageSendDone says how it went). */
-    using Completion = std::function<void (std::string)>;
+    using SendTime = std::chrono::steady_clock::time_point;
+    using Completion = std::function<void (std::string, SendTime)>;
     // An individual completion replaces pageSendDone for this one queued message.
     std::string send (std::span<const uint8_t>, Completion = {});
 

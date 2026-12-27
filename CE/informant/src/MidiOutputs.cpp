@@ -76,10 +76,17 @@ void MidiOutputs::runSender()
         auto next = std::move (queue.front());
         queue.pop_front();
         (next.fromPage ? pageBytes : queuedBytes) -= next.bytes.size();
-        const auto& done = next.done ? next.done : pageSendDone;
+        SendTime started {};
+        auto done = [&] (std::string problem)
+        {
+            if (next.done)
+                next.done (std::move (problem), started);
+            else if (pageSendDone)
+                pageSendDone (std::move (problem));
+        };
         if (next.generation != generation)
         {
-            if (next.fromPage && done)
+            if (next.fromPage)
             {
                 guard.unlock();
                 done (describeChangedBeforeSent());
@@ -106,15 +113,18 @@ void MidiOutputs::runSender()
                 stillMeant = next.generation == generation && outputOpen;
             }
             if (stillMeant)
+            {
+                if (next.done)
+                    started = std::chrono::steady_clock::now();
                 error = sendNow (next.bytes);
+            }
             else
                 error = describeChangedBeforeSent();
         }
 
         if (next.fromPage)
         {
-            if (done)
-                done (error.empty() ? error : "The output did not take the message: " + error);
+            done (error.empty() ? error : "The output did not take the message: " + error);
             guard.lock();
             continue;
         }

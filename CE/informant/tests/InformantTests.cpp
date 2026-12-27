@@ -363,9 +363,11 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     const std::vector<uint8_t> patch (100 * 1024, 0x10), refused { 0xF0, 0x7F, 0xF7 };
     auto started = std::chrono::steady_clock::now();
     CHECK (outputs.send (patch).empty());
-    auto tracked = [&] (std::string error)
+    MidiOutputs::SendTime sentAt {};
+    auto tracked = [&] (std::string error, MidiOutputs::SendTime when)
     {
         std::lock_guard g (m);
+        sentAt = when;
         answers.push_back ("tracked: " + error);
         cv.notify_all();
     };
@@ -379,6 +381,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     // Too much waiting: refused at once, with words for the page.
     const std::vector<uint8_t> huge (MidiOutputs::pageQueueBytes, 0x10);
     CHECK (outputs.send (huge) == MidiOutputs::describeStillSending());
+    const auto beforeRelease = std::chrono::steady_clock::now();
 
     {
         std::lock_guard g (m);
@@ -388,6 +391,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     {
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (sentAt >= beforeRelease);
         CHECK (answers.size() == 2 && answers[0].empty()
                && answers[1] == "tracked: The output did not take the message: refused");
     }
@@ -416,6 +420,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     {
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (sentAt == MidiOutputs::SendTime {});
         CHECK (answers.size() == 2 && answers[0].empty()
                && answers[1] == "tracked: The output changed before the message went, so it was not sent.");
     }
