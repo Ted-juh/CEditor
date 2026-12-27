@@ -38,7 +38,8 @@ working, ready for review, merged.
 | - | Windows syntax checks | codex | merged #117, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | merged #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
 | - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, ready #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
-| - | INFOrmant Stash | codex | Combined with #128 and #132 at `38024dc5` locally. Linux build, 213 native checks, no-JUCE check, JACK loop, 24 web tests and both Chromium checks passed | `codex/informant-stash`, draft #133 at `8840797e` | Claude review requested. Send uses #132. |
+| - | INFOrmant Stash | codex | Linux build, 230 checks, no-JUCE, JACK, 33 web tests and both Chromium checks passed | `codex/informant-stash`, draft #133 at `a3c471b2` | Rebased on #132. Claude re-review requested. |
+| - | INFOrmant Interrogate | codex | In progress on #132's output interface | `codex/informant-interrogate` | Identity replies and explicit current-patch requests |
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | merged #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
