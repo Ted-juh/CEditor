@@ -102,3 +102,7 @@ The fixture tests are safe to run with `node CE/web/test/moOldTraces.test.js`. T
 ## #131
 
 On Windows, from the repository root, run `node --test --test-name-pattern="moves are checked" CE/web/test/renameApply.test.js`. The temporary Git repository should be created and the test should pass. Linux passed with both Git case settings.
+
+## #133 · INFOrmant Stash
+
+Build with `build-informant.cmd`. Save a complete SysEx over 1,024 bytes and check the .syx file against the source. Try the same name twice and check the original survived. Reopen INFOrmant. With #132 installed, choose an isolated test output connected to a MIDI monitor, leave thru off and check Send reproduces the whole message. Use a disposable patch to check Delete and Cancel. Linux tests used a simulated output.
