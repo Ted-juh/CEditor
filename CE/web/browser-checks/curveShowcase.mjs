@@ -24,11 +24,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sampleFromMount } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Curve Display/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -178,13 +180,7 @@ try {
 
   if (want('curve')) {
     ids = await open('Curve');
-    // Watched from before Preview opens: started after kit.preview(), which waits for the page and then
-    // 110 ms more, a busy runner's sample began with the curve half let out (CI, 2026-12-17: 0.56 and
-    // 0.73). A display is sampled from the first frame it is in Preview; a second more covers the
-    // opening the sample now includes.
-    const sampling = sample([ids.DrawOn, ids.Morph, ids.Ghost, ids.LineGlow], 5600, 16);
-    await kit.preview(true);
-    const opening = await sampling;
+    const opening = await sampleFromMount(kit, sample, [ids.DrawOn, ids.Morph, ids.Ghost, ids.LineGlow], 5600);
     await shot('curve-2-curve');
     check('Curve: Draw on lets the curve out from the left as Preview starts', () => {
       const run = opening[0];

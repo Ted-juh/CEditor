@@ -20,11 +20,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sampleFromMount } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Drum Pads/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -171,9 +173,7 @@ try {
 
   if (want('light')) {
     ids = await open('Light');
-    await kit.preview(true);
-    await kit.settle(400);
-    const run = await sample([ids.VelocityLight, ids.Afterglow, ids.Heat, ids.ChokeSnuff], 3200, 25);
+    const run = await sampleFromMount(kit, sample, [ids.VelocityLight, ids.Afterglow, ids.Heat, ids.ChokeSnuff], 3200);
     await shot('drumpads-3-light');
     check('Light: held pads as bright as they were struck; a glow after; heat that builds; a choked pad pinched out', () => {
       const shares = new Set(run[0].flatMap((s) => s.velocity.map((v) => v.toFixed(2))));

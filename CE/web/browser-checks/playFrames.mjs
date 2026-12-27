@@ -161,3 +161,18 @@ export async function sampleDemo(kit, sample, ids, ms, interval = 40) {
     await page.clock.resume();
   }
 }
+
+// Record from the first Preview frame. Starting the sampler before mounting
+// preserves the cold pads and the first stroke of a curve on a busy page.
+export async function sampleFromMount(kit, sample, ids, ms) {
+  const { page } = kit;
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    const recording = sample(ids, ms, 16);
+    await kit.preview(true);
+    await page.clock.runFor(ms + 16);
+    return await recording;
+  } finally {
+    await page.clock.resume();
+  }
+}
