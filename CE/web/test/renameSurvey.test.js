@@ -57,6 +57,7 @@ test('only the address itself is protected, not the rest of its line', () => {
 
 test('the converter, the survey and their tests keep the old names', () => {
   for (const file of ['tools/scripts/mo-convert-copies.mjs', 'tools/scripts/rename-survey.mjs',
+                      'tools/scripts/mo-old-traces.mjs', 'CE/web/test/moOldTraces.test.js',
                       'CE/web/test/moConvertCopies.test.js', 'CE/web/test/renameSurvey.test.js',
                       'CE/web/test/fixtures/mo-convert/a.cepanel'])
     assert.equal(one(file, "const OLD = '.cepanel';").verdict, 'must-not-change', file);
