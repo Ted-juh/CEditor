@@ -183,8 +183,9 @@ try {
     await page.evaluate(({ selector, waitForRest }) => {
       window.__meterWidths = null;
       const meter = document.querySelector(selector);
+      const existing = new Set(meter.getAnimations());
       const observer = new MutationObserver(() => {
-        const motion = meter.getAnimations().find(a => a.animationName?.startsWith('ce-kf-'));
+        const motion = meter.getAnimations().find(a => !existing.has(a) && a.animationName?.startsWith('ce-kf-'));
         if (!motion) return;
         observer.disconnect();
         motion.pause();
