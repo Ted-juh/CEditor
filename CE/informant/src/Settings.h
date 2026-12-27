@@ -38,6 +38,9 @@ struct Settings
     std::string api;                    // libremidi's API name, e.g. "alsa_seq"; empty means the default
     std::vector<PortName> openInputs;   // the ports that were open, reopened at start
     std::vector<PortProfile> portProfiles;
+    bool hasOutput = false;             // whether an output is chosen
+    PortName output;                    // the output thru and Send use (MidiOutputs)
+    std::vector<PortName> thruInputs;   // the inputs whose messages go on to the output
     bool showClock = false;
     bool showActiveSensing = false;
     int windowWidth = 980, windowHeight = 640;

@@ -20,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <span>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -51,7 +52,10 @@ struct PortState
 class MidiInputs
 {
 public:
-    MidiInputs (MessageQueue&, std::function<void()> portsChanged);
+    /** Every message received goes to the queue for the page, and then to `forward` if there is one
+        (MIDI thru: MidiOutputs::forward). Both are called on a MIDI thread. */
+    using Forward = std::function<void (int inputId, std::span<const uint8_t>)>;
+    MidiInputs (MessageQueue&, std::function<void()> portsChanged, Forward forward = {});
 
     /** How long after a change the app reconciles a second time (Main.cpp). */
     static constexpr int settleMillis = 500;
@@ -112,6 +116,7 @@ private:
 
     MessageQueue& queue;
     std::function<void()> portsChanged;
+    Forward forward;   // set once, before any port opens
     std::unique_ptr<libremidi::observer> observer;
     int apiValue = 0;
     std::string problem;

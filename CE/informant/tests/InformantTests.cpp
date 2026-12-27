@@ -1,9 +1,11 @@
 // InformantTests.cpp — INFOrmant's unit tests: the message queue, its JSON, the settings file,
-// the words shown when a port cannot be opened, and MidiInputs where no MIDI system works.
+// the words shown when a port cannot be opened, and MidiInputs and MidiOutputs where no MIDI
+// system works.
 // No framework: each check prints what it expected, and the program returns the failure count.
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
+#include "MidiOutputs.h"
 #include "PageDelivery.h"
 #include "PortSelection.h"
 #include "Settings.h"
@@ -151,6 +153,56 @@ static void settingsSurviveARoundTrip()
     CHECK (back.showClock);
     CHECK (! back.showActiveSensing);
     CHECK (back.windowWidth == 1200 && back.windowHeight == 700);
+}
+
+static void theOutputAndThruSurviveARoundTrip()
+{
+    Settings s;
+    s.hasOutput = true;
+    s.output = { "Synthé Out", "Synthé:out 20:0", "Synthé" };
+    s.thruInputs = { { "loopMIDI Port", "loopMIDI Port", "" } };
+    auto back = settingsFromJSON (settingsToJSON (s));
+    CHECK (back.hasOutput && back.output == s.output);
+    CHECK (back.thruInputs.size() == 1 && back.thruInputs[0] == s.thruInputs[0]);
+
+    // No output chosen: none comes back, and an older file without these keys reads as before.
+    auto none = settingsFromJSON (settingsToJSON (Settings()));
+    CHECK (! none.hasOutput && none.thruInputs.empty());
+    auto old = settingsFromJSON (R"({"api":"alsa_seq","openInputs":[]})");
+    CHECK (! old.hasOutput && old.thruInputs.empty());
+}
+
+static void midiOutputsNeverThrowWhateverTheSystem()
+{
+    // As for the inputs: no MIDI system may be here. Sending with nothing chosen, or with a chosen
+    // output that is not here, says why in plain words; thru with no output does nothing.
+    MidiOutputs outputs ({});
+    const std::vector<uint8_t> note { 0x90, 0x3C, 0x64 };
+    CHECK (outputs.send (note) == MidiOutputs::describeNothingChosen());
+    CHECK (! outputs.send ({}).empty());
+
+    MessageQueue q;
+    MidiInputs inputs (q, {});
+    for (auto& api : inputs.availableApis())
+    {
+        outputs.setApi (api.name);
+        PortName absent { "INFOrmant test output that is not here", "nowhere:0" };
+        CHECK (outputs.choose (absent).empty());
+        CHECK (outputs.getChosen() == absent);
+        bool listed = false;
+        for (auto& o : outputs.ports())
+            if (o.displayName == absent.displayName)
+                listed = o.chosen && ! o.present && ! o.open;
+        CHECK (listed);
+        CHECK (outputs.send (note) == MidiOutputs::describeNotOpen (absent.displayName));
+
+        outputs.setThruInputs ({ 1 });
+        outputs.forward (1, note);
+        CHECK (outputs.thruCounts().sent == 0 && outputs.thruCounts().failed == 0);
+
+        CHECK (outputs.choose (std::nullopt).empty());
+        CHECK (! outputs.getChosen());
+    }
 }
 
 static void settingsRefuseAWindowNoOneCouldUse()
@@ -455,6 +507,7 @@ int main()
     batchJSONIsWhatThePageReads();
     queueTimesGoForward();
     settingsSurviveARoundTrip();
+    theOutputAndThruSurviveARoundTrip();
     settingsRefuseAWindowNoOneCouldUse();
     profilesFollowThePort();
     settingsAreWrittenAndReadBack();
@@ -468,6 +521,7 @@ int main()
     everyPortHasAHandleOfItsOwn();
     aTickedInputThatDidNotOpenIsTriedAgainOnEveryLook();
     midiInputsNeverThrowWhateverTheSystem();
+    midiOutputsNeverThrowWhateverTheSystem();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);
     return failures == 0 ? 0 : 1;

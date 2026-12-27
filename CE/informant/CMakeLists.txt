@@ -95,6 +95,7 @@ add_custom_command (
 # Everything but main(), so the tests use the same code.
 add_library (informant_core STATIC
     src/MidiInputs.cpp
+    src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
 target_link_libraries (informant_core PUBLIC libremidi informant_choc)

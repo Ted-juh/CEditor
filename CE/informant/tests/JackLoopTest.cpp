@@ -3,12 +3,14 @@
 // Starts a JACK server of its own on the dummy driver (no sound card needed), makes a JACK MIDI
 // output port with libremidi, and has INFOrmant's MidiInputs find it, open it when ticked, and
 // receive what is sent into its MessageQueue: a note, a controller, a SysEx, a clock (filtered),
-// then a port that goes away and comes back and is reopened by itself.
+// then a port that goes away and comes back and is reopened by itself. Then MIDI out: INFOrmant's
+// MidiOutputs opens another program's JACK input, sends to it, and passes the synth on to it (thru).
 //
 // Linux only; built with INFORMANT_JACK=ON. Returns 77 (ctest: skipped) when jackd is not there.
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
+#include "MidiOutputs.h"
 
 #include <libremidi/libremidi.hpp>
 
@@ -16,6 +18,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <string>
 #include <optional>
 #include <thread>
@@ -118,7 +121,9 @@ int main()
 
     MessageQueue queue;
     std::atomic<int> changes { 0 };
-    MidiInputs inputs (queue, [&] { ++changes; });
+    std::atomic<MidiOutputs*> thruTo { nullptr };   // set once the output is made (MIDI thru, below)
+    MidiInputs inputs (queue, [&] { ++changes; },
+                       [&] (int id, std::span<const uint8_t> b) { if (auto* o = thruTo.load()) o->forward (id, b); });
 
     CHECK (inputs.setApi ("jack").empty());
     CHECK (inputs.currentApiName() == "jack");
@@ -245,6 +250,130 @@ int main()
         CHECK (one.size() == 1 && one[0].bytes[1] == 0x33 && one[0].portId == synth->id);
     }
 
+    // MIDI out and thru. A second program with a JACK MIDI input, as a synth's or a DAW's would be.
+    std::mutex heardLock;
+    std::vector<std::vector<uint8_t>> heard;
+    std::unique_ptr<libremidi::midi_in> receiver;
+    {
+        libremidi::input_configuration inConfig;
+        inConfig.ignore_sysex = false;
+        inConfig.on_message = [&] (libremidi::message&& m)
+        {
+            std::lock_guard g (heardLock);
+            heard.emplace_back (m.bytes.begin(), m.bytes.end());
+        };
+        libremidi::jack_input_configuration jack;
+        jack.client_name = "Test Receiver";
+        receiver = std::make_unique<libremidi::midi_in> (inConfig, jack);
+        CHECK (! receiver->open_virtual_port ("MIDI In").is_set());
+    }
+    auto heardWithin = [&] (std::size_t atLeast, std::chrono::milliseconds within)
+    {
+        auto until = std::chrono::steady_clock::now() + within;
+        while (std::chrono::steady_clock::now() < until)
+        {
+            {
+                std::lock_guard g (heardLock);
+                if (heard.size() >= atLeast)
+                    break;
+            }
+            std::this_thread::sleep_for (10ms);
+        }
+        std::lock_guard g (heardLock);
+        auto copy = heard;
+        heard.clear();
+        return copy;
+    };
+
+    std::atomic<int> outputChanges { 0 };
+    MidiOutputs outputs ([&] { ++outputChanges; });
+    CHECK (outputs.setApi ("jack").empty());
+    std::optional<OutputState> target;
+    for (auto& o : outputs.ports())
+        if (o.displayName.find ("Test Receiver") != std::string::npos || o.portName.find ("Test Receiver") != std::string::npos)
+            target = o;
+    CHECK (target.has_value());
+    if (target)
+    {
+        const PortName targetName { target->displayName, target->portName, target->deviceName };
+        CHECK (outputs.choose (targetName, target->handle).empty());
+        for (auto& o : outputs.ports())
+            if (o.handle == target->handle)
+                CHECK (o.chosen && o.open);
+        std::this_thread::sleep_for (200ms);
+
+        // Send: a note and a SysEx patch, as the page's Send does.
+        const std::vector<uint8_t> note { 0x90, 0x45, 0x30 }, patch { 0xF0, 0x41, 0x10, 0x00, 0x11, 0xF7 };
+        CHECK (outputs.send (note).empty());
+        CHECK (outputs.send (patch).empty());
+        auto got = heardWithin (2, 3s);
+        CHECK (got.size() == 2 && got[0] == note && got[1] == patch);
+
+        // Thru: the synth's input marked, its messages reach the receiver; unmarked, they do not.
+        // INFOrmant's inputs and output side by side, both on JACK, as in the program.
+        thruTo = &outputs;
+        CHECK (inputs.systemProblem().empty());
+        collect (queue, 100, 200ms);   // what came before
+        auto from = find (inputs.ports(), "Test Synth");
+        CHECK (from.has_value());
+        if (from)
+        {
+            CHECK (from->open);
+            outputs.setThruInputs ({ from->id });
+            std::this_thread::sleep_for (200ms);
+            sender->send_message (0xB0, 0x07, 0x64);
+            sender->send_message (std::vector<unsigned char> { 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 });
+            auto through = heardWithin (2, 3s);
+            CHECK (through.size() == 2);
+            if (through.size() == 2)
+            {
+                CHECK (through[0] == std::vector<uint8_t> ({ 0xB0, 0x07, 0x64 }));
+                CHECK (through[1] == std::vector<uint8_t> ({ 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 }));
+            }
+            CHECK (outputs.thruCounts().sent == 2 && outputs.thruCounts().failed == 0);
+            CHECK (collect (queue, 2, 1s).size() == 2);   // and the monitor still shows them
+
+            outputs.setThruInputs ({});
+            sender->send_message (0xB0, 0x07, 0x10);
+            CHECK (heardWithin (1, 500ms).empty());
+        }
+
+        // Switching the inputs' MIDI system with the output open: the output's own JACK client does
+        // not stop the inputs' one (it did, when both were called "INFOrmant").
+        CHECK (inputs.setApi ("jack").empty());
+        CHECK (outputs.setApi ("jack").empty());
+        CHECK (outputs.choose (targetName).empty());
+
+        // The receiver goes away: the output says so; it comes back: reopened without a click.
+        int before = outputChanges.load();
+        receiver.reset();
+        for (int i = 0; i < 300 && outputChanges.load() == before; ++i)
+            std::this_thread::sleep_for (10ms);
+        std::this_thread::sleep_for (MidiInputs::settleMillis * 1ms);
+        outputs.reconcile();
+        CHECK (outputs.send (note) == MidiOutputs::describeNotOpen (MidiInputs::labelFor (targetName)));
+        {
+            libremidi::input_configuration inConfig;
+            inConfig.on_message = [&] (libremidi::message&& m)
+            {
+                std::lock_guard g (heardLock);
+                heard.emplace_back (m.bytes.begin(), m.bytes.end());
+            };
+            libremidi::jack_input_configuration jack;
+            jack.client_name = "Test Receiver";
+            receiver = std::make_unique<libremidi::midi_in> (inConfig, jack);
+            CHECK (! receiver->open_virtual_port ("MIDI In").is_set());
+        }
+        std::this_thread::sleep_for (MidiInputs::settleMillis * 1ms);
+        outputs.reconcile();
+        std::this_thread::sleep_for (200ms);
+        CHECK (outputs.send (note).empty());
+        got = heardWithin (1, 3s);
+        CHECK (got.size() == 1 && got[0] == note);
+    }
+
+    thruTo = nullptr;
+    receiver.reset();
     other.reset();
     sender.reset();
     std::printf (failures == 0 ? "JACK loop: all checks passed\n" : "JACK loop: %d failed\n", failures);

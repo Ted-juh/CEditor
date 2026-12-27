@@ -9,10 +9,15 @@ on choc and libremidi alone, apart from CONspire's backend.
   Linux, WebKit on macOS) showing a Svelte page, `CE/web/informant.html`, built into the program.
 - **MIDI:** libremidi. WinMM on Windows, ALSA on Linux (JACK as well, when built with
   `INFORMANT_JACK=ON`), CoreMIDI on macOS.
+- **MIDI out and thru:** one output, picked under Output. An input ticked "Thru" passes what
+  arrives on it on to the output as it arrives, so INFOrmant can sit between a DAW and a synth
+  (a virtual cable such as loopMIDI in, the synth out) and show what goes by. "Send a test note"
+  plays middle C on the output. The output's MIDI client is called "INFOrmant Out": JACK refuses
+  two clients called "INFOrmant", and a patchbay then tells inputs and output apart.
 - **Its own data folder:** `%APPDATA%\Modus Operandi\INFOrmant` on Windows,
   `~/.config/Modus Operandi/INFOrmant` on Linux, `~/Library/Application Support/Modus
   Operandi/INFOrmant` on macOS. `settings.json` there keeps the MIDI system, the ticked inputs, the
-  Clock and Active Sensing switches and the window size. `INFORMANT_DATA_DIR` points it elsewhere.
+  output and the inputs passed on to it, the Clock and Active Sensing switches and the window size. `INFORMANT_DATA_DIR` points it elsewhere.
 
 ## Build it
 
@@ -59,6 +64,11 @@ What the tests here cannot do:
 3. Switch the synth off and on: the input should say "not connected", then reopen by itself.
 4. Close INFOrmant and start it again: the same inputs should be ticked and open.
 5. Turn on Clock with a sequencer running: the clock should appear; turn it off and it goes.
+6. Pick your synth's output and press "Send a test note": the synth should play middle C.
+7. With a DAW sending to a loopMIDI port: tick that port and its "Thru", pick the synth as output,
+   and play from the DAW. The synth should play, and INFOrmant should show each message.
+   Unticking "Thru" should stop the synth hearing it; the list keeps showing it.
+8. Close INFOrmant and start it again: the same output and "Thru" should be back.
 
 `INFORMANT_LOG=1` prints to the console what happens to the ports, if an input does not open.
 

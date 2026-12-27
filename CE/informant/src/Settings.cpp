@@ -80,15 +80,24 @@ std::string settingsToJSON (const Settings& s)
         profiles.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName,
                                                       "deviceName", p.deviceName, "fileName", file));
 
+    auto thru = choc::value::createEmptyArray();
+    for (auto& p : s.thruInputs)
+        thru.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName,
+                                                  "deviceName", p.deviceName));
+
     auto window = choc::json::create ("width", s.windowWidth, "height", s.windowHeight);
 
     auto root = choc::json::create ("version", 1,
                                     "api", s.api,
                                     "openInputs", inputs,
                                     "portProfiles", profiles,
+                                    "thruInputs", thru,
                                     "showClock", s.showClock,
                                     "showActiveSensing", s.showActiveSensing,
                                     "window", window);
+    if (s.hasOutput)
+        root.addMember ("output", choc::json::create ("displayName", s.output.displayName, "portName", s.output.portName,
+                                                      "deviceName", s.output.deviceName));
     return choc::json::toString (root, true);
 }
 
@@ -118,6 +127,23 @@ Settings settingsFromJSON (const std::string& json)
                                               p["portName"].getWithDefault<std::string> ({}),
                                               p["deviceName"].getWithDefault<std::string> ({}) },
                                             p["fileName"].getWithDefault<std::string> ({}) });
+
+    auto portNameOf = [] (const choc::value::ValueView& p) -> PortName
+    {
+        return { p["displayName"].getWithDefault<std::string> ({}), p["portName"].getWithDefault<std::string> ({}),
+                 p["deviceName"].getWithDefault<std::string> ({}) };
+    };
+
+    if (auto thru = root["thruInputs"]; thru.isArray())
+        for (uint32_t i = 0; i < thru.size(); ++i)
+            if (thru[i].isObject())
+                s.thruInputs.push_back (portNameOf (thru[i]));
+
+    if (auto output = root["output"]; output.isObject())
+    {
+        s.output = portNameOf (output);
+        s.hasOutput = ! (s.output.displayName.empty() && s.output.portName.empty());
+    }
 
     if (auto window = root["window"]; window.isObject())
     {

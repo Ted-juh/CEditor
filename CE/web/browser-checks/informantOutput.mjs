@@ -1,0 +1,83 @@
+// INFOrmant's output and MIDI thru on its production bundle: an output picked, a test note sent,
+// an input ticked "Thru", a refusal shown under the picker, and None picked again.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { build } from 'vite';
+import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
+
+const path = relative => fileURLToPath(new URL(relative, import.meta.url));
+await build({ configFile: path('../vite.informant.config.js'), logLevel: 'warn' });
+
+const browser = await chromium.launch(chromiumLaunchOptions());
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('http://informant.test/**', route => {
+    const { pathname } = new URL(route.request().url());
+    return route.fulfill({ path: path(`../dist-informant${pathname}`) });
+  });
+  await page.addInitScript(() => {
+    const ports = [{ displayName: 'loopMIDI Port', portName: 'loopMIDI Port', deviceName: '', handle: 'in1',
+                     id: 1, open: true, present: true, wanted: true, thru: false }];
+    const outputs = [
+      { displayName: 'Synth', label: 'Synth', portName: 'Synth', deviceName: '', handle: 'o1', present: true, chosen: false, open: false, error: '' },
+      { displayName: 'Busy', label: 'Busy', portName: 'Busy', deviceName: '', handle: 'o2', present: true, chosen: false, open: false, error: '' },
+    ];
+    window.calls = [];
+    const state = (error = '') => structuredClone({ apis: [], ports, outputs, error, thruSent: 0, thruFailed: 0 });
+    window.informant_call = async (command, args) => {
+      window.calls.push([command, structuredClone(args)]);
+      if (command === 'pageReady' || command === 'getState') return state();
+      if (command === 'setOutput') {
+        for (const o of outputs) { o.chosen = false; o.open = false; o.error = ''; }
+        if (args.none) return state();
+        const o = outputs.find(x => x.handle === args.handle);
+        o.chosen = true;
+        if (o.displayName === 'Busy') { o.error = 'Another program is using it.'; return state(o.error); }
+        o.open = true;
+        return state();
+      }
+      if (command === 'setThru') { ports[0].thru = args.on; return state(); }
+      if (command === 'send') return { ok: true };
+      throw new Error(command);
+    };
+  });
+  await page.goto('http://informant.test/informant.html');
+  const panel = page.getByTestId('output');
+  const picker = panel.getByRole('combobox', { name: 'MIDI output' });
+  await picker.waitFor();
+  await panel.getByText(/Nothing is sent/).waitFor();
+  const input = page.getByTestId('ports').locator('li').first();
+  assert.equal(await input.getByText('Thru').count(), 0, 'no Thru without an output');
+
+  await picker.selectOption({ label: 'Synth' });
+  await panel.getByText('open', { exact: true }).waitFor();
+  await panel.getByRole('button', { name: 'Send a test note' }).click();
+  await page.waitForFunction(() => window.calls.filter(c => c[0] === 'send').length === 2);
+  const sends = await page.evaluate(() => window.calls.filter(c => c[0] === 'send').map(c => c[1].bytes));
+  assert.deepEqual(sends, [[0x90, 60, 100], [0x80, 60, 0]]);
+
+  const thru = input.getByRole('checkbox', { name: 'Thru' });
+  await thru.check();
+  await page.waitForFunction(() => window.calls.some(c => c[0] === 'setThru' && c[1].on === true));
+  assert.equal(await thru.isChecked(), true);
+  const asked = await page.evaluate(() => window.calls.find(c => c[0] === 'setThru')[1]);
+  assert.deepEqual(asked, { displayName: 'loopMIDI Port', portName: 'loopMIDI Port', deviceName: '', on: true });
+
+  await picker.selectOption({ label: 'Busy' });
+  await panel.getByRole('alert').filter({ hasText: 'Another program is using it.' }).waitFor();
+  assert.equal(await page.locator('.notice').filter({ hasText: 'Another program' }).count(), 0,
+    'the refusal shows under the picker, not at the top');
+  assert.equal(await panel.getByRole('button', { name: 'Send a test note' }).count(), 0);
+
+  await picker.selectOption({ label: 'None' });
+  await panel.getByText(/Nothing is sent/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['setOutput', { none: true }]);
+  assert.deepEqual(errors, []);
+  console.log('informantOutput: all checks passed');
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,328 @@
+#include "MidiOutputs.h"
+#include "MidiInputs.h"
+
+#include <libremidi/libremidi.hpp>
+
+#include <algorithm>
+#include <variant>
+
+namespace informant
+{
+
+static PortName namesOf (const libremidi::output_port& p)
+{
+    return { p.display_name, p.port_name, p.device_name };
+}
+
+static std::string handleOf (const libremidi::output_port& p)
+{
+    return handleFor (static_cast<unsigned long long> (p.port), p.port_name);
+}
+
+// A client name of its own: JACK refuses a second client called "INFOrmant" (the inputs' observer)
+// with an error, and the inputs' observer would then say JACK cannot be used. It also tells the
+// output apart from the inputs in a patchbay.
+static constexpr const char* clientName = "INFOrmant Out";
+
+template <typename Variant>
+static Variant withClientName (Variant config)
+{
+    std::visit ([] (auto& c)
+    {
+        if constexpr (requires { c.client_name = std::string(); })
+            c.client_name = clientName;
+    }, config);
+    return config;
+}
+
+static std::string errorText (const stdx::error& e)
+{
+    auto message = e.message();
+    return { message.data(), message.size() };
+}
+
+MidiOutputs::MidiOutputs (std::function<void()> changed)
+    : portsChanged (std::move (changed))
+{
+}
+
+MidiOutputs::~MidiOutputs()
+{
+    close();
+    observer.reset();
+}
+
+std::string MidiOutputs::describeNothingChosen()
+{
+    return "No MIDI output is chosen. Pick one under Output first.";
+}
+
+std::string MidiOutputs::describeNotOpen (const std::string& label)
+{
+    return "The output \"" + label + "\" is not open now. It opens by itself when it is there again.";
+}
+
+std::string MidiOutputs::describeHeld (const std::string& label)
+{
+    return "The \"" + label + "\" you picked has gone. INFOrmant did not switch to another output with the same name;"
+           " pick this one if you want it.";
+}
+
+std::string MidiOutputs::setApi (const std::string& name)
+{
+    close();
+    observer.reset();
+    openError.clear();
+    problem.clear();
+    held = false;
+
+    // As MidiInputs::setApi: the one asked for if it is built in; else the usual one; else the first.
+    const auto compiled = libremidi::available_apis();
+    auto isCompiled = [&] (libremidi::API a) { return std::find (compiled.begin(), compiled.end(), a) != compiled.end(); };
+    auto api = name.empty() ? libremidi::API::UNSPECIFIED : libremidi::get_compiled_api_by_name (name);
+    if (! isCompiled (api))
+        api = libremidi::midi1::default_api();
+    if (! isCompiled (api) && ! compiled.empty())
+        api = compiled.front();
+    apiName = std::string (libremidi::get_api_name (api));
+
+    auto observerError = std::make_shared<std::string>();
+    libremidi::observer_configuration config;
+    config.on_error = [observerError] (std::string_view text, const libremidi::source_location&) { *observerError = std::string (text); };
+    config.track_hardware = true;
+    config.track_virtual = true;
+    config.notify_in_constructor = false;
+    config.output_added   = [this] (const libremidi::output_port&) { if (portsChanged) portsChanged(); };
+    config.output_removed = [this] (const libremidi::output_port&) { if (portsChanged) portsChanged(); };
+
+    try
+    {
+        observer = std::make_unique<libremidi::observer> (config, withClientName (libremidi::observer_configuration_for (api)));
+    }
+    catch (const std::exception& e)
+    {
+        observer.reset();
+        problem = e.what();
+    }
+    if (problem.empty())
+        problem = *observerError;
+    if (! problem.empty())
+    {
+        problem = "The MIDI system \"" + std::string (libremidi::get_api_display_name (api))
+                + "\" cannot be used for the output: " + problem;
+        return problem;
+    }
+
+    reconcile();
+    return {};
+}
+
+std::vector<LivePort> MidiOutputs::livePorts() const
+{
+    std::vector<LivePort> live;
+    if (observer)
+        for (auto& p : observer->get_output_ports())
+            live.push_back ({ handleOf (p), namesOf (p) });
+    return live;
+}
+
+std::string MidiOutputs::openPort (const LivePort& port)
+{
+    if (! observer)
+        return problem;
+    if (openHandle == port.handle)
+        return {};
+    close();
+
+    auto available = observer->get_output_ports();
+    auto found = std::find_if (available.begin(), available.end(), [&] (auto& p)
+    {
+        return handleOf (p) == port.handle && identityOf (namesOf (p)) == identityOf (port.name);
+    });
+    if (found == available.end())
+        return {};   // gone since it was listed; opened when it comes back
+
+    // The output keeps its callback for as long as it lives, so what it said is kept in a shared string.
+    std::string detail;
+    auto lastError = std::make_shared<std::string>();
+    libremidi::output_configuration config;
+    config.on_error = [lastError] (std::string_view text, const libremidi::source_location&) { *lastError = std::string (text); };
+
+    std::unique_ptr<libremidi::midi_out> opened;
+    try
+    {
+        opened = std::make_unique<libremidi::midi_out> (config, withClientName (libremidi::midi_out_configuration_for (*observer)));
+        if (auto err = opened->open_port (*found, clientName); err.is_set())
+            detail = errorText (err);
+        else if (! opened->is_port_open())
+            detail = lastError->empty() ? "the MIDI system did not open it" : *lastError;
+    }
+    catch (const std::exception& e)
+    {
+        detail = e.what();
+    }
+
+    if (! detail.empty() || ! opened || ! opened->is_port_open())
+    {
+        openError = MidiInputs::describeOpenFailure (apiName, MidiInputs::labelFor (port.name), detail);
+        return openError;
+    }
+
+    {
+        std::lock_guard guard (lock);
+        out = std::move (opened);
+    }
+    openHandle = port.handle;
+    openError.clear();
+    return {};
+}
+
+void MidiOutputs::close()
+{
+    std::unique_ptr<libremidi::midi_out> closing;
+    {
+        std::lock_guard guard (lock);
+        closing = std::move (out);
+    }
+    if (closing)
+        closing->close_port();
+    openHandle.clear();
+}
+
+std::string MidiOutputs::choose (const std::optional<PortName>& name, const std::string& handle)
+{
+    close();
+    openError.clear();
+    held = false;
+    chosen = name;
+    chosenHandle.clear();
+    if (! chosen)
+        return {};
+
+    const auto live = livePorts();
+    auto choice = choosePort (live, *chosen, handle);
+    if (! handle.empty() && choice.port == nullptr)
+        return MidiInputs::describeStaleTick (MidiInputs::labelFor (*chosen));
+    if (choice.ambiguous)
+        return openError = MidiInputs::describeAmbiguous (MidiInputs::labelFor (*chosen));
+    if (choice.port == nullptr)
+        return {};   // not here now; opened when it comes back
+    chosenHandle = choice.port->handle;
+    return openPort (*choice.port);
+}
+
+void MidiOutputs::reconcile()
+{
+    if (! observer || ! chosen)
+        return;
+
+    const auto live = livePorts();
+    std::map<std::string, std::string> opened;
+    if (! openHandle.empty())
+        opened[openHandle] = identityOf (*chosen);
+    std::set<std::string> heldBefore;
+    if (held)
+        heldBefore.insert (identityOf (*chosen));
+
+    const auto plan = planReconcile (live, { *chosen }, opened, heldBefore);
+    held = plan.held.count (identityOf (*chosen)) != 0;
+    if (! plan.close.empty())
+        close();
+
+    // The person picked a port by its handle; while that one is listed, it is the one.
+    if (! chosenHandle.empty())
+        if (auto c = choosePort (live, *chosen, chosenHandle); c.port != nullptr)
+        {
+            if (openHandle.empty())
+                openPort (*c.port);
+            return;
+        }
+    chosenHandle.clear();
+
+    openError = plan.ambiguous.empty() ? std::string() : MidiInputs::describeAmbiguous (MidiInputs::labelFor (*chosen));
+    if (! plan.open.empty())
+        if (openPort (*plan.open.front()).empty())
+            chosenHandle = plan.open.front()->handle;
+}
+
+std::vector<OutputState> MidiOutputs::ports() const
+{
+    std::vector<OutputState> result;
+    const auto live = livePorts();
+    const auto chosenIdentity = chosen ? identityOf (*chosen) : std::string();
+    const auto namesakes = chosen ? livePortsNamed (live, *chosen).size() : 0;
+
+    for (auto& p : live)
+    {
+        OutputState s;
+        s.displayName = p.name.displayName;
+        s.portName = p.name.portName;
+        s.deviceName = p.name.deviceName;
+        s.handle = p.handle;
+        s.present = true;
+        s.open = p.handle == openHandle;
+        const bool namedAsChosen = chosen && identityOf (p.name) == chosenIdentity;
+        s.chosen = s.open || (namedAsChosen && (p.handle == chosenHandle || (namesakes == 1 && ! held)));
+        if (namedAsChosen && ! s.open)
+            s.error = held ? describeHeld (MidiInputs::labelFor (p.name)) : openError;
+        result.push_back (std::move (s));
+    }
+
+    // The chosen output, while it is not here, so the person sees it is waited for.
+    if (chosen && namesakes == 0)
+    {
+        OutputState waiting;
+        waiting.displayName = chosen->displayName;
+        waiting.portName = chosen->portName;
+        waiting.deviceName = chosen->deviceName;
+        waiting.chosen = true;
+        result.push_back (std::move (waiting));
+    }
+
+    for (auto& s : result)
+        s.label = MidiInputs::labelFor ({ s.displayName, s.portName, s.deviceName });
+    return result;
+}
+
+void MidiOutputs::setThruInputs (std::set<int> ids)
+{
+    std::lock_guard guard (lock);
+    thruIds = std::move (ids);
+}
+
+std::set<int> MidiOutputs::getThruInputs() const
+{
+    std::lock_guard guard (lock);
+    return thruIds;
+}
+
+std::string MidiOutputs::send (std::span<const uint8_t> bytes)
+{
+    if (bytes.empty())
+        return "There is nothing to send.";
+    std::lock_guard guard (lock);
+    if (! out || ! out->is_port_open())
+        return chosen ? describeNotOpen (MidiInputs::labelFor (*chosen)) : describeNothingChosen();
+    if (auto err = out->send_message (bytes.data(), bytes.size()); err.is_set())
+        return "The output did not take the message: " + errorText (err);
+    return {};
+}
+
+void MidiOutputs::forward (int inputId, std::span<const uint8_t> bytes)
+{
+    std::lock_guard guard (lock);
+    if (bytes.empty() || thruIds.count (inputId) == 0 || ! out || ! out->is_port_open())
+        return;
+    if (out->send_message (bytes.data(), bytes.size()).is_set())
+        ++counts.failed;
+    else
+        ++counts.sent;
+}
+
+MidiOutputs::Counts MidiOutputs::thruCounts() const
+{
+    std::lock_guard guard (lock);
+    return counts;
+}
+
+} // namespace informant
