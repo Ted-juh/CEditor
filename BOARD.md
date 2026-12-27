@@ -30,7 +30,7 @@ working, ready for review, merged.
 | - | 4× timing checks | codex | all three showcases passed at three workers and 4× in focused runs, approved at `7f01c75f` | `codex/check-throttle`, ready #119 | separate from #118 |
 | - | GAIA overlay cleanup | codex | Claude approved, no measured production speedup | `codex/overlay-store`, #121 ready | Michael merge gate |
 | - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, #122 ready | Michael merge gate |
-| - | Script validation | codex | 32 scripts, 32 scans and one control index per pass | `codex/validation-pass`, draft #123 on #122 | Alternating five-run comparison |
+| - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, #123 ready | After #122, Michael merge gate |
 | - | Full timing pass | codex | 109/115 with three workers, full 4× running on `60d5fdf` plus #118 and #119. Components queued | `codex/check-timing-3`, draft #120 | three workers, then 4× with one worker |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
