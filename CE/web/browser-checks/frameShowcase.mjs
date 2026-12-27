@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { attentionRun } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
@@ -81,7 +82,6 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         lit: frm?.querySelector('.frm-lit') ? Number(getComputedStyle(frm.querySelector('.frm-lit')).opacity) : 0,
         kids: kids.map((k) => { const r = k.getBoundingClientRect(); return { y: Math.round(r.top - box.top), x: Math.round(r.left - box.left), o: Number(getComputedStyle(k).opacity) }; }),
         ring: ring ? (() => { const r = ring.getBoundingClientRect(); return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }; })() : null,
-        whole: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && !a.effect?.target?.closest?.('.frm, .children-clip')).length,
       });
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
@@ -177,10 +177,10 @@ try {
 
   if (want('attention')) {
     ids = await open('Group Attention');
-    await kit.preview(true);
-    const attention = await sample([ids.Pulse, ids.Breathe, ids.LookHere], 5200, 100);
+    const { attention, missing } = await attentionRun(page, kit, ids, sample);
     check('Attention: Pulse and Breathe move the whole frame; Look here when its script plays it', () => {
-      for (const run of attention) assert.ok(run.some((s) => s.whole > 0), JSON.stringify(run.at(-1)));
+      assert.deepEqual(missing, [], 'controls without an Attention animation start');
+      assert.ok(attention.every(run => run.length > 0));
       assert.ok(attention.every((run) => run.every((s) => !s.live)), 'no Frame motion on them');
     });
   }

@@ -57,3 +57,46 @@ export async function opacityRun(page, selector, duration, act) {
     await run.dispose();
   }
 }
+
+// A short scripted Look Here can finish between two timer samples under load.
+// Observe the real CSS starts from Preview mount through the full sample window.
+// A delayed animation cancelled before it starts must not count as played.
+export async function attentionRun(page, kit, ids, sample) {
+  const controls = [ids.Pulse, ids.Breathe, ids.LookHere];
+  const watch = await page.evaluateHandle((controls) => {
+    const seen = new Set();
+    let finish;
+    const allStarted = new Promise(resolve => { finish = resolve; });
+    function start(event) {
+      if (!event.animationName.startsWith('ce-kf-') || event.target.closest('.frm, .children-clip')) return;
+      const control = event.target.closest('.preview-surface [data-control-id]');
+      if (control) {
+        seen.add(control.dataset.controlId);
+        if (controls.every(id => seen.has(id))) finish();
+      }
+    }
+    document.addEventListener('animationstart', start, true);
+    return {
+      // A cold panel script can start late at 4× CPU throttling. Allow time
+      // for startup only if a start is still missing after sampling.
+      async missing() {
+        let timer;
+        try {
+          await Promise.race([allStarted, new Promise(resolve => { timer = setTimeout(resolve, 10000); })]);
+          return controls.filter(id => !seen.has(id));
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      stop: () => document.removeEventListener('animationstart', start, true),
+    };
+  }, controls);
+  try {
+    await kit.preview(true);
+    const attention = await sample(controls, 5200, 100);
+    return { attention, missing: await watch.evaluate(w => w.missing()) };
+  } finally {
+    await watch.evaluate(w => w.stop());
+    await watch.dispose();
+  }
+}
