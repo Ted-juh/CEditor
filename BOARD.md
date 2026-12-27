@@ -27,7 +27,7 @@ working, ready for review, merged.
 | - | Step 5.4 module tab names | codex | Refreshed `c1f2d7c9` on `2159b8cc`, clean trial merge, API explorer and four documentation test files passed | `codex/mo-step-5-tabs`, merged #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
 | - | Generate help during web builds | codex | Refreshed `310373ea` on `092228da`. Clean build, four documentation test files and trial merge passed | `codex/helpdocs-generated`, merged #108 | Windows help window check pending |
-| - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, merged #109 | approved at `240c1db` |
+| - | Profile warnings | codex | 33 → 3 in #109, then 0 in #146. At `3cc6b886`, 365 profiles and 381 panels opened without warnings or failures | #109 and #146 merged | Regenerated all three DPD profiles and the web library with no diff. All 361 generated profiles round-tripped. |
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | merged #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
 | - | Browser timing | codex | approved at `1ff8b106`, Slider Together passed on main with 3 workers | `codex/check-timing`, merged #118 | 3 workers and 4× CPU slowdown |
