@@ -1,9 +1,13 @@
-// Read-only inventory. Paths refer to the last CEditor tree at 60d5fdf.
+// Preview by default. Close all old programs and run before installing their replacements.
+// For each removal source, run mo-convert-copies.mjs SOURCE NEW_FOLDER first.
+// To apply, append --remove --copies NEW_FOLDER (repeat --copies for multiple sources).
+// Paths refer to the last CEditor tree at 60d5fdf.
 // node tools/scripts/mo-old-traces.mjs [--json] [--root DIR ...]
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { digest, receipt, rename } from './mo-convert-copies.mjs';
+import { unlinkSync, rmdirSync, realpathSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
-import { basename, join, dirname, resolve } from 'node:path';
+import { basename, join, dirname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deriveIdentity } from '../../CE/web/src/CE_Application/utils/exportIdentity.js';
@@ -14,18 +18,18 @@ const editor = 'A596A8F4-643D-48E0-9E17-E0A9EADAF3CB';
 const host = '65AA2836-54F6-4465-A9E1-C2DB912EED34';
 const idOf = manifest => String(manifest?.product?.appId ?? '').trim().toUpperCase();
 
-// Read both registry views. Never run an uninstall string or open a shortcut.
+// Read both registry views. Never evaluate a registry command as shell text.
 function windowsEntries() {
   const script = String.raw`
     $ErrorActionPreference = 'Stop'
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     $rows = foreach ($hive in 'HKLM:', 'HKCU:') {
       foreach ($base in 'Software','Software\WOW6432Node') {
-        foreach ($id in '${editor}', '${host}') {
+        foreach ($id in '${editor}', '${host}', '6CD338E9-0864-4072-894C-B4AC9BEAE5DF', 'A2A27CEB-3650-443D-AED0-446E9B4F4792') {
           $key = "$hive\$base\Microsoft\Windows\CurrentVersion\Uninstall\{$id}_is1"
           if (Test-Path -LiteralPath $key) {
             $item = Get-ItemProperty -LiteralPath $key
-            @{ key=$key; id=$id; location=$item.InstallLocation; version=$item.DisplayVersion }
+            @{ key=$key; id=$id; location=$item.InstallLocation; version=$item.DisplayVersion; command=$item.UninstallString }
           }
         }
       }
@@ -51,6 +55,7 @@ function windowsEntries() {
 export function inventory({ platform, home, temp, env, system = '/', roots = [], registry = windowsEntries }) {
   const windows = platform === 'win32';
   if (!windows && platform !== 'linux') throw new Error('Use Windows or Linux');
+  const actions = new Map();
   const items = new Map();
   const warnings = new Set();
   function inspect(path, read) {
@@ -94,10 +99,18 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
   add(data, 'CEditor data', 'Old settings and exports folder');
   add(join(config, 'CEditorInstrumentHost'), 'HoSTage data', 'Old host and products folder');
   add(join(data, 'toolchains'), 'CEditor toolchains', 'Included in CEditor data');
+  function schedule(source, action, extra = {}) {
+    if (stat(source)?.isDirectory() && items.has(source))
+      actions.set(source, { source, action, ...extra });
+  }
+  schedule(data, 'remove copied files');
+  schedule(join(config, 'CEditorInstrumentHost'), 'remove copied files');
   if (windows) {
     add(join(data, 'WebView2'), 'Browser data', 'Included in CEditor data');
-    for (const name of ['CEditor_WebView2', 'CEditorPlayer_WebView2', 'CEHost_WebView2'])
+    for (const name of ['CEditor_WebView2', 'CEditorPlayer_WebView2', 'CEHost_WebView2']) {
       add(join(temp, name), 'Browser data', name);
+      schedule(join(temp, name), 'remove copied files');
+    }
   }
 
   function install(dir) {
@@ -123,12 +136,30 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
     for (const base of [programs, env['ProgramFiles(x86)'], join(local, 'Programs')].filter(Boolean)) {
       for (const name of ['CEditor', 'HoSTage']) install(join(base, name));
     }
-    for (const row of inspect('Windows registry', registry) ?? []) {
+    const rows = inspect('Windows registry', registry) ?? [];
+    const replacement = [env.ProgramFiles, env['ProgramFiles(x86)'], join(local, 'Programs')].filter(Boolean)
+      .some(dir => stat(join(dir, 'Modus Operandi', 'HoSTage')) || stat(join(dir, 'CONspire')))
+      || rows.some(row => ['6CD338E9-0864-4072-894C-B4AC9BEAE5DF', 'A2A27CEB-3650-443D-AED0-446E9B4F4792'].includes(row.id));
+    for (const row of rows) {
       if (row.association) {
         items.set(row.key, { path: row.key, what: 'CEditor file association', evidence: row.association, bytes: null });
       } else if ([editor, host].includes(row.id)) {
         items.set(row.key, { path: row.key, what: 'Uninstall entry', evidence: [row.id, row.version, row.location].filter(Boolean).join(' '), bytes: null });
-        if (row.location) install(resolve(row.location));
+        if (!row.location) continue;
+        const source = resolve(row.location);
+        install(source);
+        const name = row.id === host ? 'HoSTage' : 'CEditor';
+        const expected = [env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean)
+          .some(root => relative(join(root, name), source) === '');
+        const command = /^"([^"]+)"$|^([^"]+)$/.exec(row.command ?? '');
+        const exe = command?.[1] ?? command?.[2];
+        const key = 'Microsoft\\Windows\\CurrentVersion\\Uninstall\\{' + row.id + '}_is1';
+        const trusted = ['HKLM:\\Software\\', 'HKLM:\\Software\\WOW6432Node\\'].some(prefix => row.key === prefix + key);
+        if (!replacement && expected && trusted && exe && isAbsolute(exe) && !relative(source, dirname(exe))
+            && /^unins\d{3}\.exe$/i.test(basename(exe)) && stat(exe)?.isFile()
+            && stat(exe.slice(0, -4) + '.dat')?.isFile()
+            && (row.id === host ? idOf(read(join(source, 'hostage.json'), true)) === host : stat(join(source, 'CEditor.exe'))?.isFile()))
+          schedule(source, 'run Inno uninstaller', { exe });
       }
     }
     const menus = [config, env.ProgramData].filter(Boolean).map(base => join(base, 'Microsoft/Windows/Start Menu/Programs'));
@@ -154,6 +185,7 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
       install(app);
       const version = read(join(system, 'var/lib/dpkg/status'))?.split(/\n\n/).find(block =>
         /^Package: hostage$/m.test(block) && /^Status: install ok installed$/m.test(block))?.match(/^Version: (.+)$/m)?.[1];
+      if (version) schedule(app, 'uninstall Debian package', { version });
       for (const name of ['usr/bin/hostage', 'usr/share/applications/hostage.desktop', 'usr/share/icons/hicolor/scalable/apps/hostage.svg'])
         add(join(system, name), 'HoSTage package file', 'Old package ' + (version || '(version unknown)'));
     }
@@ -241,19 +273,114 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
     if (!stat(dir)) warnings.add('Cannot inspect root ' + dir);
     else walk(dir, true);
   }
-  return { items: [...items.values()].sort((a, b) => a.path.localeCompare(b.path)), warnings: [...warnings] };
+  for (const item of items.values()) {
+    item.action = actions.get(item.path)?.action ?? 'review only';
+    for (const source of actions.keys())
+      if (item.path.startsWith(source + sep)) item.action = 'included in ' + source;
+  }
+  return { actions: [...actions.values()], items: [...items.values()].sort((a, b) => a.path.localeCompare(b.path)), warnings: [...warnings] };
+}
+
+// No path from a report is a deletion target. Walk the live tree without following
+// links and require an exact match for every file, including the converted bytes.
+function checked(path) {
+  if (!isAbsolute(path)) throw new Error('Expected an absolute path: ' + path);
+  for (let p = path; dirname(p) !== p; p = dirname(p))
+    if (lstatSync(p).isSymbolicLink()) throw new Error('Refusing link: ' + p);
+  return lstatSync(path);
+}
+
+function verify(source, destination) {
+  const files = [], dirs = [];
+  const report = join(destination, receipt);
+  if (!checked(report).isFile()) throw new Error('Missing converter report: ' + report);
+  const data = JSON.parse(readFileSync(report, 'utf8'));
+  if (data.version !== 1 || data.source !== realpathSync(source) || data.destination !== realpathSync(destination)
+      || !Array.isArray(data.copies) || !data.copies.length)
+    throw new Error('Missing or mismatched converter report for ' + source);
+  const entries = new Map(data.copies.map(row => [row.from, row]));
+  const targets = new Set();
+  function visit(path) {
+    const info = checked(path);
+    if (/(^|[\\/])(Modus Operandi|CONspire|INFOrmant|HoSTage)([\\/]|$)/i.test(
+      basename(source).toLowerCase() === 'hostage' ? join(dirname(source), relative(source, path)) : path))
+      throw new Error('Protected location: ' + path);
+    if (info.isDirectory()) {
+      for (const name of readdirSync(path)) visit(join(path, name));
+      dirs.push(path);
+      return;
+    }
+    if (!info.isFile()) throw new Error('Not a regular file: ' + path);
+    const key = relative(source, path);
+    const row = entries.get(key);
+    if (/^(?:CONspire|INFOrmant)\.exe$/i.test(basename(path)) ||
+        (basename(path).toLowerCase() === 'hostage.json' && idOf(JSON.parse(readFileSync(path, 'utf8'))) !== host))
+      throw new Error('Protected product: ' + path);
+    if (!row || row.to !== rename(key) || row.to === receipt || targets.has(row.to))
+      throw new Error('Uncovered or invalid file: ' + path);
+    const copy = join(destination, row.to);
+    if (!checked(copy).isFile() || digest(readFileSync(path)) !== row.original || digest(readFileSync(copy)) !== row.copy)
+      throw new Error('Source or copy changed: ' + path);
+    targets.add(row.to);
+    files.push(path);
+  }
+  visit(source);
+  if (files.length !== data.copies.length) throw new Error('Source list changed: ' + source);
+  return { files, dirs };
+}
+
+export function removeTraces(context, copies = [], run = execFileSync) {
+  if (!copies.length) throw new Error('Supply --copies DIR for each source first');
+  const { actions, warnings } = inventory(context);
+  if (warnings.length) throw new Error('Incomplete inventory: ' + warnings.join('; '));
+  if (!actions.length) throw new Error('No confirmed removal targets');
+  const folders = new Map();
+  for (const folder of copies) {
+    const destination = resolve(folder);
+    const report = join(destination, receipt);
+    if (!checked(report).isFile()) throw new Error('Not a converter report: ' + report);
+    const { source } = JSON.parse(readFileSync(report, 'utf8'));
+    if (!actions.some(a => a.source === source) || folders.has(source))
+      throw new Error('Unexpected or duplicate converter report: ' + report);
+    folders.set(source, destination);
+  }
+  for (const { source } of actions) {
+    const dest = folders.get(source);
+    if (!dest) throw new Error('Missing converter report for ' + source);
+    for (const { source: other } of actions) {
+      if ([dest, ...(source === other ? [] : [source])].some(path => {
+        const rel = relative(other, path);
+        return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep);
+      })) throw new Error('Overlapping sources or copies: ' + other);
+    }
+    verify(source, dest);
+  }
+  // Stop before deleting user data if the program's own uninstall fails.
+  for (const item of actions.filter(a => a.exe || a.version)) {
+    verify(item.source, folders.get(item.source));
+    if (run === execFileSync && (context.platform !== process.platform || (context.system && context.system !== '/')))
+      throw new Error('A simulated system needs a simulated uninstaller');
+    if (item.exe) run(item.exe, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { stdio: 'inherit' });
+    else run('/usr/bin/dpkg', ['--remove', 'hostage'], { stdio: 'inherit' });
+  }
+  for (const item of actions.filter(a => !a.exe && !a.version)) {
+    const { files, dirs } = verify(item.source, folders.get(item.source));
+    for (const file of files) unlinkSync(file);
+    for (const dir of dirs) rmdirSync(dir);
+  }
+  return actions.map(a => a.source);
 }
 
 export function options(args) {
-  return parseArgs({ args, options: { json: { type: 'boolean' }, root: { type: 'string', multiple: true } } }).values;
+  return parseArgs({ args, options: { remove: { type: 'boolean' }, copies: { type: 'string', multiple: true }, json: { type: 'boolean' }, root: { type: 'string', multiple: true } } }).values;
 }
 
 export function formatReport(report, json = false) {
   if (json) return JSON.stringify(report, null, 2);
   const lines = ['Read-only inventory. Nothing was changed. Folder sizes include their contents.'];
-  for (const { path, what, bytes, evidence } of report.items) {
+  for (const { path, what, bytes, evidence, action } of report.items) {
     const size = bytes === null ? '' : ' (' + bytes.toLocaleString('en-US') + ' bytes)';
-    lines.push(what + ' — ' + path + size, '  ' + evidence);
+    lines.push(action + ' — ' + what + ' — ' + path + size, '  ' + evidence);
   }
   if (!report.items.length) lines.push('No matches in the locations checked.');
   for (const warning of report.warnings) lines.push('Warning: ' + warning);
@@ -263,8 +390,11 @@ export function formatReport(report, json = false) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const args = options(process.argv.slice(2));
-    const report = inventory({ platform: process.platform, home: homedir(), temp: tmpdir(), env: process.env, roots: args.root });
-    console.log(formatReport(report, args.json));
+    const context = { platform: process.platform, home: homedir(), temp: tmpdir(), env: process.env, roots: args.root };
+    if (args.remove) {
+      const removed = removeTraces(context, args.copies);
+      console.log(args.json ? JSON.stringify({ removed }) : removed.join('\n'));
+    } else console.log(formatReport(inventory(context), args.json));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

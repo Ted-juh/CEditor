@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { formatReport, inventory, options } from '../../../tools/scripts/mo-old-traces.mjs';
+import { convertCopies, receipt } from '../../../tools/scripts/mo-convert-copies.mjs';
+import { removeTraces, formatReport, inventory, options } from '../../../tools/scripts/mo-old-traces.mjs';
 import { deriveIdentity } from '../src/CE_Application/utils/exportIdentity.js';
 
 const old = '65AA2836-54F6-4465-A9E1-C2DB912EED34';
@@ -21,9 +22,14 @@ function fixture(t, platform = 'linux') {
   }
   const env = { ProgramFiles: path('programs'), APPDATA: path('roaming'), LOCALAPPDATA: path('local'),
     PUBLIC: path('public'), ProgramData: path('common') };
-  const scan = extra => inventory({ platform, system: root, home: path('home'), temp: path('temp'),
-    env, registry: () => [], ...extra });
-  return { path, put, scan };
+  const context = { platform, system: root, home: path('home'), temp: path('temp'),
+    env, registry: () => [] };
+  const scan = extra => inventory({ ...context, ...extra });
+  const copy = (from, to = 'copies') => {
+    convertCopies(path(from), path(to), () => {});
+    return path(to);
+  };
+  return { path, put, scan, context, copy };
 }
 
 test('Windows lists old paths and registry records, preserving everything', t => {
@@ -104,7 +110,7 @@ test('explicit roots only, portable data and custom toolchains, no link traversa
   const result = scan({ roots: args.root });
   assert.equal(result.items.length, 3);
   assert.deepEqual(result.warnings, []);
-  assert.throws(() => options(['--remove']), /Unknown option/);
+  assert.equal(options(['--remove']).remove, true);
   assert.throws(() => options(['--root']), /argument/);
 });
 
@@ -126,4 +132,102 @@ test('both output formats show paths, sizes and incomplete checks', t => {
   assert.ok(text.includes(path('home/.config/CEditor')));
   assert.match(text, /4 bytes/);
   assert.match(text, /Warning: Cannot inspect root/);
+});
+
+test('preview and failed preflight preserve every source, then remove only copied legacy data', t => {
+  const { context, put, scan, copy, path } = fixture(t);
+  context.env.XDG_CONFIG_HOME = path('xdg');
+  context.env.XDG_DATA_HOME = path('share');
+  const keep = ['xdg/CONspire/song', 'xdg/Modus Operandi/HoSTage/preset', 'xdg/INFOrmant/Stash/x.syx',
+    'share/applications/CONspire.desktop', 'xdg/CEditor2/file', 'xdg/HoSTage/settings'];
+  keep.forEach(file => put(file));
+  put('xdg/CEditor/bank');
+  put('xdg/CEditorInstrumentHost/settings');
+  const first = copy('xdg/CEditor');
+  assert.equal(scan().actions.length, 2);
+  assert.throws(() => removeTraces(context), /--copies/);
+  assert.throws(() => removeTraces(context, [first]), /Missing converter/);
+  const second = copy('xdg/CEditorInstrumentHost', 'other');
+  put('other/settings', 'changed');
+  assert.throws(() => removeTraces(context, [first, second]), /changed/);
+  assert.ok(existsSync(path('xdg/CEditor/bank')));
+  put('other/settings');
+  put('xdg/CEditor/new');
+  assert.throws(() => removeTraces(context, [first, second]), /Uncovered/);
+  rmSync(path('xdg/CEditor/new'));
+  put('xdg/CEditor/bank', 'new');
+  assert.throws(() => removeTraces(context, [first, second]), /changed/);
+  put('xdg/CEditor/bank');
+  assert.equal(removeTraces(context, [first, second]).length, 2);
+  assert.ok(!existsSync(path('xdg/CEditor')));
+  for (const name of [...keep, 'copies/bank', 'other/settings']) assert.ok(existsSync(path(name)), name);
+});
+
+test('reject links, a forged destination and a replacement nested in old data', t => {
+  const { context, put, path, copy } = fixture(t);
+  const dir = 'home/.config/CEditor';
+  put(dir + '/one');
+  const dest = copy(dir);
+  const file = join(dest, receipt);
+  const report = JSON.parse(readFileSync(file));
+  writeFileSync(file, JSON.stringify({ ...report, destination: path('elsewhere') }));
+  assert.throws(() => removeTraces(context, [dest]), /mismatched/);
+  writeFileSync(file, JSON.stringify(report));
+  if (process.platform !== 'win32') {
+    symlinkSync(dest, path(dir + '/link'));
+    assert.throws(() => removeTraces(context, [dest]), /link/);
+    rmSync(path(dir + '/link'));
+  }
+  put(dir + '/Modus Operandi/INFOrmant/file');
+  assert.throws(() => removeTraces(context, [dest]), /Protected/);
+  assert.ok(existsSync(path(dir + '/one')));
+});
+
+test('only the old Debian package uses dpkg, never a new manifest with the same package name', t => {
+  const { context, put, scan, path, copy } = fixture(t);
+  put('var/lib/dpkg/status', 'Package: hostage\nStatus: install ok installed\nVersion: 1\n');
+  put('usr/lib/hostage/hostage.json', manifest(old));
+  const dest = copy('usr/lib/hostage');
+  const calls = [];
+  removeTraces(context, [dest], (exe, args) => calls.push([exe, args]));
+  assert.deepEqual(calls, [['/usr/bin/dpkg', ['--remove', 'hostage']]]);
+  assert.ok(existsSync(path('usr/lib/hostage/hostage.json')));
+  put('usr/lib/hostage/hostage.json', manifest(current));
+  assert.deepEqual(scan().actions, []);
+});
+
+test('Windows accepts only a matching old machine Inno entry and preserves the replacement', t => {
+  const { context, put, scan, path, copy } = fixture(t, 'win32');
+  const location = path('programs/HoSTage');
+  const exe = join(location, 'unins000.exe');
+  const key = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{' + old + '}_is1';
+  const entry = { location, key, id: old, command: '"' + exe + '"' };
+  context.registry = () => [entry];
+  put('programs/HoSTage/hostage.json', manifest(old));
+  put('programs/HoSTage/unins000.exe');
+  put('programs/HoSTage/unins000.dat');
+  put('roaming/CEditor/example');
+  for (const name of ['CONspire', 'HoSTage', 'INFOrmant']) put('roaming/Modus Operandi/' + name + '/example');
+  const dest = copy('programs/HoSTage');
+  const data = copy('roaming/CEditor', 'saved');
+  for (const rows of [[entry, { id: current }], [{ ...entry, command: entry.command + ' /other' }],
+    [{ ...entry, id: current }], [{ ...entry, key: 'HKCU:\\other' }]]) {
+    assert.equal(scan({ registry: () => rows }).actions.some(a => a.exe), false);
+  }
+  assert.throws(() => removeTraces(context, [dest, data], () => { throw Error('cancelled'); }), /cancelled/);
+  assert.ok(existsSync(path('roaming/CEditor/example')));
+  const calls = [];
+  removeTraces(context, [dest, data], (file, args) => calls.push([file, args]));
+  assert.deepEqual(calls, [[exe, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']]]);
+  for (const name of ['CONspire', 'HoSTage', 'INFOrmant'])
+    assert.ok(existsSync(path('roaming/Modus Operandi/' + name + '/example')));
+});
+
+test('the new product ID blocks removal even in the legacy data tree', t => {
+  const { context, put, copy, path } = fixture(t);
+  const dir = 'home/.config/CEditorInstrumentHost';
+  put(dir + '/hostage.json', manifest(current));
+  const folder = copy(dir);
+  assert.throws(() => removeTraces(context, [folder]), /Protected product/);
+  assert.ok(existsSync(path(dir + '/hostage.json')));
 });

@@ -4,6 +4,7 @@
 // dependencies first (npm ci there) for ZIP packages. Run on your own files only.
 // Each JSON line reports one copy. Review unrecognised entries before using it.
 // On error, leave the incomplete output aside and retry with a new destination.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -24,7 +25,7 @@ const references = /^(?:file|filename|path|src|source|panel|profile|device|compo
 const marker = /CEditor|ceditor|Tedjuh|Tdjh|\.cepanel|\.ceanim/;
 const reserved = /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i;
 
-function rename(name) {
+export function rename(name) {
   for (const [from, to] of suffixes)
     if (name.endsWith(from)) return name.slice(0, -from.length) + to;
   return name;
@@ -159,6 +160,9 @@ function plan(source, relative = '', output = []) {
   return output;
 }
 
+export const receipt = '.mo-conversion.json';
+export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
 export function convertCopies(source, destination, log = console.log) {
   const src = fs.realpathSync(source);
   if (!destination) throw new Error('Destination must be a new folder');
@@ -171,14 +175,18 @@ export function convertCopies(source, destination, log = console.log) {
   checkPart(path.basename(target));
   if (fs.existsSync(target)) throw new Error('Destination must be a new folder');
   const items = plan(src);
+  if (items.some(item => item.to.toLowerCase() === receipt)) throw new Error('Reserved converter report name');
+  const copies = [];
   fs.mkdirSync(target);
   let files = 0, renamed = 0, edited = 0, review = 0;
   for (const { from, to, directory } of items) {
     const out = path.join(target, to);
     if (directory) { fs.mkdirSync(out); continue; }
     try {
-      const { data, report } = convertFile(from, fs.readFileSync(path.join(src, from)));
+      const original = fs.readFileSync(path.join(src, from));
+      const { data, report } = convertFile(from, original);
       fs.writeFileSync(out, data, { flag: 'wx' });
+      copies.push({ from, to, original: digest(original), copy: digest(data) });
       log(JSON.stringify(report));
       ++files;
       if (from !== to) ++renamed;
@@ -189,6 +197,8 @@ export function convertCopies(source, destination, log = console.log) {
       throw new Error(`${from}: ${error.message}. Destination incomplete. Originals unchanged.`);
     }
   }
+  // Write last. An incomplete run cannot authorize removal.
+  fs.writeFileSync(path.join(target, receipt), JSON.stringify({ version: 1, source: src, destination: target, copies }, null, 2), { flag: 'wx' });
   return { files, renamed, edited, review };
 }
 
