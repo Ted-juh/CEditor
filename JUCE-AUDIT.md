@@ -18,7 +18,6 @@ Re-run the count with: `git ls-files | grep -v ^JUCE/ | xargs grep -c -i juce` (
 | 10 | Scripting: JUCE's JavaScript engine, Lua and Python bindings (`CE/src/Scripting`) | 1,259 | 13 |
 | 10 | ControlSurface (CTRL49 and other surfaces) | 779 | 29 |
 | 10 | OSC (`CE/src/Osc`) | 160 | 4 |
-| 10 | Licensing: JUCE's RSA (`juce_cryptography`), plus `CE/tools/LicenceToolMain.cpp` | 105 + 33 | 7 |
 | 10 | Update check (`UpdateCheck.h`, JUCE's URL fetch) | 17 | 1 |
 | 12 | Exported panels: player plug-in and standalone (`CE/src/Player`) | 1,080 | 16 |
 | 12 | Export identity (`CE/src/Export`) | 94 | 5 |
@@ -27,6 +26,7 @@ Re-run the count with: `git ls-files | grep -v ^JUCE/ | xargs grep -c -i juce` (
 | 12 | Native handlers (C++, Java, C#): `NativeHandlerEngine` and its test scripts build against vendored JUCE (`tools/scripts/nativeHandlers/*`) | 65 | 5 |
 | 12 | Toolchain notes: the bundled clang "builds the JUCE plugin" (`tools/toolchains/*`) | 12 | 4 |
 | 13 | HoSTage's own program: rack, mixer, audio devices, Performance (`CE/src/InstrumentHost`, `CE/src/Performance`) | 8,120 + 1,335 | 139 |
+| 13 | HoSTage's licence: the paid code that unlocks more than the free edition's plug-ins is checked with JUCE's RSA (`juce_cryptography`) in `CE/src/Licensing`, and made by `CE/tools/LicenceToolMain.cpp`. Targets `HoSTageLicensingTests`, `HoSTageLicenceTool`. Our own RSA check replaces it: same editions, same codes, no change to the terms | 105 + 33 | 7 |
 | 14 | HoSTage's plug-in worker and scanner (inside `CE/src/InstrumentHost`) | in the 8,120 | — |
 | 7-14 | C++ tests, one per area above (`CE/tests`) | 4,552 | 51 |
 
