@@ -50,7 +50,7 @@ export function parseHex(hex) {
     .map((part) => parseInt(part, 16));
 }
 
-function manufacturerOf(bytes) {
+export function manufacturerOf(bytes) {
   if (bytes.length < 2) return '';
   if (bytes[1] !== 0) return MANUFACTURERS[hex2(bytes[1])] ?? `maker ${hex2(bytes[1])}`;
   if (bytes.length < 4) return '';

@@ -2,15 +2,18 @@
   import { onMount, tick } from 'svelte';
   import { available, call, listen } from './bridge.js';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
-  import { portKey, tickMessage } from './ports.js';
+  import { chosenOutput, portKey, tickMessage } from './ports.js';
   import { createNamer, loadProfile } from '../shared/profileNames.js';
   import About from './About.svelte';
+  import Interrogate from './Interrogate.svelte';
+  import { currentPatchRequest } from './interrogate.js';
   import OutputPanel from './OutputPanel.svelte';
 
   let state = $state(null);
   let rows = $state([]);
   let nextNumber = 1;
   let dropped = $state(0);
+  let interrogate = $state();
   let paused = $state(false);
   let heldWhilePaused = $state(0);
   let filterText = $state('');
@@ -93,6 +96,10 @@
     }
   }
 
+  function prepared(loaded) {
+    return { summary: loaded.summary, namer: createNamer(loaded), patch: currentPatchRequest(loaded.profile) };
+  }
+
   // A profile the program remembers for an input, read once and kept for as long as the page runs.
   async function readProfile(fileName) {
     if (profiles[fileName] || loading.has(fileName)) return;
@@ -100,7 +107,7 @@
     try {
       const answer = await call('readProfile', { fileName });
       const loaded = loadProfile(answer?.text ?? '');
-      profiles[fileName] = loaded.ok ? { summary: loaded.summary, namer: createNamer(loaded) } : { error: loaded.error };
+      profiles[fileName] = loaded.ok ? prepared(loaded) : { error: loaded.error };
     } catch (e) {
       profiles[fileName] = { error: e.message };
     } finally {
@@ -137,7 +144,7 @@
         lastError = `${file.name}: ${answer.error}`;
         return;
       }
-      profiles[file.name] = { summary: loaded.summary, namer: createNamer(loaded) };
+      profiles[file.name] = prepared(loaded);
     } catch (e) {
       lastError = e.message;
     }
@@ -174,6 +181,7 @@
       heldWhilePaused += batch?.messages?.length ?? 0;
       return;
     }
+    interrogate?.receive(batch);
     const result = appendBatch(rows, batch, nextNumber, portNames, nameOf);
     rows = result.rows;
     nextNumber = result.nextNumber;
@@ -293,6 +301,7 @@
       {/if}
       {#if state}
         <OutputPanel programState={state} onstate={(next) => (state = next)} onerror={(text) => (lastError = text)} />
+        <Interrogate bind:this={interrogate} output={chosenOutput(state)} ports={state.ports} {profiles} {paused} />
       {/if}
     </aside>
 
