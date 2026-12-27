@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <span>
 #include <string>
@@ -30,6 +31,7 @@ struct ReceivedMessage
     double millis = 0.0;            // since the queue was made
     std::vector<uint8_t> bytes;     // at most maxBytesKept; totalBytes says how many there were
     std::size_t totalBytes = 0;
+    uint64_t capture = 0;
 };
 
 class MessageQueue
@@ -37,6 +39,18 @@ class MessageQueue
 public:
     static constexpr std::size_t maxWaiting = 20000;   // messages held between two batches
     static constexpr std::size_t maxBytesKept = 1024;  // of one message; a SysEx dump says its length
+
+    static constexpr std::size_t maxPatch = 1024 * 1024 - 1;  // bridge arrays must be smaller than 1 MiB
+
+    // Long dumps stay native. An evicted ID never resolves to a different patch.
+    std::vector<uint8_t> captured (uint64_t id) const
+    {
+        std::lock_guard lock (mutex);
+        for (auto& entry : captures)
+            if (entry.first == id)
+                return entry.second;
+        return {};
+    }
 
     MessageQueue() : start (std::chrono::steady_clock::now()) {}
 
@@ -68,6 +82,17 @@ public:
         m.millis = std::chrono::duration<double, std::milli> (now - start).count();
         m.totalBytes = bytes.size();
         m.bytes.assign (bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t> (std::min (bytes.size(), maxBytesKept)));
+        if (bytes.size() > maxBytesKept && bytes.size() <= maxPatch && bytes.front() == 0xf0 && bytes.back() == 0xf7)
+        {
+            while (retained + bytes.size() > 8 * maxPatch || captures.size() >= 128)
+            {
+                retained -= captures.front().second.size();
+                captures.pop_front();
+            }
+            m.capture = ++nextCapture;
+            captures.emplace_back (m.capture, std::vector<uint8_t> (bytes.begin(), bytes.end()));
+            retained += bytes.size();
+        }
         waiting.push_back (std::move (m));
         return true;
     }
@@ -112,7 +137,10 @@ public:
                 out += digits[m.bytes[b] >> 4];
                 out += digits[m.bytes[b] & 15];
             }
-            out += "\",\"length\":" + std::to_string (m.totalBytes) + "}";
+            out += "\",\"length\":" + std::to_string (m.totalBytes);
+            if (m.capture != 0)
+                out += ",\"capture\":" + std::to_string (m.capture);
+            out += '}';
         }
 
         out += "],\"dropped\":" + std::to_string (batch.dropped) + "}";
@@ -129,6 +157,9 @@ private:
 
     const std::chrono::steady_clock::time_point start;
     mutable std::mutex mutex;
+    std::deque<std::pair<uint64_t, std::vector<uint8_t>>> captures;
+    std::size_t retained = 0;
+    uint64_t nextCapture = 0;
     std::vector<ReceivedMessage> waiting;
     std::size_t dropped = 0;
     bool showClock = false, showActiveSensing = false;

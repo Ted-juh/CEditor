@@ -9,6 +9,7 @@
 #include "PageDelivery.h"
 #include "PortSelection.h"
 #include "Settings.h"
+#include "Stash.h"
 
 #include <choc/text/choc_JSON.h>
 
@@ -107,6 +108,60 @@ static void queueKeepsTheStartOfALongSysEx()
     CHECK (batch.messages[0].bytes.size() == MessageQueue::maxBytesKept);
     CHECK (batch.messages[0].totalBytes == 5000);
     CHECK (batch.messages[0].portId == 3);
+}
+
+static void stashRoundTrip()
+{
+    MessageQueue queue;
+    const auto root = freshFolder ("stash");
+    auto call = [&] (const std::string& command, const std::string& args)
+    {
+        return handleStash (command, choc::json::parse (args), root, queue).value();
+    };
+    CHECK (! handleStash ("send", {}, root, queue).has_value());
+    CHECK (call ("stashList", "{}")["names"].size() == 0);
+    CHECK (! fs::exists (root / "Stash"));
+    const auto patch = root / "Stash/Bass 1.syx";
+    CHECK (call ("stashSave", R"({"name":"Bass 1","bytes":[240,65,0,127,247]})")["ok"].getWithDefault<bool> (false));
+    CHECK (call ("stashSave", R"({"name":"Bass 1","bytes":[240,2,247]})")["error"].isString());
+    CHECK (contents (patch) == std::string ("\xf0\x41\x00\x7f\xf7", 5));
+    CHECK (call ("stashList", "{}")["names"][0].getWithDefault<std::string> ("") == "Bass 1");
+    for (auto bad : { "../bad", "CON", "x.syx", "x/y", "Nul", "lpt1", " ", "x:" })
+        CHECK (call ("stashSave", std::string (R"({"bytes":[240,1,247],"name":")") + bad + "\"}")["error"].isString());
+    for (auto bad : { "[240,1]", "[1,2,247]", "[240,128,247]", "[240,1.5,247]", "[240,256,247]", "[]" })
+        CHECK (call ("stashSave", std::string (R"({"name":"Bad","bytes":)") + bad + "}")["error"].isString());
+    CHECK (call ("stashDelete", R"({"name":"Bass 1"})")["ok"].getWithDefault<bool> (false));
+    CHECK (! fs::exists (patch));
+    CHECK (call ("stashRead", R"({"name":"Bass 1"})")["error"].isString());
+   #if ! defined(_WIN32)
+    std::ofstream (root / "outside") << "keep";
+    fs::create_symlink (root / "outside", patch);
+    CHECK (call ("stashDelete", R"({"name":"Bass 1"})")["error"].isString());
+    CHECK (call ("stashSave", R"({"name":"Bass 1","bytes":[240,1,247]})")["error"].isString());
+    CHECK (contents (root / "outside") == "keep");
+    fs::remove (patch);
+   #endif
+    std::ofstream (patch) << "incomplete";
+    CHECK (call ("stashRead", R"({"name":"Bass 1"})")["error"].isString());
+
+    std::vector<uint8_t> dump (5000, 0x12);
+    dump[0] = 0xf0;
+    dump.back() = 0xf7;
+    push (queue, 3, dump);
+    auto batch = queue.takeBatch();
+    CHECK (MessageQueue::toJSON (batch).find ("\"capture\":1") != std::string::npos);
+    CHECK (call ("stashSave", R"({"name":"Pad","capture":1})")["ok"].getWithDefault<bool> (false));
+    const auto read = call ("stashRead", R"({"name":"Pad"})");
+    auto bytes = read["bytes"];
+    CHECK (bytes.size() == dump.size());
+    bool equal = bytes.size() == dump.size();
+    for (uint32_t i = 0; equal && i < bytes.size(); ++i)
+        equal = bytes[i].getWithDefault<int> (-1) == dump[i];
+    CHECK (equal);
+    for (int n = 0; n < 128; ++n) push (queue, 3, dump);
+    CHECK (call ("stashSave", R"({"name":"Stale","capture":1})")["error"].isString());
+    CHECK (! fs::exists (root / "Stash/Stale.syx"));
+    fs::remove_all (root.parent_path());
 }
 
 static void batchJSONIsWhatThePageReads()
@@ -742,6 +797,7 @@ int main()
     queueFiltersClockAndSensingUntilAsked();
     queueCapsAndCountsDrops();
     queueKeepsTheStartOfALongSysEx();
+    stashRoundTrip();
     batchJSONIsWhatThePageReads();
     queueTimesGoForward();
     settingsSurviveARoundTrip();

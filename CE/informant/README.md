@@ -85,3 +85,17 @@ The About button lists the libraries INFOrmant is built with and their licences,
 vendored copies when the page is built: choc (ISC), libremidi (BSD 2-clause and MIT), and Microsoft's
 WebView2Loader (BSD-style), which choc builds into the program on Windows.
 `CE/thirdparty/choc/VENDORED.md` and `CE/thirdparty/libremidi/VENDORED.md` say what was copied.
+
+## Stash
+
+Click **Stash** on a complete SysEx row, enter a patch name and click **Save .syx**.
+The file contains the original MIDI bytes in the Stash folder beside settings.json.
+Use up to 64 letters A–Z, digits, spaces, underscores or hyphens. Saving never replaces a file.
+**Delete** asks for confirmation. Clearing the monitor leaves saved patches alone.
+
+The monitor shows the first 1,024 bytes. For larger messages the program keeps up to 128
+recent complete dumps in memory, within an 8 MiB budget. Each message must be smaller than
+1 MiB. If a capture has expired, receive it again. An incomplete message cannot be saved.
+
+**Send** needs an open output from the MIDI output feature. Check the destination shown
+above the list before sending. A synth can change its current patch when it receives a dump.

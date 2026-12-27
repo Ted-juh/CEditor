@@ -10,6 +10,7 @@
 #include "MidiOutputs.h"
 #include "PageDelivery.h"
 #include "Settings.h"
+#include "Stash.h"
 #include "WebResources.h"
 
 // The message loop first: on Linux it brings in GTK, which choc's window header uses without including.
@@ -290,6 +291,9 @@ private:
 
         if (command == "getState")
             return state();
+
+        if (auto result = handleStash (command, argument, dataFolder, queue))
+            return std::move (*result);
 
         if (command == "readProfile")
         {
