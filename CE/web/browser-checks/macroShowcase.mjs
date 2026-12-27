@@ -22,10 +22,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { sampleDemo } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Macro/', import.meta.url);
@@ -152,9 +154,7 @@ try {
 
   if (want('knob')) {
     ids = await open('Knob');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.RingGlow, ids.RingTicks, ids.Trail, ids.ValueThrown], 5500, 25);
+    const run = await sampleDemo(kit, sample, [ids.RingGlow, ids.RingTicks, ids.Trail, ids.ValueThrown], 5500, 25);
     await shot('macro-2-knob');
     check('Knob: a glow along the ring, brighter the further round', () => {
       const lit = run[0].filter((s) => s.glow > 0);

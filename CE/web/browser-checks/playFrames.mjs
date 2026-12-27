@@ -103,9 +103,8 @@ export async function attentionRun(page, kit, ids, sample) {
 
 // Mount with time paused so the driver's Preview click cannot consume the
 // first drawing pass. Advance both the Demo and the timer reading its values.
-export async function sampleDemo(kit, sample, ids, ms) {
+export async function sampleDemo(kit, sample, ids, ms, interval = 40) {
   const { page } = kit;
-  const interval = 40;
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   try {
     await kit.preview(true);

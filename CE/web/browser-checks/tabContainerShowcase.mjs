@@ -19,10 +19,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { sampleDemo } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Tab container/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -58,9 +60,10 @@ const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named container draws. */
-const sample = (ids, pageOf, ms, every = 30, where = inPreview) => page.evaluate(({ sels, pageOf, ms, every }) => new Promise((resolve) => {
+const sample = (ids, pageOf, ms, every = 30, where = inPreview, stepGlide = false) => page.evaluate(({ sels, pageOf, ms, every, stepGlide }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
+  const starts = new WeakMap();
   const px = (el, prop) => (el ? Number.parseFloat(getComputedStyle(el)[prop]) : null);
   const snap = () => {
     sels.forEach((sel, i) => {
@@ -70,6 +73,21 @@ const sample = (ids, pageOf, ms, every = 30, where = inPreview) => page.evaluate
       const layer = el.querySelector(':scope > .children-clip > .children-origin');
       const kids = layer ? [...layer.querySelectorAll('[data-control-id]')].map((k) => pageOf[k.dataset.controlId]).filter(Boolean) : [];
       const m = layer ? new DOMMatrix(getComputedStyle(layer).transform === 'none' ? undefined : getComputedStyle(layer).transform) : null;
+      const indicator = tbm?.querySelector('.tbm-indicator');
+      // The tour uses the page clock but the browser's CSS transition does
+      // not. Read the real glide at the same elapsed time as the sampled tab.
+      if (stepGlide && indicator) {
+        for (const glide of indicator.getAnimations()) {
+          if (glide.transitionProperty !== 'left') continue;
+          if (!starts.has(glide)) {
+            starts.set(glide, performance.now());
+            glide.pause();
+          }
+          const elapsed = performance.now() - starts.get(glide);
+          if (elapsed >= glide.effect.getComputedTiming().endTime) glide.finish();
+          else glide.currentTime = elapsed;
+        }
+      }
       const ring = tbm?.querySelector('.tbm-ring');
       const dots = [...(tbm?.querySelectorAll('.tbm-dot') ?? [])];
       out[i].push({
@@ -79,8 +97,8 @@ const sample = (ids, pageOf, ms, every = 30, where = inPreview) => page.evaluate
         shown: tbm ? Number(tbm.dataset.tabShown) : -1,
         playing: tbm?.dataset.tabPlaying === '1',
         kids: [...new Set(kids)],
-        bar: px(tbm?.querySelector('.tbm-indicator'), 'left'),
-        barTop: px(tbm?.querySelector('.tbm-indicator'), 'top'),
+        bar: px(indicator, 'left'),
+        barTop: px(indicator, 'top'),
         flash: tbm?.querySelector('.tbm-flash') ? Number(getComputedStyle(tbm.querySelector('.tbm-flash')).opacity) : 0,
         flashLeft: px(tbm?.querySelector('.tbm-flash'), 'left'),
         ring: ring ? px(ring, 'width') : 0,
@@ -100,7 +118,7 @@ const sample = (ids, pageOf, ms, every = 30, where = inPreview) => page.evaluate
     else setTimeout(snap, every);
   };
   snap();
-}), { sels: ids.map(where), pageOf, ms, every });
+}), { sels: ids.map(where), pageOf, ms, every, stepGlide });
 
 const ONLY = String(process.env.TAB_ONLY ?? '').split(',').filter(Boolean);
 const want = (section) => !ONLY.length || ONLY.includes(section);
@@ -119,8 +137,8 @@ try {
   let pageOf = {};
   if (want('strip')) {
     ({ ids, pageOf } = await open('Strip'));
-    await kit.preview(true);
-    const run = await sample([ids.Slide, ids.Flash, ids.Ring], pageOf, 6200, 30);
+    const strip = (controls, ms, interval) => sample(controls, pageOf, ms, interval, inPreview, true);
+    const run = await sampleDemo(kit, strip, [ids.Slide, ids.Flash, ids.Ring], 6200, 30);
     await shot('tab-1-strip');
     check('Strip: each is paged by its Demo, the children drawn those of the page shown', () => {
       for (const r of run) {
