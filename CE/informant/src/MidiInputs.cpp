@@ -10,49 +10,20 @@ namespace informant
 
 struct MidiInputs::Open
 {
-    std::unique_ptr<libremidi::midi_in> in;
+    std::unique_ptr<MidiSystem::Input> in;   // closed when destroyed
     int id = 0;
     std::string identity;   // identityOf the names it had when opened
 };
 
-static PortName namesOf (const libremidi::input_port& p)
-{
-    return { p.display_name, p.port_name, p.device_name };
-}
-
-static std::string handleOf (const libremidi::input_port& p)
-{
-    return handleFor (static_cast<unsigned long long> (p.port), p.port_name);
-}
-
-// Other programs (a patchbay, aconnect, a DAW) show the client's name; libremidi's own default is
-// "libremidi client". Only some MIDI systems have a client name, hence the check.
-template <typename Variant>
-static Variant withClientName (Variant config)
-{
-    std::visit ([] (auto& c)
-    {
-        if constexpr (requires { c.client_name = std::string(); })
-            c.client_name = "INFOrmant";
-    }, config);
-    return config;
-}
-
-static std::string errorText (const stdx::error& e)
-{
-    auto message = e.message();
-    return { message.data(), message.size() };
-}
-
-MidiInputs::MidiInputs (MessageQueue& q, std::function<void()> changed, Forward f)
-    : queue (q), portsChanged (std::move (changed)), forward (std::move (f))
+MidiInputs::MidiInputs (MessageQueue& q, std::function<void()> changed, Forward f, MidiSystem::Factory makeSystem)
+    : queue (q), portsChanged (std::move (changed)), forward (std::move (f)), factory (std::move (makeSystem))
 {
 }
 
 MidiInputs::~MidiInputs()
 {
     closeAll();
-    observer.reset();
+    system.reset();
 }
 
 std::vector<ApiInfo> MidiInputs::availableApis() const
@@ -73,7 +44,7 @@ std::string MidiInputs::currentApiName() const
 std::string MidiInputs::setApi (const std::string& apiName)
 {
     closeAll();
-    observer.reset();
+    system.reset();
     openErrors.clear();
     ambiguous.clear();
     held.clear();
@@ -98,43 +69,19 @@ std::string MidiInputs::setApi (const std::string& apiName)
 
     {
         std::lock_guard lock (errorTextLock);
-        lastErrorText.clear();
         observerText.clear();
     }
 
-    libremidi::observer_configuration config;
-    config.on_error = [this] (std::string_view text, const libremidi::source_location&)
+    MidiSystem::Callbacks callbacks;
+    callbacks.inputsChanged = [this] { if (portsChanged) portsChanged(); };
+    callbacks.said = [this] (const std::string& text)
     {
         std::lock_guard lock (errorTextLock);
-        lastErrorText = std::string (text);
-        observerText = std::string (text);
+        observerText = text;
     };
-    config.on_warning = [this] (std::string_view text, const libremidi::source_location&)
-    {
-        std::lock_guard lock (errorTextLock);
-        observerText = std::string (text);
-    };
-    config.track_hardware = true;
-    config.track_virtual = true;     // loopMIDI and other virtual cables are what people test with
-    config.notify_in_constructor = false;
-    config.input_added   = [this] (const libremidi::input_port&) { if (portsChanged) portsChanged(); };
-    config.input_removed = [this] (const libremidi::input_port&) { if (portsChanged) portsChanged(); };
-
-    try
-    {
-        observer = std::make_unique<libremidi::observer> (config, withClientName (libremidi::observer_configuration_for (api)));
-    }
-    catch (const std::exception& e)
-    {
-        observer.reset();
-        problem = e.what();
-    }
-
-    {
-        std::lock_guard lock (errorTextLock);
-        if (! lastErrorText.empty() && problem.empty())
-            problem = lastErrorText;
-    }
+    system = factory (apiValue, "INFOrmant", std::move (callbacks), problem);
+    if (! system && problem.empty())
+        problem = "it did not start";
 
     if (! problem.empty())
     {
@@ -194,11 +141,7 @@ std::string MidiInputs::describeStaleTick (const std::string& label)
 
 std::vector<LivePort> MidiInputs::livePorts() const
 {
-    std::vector<LivePort> live;
-    if (observer)
-        for (auto& p : observer->get_input_ports())
-            live.push_back ({ handleOf (p), namesOf (p) });
-    return live;
+    return system ? system->inputs() : std::vector<LivePort> {};
 }
 
 std::map<std::string, std::string> MidiInputs::openedIdentities() const
@@ -211,68 +154,27 @@ std::map<std::string, std::string> MidiInputs::openedIdentities() const
 
 std::string MidiInputs::openPort (const LivePort& port)
 {
-    if (! observer)
+    if (! system)
         return problem;
     if (open.count (port.handle) != 0)
         return {};
-
-    // libremidi opens an input_port, so take the one listed now with this handle and these names.
-    auto available = observer->get_input_ports();
-    auto found = std::find_if (available.begin(), available.end(), [&] (auto& p)
-    {
-        return handleOf (p) == port.handle && identityOf (namesOf (p)) == identityOf (port.name);
-    });
-    if (found == available.end())
-        return {};   // gone since it was listed; reopened when it comes back
 
     auto entry = std::make_unique<Open>();
     entry->id = nextId++;
     entry->identity = identityOf (port.name);
 
-    libremidi::input_configuration config;
-    config.on_message = [&q = queue, &f = forward, id = entry->id] (libremidi::message&& m)
+    std::string detail;
+    entry->in = system->openInput (port, [&q = queue, &f = forward, id = entry->id] (std::vector<uint8_t>&& bytes)
     {
-        const std::span<const uint8_t> bytes (m.bytes.data(), m.bytes.size());
         if (f)
             f (id, bytes);
-        q.push (id, std::move (m.bytes));
-    };
-    config.on_error = [this] (std::string_view text, const libremidi::source_location&)
-    {
-        std::lock_guard lock (errorTextLock);
-        lastErrorText = std::string (text);
-    };
-    config.ignore_sysex = false;
-    config.ignore_timing = false;    // MessageQueue filters Clock, so the switch can bring it back
-    config.ignore_sensing = false;   // and Active Sensing
+        q.push (id, std::move (bytes));   // the monitor keeps the bytes themselves, not a copy
+    }, detail);
 
+    if (! entry->in)
     {
-        std::lock_guard lock (errorTextLock);
-        lastErrorText.clear();
-    }
-
-    std::string detail;
-    try
-    {
-        entry->in = std::make_unique<libremidi::midi_in> (config, withClientName (libremidi::midi_in_configuration_for (*observer)));
-        if (auto err = entry->in->open_port (*found, "INFOrmant"); err.is_set())
-            detail = errorText (err);
-        else if (! entry->in->is_port_open())
-            detail = "the MIDI system did not open it";
-    }
-    catch (const std::exception& e)
-    {
-        detail = e.what();
-    }
-
-    if (! detail.empty() || ! entry->in || ! entry->in->is_port_open())
-    {
-        {
-            std::lock_guard lock (errorTextLock);
-            if (detail.empty() || detail == "the MIDI system did not open it")
-                if (! lastErrorText.empty())
-                    detail = lastErrorText;
-        }
+        if (detail.empty())
+            return {};   // gone since it was listed; reopened when it comes back
         auto message = describeOpenFailure (currentApiName(), labelFor (port.name), detail);
         openErrors[port.handle] = message;
         return message;
@@ -287,11 +189,7 @@ std::string MidiInputs::openPort (const LivePort& port)
 void MidiInputs::closePort (const std::string& handle)
 {
     if (auto o = open.find (handle); o != open.end())
-    {
-        if (o->second->in)
-            o->second->in->close_port();
-        open.erase (o);
-    }
+        open.erase (o);   // its input closes as it goes
 }
 
 std::string MidiInputs::setPortWanted (const PortName& name, bool shouldBeWanted, const std::string& handle)
@@ -346,7 +244,7 @@ std::string MidiInputs::setPortWanted (const PortName& name, bool shouldBeWanted
 
 void MidiInputs::reconcile()
 {
-    if (! observer)
+    if (! system)
         return;
 
     const auto live = livePorts();
@@ -459,10 +357,7 @@ std::vector<PortState> MidiInputs::ports() const
 
 void MidiInputs::closeAll()
 {
-    for (auto& [handle, entry] : open)
-        if (entry->in)
-            entry->in->close_port();
-    open.clear();
+    open.clear();   // each input closes as it goes
 }
 
 } // namespace informant

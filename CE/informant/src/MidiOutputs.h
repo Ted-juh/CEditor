@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "MidiSystem.h"
 #include "PortSelection.h"
 #include "Settings.h"
 
@@ -39,8 +40,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-namespace libremidi { class observer; class midi_out; }
 
 namespace informant
 {
@@ -61,7 +60,8 @@ class MidiOutputs
 public:
     /** `pageSendDone` is called on the sender thread when a message from send() has gone, with why
         it did not, or an empty string. */
-    explicit MidiOutputs (std::function<void()> portsChanged, std::function<void (std::string)> pageSendDone = {});
+    explicit MidiOutputs (std::function<void()> portsChanged, std::function<void (std::string)> pageSendDone = {},
+                          MidiSystem::Factory = MidiSystem::libremidi());
     ~MidiOutputs();
 
     /** Uses this MIDI system, closing the output and reopening it there. Returns why it cannot be
@@ -124,7 +124,7 @@ private:
     std::vector<LivePort> livePorts() const;
     std::string openPort (const LivePort&);
     void close();
-    void install (std::unique_ptr<libremidi::midi_out>, Sink);
+    void install (std::unique_ptr<MidiSystem::Output>, Sink);
     std::string sendNow (std::span<const uint8_t>);   // with outLock held
     void runSender();
     std::string enqueue (std::span<const uint8_t>, Completion, bool test);
@@ -132,7 +132,8 @@ private:
 
     std::function<void()> portsChanged;
     std::function<void (std::string)> pageSendDone;
-    std::unique_ptr<libremidi::observer> observer;
+    MidiSystem::Factory factory;
+    std::unique_ptr<MidiSystem> system;
     std::string apiName, problem;
     std::optional<PortName> chosen;
     std::string chosenHandle;     // the live port picked; empty once it has gone
@@ -156,7 +157,7 @@ private:
 
     // The output itself: the sender thread and send() take this lock to send, close() to close.
     mutable std::mutex outLock;
-    std::unique_ptr<libremidi::midi_out> out;
+    std::unique_ptr<MidiSystem::Output> out;   // closed when destroyed
     Sink sink;                    // set instead of `out` by openForTests
 
     Completion sounding;           // under outLock, only after a successful test note-on
