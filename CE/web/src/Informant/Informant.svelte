@@ -97,7 +97,7 @@
   }
 
   function prepared(loaded) {
-    return { summary: loaded.summary, namer: createNamer(loaded), patch: currentPatchRequest(loaded.profile) };
+    return { summary: loaded.summary, namer: createNamer(loaded), patch: id => currentPatchRequest(loaded.profile, id) };
   }
 
   // A profile the program remembers for an input, read once and kept for as long as the page runs.

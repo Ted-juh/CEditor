@@ -9,6 +9,9 @@
   let note = $state('');
   let error = $state('');
   let busy = $state(false);
+  // Count actual replies, including identical ones that share a display line.
+  let pending = new Map();
+  let devices = $state.raw(new Map());
   let timer;
   let deadline = 0;
   const inputs = $derived(ports.filter(p => p.open));
@@ -22,6 +25,7 @@
       if (!input) continue;
       const reply = identityReply(message);
       if (!reply) continue;
+      pending.set(input.id, pending.has(input.id) ? null : reply.device);
       const label = input.label || input.displayName;
       const line = `${label} · ${reply.maker} · device ${reply.device}, family ${reply.family}, model ${reply.model}, version ${reply.version}`;
       if (!replies.includes(line)) replies.push(line);
@@ -35,9 +39,11 @@
     note = error = '';
     if (!patch) {
       // A fast synth can answer before the bridge promise resolves.
+      pending = new Map();
       listening = true;
       deadline = performance.now() + 2000;
       timer = setTimeout(() => {
+        devices = pending;
         listening = false;
         if (!replies.length) note = 'No identity reply in two seconds.';
       }, 2000);
@@ -48,6 +54,7 @@
     } catch (e) {
       clearTimeout(timer);
       listening = false;
+      if (!patch) devices = new Map();
       error = e.message;
     } finally {
       busy = false;
@@ -72,10 +79,14 @@
   {#if error}<p role="alert">{error}</p>{/if}
   {#each inputs as port (port.id)}
     {@const profile = profiles[port.profile?.fileName]}
-    {#if profile?.patch}
+    {@const patch = profile?.patch?.(devices.get(port.id))}
+    {#if patch}
       <p>{port.label || port.displayName} · {profile.summary.name}</p>
+      {#if patch.deviceId != null}
+        <p>device ID {patch.deviceId}, {patch.fromReply ? 'from its reply' : 'from the profile default'}</p>
+      {/if}
       {#if output?.open}<p>Send to {output.label || output.displayName}</p>{/if}
-      <button disabled={unavailable} onclick={() => ask(profile.patch)}>Ask for the current patch</button>
+      <button disabled={unavailable} onclick={() => ask(patch.bytes)}>Ask for the current patch</button>
     {/if}
   {/each}
 </section>

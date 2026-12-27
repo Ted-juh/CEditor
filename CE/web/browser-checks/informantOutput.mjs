@@ -50,7 +50,7 @@ try {
       if (command === 'send') return { ok: true };
       throw new Error(command);
     };
-  }, await readFile(path('../../profiles/test/korg-minilogue-xd.mo-device.json'), 'utf8'));
+  }, await readFile(path('../../profiles/test/behringer-deepmind-12.mo-device.json'), 'utf8'));
   await page.goto('http://informant.test/informant.html');
   const panel = page.getByTestId('output');
   const picker = panel.getByRole('combobox', { name: 'MIDI output' });
@@ -78,14 +78,33 @@ try {
   await query.getByText(/loopMIDI Port · Roland .*family 321/).waitFor();
   await query.getByText(/Alesis .*family 29/).waitFor();
   assert.equal(await query.getByText(/Korg · device/).count(), 0);
-  await query.getByRole('button', { name: 'Ask for the current patch' }).click();
-  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['send', { bytes: [240, 66, 48, 0, 1, 81, 16, 247] }]);
+  const patch = query.getByRole('button', { name: 'Ask for the current patch' });
+  async function checkPatch(id, source) {
+    await patch.click();
+    await query.getByText(`device ID ${id}, from ${source}`).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.calls.at(-1)),
+      ['send', { bytes: [240, 0, 32, 50, 32, id, 3, 247] }]);
+  }
+  await checkPatch(0, 'the profile default');
+  const deepMind = { port: 1, hex: 'F0 7E 03 06 02 00 20 32 01 00 00 00 01 00 00 00 F7', length: 17, t: 4 };
+  await who.click();
+  await page.evaluate(reply => window.informantReceive({ messages: [reply] }), deepMind);
+  await checkPatch(3, 'its reply');
+  await checkPatch(3, 'its reply');
   await who.click();
   await query.getByText('No identity reply in two seconds.').waitFor();
   await page.evaluate(() => window.informantReceive({ messages: [
     { port: 1, hex: 'F0 7E 10 06 02 41 41 02 00 00 00 03 00 00 F7', length: 15, t: 4 },
   ] }));
   assert.equal(await query.getByText(/Roland/).count(), 0);
+
+  await checkPatch(0, 'the profile default');
+  await who.click();
+  await page.evaluate(reply => {
+    window.informantReceive({ messages: [reply] });
+    window.informantReceive({ messages: [reply] });
+  }, deepMind);
+  await checkPatch(0, 'the profile default');
 
   const thru = input.getByRole('checkbox', { name: 'Thru' });
   await thru.check();

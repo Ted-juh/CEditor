@@ -249,10 +249,28 @@ test('identity replies use one or three manufacturer bytes and 7-bit family and 
 test('a current patch request uses the loaded profile and excludes ambiguous or incomplete requests', () => {
   const file = path.resolve(web, '../profiles/test/korg-minilogue-xd.mo-device.json');
   const profile = JSON.parse(readFileSync(file, 'utf8'));
-  assert.deepEqual(currentPatchRequest(profile), [240, 66, 48, 0, 1, 81, 16, 247]);
+  assert.deepEqual(currentPatchRequest(profile), {
+    bytes: [240, 66, 48, 0, 1, 81, 16, 247], deviceId: 48, fromReply: false,
+  });
   const patch = profile.requests.find(r => r.id === 'requestCurrentProgram');
+  const fixed = { ...patch, template: patch.template.map(t => t === '$deviceId' ? '30' : t) };
+  assert.deepEqual(currentPatchRequest({ ...profile, requests: [fixed] }, 3), {
+    bytes: [240, 66, 48, 0, 1, 81, 16, 247], deviceId: null, fromReply: false,
+  });
   for (const requests of [[], [patch, patch], [{ ...patch, id: 'requestProgram' }],
     [{ ...patch, template: ['F0', '42', '$unknown', 'F7'] }], [{ ...patch, template: ['F0', '42', '10'] }],
     [{ ...patch, response: { kind: 'bulkDump', collectionId: 'bank' } }]])
     assert.equal(currentPatchRequest({ ...profile, requests }), null);
+});
+
+test('DeepMind uses the replying device only for that request and validates the override', () => {
+  const file = path.resolve(web, '../profiles/test/behringer-deepmind-12.mo-device.json');
+  const profile = JSON.parse(readFileSync(file, 'utf8'));
+  const expected = (deviceId, fromReply) => ({ bytes: [240, 0, 32, 50, 32, deviceId, 3, 247], deviceId, fromReply });
+  assert.deepEqual(currentPatchRequest(profile, 3), expected(3, true));
+  assert.deepEqual(currentPatchRequest(profile, 0), expected(0, true));
+  assert.deepEqual(currentPatchRequest(profile), expected(0, false));
+  assert.deepEqual(currentPatchRequest(profile, null), expected(0, false));
+  assert.equal(currentPatchRequest(profile, 128), null);
+  assert.equal(profile.variables.deviceId, 0);
 });
