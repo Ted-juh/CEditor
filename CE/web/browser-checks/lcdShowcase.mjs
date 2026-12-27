@@ -25,6 +25,8 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2200, height: 1200 });
 const { page } = kit;
+// Install before panel scripts freeze Date.prototype. Time runs normally until a hand turn.
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/LCD/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -58,7 +60,7 @@ async function trustScripts() {
  */
 // `until: [name, ms]` keeps sampling past `ms`, up to `maxMs`, until `ms` after the moment the check
 // puts in window[name] (performance.now() of the hand letting go, say).
-const sample = (ids, ms, every = 30, { until = null, maxMs = ms } = {}) => page.evaluate(({ sels, ms, every, until, maxMs }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, { until = null, maxMs = ms, onFrame = false } = {}) => page.evaluate(({ sels, ms, every, until, maxMs, onFrame }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
   // Counted as each sample begins, so a check can wait for it before it acts (`sampling`).
@@ -91,8 +93,9 @@ const sample = (ids, ms, every = 30, { until = null, maxMs = ms } = {}) => page.
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
-  snap();
-}), { sels: ids.map(inPreview), ms, every, until, maxMs });
+  if (onFrame) requestAnimationFrame(snap);
+  else snap();
+}), { sels: ids.map(inPreview), ms, every, until, maxMs, onFrame });
 const texts = (run) => run.map((s) => s.rows.join('|'));
 
 try {
@@ -131,6 +134,7 @@ try {
   // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late, so
   // they saw neither CE nor CE- (CI, 2026-12-14 and 12-17); seen as the page changes it, no letter
   // drawn is missed.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const typing = page.evaluate((sel) => new Promise((resolve) => {
     const seen = [];
     const top = () => {
@@ -148,8 +152,6 @@ try {
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
     setTimeout(() => { watch.disconnect(); resolve(seen); }, 3000);
   }), `.preview-surface [data-control-id="${ids.BootSplash}"]`);
-  // Watched from before Preview opens, so the first frames are seen.
-  const powering = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.BootSplash], 3000, 30);
   // And the page's frames, to tell a row skipped by a busy machine from a row drawn out of turn.
   const framing = page.evaluate(() => new Promise((resolve) => {
     const out = [];
@@ -163,6 +165,11 @@ try {
     requestAnimationFrame(tick);
   }));
   await kit.preview(true);
+  // The clock is paused. Register after the renderer so the first sample sees
+  // the first painted frame, not the empty layer from mounting the component.
+  const powering = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.BootSplash], 3000, 16, { onFrame: true });
+  await page.clock.runFor(3024);
+  await page.clock.resume();
   const power = (await powering).map((run) => run.filter((s) => s.rows.length));
   const typed = await typing;
   const { out: frames, times: frameTimes } = await framing;
@@ -294,7 +301,6 @@ try {
   await page.waitForTimeout(400);
   // Keep consecutive hand movements inside the 180 ms quiet interval even when
   // the trip through Playwright takes longer. Advance both frames and timers.
-  await page.clock.install();
   const turnByHand = async (knob, lcd) => {
     const [cx, cy] = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids[knob]));
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
