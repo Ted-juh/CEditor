@@ -28,7 +28,7 @@ import { RELEASE_NOTE } from './rename-release-note.mjs';
 const NOTE_LINES = new Set(RELEASE_NOTE.split('\n').map((l) => l.trim()).filter(Boolean));
 const NOTE_LINES_JSON = [...NOTE_LINES].filter((l) => /CEditor/.test(l)).map((l) => JSON.stringify(l).slice(1, -1));
 
-const decisions = JSON.parse(readFileSync(new URL('./rename-decisions.json', import.meta.url), 'utf8'));
+const DECISIONS = JSON.parse(readFileSync(new URL('./rename-decisions.json', import.meta.url), 'utf8'));
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // -- what the old names become (8.1), longest first so a longer form wins ----------------------
@@ -179,7 +179,7 @@ export function keepRecord(file, decisions) {
   return documentNeedsReview(file) && !decisions.change?.includes(file);
 }
 
-export function classify(file, line, hit) {
+export function classify(file, line, hit, decisions = DECISIONS) {
   const base = { form: hit.form, to: hit.to, what: hit.what, compound: hit.compound };
 
   // The release notes' word on the old name, which rename-run writes after the rename: it names
@@ -270,11 +270,11 @@ export function classify(file, line, hit) {
 }
 
 /** Every hit in one file: its path, then its lines. */
-export function surveyFile(file, text) {
+export function surveyFile(file, text, decisions = DECISIONS) {
   const out = [];
   for (const hit of hitsIn(file))
     out.push({ file, line: 0, at: hit.at, kind: 'file-name', renamed: renamedPath(file), reserved: reservedPart(renamedPath(file)),
-               ...classify(file, null, hit) });
+               ...classify(file, null, hit, decisions) });
   if (text == null) return out;
   const lines = text.split('\n');
   // The old installer id contains no product name. Only this exact directive belongs to 8.1.
@@ -283,12 +283,12 @@ export function surveyFile(file, text) {
     lines.forEach((line, i) => {
       if (line.trim() !== 'AppId={{' + form + '}') return;
       const hit = { form, to: CONSPIRE_APP_ID, at: line.indexOf(form), what: 'installer AppId' };
-      out.push({ file, line: i + 1, kind: 'text', text: line.trim(), ...hit, ...classify(file, line, hit) });
+      out.push({ file, line: i + 1, kind: 'text', text: line.trim(), ...hit, ...classify(file, line, hit, decisions) });
     });
   }
   for (let i = 0; i < lines.length; i += 1)
     for (const hit of hitsIn(lines[i]))
-      out.push({ file, line: i + 1, at: hit.at, kind: 'text', text: lines[i].trim().slice(0, 160), ...classify(file, lines[i], hit) });
+      out.push({ file, line: i + 1, at: hit.at, kind: 'text', text: lines[i].trim().slice(0, 160), ...classify(file, lines[i], hit, decisions) });
   return out;
 }
 
@@ -311,10 +311,10 @@ function readText(repo, file) {
   }
 }
 
-export function survey(repo = REPO) {
+export function survey(repo = REPO, decisions = DECISIONS) {
   const hits = [];
   for (const file of trackedFiles(repo))
-    hits.push(...surveyFile(file, readText(repo, file)));
+    hits.push(...surveyFile(file, readText(repo, file), decisions));
   return hits;
 }
 

@@ -70,7 +70,7 @@ export function byHand(repo, { write = false, decisions = JSON.parse(readFileSyn
     throw new Error('Run rename-apply --write first');
   // A current document can quote an old data folder in a dated section.
   const kept = new Map();
-  const hits = survey(repo).filter(h => {
+  const hits = survey(repo, decisions).filter(h => {
     if (h.group !== 'data-folders' && h.group !== 'installer-appid') return false;
     if (keepRecord(h.file, decisions)) return false;
     if (!kept.has(h.file)) kept.set(h.file, keptLines(h.file, read(h.file).split('\n'), decisions));

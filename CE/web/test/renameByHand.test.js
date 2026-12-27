@@ -45,7 +45,7 @@ test('the two passes move only surveyed data locations and the editor installer 
   git('init', '-q');
   git('add', '.');
   assert.throws(() => byHand(repo, { write: true, decisions }), /rename-apply/);
-  apply(repo, plan(survey(repo), decisions), decisions, { write: true });
+  apply(repo, plan(survey(repo, decisions), decisions), decisions, { write: true });
   const preview = byHand(repo, { decisions });
   assert.equal(preview.length, 10);
   assert.equal(read(installer), old);

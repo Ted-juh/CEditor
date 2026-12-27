@@ -288,7 +288,7 @@ async function main() {
   // The decisions file beside this script settles the survey's cant-tell hits unless another is named.
   const at = args.indexOf('--decisions');
   const decisions = JSON.parse(readFileSync(at >= 0 ? args[at + 1] : path.join(REPO, 'tools/scripts/rename-decisions.json'), 'utf8'));
-  const hits = survey(REPO);
+  const hits = survey(REPO, decisions);
   const work = plan(hits, decisions);
   const write = args.includes('--write');
   // The generators, listed before anything is renamed: list-generators.mjs (Codex, #99) reads the
