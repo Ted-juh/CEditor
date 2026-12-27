@@ -192,9 +192,19 @@ try {
     await kit.preview(true);
     await kit.settle(400);
     const roll = await demoFrames([ids.RollingRidgesMod, ids.DetentTickPitch], 2500);
+    // Vibrato crosses centre every 150 ms and can renew the 280 ms tick
+    // before it fades. Hold the wheel off centre to stop those crossings.
+    await bend(ids.DetentTickPitch, -60, { release: false });
+    await page.waitForFunction(sel => {
+      const wheel = document.querySelector(sel);
+      const body = wheel?.querySelector('.wheel-body');
+      return body?.dataset.wheelHeld === '1' && Math.abs(Number(body.dataset.wheelValue) - 0.5) > 0.01
+        && !wheel.querySelector('.wheel-detent');
+    }, inPreview(ids.DetentTickPitch));
+    await page.mouse.up();
     check('Wheel: its surface rolls as it moves; a tick of light as it passes the centre', () => {
       assert.ok(new Set(roll[0].map((s) => s.ridges)).size > 10, 'the ridges move');
-      assert.ok(roll[1].some((s) => s.detent > 0) && roll[1].some((s) => s.detent === 0), 'the tick comes and goes');
+      assert.ok(roll[1].some((s) => s.detent > 0), 'the tick appears during vibrato');
     });
     await bend(ids.SettlePitch, -60, { release: false });
     const settling = await demoFrames([ids.SettlePitch], 1200, () => page.mouse.up());
