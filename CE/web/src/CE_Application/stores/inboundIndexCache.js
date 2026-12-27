@@ -15,7 +15,7 @@ import { buildInboundIndex } from '../utils/inboundParameterIndex.js';
 import { buildNrpnTable } from '../utils/inboundNrpn.js';
 
 const LIMIT = 4;
-const cache = new Map();   // profileId -> { source, index, parameterById }
+const cache = new Map();   // profileId -> { source, profile, index, nrpn, parameterById, inboundRefresh }
 
 /**
  * The index for a profile, plus its parameters by id — callers that resolve a message to a
@@ -43,7 +43,7 @@ export function inboundIndexFor(profileId, source) {
   }
   // The NRPN table beside the index: the index reads one message at a time, and an NRPN is several
   // (utils/inboundNrpn.js).
-  const entry = { source: text, index: buildInboundIndex(profile), nrpn: buildNrpnTable(profile), parameterById, inboundRefresh: profile.inboundRefresh ?? [] };
+  const entry = { source: text, profile, index: buildInboundIndex(profile), nrpn: buildNrpnTable(profile), parameterById, inboundRefresh: profile.inboundRefresh ?? [] };
 
   cache.set(id, entry);
   // Oldest out first. A session realistically holds one or two profiles; the cap is here so a long

@@ -199,11 +199,14 @@ function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
     Copy-Item (Join-Path $toolsSrc "scripts\*") -Destination $scriptsDst -Recurse -Force
 
     # Keep one source of identity rules, but ship their runtime copies with the exporter.
-    # An installed app has web/dist, not the frontend source checkout.
+    # An installed app has web/dist, not the frontend source checkout. They keep the layout they have
+    # under CE/web/src/CE_Application, so their own imports (../product.js) find what they import;
+    # test/stagedExporterImports.test.js fails when a helper imports a file this list leaves out.
     $sharedDst = Join-Path $scriptsDst "shared"
-    New-Item -ItemType Directory -Path $sharedDst -Force | Out-Null
-    foreach ($helper in @("exportIdentity.js", "panelIdentityInputs.js")) {
-        Copy-Item -LiteralPath (Join-Path $RepoRoot "CE\web\src\CE_Application\utils\$helper") -Destination $sharedDst -Force
+    foreach ($helper in @("product.js", "utils\exportIdentity.js", "utils\panelIdentityInputs.js")) {
+        $helperDst = Join-Path $sharedDst $helper
+        New-Item -ItemType Directory -Path (Split-Path $helperDst) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $RepoRoot "CE\web\src\CE_Application\$helper") -Destination $helperDst -Force
     }
     '{"type":"module"}' | Set-Content -LiteralPath (Join-Path $sharedDst "package.json") -Encoding UTF8
 

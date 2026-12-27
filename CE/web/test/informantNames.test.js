@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createNamer, loadProfile, valueText } from '../src/Informant/profileNames.js';
+import { createNamer, loadProfile, valueText } from '../src/shared/profileNames.js';
 import { appendBatch, filterRows } from '../src/Informant/midiDescribe.js';
 import { localCompileParameter } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 

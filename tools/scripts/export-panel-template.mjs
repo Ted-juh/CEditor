@@ -27,7 +27,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
 
 function identityHelper(name) {
-  const installed = path.join(HERE, 'shared', name);
+  const installed = path.join(HERE, 'shared/utils', name);   // staged by package-installer.ps1
   return existsSync(installed) ? installed : path.join(REPO, 'CE/web/src/CE_Application/utils', name);
 }
 
