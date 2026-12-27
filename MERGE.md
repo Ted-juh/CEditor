@@ -1,4 +1,4 @@
-# Nine merges for Michael
+# Ten merges for Michael
 
 Use **Create a merge commit** on each PR **into `conspire`**. Follow this order.
 
@@ -11,8 +11,7 @@ Use **Create a merge commit** on each PR **into `conspire`**. Follow this order.
 7. [#133 · INFOrmant Stash](https://github.com/Ted-juh/CEditor/pull/133)
 8. [#135 · INFOrmant Interrogate](https://github.com/Ted-juh/CEditor/pull/135)
 9. [#134 · INFOrmant installer](https://github.com/Ted-juh/CEditor/pull/134)
-
-All nine combine cleanly, in this order, on `conspire` at `ef26fc02` (checked 2026-12-27 12:32 UTC).
+10. [#137 · INFOrmant send timing](https://github.com/Ted-juh/CEditor/pull/137) — draft, wait for final review. Requires #135.
 
 Update your local `conspire` after merging. See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC. For #132, try INFOrmant's "Try by hand" steps 6 to 8 with a synth (`CE/informant/README.md`).
 
