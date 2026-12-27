@@ -65,15 +65,55 @@ export async function attentionRun(page, kit, ids, sample) {
   const controls = [ids.Pulse, ids.Breathe, ids.LookHere];
   const watch = await page.evaluateHandle((controls) => {
     const seen = new Set();
+    const moved = new Map();
+    function measure(control, name) {
+      const id = control.dataset.controlId;
+      // Only the whole control counts. Pulse scales it, Breathe fades it,
+      // and Look Here lifts it. Check the rendered effect, not just its name.
+      const animation = control.getAnimations().find(a => a.animationName?.startsWith('ce-kf-') && (!name || a.animationName === name));
+      if (animation && !moved.has(id)) {
+        const { duration, delay } = animation.effect.getTiming();
+        const original = animation.currentTime;
+        animation.pause();
+        try {
+          const values = [];
+          for (let step = 0; step <= 10; step++) {
+            animation.currentTime = delay + duration * step / 10;
+            const box = control.getBoundingClientRect();
+            values.push(id === controls[0] ? box.width : id === controls[1]
+              ? Number(getComputedStyle(control).opacity) : box.top);
+          }
+          if (Math.max(...values) - Math.min(...values) > 0.01) moved.set(id, animation.animationName);
+        } finally {
+          animation.currentTime = original;
+          animation.play();
+        }
+      }
+    }
+    // The short, scripted lift can already be gone when Chromium delivers
+    // animationstart. Measure on style application, still requiring a real
+    // start for the same name below.
+    const lift = new MutationObserver(records => {
+      for (const { target } of records) {
+        if (target.dataset.controlId !== controls[2] || !target.matches('.preview-surface [data-control-id]')) continue;
+        measure(target);
+        if (moved.has(controls[2])) return lift.disconnect();
+      }
+    });
+    lift.observe(document, { subtree: true, attributeFilter: ['style'] });
     let finish;
     const allStarted = new Promise(resolve => { finish = resolve; });
     function start(event) {
-      if (!event.animationName.startsWith('ce-kf-') || event.target.closest('.frm, .children-clip')) return;
-      const control = event.target.closest('.preview-surface [data-control-id]');
-      if (control) {
-        seen.add(control.dataset.controlId);
-        if (controls.every(id => seen.has(id))) finish();
+      const control = event.target;
+      const id = control.dataset.controlId;
+      if (!controls.includes(id) || !control.matches('.preview-surface [data-control-id]') ||
+          !event.animationName.startsWith('ce-kf-') || event.pseudoElement) return;
+      seen.add(id);
+      if (moved.get(id) !== event.animationName) {
+        moved.delete(id);
+        measure(control, event.animationName);
       }
+      if (controls.every(key => seen.has(key))) finish();
     }
     document.addEventListener('animationstart', start, true);
     return {
@@ -83,18 +123,21 @@ export async function attentionRun(page, kit, ids, sample) {
         let timer;
         try {
           await Promise.race([allStarted, new Promise(resolve => { timer = setTimeout(resolve, 10000); })]);
-          return controls.filter(id => !seen.has(id));
+          return { missing: controls.filter(id => !seen.has(id)), still: controls.filter(id => !moved.has(id)) };
         } finally {
           clearTimeout(timer);
         }
       },
-      stop: () => document.removeEventListener('animationstart', start, true),
+      stop() {
+        lift.disconnect();
+        document.removeEventListener('animationstart', start, true);
+      },
     };
   }, controls);
   try {
     await kit.preview(true);
     const attention = await sample(controls, 5200, 100);
-    return { attention, missing: await watch.evaluate(w => w.missing()) };
+    return { attention, ...await watch.evaluate(w => w.missing()) };
   } finally {
     await watch.evaluate(w => w.stop());
     await watch.dispose();

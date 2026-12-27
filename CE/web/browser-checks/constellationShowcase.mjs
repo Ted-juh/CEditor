@@ -180,9 +180,10 @@ try {
 
   if (want('attention')) {
     ids = await open('Attention');
-    const { attention, missing } = await attentionRun(page, kit, ids, sample);
+    const { attention, missing, still } = await attentionRun(page, kit, ids, sample);
     check('Attention: Pulse and Breathe move the whole map; Look here when its script plays it', () => {
       assert.deepEqual(missing, [], 'controls without an Attention animation start');
+      assert.deepEqual(still, [], 'controls without a visible Attention effect');
       assert.ok(attention.every(run => run.length > 0));
       assert.ok(attention.every((run) => run.every((s) => s.demo === '')));
     });
