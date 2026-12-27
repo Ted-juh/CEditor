@@ -233,9 +233,9 @@ std::string MidiInputs::openPort (const LivePort& port)
     config.on_message = [&q = queue, &f = forward, id = entry->id] (libremidi::message&& m)
     {
         const std::span<const uint8_t> bytes (m.bytes.data(), m.bytes.size());
-        q.push (id, bytes);
         if (f)
             f (id, bytes);
+        q.push (id, std::move (m.bytes));
     };
     config.on_error = [this] (std::string_view text, const libremidi::source_location&)
     {

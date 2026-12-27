@@ -28,9 +28,26 @@ try {
       id: i + 1, open: true, present: true, wanted: true,
     }));
     let saved;
+    const patches = new Map();
+    window.sent = [];
+    window.connect = (open, pendingSends = 0, sendError = '') => window.informantState({
+      ...state(), pendingSends, sendError, outputs: [{ handle: '3', displayName: 'Keys', chosen: true, open }],
+    });
     const state = (error = '') => structuredClone({ apis: [], ports, error });
     window.informant_call = async (command, args) => {
       if (command === 'pageReady') return state();
+      if (command === 'stashList') return { names: [...patches.keys()] };
+      if (command === 'stashSave') {
+        if (patches.has(args.name)) return { error: 'Choose another name' };
+        patches.set(args.name, args.capture === 17 ? [240, 65, 2, 247] : args.bytes);
+        return { ok: true };
+      }
+      if (command === 'stashSend') {
+        if (Object.keys(args).join() !== 'name') throw new Error('Expected a name only');
+        window.sent.push(patches.get(args.name));
+        return { ok: true };
+      }
+      if (command === 'stashDelete') { patches.delete(args.name); return { ok: true }; }
       if (command === 'readProfile') return saved;
       if (command !== 'setPortProfile') throw new Error(command);
       const port = ports.find(p => p.displayName === args.displayName);
@@ -47,6 +64,48 @@ try {
     };
   });
   await page.goto('http://informant.test/informant.html');
+  const stash = page.getByRole('region', { name: 'Stash' });
+  await stash.getByText(/Use Stash/).waitFor();
+  await page.evaluate(() => window.informantReceive({ messages: [
+    { port: 1, t: 1, hex: 'F0 41 00 F7', length: 4 },
+    { port: 1, t: 2, hex: 'F0 41 02', length: 5000, capture: 17 },
+    { port: 1, t: 3, hex: 'F0 41 03', length: 5000 },
+  ] }));
+  const buttons = page.getByRole('button', { name: 'Stash', exact: true });
+  assert.ok(await buttons.nth(2).isDisabled());
+  const field = stash.getByRole('textbox');
+  const save = stash.getByText('Save .syx');
+  await buttons.first().click();
+  await field.fill('Bass');
+  await save.click();
+  await stash.getByText('Saved Bass.syx').waitFor();
+  const send = stash.getByRole('button', { name: 'Send' });
+  assert.ok(await send.first().isDisabled());
+  await buttons.nth(1).click();
+  await field.fill('Bass');
+  await save.click();
+  await stash.getByRole('alert').waitFor();
+  await field.fill('Pad');
+  await save.click();
+  await stash.getByText('Saved Pad.syx').waitFor();
+  await page.evaluate(() => window.connect(true));
+  await send.first().click();
+  await stash.getByText('Sending Bass…').waitFor();
+  await page.evaluate(() => window.connect(true, 1));
+  assert.ok(await send.nth(1).isDisabled());
+  await page.evaluate(() => window.connect(true, 0, 'Driver refused the message'));
+  await page.getByText('Driver refused the message').waitFor();
+  await send.nth(1).click();
+  await stash.getByText('Sending Pad…').waitFor();
+  await page.evaluate(() => window.connect(true));
+  await stash.getByText('Sending Pad…').waitFor({ state: 'hidden' });
+  assert.equal(await page.getByText('Driver refused the message').count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.sent), [[240, 65, 0, 247], [240, 65, 2, 247]]);
+  await stash.getByText('Delete', { exact: true }).first().click();
+  await stash.getByText('Confirm delete').click();
+  await stash.getByText('Deleted Bass').waitFor();
+  assert.equal(await send.count(), 1);
+  await page.getByRole('button', { name: 'Clear' }).click();
   const inputs = page.getByTestId('ports').locator('li');
   const a = inputs.nth(0);
   const b = inputs.nth(1);
