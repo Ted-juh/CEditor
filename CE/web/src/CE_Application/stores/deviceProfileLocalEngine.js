@@ -1,9 +1,8 @@
 // Local (JUCE-less / draft-source) profile engine: hex parsing, parameter/request/identity
 // compilation, dump parsing + collection, preset-scan building and source validation.
-// Pure logic — its only store dependency is reading profileSources as a source-text fallback.
-import { get } from 'svelte/store';
-import { isJuceAvailable } from '../bridge/bridge.js';
-import { profileSources } from './deviceProfileStores.js';
+// Pure logic, and imports nothing of the editor's: INFOrmant's page uses it to name what a synth
+// sends (test/informantPage.test.js holds that). The editor's fallback to a loaded profile's
+// source, and the choice of this engine over the C++ one, are in deviceProfileSource.js.
 import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 // One checksum table, shared with ce.midi.checksum — the two used to be separate implementations
 // that already disagreed about which algorithms exist (design doc §48).
@@ -48,8 +47,9 @@ export function parseRawMidiHexText(value = '') {
   return { ok: true, bytes };
 }
 
-export function parseProfileSourceText(profileId, source = '') {
-  const text = String(source || get(profileSources)?.[profileId]?.source || '').trim();
+/** A profile's JSON text, parsed: `{ ok, profile, source }`, or `{ ok: false, error }`. */
+export function parseProfileJSON(source = '') {
+  const text = String(source ?? '').trim();
   if (!text) return { ok: false, error: 'No profile source loaded.' };
   try {
     const profile = JSON.parse(text);
@@ -60,10 +60,6 @@ export function parseProfileSourceText(profileId, source = '') {
   } catch (error) {
     return { ok: false, error: error?.message || 'Profile source is not valid JSON.' };
   }
-}
-
-export function localProfileMode(profileId, source = '') {
-  return !isJuceAvailable() || !!String(source ?? '').trim() || get(profileSources)?.[profileId]?.localDraft === true;
 }
 
 function recipeNumber(value, variables = {}, fallback = 0) {
@@ -1853,7 +1849,7 @@ export function localCompilePresetRecall(profile, request = {}) {
 }
 
 export function validateLocalProfileSource(profileId, source = '') {
-  const parsed = parseProfileSourceText(profileId, source);
+  const parsed = parseProfileJSON(source);
   if (!parsed.ok) {
     return { profileId, ok: false, error: parsed.error, validation: [{ level: 'error', path: '$', message: parsed.error }] };
   }
