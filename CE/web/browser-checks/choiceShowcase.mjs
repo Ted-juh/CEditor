@@ -133,26 +133,22 @@ const startFrames = (ids, ms, { onPress, onMount, sceneTimeline, chosenKey } = {
       sampleTimeline(animations);
     });
     observer.observe(group, { attributes: true, childList: true, subtree: true });
-  } else if (sceneTimeline) {
+  } else if (sceneTimeline || onMount) {
     // A slow frame can span a whole pulse. Catch the scene at creation
     // and step all groups together, preserving each clip's own delay.
+    // Appear animates the individual options and letters inside each group.
+    const animations = sel => document.querySelector(sel)?.getAnimations({ subtree: !!onMount }) ?? [];
+    const existing = new Set(sels.flatMap(animations));
     const scene = new MutationObserver(() => {
-      const tracks = sels.map(sel => document.querySelector(sel)?.getAnimations()
-        .filter(a => a.animationName?.startsWith('ce-kf-')));
+      const tracks = sels.map(sel => animations(sel)
+        .filter(a => !existing.has(a) && (a.animationName?.startsWith('ce-kf-') || (onMount && a.animationName?.startsWith('ce-tx-')))));
       if (tracks.some(group => !group?.length)) return;
       scene.disconnect();
       sampleTimeline(tracks.flat());
     });
     scene.observe(document.body, { attributes: true, childList: true, subtree: true });
   } else if (onPress) window.addEventListener('pointerdown', begin, { once: true, capture: true });
-  else if (onMount) {
-    const mounting = new MutationObserver(() => {
-      if (!sels.every(sel => document.querySelector(sel))) return;
-      mounting.disconnect();
-      begin();
-    });
-    mounting.observe(document.body, { childList: true, subtree: true });
-  } else begin();
+  else begin();
 }, { sels: ids.map(inPreview), ms, onPress, onMount, sceneTimeline, chosenKey });
 const completedFrames = async ms => {
   await page.waitForFunction(ms => window.__frames.at(-1)?.t >= ms, ms, { timeout: 10000 });
