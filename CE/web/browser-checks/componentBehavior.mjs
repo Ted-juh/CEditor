@@ -884,9 +884,30 @@ try {
     const rows=Array.from({length:40},(_,i)=>({id:String(i),internalValue:String(i),displayText:`Row ${i}`,enabled:true}));
     const id=await fixture('Listbox',{Value:{rows},Listbox:{dragScroll:true,scrollMode:'smooth',momentum:true,rowHeight:24}});
     const offset=()=>node(id).locator('.listbox-scroll').evaluate(e=>-parseFloat(e.style.transform.match(/translateY\(([^p]+)/)[1]));
-    await props.getByTitle('Enter Preview',{exact:true}).click();const b=await node(id).boundingBox();await page.mouse.move(b.x+120,b.y+135);await page.mouse.down();await page.mouse.move(b.x+120,b.y+50,{steps:6});const atRelease=await offset();await page.mouse.up();await page.waitForTimeout(180);
-    assert.ok(await offset()>atRelease+20,'momentum must continue moving content after a flick is released');
-    await page.mouse.down();const grabbed=await offset();await page.waitForTimeout(220);assert.ok(Math.abs(await offset()-grabbed)<1,'a new grab stops inertia');await page.mouse.up();
+    await props.getByTitle('Enter Preview',{exact:true}).click();
+    const b = await node(id).boundingBox();
+    await page.mouse.move(b.x + 120, b.y + 135);
+    // Momentum uses performance.now() and requires release within 100 ms of
+    // the last move. Keep the offset read from consuming that interval.
+    await pauseClock();
+    try {
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step += 1) {
+        await page.clock.runFor(16);
+        await page.mouse.move(b.x + 120, b.y + 135 - 85 * step / 6);
+      }
+      const atRelease = await offset();
+      await page.mouse.up();
+      await page.clock.runFor(180);
+      assert.ok(await offset() > atRelease + 20, 'momentum must continue moving content after a flick is released');
+      await page.mouse.down();
+      const grabbed = await offset();
+      await page.clock.runFor(220);
+      assert.ok(Math.abs(await offset() - grabbed) < 1, 'a new grab stops inertia');
+      await page.mouse.up();
+    } finally {
+      await page.clock.resume();
+    }
   });
   await check('Listbox search field accepts ordinary keyboard editing without selecting rows',async()=>{
     const rows=['Alpha','Beta','Betamax'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true}));
