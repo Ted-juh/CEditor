@@ -22,6 +22,7 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Panic/', import.meta.url);
@@ -106,8 +107,18 @@ try {
       assert.ok(run[0].every((s) => s.demo === 'drill') && run[0].some((s) => s.hand) && presses >= 2, `${presses} presses`);
     });
     check('Demo: nothing is sent while it drills', () => assert.deepEqual(sent, []));
-    await drag(ids.Drill, { release: false });
-    const holding = await sample([ids.Drill], 200, 40);
+    // data-pn-held shows the 180 ms flash, even if the mouse stays down.
+    // Pause before the press so delivering it cannot use up the flash.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let holding;
+    try {
+      await drag(ids.Drill, { release: false });
+      const recording = sample([ids.Drill], 200, 40);
+      await page.clock.runFor(200);
+      holding = await recording;
+    } finally {
+      await page.clock.resume();
+    }
     await kit.armHand();
     await page.mouse.up();
     const back = await sample([ids.Drill], 3200, 80);

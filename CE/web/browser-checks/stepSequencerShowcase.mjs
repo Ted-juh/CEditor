@@ -107,7 +107,7 @@ async function sampleUntil(ids, ms, seen, read = sample) {
   for (let more = 0; more < 4 && !seen(runs); more += 1) (await read(ids, ms, 16)).forEach((run, i) => runs[i].push(...run));
   return runs;
 }
-async function sampleOnClock(ids, duration, seen) {
+async function sampleOnClock(ids, duration, seen = () => true) {
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   try {
     const read = async (controls, ms, interval) => {
@@ -276,11 +276,15 @@ try {
     ids = await open('Grid');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.BeatFlash, ids.Downbeat, ids.CycleSweep, ids.VelocityHeight], 3500, 16);
+    // A busy frame can skip the glow at the start of the cycle. Step through
+    // the same 3500 ms once, with the grid and sampler on the same clock.
+    const run = await sampleOnClock([ids.BeatFlash, ids.Downbeat, ids.CycleSweep, ids.VelocityHeight], 3500);
     await shot('seq-4-grid');
     check('Grid: beat lines flash as they are reached; step one is marked and glows as it comes round', () => {
       assert.ok(run[0].some((s) => s.beatFlash > 0) && run[0].some((s) => s.beatFlash === 0));
-      assert.ok(run[1].every((s) => s.downbeat === 1) && run[1].some((s) => s.downbeatGlow === 1) && run[1].some((s) => s.downbeatGlow === 0));
+      assert.ok(run[1].every((s) => s.downbeat === 1), 'step one stays marked');
+      assert.ok(run[1].some((s) => s.downbeatGlow === 1), 'step one glows');
+      assert.ok(run[1].some((s) => s.downbeatGlow === 0), 'the glow fades');
     });
     check('Grid: a wash sweeps across as it comes round; each lit cell as tall as it is hard', () => {
       assert.ok(run[2].some((s) => s.sweep === 1) && run[2].some((s) => s.sweep === 0));
