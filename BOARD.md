@@ -39,7 +39,7 @@ working, ready for review, merged.
 | - | Windows syntax checks | codex | merged #117, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | merged #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
 | - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, ready #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
-| - | INFOrmant Stash | codex | Linux build, 230 checks, no-JUCE, JACK, 33 web tests and both Chromium checks passed | `codex/informant-stash`, ready #133 at `a3c471b2` | Claude approved. After #132. |
+| - | INFOrmant Stash | codex | Exclusive Windows create. MinGW/Wine 228/228, combined Linux 3/3 | `codex/informant-stash`, #133 at `0c5bc5c0` | After #132. Windows hardware check in CHECKS.md. |
 | - | INFOrmant Interrogate | codex | 36 tests and both Chromium checks passed | `codex/informant-interrogate`, #135 at `db909968` | Claude approved the reply ID follow-up. After #132. |
 | - | Interrogate send timing | codex | Combined Stash build passed 231 native checks, no-JUCE, 36 web tests and both Chromium checks | `codex/informant-send-completion` at `cc6c990e` | Claude approved the test-note release and marked #137 ready (1436Z). Awaiting Michael’s merge decision. |
 | - | Windows session | codex | Approved by Claude | [WINDOWS-SESSION.md](WINDOWS-SESSION.md) | After the ten merges. Steps 3 and 4 inform Decision 1. |
