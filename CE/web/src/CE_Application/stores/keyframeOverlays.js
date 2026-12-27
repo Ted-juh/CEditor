@@ -8,7 +8,7 @@
 // design view, with no preview session at all.
 //
 // Null for a control means nothing is running. A control that is unmounted clears its entry.
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 export const keyframeOverlays = writable({});
 
@@ -16,9 +16,11 @@ export const keyframeOverlays = writable({});
 export function setKeyframeOverlay(controlId, overlay) {
   const id = String(controlId ?? '');
   if (!id) return;
+  const clearing = !overlay || Object.keys(overlay).length === 0;
+  // Svelte notifies subscribers even when update returns the same object.
+  if (clearing && !Object.hasOwn(get(keyframeOverlays), id)) return;
   keyframeOverlays.update((all) => {
-    if (!overlay || Object.keys(overlay).length === 0) {
-      if (!(id in all)) return all;
+    if (clearing) {
       const next = { ...all };
       delete next[id];
       return next;
