@@ -1940,5 +1940,13 @@
     "recall": {
       "kind": "bankPc"
     }
-  }
+  },
+  "tests": [
+    {
+      "name": "OSC Wave SUPER-SAW: SH-01 MIDI Implementation §4 Example 1, at this model's device 7F (the example addresses 10; only that byte differs)",
+      "parameter": "osc.wave",
+      "value": "supersaw",
+      "expectedHex": "F0 41 7F 00 00 41 12 10 00 01 00 06 69 F7"
+    }
+  ]
 }

@@ -342,7 +342,17 @@
       "contributors": [],
       "note": "Standard MIDI Control Change assignments (MIDI spec) — universal CC layer, no device SysEx."
     },
-    "completeness": "partial"
+    "completeness": "partial",
+    "engine": {
+      "tests": [
+        {
+          "name": "Modulation 64 on channel 1 (MIDI 1.0: Control Change Bn, controller 1)",
+          "parameter": "modulation",
+          "value": 64,
+          "expectedHex": "B0 01 40"
+        }
+      ]
+    }
   },
   "roland.gaia": {
     "schemaVersion": 1,
@@ -848,7 +858,17 @@
       ],
       "importedFrom": null
     },
-    "completeness": "partial"
+    "completeness": "partial",
+    "engine": {
+      "tests": [
+        {
+          "name": "OSC Wave SUPER-SAW: SH-01 MIDI Implementation §4 Example 1, at this model's device 7F (the example addresses 10; only that byte differs)",
+          "parameter": "osc.wave",
+          "value": "supersaw",
+          "expectedHex": "F0 41 7F 00 00 41 12 10 00 01 00 06 69 F7"
+        }
+      ]
+    }
   },
   "roland": {
     "schemaVersion": 1,
@@ -34565,7 +34585,28 @@
       "importedFrom": null,
       "note": "Transcribed from the official Yamaha AN1x Data List (MIDI Data Format). CC: full MODE2 per-parameter Control Change map (set the AN1x MIDI Control Mode to 2). SysEx parameter change F0 43 1n 5C addr3 data F7 (model 5C, no checksum): System block (00 00 00, complete), Voice Common (10 00 00: name in dump, effects/EQ/arp/free-EG config), Voice Scene 1/2 (10 10 00 / 10 11 00, full synth voice + 16-slot control matrix). Bulk dump F0 43 0n 5C bcMSB bcLSB addr3 data cs F7 with a negated 7-bit checksum (roland-7bit in this codebase; p13: the sum of byte count, address, data and the checksum itself is 0 mod 128); request F0 43 2n 5C addr3 F7. Full dump receive layouts verified for System and Scene buffers; Voice Common / Scene Ctrl / Step SEQ / User banks are request-only (their bulk-dump-only arrays, e.g. per-step Free EG data, are not transcribed). Presets: the Data List's MIDI Implementation Chart marks Bank Select (CC 0 / CC 32) as neither transmitted nor recognized, so voices are selected by Program Change alone (0...127, transmitted and recognized). The 128 factory voice names are the Data List's Factory-set Voice List. The 128 User voices are addressable only by bulk dump (11 00 00...11 7F 00) and have no Program Change of their own, so they are not modelled as a bank: PRESET/USER is a front-panel choice the AN1x does not expose over MIDI. Device number: the AN1x puts it in the LOW nibble of byte 3 and the high nibble is the substatus — 1n parameter change, 0n bulk dump, 2n dump request. The profile writes 10 / 00 / 20, i.e. n=0 (device number 1), which is what the instrument answers at its factory setting (System 0Ah defaults to \"all\"). A non-default device number needs those three bytes changed together; the engine has no way to compute them from one variable."
     },
-    "completeness": "partial"
+    "completeness": "partial",
+    "engine": {
+      "tests": [
+        {
+          "name": "Universal Identity Request (MIDI 1.0, all-call)",
+          "kind": "identityRequest",
+          "expectedHex": "F0 7E 7F 06 01 F7"
+        },
+        {
+          "name": "Identity Reply captured from an AN1x",
+          "kind": "identityReply",
+          "inputHex": "F0 7E 7F 06 02 43 00 41 1A 02 00 00 00 7E F7",
+          "expectedValues": {
+            "identity.deviceId": "7F",
+            "identity.manufacturerId": "43",
+            "identity.familyCode": "00 41",
+            "identity.modelNumber": "1A 02",
+            "identity.revision": "00 00 00 7E"
+          }
+        }
+      ]
+    }
   },
   "yamaha": {
     "schemaVersion": 1,

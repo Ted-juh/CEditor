@@ -67503,5 +67503,24 @@
     "recall": {
       "kind": "pc"
     }
-  }
+  },
+  "tests": [
+    {
+      "name": "Universal Identity Request (MIDI 1.0, all-call)",
+      "kind": "identityRequest",
+      "expectedHex": "F0 7E 7F 06 01 F7"
+    },
+    {
+      "name": "Identity Reply captured from an AN1x",
+      "kind": "identityReply",
+      "inputHex": "F0 7E 7F 06 02 43 00 41 1A 02 00 00 00 7E F7",
+      "expectedValues": {
+        "identity.deviceId": "7F",
+        "identity.manufacturerId": "43",
+        "identity.familyCode": "00 41",
+        "identity.modelNumber": "1A 02",
+        "identity.revision": "00 00 00 7E"
+      }
+    }
+  ]
 }
