@@ -28,6 +28,7 @@ working, ready for review, merged.
 | - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
 | - | Browser timing | codex | approved at `1ff8b106`, Slider Together passed on main with 3 workers | `codex/check-timing`, ready #118 | 3 workers and 4× CPU slowdown |
 | - | 4× timing checks | codex | all three showcases passed at three workers and 4× in focused runs, approved at `7f01c75f` | `codex/check-throttle`, ready #119 | separate from #118 |
+| - | GAIA overlay cleanup | codex | Four focused test files pass. Measuring production Script Editor opening at 1× and 4× | `codex/overlay-store`, draft #121 | Claude review |
 | - | Full timing pass | codex | 109/115 with three workers, full 4× running on `60d5fdf` plus #118 and #119. Components queued | `codex/check-timing-3`, draft #120 | three workers, then 4× with one worker |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
