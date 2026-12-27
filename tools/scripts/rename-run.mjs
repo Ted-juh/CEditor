@@ -56,7 +56,7 @@ export async function leftOver(repo, decisions = JSON.parse(readFileSync(path.jo
     if (!kept.has(h.file)) kept.set(h.file, keptLines(h.file, readFileSync(path.join(repo, h.file), 'utf8').split('\n'), decisions));
     return kept.get(h.file).has(h.line);
   };
-  const hits = survey(repo).map((h) => (h.verdict === 'must-change' && isKept(h) ? { ...h, verdict: 'cant-tell', reason: 'kept as written by decision (a record or a kept section)' } : h));
+  const hits = survey(repo, decisions).map((h) => (h.verdict === 'must-change' && isKept(h) ? { ...h, verdict: 'cant-tell', reason: 'kept as written by decision (a record or a kept section)' } : h));
   const by = (v) => hits.filter((h) => h.verdict === v);
   return { mustChange: by('must-change'), cantTell: by('cant-tell'), mustNotChange: by('must-not-change') };
 }
