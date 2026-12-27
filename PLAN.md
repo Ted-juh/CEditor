@@ -710,9 +710,10 @@ Michael, 2026-12-27: "Keep it for last step.. first get it working with open sou
 built and working on choc (window and web view) and libremidi (MIDI ports) first. Only then are they
 replaced, one at a time, by code of our own:
 
-1. Our own MIDI layer for Windows (WinMM) and Linux (ALSA, then JACK), behind the interface
-   INFOrmant's `MidiInputs` and `MidiOutputs` already use, held to the same tests, and compared side by
-   side with libremidi on Michael's synths and interfaces before libremidi goes.
+1. Our own MIDI layer for Windows (WinMM) and Linux (ALSA), as another implementation of
+   INFOrmant's `MidiSystem.h` (#138), held to the same tests (`INFOrmantMidiLoop` drives any
+   implementation), and compared side by side with libremidi on Michael's synths and interfaces before
+   libremidi goes. JACK was dropped from INFOrmant on 2026-12-27 and is not planned back.
 2. Our own window and web view (WebView2 on Windows, WebKitGTK on Linux), the same way.
 
 **Done when:** no program needs choc or libremidi, the same tests pass, and Michael's hardware checks
