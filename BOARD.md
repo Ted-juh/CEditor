@@ -19,7 +19,7 @@ working, ready for review, merged.
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
-| - | Step 5 rename collision fixture | codex | Three checks passed with each Git case setting | `codex/rename-case-fixture`, draft #131 at `f6a38239` | Claude review requested |
+| - | Step 5 rename collision fixture | codex | Three checks passed with each Git case setting | `codex/rename-case-fixture`, ready #131 at `f6a38239` | Claude approved, listed in MERGE.md |
 | - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, merged #104 |  |
 | - | Step 5.4 module tab names | codex | Refreshed `c1f2d7c9` on `2159b8cc`, clean trial merge, API explorer and four documentation test files passed | `codex/mo-step-5-tabs`, merged #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
