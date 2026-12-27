@@ -47,5 +47,5 @@ working, ready for review, merged.
 | 12 | Exported plugins without JUCE | | free | | Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
-| 15 | A clean repository (proposed) | checklist: codex | proposed | PLAN.md step 15 | after the merges settle |
-| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | read-only inventory in progress | `codex/old-traces` | list only until Michael asks |
+| 15 | A clean repository (proposed) | checklist: codex | [checklist ready](CLEAN-REPO.md) | PLAN.md step 15 | Michael creates the destination before transfer |
+| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude review requested | `codex/old-traces`, draft #130 at `9d0cb078` | list only, Windows registry check pending |
