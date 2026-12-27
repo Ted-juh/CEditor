@@ -28,6 +28,7 @@ import { RELEASE_NOTE } from './rename-release-note.mjs';
 const NOTE_LINES = new Set(RELEASE_NOTE.split('\n').map((l) => l.trim()).filter(Boolean));
 const NOTE_LINES_JSON = [...NOTE_LINES].filter((l) => /CEditor/.test(l)).map((l) => JSON.stringify(l).slice(1, -1));
 
+const decisions = JSON.parse(readFileSync(new URL('./rename-decisions.json', import.meta.url), 'utf8'));
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // -- what the old names become (8.1), longest first so a longer form wins ----------------------
@@ -249,9 +250,12 @@ export function classify(file, line, hit) {
   // `COMMAND CEditorInstrumentHostServiceTests $<TARGET_FILE:CEditorScannerStub>` names no folder.
   const claims = (rule) => !rule.line || (line != null
     && [...line.matchAll(new RegExp(rule.line.source, 'g'))].some((m) => hit.at >= m.index && hit.at < m.index + m[0].length));
-  for (const rule of TOGETHER)
-    if ((!rule.file || rule.file.test(file)) && claims(rule))
-      return { ...base, verdict: 'must-change', group: rule.group, reason: rule.why };
+  // A dated record describes the folders used then. Current manuals still follow the folder rule.
+  if (!keepRecord(file, decisions)) {
+    for (const rule of TOGETHER)
+      if ((!rule.file || rule.file.test(file)) && claims(rule))
+        return { ...base, verdict: 'must-change', group: rule.group, reason: rule.why };
+  }
 
   if (documentNeedsReview(file))
     return { ...base, verdict: 'cant-tell', reason: 'a dated record stays as written; a document of the program as it is now changes (8.2)' };

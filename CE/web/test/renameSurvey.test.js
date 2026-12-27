@@ -187,6 +187,16 @@ test('the old tab and its data stay with CEditor while current manual references
   assert.equal(one(file, 'See the CEditor manual.').verdict, 'must-change');
 });
 
+test('dated records keep the old data folder while current instructions and code must change', () => {
+  const folder = String.raw`%APPDATA%\CEditorInstrumentHost\products\<appId>`;
+  assert.equal(one('docs/design/hostage-creator-editor-player.md', folder).verdict, 'cant-tell');
+  for (const file of ['CE/src/Main.cpp', 'docs/hostage-manual.md', 'docs/design/windows-installer.md']) {
+    const hit = one(file, folder);
+    assert.equal(hit.verdict, 'must-change', file);
+    assert.equal(hit.group, 'data-folders', file);
+  }
+});
+
 test('the six HoSTage references to the old product survive the rename', () => {
   for (const [file, sentence] of [
     ['CE/src/InstrumentHost/HostageManifest.h', 'the HoSTage inside CEditor shipped with, so the old one can be found'],
@@ -207,7 +217,7 @@ test('survey --check reports each unresolved hit and rejects unknown options', t
   const cwd = mkdtempSync(path.join(tmpdir(), 'rename-survey-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(path.join(cwd, 'tools/scripts'), { recursive: true });
-  for (const name of ['rename-survey.mjs', 'rename-release-note.mjs'])
+  for (const name of ['rename-survey.mjs', 'rename-release-note.mjs', 'rename-decisions.json'])
     copyFileSync(path.join(repo, 'tools/scripts', name), path.join(cwd, 'tools/scripts', name));
   const run = (...args) => spawnSync(process.execPath, ['tools/scripts/rename-survey.mjs', ...args],
     { cwd, encoding: 'utf8' });
