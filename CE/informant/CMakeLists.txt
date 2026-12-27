@@ -48,6 +48,9 @@ set (LIBREMIDI_TESTS OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_NO_JACK ON CACHE BOOL "" FORCE)
 add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
 
+# The MIDI seam shared with CONspire (CE/core/midi); it finds the libremidi above.
+add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
+
 # ---------------------------------------------------------------------------------------------
 # The window and the web view: choc, header-only.
 add_library (informant_choc INTERFACE)
@@ -87,10 +90,9 @@ add_library (informant_core STATIC
     src/Stash.cpp
     src/MidiInputs.cpp
     src/MidiOutputs.cpp
-    src/MidiSystem.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
-target_link_libraries (informant_core PUBLIC libremidi informant_choc)
+target_link_libraries (informant_core PUBLIC cm_midi informant_choc)
 
 if (MSVC)
     target_compile_options (informant_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)
