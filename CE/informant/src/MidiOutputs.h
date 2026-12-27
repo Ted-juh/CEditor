@@ -89,6 +89,9 @@ public:
     // An individual completion replaces pageSendDone for this one queued message.
     std::string send (std::span<const uint8_t>, Completion = {});
 
+    /** Play middle C. Complete after its release, including when the output closes early. */
+    std::string testNote (Completion);
+
     /** At most this many bytes from the page wait to go out; more is refused until they have. */
     static constexpr std::size_t pageQueueBytes = 4 << 20;
     static std::string describeStillSending();
@@ -124,6 +127,8 @@ private:
     void install (std::unique_ptr<libremidi::midi_out>, Sink);
     std::string sendNow (std::span<const uint8_t>);   // with outLock held
     void runSender();
+    std::string enqueue (std::span<const uint8_t>, Completion, bool test);
+    void releaseTestNote();
 
     std::function<void()> portsChanged;
     std::function<void (std::string)> pageSendDone;
@@ -139,7 +144,7 @@ private:
     // into the MIDI system, because the inputs' callbacks take it.
     mutable std::mutex queueLock;
     std::condition_variable queueChanged;
-    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; Completion done {}; };
+    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; Completion done {}; bool test = false; };
     std::deque<Queued> queue;
     std::size_t queuedBytes = 0;  // passed on by thru
     std::size_t pageBytes = 0;    // sent by the page
@@ -153,6 +158,9 @@ private:
     mutable std::mutex outLock;
     std::unique_ptr<libremidi::midi_out> out;
     Sink sink;                    // set instead of `out` by openForTests
+
+    Completion sounding;           // under outLock, only after a successful test note-on
+    SendTime noteStarted {};
 
     std::function<void()> pauseAfterTake;   // set before anything is forwarded
 

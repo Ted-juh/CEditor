@@ -334,6 +334,59 @@ static void aMessageTakenForOneOutputNeverReachesTheNext()
     CHECK (sentTo == std::vector<std::string> ({ "B:11" }));
 }
 
+static void testNoteStaysOnItsOutput()
+{
+    using namespace std::chrono_literals;
+    std::mutex lock;
+    std::condition_variable changed;
+    std::vector<std::vector<uint8_t>> a, b;
+    std::vector<std::string> answers;
+    auto record = [&] (auto& messages)
+    {
+        return [&] (std::span<const uint8_t> bytes)
+        {
+            std::lock_guard guard (lock);
+            messages.emplace_back (bytes.begin(), bytes.end());
+            changed.notify_all();
+            return std::string();
+        };
+    };
+    auto done = [&] (std::string error, MidiOutputs::SendTime)
+    {
+        std::lock_guard guard (lock);
+        answers.push_back (error);
+        changed.notify_all();
+    };
+    const std::vector<std::vector<uint8_t>> pair { { 0x90, 60, 100 }, { 0x80, 60, 0 } };
+    MidiOutputs outputs ({});
+    outputs.openForTests (record (a));
+    CHECK (outputs.testNote (done).empty());
+    {
+        std::unique_lock guard (lock);
+        CHECK (changed.wait_for (guard, 2s, [&] { return ! a.empty(); }));
+    }
+    outputs.openForTests (record (b));
+    {
+        std::lock_guard guard (lock);
+        CHECK (a == pair && b.empty());
+        CHECK (answers.size() == 1 && answers.front().empty());
+    }
+    // The previous deadline must not release a second note early on the new output.
+    auto start = std::chrono::steady_clock::now();
+    CHECK (outputs.testNote (done).empty());
+    {
+        std::unique_lock guard (lock);
+        CHECK (changed.wait_for (guard, 2s, [&] { return answers.size() == 2; }));
+        CHECK (std::chrono::steady_clock::now() - start >= 300ms);
+        CHECK (a == pair && b == pair && answers.size() == 2 && answers.back().empty());
+    }
+    outputs.openForTests ([] (std::span<const uint8_t>) { return std::string ("refused"); });
+    CHECK (outputs.testNote (done).empty());
+    std::unique_lock guard (lock);
+    CHECK (changed.wait_for (guard, 2s, [&] { return answers.size() == 3; }));
+    CHECK (! answers.empty() && answers.back().find ("refused") != std::string::npos);
+}
+
 static void aSendFromThePageNeverWaitsForTheDriver()
 {
     // A Stash patch over a 5-pin cable takes seconds; the window must not wait. send() returns at
@@ -774,6 +827,7 @@ int main()
     thruNeverWaitsForASlowOutput();
     thruPassesMessagesOnInOrder();
     aMessageTakenForOneOutputNeverReachesTheNext();
+    testNoteStaysOnItsOutput();
     aSendFromThePageNeverWaitsForTheDriver();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);

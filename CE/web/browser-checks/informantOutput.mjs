@@ -32,12 +32,26 @@ try {
     const warning = () => (ports[0].thru && outputs.some(o => o.chosen && o.displayName === ports[0].displayName))
       ? '"loopMIDI Port" is passed on to an output with the same name.' : '';
     window.calls = [];
+    window.wire = [];
+    let testTicket;
+    const write = bytes => window.wire.push([outputs.find(o => o.open)?.handle, bytes]);
     const state = (error = '') => structuredClone({ apis: [], ports, outputs, error, thruSent: 0, thruFailed: 0 });
     window.informant_call = async (command, args) => {
       window.calls.push([command, structuredClone(args)]);
       if (command === 'readProfile') return { text: profileText };
       if (command === 'pageReady' || command === 'getState') return state();
+      if (command === 'testNote') {
+        write([0x90, 60, 100]);
+        testTicket = args.ticket;
+        return { ok: true };
+      }
       if (command === 'setOutput') {
+        // The native close releases any sounding test note before it changes the port.
+        if (testTicket) {
+          write([0x80, 60, 0]);
+          window.informantSent({ ticket: testTicket, error: '' });
+          testTicket = null;
+        }
         for (const o of outputs) { o.chosen = false; o.open = false; o.error = ''; }
         if (args.none) return state();
         const o = outputs.find(x => x.handle === args.handle);
@@ -52,7 +66,7 @@ try {
         if (!window.hold) window.complete();
         return { ok: true };
       }
-      if (command === 'send') return { ok: true };
+      if (command === 'send') { write(args.bytes); return { ok: true }; }
       throw new Error(command);
     };
   }, await readFile(path('../../profiles/test/behringer-deepmind-12.mo-device.json'), 'utf8'));
@@ -67,9 +81,14 @@ try {
   await picker.selectOption({ label: 'Synth' });
   await panel.getByText('open', { exact: true }).waitFor();
   await panel.getByRole('button', { name: 'Send a test note' }).click();
-  await page.waitForFunction(() => window.calls.filter(c => c[0] === 'send').length === 2);
-  const sends = await page.evaluate(() => window.calls.filter(c => c[0] === 'send').map(c => c[1].bytes));
-  assert.deepEqual(sends, [[0x90, 60, 100], [0x80, 60, 0]]);
+  await page.waitForFunction(() => window.wire.length === 1);
+  await picker.selectOption({ label: 'loopMIDI Port' });
+  await page.waitForFunction(() => window.wire.length >= 2);
+  await page.waitForTimeout(350); // Catch a late page timer sending the release to o3.
+  assert.deepEqual(await page.evaluate(() => window.wire), [
+    ['o1', [0x90, 60, 100]], ['o1', [0x80, 60, 0]],
+  ]);
+  await picker.selectOption({ label: 'Synth' });
 
   const query = page.getByRole('region', { name: 'Interrogate' });
   const who = query.getByRole('button', { name: 'Who is there?' });

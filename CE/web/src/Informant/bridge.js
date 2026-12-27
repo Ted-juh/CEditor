@@ -23,11 +23,14 @@ export async function call(command, argument) {
 // bridge acknowledges it, while a request behind a patch dump may wait seconds.
 let nextTicket = Date.now();
 const waiting = new Map();
-export function sendTracked(bytes) {
+export const sendTracked = bytes => tracked('sendTracked', { bytes });
+export const playTestNote = () => tracked('testNote', {});
+
+function tracked(command, args) {
   const ticket = ++nextTicket;
   return new Promise((resolve, reject) => {
     waiting.set(ticket, { resolve, reject });
-    call('sendTracked', { ticket, bytes }).catch(error => {
+    call(command, { ticket, ...args }).catch(error => {
       waiting.delete(ticket);
       reject(error);
     });
