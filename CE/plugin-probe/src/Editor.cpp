@@ -186,6 +186,14 @@ std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& kno
 {
     auto result = std::make_unique<Window> (host, knob, edits);
     if (!result->timers) return {};
+#ifdef __linux__
+    // The view embeds through GtkPlug, which needs X11. When the host has not started GTK,
+    // the web view below does, and on Wayland it would pick Wayland and the editor could
+    // never attach. Asking for X11 makes it use XWayland. GDK_BACKEND still overrides this,
+    // and a host that already started GTK keeps its display (attach refuses a non-X11 one).
+    if (!gdk_display_get_default())
+        gdk_set_allowed_backends ("x11");
+#endif
     choc::ui::WebView::Options options;
     // GTK calls this during construction, WebView2 calls it asynchronously.
     options.webviewIsReady = [window = result.get()] (auto& browser) { window->load (browser); };
