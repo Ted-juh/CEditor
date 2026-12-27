@@ -156,9 +156,24 @@ try {
 
   if (want('position')) {
     ids = await open('Position');
+    // Count-in starts as Preview mounts. Its first number can be gone by
+    // the time Preview returns to Node, so collect the actual text changes.
+    const countIn = await page.evaluateHandle(sel => {
+      const counts = new Set();
+      const observer = new MutationObserver(() => {
+        for (const text of document.querySelectorAll(sel + ' .tr-count')) counts.add(text.textContent);
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+      return { counts, observer };
+    }, inPreview(ids.CountInThrown));
     await kit.preview(true);
     await kit.settle(300);
     const run = await sample([ids.BarOdometer, ids.BarProgress, ids.LoopSweep, ids.CountInThrown], 6000, 20);
+    const counts = await countIn.evaluate(({ counts, observer }) => {
+      observer.disconnect();
+      return [...counts];
+    });
+    await countIn.dispose();
     await shot('transport-3-position');
     check('Position: the bar rolls over; the line fills through each bar; the loop goes round; the count-in thrown', () => {
       assert.ok(run[0].some((s) => s.roll) && run[0].some((s) => !s.roll));
@@ -167,7 +182,7 @@ try {
       const heads = run[2].map((s) => s.loopHead);
       assert.ok(heads.some((x, i) => i && x < heads[i - 1] - 50), 'comes round');
       assert.ok(run[2].every((s) => s.beats < 8.01), 'inside its two bars');
-      assert.deepEqual([...new Set(run[3].flatMap((s) => s.counts))].sort(), ['1', '2', '3', '4']);
+      assert.deepEqual([...new Set([...counts, ...run[3].flatMap((s) => s.counts)])].sort(), ['1', '2', '3', '4']);
     });
   }
 

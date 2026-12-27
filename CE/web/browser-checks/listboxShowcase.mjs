@@ -98,6 +98,7 @@ const want = (section) => !ONLY.length || ONLY.includes(section);
 try {
   let ids = {};
   if (want('demo')) {
+    await page.clock.install();
     ids = await open('Demo');
     const editing = await sample([ids.Browse, ids.Jump], 800, 60, onCanvas);
     check('No Demo browses a list on the editor\'s canvas', () => {
@@ -107,7 +108,17 @@ try {
     await kit.preview(true);
     await kit.settle(300);
     await kit.forgetSent();
-    const run = await sample([ids.Browse, ids.Jump], 8000, 40);
+    // Browse derives its row from elapsed time. A busy real frame can span
+    // an entire row. Drive the Demo and its sampler on the same page clock.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let run;
+    try {
+      const recording = sample([ids.Browse, ids.Jump], 8000, 16);
+      await page.clock.runFor(8016);
+      run = await recording;
+    } finally {
+      await page.clock.resume();
+    }
     await shot('listbox-1-demo');
     const sent = await kit.sent();
     check('Demo: Browse walks the highlight down the rows, picking now and then, the list scrolling with it', () => {

@@ -132,12 +132,31 @@ try {
   await page.mouse.move(centre.x, centre.y);
   await wait(1100);
   const looping = ofLength(await running(), GLOW_MS);
+  // The browser can finish the pair while the mouse move travels back to
+  // Node. Record the handoff on the page, before the pointer leaves.
+  const release = await page.evaluateHandle(duration => {
+    const run = { frames: [] };
+    window.addEventListener('pointermove', () => {
+      const start = performance.now();
+      const sample = () => {
+        const active = document.getAnimations()
+          .filter(a => a.animationName?.startsWith('ce-kf-') && a.playState === 'running' && a.effect.getTiming().duration === duration)
+          .map(a => ({ name: a.animationName, time: Number(a.currentTime), iterations: a.effect.getTiming().iterations }));
+        run.frames.push(active);
+        if (performance.now() - start < 2 * duration) requestAnimationFrame(sample);
+        else run.done = true;
+      };
+      requestAnimationFrame(sample);
+    }, { once: true, capture: true });
+    return run;
+  }, GLOW_MS);
   await page.mouse.move(away.x, away.y);
-  await wait(120);
-  const finishing = ofLength(await running(), GLOW_MS);
+  await page.waitForFunction(run => run.done, release, { timeout: 5000 });
+  const recorded = await release.evaluate(run => run.frames);
+  await release.dispose();
+  const finishing = recorded.find(frame => frame.some(a => Number.isFinite(a.iterations))) ?? [];
   // Left in its second round (later on a busy machine): it counts to the end of the pair it is in.
   const rounds = finishing[0]?.iterations ?? 0;
-  await wait(Math.max(0, rounds * GLOW_MS - (finishing[0]?.time ?? 0)) + 300);
   const over = ofLength(await running(), GLOW_MS);
   check('Finish the round: left 1.1 s in, the same animation goes on, not restarted, to the end of the pair, then stops', () => {
     assert.equal(looping.length, 1, `hovered: ${JSON.stringify(looping)}`);
