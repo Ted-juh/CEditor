@@ -17,7 +17,7 @@ Waiting, all approved, all independent of each other (any order):
 7. [#146 · Test vectors for three device profiles](https://github.com/Ted-juh/CEditor/pull/146)
 8. [#148 · Wheel, browser check](https://github.com/Ted-juh/CEditor/pull/148)
 9. [#149 · Drum Pad and Curve, browser checks](https://github.com/Ted-juh/CEditor/pull/149)
-
-Pending review: #150 (Knob, Orbit and Looper browser checks).
+10. [#150 · Knob, Orbit and Looper, browser checks](https://github.com/Ted-juh/CEditor/pull/150)
+11. [#151 · Kinetic, browser check](https://github.com/Ted-juh/CEditor/pull/151)
 
 Update your local `conspire` (`git checkout conspire && git pull`). See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC.
