@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import {
-  normalizeProject, sanitizeBaseName, artifactCandidateDirs, resolveArtifacts,
+  normalizeProject, HOSTAGE_OWN_APP_ID, sanitizeBaseName, artifactCandidateDirs, resolveArtifacts,
   stagePlan, privateSymbolPlan, isccArgs, TEMPLATE_DEFINES, factoryPerformance,
   hostageManifestJson, showFileNameFor, factoryShow, backingFileIds,
 } from '../../../tools/scripts/build-host-product.mjs';
@@ -121,6 +121,42 @@ test('the plan stages both targets with both workers beside each binary', () => 
     'Contents', 'x86_64-win', 'CEditorPluginScanner.exe')));
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3',
     'Contents', 'x86_64-win', 'CEditorPluginWorker.exe')));
+});
+
+test('HoSTage itself ships the product installer script beside it; a product built with it does not', () => {
+  // Build product moved from the editor's Hostage tab to HoSTage (Modus Operandi step 6), which
+  // looks for tools/installer/HostProductTemplate.iss beside itself (HostRuntimeShared.h).
+  const script = path.join('/s', 'Standalone', 'tools', 'installer', 'HostProductTemplate.iss');
+  const official = { ...goodProject, appId: HOSTAGE_OWN_APP_ID, includeCreatorTools: true };
+  const creator = normalizeProject(official, { officialHostage: true }).project;
+  const creatorOps = stagePlan({ project: creator, artifacts: foundArtifacts, stageDir: '/s' }).ops;
+  assert.ok(creatorOps.some((op) => op.to === script));
+  assert.ok(creatorOps.some((op) => op.to === path.join('/s', 'Standalone', 'tools', 'installer', 'hostage.ico')));
+
+  const product = normalizeProject(goodProject).project;
+  assert.equal(product.includeCreatorTools, false, 'off unless asked for');
+  const asked = normalizeProject({ ...goodProject, includeCreatorTools: true });
+  assert.equal(asked.project.includeCreatorTools, false, 'and never for a product someone builds');
+  assert.match(asked.errors.join(), /includeCreatorTools is only for HoSTage itself/);
+  assert.ok(stagePlan({ project: product, artifacts: foundArtifacts, stageDir: '/s' }).ops
+    .every((op) => !op.to.includes(path.join('tools', 'installer'))));
+});
+
+test("HoSTage's own id is reserved for HoSTage's own packaging", () => {
+  // A product with it would be a creator (isCreator, HostageManifest.h) and share HoSTage's data
+  // folder and installer identity.
+  for (const appId of [HOSTAGE_OWN_APP_ID, HOSTAGE_OWN_APP_ID.toLowerCase()])
+    assert.match(normalizeProject({ ...goodProject, appId }).errors.join(), /HoSTage's own/);
+  assert.deepEqual(normalizeProject({ ...goodProject, appId: HOSTAGE_OWN_APP_ID }, { officialHostage: true }).errors, []);
+  assert.match(normalizeProject(goodProject, { officialHostage: true }).errors.join(),
+    /--official-hostage is only for HoSTage's own project/);
+});
+
+test('an appId must be a GUID with its dashes, which the runtime reads the same way', () => {
+  // HostageManifest.h's normaliseProductId clears anything else, and a product with no id would
+  // lose its own data folder.
+  for (const appId of ['A'.repeat(36), '-'.repeat(36), '9B2C4E86-1D2E-4F30-8A4B-00000000000', '9B2C4E861D2E-4F30-8A4B-0000-00000001'])
+    assert.match(normalizeProject({ ...goodProject, appId }).errors.join(), /appId/, appId);
 });
 
 test('a disabled target stages nothing of itself', () => {
@@ -396,21 +432,18 @@ test('product assembly refuses a worker binary whose matching PDB was not preser
   assert.deepEqual(plan.ops, []);
 });
 
-test('the editor installer archives matching worker symbols outside its install tree', () => {
+test('the editor installer ships no plug-in worker or scanner: they are HoSTage\'s', () => {
+  // The editor hosts no plug-ins since HoSTage left it (Modus Operandi step 6). The worker's
+  // private symbols are archived by HoSTage's own packaging (privateSymbolPlan, above).
   const script = readFileSync(path.join(
     repoRoot, 'tools', 'scripts', 'package-installer.ps1'), 'utf8');
   const installer = readFileSync(path.join(
     repoRoot, 'tools', 'installer', 'CEditor.iss'), 'utf8');
+  const cmake = readFileSync(path.join(repoRoot, 'CMakeLists.txt'), 'utf8');
 
-  assert.match(script, /function Archive-PrivateWorkerSymbols[\s\S]*Get-Sha256Hex \$workerExe[\s\S]*Get-Sha256Hex \$workerPdb[\s\S]*symbols\.json/,
-    'editor packaging must hash and preserve the matching PDB with a machine-readable manifest');
-  // Hashed with .NET, not Get-FileHash: on Windows PowerShell 5.1 with a changed PSModulePath that
-  // cmdlet is "not recognized" and the installer build failed after the whole native build.
-  assert.match(script, /function Get-Sha256Hex[\s\S]*\[System\.Security\.Cryptography\.SHA256\]::Create\(\)/,
-    'the symbol hash comes from .NET so it works whatever PowerShell modules load');
-  assert.doesNotMatch(script, /Get-FileHash -/, 'no Get-FileHash call: it is not always there on Windows PowerShell');
-  assert.match(script, /build\\package\\private-symbols/,
-    'private symbols must live beside rather than under the staged install tree');
+  assert.doesNotMatch(installer, /CEditorPlugin(Scanner|Worker)/);
+  assert.doesNotMatch(script, /Archive-PrivateWorkerSymbols|Stage-HostTemplate|templates\\hostage/);
+  assert.doesNotMatch(cmake, /install\(TARGETS CEditorPlugin(Scanner|Worker)[^)]*COMPONENT CEditor/);
   assert.doesNotMatch(installer, /\.pdb\b/i,
     'the customer installer must never collect private debug symbols');
 });
@@ -419,7 +452,6 @@ test('every shipping host entry point uses the isolated live-worker instantiator
   const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
   const shell = readRepo('CE', 'src', 'InstrumentHost', 'HostRuntimeShell.cpp');
   const outerPlugin = readRepo('CE', 'src', 'InstrumentHost', 'HostPluginProcessor.cpp');
-  const editorPreview = readRepo('CE', 'src', 'ValueTreeBridgeHandlers.cpp');
   const ctrl49Demo = readRepo('CE', 'src', 'ControlSurface', 'Ctrl49RackDemo.cpp');
   const worker = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerMain.cpp');
   const reliabilityPanel = readRepo('CE', 'web', 'src', 'CE_Application', 'sections',
@@ -427,7 +459,7 @@ test('every shipping host entry point uses the isolated live-worker instantiator
   const cmake = readRepo('CMakeLists.txt');
 
   for (const [name, source] of [
-    ['standalone', shell], ['outer VST3', outerPlugin], ['editor preview', editorPreview],
+    ['standalone', shell], ['outer VST3', outerPlugin],
     ['CTRL49 rack demo', ctrl49Demo],
   ]) {
     assert.match(source, /makeIsolatedPluginInstantiator\s*\(/,

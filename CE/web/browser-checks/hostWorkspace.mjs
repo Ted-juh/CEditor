@@ -646,7 +646,7 @@ try {
     store.hostState.update((s) => ({ ...s, creator: { ...s.creator, available: false } }));
   });
   assert.equal(await page.getByTestId('host-utility-project').count(), 0, 'a HoSTage program has no Project utility');
-  assert.match(await page.getByTestId('host-build-elsewhere').innerText(), /built in CEditor/,
+  assert.match(await page.getByTestId('host-build-elsewhere').innerText(), /built in HoSTage itself/,
     'and, reached anyway, says where products are made');
   await page.getByTestId('host-utility-close').click();
 

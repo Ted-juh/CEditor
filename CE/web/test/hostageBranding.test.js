@@ -33,11 +33,11 @@ test('plug-in scanning moved from global chrome into the Library utility', () =>
   assert.match(libraryPanel, /data-testid="host-scan"[\s\S]{0,160}Scan plug-ins/);
 });
 
-test('Hostage is the visible workspace and runtime name', () => {
-  assert.match(read('../src/CE_Application/stores/panels.js'), /name: 'Hostage'/);
-  assert.match(read('../src/CE_Application/editor/TabBar.svelte'), /instrumentHost: 'Hostage'/);
-  assert.match(read('../src/CE_Application/layout/MenuBar.svelte'), /label: 'Hostage\.\.\.'/);
+test('Hostage is the runtime name, and the editor has no Hostage tab since HoSTage left it', () => {
   assert.match(read('../host.html'), /<title>Hostage<\/title>/);
+  assert.doesNotMatch(read('../src/CE_Application/stores/panels.js'), /name: 'Hostage'/);
+  assert.doesNotMatch(read('../src/CE_Application/editor/TabBar.svelte'), /instrumentHost/);
+  assert.doesNotMatch(read('../src/CE_Application/layout/MenuBar.svelte'), /Hostage/);
 });
 
 test('the CTRL49 shows the Hostage logo during its real startup dwell', () => {
@@ -45,8 +45,6 @@ test('the CTRL49 shows the Hostage logo during its real startup dwell', () => {
   assert.match(ctrl49Page, /function set_mode\(args\)[\s\S]*mode = get_byte\(args, 0\)/);
   assert.match(ctrl49Page, /if mode == 0 then[\s\S]*draw_splash\(\)[\s\S]*return/);
   assert.match(read('../../../CE/src/InstrumentHost/HostRuntimeShell.cpp'),
-    /kHostagePageLua[\s\S]*kHostageLogoPng/);
-  assert.match(read('../../../CE/src/ValueTreeBridgeHandlers.cpp'),
     /kHostagePageLua[\s\S]*kHostageLogoPng/);
   assert.match(cmake, /Hostage_MultiKnob\.lua[\s\S]*hostage_logo\.png/,
     'both controller assets must regenerate the embedded source when changed');

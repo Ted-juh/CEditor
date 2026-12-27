@@ -3,7 +3,7 @@
   // the editor-space list). Outside role="menubar", which may hold menu items and nothing else.
   let { children } = $props();
   import { get } from 'svelte/store';
-  import { closeActiveEditorTab, openAnimationDesigner, openSettingsTab, openInstrumentHostTab, activeEditorTab, saveActiveEditorDocument, openPanelFromFile, openStandaloneDeviceProfileTab, selectedComponentIds, setActiveEditorTab, buildActivePanelVst3, activePanel, editorZoom, updatePanel } from '../stores/panels.js';
+  import { closeActiveEditorTab, openAnimationDesigner, openSettingsTab, activeEditorTab, saveActiveEditorDocument, openPanelFromFile, openStandaloneDeviceProfileTab, selectedComponentIds, setActiveEditorTab, buildActivePanelVst3, activePanel, editorZoom, updatePanel } from '../stores/panels.js';
   import { undoAvailable, redoAvailable } from '../stores/history.js';
   import { hasClipboardContent } from '../stores/clipboard.js';
   import { styleClipboard, copyControlStyle, applyStyleToSelection } from '../stores/styleClipboard.js';
@@ -265,7 +265,6 @@
       { label: 'Export Picture...', enabled: hasPanel, action: () => openPictureExport() },
       { type: 'separator' },
       { label: 'Close Tab', shortcut: 'Ctrl+W', action: () => closeActiveEditorTab() },
-      { label: 'Hostage...', action: () => openInstrumentHostTab() },
       { label: 'Settings...', shortcut: 'Ctrl+,', action: () => openSettingsTab() },
       { type: 'separator' },
       { label: 'Close Program', shortcut: 'Alt+F4', action: () => closeApplication() },

@@ -8,8 +8,6 @@
 #include "DeviceProfile/DeviceProfileService.h"
 
 class AppSettings;
-namespace ceditor::host { class InstrumentHostService; class PluginEditorHost; class FloatingEditorWindows; }
-namespace ceditor::ctrl49 { class Ctrl49SurfaceBroker; }
 
 /**
  * Bridges a juce::ValueTree to a WebBrowserComponent via native events.
@@ -39,15 +37,6 @@ public:
 
     /** Set the AppSettings reference for panel persistence */
     void setAppSettings (AppSettings* s) { appSettings = s; }
-
-    /** WebViewHost hands over its native plug-in editor pane; the instrument host drives it.
-        Must outlive the bridge or be cleared first — WebViewHost's member order guarantees
-        the pane empties before the processors do. */
-    void setEditorPane (ceditor::host::PluginEditorHost* pane) { editorPane = pane; }
-
-    /** The pane's own close button, routed through the instrument host so the WebView's
-        state stays authoritative. No-op before the host exists. */
-    void requestInstrumentEditorClose (const juce::String& targetId);
 
     /** Returns WebBrowserComponent::Options with all native functions and event listeners
      *  registered. Chain this into your Options builder before constructing the WebBrowserComponent.
@@ -175,25 +164,4 @@ private:
     // handlers .cpp); null whenever perf logging is off, which is the normal case.
     std::unique_ptr<juce::Timer> stallWatch;
     ceditor::device::DeviceProfileService deviceProfileService;
-
-    // Hostage: built lazily on the first "instrumentHost" command so no third-party plug-in
-    // worker starts before the UI is up and asking. The service stays an incomplete type here;
-    // only the handlers .cpp needs the host implementation.
-    std::unique_ptr<ceditor::host::InstrumentHostService> instrumentHost;
-    ceditor::host::PluginEditorHost* editorPane = nullptr;
-    // Floating vendor-editor windows, any number at once beside the docked pane. Created
-    // with the service; declared after it so every window (and the editor inside it) is
-    // destroyed before the rack destroys the processors they watch.
-    std::unique_ptr<ceditor::host::FloatingEditorWindows> instrumentEditorWindows;
-    // The CTRL49 as a resident front end (Hostage: the hardware works in the
-    // product, not just in demo executables). Created with the service, ticked from the
-    // pump below. Declaration order is the destruction contract: after the service, so the
-    // broker's teardown — which releases the hardware-surface claim through the service —
-    // still has one; before the pump, so nothing ticks a dead broker.
-    std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceBroker> instrumentSurfaceBroker;
-    // UI-rate pump for the instrument host's parameter deltas (vendor-editor edits arrive on
-    // audio-thread listeners and are drained to the WebView from here). Same Timer-base
-    // ownership pattern as the jobs above; started with the service, never before.
-    std::unique_ptr<juce::Timer> instrumentParamPump;
-    void ensureInstrumentHost();
 };

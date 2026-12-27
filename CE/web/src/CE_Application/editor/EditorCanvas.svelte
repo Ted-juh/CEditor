@@ -40,7 +40,6 @@
   import EditorRuler from './EditorRuler.svelte';
   import CanvasNotices from '../components/CanvasNotices.svelte';
   import SettingsView from './SettingsView.svelte';
-  import InstrumentHostView from '../sections/InstrumentHostView.svelte';
   import DocumentationView from '../layout/DocumentationView.svelte';
   import AppWindow from 'lucide-svelte/icons/app-window';
   import { documentationRequest, moveDocumentationToWindow, noteDocumentShown } from '../stores/documentation.js';
@@ -1099,8 +1098,6 @@
         </div>
       {:else if $activeEditorTab?.type === 'settings'}
         <SettingsView />
-      {:else if $activeEditorTab?.type === 'instrumentHost'}
-        <InstrumentHostView />
       {:else if $activeEditorTab?.type === 'documentation'}
         <DocumentationView
           request={$documentationRequest}

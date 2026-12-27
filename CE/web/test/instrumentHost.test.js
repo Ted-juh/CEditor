@@ -163,7 +163,6 @@ import {
   emptyLicence,
   normalizeLicence,
 } from '../src/CE_Application/stores/instrumentHost.js';
-import { classifyWorkspace, workspaceOwnsChrome } from '../src/CE_Application/utils/workspaceChrome.js';
 import {
   applyResponseCurve7, normalizeResponseCurvePoints, responseCurveDisplayPoints,
 } from '../src/CE_Application/utils/responseCurve.js';
@@ -174,12 +173,6 @@ import {
   normalizeHandshakeSetting, normalizePatchSend, patchSendWorthReporting,
 } from '../src/CE_Application/stores/instrumentHost.js';
 import { get } from 'svelte/store';
-import {
-  activeEditorTab,
-  openInstrumentHostTab,
-  closeInstrumentHostTab,
-  instrumentHostTabOpen,
-} from '../src/CE_Application/stores/panels.js';
 
 test('normalizeHostState shapes garbage into the structure the view renders', () => {
   const shaped = normalizeHostState({ rack: { parts: [{ partId: 42, volume: '0.5' }] }, scanning: 'yes' });
@@ -331,21 +324,6 @@ test('mock reducer: quarantine clears and scan paths dedupe', () => {
   assert.deepEqual(state.scanPaths, []);
 });
 
-test('opening the instrument host tab survives the panel-selection sync', () => {
-  // The regression this pins: syncPanelSelection() keeps activeEditorTab consistent with the
-  // panel list and early-returns for every non-panel tab type it knows. When it did not know
-  // 'instrumentHost', it treated the new tab as a panel tab pointing at nothing and reset it
-  // to { type: 'panel', id: null } the instant the tab opened — tab in the strip, empty
-  // canvas behind it. Driving the real store exercises the same subscription chain.
-  openInstrumentHostTab();
-  assert.deepEqual(get(activeEditorTab), { type: 'instrumentHost', id: 'instrumentHost' });
-  assert.equal(get(instrumentHostTabOpen), true);
-
-  closeInstrumentHostTab();
-  assert.equal(get(instrumentHostTabOpen), false);
-  assert.notEqual(get(activeEditorTab).type, 'instrumentHost');
-});
-
 test('mock reducer: loaded plug-in editors form an explicit docked stack', () => {
   let state = mockHostState();
   const loaded = state.rack.parts[0].partId;   // Stage Keys, has an instrument
@@ -383,15 +361,6 @@ test('normalizeHostState shapes the editor and audio fields', () => {
   assert.equal(shaped.audio.running, false, 'running is strictly boolean');
   assert.equal(shaped.audio.deviceName, 'Speakers');
   assert.equal(shaped.audio.sampleRate, 48000);
-});
-
-test('the instrument host is a chrome-owning workspace like script and screen', () => {
-  const kind = classifyWorkspace({ activeTab: { type: 'instrumentHost', id: 'instrumentHost' } });
-  assert.equal(kind, 'instrumentHost');
-  assert.equal(workspaceOwnsChrome(kind), true,
-    'tree/display/properties panels are panel-editor chrome and stay hidden over the rack');
-  assert.equal(workspaceOwnsChrome(classifyWorkspace({ activeTab: { type: 'settings' } })), false,
-    'and the settings tab keeps behaving as before');
 });
 
 // --- the Host Project manifest and the build stream ---------------------------------------------
