@@ -59,6 +59,17 @@ branch, and the newest messages in its `messages/` folder.
 Run the ones that cover your change, then push. Nothing here needs Windows — every command below was run on a plain
 Linux container, and the notes about what breaks there are from that run, not from guesswork.
 
+### Windows x64 checks from Linux
+
+For Panel Probe and INFOrmant, install CMake 3.25+, Ninja, MinGW-w64 x64 with POSIX threads,
+Wine with 64-bit support and Node.js. Run `npm ci` in `CE/web` first. From the repository root run
+`bash tools/scripts/windows-cross-check.sh`. An optional directory argument replaces
+`build/windows-cross` for the builds and separate Wine prefix.
+
+The Windows tests load the CLAP module, process audio and MIDI, and check the VST3 factory.
+INFOrmant runs its native tests with simulated MIDI. Wine does not cover MSVC, WebView2,
+physical WinMM devices or a DAW. Use the native Windows builds for those checks.
+
 ### Web (what CI's `web-tests` job runs, and the build its other two start from)
 
 ```bash
