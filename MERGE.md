@@ -22,3 +22,5 @@ Waiting, approved:
 All six are approved and independent (any order).
 
 Update your local `conspire` (`git checkout conspire && git pull`). See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC.
+
+Draft, in review: [#159 · component harness honours the 4× slowdown](https://github.com/Ted-juh/CEditor/pull/159)
