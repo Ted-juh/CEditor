@@ -1,9 +1,8 @@
 // Local (JUCE-less / draft-source) profile engine: hex parsing, parameter/request/identity
 // compilation, dump parsing + collection, preset-scan building and source validation.
-// Pure logic — its only store dependency is reading profileSources as a source-text fallback.
-import { get } from 'svelte/store';
-import { isJuceAvailable } from '../bridge/bridge.js';
-import { profileSources } from './deviceProfileStores.js';
+// Pure logic, and imports nothing of the editor's: INFOrmant's page uses it to name what a synth
+// sends (test/informantPage.test.js holds that). The editor's fallback to a loaded profile's
+// source, and the choice of this engine over the C++ one, are in deviceProfileSource.js.
 import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 // One checksum table, shared with ce.midi.checksum — the two used to be separate implementations
 // that already disagreed about which algorithms exist (design doc §48).
@@ -48,8 +47,9 @@ export function parseRawMidiHexText(value = '') {
   return { ok: true, bytes };
 }
 
-export function parseProfileSourceText(profileId, source = '') {
-  const text = String(source || get(profileSources)?.[profileId]?.source || '').trim();
+/** A profile's JSON text, parsed: `{ ok, profile, source }`, or `{ ok: false, error }`. */
+export function parseProfileJSON(source = '') {
+  const text = String(source ?? '').trim();
   if (!text) return { ok: false, error: 'No profile source loaded.' };
   try {
     const profile = JSON.parse(text);
@@ -60,10 +60,6 @@ export function parseProfileSourceText(profileId, source = '') {
   } catch (error) {
     return { ok: false, error: error?.message || 'Profile source is not valid JSON.' };
   }
-}
-
-export function localProfileMode(profileId, source = '') {
-  return !isJuceAvailable() || !!String(source ?? '').trim() || get(profileSources)?.[profileId]?.localDraft === true;
 }
 
 function recipeNumber(value, variables = {}, fallback = 0) {
@@ -433,6 +429,18 @@ export function encodeParameterValue(parameter, value) {
   return encodeWireValue(parameter, value);
 }
 
+function encodeNibbles(parameter, number) {
+  const { nibbles, error } = nibbleCount(parameter);
+  if (error) return { error };
+  const max = 16 ** nibbles;
+  if (!(number >= 0 && number < max)) {
+    return { error: `Nibbled value outside 0-${max - 1} for ${parameter.id ?? ''}` };
+  }
+  const bytes = [];
+  for (let shift = (nibbles - 1) * 4; shift >= 0; shift -= 4) bytes.push((number >> shift) & 0x0f);
+  return { bytes, number, normalized: max > 1 ? number / (max - 1) : 0, displayed: String(number) };
+}
+
 function encodeWireValue(parameter, value) {
   const encoding = String(parameter?.encoding?.type ?? 'u7');
   const id = parameter?.id ?? '';
@@ -451,8 +459,13 @@ function encodeWireValue(parameter, value) {
     // A choice with a 14-bit encoding carries 0 - 16383, in two bytes as a 14-bit number does (the
     // Hydrasynth's OSC2 Mode "WaveScan" is 1 * 128 + 1), as DeviceProfileEngine.cpp encodes it.
     const wide = encoding === 'u14' || encoding === '14bit' || encoding === 'u14-msb-lsb' || encoding === 'u14-lsb-msb';
-    if (!Number.isInteger(number) || number < 0 || number > (wide ? 16383 : 127)) return { error: `Choice encoded value outside MIDI data byte range for ${parameter.id ?? ''}` };
-    const bytes = !wide ? [number] : encoding === 'u14-lsb-msb' ? [number & 0x7f, (number >> 7) & 0x7f] : [(number >> 7) & 0x7f, number & 0x7f];
+    const nibbled = encoding === 'nibbled';
+    if (!Number.isInteger(number) || number < 0 || (!nibbled && number > (wide ? 16383 : 127))) {
+      return { error: `Choice encoded value outside MIDI data byte range for ${parameter.id ?? ''}` };
+    }
+    const encoded = nibbled ? encodeNibbles(parameter, number) : null;
+    if (encoded?.error) return encoded;
+    const bytes = encoded?.bytes ?? (!wide ? [number] : encoding === 'u14-lsb-msb' ? [number & 0x7f, (number >> 7) & 0x7f] : [(number >> 7) & 0x7f, number & 0x7f]);
     return { bytes, number, semantic: choice.id,
       normalized: choices.length > 1 ? choices.indexOf(choice) / (choices.length - 1) : 1,
       displayed: choice.label || choice.id };
@@ -524,18 +537,7 @@ function encodeWireValue(parameter, value) {
     const wire = number & 0x3fff;
     return { bytes: [wire & 0x7f, (wire >> 7) & 0x7f], number, normalized: (number + 8192) / 16383, displayed: String(number) };
   }
-  if (encoding === 'nibbled') {
-    const { nibbles, error } = nibbleCount(parameter);
-    if (error) return { error };
-    const max = 16 ** nibbles;
-    const number = rounded;
-    if (!(number >= 0 && number < max)) {
-      return { error: `Nibbled value outside 0-${max - 1} for ${id}` };
-    }
-    const bytes = [];
-    for (let shift = (nibbles - 1) * 4; shift >= 0; shift -= 4) bytes.push((number >> shift) & 0x0f);
-    return { bytes, number, normalized: max > 1 ? number / (max - 1) : 0, displayed: String(number) };
-  }
+  if (encoding === 'nibbled') return encodeNibbles(parameter, rounded);
   if (encoding === 's7') {
     // Signed 7-bit: the value plus its bias (64 unless the profile says otherwise), the reverse of
     // decodeParameterValue's s7 branch, and what DeviceProfileEngine.cpp and the DPD's codecs.mjs
@@ -566,13 +568,30 @@ function encodeWireValue(parameter, value) {
   return { bytes: [rounded], number: rounded, normalized: rounded / 127, displayed: String(rounded) };
 }
 
-export function localCompileParameter(profile, request = {}) {
+// Scope the lookups to one indexing pass. A profile can have thousands of
+// parameters and recipes, and each fingerprint needs several compilations.
+export function createParameterCompiler(profile) {
+  const byId = items => {
+    const map = new Map();
+    for (const item of items ?? []) {
+      const id = String(item?.id ?? '');
+      if (!map.has(id)) map.set(id, item);
+    }
+    return map;
+  };
+  const lookup = { parameters: byId(profile.parameters), recipes: byId(profile.messageRecipes) };
+  return request => localCompileParameter(profile, request, lookup);
+}
+
+export function localCompileParameter(profile, request = {}, lookup = null) {
   const parameterId = String(request.parameterId ?? '');
-  const parameter = (profile.parameters ?? []).find((item) => String(item?.id ?? '') === parameterId);
+  const parameter = lookup ? lookup.parameters.get(parameterId)
+    : (profile.parameters ?? []).find((item) => String(item?.id ?? '') === parameterId);
   if (!parameter) return { ok: false, error: `Parameter "${parameterId}" is not in this profile.` };
 
   const recipeId = String(parameter.messageRecipe ?? '');
-  const recipe = (profile.messageRecipes ?? []).find((item) => String(item?.id ?? '') === recipeId);
+  const recipe = lookup ? lookup.recipes.get(recipeId)
+    : (profile.messageRecipes ?? []).find((item) => String(item?.id ?? '') === recipeId);
   if (!recipe) return { ok: false, error: `Recipe "${recipeId}" was not found for ${parameterId}.` };
 
   const variables = { channel: 1, deviceId: 16, ...(profile.variables ?? {}), ...(request.variables ?? {}) };
@@ -1853,7 +1872,7 @@ export function localCompilePresetRecall(profile, request = {}) {
 }
 
 export function validateLocalProfileSource(profileId, source = '') {
-  const parsed = parseProfileSourceText(profileId, source);
+  const parsed = parseProfileJSON(source);
   if (!parsed.ok) {
     return { profileId, ok: false, error: parsed.error, validation: [{ level: 'error', path: '$', message: parsed.error }] };
   }
@@ -1969,7 +1988,10 @@ export function validateLocalProfileSource(profileId, source = '') {
     const id = String(dump?.id ?? '').trim();
     if (!id) validation.push({ level: 'error', path: `dumpDefinitions.${index}.id`, message: 'Dump definition id is required.' });
     const mappings = Array.isArray(dump?.mappings) ? dump.mappings : [];
-    if (mappings.length === 0) {
+    // The JS and native parsers count collection members even when they carry
+    // no mapped values (bulk headers, footers and parts without a layout).
+    const collectionId = dump?.completion?.collectionId;
+    if (mappings.length === 0 && !(typeof collectionId === 'string' && collectionId.trim())) {
       validation.push({ level: 'warning', path: `dumpDefinitions.${index}.mappings`, message: 'Dump definition has no mappings.' });
     }
     for (const [mappingIndex, mapping] of mappings.entries()) {

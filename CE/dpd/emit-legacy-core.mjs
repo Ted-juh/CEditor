@@ -331,16 +331,14 @@ function legacyParam(p, defaults = {}) {
   }
   // A string has no normalized position — there is no 0..1 to put it on.
   if (!isText) out.normalization = { mode: p.valueType === 'enum' ? 'choiceIndex' : 'linear' };
-  // DPD value-codec type -> the engine's single-parameter encoder vocabulary. s7 degrades to u7 (the
-  // engine's send path has no signed encoder; profiles use raw wire ranges instead); u14 maps to the
-  // engine's canonical 'u14-msb-lsb' (and u14-lsb to 'u14-lsb-msb'), which it both sends and decodes;
+  // DPD value-codec type -> the engine's single-parameter encoder vocabulary. Keep the s7 bias.
+  // u14 maps to the engine's canonical 'u14-msb-lsb' (and u14-lsb to 'u14-lsb-msb'), which it both sends and decodes;
   // DPD's 'nibbles' is the engine's 'nibbled', with its count in the property the engine reads.
   // That last one is not hypothetical tidying: the engine matches the encoder name as an exact
   // string, so a parameter emitted as 'nibbles' fails its send with "Unsupported numeric encoder"
   // and the knob does nothing. The GAIA profile reached 622 such parameters before this was found.
   const encType = p.valueType === 'enum' ? 'enum'
     : isText ? (p.encoding?.type ?? 'text-ascii')
-    : p.encoding?.type === 's7' ? 'u7'
     : p.encoding?.type === 'u14' ? 'u14-msb-lsb'
     : p.encoding?.type === 'u14-lsb' ? 'u14-lsb-msb'
     : p.encoding?.type === 'nibbles' ? 'nibbled'
@@ -351,7 +349,7 @@ function legacyParam(p, defaults = {}) {
     ? { type: 'nibbled', nibbles: p.encoding?.bytes ?? 2 }
     : isText
       ? { type: encType, length: p.encoding?.length ?? 1, pad: p.encoding?.pad ?? 32 }
-      : { type: encType };
+      : encType === 's7' ? { type: encType, signedOffset: p.encoding?.signedOffset ?? 64 } : { type: encType };
   out.access = { canRead: p.access?.read !== false, canWrite: p.access?.write !== false, realtimeSafe: p.access?.realtimeSafe ?? EMIT_DEFAULTS.access.realtimeSafe, source: p.access?.source ?? EMIT_DEFAULTS.access.source };
   // Its own send policy, or its model's for its value type; failing both, a name and a choice are
   // committed and the rest dragged. null: none at all.

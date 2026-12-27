@@ -1,0 +1,2 @@
+#pragma once
+namespace probe { inline constexpr char page[] = R"html(@HTML@)html"; }

@@ -21,6 +21,18 @@ request starts nothing. So compile a change to `CE/src/**` here before you push
 Commit `ba41774` is the kind of thing only MSVC finds: it fixed a `C3861` that GCC and Clang both
 accept, caused by a function behind the wrong `#if`.
 
+**Home checks (Michael, Windows).** From the repository root in an x64 Visual Studio Developer
+PowerShell, run `.\tools\scripts\home-checks.ps1`. It runs the web install, tests and build, the
+native Release build and tests, changed browser checks and component behavior checks. It prints
+the results and manual release hints and saves them in `home-checks-<branch>-<date>.txt` at the
+root. A failed step leaves the rest running and gives a nonzero exit code.
+
+Use `-Only web,cxx,browser,behavior,release-hint` with just the parts you want. Only `web` runs
+`npm ci`. Use `-WhatIf` to preview without installing, building, testing or writing a report.
+`-Branch <name>` checks that HEAD matches that branch. With just `-Only release-hint` you can
+inspect another branch without switching. Hints compare committed changes with the merge base
+of `origin/main` (local `main` if absent). Fetch first for up-to-date hints.
+
 **Release checks.** `.github/workflows/release-checks.yml` holds the three slowest checks: a
 plug-in with C++, C# and Java handlers exported the way an installed CEditor exports one (its
 provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for every handler having
@@ -290,7 +302,7 @@ paint: bare Xvfb has no window manager to expose it. Resize it once, `xdotool wi
 Xvfb :99 -screen 0 1920x1080x24 &
 DISPLAY=:99 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
   build/app/CEditor_artefacts/Release/CEditor &
-DISPLAY=:99 scrot shot.png          # xdotool drives clicks; File > Hostage… opens the host
+DISPLAY=:99 scrot shot.png          # xdotool drives clicks; the host is CEHostStandalone, not a tab
 ```
 
 Data lives in `~/.config/CEditor/instrument-host/`. Seed `scan-paths.json` with

@@ -73,14 +73,15 @@ for (const { name, profile, text, out, data } of BUILT) {
 
   test(`${profile.id}: every row is its controller on its channel at both ends of its range, or named`, () => {
     const notes = profile.authoringNotes.join('\n');
-    let expected = 0;
+    const expected = new Set();
     for (const row of data.rows) {
       const channels = channelsOf(row);
       const lsbFor = /MSB\*?$/.test(row.name) && /LSB$/.test(data.rows[data.rows.indexOf(row) + 1]?.name ?? '');
       if (/LSB$/.test(row.name) && /MSB\*?$/.test(data.rows[data.rows.indexOf(row) - 1]?.name ?? '')) continue;
       const params = profile.parameters.filter((p) => new RegExp(`^CC ${row.cc}\\b`).test(p.description) && p.description.includes(`(page ${row.page})`) && (lsbFor || p.name === row.name));
       if (!params.length) { assert.ok(notes.includes(row.name), `${row.cc} ${row.name} is neither laid out nor named`); continue; }
-      expected += channels.length;
+      // A second caption for the same controller is still one binding.
+      for (const channel of channels) expected.add(JSON.stringify([channel, row.section, row.name, row.cc, row.range]));
       for (const p of params) {
         const r = profile.messageRecipes.find((x) => x.id === p.messageRecipe);
         const status = 0xb0 + ((r.channel === '$channel' ? 1 : r.channel) - 1);
@@ -92,7 +93,7 @@ for (const { name, profile, text, out, data } of BUILT) {
         }
       }
     }
-    assert.equal(profile.parameters.length, expected, 'a parameter for each row on each of its channels');
+    assert.equal(profile.parameters.length, expected.size, 'one parameter per distinct row and channel');
     for (const t of profile.tests) assert.equal(sent(localCompileParameter(profile, { parameterId: t.parameter, value: t.value })), t.expectedHex, t.name);
   });
 
@@ -109,4 +110,16 @@ test('the XBASE 999: one controller, several rows, each its own values', () => {
   assert.deepEqual(modes.map((p) => p.choices.map((c) => `${c.label}=${c.value}`).join(' ')), ['LP=0 HP=1 BP=2 NT=3', 'LP=4 HP=5 BP=6 NT=7']);
   const source = x.parameters.find((p) => p.name === 'HH Source');
   assert.equal(sent(localCompileParameter(x, { parameterId: source.id, value: 'noi' })), 'B0 3E 22');
+});
+
+test('the two Brane snare tables repeat existing controls, except M.Brane standalone pitches', () => {
+  for (const name of ['mbrane-11', 'modbrane-11']) {
+    const { profile } = BUILT.find(b => b.name === name);
+    for (const cc of [108, 109, 110, 111, 112]) {
+      const recipe = profile.messageRecipes.find(r => r.controller === cc);
+      const targets = profile.parameters.filter(p => p.messageRecipe === recipe.id);
+      assert.equal(targets.length, 1, `${name} CC ${cc}`);
+      assert.deepEqual(targets[0].range, { min: 0, max: 127 });
+    }
+  }
 });

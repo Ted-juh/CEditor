@@ -25,6 +25,8 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2200, height: 1200 });
 const { page } = kit;
+// Install before panel scripts freeze Date.prototype. Time runs normally until a hand turn.
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/LCD/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -58,7 +60,7 @@ async function trustScripts() {
  */
 // `until: [name, ms]` keeps sampling past `ms`, up to `maxMs`, until `ms` after the moment the check
 // puts in window[name] (performance.now() of the hand letting go, say).
-const sample = (ids, ms, every = 30, { until = null, maxMs = ms } = {}) => page.evaluate(({ sels, ms, every, until, maxMs }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, { until = null, maxMs = ms, onFrame = false } = {}) => page.evaluate(({ sels, ms, every, until, maxMs, onFrame }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
   // Counted as each sample begins, so a check can wait for it before it acts (`sampling`).
@@ -91,8 +93,9 @@ const sample = (ids, ms, every = 30, { until = null, maxMs = ms } = {}) => page.
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
-  snap();
-}), { sels: ids.map(inPreview), ms, every, until, maxMs });
+  if (onFrame) requestAnimationFrame(snap);
+  else snap();
+}), { sels: ids.map(inPreview), ms, every, until, maxMs, onFrame });
 const texts = (run) => run.map((s) => s.rows.join('|'));
 
 try {
@@ -131,6 +134,7 @@ try {
   // (SPLASH_TYPE_MS), and the samples below come from a 30 ms timer that a busy page runs late, so
   // they saw neither CE nor CE- (CI, 2026-12-14 and 12-17); seen as the page changes it, no letter
   // drawn is missed.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const typing = page.evaluate((sel) => new Promise((resolve) => {
     const seen = [];
     const top = () => {
@@ -148,8 +152,6 @@ try {
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
     setTimeout(() => { watch.disconnect(); resolve(seen); }, 3000);
   }), `.preview-surface [data-control-id="${ids.BootSplash}"]`);
-  // Watched from before Preview opens, so the first frames are seen.
-  const powering = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.BootSplash], 3000, 30);
   // And the page's frames, to tell a row skipped by a busy machine from a row drawn out of turn.
   const framing = page.evaluate(() => new Promise((resolve) => {
     const out = [];
@@ -163,6 +165,11 @@ try {
     requestAnimationFrame(tick);
   }));
   await kit.preview(true);
+  // The clock is paused. Register after the renderer so the first sample sees
+  // the first painted frame, not the empty layer from mounting the component.
+  const powering = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.BootSplash], 3000, 16, { onFrame: true });
+  await page.clock.runFor(3024);
+  await page.clock.resume();
   const power = (await powering).map((run) => run.filter((s) => s.rows.length));
   const typed = await typing;
   const { out: frames, times: frameTimes } = await framing;
@@ -292,57 +299,41 @@ try {
   ids = await open('Change', { scripts: false });
   await kit.preview(true);
   await page.waitForTimeout(400);
-  /** Turns a knob round by hand (a circle inside it), watching its LCD from before to after; `way` -1 turns it back. */
-  const turnOnce = async (knob, lcd, way = 1) => {
+  // Keep consecutive hand movements inside the 180 ms quiet interval even when
+  // the trip through Playwright takes longer. Advance both frames and timers.
+  const turnByHand = async (knob, lcd) => {
     const [cx, cy] = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids[knob]));
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
-    // Long enough to see it settle after the hand lets go however long the turn took: a fixed 2.4 s from
-    // before the turn ended with the effect still playing whenever a loaded machine slowed the turn
-    // (three runs in four alone, 2026-11-30, beside the harness).
-    await page.evaluate(() => { window.__ceMoves = []; window.__ceMoveRec = () => window.__ceMoves.push(performance.now()); window.addEventListener('pointermove', window.__ceMoveRec, true); });
-    // Watched until 2.5 s after the hand lets go, not for a fixed 3.8 s: at 4x CPU throttling the turn
-    // took most of that, and the sample ended with the retype still playing.
-    await page.evaluate(() => { window.__ceLetGo = null; });
-    const watching = sample([ids[lcd]], 1000, 16, { until: ['__ceLetGo', 2500], maxMs: 15000 });
-    await page.mouse.move(...at(-60 * way));
-    await page.mouse.down();
-    const downAt = await page.evaluate(() => performance.now());
-    for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(way * (-60 + k * 3))); await page.waitForTimeout(16); }
-    await page.mouse.up();
-    const upAt = await page.evaluate(() => { window.__ceLetGo = performance.now(); return window.__ceLetGo; });
-    const run = (await watching)[0];
-    const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
-    // The longest the page went without a move of the hand, or without running at all, while it turned.
-    const times = (list) => list.filter((at) => at >= downAt && at <= upAt);
-    const gap = (list) => list.slice(1).reduce((most, at, i) => Math.max(most, at - list[i]), 0);
-    const still = Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at)))));
-    // From when the value had been still QUIET_MS (180 ms), the screen is right to play: the first
-    // such moment in the turn, by the hand's moves or by the page's own frames.
-    const settles = (list) => list.slice(1).map((at, i) => (at - list[i] >= 180 ? list[i] + 180 : Infinity));
-    const quietAt = Math.min(Infinity, ...settles(times(moves)), ...settles(times(run.map((s) => s.at))));
-    const late = run.filter((s) => s.at > downAt + 600 && s.at < upAt);
-    return { run, still, late, turning: late.filter((s) => s.at < quietAt - 20), after: run.filter((s) => s.at >= upAt), steps: new Set(run.filter((s) => s.at < upAt).map((s) => s.rows[1])).size };
-  };
-  // A turn is a run of changes each closer than QUIET_MS (180 ms) to the last, and a page that went
-  // longer than that without a move, or without running, has let the value settle mid-turn, which the
-  // screen rightly plays: on CI, three checks at once, it did. So a turn the machine broke is turned
-  // again, back the other way, up to four times, and the checks are of the first it did not break.
-  // If every turn is broken (CI, 2026-12-17: four in a row, still for 267 ms), the one kept is the one
-  // with most of its turn before the break, and "nothing while it turns" is held up to the break.
-  const turnByHand = async (knob, lcd) => {
-    let best;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const turned = await turnOnce(knob, lcd, attempt % 2 ? -1 : 1);
-      if (!best || turned.turning.length > best.turning.length) best = turned;
-      if (turned.still < 120) return turned;
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    try {
+      await page.evaluate(() => { window.__ceLetGo = null; });
+      const watching = sample([ids[lcd]], 1000, 16, { until: ['__ceLetGo', 2500], maxMs: 15000 });
+      await page.mouse.move(...at(-60));
+      await page.mouse.down();
+      const downAt = await page.evaluate(() => performance.now());
+      for (let k = 1; k <= 40; k += 1) {
+        await page.mouse.move(...at(-60 + k * 3));
+        await page.clock.runFor(32);
+      }
+      await page.mouse.up();
+      const upAt = await page.evaluate(() => window.__ceLetGo = performance.now());
+      await page.clock.runFor(2516);
+      const [run] = await watching;
+      const during = run.filter(s => s.at < upAt);
+      return {
+        steps: new Set(during.map(s => s.rows[1])).size,
+        turning: during.filter(s => s.at > downAt + 600),
+        after: run.filter(s => s.at >= upAt),
+      };
+    } finally {
+      await page.clock.resume();
     }
-    return best;
   };
   for (const [knob, lcd, label] of [['DecodeKnob', 'Decode', 'Decode'], ['TypeOverKnob', 'TypeOver', 'Type over']]) {
     const turned = await turnByHand(knob, lcd);
     check(`${label}: a value turned by hand plays nothing while it turns, then once as it settles`, () => {
       assert.ok(turned.steps > 6, `the value moved: ${turned.steps} readings`);
-      assert.ok(turned.turning.length >= 3 && turned.turning.every((s) => !s.fx.length), `nothing while it turns (the page still for ${turned.still} ms at most; ${turned.turning.length} frames before it): ${turned.turning.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turned.turning.length >= 3 && turned.turning.every((s) => !s.fx.length), `nothing while it turns (${turned.turning.length} frames): ${turned.turning.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(turned.after.some((s) => s.fx.includes('glyph')), `then once: ${turned.after.map((s) => s.fx.length).join(' ')}`);
       assert.ok(!turned.after.at(-1).fx.length, 'and settles');
     });

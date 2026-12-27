@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { localCollectDumpMessages, localCompileParameter, localParseDumpMessage } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
+import { localCollectDumpMessages, localCompileParameter, localParseDumpMessage, validateLocalProfileSource } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 
 const block = (id, byte, size, endsWith) => ({
   id,
@@ -24,6 +24,25 @@ const probe = (endsWith) => ({
   id: 'probe-endswith',
   parameters: [{ id: 'level', name: 'Level', type: 'integer', range: { min: 0, max: 127 }, encoding: { type: 'u7' }, access: { canRead: true } }],
   dumpDefinitions: [block('header', '01', 0, endsWith), block('part', '02', 1, endsWith), block('footer', '03', 0, endsWith)],
+});
+
+test('empty dump mappings are valid only for members of a collection', () => {
+  const profile = probe('footer');
+  profile.messageRecipes = [{ id: 'cc', kind: 'cc' }];
+  const warnings = () => {
+    const result = validateLocalProfileSource(profile.id, JSON.stringify(profile));
+    assert.equal(result.ok, true, result.error);
+    return result.validation.filter(issue => issue.level === 'warning').map(issue => issue.path);
+  };
+  // A header, footer and an unmodelled part all count towards completion.
+  profile.dumpDefinitions[1].mappings = [];
+  assert.deepEqual(warnings(), ['tests']);
+  delete profile.dumpDefinitions[0].completion;
+  profile.dumpDefinitions[1].completion.collectionId = '';
+  profile.dumpDefinitions[2].completion.collectionId = '  ';
+  assert.deepEqual(warnings().filter(path => path.endsWith('.mappings')), [
+    'dumpDefinitions.0.mappings', 'dumpDefinitions.1.mappings', 'dumpDefinitions.2.mappings',
+  ]);
 });
 
 test('a collection that names its footer is complete when the footer arrives, however many came first', () => {

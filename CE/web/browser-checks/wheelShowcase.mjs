@@ -27,6 +27,7 @@ const SHOTS = process.argv[2] ?? '';
 const PARAMETER = 'wheel_check';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Pitch and mod wheels/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -107,6 +108,19 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
   snap();
 }), { sels: ids.map(where), labels: ids.map((id) => Object.fromEntries(Object.entries(attached[id] ?? {}).map(([what, labelId]) => [what, where(labelId)]))), ms, every });
 const values = (run) => new Set(run.map((s) => s.v.toFixed(2))).size;
+// The Demo keeps moving on its own clock. Step through every frame of its
+// travel so a busy page cannot collapse a sweep to a handful of readings.
+async function demoFrames(ids, ms, act = () => {}) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    const run = sample(ids, ms, 16);
+    await act();
+    await page.clock.runFor(ms + 16);
+    return await run;
+  } finally {
+    await page.clock.resume();
+  }
+}
 const writes = () => page.evaluate(async (parameter) => {
   const { deviceSyncFeedback } = await window.__ceImport('/src/CE_Application/stores/deviceSyncFeedback.js');
   let state = {};
@@ -152,13 +166,15 @@ try {
     // When the hand let go, as the page saw it: the Demo's wait is counted from there, not from when the
     // sampling after it began, which a busy page starts late (CI, 2026-12-17: "still for a moment").
     await page.evaluate(() => { window.__letGo = null; document.addEventListener('pointerup', () => { window.__letGo = performance.now(); }, { capture: true, once: true }); });
-    await page.mouse.up();
-    const byHand = await writes();
+    let byHand;
+    const back = await demoFrames([ids.SwellMod], 3200, async () => {
+      await page.mouse.up();
+      byHand = await writes();
+    });
     check('Demo: a hand takes the wheel over, and the bound parameter is written', () => {
       assert.ok(holding[0].every((s) => s.held) && values(holding[0]) <= 2, JSON.stringify(holding[0].slice(-2)));
       assert.ok(byHand > after, `${byHand} writes, ${after} before`);
     });
-    const back = await sample([ids.SwellMod], 3200, 40);
     const letGo = await page.evaluate(() => window.__letGo);
     check('Demo: let go, it waits, then the Demo takes it again', () => {
       // DEMO_RESUME_MS (1500) after the hand lets go, eased in over DEMO_BLEND_MS (600).
@@ -175,13 +191,13 @@ try {
     ids = await open('Wheel');
     await kit.preview(true);
     await kit.settle(400);
-    const roll = await sample([ids.RollingRidgesMod, ids.DetentTickPitch], 2500, 30);
+    const roll = await demoFrames([ids.RollingRidgesMod, ids.DetentTickPitch], 2500);
     check('Wheel: its surface rolls as it moves; a tick of light as it passes the centre', () => {
       assert.ok(new Set(roll[0].map((s) => s.ridges)).size > 10, 'the ridges move');
       assert.ok(roll[1].some((s) => s.detent > 0) && roll[1].some((s) => s.detent === 0), 'the tick comes and goes');
     });
-    await bend(ids.SettlePitch, -60);
-    const settling = await sample([ids.SettlePitch], 1200, 12);
+    await bend(ids.SettlePitch, -60, { release: false });
+    const settling = await demoFrames([ids.SettlePitch], 1200, () => page.mouse.up());
     const rest = settling[0].filter((s) => Math.abs(s.v - 0.5) < 0.004);
     check('Wheel: a sprung wheel shudders as it arrives at rest', () => {
       const ys = new Set(rest.map((s) => Math.round(s.notch * 2)));
@@ -204,7 +220,7 @@ try {
     ids = await open('Light');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.BendLightPitch, ids.FillRailMod, ids.LedLadderMod], 2500, 30);
+    const run = await demoFrames([ids.BendLightPitch, ids.FillRailMod, ids.LedLadderMod], 2500);
     check('Light: lit by how far it is bent; a rail and LEDs to the value', () => {
       const lights = run[0].map((s) => s.light);
       assert.ok(Math.max(...lights) > Math.min(...lights) + 0.1, lights.slice(0, 6).join(' '));
@@ -226,16 +242,15 @@ try {
     ids = await open('Readout');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.SemitonesPitch, ids.MidiValuePitch, ids.MidiValueMod], 2000, 40);
+    const run = await demoFrames([ids.SemitonesPitch, ids.MidiValuePitch, ids.MidiValueMod], 2000);
     check('Readout: semitones of the bend, and the value as MIDI says it', () => {
       assert.ok(run[0].every((s) => s.words.some((w) => /^(0\.0|[+−]\d+\.\d) st$/.test(w))) && new Set(run[0].map((s) => s.words.join())).size > 5);
       assert.ok(run[1].every((s) => s.words.some((w) => /^(0|[+−]\d{1,4})$/.test(w))), JSON.stringify(run[1][0].words));
       assert.ok(run[2].every((s) => s.words.some((w) => /^\d{1,3}$/.test(w) && Number(w) <= 127)), JSON.stringify(run[2][0].words));
     });
     await bend(ids.ValuesThrownMod, -50, { release: false });
-    const throwing = sample([ids.ValuesThrownMod], 700, 20);
-    await page.mouse.up();
-    const thrown = (await throwing)[0].map((s) => s.thrown).filter((y) => y !== null);
+    const throwing = await demoFrames([ids.ValuesThrownMod], 700, () => page.mouse.up());
+    const thrown = throwing[0].map((s) => s.thrown).filter((y) => y !== null);
     await shot('wheel-4-readout');
     check('Readout: the value thrown up as the hand lets go', () => {
       assert.ok(thrown.length > 5 && thrown.at(-1) < thrown[0], thrown.slice(0, 4).join(' '));
