@@ -47,11 +47,12 @@ if (-not (Test-Path -LiteralPath $program)) { throw "$program is not there. Buil
 $iscc = Find-InnoCompiler
 if (-not $iscc) { throw 'Inno Setup 6 was not found. Install it from https://jrsoftware.org/isdl.php and run this again.' }
 if (-not (Test-Path -LiteralPath $webView)) {
-    Write-Warning "The offline WebView2 installer is not at $webView, so the installer will not carry it."
+    Write-Warning "The offline WebView2 installer is not at $webView, so the installer will not carry it. On a PC without WebView2 it will say so and point to Microsoft's download."
 }
 
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-& $iscc "/DMyAppVersion=$version" "/DMySourceDir=$(Split-Path $program)" "/DMyOutputDir=$output" "/DMyWebView2Installer=$webView" $script | Out-Host
+$haveWebView = if (Test-Path -LiteralPath $webView) { '1' } else { '0' }
+& $iscc "/DMyAppVersion=$version" "/DHaveWebView2=$haveWebView" "/DMySourceDir=$(Split-Path $program)" "/DMyOutputDir=$output" "/DMyWebView2Installer=$webView" $script | Out-Host
 if ($LASTEXITCODE) { throw "Compiling the INFOrmant installer failed (exit code $LASTEXITCODE)." }
 Write-Host ''
 Write-Host "INFOrmant installer: $(Join-Path $output "INFOrmant-Setup-$version.exe")" -ForegroundColor Green

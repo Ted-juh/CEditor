@@ -31,6 +31,16 @@
   #define MyWebView2Installer "thirdparty\\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 #endif
 
+; Whether the offline WebView2 installer is inside this installer. package-informant.ps1 says, since
+; it passes an absolute path; a bare ISCC run looks beside this script.
+#ifndef HaveWebView2
+  #if FileExists(AddBackslash(SourcePath) + MyWebView2Installer)
+    #define HaveWebView2 "1"
+  #else
+    #define HaveWebView2 "0"
+  #endif
+#endif
+
 [Setup]
 AppId={{C3FA8C47-E1C2-44B7-8B5D-EBAE2BC3AC35}
 AppName={#MyAppName}
@@ -75,7 +85,9 @@ Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/si
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// WebView2's own registry key: its "pv" value is the installed version, for every user or this one.
+// WebView2's own registry key: its "pv" value is the installed version. Machine-wide only: this
+// installer runs elevated and installs for every user, and a WebView2 under HKCU would be the
+// elevated admin's own, which the other users of the PC do not have.
 const WebView2Key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
 
 function HasWebView2(Root: Integer; Key: String): Boolean;
@@ -88,6 +100,20 @@ end;
 function WebView2Missing: Boolean;
 begin
   Result := not (HasWebView2(HKLM, 'SOFTWARE\WOW6432Node\' + WebView2Key)
-              or HasWebView2(HKLM, 'SOFTWARE\' + WebView2Key)
-              or HasWebView2(HKCU, 'Software\' + WebView2Key));
+              or HasWebView2(HKLM, 'SOFTWARE\' + WebView2Key));
+end;
+
+// Said on the last page, after [Run]'s WebView2 entry has had its turn: either the bundled runtime
+// did not take, or there was none to install.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and WebView2Missing then
+    SuppressibleMsgBox('INFOrmant needs the Microsoft Edge WebView2 Runtime, which this PC does not have'
+#if HaveWebView2 == "1"
+      + ' and which did not install.'
+#else
+      + ', and this installer does not carry it.'
+#endif
+      + ' Install the Evergreen WebView2 Runtime from Microsoft''s WebView2 page, then start INFOrmant.',
+      mbInformation, MB_OK, IDOK);
 end;

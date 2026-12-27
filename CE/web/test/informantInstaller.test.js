@@ -20,10 +20,12 @@ test('the installer is a product of its own, not CONspire or HoSTage', () => {
   const appId = /^AppId=\{\{([0-9A-F-]{36})\}/m.exec(iss)?.[1];
   assert.ok(appId, 'INFOrmant.iss names its AppId');
   const others = [];
+  // Only the scripts and manifests: tools/installer/thirdparty is a folder (where the offline WebView2
+  // installer goes), and the icons are binary.
   for (const name of readdirSync(path.join(repo, 'tools/installer'))) {
-    if (name === 'INFOrmant.iss') continue;
+    if (name === 'INFOrmant.iss' || !/\.(iss|json)$/.test(name)) continue;
     const text = read(`tools/installer/${name}`);
-    if (/\.(iss|json)$/.test(name)) others.push(...text.toUpperCase().match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/g) ?? []);
+    others.push(...text.toUpperCase().match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/g) ?? []);
   }
   assert.ok(others.length >= 2, 'CONspire\'s and HoSTage\'s AppIds were found to compare with');
   assert.ok(!others.includes(appId), 'no other installer uses INFOrmant\'s AppId');
@@ -47,6 +49,11 @@ test('the program is the one file built, and WebView2 is installed only where it
   assert.match(iss, /skipifsourcedoesntexist/);
   assert.match(iss, /Check: WebView2Missing/);
   assert.match(iss, /F3017226-FE2A-4295-8BDF-00C3A9A7E4C5/, 'WebView2\'s own client key');
+  // Elevated and for every user: the admin's own per-user WebView2 does not count.
+  assert.match(iss, /^PrivilegesRequired=admin$/m);
+  assert.doesNotMatch(iss, /HasWebView2\(HKCU/);
+  assert.match(iss, /wpFinished\) and WebView2Missing/, 'says so when WebView2 is still missing');
+  assert.match(packager, /"\/DHaveWebView2=\$haveWebView"/);
 });
 
 test('the packager reads the version CMake builds, and names the installer from it', () => {
