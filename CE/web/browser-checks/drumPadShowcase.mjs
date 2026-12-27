@@ -51,7 +51,7 @@ const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named grid draws. */
-const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, where = inPreview, minimum = 0) => page.evaluate(({ sels, ms, every, minimum }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
   const snap = () => {
@@ -86,12 +86,15 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
     // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
-    if (performance.now() - t0 >= ms) resolve(out);
+    // A busy editor can deliver fewer than six samples in 800 ms. Keep all
+    // observations and bound the extra wait so a missing control still fails.
+    const elapsed = performance.now() - t0;
+    if (elapsed >= ms && (out.every(run => run.length >= minimum) || elapsed >= ms + 3000)) resolve(out);
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
   snap();
-}), { sels: ids.map(where), ms, every });
+}), { sels: ids.map(where), ms, every, minimum });
 
 /** Where pad `col`,`row` of a four by four grid is (0,0 the top left; the GM kit's pad 1, the kick, is 0,3). */
 async function padAt(id, col, row, { fx = 0.5, fy = 0.5 } = {}) {
@@ -117,7 +120,7 @@ try {
   let ids = {};
   if (want('demo')) {
     ids = await open('Demo');
-    const editing = await sample([ids.Rock, ids.Breakbeat], 800, 60, onCanvas);
+    const editing = await sample([ids.Rock, ids.Breakbeat], 800, 60, onCanvas, 6);
     check('Nothing strikes a grid on the editor\'s canvas', () => {
       for (const run of editing) assert.ok(run.length > 5 && run.every((s) => !s.demo && !s.held.length), JSON.stringify(run.at(-1)));
     });
