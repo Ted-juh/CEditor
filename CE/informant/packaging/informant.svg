@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 80 80">
+  <title>INFOrmant</title>
+  <rect x="5" y="6" width="70" height="68" rx="9" fill="#17181b" stroke="#c4b5fd" stroke-width="4"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M14 46h9l4-14 6 26 6-34 6 30 4-8h17" stroke="#fde68a" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M14 22h20M14 62h12M54 62h12" stroke="#c4b5fd" stroke-width="3"/>
+  </g>
+  <circle cx="60" cy="22" r="6" fill="#6ee7a7"/>
+</svg>
