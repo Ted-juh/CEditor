@@ -125,7 +125,7 @@ export const ROW_LIMIT = 5000;
  * and a paused view can say how many arrived since. Pure: returns new arrays, changes nothing.
  *
  * `nameOf(bytes, port)`, when given, says what the message means to the synth on that input, from
- * its device profile (profileNames.js): `{ name, value }`, `{ plumbing: true }` for a CC that only
+ * its device profile (shared/profileNames.js): `{ name, value }`, `{ plumbing: true }` for a CC that only
  * chose an NRPN, or null. A SysEx cut short is not named: half a message names nothing reliably.
  */
 export function appendBatch(rows, batch, nextNumber, portNames = {}, nameOf = null) {

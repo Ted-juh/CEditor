@@ -110,9 +110,8 @@ test("a parameter's name is searched and copied with the rest of the line", asyn
   assert.equal(filterMonitorEvents([row], { search: 'filter cutoff' }).length, 1);
 });
 
-test("the editor takes nothing of INFOrmant's but its namer", async () => {
-  // INFOrmant is a program of its own; the editor borrows its pure naming module (which reaches only
-  // the editor's own MIDI readers, as informantPage.test.js holds) and none of its page.
+test("the editor takes nothing of INFOrmant's", async () => {
+  // INFOrmant is a program of its own. What the two share is in src/shared (the namer, the list).
   const { readdirSync, readFileSync } = await import('node:fs');
   const path = await import('node:path');
   const root = fileURLToPath(new URL('../src/CE_Application/', import.meta.url));
@@ -123,7 +122,7 @@ test("the editor takes nothing of INFOrmant's but its namer", async () => {
       if (entry.isDirectory()) { walk(file); continue; }
       if (!/\.(js|svelte)$/.test(entry.name)) continue;
       for (const m of readFileSync(file, 'utf8').matchAll(/^\s*import\s+(?:[^;'"]*?\sfrom\s+)?['"]([^'"]*Informant\/[^'"]+)['"]/gm)) {
-        if (!m[1].endsWith('/Informant/profileNames.js')) offenders.push(`${path.relative(root, file)} imports ${m[1]}`);
+        offenders.push(`${path.relative(root, file)} imports ${m[1]}`);
       }
     }
   };

@@ -13,6 +13,9 @@
  *
  * None of the three imports anything of the editor's, and test/informantPage.test.js holds that:
  * they are the only editor files INFOrmant's page may use.
+ *
+ * Shared: INFOrmant names what an input sends with it, and CONspire's MIDI tab what a device role
+ * sends (plan step 8.3, CE_Application/stores/monitorNames.js).
  */
 
 import { buildInboundIndex, decodeInbound } from '../CE_Application/utils/inboundParameterIndex.js';

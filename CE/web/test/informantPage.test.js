@@ -114,8 +114,10 @@ test('times show seconds to the millisecond', () => {
 });
 
 // The editor's own reading of incoming MIDI, which the page uses to name what a synth sends (plan
-// step 8.2). These and nothing else of the editor's; and they in turn import only each other.
+// step 8.2), and the namer over it that CONspire's MIDI tab shares (step 8.3). These and nothing
+// else of the editor's; and they in turn import only each other.
 const SHARED_READERS = [
+  '../shared/profileNames.js',
   '../CE_Application/utils/inboundParameterIndex.js',
   '../CE_Application/utils/inboundNrpn.js',
   '../CE_Application/utils/nrpn.js',

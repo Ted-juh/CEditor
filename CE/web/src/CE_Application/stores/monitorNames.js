@@ -4,7 +4,7 @@
  * Plan step 8.3. INFOrmant names a message from the profile chosen for its input; CONspire already
  * knows each device's profile through its device role, so it names from that, and a second profile
  * picker that could disagree with the panel is not needed. The naming itself is INFOrmant's
- * (Informant/profileNames.js), and the index is the one the Player and MIDI learn already share
+ * (shared/profileNames.js), and the index is the one the Player and MIDI learn already share
  * (inboundIndexCache.js), so the three cannot read one message three ways.
  *
  * The monitor keeps NRPN memory of its own for each role, apart from the session's: the session
@@ -13,7 +13,7 @@
  * A role whose profile, input or variables change starts afresh, as the session's reader does.
  */
 import { get } from 'svelte/store';
-import { createNamer } from '../../Informant/profileNames.js';
+import { createNamer } from '../../shared/profileNames.js';
 import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 import { deviceRoleMappings, profileSources } from './deviceProfileStores.js';
 import { inboundIndexFor } from './inboundIndexCache.js';

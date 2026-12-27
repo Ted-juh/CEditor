@@ -3,7 +3,7 @@
   import { available, call, listen } from './bridge.js';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
   import { portKey, tickMessage } from './ports.js';
-  import { createNamer, loadProfile } from './profileNames.js';
+  import { createNamer, loadProfile } from '../shared/profileNames.js';
   import About from './About.svelte';
 
   let state = $state(null);

@@ -47,11 +47,16 @@
   const reconcileEvents = createMonitorEventReconciler();
   // Each message is named once, as it first appears and in the order it arrived (plan step 8.3):
   // the engine pushes its whole 500-event log every time, and an NRPN is read across several of
-  // them, so reading the log again would read it wrong. While paused, what arrives is named on
-  // Resume, still oldest first.
+  // them, so reading the log again would read it wrong. So every push is read as it comes, paused
+  // or not, through a subscription of the component's own: a $derived is lazy, and while paused
+  // nothing reads it, so the pushes in between were never named (an NRPN's selectors lost, and a
+  // name taken from the mapping at Resume rather than at arrival). Pause freezes what is shown.
   const namer = createMonitorNamer();
   let nameRows = createMonitorRows(namer.nameOf);
-  let live = $derived(nameRows(reconcileEvents($midiMonitorEvents ?? [])));
+  let live = $state.raw([]);   // replaced whole on each push; rows are not edited in place
+  const stopReading = midiMonitorEvents.subscribe((events) => {
+    live = nameRows(reconcileEvents(events ?? []));
+  });
   // Only while it is the LAST thing that happened: once a send succeeds the store carries a
   // transaction instead, and a stale banner would accuse a panel that is now working.
   let notSent = $derived($latestMidiPreview?.ok === false ? String($latestMidiPreview.error ?? '') : '');
@@ -96,7 +101,10 @@
     }
   }
 
-  onDestroy(() => { if (copyStatusTimer) clearTimeout(copyStatusTimer); });
+  onDestroy(() => {
+    stopReading();
+    if (copyStatusTimer) clearTimeout(copyStatusTimer);
+  });
 </script>
 
 <div class="midi-monitor">
@@ -306,7 +314,7 @@
     display: grid;
     /* Status is given room rather than squeezed: a failure explains itself there — "Not sent:
        unresolved profile for <device>" — and truncating it hides the one line worth reading. */
-    grid-template-columns: 88px 16px 140px 48px minmax(110px, 1fr) minmax(110px, 1fr) minmax(90px, 1fr) minmax(150px, 1.3fr);
+    grid-template-columns: 88px 16px 140px 48px minmax(100px, 0.9fr) minmax(150px, 1.3fr) minmax(90px, 0.9fr) minmax(140px, 1.2fr);
     gap: 8px;
     padding: 3px 10px;
     border-bottom: 1px solid #1F1F1F;
