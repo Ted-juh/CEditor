@@ -6,6 +6,8 @@ Merged into `conspire` on 2026-12-27, at Michael's request, by Claude: #120, #12
 
 Also merged by Claude at Michael's request: #136 and #140 (conspire 6d0e0692).
 
+Merged by Michael: #152, the rename survey fix (conspire eb186e7e).
+
 Waiting, all approved, all independent of each other (any order):
 
 1. [#141 · Remove old CEditor and HoSTage traces, only after verified copies](https://github.com/Ted-juh/CEditor/pull/141)
