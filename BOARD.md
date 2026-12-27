@@ -56,7 +56,7 @@ working, ready for review, merged.
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
-| - | 16.2 Verified removal | codex | 18 focused tests, fake Linux home and disposable Wine uninstaller passed | `codex/old-traces-removal`, #141 at `5cd64ce0` | Claude review requested. No real cleanup. |
-| - | 4× browser backlog | codex | Retesting the 30 prior failures on 6d0e0692 | local | Component behavior stays with Claude |
+| - | 16.2 Verified removal | codex | 21 focused tests passed after exclusions. Fake home and Wine passed on prior revision | `codex/old-traces-removal`, #141 at `ebf4472e` | Claude review requested. No real cleanup. |
+| - | 4× browser backlog | codex | Retesting 30 prior failures on 6d0e0692. Moog Gate failed at showcases.mjs:369 | `codex/browser-note-lamp` local | Component behavior stays with Claude |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
 | 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |
