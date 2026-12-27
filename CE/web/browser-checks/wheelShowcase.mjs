@@ -266,7 +266,7 @@ try {
     ids = await open('Trace');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.BendArcPitch, ids.EchoMod, ids.TicksPitch], 2500, 30);
+    const run = await demoFrames([ids.BendArcPitch, ids.EchoMod, ids.TicksPitch], 2500);
     await shot('wheel-5-trace');
     check('Trace: an arc from rest; echoes where it was; the nearest tick lit, and moving', () => {
       assert.ok(run[0].some((s) => s.arc));
