@@ -116,14 +116,17 @@ export function createNamer(loaded) {
     }).join(' or ');
   };
 
-  const asParameter = (hex, own) => {
-    const hit = safe(() => decodeInbound(loaded.index, hex, own.values));
+  // `variables` are the sender's own settings, where a profile tells two parameters apart only by
+  // them: the JP-08's Upper and Lower parts are the same controller on the channel each part is on.
+  // INFOrmant has none to give; CONspire passes the device role's.
+  const asParameter = (hex, own, variables) => {
+    const hit = safe(() => decodeInbound(loaded.index, hex, own.values, variables));
     if (!hit?.parameterId) return null;
     own.values[hit.parameterId] = hit.value;
     return describe(hit.parameterId, hit.value);
   };
 
-  function name(bytes, input = '') {
+  function name(bytes, input = '', variables = {}) {
     if (!bytes?.length) return null;
     const own = memory(input);
     const hex = bytes.map(hex2).join(' ');
@@ -134,16 +137,16 @@ export function createNamer(loaded) {
       return { name: alternatives(nrpn.ambiguous), value: `${nrpn.value7}: ${nrpn.ambiguous.length} parameters send the same message` };
     }
     if (nrpn?.unknown) {
-      const asCc = asParameter(hex, own);
+      const asCc = asParameter(hex, own, variables);
       if (asCc) return asCc;
       const { kind, msb, lsb } = nrpn.unknown;
       return { name: `${kind === 'rpn' ? 'RPN' : 'NRPN'} ${msb}:${lsb}`, value: `${nrpn.value7} (not in this profile)` };
     }
     // CC 99, 98, 101 and 100 only choose which NRPN the next Data Entry is for, unless the profile
     // has a parameter on that controller of its own: the PRO-800 sends a fine VCA decay on CC 100.
-    if (nrpn?.plumbing) return (nrpn.selector && asParameter(hex, own)) || { plumbing: true };
+    if (nrpn?.plumbing) return (nrpn.selector && asParameter(hex, own, variables)) || { plumbing: true };
 
-    const hit = asParameter(hex, own);
+    const hit = asParameter(hex, own, variables);
     if (hit) return hit;
 
     // A dump after a single parameter: some profiles declare a one-parameter reply as a dump too
