@@ -457,9 +457,6 @@ try {
     assert.ok(irisKnob > 2, `Iris's knob: ${irisKnob} looks`);
   });
 
-  if (kit.failures.length) throw new Error(`page errors: ${kit.failures.join('; ')}`);
-  console.log('knobShowcase: all checks passed');
-
   // --- Attention --------------------------------------------------------------------------------
   // Last: it pauses the page's clock, which stays the page's from then on, and a flick's events are stamped
   // from the page's clock (pointerGestures.mjs). Ahead of the real one, a busy page's Gestures were stamped
@@ -498,6 +495,9 @@ try {
     assert.ok(Math.max(...sweep) > 0.97, `it reaches full: ${sweep.join(" ")}`);
     assert.equal(handedBack, 0.4);
   });
+
+  if (kit.failures.length) throw new Error(`page errors: ${kit.failures.join('; ')}`);
+  console.log('knobShowcase: all checks passed');
 } finally {
   await kit.close();
 }
