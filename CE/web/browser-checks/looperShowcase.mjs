@@ -23,10 +23,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { sampleDemo } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Looper/', import.meta.url);
@@ -116,10 +118,7 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && run.every((s) => s.demo === '' && s.curves.join() === run[0].curves.join() && !s.pen));
     });
     await kit.wire();
-    await kit.preview(true);
-    await kit.settle(300);
-    await kit.forgetSent();
-    const run = await sample([ids.Draw, ids.Shapes], 4000, 40);
+    const run = await sampleDemo(kit, sample, [ids.Draw, ids.Shapes], 4000);
     await shot('looper-1-demo');
     const sent = await kit.sent();
     check('Demo: takes drawn a lane at a time by a hand of its own; takes turning from shape to shape', () => {

@@ -21,6 +21,8 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+// Keep the same clock across sections. It runs in real time outside the stepped demo.
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Text input/', import.meta.url);
@@ -160,7 +162,17 @@ try {
     await kit.preview(true);
     await kit.settle(300);
     await kit.forgetSent();
-    const run = await sample([ids.KeyFlash, ids.Count, ids.CommitFlash], 5000, 20);
+    // A slow frame can span the entire bright part of a keystroke.
+    // Run the demo and the sampler on the same clock, then restore real input.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let run;
+    try {
+      const sampling = sample([ids.KeyFlash, ids.Count, ids.CommitFlash], 5000, 20);
+      await page.clock.runFor(5016);
+      run = await sampling;
+    } finally {
+      await page.clock.resume();
+    }
     await shot('textinput-3-type');
     check('Type: the edge flashes at each key the Demo strikes, and fades', () => {
       const flashes = run[0].filter((s, k) => s.key > 0.8 && !(run[0][k - 1]?.key > 0.8)).length;
@@ -171,8 +183,10 @@ try {
     });
     check('Type: the field flashes as a name lands', () => assert.ok(run[2].some((s) => s.commit > 0.2) && run[2].some((s) => s.commit === 0)));
     await clickInto(ids.KeyFlash);
+    // Watch during typing. By the time the second key returns, its flash can have faded.
+    const typing = sample([ids.KeyFlash], 700, 10);
     await page.keyboard.type('Ab', { delay: 120 });
-    const keyed = await sample([ids.KeyFlash], 200, 10);
+    const keyed = await typing;
     await page.keyboard.press('Enter');
     await wait(400);
     check('Type: a hand\'s keys flash too; its commit is the one thing sent', () => {

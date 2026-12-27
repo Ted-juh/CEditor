@@ -38,6 +38,7 @@ const PARAMETER = 'xy_check_x';
 const SENDS = new Set(['triggerRawMidiAction', 'setDeviceParameter', 'compileParameterMessage', 'paramChanged', 'sendBulkDump', 'requestBulkDump']);
 const kit = await boot({ width: 2000, height: 1300 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/XY pad/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -257,9 +258,18 @@ try {
   if (want('field')) {
     // --- Field ------------------------------------------------------------------------------------
     ids = await open('Field');
-    const opening = sample([ids.DrawOn], 1600, 30);
-    await kit.preview(true);
-    const drawOn = await opening;
+    // Draw On starts on the first painted frame. Give the pad its full
+    // window even if mounting Preview takes longer than the animation.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let drawOn;
+    try {
+      await kit.preview(true);
+      const opening = sample([ids.DrawOn], 1600, 30);
+      await page.clock.runFor(1620);
+      drawOn = await opening;
+    } finally {
+      await page.clock.resume();
+    }
     check('Field: the pad is drawn in as Preview opens, then drawn whole', () => {
       assert.ok(drawOn[0].some((s) => s.dash > 0), 'drawn in');
       assert.equal(drawOn[0].at(-1).dash, 0, 'and whole');

@@ -380,12 +380,21 @@ try {
   await kit.preview(true);
   await kit.settle(1200);
   const needles = ['Vu', 'Ppm', 'Bouncy', 'Lazy', 'StickyPeak'];
-  const angles = needles.map(() => []);
-  for (let k = 0; k < 60; k += 1) {
-    const now = await page.evaluate((sels) => sels.map((sel) => Number((/rotate\(([-\d.]+)/.exec(document.querySelector(`${sel} [data-part="indicator"]`)?.getAttribute('transform') ?? '') ?? [])[1])), needles.map((name) => inPreview(ids[name])));
-    now.forEach((a, i) => angles[i].push(a));
-    await page.waitForTimeout(50);
-  }
+  // Compare all five needles over the same three seconds in page time.
+  // A fixed number of Playwright round trips samples very different spans.
+  const angles = await page.evaluate(sels => new Promise(resolve => {
+    const values = sels.map(() => []);
+    const start = performance.now();
+    const frame = () => {
+      sels.forEach((sel, i) => {
+        const transform = document.querySelector(sel + ' [data-part="indicator"]')?.getAttribute('transform') ?? '';
+        values[i].push(Number(/rotate\(([-\d.]+)/.exec(transform)?.[1]));
+      });
+      if (performance.now() - start < 3000) requestAnimationFrame(frame);
+      else resolve(values);
+    };
+    frame();
+  }), needles.map(name => inPreview(ids[name])));
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   check('Ballistics: one signal, five needles, each where its ballistics put it; the PPM reads higher than the lazy needle', () => {
     for (let i = 0; i < needles.length; i += 1) assert.ok(new Set(angles[i]).size > 4, `${needles[i]} moves`);
@@ -641,13 +650,11 @@ try {
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   });
   await kit.settle(500);
-  await kit.preview(true);
-  const swing = [[], []];
-  for (let k = 0; k < 90; k += 1) {
-    const now = await page.evaluate((sels) => sels.map((sel) => Number((/rotate\(([-\d.]+)/.exec(document.querySelector(`${sel} [data-part="indicator"]`)?.getAttribute('transform') ?? '') ?? [])[1])), [inPreview(ids.Jumps), inPreview(ids.Lazy)]);
-    now.forEach((a, i) => swing[i].push(a));
-    await page.waitForTimeout(30);
-  }
+  // The largest step is meaningful only between consecutive frames. A slow
+  // round trip to the driver can skip most of the sweep.
+  // Allow the 300 ms delay, 1600 ms Self-test and 1400 ms Lazy fall.
+  const sweep = await playFrames(page, startFrames, [ids.Jumps, ids.Lazy], 3300, () => kit.preview(true));
+  const swing = [0, 1].map(i => groupOf(sweep, i).map(s => Number(s.indicator?.match(/transform="rotate\(([-\d.]+)/)?.[1])));
   check('Ballistics: Self-test on a Lazy needle lags the sweep it draws on one that jumps, and settles where the other does, without a jump', () => {
     const [jumps, lazy] = swing;
     const span = (list) => Math.max(...list) - Math.min(...list);

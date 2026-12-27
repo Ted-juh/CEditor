@@ -102,26 +102,37 @@ try {
   });
 
   // Fly away: the away flight first, then the flight back, never both at once.
-  const flight = () => page.evaluate((sel) => {
-    const tick = document.querySelector(`${sel} [data-tick]`).closest('[data-word-piece]');
-    const [animation] = tick?.getAnimations() ?? [];
-    const [first] = animation?.effect.getKeyframes() ?? [];
-    return { count: tick?.getAnimations().length ?? 0, way: !animation ? 'none' : first?.opacity === '0' ? 'back' : 'away' };
-  }, inPreview(ids.FlyAway));
   const [fx, fy] = await centre(ids.FlyAway);
+  // Arm before dispatch. On a busy page the first flight can finish before
+  // doubleClick returns. Keep the order and any overlapping animations.
+  const flight = await page.evaluateHandle((sel) => {
+    const phases = [];
+    let frame;
+    function observe() {
+      const tick = document.querySelector(`${sel} [data-tick]`)?.closest('[data-word-piece]');
+      const animations = tick?.getAnimations() ?? [];
+      if (animations.length) {
+        const [first] = animations[0].effect.getKeyframes();
+        const way = first?.opacity === '0' ? 'back' : 'away';
+        if (phases.at(-1)?.way !== way || phases.at(-1)?.count !== animations.length) {
+          phases.push({ count: animations.length, way });
+        }
+      }
+      frame = requestAnimationFrame(observe);
+    }
+    observe();
+    return () => { cancelAnimationFrame(frame); return phases; };
+  }, inPreview(ids.FlyAway));
   await doubleClick(page, [fx, fy]);
-  await page.waitForTimeout(150);
-  const leaving = await flight();
-  await page.waitForTimeout(800);
-  const returning = await flight();
-  await kit.settle(1400);
+  await kit.settle(2350);
+  const phases = await flight.evaluate(stop => stop());
+  await flight.dispose();
   const home = await page.evaluate((sel) => ({
     running: document.querySelector(sel).getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
     ticks: document.querySelectorAll(`${sel} [data-tick]`).length,
   }), inPreview(ids.FlyAway));
   check('Ticks: Fly away flies the ticks off on a double-click, then back, one flight at a time', () => {
-    assert.deepEqual(leaving, { count: 1, way: 'away' });
-    assert.deepEqual(returning, { count: 1, way: 'back' });
+    assert.deepEqual(phases, [{ count: 1, way: 'away' }, { count: 1, way: 'back' }]);
     assert.equal(home.running, 0);
     assert.ok(home.ticks > 20, `${home.ticks}`);
   });
@@ -206,9 +217,22 @@ try {
   const words = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} [data-emitted-word]`)].map((n) => n.textContent.trim()), inPreview(ids.NumberStream));
   const [nx, ny] = await centre(ids.NumberStream);
   await page.mouse.move(nx, ny - 10);
+  // Read words as the page emits them. The last move alone can arrive
+  // after earlier words have faded, even during a continuous drag.
+  const stream = await page.evaluateHandle((sel) => {
+    const control = document.querySelector(sel);
+    let peak = [];
+    const observer = new MutationObserver(() => {
+      const visible = [...control.querySelectorAll('[data-emitted-word]')].map(n => n.textContent.trim());
+      if (visible.length > peak.length) peak = visible;
+    });
+    observer.observe(control, { childList: true, subtree: true });
+    return () => { observer.disconnect(); return peak; };
+  }, inPreview(ids.NumberStream));
   await page.mouse.down();
   await page.mouse.move(nx + 50, ny - 30, { steps: 10 });
-  const streaming = await words();
+  const streaming = await stream.evaluate(stop => stop());
+  await stream.dispose();
   await page.mouse.up();
   await kit.settle(1200);
   const flown = await words();

@@ -20,10 +20,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { attentionRun, sampleDemo } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Orbit/', import.meta.url);
@@ -71,7 +73,6 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         meters: all('.obm-meter').map((r) => Math.round(num(r, 'height'))), sparks: all('.obm-spark').length,
         shadows: all('.obm-shadow').length, scope: all('.obm-scope').map((p) => p.getAttribute('points').split(' ').length),
         links: all('.obm-link').map((l) => num(l, 'opacity')), lineups: Math.max(0, ...all('.obm-lineup').map((l) => num(l, 'opacity'))),
-        moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
@@ -105,10 +106,7 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && run.every((s) => s.demo === ''));
     });
     await kit.wire();
-    await kit.preview(true);
-    await kit.settle(300);
-    await kit.forgetSent();
-    const run = await sample([ids.Drag, ids.Speed], 6500, 40);
+    const run = await sampleDemo(kit, sample, [ids.Drag, ids.Speed], 6500);
     await shot('orbit-1-demo');
     const sent = await kit.sent();
     check('Demo: satellites carried to new orbits by a hand of its own; the whole orbit swelling in speed', () => {
@@ -182,10 +180,11 @@ try {
 
   if (want('attention')) {
     ids = await open('Attention');
-    await kit.preview(true);
-    const attention = await sample([ids.Pulse, ids.Breathe, ids.LookHere], 5200, 100);
+    const { attention, missing, still } = await attentionRun(page, kit, ids, sample);
     check('Attention: Pulse and Breathe move the whole orbit; Look here when its script plays it', () => {
-      for (const run of attention) assert.ok(run.some((s) => s.moving.length), JSON.stringify(run.at(-1).moving));
+      assert.deepEqual(missing, [], 'controls without an Attention animation start');
+      assert.deepEqual(still, [], 'controls without a visible Attention effect');
+      assert.ok(attention.every(run => run.length > 0));
       assert.ok(attention.every((run) => run.every((s) => s.demo === '')));
     });
   }

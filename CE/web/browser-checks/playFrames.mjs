@@ -57,3 +57,107 @@ export async function opacityRun(page, selector, duration, act) {
     await run.dispose();
   }
 }
+
+// A short scripted Look Here can finish between two timer samples under load.
+// Observe the real CSS starts from Preview mount through the full sample window.
+// A delayed animation cancelled before it starts must not count as played.
+export async function attentionRun(page, kit, ids, sample) {
+  const controls = [ids.Pulse, ids.Breathe, ids.LookHere];
+  const watch = await page.evaluateHandle((controls) => {
+    const seen = new Set();
+    const moved = new Map();
+    function measure(control, name) {
+      const id = control.dataset.controlId;
+      // Only the whole control counts. Pulse scales it, Breathe fades it,
+      // and Look Here lifts it. Check the rendered effect, not just its name.
+      const animation = control.getAnimations().find(a => a.animationName?.startsWith('ce-kf-') && (!name || a.animationName === name));
+      if (animation && !moved.has(id)) {
+        const { duration, delay } = animation.effect.getTiming();
+        const original = animation.currentTime;
+        animation.pause();
+        try {
+          const values = [];
+          for (let step = 0; step <= 10; step++) {
+            animation.currentTime = delay + duration * step / 10;
+            const box = control.getBoundingClientRect();
+            values.push(id === controls[0] ? box.width : id === controls[1]
+              ? Number(getComputedStyle(control).opacity) : box.top);
+          }
+          if (Math.max(...values) - Math.min(...values) > 0.01) moved.set(id, animation.animationName);
+        } finally {
+          animation.currentTime = original;
+          animation.play();
+        }
+      }
+    }
+    // The short, scripted lift can already be gone when Chromium delivers
+    // animationstart. Measure on style application, still requiring a real
+    // start for the same name below.
+    const lift = new MutationObserver(records => {
+      for (const { target } of records) {
+        if (target.dataset.controlId !== controls[2] || !target.matches('.preview-surface [data-control-id]')) continue;
+        measure(target);
+        if (moved.has(controls[2])) return lift.disconnect();
+      }
+    });
+    lift.observe(document, { subtree: true, attributeFilter: ['style'] });
+    let finish;
+    const allStarted = new Promise(resolve => { finish = resolve; });
+    function start(event) {
+      const control = event.target;
+      const id = control.dataset.controlId;
+      if (!controls.includes(id) || !control.matches('.preview-surface [data-control-id]') ||
+          !event.animationName.startsWith('ce-kf-') || event.pseudoElement) return;
+      seen.add(id);
+      if (moved.get(id) !== event.animationName) {
+        moved.delete(id);
+        measure(control, event.animationName);
+      }
+      if (controls.every(key => seen.has(key))) finish();
+    }
+    document.addEventListener('animationstart', start, true);
+    return {
+      // A cold panel script can start late at 4× CPU throttling. Allow time
+      // for startup only if a start is still missing after sampling.
+      async missing() {
+        let timer;
+        try {
+          await Promise.race([allStarted, new Promise(resolve => { timer = setTimeout(resolve, 10000); })]);
+          return { missing: controls.filter(id => !seen.has(id)), still: controls.filter(id => !moved.has(id)) };
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      stop() {
+        lift.disconnect();
+        document.removeEventListener('animationstart', start, true);
+      },
+    };
+  }, controls);
+  try {
+    await kit.preview(true);
+    const attention = await sample(controls, 5200, 100);
+    return { attention, ...await watch.evaluate(w => w.missing()) };
+  } finally {
+    await watch.evaluate(w => w.stop());
+    await watch.dispose();
+  }
+}
+
+// Mount with time paused so the driver's Preview click cannot consume the
+// first drawing pass. Advance both the Demo and the timer reading its values.
+export async function sampleDemo(kit, sample, ids, ms, interval = 40) {
+  const { page } = kit;
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    await kit.preview(true);
+    await page.clock.runFor(300);
+    await kit.forgetSent();
+    const recording = sample(ids, ms, interval);
+    // The timer resolves on its first tick at or beyond ms.
+    await page.clock.runFor(Math.ceil(ms / interval) * interval);
+    return await recording;
+  } finally {
+    await page.clock.resume();
+  }
+}

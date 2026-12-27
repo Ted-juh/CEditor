@@ -23,6 +23,7 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Transport/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -156,18 +157,48 @@ try {
 
   if (want('position')) {
     ids = await open('Position');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.BarOdometer, ids.BarProgress, ids.LoopSweep, ids.CountInThrown], 6000, 20);
+    // Count-in starts as Preview mounts. Its first number can be gone by
+    // the time Preview returns to Node, so collect the actual text changes.
+    // Give the first beat a frame before a slow mount can consume it.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const countIn = await page.evaluateHandle(sel => {
+      const counts = new Set();
+      const mount = new MutationObserver(() => {
+        const control = document.querySelector(sel);
+        if (!control) return;
+        mount.disconnect();
+        const collect = () => {
+          for (const text of control.querySelectorAll('.tr-count')) counts.add(text.textContent);
+        };
+        collect();
+        changes = new MutationObserver(collect);
+        changes.observe(control, { subtree: true, childList: true, characterData: true });
+      });
+      let changes;
+      mount.observe(document.body, { subtree: true, childList: true });
+      return { counts, stop() { mount.disconnect(); changes?.disconnect(); } };
+    }, inPreview(ids.CountInThrown));
+    let run, counts;
+    try {
+      await kit.preview(true);
+      const sampling = sample([ids.BarOdometer, ids.BarProgress, ids.LoopSweep, ids.CountInThrown], 6000, 20);
+      await page.clock.runFor(6016);
+      run = await sampling;
+      counts = await countIn.evaluate(state => [...state.counts]);
+    } finally {
+      await page.clock.resume();
+      await countIn.evaluate(state => state.stop());
+      await countIn.dispose();
+    }
     await shot('transport-3-position');
-    check('Position: the bar rolls over; the line fills through each bar; the loop goes round; the count-in thrown', () => {
+    check('Position: the bar rolls over; the line fills through each bar; the loop goes round; all four count-in numbers appear', () => {
       assert.ok(run[0].some((s) => s.roll) && run[0].some((s) => !s.roll));
       const widths = run[1].map((s) => s.progress);
       assert.ok(widths.some((w, i) => i && w < widths[i - 1] - 50), 'fills and starts again');
       const heads = run[2].map((s) => s.loopHead);
       assert.ok(heads.some((x, i) => i && x < heads[i - 1] - 50), 'comes round');
       assert.ok(run[2].every((s) => s.beats < 8.01), 'inside its two bars');
-      assert.deepEqual([...new Set(run[3].flatMap((s) => s.counts))].sort(), ['1', '2', '3', '4']);
+      assert.deepEqual([...new Set([...counts, ...run[3].flatMap((s) => s.counts)])].sort(), ['1', '2', '3', '4']);
     });
   }
 

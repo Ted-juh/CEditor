@@ -17,6 +17,7 @@ set (found "")
 
 file (GLOB_RECURSE own LIST_DIRECTORIES false
       "${SOURCES}/*.h" "${SOURCES}/*.hpp" "${SOURCES}/*.cpp" "${SOURCES}/*.txt" "${SOURCES}/*.cmake" "${SOURCES}/*.cmd"
+      "${SOURCES}/*.in" "${SOURCES}/*.desktop" "${SOURCES}/*.svg"
       "${SOURCES}/../web/src/Informant/*" "${SOURCES}/../web/informant.html" "${SOURCES}/../web/vite.informant.config.js")
 foreach (file IN LISTS own)
     if (file MATCHES "CheckNoJuce\\.cmake$")

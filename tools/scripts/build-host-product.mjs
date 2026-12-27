@@ -39,7 +39,7 @@ const REPO = path.resolve(HERE, '../..');
 /** HoSTage's own installer identity (HostageManifest.h, hostageOwnAppId). Only HoSTage's own
  *  packaging (tools/installer/hostage-windows.json, with --official-hostage) may build with it: a
  *  product carrying it would be a creator, and would share HoSTage's data folder and installer. */
-export const HOSTAGE_OWN_APP_ID = '65AA2836-54F6-4465-A9E1-C2DB912EED34';
+export const HOSTAGE_OWN_APP_ID = '6CD338E9-0864-4072-894C-B4AC9BEAE5DF';
 
 const GUID = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
 

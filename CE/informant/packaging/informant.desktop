@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=INFOrmant
+GenericName=MIDI monitor
+Comment=See every MIDI message as it arrives, named
+Exec=INFOrmant
+Icon=informant
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+Keywords=MIDI;monitor;SysEx;synth;
+StartupWMClass=INFOrmant
