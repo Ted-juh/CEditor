@@ -2013,8 +2013,9 @@ add_test(NAME SonicAnalysisWorker
 ce_configure_test(HoSTageSonicAnalysisWorkerTests)
 
 # Characterise the existing JSON reader and writer without touching saved documents.
+add_subdirectory("${CE_ROOT}/core/value")
 add_executable(MoValueCorpusTests "${CE_ROOT}/tests/MoValueCorpusTests.cpp")
-target_link_libraries(MoValueCorpusTests PRIVATE juce::juce_core)
+target_link_libraries(MoValueCorpusTests PRIVATE cv_value juce::juce_core)
 ce_configure_test(MoValueCorpusTests)
 add_test(NAME MoValueCorpus COMMAND MoValueCorpusTests)
 set_tests_properties(MoValueCorpus PROPERTIES WORKING_DIRECTORY "${CE_ROOT}")
@@ -2430,7 +2431,7 @@ add_executable(MoJsonWriterTests
 )
 target_compile_features(MoJsonWriterTests PRIVATE cxx_std_23)
 target_include_directories(MoJsonWriterTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(MoJsonWriterTests PRIVATE ce_sqlite juce::juce_core juce::juce_cryptography)
+target_link_libraries(MoJsonWriterTests PRIVATE cv_value ce_sqlite juce::juce_core juce::juce_cryptography)
 add_test(NAME MoJsonWriters COMMAND MoJsonWriterTests)
 ce_configure_test(MoJsonWriterTests)
 

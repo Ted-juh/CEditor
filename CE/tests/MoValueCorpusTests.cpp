@@ -1,6 +1,7 @@
 // Characterisation only. Never write a corpus file. Inspect the original tokens as
 // well as JSON::toString output, since parsing alone can already lose information.
 #include "MoCorpusFiles.h"
+#include "MoJsonComparison.h"
 #include <juce_core/juce_core.h>
 #include <algorithm>
 #include <bit>
@@ -234,7 +235,13 @@ void compare (Text input, Text output, Report& report)
     else if (exact && input != output) report.note ("formatting only", 0);
 }
 
-void measure (const fs::path& file, Report& report)
+struct Migration
+{
+    Report tokens;
+    moCorpus::Comparison original, oldSave, newSave;
+};
+
+void measure (const fs::path& file, Report& report, Migration& migration)
 {
     const auto name = file.generic_u8string();
     report.file.assign (reinterpret_cast<const char*> (name.data()), name.size());
@@ -248,10 +255,23 @@ void measure (const fs::path& file, Report& report)
         report.note ("parse rejected", 0, result.getErrorMessage().toStdString());
         return;
     }
-    const auto saved = juce::JSON::toString (root, true);
-    juce::var again;
-    if (juce::JSON::parse (saved, again).failed()) report.note ("output rejected", 0);
-    compare (input, saved.toStdString(), report);
+    migration.original.file = migration.oldSave.file = migration.newSave.file = report.file;
+    const auto value = cv::parse (input);
+    migration.original.compare (root, value, "$");
+    const auto saved = juce::JSON::toString (root, true).toStdString();
+    compare (input, saved, report);
+    {
+        const auto again = moCorpus::readOld (saved);
+        migration.oldSave.compare (again, cv::parse (saved), "$");
+    }
+
+    const auto rewritten = cv::write (value);
+    if (cv::parse (rewritten) != value) throw std::runtime_error ("cv round trip changed a value");
+    migration.newSave.compare (moCorpus::readOld (rewritten), value, "$");
+    // The existing token observer uses from_chars independently of both
+    // readers. A reader and writer agreeing on a wrong value must still fail.
+    migration.tokens.file = report.file;
+    compare (input, rewritten, migration.tokens);
 }
 
 // Keep boundary examples separate so a zero in the real corpus stays a zero.
@@ -294,11 +314,23 @@ int main()
     {
         checkObserver();
         showBoundaryCases();
-        const auto total = moCorpus::forEachDocument ([&] (const fs::path& file) { measure (file, report); });
+        Migration migration;
+        const auto total = moCorpus::forEachDocument ([&] (const fs::path& file) { measure (file, report, migration); });
         std::cout << "Documents " << total << "\nObservation | count | first example (zero-based offset)\n";
         for (const auto& [name, row] : report.rows)
             std::cout << name << " | " << row.count << " | " << row.example << '\n';
-        return report.rows.at ("parse rejected").count || report.rows.at ("output rejected").count ? 1 : 0;
+        migration.original.report ("Readers on original");
+        migration.oldSave.report ("Readers on JUCE output");
+        migration.newSave.report ("Readers on cv output");
+        for (auto name : { "integer changed", "double bits changed", "numeric type changed", "structure changed",
+                           "string changed", "key order or name changed" })
+        {
+            const auto& row = migration.tokens.rows.at (name);
+            if (row.count) throw std::runtime_error (std::string ("cv ") + name + " " + row.example);
+        }
+        if (report.rows.at ("parse rejected").count) return 1;
+        std::cout << "cv preserved all types, values and order\n";
+        return 0;
     }
     catch (const std::exception& e)
     {
