@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sampleFromMount } from './playFrames.mjs';
+import { sampleDemo, sampleFromMount } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
@@ -127,10 +127,7 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && run.every((s) => !s.demo && !s.held.length), JSON.stringify(run.at(-1)));
     });
     await kit.wire();
-    await kit.preview(true);
-    await kit.settle(300);
-    await kit.forgetSent();
-    const run = await sample([ids.Rock, ids.Breakbeat, ids.FourOnTheFloor], 3000, 25);
+    const run = await sampleDemo(kit, sample, [ids.Rock, ids.Breakbeat, ids.FourOnTheFloor], 3000, 25);
     await shot('drumpads-1-demo');
     const quiet = await noteOns();
     check('Demo: each grid strikes a groove by itself in Preview, the header naming what it strikes', () => {
