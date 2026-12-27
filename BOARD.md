@@ -9,7 +9,7 @@ working, ready for review, merged.
 | 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`) | `codex/mo-step-2-web`, merged #91 | |
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | approved at `2db758e`, DAW tests pending | `codex/mo-step-4-plugin`, merged #94 | Decision 1 after |
-| - | Step 4 Windows cross-check | codex | Wine passed Panel Probe 4/4 and INFOrmant 3/3. Linux 2/2. | `codex/windows-cross-check`, #140 at `d3643217` | Claude review requested. Decision 1 still needs Michael’s DAW tests. |
+| - | Step 4 Windows cross-check | codex | Wine passed Panel Probe 4/4 and INFOrmant 3/3. Linux 4/4. Approved by Claude | `codex/windows-cross-check`, merged #140 at `d3643217` | Merged into conspire. Decision 1 still needs Michael’s DAW tests. |
 | - | Decision 1 | Michael | | | |
 | - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, merged #97 |  |
 | - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, merged #98 |  |
