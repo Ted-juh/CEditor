@@ -19,10 +19,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { sampleDemo } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/', import.meta.url);
@@ -94,10 +96,7 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && run.every((s) => !s.spm) && distinct(run, 'value') === 1, JSON.stringify(run[0]));
     });
     await kit.wire();
-    await kit.preview(true);
-    await kit.settle(300);
-    await kit.forgetSent();
-    const run = await sample([ids.Count, ids.Wander], 7000, 40);
+    const run = await sampleDemo(kit, sample, [ids.Count, ids.Wander], 7000);
     await shot('spinner-1-number-demo');
     const sent = await kit.sent();
     check('Number Demo: Count goes a step at a time up from its value and back down, round again', () => {
@@ -126,9 +125,7 @@ try {
     });
 
     ids = await open('Range', 'Demo');
-    await kit.preview(true);
-    await kit.settle(300);
-    const range = await sample([ids.Count, ids.Wander], 6000, 40);
+    const range = await sampleDemo(kit, sample, [ids.Count, ids.Wander], 6000);
     await shot('spinner-2-range-demo');
     check('Range Demo: Count spreads the ends a step each way and closes them; Wander moves each, low never past high', () => {
       const lows = changes(range[0], 'low').map(Number);

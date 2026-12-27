@@ -100,3 +100,22 @@ export async function attentionRun(page, kit, ids, sample) {
     await watch.dispose();
   }
 }
+
+// Mount with time paused so the driver's Preview click cannot consume the
+// first drawing pass. Advance both the Demo and the timer reading its values.
+export async function sampleDemo(kit, sample, ids, ms) {
+  const { page } = kit;
+  const interval = 40;
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    await kit.preview(true);
+    await page.clock.runFor(300);
+    await kit.forgetSent();
+    const recording = sample(ids, ms, interval);
+    // The timer resolves on its first tick at or beyond ms.
+    await page.clock.runFor(Math.ceil(ms / interval) * interval);
+    return await recording;
+  } finally {
+    await page.clock.resume();
+  }
+}
