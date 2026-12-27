@@ -39,7 +39,7 @@ working, ready for review, merged.
 | - | Shared monitor list module | codex | merged #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
 | - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, ready #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
 | - | INFOrmant Stash | codex | Linux build, 230 checks, no-JUCE, JACK, 33 web tests and both Chromium checks passed | `codex/informant-stash`, ready #133 at `a3c471b2` | Claude approved. After #132. |
-| - | INFOrmant Interrogate | codex | 35 tests and both Chromium checks passed | `codex/informant-interrogate`, ready #135 at `6dee5f95` | Claude approved. After #132. |
+| - | INFOrmant Interrogate | codex | 36 tests and both Chromium checks passed | `codex/informant-interrogate`, #135 at `db909968` | Reply ID follow-up awaiting Claude review. After #132. |
 | 9.3 | Shared device profiles | codex | Revised after Claude review. Shared installer library awaits owner decision | [PROFILES.md](PROFILES.md) | Proposal only. 9.2 remains paused. |
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | merged #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
