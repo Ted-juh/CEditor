@@ -120,3 +120,11 @@ For #135 with a DeepMind set to device ID 3 and a profile default of 0, check th
 With a real synth, queue “Who is there?” behind a long dump known to be safe for that synth. Check the two-second reply window starts after the output accepts the request. A quick reply should count and an earlier unrelated reply should not.
 
 With Thru off, press **Send a test note** and immediately switch from output A to output B. Monitor both ports. A should receive middle C and its release. B should receive neither. Repeat with None, then let a normal test note play for 300 ms.
+
+## #132 and #138 · INFOrmant on Linux (ALSA), with a USB synth
+
+JACK is gone from INFOrmant (2026-12-27), and the container has no sound hardware, so ALSA itself is only exercised on your Linux PC. Build with `cmake -S CE/informant -B build/informant -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/informant && ctest --test-dir build/informant`; three tests should pass, including `INFOrmantMidiLoop`. Then start `build/informant/INFOrmant`:
+1. Tick the synth's input and play: notes and knobs appear.
+2. Unplug the USB cable: the input says it is waiting. Plug it back in: it reopens by itself, no click.
+3. Choose the synth as the output and press **Send a test note**: it plays middle C.
+4. Mark the input for thru, with a second program (a DAW, or `aseqdump -p "INFOrmant Out"`) on the output: what you play arrives there.
