@@ -24,6 +24,7 @@
 #include <thread>
 #include <vector>
 
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -39,15 +40,22 @@ struct JackServer
 {
     pid_t pid = -1;
 
+    // A 21 ms cycle (1024 frames) and a 10 s client timeout: nothing here needs low latency, and with
+    // every core busy a 5 ms cycle and JACK's default timeout made the server drop its clients (and the
+    // test abort). The server dies with the test (PR_SET_PDEATHSIG), even when the test is killed or
+    // aborts, so a failed run never leaves a server behind to trouble the next one.
     explicit JackServer (const std::string& name)
     {
+        const pid_t parent = getpid();
         pid = fork();
         if (pid == 0)
         {
+            if (prctl (PR_SET_PDEATHSIG, SIGTERM) != 0 || getppid() != parent)
+                _exit (125);
             if (std::freopen ("/dev/null", "w", stdout) == nullptr || std::freopen ("/dev/null", "w", stderr) == nullptr)
                 _exit (126);
-            execlp ("jackd", "jackd", "--no-realtime", "-n", name.c_str(),
-                    "-d", "dummy", "-r", "48000", "-p", "256", (char*) nullptr);
+            execlp ("jackd", "jackd", "--no-realtime", "-t", "10000", "-n", name.c_str(),
+                    "-d", "dummy", "-r", "48000", "-p", "1024", (char*) nullptr);
             _exit (127);
         }
     }
@@ -104,7 +112,7 @@ int main()
     // The sender: a JACK MIDI output, as a synth's port would be. Retried until the server is up.
     libremidi::output_configuration outConfig;
     std::unique_ptr<libremidi::midi_out> sender;
-    for (int attempt = 0; attempt < 50 && ! sender; ++attempt)
+    for (int attempt = 0; attempt < 150 && ! sender; ++attempt)   // up to 15 s on a busy machine
     {
         std::this_thread::sleep_for (100ms);
         libremidi::jack_output_configuration jack;
@@ -170,6 +178,25 @@ int main()
     sender->send_message (0x90, 0x40, 0x64);
     CHECK (collect (queue, 1, 500ms).empty());
 
+    // A JACK connection made a moment ago may not carry a message yet: one sent before it does is
+    // lost, and how long that takes depends on the machine's load (a fixed 200 ms pause failed one
+    // run in about twelve with every core busy). So rather than wait a fixed time, send a controller
+    // (CC 127) until one arrives from the port, then let any stragglers in and drop them.
+    auto inputCarries = [&] (libremidi::midi_out& from, int portId)
+    {
+        for (int i = 0; i < 100; ++i)
+        {
+            from.send_message (0xB0, 0x7F, 0x00);
+            for (auto& m : collect (queue, 1, 100ms))
+                if (m.portId == portId)
+                {
+                    collect (queue, 1000, 300ms);
+                    return true;
+                }
+        }
+        return false;
+    };
+
     // Ticked again, then the synth goes away and comes back: it is reopened without a click.
     // This does what the app does: reconcile the moment the observer says something changed
     // (when the port may still be listed), and once more a little later (Main.cpp).
@@ -204,7 +231,7 @@ int main()
     synth = find (inputs.ports(), "Test Synth");
     CHECK (synth.has_value() && synth->open);
 
-    std::this_thread::sleep_for (200ms);
+    CHECK (synth.has_value() && inputCarries (*sender, synth->id));
     sender->send_message (0x90, 0x41, 0x50);
     auto after = collect (queue, 1, 3s);
     CHECK (after.size() == 1 && after[0].bytes == std::vector<uint8_t> ({ 0x90, 0x41, 0x50 }));
@@ -232,7 +259,7 @@ int main()
         synth = find (inputs.ports(), "Test Synth");
         CHECK (second && second->open && synth && synth->open && second->id != synth->id);
 
-        std::this_thread::sleep_for (200ms);
+        CHECK (inputCarries (*other, second->id));
         sender->send_message (0x90, 0x30, 0x01);
         other->send_message (0x90, 0x31, 0x02);
         auto both = collect (queue, 2, 3s);
@@ -291,6 +318,28 @@ int main()
 
     std::atomic<int> outputChanges { 0 };
     MidiOutputs outputs ([&] { ++outputChanges; });
+
+    // The same for the output: until the receiver hears a probe, the connection is not there yet.
+    // An output the observer has not seen come back is reconciled and tried again.
+    auto outputCarries = [&]
+    {
+        const std::vector<uint8_t> probe { 0xB0, 0x7F, 0x00 };
+        for (int i = 0; i < 100; ++i)
+        {
+            if (! outputs.send (probe).empty())
+            {
+                std::this_thread::sleep_for (100ms);
+                outputs.reconcile();
+                continue;
+            }
+            if (! heardWithin (1, 100ms).empty())
+            {
+                heardWithin (1000, 300ms);
+                return true;
+            }
+        }
+        return false;
+    };
     CHECK (outputs.setApi ("jack").empty());
     std::optional<OutputState> target;
     for (auto& o : outputs.ports())
@@ -304,7 +353,7 @@ int main()
         for (auto& o : outputs.ports())
             if (o.handle == target->handle)
                 CHECK (o.chosen && o.open);
-        std::this_thread::sleep_for (200ms);
+        CHECK (outputCarries());
 
         // Send: a note and a SysEx patch, as the page's Send does.
         const std::vector<uint8_t> note { 0x90, 0x45, 0x30 }, patch { 0xF0, 0x41, 0x10, 0x00, 0x11, 0xF7 };
@@ -378,7 +427,7 @@ int main()
         }
         std::this_thread::sleep_for (MidiInputs::settleMillis * 1ms);
         outputs.reconcile();
-        std::this_thread::sleep_for (200ms);
+        CHECK (outputCarries());   // reopened without a click, and carrying
         CHECK (outputs.send (note).empty());
         got = heardWithin (1, 3s);
         CHECK (got.size() == 1 && got[0] == note);
