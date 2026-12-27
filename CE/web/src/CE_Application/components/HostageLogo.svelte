@@ -5,7 +5,7 @@
   aria-labelledby="hostage-logo-title"
   xmlns="http://www.w3.org/2000/svg"
 >
-  <title id="hostage-logo-title">Hostage</title>
+  <title id="hostage-logo-title">HoSTage</title>
 
   <g class="device">
     <rect class="device-shell" x="2" y="2" width="70" height="68" rx="8" />

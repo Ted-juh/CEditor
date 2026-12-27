@@ -1526,7 +1526,7 @@
               onclick={() => saveChainToLibrary(focusedPart.partId)}
               data-testid="host-save-chain">Save chain</button>
       <button type="button"  onclick={() => saveRackToLibrary()}
-              title="Save the complete Hostage rack and performance settings to the library"
+              title="Save the complete HoSTage rack and performance settings to the library"
               data-testid="host-save-rack">Save rack</button>
     </div>
   {/snippet}

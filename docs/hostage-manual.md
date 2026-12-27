@@ -1,12 +1,12 @@
 # HoSTage manual
 
-HoSTage is the instrument host built into CEditor: a rack of instruments for playing live. This
+HoSTage hosts a rack of instruments for playing live. This
 manual explains it in plain language, from building a rack to playing a set, and how to put your
 own pages of knobs on a MIDI controller — including the screen of an M-Audio CTRL49 keyboard.
 
 It is written for the beta. Where something is unfinished or works differently from what you would
-expect, it says so in a note marked **Not finished yet**. The CEditor manual covers the rest of the
-program: building panels, binding them to synths and exporting plugins.
+expect, it says so in a note marked **Not finished yet**. The CEditor manual explains how to build
+panels, bind them to synths and export plugins.
 
 > **Windows first.** Loading plugins into HoSTage, showing their windows, and driving the CTRL49 work
 > on Windows only. On other systems HoSTage opens and you can look around, but plugins do not load.
@@ -931,8 +931,8 @@ the folder and says that the installer is the part it skipped. The folder works 
 building again after installing Inno Setup adds the installer. The utility says before you press
 the button whether Inno Setup was found.
 
-**The Creator licence.** A CEditor built to require one asks for a **Creator licence** before it
-builds. Paste the contents of your `.celicence` file into the box, and press **Install licence**.
+**The Creator licence.** If your build of HoSTage requires a **Creator licence**, it asks before
+building a product. Paste the contents of your `.celicence` file into the box, and press **Install licence**.
 **Remove licence** takes it off this computer. The beta does not ask for one.
 
 > **Not finished yet:**
