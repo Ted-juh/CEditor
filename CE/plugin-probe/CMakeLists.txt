@@ -32,13 +32,31 @@ make_clapfirst_plugins(
     PLUGIN_FORMATS CLAP VST3
     ASSET_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins")
 
+if(MINGW)
+    # The module inside a Windows bundle has the bundle's name, without MinGW's lib prefix.
+    set_target_properties(PanelProbe_vst3 PROPERTIES PREFIX "")
+endif()
+
 enable_testing()
 add_executable(knob-test tests/KnobTest.cpp)
 target_include_directories(knob-test PRIVATE src)
 add_test(NAME Knob COMMAND knob-test)
-add_executable(plugin-test tests/PluginTest.cpp src/Entry.cpp)
-target_link_libraries(plugin-test PRIVATE probe-core)
-add_test(NAME Plugin COMMAND plugin-test)
+add_executable(plugin-test tests/PluginTest.cpp)
+if(WIN32)
+    target_include_directories(plugin-test PRIVATE src)
+    target_link_libraries(plugin-test PRIVATE clap)
+    add_dependencies(plugin-test PanelProbe_clap)
+    add_test(NAME Plugin COMMAND plugin-test WORKING_DIRECTORY "$<TARGET_FILE_DIR:PanelProbe_clap>")
+
+    add_executable(vst3-test tests/Vst3Test.cpp)
+    target_include_directories(vst3-test PRIVATE "${VST3_SDK_ROOT}")
+    add_dependencies(vst3-test PanelProbe_vst3)
+    add_test(NAME VST3Factory COMMAND vst3-test WORKING_DIRECTORY "$<TARGET_FILE_DIR:PanelProbe_vst3>")
+else()
+    target_sources(plugin-test PRIVATE src/Entry.cpp)
+    target_link_libraries(plugin-test PRIVATE probe-core)
+    add_test(NAME Plugin COMMAND plugin-test)
+endif()
 add_test(NAME Dependencies COMMAND "${CMAKE_COMMAND}"
     "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}" "-DCACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
     "-DCLAP_FILE=$<TARGET_FILE:PanelProbe_clap>" "-DVST3_FILE=$<TARGET_FILE:PanelProbe_vst3>"

@@ -5,6 +5,12 @@
 #include <cstring>
 #include <iostream>
 #include <vector>
+#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
 
 #define CHECK(condition) do { if (!(condition)) { std::cerr << "Failed at line " << __LINE__ << ": " #condition "\n"; std::exit (1); } } while (false)
 
@@ -149,8 +155,16 @@ int main()
     host.name = "Probe test";
     host.version = "1";
     host.get_extension = [] (const clap_host_t*, const char*) -> const void* { return nullptr; };
-    CHECK (clap_entry.init ("Panel Probe.clap"));
-    auto* factory = static_cast<const clap_plugin_factory_t*> (clap_entry.get_factory (CLAP_PLUGIN_FACTORY_ID));
+   #ifdef _WIN32
+    auto module = LoadLibraryW (L".\\Panel Probe.clap");
+    CHECK (module);
+    auto* entry = reinterpret_cast<const clap_plugin_entry_t*> (GetProcAddress (module, "clap_entry"));
+    CHECK (entry && clap_version_is_compatible (entry->clap_version));
+   #else
+    auto* entry = &clap_entry;
+   #endif
+    CHECK (entry->init ("Panel Probe.clap"));
+    auto* factory = static_cast<const clap_plugin_factory_t*> (entry->get_factory (CLAP_PLUGIN_FACTORY_ID));
     CHECK (factory && factory->get_plugin_count (factory) == 1);
     auto* desc = factory->get_plugin_descriptor (factory, 0);
     auto create = [&] {
@@ -205,5 +219,8 @@ int main()
     CHECK (block.midi.empty());
     destroy (reopened);
     destroy (second);
-    clap_entry.deinit();
+    entry->deinit();
+   #ifdef _WIN32
+    CHECK (FreeLibrary (module));
+   #endif
 }
