@@ -3,6 +3,7 @@
   import { available, call, listen } from './bridge.js';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
   import { portKey, tickMessage } from './ports.js';
+  import { createNamer, loadProfile } from './profileNames.js';
   import About from './About.svelte';
 
   let state = $state(null);
@@ -16,11 +17,18 @@
   let showAbout = $state(false);
   let lastError = $state('');
   let list = $state();
+  // The device profiles chosen for inputs, by file name: { summary, namer } or { error }. Only the
+  // ones chosen are read; the library of every profile is some 400 MB.
+  let profiles = $state({});
+  const loading = new Set();
 
   const portNames = $derived(
     Object.fromEntries((state?.ports ?? []).filter((p) => p.open).map((p) => [p.id, p.label || p.displayName])));
   const shown = $derived(filterRows(rows, filterText));
   const openCount = $derived((state?.ports ?? []).filter((p) => p.open).length);
+  // Which profile each open input names its messages from, by the input's number in a batch.
+  const profileByPort = $derived(
+    Object.fromEntries((state?.ports ?? []).filter((p) => p.open && p.profile?.fileName).map((p) => [p.id, p.profile.fileName])));
   const problems = $derived(
     [state?.systemProblem, state?.settingsProblem, state?.saveProblem, lastError].filter(Boolean));
 
@@ -68,6 +76,75 @@
     }
   }
 
+  // A profile the program remembers for an input, read once and kept for as long as the page runs.
+  async function readProfile(fileName) {
+    if (profiles[fileName] || loading.has(fileName)) return;
+    loading.add(fileName);
+    try {
+      const answer = await call('readProfile', { fileName });
+      const loaded = loadProfile(answer?.text ?? '');
+      profiles[fileName] = loaded.ok ? { summary: loaded.summary, namer: createNamer(loaded) } : { error: loaded.error };
+    } catch (e) {
+      profiles[fileName] = { error: e.message };
+    } finally {
+      loading.delete(fileName);
+    }
+  }
+
+  $effect(() => {
+    for (const port of state?.ports ?? []) if (port.profile?.fileName) readProfile(port.profile.fileName);
+  });
+
+  // Checked here before the program keeps it, so a file that is not a profile is refused at once.
+  async function chooseProfile(port, event) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    lastError = '';
+    try {
+      const text = await file.text();
+      const loaded = loadProfile(text);
+      if (!loaded.ok) {
+        lastError = `${file.name}: ${loaded.error}`;
+        return;
+      }
+      const answer = await call('setPortProfile', {
+        displayName: port.displayName, portName: port.portName, deviceName: port.deviceName ?? '',
+        fileName: file.name, text,
+      });
+      // The program answers a refusal with its state and an error beside it (bridge.js). Then
+      // nothing was stored, and the page keeps what it showed: the profile already held under that
+      // name may be another input's.
+      state = answer;
+      if (answer?.error) {
+        lastError = `${file.name}: ${answer.error}`;
+        return;
+      }
+      profiles[file.name] = { summary: loaded.summary, namer: createNamer(loaded) };
+    } catch (e) {
+      lastError = e.message;
+    }
+  }
+
+  async function forgetProfile(port) {
+    lastError = '';
+    try {
+      const answer = await call('setPortProfile', {
+        displayName: port.displayName, portName: port.portName, deviceName: port.deviceName ?? '',
+        fileName: port.profile?.fileName ?? '', text: '',
+      });
+      state = answer;
+      if (answer?.error) lastError = answer.error;
+    } catch (e) {
+      lastError = e.message;
+    }
+  }
+
+  function nameOf(bytes, port) {
+    const fileName = profileByPort[port];
+    return fileName ? profiles[fileName]?.namer?.name(bytes, String(port)) ?? null : null;
+  }
+
   function clear() {
     rows = [];
     dropped = 0;
@@ -80,7 +157,7 @@
       heldWhilePaused += batch?.messages?.length ?? 0;
       return;
     }
-    const result = appendBatch(rows, batch, nextNumber, portNames);
+    const result = appendBatch(rows, batch, nextNumber, portNames, nameOf);
     rows = result.rows;
     nextNumber = result.nextNumber;
     if (follow) {
@@ -163,6 +240,27 @@
             {#if port.error}
               <p class="port-error" role="alert">{port.error}</p>
             {/if}
+            <div class="profile">
+              {#if port.profile?.fileName}
+                {@const chosen = profiles[port.profile.fileName]}
+                <span class="profile-name" title={port.profile.fileName}>
+                  {chosen?.summary?.name ?? port.profile.fileName}
+                </span>
+                {#if chosen?.summary}
+                  <span class="quiet" title="Parameters this profile can name when the synth sends them">
+                    {chosen.summary.recognised} of {chosen.summary.parameters} parameters
+                  </span>
+                {:else if chosen?.error}
+                  <span class="port-error" role="alert">{chosen.error}</span>
+                {/if}
+                <button class="link" onclick={() => forgetProfile(port)}>Forget</button>
+              {:else}
+                <label class="link" title="Choose the device profile of the synth on this input, to see parameter names">
+                  Profile…
+                  <input type="file" accept=".json,application/json" hidden onchange={(e) => chooseProfile(port, e)} />
+                </label>
+              {/if}
+            </div>
           </li>
         {/each}
       </ul>
@@ -174,16 +272,18 @@
 
     <section class="messages">
       <div class="head row">
-        <span>Time</span><span>Input</span><span>Ch</span><span>Message</span><span>Details</span><span>Bytes</span>
+        <span>Time</span><span>Input</span><span>Ch</span><span>Message</span><span>Details</span><span>Parameter</span><span>Bytes</span>
       </div>
       <div class="list" bind:this={list} onscroll={onScroll} data-testid="messages">
         {#each shown as row (row.number)}
-          <div class="row" class:sysex={row.kind === 'SysEx'} class:system={row.channel === null && row.kind !== 'SysEx'}>
+          <div class="row" class:sysex={row.kind === 'SysEx'} class:system={row.channel === null && row.kind !== 'SysEx'}
+               class:plumbing={row.plumbing}>
             <span class="time">{formatTime(row.t)}</span>
             <span class="port" title={row.portName}>{row.portName}</span>
             <span class="ch">{row.channel ?? ''}</span>
             <span class="kind">{row.kind}</span>
             <span class="detail">{row.detail}</span>
+            <span class="parameter" title={row.parameter}>{row.parameter}</span>
             <span class="hex" title={row.hex}>{row.hex}{row.length > row.hex.split(' ').length ? ' …' : ''}</span>
           </div>
         {/each}
@@ -244,7 +344,7 @@
   .warn { color: #fca5a5; }
   .messages { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .list { flex: 1; overflow: auto; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; }
-  .row { display: grid; grid-template-columns: 90px 150px 32px 130px minmax(160px, 1fr) minmax(120px, 1fr);
+  .row { display: grid; grid-template-columns: 90px 150px 32px 130px minmax(140px, 1fr) minmax(140px, 1fr) minmax(110px, 1fr);
     gap: 10px; padding: 2px 12px; white-space: nowrap; }
   .row > span { overflow: hidden; text-overflow: ellipsis; }
   .head { background: #1c1e22; color: #9ca3af; font-size: 11px; text-transform: uppercase;
@@ -253,5 +353,10 @@
   .row.sysex .kind { color: #c4b5fd; }
   .row.system .kind { color: #93c5fd; }
   .time, .hex { color: #9ca3af; }
+  .parameter { color: #fde68a; }
+  .row.plumbing { opacity: 0.55; }
+  .profile { margin: 4px 0 0 24px; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; }
+  .profile .link { margin-top: 0; cursor: pointer; color: #7cb2ff; }
+  .profile-name { color: #e4e4e7; }
   .empty { padding: 24px 12px; font-family: system-ui, sans-serif; }
 </style>
