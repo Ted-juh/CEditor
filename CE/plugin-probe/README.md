@@ -11,7 +11,9 @@ edits immediately. MIDI goes out when processing resumes.
 From the repository root with CMake 3.25 or newer and a C++20 compiler, run the following.
 On Windows use a Visual Studio 2022 x64 Developer shell with Ninja on the path and install the
 WebView2 Runtime. On Linux install pkg-config, GTK 3 with X11 support and WebKitGTK 4.1 development
-packages. Use an X11 session or XWayland with GDK_BACKEND=x11. Other platforms omit the editor.
+packages. The editor embeds through X11. In a Wayland session it picks XWayland by itself, unless
+the host has already started GTK on Wayland: then start the host with GDK_BACKEND=x11.
+Other platforms omit the editor.
 
 ```
 cmake -S CE/plugin-probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
