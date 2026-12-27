@@ -1,6 +1,7 @@
 // INFOrmant's output and MIDI thru on its production bundle: an output picked, a test note sent,
 // an input ticked "Thru", a refusal shown under the picker, and None picked again.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
@@ -19,9 +20,9 @@ try {
     const { pathname } = new URL(route.request().url());
     return route.fulfill({ path: path(`../dist-informant${pathname}`) });
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(profileText => {
     const ports = [{ displayName: 'loopMIDI Port', portName: 'loopMIDI Port', deviceName: '', handle: 'in1',
-                     id: 1, open: true, present: true, wanted: true, thru: false }];
+                     profile: { fileName: 'keys.json' }, id: 1, open: true, present: true, wanted: true, thru: false }];
     const outputs = [
       { displayName: 'Synth', label: 'Synth', portName: 'Synth', deviceName: '', handle: 'o1', present: true, chosen: false, open: false, error: '' },
       { displayName: 'Busy', label: 'Busy', portName: 'Busy', deviceName: '', handle: 'o2', present: true, chosen: false, open: false, error: '' },
@@ -34,6 +35,7 @@ try {
     const state = (error = '') => structuredClone({ apis: [], ports, outputs, error, thruSent: 0, thruFailed: 0 });
     window.informant_call = async (command, args) => {
       window.calls.push([command, structuredClone(args)]);
+      if (command === 'readProfile') return { text: profileText };
       if (command === 'pageReady' || command === 'getState') return state();
       if (command === 'setOutput') {
         for (const o of outputs) { o.chosen = false; o.open = false; o.error = ''; }
@@ -48,7 +50,7 @@ try {
       if (command === 'send') return { ok: true };
       throw new Error(command);
     };
-  });
+  }, await readFile(path('../../profiles/test/behringer-deepmind-12.mo-device.json'), 'utf8'));
   await page.goto('http://informant.test/informant.html');
   const panel = page.getByTestId('output');
   const picker = panel.getByRole('combobox', { name: 'MIDI output' });
@@ -63,6 +65,46 @@ try {
   await page.waitForFunction(() => window.calls.filter(c => c[0] === 'send').length === 2);
   const sends = await page.evaluate(() => window.calls.filter(c => c[0] === 'send').map(c => c[1].bytes));
   assert.deepEqual(sends, [[0x90, 60, 100], [0x80, 60, 0]]);
+
+  const query = page.getByRole('region', { name: 'Interrogate' });
+  const who = query.getByRole('button', { name: 'Who is there?' });
+  await who.click();
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['send', { bytes: [240, 126, 127, 6, 1, 247] }]);
+  await page.evaluate(() => window.informantReceive({ messages: [
+    { port: 1, hex: 'F0 7E 10 06 02 41 41 02 00 00 00 03 00 00 F7', length: 15, t: 1 },
+    { port: 1, hex: 'F0 7E 01 06 02 00 00 0E 1D 00 00 00 01 00 00 00 F7', length: 17, t: 2 },
+    { port: 9, hex: 'F0 7E 00 06 02 42 51 01 00 00 01 02 03 04 F7', length: 15, t: 3 },
+  ] }));
+  await query.getByText(/loopMIDI Port · Roland .*family 321/).waitFor();
+  await query.getByText(/Alesis .*family 29/).waitFor();
+  assert.equal(await query.getByText(/Korg · device/).count(), 0);
+  const patch = query.getByRole('button', { name: 'Ask for the current patch' });
+  async function checkPatch(id, source) {
+    await patch.click();
+    await query.getByText(`device ID ${id}, from ${source}`).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.calls.at(-1)),
+      ['send', { bytes: [240, 0, 32, 50, 32, id, 3, 247] }]);
+  }
+  await checkPatch(0, 'the profile default');
+  const deepMind = { port: 1, hex: 'F0 7E 03 06 02 00 20 32 01 00 00 00 01 00 00 00 F7', length: 17, t: 4 };
+  await who.click();
+  await page.evaluate(reply => window.informantReceive({ messages: [reply] }), deepMind);
+  await checkPatch(3, 'its reply');
+  await checkPatch(3, 'its reply');
+  await who.click();
+  await query.getByText('No identity reply in two seconds.').waitFor();
+  await page.evaluate(() => window.informantReceive({ messages: [
+    { port: 1, hex: 'F0 7E 10 06 02 41 41 02 00 00 00 03 00 00 F7', length: 15, t: 4 },
+  ] }));
+  assert.equal(await query.getByText(/Roland/).count(), 0);
+
+  await checkPatch(0, 'the profile default');
+  await who.click();
+  await page.evaluate(reply => {
+    window.informantReceive({ messages: [reply] });
+    window.informantReceive({ messages: [reply] });
+  }, deepMind);
+  await checkPatch(0, 'the profile default');
 
   const thru = input.getByRole('checkbox', { name: 'Thru' });
   await thru.check();
@@ -89,6 +131,7 @@ try {
   await picker.selectOption({ label: 'None' });
   await panel.getByText(/Nothing is sent/).waitFor();
   assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['setOutput', { none: true }]);
+  assert.ok(await who.isDisabled());
   assert.deepEqual(errors, []);
   console.log('informantOutput: all checks passed');
 } finally {

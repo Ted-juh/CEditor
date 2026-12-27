@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   appendBatch, describeMidi, filterRows, formatTime, noteName, parseHex, ROW_LIMIT,
 } from '../src/Informant/midiDescribe.js';
+import { identityReply, currentPatchRequest } from '../src/Informant/interrogate.js';
 import { chosenOutput, outputStatus, portKey, testNote, tickMessage } from '../src/Informant/ports.js';
 import { readInformantLicences } from '../vite.informant.config.js';
 import { EMBEDDED_PAGES } from '../scripts/embed-web.mjs';
@@ -229,4 +230,48 @@ test('the page asks the program for the output, thru and send by the names Main.
   assert.match(program, /addMember \("warning", loopWarning\(\)\)/);
   for (const field of ['"outputs"', '"thru"', '"thruSent"', '"thruFailed"', '"thruDropped"', '"sendError"', '"chosen"'])
     assert.ok(program.includes(field), `the program's state carries ${field}`);
+});
+
+test('identity replies use one or three manufacturer bytes and 7-bit family and model pairs', () => {
+  const reply = hex => identityReply({ hex, length: hex.split(' ').length });
+  // GAIA's profile test vector, then minilogue xd and A6 Andromeda profile IDs with example revisions.
+  assert.deepEqual(reply('F0 7E 10 06 02 41 41 02 00 00 00 03 00 00 F7'),
+    { maker: 'Roland', device: 16, family: 321, model: 0, version: '0.3.0.0' });
+  assert.deepEqual(reply('F0 7E 00 06 02 42 51 01 00 00 01 02 03 04 F7'),
+    { maker: 'Korg', device: 0, family: 209, model: 0, version: '1.2.3.4' });
+  assert.deepEqual(reply('F0 7E 01 06 02 00 00 0E 1D 00 00 00 01 00 00 00 F7'),
+    { maker: 'Alesis', device: 1, family: 29, model: 0, version: '1.0.0.0' });
+  assert.equal(reply('F0 7E 10 06 02 41 41 02 01 02 00 03 00 00 F7').model, 257);
+  for (const bad of ['F0 7E 7F 06 01 F7', 'F0 7E 10 06 02 00 41 02 00 00 00 03 00 00 F7',
+    'F0 7E 10 06 02 41 41 02 00 FF 00 03 00 00 F7', 'F0 7E 10 06 02 41 41 02 00 00 00 03 00 00 00'])
+    assert.equal(reply(bad), null);
+});
+
+test('a current patch request uses the loaded profile and excludes ambiguous or incomplete requests', () => {
+  const file = path.resolve(web, '../profiles/test/korg-minilogue-xd.mo-device.json');
+  const profile = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(currentPatchRequest(profile), {
+    bytes: [240, 66, 48, 0, 1, 81, 16, 247], deviceId: 48, fromReply: false,
+  });
+  const patch = profile.requests.find(r => r.id === 'requestCurrentProgram');
+  const fixed = { ...patch, template: patch.template.map(t => t === '$deviceId' ? '30' : t) };
+  assert.deepEqual(currentPatchRequest({ ...profile, requests: [fixed] }, 3), {
+    bytes: [240, 66, 48, 0, 1, 81, 16, 247], deviceId: null, fromReply: false,
+  });
+  for (const requests of [[], [patch, patch], [{ ...patch, id: 'requestProgram' }],
+    [{ ...patch, template: ['F0', '42', '$unknown', 'F7'] }], [{ ...patch, template: ['F0', '42', '10'] }],
+    [{ ...patch, response: { kind: 'bulkDump', collectionId: 'bank' } }]])
+    assert.equal(currentPatchRequest({ ...profile, requests }), null);
+});
+
+test('DeepMind uses the replying device only for that request and validates the override', () => {
+  const file = path.resolve(web, '../profiles/test/behringer-deepmind-12.mo-device.json');
+  const profile = JSON.parse(readFileSync(file, 'utf8'));
+  const expected = (deviceId, fromReply) => ({ bytes: [240, 0, 32, 50, 32, deviceId, 3, 247], deviceId, fromReply });
+  assert.deepEqual(currentPatchRequest(profile, 3), expected(3, true));
+  assert.deepEqual(currentPatchRequest(profile, 0), expected(0, true));
+  assert.deepEqual(currentPatchRequest(profile), expected(0, false));
+  assert.deepEqual(currentPatchRequest(profile, null), expected(0, false));
+  assert.equal(currentPatchRequest(profile, 128), null);
+  assert.equal(profile.variables.deviceId, 0);
 });
