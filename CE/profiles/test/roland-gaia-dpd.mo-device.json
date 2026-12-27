@@ -1943,10 +1943,10 @@
   },
   "tests": [
     {
-      "name": "Filter Cutoff 64: MIDI Implementation Example 1, sent to device 7F (the example uses 10; the checksum covers address and data only)",
-      "parameter": "filter.cutoff",
-      "value": 64,
-      "expectedHex": "F0 41 7F 00 00 41 12 10 00 01 0C 40 23 F7"
+      "name": "OSC Wave SUPER-SAW: SH-01 MIDI Implementation §4 Example 1, at this model's device 7F (the example addresses 10; only that byte differs)",
+      "parameter": "osc.wave",
+      "value": "supersaw",
+      "expectedHex": "F0 41 7F 00 00 41 12 10 00 01 00 06 69 F7"
     }
   ]
 }

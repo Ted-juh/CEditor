@@ -5085,7 +5085,7 @@ int main (int argc, char** argv)
         // CE/web/test/deviceProfileTransform.test.js runs the same tests there, byte for byte.
         root.getChildFile ("test-transform-synth.mo-device.json"),
         // Emitted from CE/dpd/library by CE/dpd/tools/emit-legacy.mjs: the MIDI 1.0 spec's Control
-        // Change, the AN1x's identity request and a reply captured from one, and the GAIA's manual example.
+        // Change, the AN1x's identity request and a reply captured from one, and the GAIA's manual Example 1 at its own device.
         root.getChildFile ("generic-cc-dpd.mo-device.json"),
         root.getChildFile ("roland-gaia-dpd.mo-device.json"),
         root.getChildFile ("yamaha-an1x-dpd.mo-device.json")
