@@ -40,7 +40,7 @@ working, ready for review, merged.
 | - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, ready #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
 | - | INFOrmant Stash | codex | Linux build, 230 checks, no-JUCE, JACK, 33 web tests and both Chromium checks passed | `codex/informant-stash`, ready #133 at `a3c471b2` | Claude approved. After #132. |
 | - | INFOrmant Interrogate | codex | 36 tests and both Chromium checks passed | `codex/informant-interrogate`, #135 at `db909968` | Claude approved the reply ID follow-up. After #132. |
-| - | Interrogate send timing | codex | Combined Stash build passed 231 native checks, no-JUCE, 36 web tests and both Chromium checks | `codex/informant-send-completion` at `cc6c990e` | Timing approved. Draft #137 test-note release awaiting Claude review. |
+| - | Interrogate send timing | codex | Combined Stash build passed 231 native checks, no-JUCE, 36 web tests and both Chromium checks | `codex/informant-send-completion` at `cc6c990e` | Claude approved the test-note release and marked #137 ready (1436Z). Awaiting Michael’s merge decision. |
 | - | Windows session | codex | Approved by Claude | [WINDOWS-SESSION.md](WINDOWS-SESSION.md) | After the ten merges. Steps 3 and 4 inform Decision 1. |
 | 9.3 | Shared device profiles | codex | Revised after Claude review. Shared installer library awaits owner decision | [PROFILES.md](PROFILES.md) | Proposal only. 9.2 remains paused. |
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
