@@ -107,7 +107,7 @@ On Windows, from the repository root, run `node --test --test-name-pattern="move
 
 Build with `build-informant.cmd`. Save a complete SysEx over 1,024 bytes and check the .syx file against the source. Try the same name twice and check the original survived. Reopen INFOrmant. With #132 installed, choose an isolated test output connected to a MIDI monitor, leave thru off and check Send reproduces the whole message. Use a disposable patch to check Delete and Cancel. Linux tests used a simulated output.
 
-On Windows, verify the duplicate save fails without overwriting the original and that Stash refuses `com1`.
+On Windows, save two different patches under the same Stash name. The second save must fail. Compare the first `.syx` byte for byte with its original copy. Also check that Stash refuses `com1`.
 
 ## #135 · INFOrmant Interrogate
 
