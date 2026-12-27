@@ -22,7 +22,7 @@ with the file's name, SHA-256 and address. Importing needs poppler's `pdftotext`
 | 1 | `read-yamaha-pdf.mjs` | A data list's pages → its parameter change tables as printed, its bulk dump blocks, and its identity reply, model ID and group number. Decides nothing. |
 | 2 | `import-yamaha.mjs` | Writes `tables/<name>.json`: those, with the document's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the document and which of its pages are this instrument's. |
-| 4 | `build-yamaha-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-yamaha-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## Reading the tables
 

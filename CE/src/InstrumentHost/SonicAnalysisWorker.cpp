@@ -7,7 +7,7 @@
 #include <set>
 #include <thread>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 SonicAnalysisWorker::SonicAnalysisWorker (Options optionsToUse)
@@ -44,7 +44,7 @@ SonicAnalysisWorker::runOnePass (const AnalysisJob& job,
     // kilobytes of base64 and there can be hundreds of them in one job, which is orders past
     // what any platform will accept as an argument.
     const auto jobFile = directory.getChildFile ("ce-audition-" + juce::Uuid().toString() + ".xml");
-    if (! ceditor::writeTextAtomically (jobFile, analysisJobToXml (job)))
+    if (! conspire::writeTextAtomically (jobFile, analysisJobToXml (job)))
     {
         pass.fatal = "could not write the audition job to " + jobFile.getFullPathName();
         return pass;
@@ -269,4 +269,4 @@ SonicAnalysisWorker::run (const AnalysisJob& job,
     }
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

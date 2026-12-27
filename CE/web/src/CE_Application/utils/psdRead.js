@@ -1,5 +1,5 @@
 /**
- * psdRead.js — a Photoshop file read for CEditor's two Photoshop imports (utils/psdPanelImport.js,
+ * psdRead.js — a Photoshop file read for CONspire's two Photoshop imports (utils/psdPanelImport.js,
  * utils/psdComponentImport.js), as 8-bit sRGB pictures whatever it was saved in.
  *
  *   readPhotoshop(bytes, { composite })  →  { ok: true, psd } | { ok: false, error }

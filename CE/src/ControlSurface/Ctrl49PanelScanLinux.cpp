@@ -22,8 +22,8 @@ Steinberg::IPlugView* sectionLabView (AudioProcessorEditor&, unsigned long&);
 Steinberg::Vst::IEditController* sectionLabController (AudioPluginInstance&, String&);
 }
 
-namespace scan = ceditor::ctrl49::panelscan;
-namespace snapshot = ceditor::host::editorSnapshot;
+namespace scan = conspire::ctrl49::panelscan;
+namespace snapshot = conspire::host::editorSnapshot;
 namespace vst = Steinberg::Vst;
 using namespace std::chrono_literals;
 

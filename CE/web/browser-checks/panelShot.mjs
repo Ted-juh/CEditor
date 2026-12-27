@@ -26,7 +26,7 @@ import assert from 'node:assert/strict';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../dist-scenery');
 // PANEL_SHOT_PANEL renders another panel the same way (the SH-201 draft, say); the AN1x is the default.
-const PANEL = process.env.PANEL_SHOT_PANEL || join(HERE, '../../panels/Yamaha AN1x.cepanel');
+const PANEL = process.env.PANEL_SHOT_PANEL || join(HERE, '../../panels/Yamaha AN1x.conspire');
 const OUT = process.env.PANEL_SHOT_OUT ?? '';
 // The panel is 2802x2216 CSS pixels, which is a picture you cannot read a control legend off at
 // 1:1 on a normal display. PANEL_SHOT_SCALE is the device pixel ratio the shot is taken at, so a

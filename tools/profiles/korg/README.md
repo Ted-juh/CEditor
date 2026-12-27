@@ -22,7 +22,7 @@ heading above each, and footnotes after. The control changes an instrument recog
 | 1 | `read-korg-text.mjs` | The text → its tables (with the rows that continue a row above) and its footnotes: marks with text, lists of values under a mark or a note. Decides nothing. |
 | 2 | `import-korg.mjs` | Writes `tables/<name>.json`: the received and transmitted control changes, the NRPN table, the Device Inquiry reply, and every footnote and list, as printed, with the file's name, SHA-256 and download page. **This is what is committed. The text file is Korg's copyright and is not.** |
 | 3 | `synths/<name>.mjs` | The layout: the document, groups, corrections with their reasons, what to leave out. |
-| 4 | `build-korg-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-korg-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 | 5 | `build-korg-dump.mjs` | Pull: the program table → the dump request, the dump definition and its field mappings, and a packed test dump (see [Pull](#pull)). |
 | — | `read-korg-om-cc.mjs`, `build-korg-knobs.mjs` | The microKORG (2002) only: its Owner's Manual page of knob control changes, and those knobs as parameters (see [The Owner's Manual's knobs](#the-owners-manuals-knobs-microkorg-2002)). |
 
@@ -38,7 +38,7 @@ What the builder takes as settled, and what it does not:
 - **Every NRPN with a printed range is a parameter**, its value on CC 6. A value wider than 7 bits goes
   as the document prints the format: its low 3 bits first on CC 63, then the rest on CC 6. Both
   engines learned that format for these profiles (`lowBitsController`, `lowBits` on the recipe).
-  CEditor sends it; it does not yet put the two halves together when the instrument sends them.
+  CONspire sends it; it does not yet put the two halves together when the instrument sends them.
 - **Preset recall** comes from the document's own Bank Select and Program Change lines.
 - **Plumbing is not a parameter**: Bank Select, Data Entry, the NRPN and RPN selectors, Korg's
   `LSB VALUE` and the channel mode messages, recognised by the name the document prints for them.

@@ -7,7 +7,7 @@
 
 #include "Ctrl49Protocol.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 // Sends complete F0..F7 SysEx frames to the controller. Implementations must be safe to
@@ -19,4 +19,4 @@ public:
     virtual void sendSysEx (const Bytes& frame) = 0;
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

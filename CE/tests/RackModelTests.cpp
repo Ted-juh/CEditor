@@ -21,17 +21,17 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using ceditor::host::Performance;
-using ceditor::host::RackPart;
-using ceditor::host::ModulationRoute;
-using ceditor::host::MidiLfo;
-using ceditor::host::MidiLfoOutput;
-using ceditor::host::EnvelopeGenerator;
-using ceditor::host::MsegGenerator;
-using ceditor::host::MsegPoint;
-using ceditor::host::RandomModulator;
-using ceditor::host::LayerGroup;
-using ceditor::host::PerformanceTake;
+using conspire::host::Performance;
+using conspire::host::RackPart;
+using conspire::host::ModulationRoute;
+using conspire::host::MidiLfo;
+using conspire::host::MidiLfoOutput;
+using conspire::host::EnvelopeGenerator;
+using conspire::host::MsegGenerator;
+using conspire::host::MsegPoint;
+using conspire::host::RandomModulator;
+using conspire::host::LayerGroup;
+using conspire::host::PerformanceTake;
 
 void testStructure()
 {

@@ -100,7 +100,7 @@ test('the saved file has a sensible name and is readable JSON', async () => {
   fileCache.set({});
   const { envelope } = await packagePanelForSharing(panelWith({}), { name: 'GAIA: Filter/Bank' });
   const file = panelPackageFile(envelope);
-  assert.equal(file.fileName, 'GAIA_ Filter_Bank.cepanelpkg', 'path-illegal characters must be replaced');
+  assert.equal(file.fileName, 'GAIA_ Filter_Bank.conspirepkg', 'path-illegal characters must be replaced');
   assert.doesNotThrow(() => JSON.parse(file.text));
   assert.ok(file.text.endsWith('\n'), 'a text file should end with a newline');
 });

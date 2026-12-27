@@ -52,7 +52,7 @@ test('all but Attention are settings of the Ribbon section; the light and readou
 });
 
 test('a preset file keeps the strip\'s own words and switches', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Ribbon.demo': 'tap', 'Ribbon.touchRings': true, 'Ribbon.fingerTrail': 'yes' }).fields, { 'Ribbon.demo': 'tap', 'Ribbon.touchRings': true });
 });
 

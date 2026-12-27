@@ -1,5 +1,5 @@
 // build-novation-profile.mjs — a Novation transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What the guides say, and nothing they do not:
 //
@@ -247,7 +247,7 @@ export function buildNovationProfile(data, layout) {
       });
     }
   }
-  if (shared.size) notes.push(`Messages that carry several switches, each with values of its own, a choice each: ${[...new Set([...shared].map((id) => { const r = recipes.get(id); return r.kind === 'nrpn' ? `NRPN ${r.parameterMsb}:${r.parameterLsb}` : `CC ${r.controller}`; }))].join(', ')}. CEditor does not attribute one of these to a parameter when the instrument sends it.`);
+  if (shared.size) notes.push(`Messages that carry several switches, each with values of its own, a choice each: ${[...new Set([...shared].map((id) => { const r = recipes.get(id); return r.kind === 'nrpn' ? `NRPN ${r.parameterMsb}:${r.parameterLsb}` : `CC ${r.controller}`; }))].join(', ')}. CONspire does not attribute one of these to a parameter when the instrument sends it.`);
   if (pairs.length) notes.push(`${pairs.length} CC pair(s) are the coarse controller alone, 0 - 127: each pair is a controller and its partner 32 above, MIDI's coarse and fine, and the Circuit Mono Station's guide says the second "is used to create an 8-bit message for a 0-255 value range" without saying which bit it carries. ${pairs.join('; ')}.`);
   for (const [why, list] of skipped) notes.push(`Left out, ${why}: ${list.join(', ')}.`);
   for (const [why, list] of listedSkips) notes.push(`Not a parameter here, ${why}: ${list.join(', ')}.`);
@@ -287,7 +287,7 @@ export function buildNovationProfile(data, layout) {
   const profile = {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Novation',

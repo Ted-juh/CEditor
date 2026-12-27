@@ -3,7 +3,7 @@
 #include "PracticeScore.h"
 #include <cmath>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 inline juce::String drumName(int pitch)
 {

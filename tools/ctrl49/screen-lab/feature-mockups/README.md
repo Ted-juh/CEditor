@@ -350,7 +350,7 @@ it, `mem_usage(0)`. That last one comes from the ADVANCE firmware's function lis
 knows yet what it counts: write down what it says before and after a page that decodes, and it
 will tell us. The two memory numbers update every 15 redraws.
 
-**The order.** Close HoSTage / CEditor, VIP and the DAW, connect the CTRL49, and work up:
+**The order.** Close HoSTage / CONspire, VIP and the DAW, connect the CTRL49, and work up:
 
 1. The lab's **Stress** page first (`Start_CTRL49_Screen_Lab.cmd`, choice 2): the raw ceiling for
    rectangles, sprites, text, decodes and redraw rate, with nothing else in the way.

@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Constellation section, none of it
 });
 
 test('a preset file keeps only the words and switches the map knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Constellation.demo': 'orbit' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Constellation.demo': 'drift', 'Constellation.twinkle': 'yes' }).fields, { 'Constellation.demo': 'drift' });
   assert.equal(read({ 'Constellation.mode': 'snap' }), null, 'how it blends is not a preset\'s to set');

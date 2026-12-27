@@ -21,7 +21,7 @@
 #include "DeviceProfileService.h"
 #include "DeviceProfileServiceInternal.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 bool DeviceProfileService::isWithinProcess (const juce::String& endpointType)
 {

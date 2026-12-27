@@ -42,7 +42,7 @@
 #include <vector>
 #include "ScriptColours.generated.h"
 
-namespace ceditor::scripting::colours
+namespace conspire::scripting::colours
 {
 
 /* ------------------------------------------------------------------- JavaScript's text and numbers */
@@ -915,4 +915,4 @@ inline Writes panelColourWrites (const juce::String& call, const juce::String& o
                                 { return mapPanelColourWrites (path, value, colour); });
 }
 
-} // namespace ceditor::scripting::colours
+} // namespace conspire::scripting::colours

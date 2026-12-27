@@ -5,7 +5,7 @@
 #include <atomic>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // A short coded click tolerates polarity reversal and rejects an unrelated loud transient.
 // All storage is fixed before the driver callback starts. The published result counts samples

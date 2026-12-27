@@ -3,7 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <mutex>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // A musician pairs this instance with a leader for the current session. The network thread
 // supplies cue identities only. Only the service thread can recall the local musician's rig.

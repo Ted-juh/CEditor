@@ -107,7 +107,7 @@ test('Close Others and Close to the Right grey out when they would do nothing', 
 });
 
 test('Copy Path and Reveal need a file, so a never-saved document greys them out', () => {
-  const saved = tabContextAvailability(tabs, 0, tab('panel', 1, { filePath: 'C:/Panels/Kit.cepanel' }));
+  const saved = tabContextAvailability(tabs, 0, tab('panel', 1, { filePath: 'C:/Panels/Kit.conspire' }));
   assert.deepEqual([saved.canCopyPath, saved.canReveal], [true, true]);
   const unsaved = tabContextAvailability(tabs, 0, tab('panel', 1, { filePath: '   ' }));
   assert.deepEqual([unsaved.canCopyPath, unsaved.canReveal], [false, false]);

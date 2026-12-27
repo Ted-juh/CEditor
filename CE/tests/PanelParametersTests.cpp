@@ -1,4 +1,4 @@
-// Unit test for ceditor::parseExportParameters — the exported plugin's automation list.
+// Unit test for conspire::parseExportParameters — the exported plugin's automation list.
 //
 // WHY IT EXISTS NOW. The parameter list carried `deviceParameterId` and nothing else, so the
 // processor's window-closed send loop skipped every control bound to a RAW MIDI message: a CC, an
@@ -78,7 +78,7 @@ juce::StringArray layoutParameterKinds (juce::AudioProcessorValueTreeState::Para
 juce::Array<ce::PanelParameter> roundTrip (const juce::String& entriesJson)
 {
     auto file = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                    .getChildFile ("ceditor-panel-parameters-test.cepanel");
+                    .getChildFile ("conspire-panel-parameters-test.conspire");
     file.replaceWithText ("{ \"name\": \"T\", \"exportParameters\": [" + entriesJson + "] }");
     auto params = ce::parseExportParameters (file);
     file.deleteFile();

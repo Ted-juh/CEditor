@@ -27,7 +27,7 @@ const TypedDocumentKind* typedDocumentKind (const juce::String& kind)
     if (kind == "ctrl49Screen") return &ctrl49Screen;
     // An animation preset (the Animation tab's library): one preset, its animations and the state
     // changes they ease, as JSON (CE/web/src/CE_Application/utils/animationPresetModel.js).
-    static const TypedDocumentKind animationPreset { "Animation Preset", "*.ceanim", ".ceanim" };
+    static const TypedDocumentKind animationPreset { "Animation Preset", "*.mo-anim", ".mo-anim" };
     if (kind == "animationPreset") return &animationPreset;
     // A scene preset (the Animation Designer's Scenes): a whole scene over slots rather than
     // controls, as JSON (CE/web/src/CE_Application/utils/scenePresetFormat.js).
@@ -54,18 +54,21 @@ juce::String perfFileLabel (const juce::String& path)
 
 // The per-user, writable toolchain root the Node scripts provision into at runtime. The bundled dir
 // (tools/toolchains beside the exe) is under Program Files for an installed build and is not writable by
-// the non-elevated app, so resolveToolchain.mjs / provision.mjs honour CEDITOR_TOOLCHAIN_DIR and we point
+// the non-elevated app, so resolveToolchain.mjs / provision.mjs honour CONSPIRE_TOOLCHAIN_DIR and we point
 // it at a per-user path here. Lookups still also see the bundled dir, so install-time toolchains resolve.
 // Idempotent — cheap to call before every node spawn.
 void setToolchainDirEnv()
 {
     const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                        .getChildFile ("CEditor").getChildFile ("toolchains");
+#if JUCE_MAC
+                        .getChildFile ("Application Support")
+#endif
+                        .getChildFile ("Modus Operandi/CONspire").getChildFile ("toolchains");
     dir.createDirectory();
    #if JUCE_WINDOWS
-    _wputenv_s (L"CEDITOR_TOOLCHAIN_DIR", dir.getFullPathName().toWideCharPointer());
+    _wputenv_s (L"CONSPIRE_TOOLCHAIN_DIR", dir.getFullPathName().toWideCharPointer());
    #else
-    setenv ("CEDITOR_TOOLCHAIN_DIR", dir.getFullPathName().toRawUTF8(), 1);
+    setenv ("CONSPIRE_TOOLCHAIN_DIR", dir.getFullPathName().toRawUTF8(), 1);
    #endif
 }
 
@@ -106,7 +109,10 @@ juce::File findNodeExecutable()
 juce::File ValueTreeBridge::scriptModulesDirectory()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-              .getChildFile ("CEditor").getChildFile ("modules");
+#if JUCE_MAC
+              .getChildFile ("Application Support")
+#endif
+              .getChildFile ("Modus Operandi/CONspire").getChildFile ("modules");
 }
 
 // Hand the WebView every manifest we hold, with the file it came from. Deliberately unvalidated:
@@ -340,11 +346,11 @@ private:
 };
 
 // Resolve the root that holds the export pipeline (tools/scripts/export-panel-vst3.mjs). A dev build
-// runs from a source checkout (CEDITOR_SOURCE_ROOT / cwd); an installed build has tools/ staged beside
+// runs from a source checkout (CONSPIRE_SOURCE_ROOT / cwd); an installed build has tools/ staged beside
 // the executable. Try, in order: the executable's dir (and its parent), the compile-time source root,
 // then the current working dir — returning the first that actually contains the exporter, so the same
 // binary works in both layouts. Falls back to the compile-time root / cwd if none match.
-static juce::File ceditorSourceRoot()
+static juce::File conspireSourceRoot()
 {
     const auto hasExporter = [] (const juce::File& d)
     {
@@ -356,8 +362,8 @@ static juce::File ceditorSourceRoot()
     const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
     candidates.add (exeDir);
     candidates.add (exeDir.getParentDirectory());
-   #if defined (CEDITOR_SOURCE_ROOT)
-    candidates.add (juce::File (CEDITOR_SOURCE_ROOT));
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    candidates.add (juce::File (CONSPIRE_SOURCE_ROOT));
    #endif
     candidates.add (juce::File::getCurrentWorkingDirectory());
 
@@ -365,8 +371,8 @@ static juce::File ceditorSourceRoot()
         if (c != juce::File() && hasExporter (c))
             return c;
 
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT);
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT);
    #else
     return juce::File::getCurrentWorkingDirectory();
    #endif
@@ -395,7 +401,7 @@ void ValueTreeBridge::runToolchainJob (const juce::var& payload, const juce::Str
     if (langs.isEmpty()) { emitDone (false, -1); return; }
 
     const auto node   = findNodeExecutable();
-    const auto script = ceditorSourceRoot().getChildFile ("tools").getChildFile ("toolchains").getChildFile ("languages.mjs");
+    const auto script = conspireSourceRoot().getChildFile ("tools").getChildFile ("toolchains").getChildFile ("languages.mjs");
     if (node == juce::File() || ! script.existsAsFile()) { emitDone (false, -1); return; }
 
     juce::StringArray command { node.getFullPathName(), script.getFullPathName(), subcommand };
@@ -526,7 +532,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 fileChooser = std::make_unique<juce::FileChooser> (
                     "Save Panel As",
                     juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
-                    "*.cepanel");
+                    "*.conspire");
 
                 fileChooser->launchAsync (
                     juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
@@ -537,7 +543,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         if (result == juce::File())
                             return;
 
-                        auto file = result.withFileExtension ("cepanel");
+                        auto file = result.withFileExtension ("conspire");
                         fileAccess.grantDocument (file);
 
                         auto* obj = new juce::DynamicObject();
@@ -547,7 +553,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         // Reported, not dropped: the editor clears the panel's modified flag on
                         // this event, so a write that failed and said nothing is how work gets
                         // closed without a prompt and lost. See the package path below.
-                        obj->setProperty ("ok", ceditor::writeTextAtomically (file, jsonData));
+                        obj->setProperty ("ok", conspire::writeTextAtomically (file, jsonData));
 
                         browser->emitEventIfBrowserIsVisible ("panelSaved", juce::var (obj));
                     });
@@ -576,7 +582,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 resp->setProperty ("filePath", filePath);
                 // A read-only file, a full disk or a folder that went away all used to look
                 // exactly like a save here, and the dirty dot cleared on all three.
-                resp->setProperty ("ok", fileAccess.canWrite (file) && ceditor::writeTextAtomically (file, jsonData));
+                resp->setProperty ("ok", fileAccess.canWrite (file) && conspire::writeTextAtomically (file, jsonData));
 
                 browser->emitEventIfBrowserIsVisible ("panelSaved", juce::var (resp));
             });
@@ -595,7 +601,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 fileChooser = std::make_unique<juce::FileChooser> (
                     "Open Panel",
                     juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
-                    "*.cepanel");
+                    "*.conspire");
 
                 emitPerfDebug ("openPanel launching async file chooser");
                 fileChooser->launchAsync (
@@ -669,8 +675,8 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                                + " emitCall=" + juce::String (juce::Time::getMillisecondCounterHiRes() - emitStartMs, 1) + "ms");
             });
         })
-        // --- Panel packages (.cepanelpkg) ------------------------------------------------------
-        // A .cepanel references its images by absolute path, so sending one to another person
+        // --- Panel packages (.conspirepkg) ------------------------------------------------------
+        // A .conspire references its images by absolute path, so sending one to another person
         // sends a panel with no pictures. utils/panelPackage.js embeds them instead; these two
         // listeners are the only native support that format needs — a save dialog and an open
         // dialog. Reading is deliberately not here: the chooser emits a path and the web side
@@ -698,7 +704,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 fileChooser = std::make_unique<juce::FileChooser> (
                     "Share Panel As",
                     startIn,
-                    "*.cepanelpkg");
+                    "*.conspirepkg");
 
                 fileChooser->launchAsync (
                     juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
@@ -709,7 +715,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         if (result == juce::File())
                             return;
 
-                        auto file = result.withFileExtension ("cepanelpkg");
+                        auto file = result.withFileExtension ("conspirepkg");
 
                         auto* obj = new juce::DynamicObject();
                         obj->setProperty ("filePath", file.getFullPathName());
@@ -719,7 +725,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         // disk or a read-only folder should say so here, not when the recipient
                         // opens nothing. writeTextAtomically rather than replaceWithText because
                         // the latter answers the wrong question — see AtomicFileWrite.h.
-                        obj->setProperty ("ok", ceditor::writeTextAtomically (file, jsonData));
+                        obj->setProperty ("ok", conspire::writeTextAtomically (file, jsonData));
 
                         browser->emitEventIfBrowserIsVisible ("panelPackageSaved", juce::var (obj));
                     });
@@ -781,7 +787,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                             return;
                         }
                         auto file = result.withFileExtension ("png");
-                        answer (ceditor::writeBytesAtomically (file, bytes->getData(), bytes->getSize()), false, file.getFullPathName());
+                        answer (conspire::writeBytesAtomically (file, bytes->getData(), bytes->getSize()), false, file.getFullPathName());
                     });
             });
         })
@@ -812,7 +818,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         auto result = fc.getResult();
                         if (result == juce::File()) { emitTypedDocumentResult (requestId, false, true, {}, {}); return; }
                         auto file = withTypedSuffix (result, *kind);
-                        emitTypedDocumentResult (requestId, ceditor::writeTextAtomically (file, data), false, file, {});
+                        emitTypedDocumentResult (requestId, conspire::writeTextAtomically (file, data), false, file, {});
                     });
             });
         })
@@ -831,7 +837,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                     emitTypedDocumentResult (requestId, false, false, {}, {});
                     return;
                 }
-                emitTypedDocumentResult (requestId, ceditor::writeTextAtomically (file, payload.getProperty ("data", "").toString()), false, file, {});
+                emitTypedDocumentResult (requestId, conspire::writeTextAtomically (file, payload.getProperty ("data", "").toString()), false, file, {});
             });
         })
         .withEventListener ("openTypedDocument", [this] (const juce::var& payload)
@@ -883,7 +889,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 fileChooser = std::make_unique<juce::FileChooser> (
                     "Open Shared Panel",
                     juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
-                    "*.cepanelpkg");
+                    "*.conspirepkg");
 
                 fileChooser->launchAsync (
                     juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -928,7 +934,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 // documented media type pins the reply shape this parses.
                 auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
                                    .withExtraHeaders ("Accept: application/vnd.github+json\r\n"
-                                                      "User-Agent: " + juce::String (ceditor::product::name) + "\r\n")
+                                                      "User-Agent: " + juce::String (conspire::product::name) + "\r\n")
                                    .withConnectionTimeoutMs (8000)
                                    .withStatusCode (&status);
 
@@ -1026,7 +1032,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         obj->setProperty ("documentId", documentId);
                         obj->setProperty ("filePath", file.getFullPathName());
                         obj->setProperty ("name", file.getFileNameWithoutExtension().replace (".cescript", ""));
-                        obj->setProperty ("ok", ceditor::writeTextAtomically (file, jsonData));
+                        obj->setProperty ("ok", conspire::writeTextAtomically (file, jsonData));
 
                         browser->emitEventIfBrowserIsVisible ("scriptWorkspaceSaved", juce::var (obj));
                     });
@@ -1054,7 +1060,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 resp->setProperty ("documentId", documentId);
                 resp->setProperty ("filePath", filePath);
                 resp->setProperty ("name", file.getFileNameWithoutExtension().replace (".cescript", ""));
-                resp->setProperty ("ok", fileAccess.canWrite (file) && ceditor::writeTextAtomically (file, jsonData));
+                resp->setProperty ("ok", fileAccess.canWrite (file) && conspire::writeTextAtomically (file, jsonData));
 
                 browser->emitEventIfBrowserIsVisible ("scriptWorkspaceSaved", juce::var (resp));
             });
@@ -1198,7 +1204,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 else if (ext == ".woff") mimeType = "font/woff";
                 else if (ext == ".woff2") mimeType = "font/woff2";
                 else if (ext == ".svg") mimeType = "image/svg+xml";
-                else if (ext == ".json" || ext == ".cepanel" || ext == ".cepanelpkg") mimeType = "application/json";
+                else if (ext == ".json" || ext == ".conspire" || ext == ".conspirepkg") mimeType = "application/json";
 
                 auto* obj = new juce::DynamicObject();
                 obj->setProperty ("requestId", requestId);
@@ -1491,7 +1497,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 auto dir = scriptModulesDirectory();
                 dir.createDirectory();
                 auto file = dir.getChildFile (juce::File::createLegalFileName (id) + ".cemodule");
-                (void) ceditor::writeTextAtomically (file, juce::JSON::toString (manifest, false));
+                (void) conspire::writeTextAtomically (file, juce::JSON::toString (manifest, false));
                 emitScriptModules();
             });
         })
@@ -1543,7 +1549,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                         {
                             auto dir = scriptModulesDirectory();
                             dir.createDirectory();
-                            (void) ceditor::writeTextAtomically (
+                            (void) conspire::writeTextAtomically (
                                 dir.getChildFile (juce::File::createLegalFileName (id) + ".cemodule"),
                                 file.loadFileAsString());
                         }
@@ -1561,7 +1567,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 fileChooser = std::make_unique<juce::FileChooser> (
                     "Import Device Profile",
                     juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
-                    "*.ceditor-device;*.ceditor-device.json;*.json");
+                    "*.conspire-device;*.mo-device.json;*.json");
 
                 fileChooser->launchAsync (
                     juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -1700,7 +1706,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 const auto guid     = obj->getProperty ("guid").toString();
                 auto productName    = obj->getProperty ("productName").toString().trim();
                 if (productName.isEmpty())
-                    productName = ceditor::product::defaultPluginName;
+                    productName = conspire::product::defaultPluginName;
 
                 auto emitFail = [this] (const juce::String& message)
                 {
@@ -1718,7 +1724,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                     return;
                 }
 
-                const auto sourceRoot = ceditorSourceRoot();   // dev checkout OR installed tools/ beside the exe
+                const auto sourceRoot = conspireSourceRoot();   // dev checkout OR installed tools/ beside the exe
 
                 // TWO EXPORT PATHS, and which one runs depends on what this install actually has.
                 //
@@ -1763,13 +1769,13 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 const auto node = findNodeExecutable();
                 if (node == juce::File())
                 {
-                    emitFail ("Node.js (node.exe) was not found. Reinstall " + juce::String (ceditor::product::name) + " (it bundles Node) or "
+                    emitFail ("Node.js (node.exe) was not found. Reinstall " + juce::String (conspire::product::name) + " (it bundles Node) or "
                               "install Node.js, then relaunch.");
                     return;
                 }
 
                 auto tempPanel = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                    .getChildFile (juce::File::createLegalFileName (productName) + ".cepanel");
+                                    .getChildFile (juce::File::createLegalFileName (productName) + ".conspire");
                 if (! tempPanel.replaceWithText (jsonData))
                 {
                     emitFail ("Could not write the temporary panel file: " + tempPanel.getFullPathName());
@@ -1780,9 +1786,9 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
                 // never require administrator rights to write a plugin beside the executable.
                 const auto exportDir = hasBuildEnv ? sourceRoot.getChildFile ("export-out")
                     : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                        .getChildFile ("CEditor").getChildFile ("Exports");
+                        .getChildFile ("Modus Operandi/CONspire").getChildFile ("Exports");
                 auto safeProductName = productName.replaceCharacters ("\\/:*?\"<>|", "_________").trim();
-                if (safeProductName.isEmpty()) safeProductName = ceditor::product::defaultPluginName;
+                if (safeProductName.isEmpty()) safeProductName = conspire::product::defaultPluginName;
                 const auto exportPath = exportDir.getChildFile (safeProductName + ".vst3").getFullPathName();
 
                 // The two exporters take the same first two arguments deliberately. The third differs:
@@ -1809,7 +1815,7 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
             {
                 if (browser == nullptr) return;
                 const auto node   = findNodeExecutable();
-                const auto script = ceditorSourceRoot().getChildFile ("tools").getChildFile ("toolchains").getChildFile ("languages.mjs");
+                const auto script = conspireSourceRoot().getChildFile ("tools").getChildFile ("toolchains").getChildFile ("languages.mjs");
                 if (node == juce::File() || ! script.existsAsFile())
                 {
                     // Surface the cause instead of leaving the panel mysteriously empty. Installed builds
@@ -1839,8 +1845,8 @@ juce::WebBrowserComponent::Options ValueTreeBridge::buildOptions (const juce::We
         });
 
     // ce.osc asks the user before the network is used; the editor asks in a dialog of its own.
-    deviceProfileService.askAboutNetwork = ceditor::osc::askAboutNetworkWithDialog;
-    options = ceditor::device::withDeviceRuntimeEvents (std::move (options), deviceProfileService,
+    deviceProfileService.askAboutNetwork = conspire::osc::askAboutNetworkWithDialog;
+    options = conspire::device::withDeviceRuntimeEvents (std::move (options), deviceProfileService,
         [this] (const juce::String& eventName, const juce::var& payload)
         {
             if (browser != nullptr)

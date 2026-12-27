@@ -1,6 +1,6 @@
 {
   "name": "Rig: GAIA + SH-201",
-  "profile": "../../CE/profiles/test/roland-gaia.ceditor-device.json",
+  "profile": "../../CE/profiles/test/roland-gaia.mo-device.json",
   "role": "gaia",
   "pages": [
     {
@@ -18,7 +18,7 @@
     },
     {
       "title": "SH-201",
-      "profile": "../../CE/profiles/test/roland-sh-201.ceditor-device.json",
+      "profile": "../../CE/profiles/test/roland-sh-201.mo-device.json",
       "role": "sh201",
       "port": "SH-201",
       "slots": [

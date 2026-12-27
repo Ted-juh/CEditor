@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ceditor.dev/dpd/dpd.schema.json",
-  "title": "CEditor Device Profile (DPD)",
-  "description": "Native, open, versioned schema for a CEditor device profile. Implements Layer 0 (versioning), Layer 1 (identity / inheritance / scopes / override algebra) and the parameter/packing + provenance models from device-library-architecture.md. A profile is a manufacturer, model, variant, or reusable component. The resolved (inheritance- and scope-expanded) profile is what the panel/value-tree consumes via merge-on-drop.",
+  "$id": "https://conspire.dev/dpd/dpd.schema.json",
+  "title": "CONspire Device Profile (DPD)",
+  "description": "Native, open, versioned schema for a CONspire device profile. Implements Layer 0 (versioning), Layer 1 (identity / inheritance / scopes / override algebra) and the parameter/packing + provenance models from device-library-architecture.md. A profile is a manufacturer, model, variant, or reusable component. The resolved (inheritance- and scope-expanded) profile is what the panel/value-tree consumes via merge-on-drop.",
   "type": "object",
   "required": ["schemaVersion", "id", "version", "kind"],
   "additionalProperties": true,

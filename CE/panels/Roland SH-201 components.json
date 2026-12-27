@@ -1,11 +1,11 @@
 {
-  "format": "ceditor-component-library",
+  "format": "mo-component-library",
   "formatVersion": 1,
   "exportedAt": "2026-10-29T00:00:00.000Z",
   "packageCount": 4,
   "packages": [
     {
-      "format": "ceditor-component",
+      "format": "mo-component",
       "formatVersion": 1,
       "compatibility": {
         "customComponentVersion": 1,
@@ -15,7 +15,7 @@
       "metadata": {
         "name": "SH-201 Knob",
         "id": "sh-201-knob",
-        "author": "CEditor",
+        "author": "CONspire",
         "version": "1.0.0",
         "description": "A rotary control for one SH-201 parameter. Its range, default and readout are set per copy.",
         "category": "Roland SH-201",
@@ -6235,7 +6235,7 @@
       }
     },
     {
-      "format": "ceditor-component",
+      "format": "mo-component",
       "formatVersion": 1,
       "compatibility": {
         "customComponentVersion": 1,
@@ -6245,7 +6245,7 @@
       "metadata": {
         "name": "SH-201 Fader",
         "id": "sh-201-fader",
-        "author": "CEditor",
+        "author": "CONspire",
         "version": "1.0.0",
         "description": "A slider for an envelope stage or a level. Its range, default and readout are set per copy.",
         "category": "Roland SH-201",
@@ -15546,7 +15546,7 @@
       }
     },
     {
-      "format": "ceditor-component",
+      "format": "mo-component",
       "formatVersion": 1,
       "compatibility": {
         "customComponentVersion": 1,
@@ -15556,7 +15556,7 @@
       "metadata": {
         "name": "SH-201 LED Switch",
         "id": "sh-201-led-switch",
-        "author": "CEditor",
+        "author": "CONspire",
         "version": "1.0.0",
         "description": "An on/off switch with a lamp for each setting, for one SH-201 switch parameter.",
         "category": "Roland SH-201",
@@ -18748,7 +18748,7 @@
       }
     },
     {
-      "format": "ceditor-component",
+      "format": "mo-component",
       "formatVersion": 1,
       "compatibility": {
         "customComponentVersion": 1,
@@ -18758,7 +18758,7 @@
       "metadata": {
         "name": "SH-201 Arpeggio Grid",
         "id": "sh-201-arpeggio-grid",
-        "author": "CEditor",
+        "author": "CONspire",
         "version": "1.0.0",
         "description": "The user arpeggio pattern: sixteen notes over thirty-two steps, read from and sent to the synth with READ PATTERN and SEND PATTERN.",
         "category": "Roland SH-201",

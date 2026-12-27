@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <limits>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -204,4 +204,4 @@ int SnapshotStore::sweep (juce::int64 budgetBytes)
     return removed;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

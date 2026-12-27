@@ -1,5 +1,5 @@
 // build-kronos-profile.mjs — a KRONOS-style object table's transcription (tables/<name>.json, from
-// import-kronos.mjs) and a layout (synths/<name>.mjs) -> a CEditor device profile. The KRONOS and the
+// import-kronos.mjs) and a layout (synths/<name>.mjs) -> a CONspire device profile. The KRONOS and the
 // NAUTILUS publish their MIDI Implementations this way.
 //
 // What the archive says, and nothing it does not:
@@ -748,7 +748,7 @@ function shell(data, layout, { header, parameters, recipes, mappings, leftOut, n
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Korg',

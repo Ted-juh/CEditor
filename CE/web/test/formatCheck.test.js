@@ -120,8 +120,8 @@ test('the synth is asked with each device ID in turn until it answers, and only 
 // built and read back: it must come back as itself (or one built byte for byte the same), checksum right.
 test('the repository\'s profiles: each SysEx shape built and read back as itself', () => {
   const library = JSON.parse(fs.readFileSync(path.resolve(here, '../src/CE_Application/generated/dpd/dpdLibrary.json'), 'utf8'));
-  const files = ['roland-gaia.ceditor-device.json', 'roland-jd-xi.ceditor-device.json', 'yamaha-modx-m.ceditor-device.json', 'korg-kingkorg.ceditor-device.json',
-    'korg-kronos-global.ceditor-device.json', 'waldorf-blofeld.ceditor-device.json', 'moog-matriarch.ceditor-device.json', 'sequential-prophet-6.ceditor-device.json'];
+  const files = ['roland-gaia.mo-device.json', 'roland-jd-xi.mo-device.json', 'yamaha-modx-m.mo-device.json', 'korg-kingkorg.mo-device.json',
+    'korg-kronos-global.mo-device.json', 'waldorf-blofeld.mo-device.json', 'moog-matriarch.mo-device.json', 'sequential-prophet-6.mo-device.json'];
   let checked = 0;
   for (const file of files) {
     const model = resolveModel(legacyToDpd(JSON.parse(fs.readFileSync(path.resolve(here, `../../profiles/test/${file}`), 'utf8'))).model, library);

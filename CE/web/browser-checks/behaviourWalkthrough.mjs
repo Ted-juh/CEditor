@@ -197,7 +197,7 @@ try {
   // step gives the panel both leaks first, then goes through the door the File menu goes through,
   // and reads the bytes off the bridge as the user's disk would receive them.
   // =============================================================================================
-  const AUTHOR_PATH = 'C:/Users/authorname/Panels/Cutoff Rig.cepanel';
+  const AUTHOR_PATH = 'C:/Users/authorname/Panels/Cutoff Rig.conspire';
   const AUTHOR_PORT = 'UMC404HD MIDI Out (author machine)';
   await kit.page.evaluate(async ({ path, port }) => {
     // A tap on the package door, layered over the MIDI one `kit.wire()` installed in step three.
@@ -238,8 +238,8 @@ try {
   });
 
   led.check(W, '6. share (the panel packages cleanly, through the command the menu calls)',
-    'File → Share Panel… packages the panel and hands the bridge a named file — the format validates it, which is the step a bare .cepanel cannot do, because that one holds absolute paths to its artwork and so looks perfect on the author`s disk and arrives with no pictures',
-    { ok: true, issues: [], named: 'Cutoff Rig.cepanelpkg', hasBytes: true },
+    'File → Share Panel… packages the panel and hands the bridge a named file — the format validates it, which is the step a bare .conspire cannot do, because that one holds absolute paths to its artwork and so looks perfect on the author`s disk and arrives with no pictures',
+    { ok: true, issues: [], named: 'Cutoff Rig.conspirepkg', hasBytes: true },
     { ok: shared.ok, issues: shared.issues, named: shared.fileName, hasBytes: shared.text.length > 100 });
   led.check(W, '6. share (and it does not carry the author with it)',
     'the bytes the bridge was handed contain neither the author`s file path nor the name of the MIDI hardware the panel was bound to on their machine — both were PUT on the panel a moment ago, so this is the strip being measured rather than their absence being assumed, and both are leaks nobody notices until the panel is in somebody else`s hands',
@@ -254,7 +254,7 @@ try {
     return {
       opened: !!panel,
       // The new panel deliberately has NO file path: it came out of a package, so Save should ask
-      // where to put it rather than writing a .cepanel next to somebody else`s package.
+      // where to put it rather than writing a .conspire next to somebody else`s package.
       filePath: panel?.filePath ?? null,
       // `_children.Core.id`, not `control.id`: a control's identity lives in its Core section, and
       // a deserialised control has no top-level `id` at all — so the obvious reader returns '' and
@@ -281,7 +281,7 @@ try {
     { min: 0, max: 127, valueType: 'int', parameterId: 'filter.cutoff', kind: 'deviceParameter' },
     reopened.control);
   led.check(W, '6. reopen (and it is a new document, not the author`s file)',
-    'the reopened panel carries no file path, so Save asks where to put it instead of silently writing over the .cepanel the package came from — the receiving half of the same decision the strip above makes on the way out',
+    'the reopened panel carries no file path, so Save asks where to put it instead of silently writing over the .conspire the package came from — the receiving half of the same decision the strip above makes on the way out',
     { opened: true, filePath: null }, { opened: reopened.opened, filePath: reopened.filePath });
 
   // The round trip landed in a real tab, so the last word goes to the renderer rather than to the

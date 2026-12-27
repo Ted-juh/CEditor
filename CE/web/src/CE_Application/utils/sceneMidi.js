@@ -17,7 +17,7 @@
 import { parseMidiHex, splitMidiMessages } from './midiNoteInput.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-/** A note by name, as the rest of CEditor names one: 60 is C4. */
+/** A note by name, as the rest of CONspire names one: 60 is C4. */
 export const midiNoteName = (note) => `${NOTE_NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`;
 
 /** One message as a trigger hears it, or null: `{ kind: 'note' | 'noteOff' | 'cc' | 'program', channel (1-16), … }`. */

@@ -4,7 +4,7 @@
 #include <atomic>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 /** Audio-thread peak accumulation, consumed by the controlling thread at UI rate.
     Each exchange starts the next interval; a quieter block cannot erase a transient.
@@ -42,4 +42,4 @@ private:
     }
     std::atomic<float> left { 0.0f }, right { 0.0f };
 };
-} // namespace ceditor::host
+} // namespace conspire::host

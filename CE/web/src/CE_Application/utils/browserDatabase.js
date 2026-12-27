@@ -2,7 +2,7 @@
  * Use native transactions: Dexie's Promise zone patches conflict with SES lockdown.
  * Keep the database, schema and records compatible with existing installations.
  */
-const DATABASE_NAME = 'ceditor';
+const DATABASE_NAME = 'conspire';
 // Dexie version(1) creates native IndexedDB version 10.
 const DATABASE_VERSION = 10;
 let database = null;

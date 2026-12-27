@@ -9,25 +9,25 @@ build/
   native/                 dev build (DEV_MODE=ON, loads UI from the Vite dev server) — what VS opens
   package/                everything the installer pipeline produces:
     build/                the cmake/compiler work tree (DEV_MODE=OFF; wiped each run)
-    stage/CEditor/        the assembled install tree — exactly what ships (CEditor.exe, web/dist,
+    stage/CONspire/        the assembled install tree — exactly what ships (CONspire.exe, web/dist,
                           tools/node, toolchain scripts, prereq installers)
-    installer/            the final CEditor-Setup-<ver>.exe
+    installer/            the final CONspire-Setup-<ver>.exe
     private-symbols/      content-addressed worker PDB archives for support; never shipped
 ```
 
 `native` = the compiled dev build; the `package/` subtree is the release pipeline: **build → stage →
 installer**. `package/build` compiles, `cmake --install` copies only the shippable files into
-`package/stage/CEditor`, and Inno compresses that into `package/installer`.
+`package/stage/CONspire`, and Inno compresses that into `package/installer`.
 
 ## What must be true before an installer works
 
 The installed application cannot rely on the Vite dev server. The native app must be built with:
 
 ```powershell
--DCEDITOR_DEV_MODE=OFF
+-DCONSPIRE_DEV_MODE=OFF
 ```
 
-In that mode `CEditor.exe` serves the frontend from files staged next to the executable under:
+In that mode `CONspire.exe` serves the frontend from files staged next to the executable under:
 
 ```text
 web\dist\
@@ -36,8 +36,8 @@ web\dist\
 The staged install layout should look like this:
 
 ```text
-CEditor\
-  CEditor.exe
+CONspire\
+  CONspire.exe
   web\
     dist\
       index.html
@@ -46,7 +46,7 @@ CEditor\
 
 ## Files added for packaging
 
-- `tools/installer/CEditor.iss`
+- `tools/installer/CONspire.iss`
   Inno Setup 6 script.
 - `tools/scripts/package-installer.ps1`
   Builds the frontend, builds the native app in installed mode, stages files with `cmake --install`, optionally bundles prerequisites, and compiles the installer.
@@ -62,19 +62,19 @@ powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1
 What the script does:
 
 1. Runs `npm run build` in `CE/web`.
-2. Configures CMake with `CEDITOR_DEV_MODE=OFF`.
+2. Configures CMake with `CONSPIRE_DEV_MODE=OFF`.
 3. Builds the Release native app.
-4. Stages the install tree into `build\package\stage\CEditor` using `cmake --install`.
+4. Stages the install tree into `build\package\stage\CONspire` using `cmake --install`.
 5. Hashes the live-worker executable and matching PDB into
    `build\package\private-symbols\<version>\<worker-hash>\`; this is outside the install tree.
 6. Copies `vc_redist.x64.exe` into the staging folder if Visual Studio provides it locally.
 7. Copies `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` into the staging folder if you placed it in `tools\installer\thirdparty\`.
-8. Compiles `tools/installer/CEditor.iss` with Inno Setup 6 if `ISCC.exe` is installed.
+8. Compiles `tools/installer/CONspire.iss` with Inno Setup 6 if `ISCC.exe` is installed.
 
-The symbol archive contains `CEditorPluginWorker.pdb` and a `symbols.json` manifest with SHA-256
+The symbol archive contains `HoSTagePluginWorker.pdb` and a `symbols.json` manifest with SHA-256
 hashes for both the PDB and its exact executable. Keep this directory with release artefacts: it is
 what turns an opted-in worker minidump into symbolic stack frames. It is intentionally absent from
-`stage/CEditor` and from `CEditor.iss`.
+`stage/CONspire` and from `CONspire.iss`.
 
 If you only want the staged files and not the final installer executable:
 
@@ -84,11 +84,11 @@ powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1 -
 
 ## Inno Setup script behavior
 
-`tools/installer/CEditor.iss` installs:
+`tools/installer/CONspire.iss` installs:
 
-- `CEditor.exe`
-- `CEditorPluginScanner.exe`
-- `CEditorPluginWorker.exe`
+- `CONspire.exe`
+- `HoSTagePluginScanner.exe`
+- `HoSTagePluginWorker.exe`
 - `web\dist\...`
 - optional `vc_redist.x64.exe`
 - optional `MicrosoftEdgeWebView2RuntimeInstallerX64.exe`
@@ -98,7 +98,7 @@ At install time it will:
 1. Install the VC++ runtime silently if `vc_redist.x64.exe` is present.
 2. Install the WebView2 runtime silently if `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` is present.
 3. Create Start Menu and optional desktop shortcuts.
-4. Launch CEditor after install unless the user ran the installer silently.
+4. Launch CONspire after install unless the user ran the installer silently.
 
 ## WebView2 standalone installer
 
@@ -130,9 +130,9 @@ cd ..\..
 Configure and build the native app for installed mode:
 
 ```powershell
-cmake --preset native -DCEDITOR_DEV_MODE=OFF
+cmake --preset native -DCONSPIRE_DEV_MODE=OFF
 cmake --build --preset native-release
-cmake --install build/native --config Release --prefix ".\build\package\stage\CEditor"
+cmake --install build/native --config Release --prefix ".\build\package\stage\CONspire"
 ```
 
 Compile the Inno installer:
@@ -140,9 +140,9 @@ Compile the Inno installer:
 ```powershell
 "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
   "/DMyAppVersion=0.1.0" `
-  "/DMySourceDir=C:\dev\Projects\CEditor\build\package\stage\CEditor" `
-  "/DMyOutputDir=C:\dev\Projects\CEditor\build\package\installer" `
-  "C:\dev\Projects\CEditor\tools\installer\CEditor.iss"
+  "/DMySourceDir=C:\dev\Projects\CONspire\build\package\stage\CONspire" `
+  "/DMyOutputDir=C:\dev\Projects\CONspire\build\package\installer" `
+  "C:\dev\Projects\CONspire\tools\installer\CONspire.iss"
 ```
 
 ## How to test like an end user
@@ -154,13 +154,13 @@ Best option:
 3. Run the generated installer from `build\package\installer`.
 4. Launch from the Start Menu shortcut, not from your repo folder.
 5. Confirm the UI loads without `localhost:5173`.
-6. Confirm `%APPDATA%\CEditor` is created after the first run and settings persist between launches.
+6. Confirm `%APPDATA%\Modus Operandi\CONspire` is created after the first run and settings persist between launches.
 7. Uninstall and confirm the program files are removed from `Program Files`.
 
 Good local smoke test:
 
 1. Run `tools/scripts/package-installer.ps1 -StageOnly`.
-2. Launch `build\package\stage\CEditor\CEditor.exe`.
+2. Launch `build\package\stage\CONspire\CONspire.exe`.
 3. Verify it opens without the Vite dev server running.
 
 ## Current external prerequisites
@@ -199,7 +199,7 @@ instead of an empty list.
 Install-time provisioning ([Run] steps, elevated) writes toolchains into `{app}\tools\toolchains`. The
 installed app runs non-elevated and cannot write under Program Files, so **runtime** Install/Remove (and
 on-demand provisioning at first export) writes to a per-user dir instead:
-`%LOCALAPPDATA%\CEditor\toolchains`. The app sets `CEDITOR_TOOLCHAIN_DIR` to that path before launching
+`%LOCALAPPDATA%\Modus Operandi\CONspire\toolchains`. The app sets `CONSPIRE_TOOLCHAIN_DIR` to that path before launching
 Node; `resolveToolchain.mjs` checks the per-user dir first, then the bundled `{app}` dir, so toolchains
 installed either way resolve. (Removing an install-time-provisioned toolchain under Program Files needs
 elevation and is left in place by the in-app Remove.)
@@ -225,6 +225,6 @@ What this changes for packaging: the installer should stage `templates/` alongsi
 signed template binary per format serves every panel, which also makes code signing tractable —
 sign the template once rather than every export.
 
-The app locates the exporter via `ceditorSourceRoot()`, which checks the executable's directory (and its
+The app locates the exporter via `conspireSourceRoot()`, which checks the executable's directory (and its
 parent) and the working dir, so the same binary works from a source checkout or an install that staged
 `tools/`.

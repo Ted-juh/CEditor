@@ -879,17 +879,17 @@ const [download] = await Promise.all([
   ev((id) => window.__anim.libraryButton(id, 'Export…'), savedPreset.id),
 ]);
 const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
-check('Export writes a .ceanim file of it', () => {
-  assert.equal(download.suggestedFilename(), 'Echo press.ceanim');
-  assert.equal(exported.format, 'ceditor-animation-preset');
+check('Export writes a .mo-anim file of it', () => {
+  assert.equal(download.suggestedFilename(), 'Echo press.mo-anim');
+  assert.equal(exported.format, 'mo-animation-preset');
   assert.equal(exported.id, savedPreset.id);
 });
 
 const imported = { ...exported, id: 'ap_fromafriend', name: 'From a file', revision: 1 };
 const [chooser] = await Promise.all([page.waitForEvent('filechooser'), ev(() => window.__anim.importClick())]);
-await chooser.setFiles({ name: 'From a file.ceanim', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) });
+await chooser.setFiles({ name: 'From a file.mo-anim', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) });
 await page.waitForFunction(() => window.__anim.libraryPresets().some((preset) => preset.id === 'ap_fromafriend'));
-check('Import brings a .ceanim file into your library', async () => {});
+check('Import brings a .mo-anim file into your library', async () => {});
 assert.deepEqual((await ev(() => window.__anim.libraryRows())).mine, ['Echo press', 'From a file']);
 assert.match(await ev(() => window.__anim.presetReport()), /From a file added in your library/);
 

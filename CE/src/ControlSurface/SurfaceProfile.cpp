@@ -5,7 +5,7 @@
 #include "Ctrl49RackDisplay.h"
 #include "Ctrl49PerformanceDisplay.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 SurfaceProfileRegistry& SurfaceProfileRegistry::instance()
@@ -403,7 +403,7 @@ void registerCtrl49Profile()
             failures.add ("label payload does not start with the title length");
 
         // The knob page's contract: nine bytes, [activeSlot][v0..v7] — what
-        // CEditor_MultiKnob.lua's set_values actually reads on the device.
+        // CONspire_MultiKnob.lua's set_values actually reads on the device.
         const auto state = buildRackStatePayload (0, views);
         if (state.size() != 9)
             failures.add ("state payload is not the knob page's nine bytes");
@@ -429,4 +429,4 @@ void registerCtrl49Profile()
     SurfaceProfileRegistry::instance().registerProfile (std::move (profile));
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

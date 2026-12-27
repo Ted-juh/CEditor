@@ -299,14 +299,14 @@ try {
   await kit.settle(600);
 
   // --- Real knobs: a cluster of the GAIA sheet ------------------------------------------------------
-  const gaiaText = await readFile(join(dirname(fileURLToPath(import.meta.url)), '../../qa/QA-06-roland-gaia.cepanel'), 'utf8');
+  const gaiaText = await readFile(join(dirname(fileURLToPath(import.meta.url)), '../../qa/QA-06-roland-gaia.conspire'), 'utf8');
   const loadCluster = (convert) => kit.page.evaluate(async ({ text, convert }) => {
     const { deserializePanel } = await import('/src/CE_Application/stores/panelModel.js');
     const { panels, activePanelId, selectedComponentIds } = await import('/src/CE_Application/stores/panels.js');
     const { planComponentFromSelection } = await import('/src/CE_Application/utils/customComponentFromControls.js');
     const { createComponentFromSelection, measureLabelText } = await import('/src/CE_Application/stores/componentFromSelectionActions.js');
     const { activeControlSet } = await import('/src/CE_Application/stores/controlSets.js');
-    const source = deserializePanel(text, 'gaia.cepanel', 'qa');
+    const source = deserializePanel(text, 'gaia.conspire', 'qa');
     const currentSet = (() => { let v; activeControlSet.subscribe((x) => { v = x; })(); return v; })();
     const rect = (c) => c._children.Transform;
     const inside = (c, box) => rect(c).x >= box.x && rect(c).y >= box.y && rect(c).x + rect(c).width <= box.x + box.width && rect(c).y + rect(c).height <= box.y + box.height;

@@ -1,6 +1,6 @@
 #include "Ctrl49PresetBank.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 bool PresetBank::fromJson (const juce::String& json, PresetBank& out, juce::String& error)
@@ -55,4 +55,4 @@ std::vector<Bytes> PresetBank::selectSequence (int index) const
     return buildPresetSelect (channel, patches[static_cast<std::size_t> (index)].address);
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

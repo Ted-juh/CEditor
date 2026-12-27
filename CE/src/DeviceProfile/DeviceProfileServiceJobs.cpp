@@ -5,7 +5,7 @@
 #include "DeviceProfileService.h"
 #include "DeviceProfileServiceInternal.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 juce::var DeviceProfileService::startPresetListScan (const juce::var& payload)
 {

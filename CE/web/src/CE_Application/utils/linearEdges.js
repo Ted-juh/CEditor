@@ -5,7 +5,7 @@
  * the light, in linear light; a browser mixes the sRGB numbers, so a pale part's edge over a dark panel
  * comes out darker than Cycles draws it (a one-pixel ring), and the other way round. No CSS blend mixes
  * in linear light, and what is behind is the panel the control is put on, so the file cannot carry the
- * answer: CEditor works it out for the panel. A picture layer marked for it (the Blender add-on marks
+ * answer: CONspire works it out for the panel. A picture layer marked for it (the Blender add-on marks
  * the parts that stay put, `Background.Fill.imageEdges: 'linear'`) has its partly covered pixels'
  * colour and opacity set so that the browser's sRGB mix gives Cycles' linear one, over the panel's colour under
  * the control and the component's own layers under the part (its shadow, the light on the panel).
@@ -64,7 +64,7 @@ function laid(under, c, a, mode) {
  * coverage, raised only as far as a channel needs to stay within 0 and 1, and the colour what then
  * gives the mix. `{ colour: [r, g, b], alpha }`, all 0 to 1. One opacity alone cannot do it for a
  * saturated colour over a different one (a part made red, over a grey panel): its red pulls one way,
- * its green and blue the other. The Blender add-on mixes its preview so (ceditor_layers.py edge_mix).
+ * its green and blue the other. The Blender add-on mixes its preview so (conspire_layers.py edge_mix).
  */
 export function linearEdgeMix(c, coverage, under) {
   const target = c.map((v, i) => toSrgb(coverage * toLinear(v) + (1 - coverage) * toLinear(under[i])));

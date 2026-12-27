@@ -25,7 +25,7 @@ void check (bool cond, const std::string& label)
     if (! cond) ++failures;
 }
 
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 } // namespace
 
 int main()
@@ -62,7 +62,7 @@ int main()
     // --- the 22-byte state -------------------------------------------------------------
     slots[1].resolved = false;   // assigned but unresolved: the label must say so
     slots[0].position = 200;     // out of range: clamps, never wraps
-    // The knob page's contract, pinned against CEditor_MultiKnob.lua's set_values: nine
+    // The knob page's contract, pinned against CONspire_MultiKnob.lua's set_values: nine
     // bytes, [activeSlot][v0..v7]. The first hardware run found the old 22-byte set_state
     // shape here — the BRIDGE page's format — which put the active slot on knob 1 and
     // every value six knobs late. This test now speaks for the page that actually renders.
@@ -136,7 +136,7 @@ int main()
     // The transport line a player reads at a glance, and clip pads that show intent before
     // the engine acts on it.
     {
-        using namespace ceditor::ctrl49;
+        using namespace conspire::ctrl49;
 
         PerformanceTransportView transport;
         transport.playing = true;
@@ -211,7 +211,7 @@ int main()
     // never puts the cursor somewhere the screen is not, and that a surface which cannot do
     // something is TOLD so rather than quietly half-supported.
     {
-        using namespace ceditor::surface;
+        using namespace conspire::surface;
 
         BrowseSurface ctrl49;
         ctrl49.encoders = 8;
@@ -309,7 +309,7 @@ int main()
     // The browser as this page's eight slots — no new wire format, no new page on the device.
     {
         std::printf ("\n-- the browser on the knob page\n");
-        using namespace ceditor::surface;
+        using namespace conspire::surface;
 
         const std::vector<BrowseEntry> rows {
             { "Wool Pad", "STAGE KEYS", true, true },

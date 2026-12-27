@@ -12,7 +12,7 @@
  #include <sys/resource.h>
 #endif
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -188,4 +188,4 @@ PlatformReport checkPlatformSupport (const juce::File& dataDirectory)
     return report;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

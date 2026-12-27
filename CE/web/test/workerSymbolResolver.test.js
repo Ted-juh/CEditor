@@ -19,8 +19,8 @@ const manifest = {
   schemaVersion: 1,
   visibility: 'private-not-shipped',
   product: { name: 'Hostage', version: '1.2.3' },
-  binary: { name: 'CEditorPluginWorker.exe', sha256: workerHash },
-  symbols: { name: 'CEditorPluginWorker.pdb', sha256: pdbHash },
+  binary: { name: 'HoSTagePluginWorker.exe', sha256: workerHash },
+  symbols: { name: 'HoSTagePluginWorker.pdb', sha256: pdbHash },
 };
 
 test('worker SHA-256 identity is strict and case-normalized', () => {
@@ -33,10 +33,10 @@ test('worker SHA-256 identity is strict and case-normalized', () => {
 
 test('symbol manifests cannot escape their private archive directory', () => {
   assert.equal(normalizeSymbolManifest({
-    ...manifest, symbols: { name: '../CEditorPluginWorker.pdb', sha256: pdbHash },
+    ...manifest, symbols: { name: '../HoSTagePluginWorker.pdb', sha256: pdbHash },
   }, manifestPath), null);
   assert.equal(normalizeSymbolManifest({
-    ...manifest, symbols: { name: '..\\CEditorPluginWorker.pdb', sha256: pdbHash },
+    ...manifest, symbols: { name: '..\\HoSTagePluginWorker.pdb', sha256: pdbHash },
   }, manifestPath), null);
   assert.equal(normalizeSymbolManifest({ ...manifest, visibility: 'customer-stage' }, manifestPath), null);
 });
@@ -50,7 +50,7 @@ test('only the exact worker hash selects a private symbol archive', () => {
   const result = matchingSymbolArchives({ workerSha256: workerHash, plugin: 'Synth' }, candidates);
   assert.equal(result.matches.length, 1);
   assert.equal(result.matches[0].pdbPath,
-    path.join(path.dirname(manifestPath), 'CEditorPluginWorker.pdb'));
+    path.join(path.dirname(manifestPath), 'HoSTagePluginWorker.pdb'));
 });
 
 test('a selected PDB still has to pass its archived content hash', async () => {
@@ -74,7 +74,7 @@ test('the CLI discovers a retained archive and rejects a subsequently corrupted 
     const archive = path.join(root, 'symbols', '1.2.3', workerHash.slice(0, 16));
     mkdirSync(archive, { recursive: true });
     writeFileSync(path.join(root, 'slot.json'), JSON.stringify({ workerSha256: workerHash }));
-    writeFileSync(path.join(archive, 'CEditorPluginWorker.pdb'), pdbBytes);
+    writeFileSync(path.join(archive, 'HoSTagePluginWorker.pdb'), pdbBytes);
     writeFileSync(path.join(archive, 'symbols.json'), JSON.stringify({
       ...manifest,
       symbols: { ...manifest.symbols, sha256: actualPdbHash },
@@ -86,9 +86,9 @@ test('the CLI discovers a retained archive and rejects a subsequently corrupted 
       '--symbols', path.join(root, 'symbols')];
     const good = spawnSync(process.execPath, args, { encoding: 'utf8' });
     assert.equal(good.status, 0, good.stderr);
-    assert.match(good.stdout, /MATCH:.*CEditorPluginWorker\.pdb/);
+    assert.match(good.stdout, /MATCH:.*HoSTagePluginWorker\.pdb/);
 
-    writeFileSync(path.join(archive, 'CEditorPluginWorker.pdb'), 'corrupted');
+    writeFileSync(path.join(archive, 'HoSTagePluginWorker.pdb'), 'corrupted');
     const bad = spawnSync(process.execPath, args, { encoding: 'utf8' });
     assert.equal(bad.status, 2);
     assert.match(bad.stderr, /failed its archived SHA-256[\s\S]*no PDB passed verification/);

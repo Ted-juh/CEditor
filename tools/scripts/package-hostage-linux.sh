@@ -11,7 +11,7 @@ trap 'rm -rf -- "$stage"' EXIT
 root="$stage/package"
 app="$root/usr/lib/hostage"
 mkdir -p "$app/web-libs" "$root/usr/bin" "$root/usr/share/applications" "$root/DEBIAN" "$stage/debian" "$out"
-install -m755 "$build/CEHostStandalone_artefacts/Release/HoSTage" "$build/CEditorPluginScanner" "$build/CEditorPluginWorker" "$app/"
+install -m755 "$build/CEHostStandalone_artefacts/Release/HoSTage" "$build/HoSTagePluginScanner" "$build/HoSTagePluginWorker" "$app/"
 install -m644 "$build/CEHostStandalone_artefacts/Release/Link-Licenses.txt" "$app/"
 cp -R "$build/CEHostStandalone_artefacts/Release/Hardware instruments" "$app/"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
@@ -45,7 +45,7 @@ Categories=AudioVideo;Audio;
 DESKTOP
 cd "$stage"
 printf 'Source: hostage\n\nPackage: hostage\nArchitecture: any\n' > debian/control
-dependencies=$(dpkg-shlibdeps -O "$app/HoSTage" "$app/CEditorPluginScanner" "$app/CEditorPluginWorker")
+dependencies=$(dpkg-shlibdeps -O "$app/HoSTage" "$app/HoSTagePluginScanner" "$app/HoSTagePluginWorker")
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: hostage
 Version: $version

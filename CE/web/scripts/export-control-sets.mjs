@@ -1,5 +1,5 @@
 // Writes the built-in control sets that ship as files to CE/sets/, one
-// `<name>.ceditor-controlset.json` each — the importable form of a set (models/controlSetPackage.js).
+// `<name>.mo-controlset.json` each — the importable form of a set (models/controlSetPackage.js).
 //
 //   node scripts/export-control-sets.mjs          # write
 //   node scripts/export-control-sets.mjs --check  # exit 1 if a committed file is stale
@@ -24,7 +24,7 @@ const EXPORTED_AT = '2026-09-18T00:00:00.000Z';
 export function shippedSetFile(id) {
   const set = getControlSet(id);
   if (!set) throw new Error(`No built-in control set "${id}"`);
-  const envelope = createControlSetEnvelope(set, { exportedAt: EXPORTED_AT, author: 'CEditor', license: 'MIT' });
+  const envelope = createControlSetEnvelope(set, { exportedAt: EXPORTED_AT, author: 'CONspire', license: 'MIT' });
   return { path: join(SETS_DIR, controlSetFileName(set)), text: `${JSON.stringify(envelope, null, 2)}\n` };
 }
 

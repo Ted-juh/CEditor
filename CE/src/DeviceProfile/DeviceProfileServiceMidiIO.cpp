@@ -6,7 +6,7 @@
 #include "DeviceProfileService.h"
 #include "DeviceProfileServiceInternal.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 juce::var DeviceProfileService::listMidiDestinations() const
 {
@@ -39,7 +39,7 @@ juce::var DeviceProfileService::listMidiDestinations() const
         destinations.add (juce::var (hardware));
     }
 
-    // After the computer's ports: the ones that never leave CEditor (DeviceProfileServiceLoopback.cpp).
+    // After the computer's ports: the ones that never leave CONspire (DeviceProfileServiceLoopback.cpp).
     if (!rackPort) addWithinProcessDestinations (destinations);
     return destinations;
 }

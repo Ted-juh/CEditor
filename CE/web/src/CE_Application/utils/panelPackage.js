@@ -1,8 +1,8 @@
 // panelPackage.js — a panel you can hand to somebody else.
 //
-// THE PROBLEM, stated as a user hits it. You build a panel, you send the `.cepanel` to a friend, and
+// THE PROBLEM, stated as a user hits it. You build a panel, you send the `.conspire` to a friend, and
 // their copy has no images. Custom components have had a package format for a long time
-// (`customComponentPackage.js`, embedding its own assets); panels never did, so a `.cepanel` is a
+// (`customComponentPackage.js`, embedding its own assets); panels never did, so a `.conspire` is a
 // document full of ABSOLUTE PATHS into the machine that made it. On the author's disk it looks
 // perfect, which is why it survived: the failure only exists on the second computer.
 //
@@ -24,7 +24,7 @@
 
 import { deepClone } from './deepClone.js';
 
-export const PANEL_PACKAGE_FORMAT = 'ceditor-panel';
+export const PANEL_PACKAGE_FORMAT = 'mo-panel';
 export const PANEL_PACKAGE_VERSION = 1;
 
 /** Where an asset reference lives, so it can be read AND rewritten through one description. */

@@ -12,7 +12,7 @@ import Player from '../src/Player.svelte';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { profileSources } from '../src/CE_Application/stores/deviceProfileStores.js';
 import { panelPreviewSessions } from '../src/CE_Application/stores/interactionPreview.js';
-import gaiaProfile from '../../profiles/test/roland-gaia-sh01.ceditor-device.json';
+import gaiaProfile from '../../profiles/test/roland-gaia-sh01.mo-device.json';
 
 const restored = new URLSearchParams(location.search).get('restored') === '1';
 window.__CE_PLAYER_SESSION__ = { restored };

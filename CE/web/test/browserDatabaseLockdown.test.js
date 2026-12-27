@@ -11,7 +11,7 @@ test('existing Dexie records survive SES lockdown and native transactions commit
     import { readRecord, writeRecord, removeRecord, resetBrowserDatabaseForTests } from './src/CE_Application/utils/browserDatabase.js';
     globalThis.indexedDB = new IDBFactory();
     globalThis.IDBKeyRange = IDBKeyRange;
-    const old = new Dexie('ceditor', { indexedDB, IDBKeyRange });
+    const old = new Dexie('conspire', { indexedDB, IDBKeyRange });
     old.version(1).stores({ records: 'key' });
     await old.table('records').put({ key: 'legacy', value: { text: 'before sandbox' } });
     old.close();

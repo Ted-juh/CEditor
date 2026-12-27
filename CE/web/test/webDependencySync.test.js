@@ -27,7 +27,7 @@ test('the check compares the lockfile with a record written only after npm ci su
   // .NET, as package-installer.ps1's Get-Sha256Hex: Windows PowerShell 5.1 with a changed PSModulePath
   // has no Get-FileHash, and the check runs before every build.
   assert.doesNotMatch(text, /Get-FileHash -/, 'no Get-FileHash call: it is not always there on Windows PowerShell');
-  assert.match(text, /"\.ceditor-lockfile\.sha256"/);
+  assert.match(text, /"\.conspire-lockfile\.sha256"/);
   const install = text.indexOf("Invoke-Logged 'npm ci'");
   const failed = text.indexOf('throw "npm ci failed."');
   const record = text.indexOf('WriteAllText($state.Record');

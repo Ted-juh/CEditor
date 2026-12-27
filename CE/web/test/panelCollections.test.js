@@ -347,7 +347,7 @@ test('every key the starters and the committed panels give an entry is one defin
     for (const file of fs.readdirSync(dir)) {
       const full = path.join(dir, file);
       if (fs.statSync(full).isDirectory()) walk(full);
-      else if (file.endsWith('.cepanel')) files.push(full);
+      else if (file.endsWith('.conspire')) files.push(full);
     }
   };
   walk(root);

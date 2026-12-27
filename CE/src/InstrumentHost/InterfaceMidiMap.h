@@ -3,7 +3,7 @@
 #include <map>
 #include <optional>
 
-namespace ceditor::host
+namespace conspire::host
 {
 struct MappedMidiPort
 {

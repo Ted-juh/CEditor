@@ -1,4 +1,4 @@
-// make-selftest-panel.mjs — generate selftest.cepanel: a panel with one onPanelReady handler in EVERY
+// make-selftest-panel.mjs — generate selftest.conspire: a panel with one onPanelReady handler in EVERY
 // language. Each handler, when it runs window-closed in the shipped plugin, sends a UNIQUE MIDI CC and
 // sets a status value + logs. So in a DAW you route the plugin's MIDI out to a monitor, load the panel,
 // and SEE which CCs arrive — that's exactly which language runtimes are working in the shipped plugin.
@@ -77,7 +77,7 @@ end`],
  */
 const SELFTEST_GUID = '5e1f7e57-c0de-4000-8000-000000000001';
 
-const panel = createPanel('CEditor Self-Test');
+const panel = createPanel('CONspire Self-Test');
 panel.panelGuid = SELFTEST_GUID;
 // The base set, as the committed self-test has always been: createPanel starts a new panel on the
 // user's default set, which is the designed Graphite. A fixture's look is not the user's choice.
@@ -94,7 +94,7 @@ export function serializeSelftestPanel() {
   return typeof json === 'string' ? json : JSON.stringify(json, null, 2);
 }
 
-export const SELFTEST_PATH = path.join(REPO, 'tools/scripts/nativeHandlers/selftest.cepanel');
+export const SELFTEST_PATH = path.join(REPO, 'tools/scripts/nativeHandlers/selftest.conspire');
 export const SELFTEST_LANGUAGES = Object.keys(LANGS);
 
 function main() {
@@ -105,7 +105,7 @@ function main() {
   if (args.includes('--check')) {
     let current = null;
     try { current = readFileSync(out, 'utf8'); } catch { /* missing counts as stale */ }
-    if (current === json) { console.log('selftest.cepanel is up to date.'); return; }
+    if (current === json) { console.log('selftest.conspire is up to date.'); return; }
     console.error(`Stale: ${path.relative(REPO, out)} — run: node tools/scripts/nativeHandlers/make-selftest-panel.mjs`);
     process.exitCode = 1;
     return;

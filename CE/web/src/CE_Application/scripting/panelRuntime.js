@@ -350,7 +350,7 @@ function noteEditorScriptTouchedControl(id) {
  */
 export function setRuntimeHost(h) {
   host = h ?? null;
-  // A host means the player, which owns its document: its panel is loaded from the .cepanel and
+  // A host means the player, which owns its document: its panel is loaded from the .conspire and
   // reloaded when it changes, so there is nothing to put back and nothing to rehearse. The editor
   // installs no host, which is exactly the case the rehearsal exists for.
   setPreviewRehearsalEnabled(host == null);
@@ -11422,7 +11422,7 @@ async function loadHandlersLua(script) {
 // Python via Pyodide (CPython in WASM), loaded lazily from the jsDelivr CDN on the first Python
 // script. Tier-2 language: in the WebView (editor preview + the OPEN plugin window) it runs via
 // Pyodide. Window-closed / offline native execution is delivered by embedding REAL CPython at export
-// (Scripting Runtime -> Python; CMake CEDITOR_PYTHON -> PythonScriptEngine.cpp), NOT Pyodide. The
+// (Scripting Runtime -> Python; CMake CONSPIRE_PYTHON -> PythonScriptEngine.cpp), NOT Pyodide. The
 // always-on native core is Lua+JS; embedded CPython is the optional third window-closed engine.
 
 let pyodidePromise = null;
@@ -12054,7 +12054,7 @@ function scriptsForPanel(panel) {
 
 /** Source scripts for the active panel, including those embedded in the saved panel. */
 function activeScripts() {
-  // The saved .cepanel is a script source too. Requiring a separate script workspace
+  // The saved .conspire is a script source too. Requiring a separate script workspace
   // made ordinary preview silently ignore every embedded onPanelLoad/onClick handler.
   // Use the same precedence as exports: live override, bound workspace, panel document.
   return scriptsForPanel(livePanel());

@@ -1,14 +1,14 @@
-// blenderLayersImport.test.js — a knob made in Blender, written by the CEditor Layers add-on
-// (tools/blender/ceditor_layers.py), brought in by New Component from Photoshop Artwork.
+// blenderLayersImport.test.js — a knob made in Blender, written by the CONspire Layers add-on
+// (tools/blender/conspire_layers.py), brought in by New Component from Photoshop Artwork.
 //
-// The fixture is the add-on's own file for the knob tools/blender/test_ceditor_layers.py builds (a
+// The fixture is the add-on's own file for the knob tools/blender/test_conspire_layers.py builds (a
 // panel, a skirt, a metal cap, a pointer, a lamp beside it, a sun), 96 px square, written by
 //
-//   blender -b --factory-startup --python tools/blender/test_ceditor_layers.py -- <out-dir> --fixture
+//   blender -b --factory-startup --python tools/blender/test_conspire_layers.py -- <out-dir> --fixture
 //
-// That script checks the layers against Blender's own render of the knob; this checks that CEditor
+// That script checks the layers against Blender's own render of the knob; this checks that CONspire
 // reads them as the add-on means them: what turns, about where, in which blend modes, and that
-// CEditor's compositor draws them as the add-on composed them.
+// CONspire's compositor draws them as the add-on composed them.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ import { hasLinearEdges, mixEdgesInLinearLight } from '../src/CE_Application/uti
 import { colourRgb, decodeLight, litLayerOf, pictureColour, pictureLayerKind, recolourBouncePixels, recolourGroupPixels, rethrownPixels, withColourFollows } from '../src/CE_Application/utils/pictureRecolour.js';
 import { inflateSync } from 'node:zlib';
 
-/** A PNG's pixels (8-bit RGBA, not interlaced, as CEditor's encoder writes them). */
+/** A PNG's pixels (8-bit RGBA, not interlaced, as CONspire's encoder writes them). */
 function decodePng(buffer) {
   let at = 8;
   let width = 0;
@@ -443,14 +443,14 @@ test('a recoloured pointer\'s reflection in the cap takes its colour, as Blender
     + `${mean(errors.drawn).toFixed(2)} and ${Math.max(...errors.drawn)} in its drawn colour`);
 });
 
-test('CEditor draws the layers as the add-on composed them', () => {
+test('CONspire draws the layers as the add-on composed them', () => {
   const psd = readPsd(bytes.buffer, { useImageData: true, skipThumbnail: true });
   const { pixels } = compositePsd(psd.children, SIZE, SIZE);
   // The picture of them all, as the file keeps it: read back off its white, which the add-on laid
   // it on as Photoshop does (writing it without, its edges came back black).
   const merged = psd.imageData.data;
   // Light laid over what is part clear (the light on the panel, the lit lamp's edge) is light on
-  // nothing: CSS adds or dodges it as it does, Photoshop otherwise, and in CEditor there is always a
+  // nothing: CSS adds or dodges it as it does, Photoshop otherwise, and in CONspire there is always a
   // panel under it. Everywhere else the two agree.
   const isLight = (layer) => layer.blendMode === 'linear dodge' || layer.blendMode === 'color dodge';
   const under = compositePsd(psd.children, SIZE, SIZE, { skip: isLight }).pixels;
@@ -479,7 +479,7 @@ test('CEditor draws the layers as the add-on composed them', () => {
   assert.ok(worst <= 2, `at most 2 levels apart, ${worst} found`);
 });
 
-test('CEditor mixes the outline of the parts that stay put for the panel under them', () => {
+test('CONspire mixes the outline of the parts that stay put for the panel under them', () => {
   const plan = planPsdComponentImport(bytes, { fileName: 'blender-knob.psd' });
   const parts = Object.values(plan.component._children.Parts._children).filter((part) => part._children.Background?._children?.Fill?.imageEnabled);
   const decode = (src) => decodePng(Buffer.from(src.split(',')[1], 'base64'));
@@ -502,9 +502,9 @@ test('CEditor mixes the outline of the parts that stay put for the panel under t
   assert.ok(overBlack > asWritten + 10, `over black: ${overBlack} against ${asWritten}`);
 });
 
-test('the add-on reads names with CEditor\'s words, in CEditor\'s order, and the installer ships it', () => {
+test('the add-on reads names with CONspire\'s words, in CONspire\'s order, and the installer ships it', () => {
   const text = (url) => readFileSync(new URL(url, import.meta.url), 'utf8');
-  const addon = text('../../../tools/blender/ceditor_layers.py');
+  const addon = text('../../../tools/blender/conspire_layers.py');
   const importer = text('../src/CE_Application/utils/artworkComponent.js');
   // The add-on keeps a copy of the words, to show in Blender what each object will do. The first role
   // whose word is in a name wins, so the order is part of it.
@@ -517,5 +517,5 @@ test('the add-on reads names with CEditor\'s words, in CEditor\'s order, and the
   const js = table(importer, 'const ROLE_WORDS = [', /\['(\w+)', \[([^\]]*)\]\]/g, /'(\w+)'/g);
   assert.equal(js.length, 7);
   assert.deepEqual(python, js);
-  assert.match(text('../../../tools/scripts/package-installer.ps1'), /Copy-Item -LiteralPath \(Join-Path \$toolsSrc "blender\\ceditor_layers\.py"\)/);
+  assert.match(text('../../../tools/scripts/package-installer.ps1'), /Copy-Item -LiteralPath \(Join-Path \$toolsSrc "blender\\conspire_layers\.py"\)/);
 });

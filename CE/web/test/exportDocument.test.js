@@ -1,4 +1,4 @@
-// exportDocument.test.js — a saved .cepanel made into the export payload before a plug-in is built.
+// exportDocument.test.js — a saved .conspire made into the export payload before a plug-in is built.
 //
 // The bug this pins: export-panel-vst3.mjs derived the host parameter list from a saved file's
 // sparse controls. On QA-08 that gave 5 parameters where the panel has 60. The payload's controls
@@ -15,18 +15,18 @@ import { chromiumLaunchOptions } from '../browser-checks/chromiumLaunch.mjs';
 const read = (file) => JSON.parse(readFileSync(new URL(`../../qa/${file}`, import.meta.url), 'utf8'));
 
 test('a saved document is not the payload; its export form is, and is left alone', async () => {
-  const saved = read('QA-08-export.cepanel');
+  const saved = read('QA-08-export.conspire');
   assert.equal(isExportForm(saved), false);
-  const payload = await exportFormFor(saved, 'QA-08-export.cepanel');
+  const payload = await exportFormFor(saved, 'QA-08-export.conspire');
   assert.equal(isExportForm(payload), true);
   assert.ok(payload.controlDefaults?.types, 'it carries the defaults its controls are a diff against');
   assert.equal(await exportFormFor(payload), payload, 'a payload is returned as it is');
 });
 
 test('the parameter list comes from full controls, as the editor derives it', async () => {
-  const saved = read('QA-08-export.cepanel');
+  const saved = read('QA-08-export.conspire');
   const fromSparse = deriveExportParameters(saved).length;
-  const payload = await exportFormFor(saved, 'QA-08-export.cepanel');
+  const payload = await exportFormFor(saved, 'QA-08-export.conspire');
   const fromPayload = payload.exportParameters.length;
   const fromEditor = deriveExportParameters({ ...saved, controls: saved.controls.map(expandControl) }).length;
   assert.equal(fromPayload, fromEditor);
@@ -35,8 +35,8 @@ test('the parameter list comes from full controls, as the editor derives it', as
 });
 
 test('the payload keeps the panel identity and every control', async () => {
-  const saved = read('QA-01-components.cepanel');
-  const payload = await exportFormFor(saved, 'QA-01-components.cepanel');
+  const saved = read('QA-01-components.conspire');
+  const payload = await exportFormFor(saved, 'QA-01-components.conspire');
   assert.equal(payload.panelGuid, saved.panelGuid);
   assert.equal(payload.name, saved.name, 'the panel\'s own name, not its file\'s');
   assert.equal(payload.controls.length, saved.controls.length);
@@ -48,7 +48,7 @@ test('what the app hands the exporter is the payload, through its whole preparat
   const { deserializePanel } = await import('../src/CE_Application/stores/panelModel.js');
   const { serializePanelForExport } = await import('../src/CE_Application/stores/panels.js');
   const { preparePanelForExport } = await import('../src/CE_Application/stores/panelExportPreparation.js');
-  const text = readFileSync(new URL('../../qa/QA-08-export.cepanel', import.meta.url), 'utf8');
+  const text = readFileSync(new URL('../../qa/QA-08-export.conspire', import.meta.url), 'utf8');
   const panel = deserializePanel(text, null, 'QA-08-export');
   const prepared = JSON.parse(await preparePanelForExport(serializePanelForExport(panel)));
   assert.equal(prepared.documentForm, 'export');
@@ -60,7 +60,7 @@ test('what the app hands the exporter is the payload, through its whole preparat
 // Rendered looks (utils/renderedLookCore.js): the editor bakes their images into its export; a saved
 // file exported by the tools is baked in headless Chromium (tools/scripts/lib/bakeRenderedLooks.mjs).
 const renderedStarter = () => {
-  const doc = JSON.parse(readFileSync(new URL('../../panels/Control set starters/brassworks.cepanel', import.meta.url), 'utf8'));
+  const doc = JSON.parse(readFileSync(new URL('../../panels/Control set starters/brassworks.conspire', import.meta.url), 'utf8'));
   const first = (type) => doc.controls.find((control) => control._children.Core.controlType === type);
   const mark = (control, part, props) => {
     const parts = control._children.Parts ??= { _type: 'Parts', _children: {} };
@@ -76,10 +76,10 @@ const renderedStarter = () => {
 test('a panel with no rendered part asks for no images and starts no browser', async () => {
   const { bakeRenderedLookImages } = await import('../../../tools/scripts/lib/bakeRenderedLooks.mjs');
   const { deserializePanel } = await import('../src/CE_Application/stores/panelModel.js');
-  const doc = read('QA-08-export.cepanel');
-  const panel = deserializePanel(JSON.stringify(doc), 'QA-08-export.cepanel', doc.name ?? null);
+  const doc = read('QA-08-export.conspire');
+  const panel = deserializePanel(JSON.stringify(doc), 'QA-08-export.conspire', doc.name ?? null);
   assert.deepEqual(await bakeRenderedLookImages(panel), { images: {}, wanted: 0, reason: '' });
-  assert.equal((await exportFormFor(doc, 'QA-08-export.cepanel')).renderedLookImages, undefined);
+  assert.equal((await exportFormFor(doc, 'QA-08-export.conspire')).renderedLookImages, undefined);
 });
 
 // A browser the browser checks' launcher names: CHROMIUM_PATH, or off Windows the Chromium this
@@ -87,7 +87,7 @@ test('a panel with no rendered part asks for no images and starts no browser', a
 const drawingBrowser = chromiumLaunchOptions().executablePath;
 
 test('a saved panel\'s rendered parts are baked into its export where a browser is', { skip: !drawingBrowser && 'no browser to draw them in; set CHROMIUM_PATH' }, async () => {
-  const payload = await exportFormFor(renderedStarter(), 'brassworks.cepanel');
+  const payload = await exportFormFor(renderedStarter(), 'brassworks.conspire');
   const specs = Object.keys(payload.renderedLookImages ?? {}).map((key) => JSON.parse(key)[0]);
   // Eight turns of the knurled cap, the ridged fader cap and the dished key: what the parts ask for.
   assert.equal(specs.length, 10);

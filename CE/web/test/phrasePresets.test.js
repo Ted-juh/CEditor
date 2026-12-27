@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Phrase section, none of it the pa
 });
 
 test('a preset file keeps only the words and switches the phrase knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Phrase.demo': 'improvise' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Phrase.demo': 'compose', 'Phrase.contour': 'yes' }).fields, { 'Phrase.demo': 'compose' });
   assert.equal(read({ 'Phrase.scale': 'major' }), null, 'what it plays is not a preset\'s to set');

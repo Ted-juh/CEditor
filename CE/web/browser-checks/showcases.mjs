@@ -1,7 +1,7 @@
 /**
  * The showcase panels in the editor (CE/panels/Film Festival, Song Book, Mechanisms, Gallery and
  * Animated Synths; written by scripts/export-showcases.mjs). Each is opened as File > Open opens a
- * .cepanel and played in Preview, and each kind of clock they show is held to what it does there:
+ * .conspire and played in Preview, and each kind of clock they show is held to what it does there:
  *
  *   - a film, a song, a mechanism and a gallery panel open and their opening scenes run, no error
  *   - Every Breath You Take: the pointer across the panel moves the eyes' scene
@@ -37,7 +37,7 @@ const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 /** Open a showcase file as File > Open does, in Preview; its controls by name. */
 async function open(folder, file) {
   await kit.preview(false);
-  const text = readFileSync(join(PANELS, folder, `${file}.cepanel`), 'utf8');
+  const text = readFileSync(join(PANELS, folder, `${file}.conspire`), 'utf8');
   const ids = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel } = await window.__ceImport('/src/CE_Application/stores/panels.js');
@@ -46,7 +46,7 @@ async function open(folder, file) {
     const panel = deserializePanel(text, path, null);
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
-  }, { text, path: join(PANELS, folder, `${file}.cepanel`) });
+  }, { text, path: join(PANELS, folder, `${file}.conspire`) });
   await kit.settle(500);
   await kit.preview(true);
   await kit.settle(1200);

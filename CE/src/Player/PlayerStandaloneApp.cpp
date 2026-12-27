@@ -33,7 +33,7 @@
 
 #include "PlayerPanelFile.h"
 
-namespace ceditor
+namespace conspire
 {
 
 namespace
@@ -42,7 +42,7 @@ namespace
 /** The panel's GUID, read from the top of its file, where the document puts it; empty if it has none. */
 juce::String panelGuid()
 {
-    juce::FileInputStream in (ceditorPlayerPanelFile());
+    juce::FileInputStream in (conspirePlayerPanelFile());
     if (in.failedToOpen()) return {};
     juce::MemoryBlock head;
     in.readIntoMemoryBlock (head, 8192);
@@ -89,7 +89,7 @@ public:
         int slot = 1;
         for (;; ++slot)
         {
-            auto lock = std::make_unique<juce::InterProcessLock> (tidy ("CEditorStandalone " + base + " " + juce::String (slot)));
+            auto lock = std::make_unique<juce::InterProcessLock> (tidy ("CONspireStandalone " + base + " " + juce::String (slot)));
             if (lock->enter (0)) { slotLock = std::move (lock); break; }
             if (slot >= 64) break;   // something is wrong with locking here; share the last slot rather than fail
         }
@@ -187,9 +187,9 @@ private:
     std::unique_ptr<juce::StandalonePluginHolder> pluginHolder;
 };
 
-} // namespace ceditor
+} // namespace conspire
 
 juce::JUCEApplicationBase* juce_CreateApplication();
-juce::JUCEApplicationBase* juce_CreateApplication() { return new ceditor::PlayerStandaloneApp(); }
+juce::JUCEApplicationBase* juce_CreateApplication() { return new conspire::PlayerStandaloneApp(); }
 
 #endif

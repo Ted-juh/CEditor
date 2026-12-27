@@ -13,7 +13,7 @@ reported worker failure, silences/restores dry audio, and lets `InstrumentHostSe
 the processor from the last captured state.
 
 The worker, proxy and process fixtures described here are implemented and verified in a native
-Windows Release build. The opt-in `CEditorPluginWorkerRealVstSmoke` target turns the representative
+Windows Release build. The opt-in `HoSTagePluginWorkerRealVstSmoke` target turns the representative
 real-VST run into one repeatable scanner/worker command; its instrument/effect gate passed on
 2026-09-03 with Spire and Transfigure.
 
@@ -46,9 +46,9 @@ InstrumentRackHost
        └─ failure edge    sequence/process exit
 ```
 
-The existing short-lived `CEditorPluginScanner` remains scan-only. Live workers have a
+The existing short-lived `HoSTagePluginScanner` remains scan-only. Live workers have a
 different protocol, lifetime and security boundary and must use a separate executable
-(`CEditorPluginWorker`). Reusing the scanner would make both contracts harder to diagnose.
+(`HoSTagePluginWorker`). Reusing the scanner would make both contracts harder to diagnose.
 
 ## Data plane
 
@@ -257,8 +257,8 @@ explicit target, then require one real instrument and one real effect through th
 runner:
 
 ```powershell
-cmake -S . -B build/native -DCEDITOR_REAL_VST_SMOKE=ON
-cmake --build build/native --config Release --target CEditorPluginWorkerRealVstSmoke
+cmake -S . -B build/native -DHOSTAGE_REAL_VST_SMOKE=ON
+cmake --build build/native --config Release --target HoSTagePluginWorkerRealVstSmoke
 .\tools\scripts\run-real-vst-acceptance.ps1 `
     -InstrumentVst3 "C:\Program Files\Common Files\VST3\A-Representative-Instrument.vst3" `
     -EffectVst3 "C:\Program Files\Common Files\VST3\A-Representative-Effect.vst3"

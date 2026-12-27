@@ -78,7 +78,7 @@ const lastPicture = { canvas: null };
 
 window.__picture = {
   async load(url) {
-    panel = deserializePanel(await (await fetch(url)).text(), 'picture.cepanel', 'picture');
+    panel = deserializePanel(await (await fetch(url)).text(), 'picture.conspire', 'picture');
     panels.set([panel]);
     activePanelId.set(panel.id);
     mount(PanelSurface, {

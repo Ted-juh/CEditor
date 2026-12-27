@@ -1,12 +1,12 @@
 // LibraryBench.cpp — what the sound library costs to keep, at the size it is designed for.
 //
-//   cmake --build build/native --config Release --target CEditorLibraryBench
-//   build/native/Release/CEditorLibraryBench [vendorRecords=12000] [capturedRecords=300]
+//   cmake --build build/native --config Release --target HoSTageLibraryBench
+//   build/native/Release/HoSTageLibraryBench [vendorRecords=12000] [capturedRecords=300]
 //
 // A measurement, not a test: it is not registered with CTest and is not built by default. It was
 // written to answer one question with numbers — does the one-file JSON index hold at twelve
 // thousand presets, or does it need a database? — and it answered it: a second per favourite
-// click, nearly five with a few hundred captured sounds, and two CEditor processes that could not
+// click, nearly five with a few hundred captured sounds, and two CONspire processes that could not
 // share a library at all (docs/design/library-storage-measurement-2026-09-30.md). The library is
 // now kept in SQLite (LibraryStore), and this measures that the same way, so the two sets of
 // numbers can be read side by side.
@@ -28,7 +28,7 @@
 #include <functional>
 #include <vector>
 
-using namespace ceditor::host;
+using namespace conspire::host;
 
 namespace
 {
@@ -145,7 +145,7 @@ int main (int argc, char** argv)
         }
     });
 
-    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ceditor-library-bench");
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("conspire-library-bench");
     dir.deleteRecursively();
     dir.createDirectory();
     const auto json = dir.getChildFile ("library.json");

@@ -22,7 +22,7 @@ version=$(info CFBundleShortVersionString)
 minimum=$(xcrun vtool -show-build "$app/Contents/MacOS/HoSTage" | awk '$1 == "minos" { print $2 }' | sort -V | tail -1)
 [[ -n "$minimum" ]] || { echo 'The app names no minimum macOS version' >&2; exit 1; }
 archs=$(xcrun lipo -archs "$app/Contents/MacOS/HoSTage")
-for helper in CEditorPluginScanner CEditorPluginWorker; do
+for helper in HoSTagePluginScanner HoSTagePluginWorker; do
     [[ "$(xcrun lipo -archs "$app/Contents/MacOS/$helper")" == "$archs" ]] || { echo "$helper has other architectures than the app" >&2; exit 1; }
 done
 case "$archs" in

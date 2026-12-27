@@ -38,7 +38,7 @@
 //
 // juce_core only, so a plain test executable can prove it.
 
-namespace ceditor::host::handshake
+namespace conspire::host::handshake
 {
 
 /** One compiled pattern. Each element is a (mask, value) byte, or a star. */
@@ -576,4 +576,4 @@ inline juce::var presetsVar()
     return juce::var (out);
 }
 
-} // namespace ceditor::host::handshake
+} // namespace conspire::host::handshake

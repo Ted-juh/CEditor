@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace ceditor::surface
+namespace conspire::surface
 {
 
 namespace
@@ -174,4 +174,4 @@ std::string fitToColumns (const std::string& text, int columns)
     return ascii.substr (0, (size_t) columns - 1) + ".";
 }
 
-} // namespace ceditor::surface
+} // namespace conspire::surface

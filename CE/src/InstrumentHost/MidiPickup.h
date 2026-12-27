@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Transient position memory, in the control's range/inversion-adjusted coordinates.
 // Only learned absolute CCs use it; relative nudges and on-screen edits bypass it.

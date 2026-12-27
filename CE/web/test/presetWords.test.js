@@ -27,8 +27,8 @@ import { readPresetSlot, programWords, bankWords, recallNoProfileWords } from '.
 const here = dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = join(here, '..', '..', 'profiles', 'test');
 const profile = (file) => JSON.parse(readFileSync(join(PROFILE_DIR, file), 'utf8'));
-const GAIA = profile('roland-gaia-sh01.ceditor-device.json');
-const AN1X = profile('yamaha-an1x-dpd.ceditor-device.json');
+const GAIA = profile('roland-gaia-sh01.mo-device.json');
+const AN1X = profile('yamaha-an1x-dpd.mo-device.json');
 
 /** A panel whose main synth is `synth` (or none), and the lines `fn` makes the runtime say. */
 function withSynth(synth, fn) {

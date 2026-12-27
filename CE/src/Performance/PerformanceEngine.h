@@ -42,7 +42,7 @@
 // knob or a macro. That is §18.8.7's "bounded, block-aware delivery" and the reason automation
 // needs no parallel parameter engine.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 class PerformanceEngine
@@ -385,4 +385,4 @@ private:
     MidiCaptureJournal midiJournal;
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

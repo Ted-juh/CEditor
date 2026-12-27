@@ -24,7 +24,7 @@ manufacturer SysEx; nothing is read back.
 | 1 | `read-modor-manual.mjs` | The controller list from the PDF's word positions: a row a line, a remark that does not fit going on below (`Digital patch vol-` / `ume`), and the footnotes. A footnote is marked by a raised digit set smaller than the text (`Bank Select¹`, `Instrument Enable/Disable³`), which is how it is told from a name ending in a digit (`ENV 1 T1`); its note is under the table. And from `pdftotext -layout`: the NF-1's formant table (`Formant 1  106-110-114  49 32 …`) and the DR-2's NRPN table, its instruments and parameters set side by side. |
 | 2 | `import-modor.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, where it is linked from, the pages; for the DR-2, which NRPNs set what a controller sets. |
-| 4 | `build-modor-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/modor-*.ceditor-device.json`. |
+| 4 | `build-modor-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/modor-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

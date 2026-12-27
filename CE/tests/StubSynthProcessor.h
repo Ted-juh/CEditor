@@ -11,7 +11,7 @@
 // assertions with no plug-in installed and no audio device opened. State is one int (`patch`),
 // so capture/restore round trips are a single equality check.
 
-namespace ceditor::test
+namespace conspire::test
 {
 
 struct StubSynthProcessor : juce::AudioProcessor
@@ -282,4 +282,4 @@ struct DelayingEffectProcessor : juce::AudioProcessor
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DelayingEffectProcessor)
 };
 
-} // namespace ceditor::test
+} // namespace conspire::test

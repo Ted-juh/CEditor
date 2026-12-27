@@ -27,7 +27,7 @@
  * avoid. Reading once and holding it means the identity is fixed for the lifetime of the module,
  * which is what a host assumes.
  */
-namespace ceditor
+namespace conspire
 {
 
 inline const exporter::SidecarIdentity& vst3SidecarIdentity()
@@ -60,4 +60,7 @@ inline std::optional<Vst3PluginCodes> vst3SidecarPluginCodes()
     return codes;
 }
 
-} // namespace ceditor
+} // namespace conspire
+
+// JUCE/VENDORED.md: our patches in vendored JUCE and the CLAP wrapper name `ceditor::`.
+namespace ceditor = conspire;

@@ -10,7 +10,7 @@ const browser=await chromium.launch(chromiumLaunchOptions());
 const page=await browser.newPage({viewport:{width:1920,height:2300}}),errors=[];
 page.on('pageerror',e=>errors.push(String(e)));
 try{
-  await page.route('**/gaia-panel.json',async route=>route.fulfill({contentType:'application/json',body:await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel',import.meta.url),'utf8')}));
+  await page.route('**/gaia-panel.json',async route=>route.fulfill({contentType:'application/json',body:await readFile(new URL('../../panels/Roland GAIA SH-01.conspire',import.meta.url),'utf8')}));
   await page.goto(`${server.resolvedUrls.local[0]}gaiaPages.html`);
   await page.waitForFunction(()=>!!window.__gaia,null,{timeout:90000});
   await page.evaluate(()=>window.__gaia.installFeedbackTestBackend());

@@ -1,7 +1,7 @@
 // CTRL49 vendor SysEx protocol — pure byte-level builders and codecs, no I/O.
 //
 // Byte-level ground truth is the external reverse-engineering handoff
-// (CTRL49_CEditor_Complete_Engineering_Handoff.md); design record is
+// (CTRL49_CONspire_Complete_Engineering_Handoff.md); design record is
 // docs/design/screen-builder-design.md. Every builder here has a golden-byte test in
 // CE/tests/Ctrl49ProtocolTests.cpp reproducing frames proven live on hardware.
 //
@@ -23,7 +23,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 using Bytes = std::vector<std::uint8_t>;
@@ -62,7 +62,7 @@ Bytes buildFrame (std::uint8_t type, std::uint8_t command, const Bytes& payload)
 // Frames that must never reach the keyboard: they restart it, write its flash, switch it toward
 // update mode, act on its panel or its stored presets, or read past the end of its settings table.
 // Read statically from the Akai ADVANCE firmware, whose display runtime the CTRL49 shares (the
-// second, ninth and eleventh readings in tools/ctrl49/README.md). Nothing CEditor uses is in it:
+// second, ninth and eleventh readings in tools/ctrl49/README.md). Nothing CONspire uses is in it:
 // the session's own frames, VIP mode on (14 = 2) included, all pass. buildFrame refuses to build
 // these and Ctrl49Session refuses to send them.
 
@@ -318,8 +318,8 @@ std::optional<std::uint8_t> parseKeepaliveMode (const Bytes& frame);
 // "status 0xNN" for a value the firmware was not seen to use.
 std::string ackStatusName (std::uint8_t status);
 
-// "create target", "bind Lua", "draw", "Lua call", ... for the type-02 commands CEditor sends,
+// "create target", "bind Lua", "draw", "Lua call", ... for the type-02 commands CONspire sends,
 // "02/NN" otherwise.
 std::string displayCommandName (std::uint8_t command);
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

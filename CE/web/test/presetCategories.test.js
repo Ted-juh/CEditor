@@ -26,7 +26,7 @@ import { presetSlotInfo } from '../src/CE_Application/stores/deviceProfileLocalE
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const an1x = JSON.parse(readFileSync(
-  path.join(REPO, 'CE/profiles/test/yamaha-an1x-dpd.ceditor-device.json'), 'utf8'));
+  path.join(REPO, 'CE/profiles/test/yamaha-an1x-dpd.mo-device.json'), 'utf8'));
 
 /** A profile carrying one bank, for the resolution rules. */
 const bankProfile = (bank) => ({

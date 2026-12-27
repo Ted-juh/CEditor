@@ -21,7 +21,7 @@ import { checksumOf, pack8to7 } from '../src/CE_Application/generated/dpd/codecs
 
 const library = JSON.parse(fs.readFileSync(new URL('../src/CE_Application/generated/dpd/dpdLibrary.json', import.meta.url)));
 const modelOf = (file) => resolveModel(legacyToDpd(JSON.parse(fs.readFileSync(new URL(`../../profiles/test/${file}`, import.meta.url)))).model, library);
-const gaia = modelOf('roland-gaia-sh01.ceditor-device.json');
+const gaia = modelOf('roland-gaia-sh01.mo-device.json');
 
 /** Timers a test advances by hand. */
 function clock() {
@@ -155,7 +155,7 @@ test('no port to ask on: nothing is waited for', async () => {
 });
 
 test('a packed dump the synth sends from its own menu: waited for, unpacked, nothing sent', async () => {
-  const xd = modelOf('korg-minilogue-xd.ceditor-device.json');
+  const xd = modelOf('korg-minilogue-xd.mo-device.json');
   const source = dumpSources(xd).find((s) => s.id === 'currentProgramDump');
   assert.equal(source.askable, false, 'its profile has no request for it');
   assert.match(source.why, /send it from the synth/);

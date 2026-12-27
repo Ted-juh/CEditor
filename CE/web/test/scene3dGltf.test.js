@@ -1,6 +1,6 @@
 // A glTF model as a 3D part (utils/scene3dGltf.js; docs/design/import-formats.md, 4): the add-on test's
 // knob, exported by Blender's own glTF exporter (test/fixtures/blender-knob.glb, written by
-// `blender -b --factory-startup --python tools/blender/test_ceditor_layers.py -- --gltf`), read into a
+// `blender -b --factory-startup --python tools/blender/test_conspire_layers.py -- --gltf`), read into a
 // recipe and into meshes for the renderer. browser-checks/scene3d.mjs renders it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,8 +78,8 @@ test('what the import says: the objects and what they do, the panel, names it ca
   assert.deepEqual(lines, [
     'A 3D part of 4 objects from Chicken head.glb: pointer (turns with the value); cap and skirt (stays put); lamp (lights with the Lamp value).',
     'panel, the surface it stands on, is the panel the control is placed on.',
-    'Cylinder.002 has no name CEditor reads, and stays put; rename it in the 3D tab.',
+    'Cylinder.002 has no name CONspire reads, and stays put; rename it in the 3D tab.',
     'Its textures are not drawn: each object takes its material\'s colour.',
-    'The file\'s camera and lights are not used: CEditor looks straight down and lights with the set\'s lamp.',
+    'The file\'s camera and lights are not used: CONspire looks straight down and lights with the set\'s lamp.',
   ]);
 });

@@ -21,7 +21,7 @@
 // moment later anyway. 16 kHz because it halves the file and the top octave is not what anybody
 // is judging in the second before the real thing takes over.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class SnapshotStore
@@ -67,4 +67,4 @@ private:
     which is exactly the case a library full of duplicates is made of. */
 juce::String snapshotKeyFor (const juce::String& fingerprint, const juce::String& recordId);
 
-} // namespace ceditor::host
+} // namespace conspire::host

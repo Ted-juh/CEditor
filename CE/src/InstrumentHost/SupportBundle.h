@@ -29,7 +29,7 @@
 //
 // juce_core only — the zip builder lives there, and so do the tests.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct SupportBundleContents
@@ -103,4 +103,4 @@ private:
     SupportBundleContents contents;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

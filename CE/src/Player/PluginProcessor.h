@@ -12,15 +12,15 @@
 #include "PlayerPanelFile.h"
 #include "StateLoadReport.h"
 
-#ifndef CEDITOR_VALUE_LAYER
- #define CEDITOR_VALUE_LAYER 0
+#ifndef CONSPIRE_VALUE_LAYER
+ #define CONSPIRE_VALUE_LAYER 0
 #endif
 
-#ifndef CEDITOR_SCRIPTING
- #define CEDITOR_SCRIPTING 0
+#ifndef CONSPIRE_SCRIPTING
+ #define CONSPIRE_SCRIPTING 0
 #endif
 
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
  #include "HostMidiInputQueue.h"
 #include "ScriptMidiOutQueue.h"
 #include "../ProductName.h"
@@ -30,7 +30,7 @@
  #include "DumpCapturePolicy.h"
 #endif
 
-#if CEDITOR_SCRIPTING
+#if CONSPIRE_SCRIPTING
  #include "PanelValueModel.h"
  #include "SharedPropertiesFile.h"
  #include "Scripting/BridgeScriptHost.h"
@@ -47,8 +47,8 @@
  * the panel is loaded from a fixed path; Phase D bakes it per-panel with a unique identity.
  */
 class PlayerAudioProcessor : public juce::AudioProcessor
-                           , public ceditor::ReportsStateLoad
-                          #if CEDITOR_VALUE_LAYER
+                           , public conspire::ReportsStateLoad
+                          #if CONSPIRE_VALUE_LAYER
                            , private juce::Timer
                           #endif
 {
@@ -68,25 +68,25 @@ private:
         instance holding its own was most of what it cost (GAIA: 14 MB parsed, 9.5 MB rebuilt, per
         instance). The instances now share one (SharedPanelDocument), and each owns only what its
         scripts write. Without scripting nothing is held once we are built, so nothing is shared. */
-    static std::shared_ptr<const ceditor::SharedPanelDocument> readPanelDocument()
+    static std::shared_ptr<const conspire::SharedPanelDocument> readPanelDocument()
     {
-       #if CEDITOR_SCRIPTING
-        return ceditor::PanelValueModel::sharedForFile (ceditorPlayerPanelFile());
-       #elif CEDITOR_VALUE_LAYER
-        return std::make_shared<const ceditor::SharedPanelDocument> (
-            ceditor::SharedPanelDocument { juce::JSON::parse (ceditorPlayerPanelFile().loadFileAsString()) });
+       #if CONSPIRE_SCRIPTING
+        return conspire::PanelValueModel::sharedForFile (conspirePlayerPanelFile());
+       #elif CONSPIRE_VALUE_LAYER
+        return std::make_shared<const conspire::SharedPanelDocument> (
+            conspire::SharedPanelDocument { juce::JSON::parse (conspirePlayerPanelFile().loadFileAsString()) });
        #else
-        return std::make_shared<const ceditor::SharedPanelDocument>();
+        return std::make_shared<const conspire::SharedPanelDocument>();
        #endif
     }
 
-    explicit PlayerAudioProcessor (std::shared_ptr<const ceditor::SharedPanelDocument> panel)
+    explicit PlayerAudioProcessor (std::shared_ptr<const conspire::SharedPanelDocument> panel)
         : juce::AudioProcessor (BusesProperties()
               .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
               .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
         , panelParams (ce::parseExportParameters (panel->doc))
-        , apvts (*this, nullptr, "CEDITOR_PARAMS", ce::buildParameterLayout (panelParams, ce::readSpareParameterCount (panel->doc)))
+        , apvts (*this, nullptr, "CONSPIRE_PARAMS", ce::buildParameterLayout (panelParams, ce::readSpareParameterCount (panel->doc)))
 #endif
         // The profiles this panel names, not the whole library: every profile there is was ten seconds
         // of creating each instance (DeviceProfileService's panel-document constructor).
@@ -94,7 +94,7 @@ private:
     {
         const juce::var& panelDocument = panel->doc;
         logTag = logTagFor (panelDocument);
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
         // The two things the processor reads out of the panel directly: the restore policy and the
         // baked program bank. Both are constant for the life of the plugin — the host caches
         // getNumPrograms() the moment it loads us, so the bank had better not change afterwards.
@@ -105,13 +105,13 @@ private:
         programBank = ce::parseProgramBank (panelDocument);
         spareCount = ce::readSpareParameterCount (panelDocument);
         // ce.osc asks the user before the network is used, with the window open or shut.
-        deviceService.askAboutNetwork = ceditor::osc::askAboutNetworkWithDialog;
+        deviceService.askAboutNetwork = conspire::osc::askAboutNetworkWithDialog;
         // Window-CLOSED automation -> MIDI: a message-thread timer that sends bound parameters to the
         // synth when there is no editor (when open, the WebView/JS does the sending). The MIDI service
         // lives here on the processor, so it persists across the editor window being closed.
         startTimerHz (30);
 #endif
-#if CEDITOR_SCRIPTING
+#if CONSPIRE_SCRIPTING
         // window-closed: load the panel's scripts + fire onPanelLoad — ON the message thread,
         // whichever thread the host is building us on (see onMessageThread). onMessageThread waits
         // for it, so the document outlives the call.
@@ -158,7 +158,7 @@ public:
         }, &call);
     }
 
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
     ~PlayerAudioProcessor() override
     {
         // The WHOLE teardown on the message thread — the destroy handlers, the timer stops AND the
@@ -166,7 +166,7 @@ public:
         // made it (onMessageThread).
         onMessageThread ([this]
         {
-           #if CEDITOR_SCRIPTING
+           #if CONSPIRE_SCRIPTING
             // FIRST, while everything a teardown handler needs still works: its timers, its state,
             // the device service, set() and sendCC(). This is the plugin being unloaded — the real
             // end of the scripts, as distinct from the window closing (onPanelClose), which they
@@ -175,7 +175,7 @@ public:
             endScriptGestures (false, "the plug-in closed");
            #endif
             stopTimer();
-           #if CEDITOR_SCRIPTING
+           #if CONSPIRE_SCRIPTING
             deviceService.setEventCallback (nullptr);  // stop device events reaching the about-to-die runtime
             scriptTimers.stopAll();                    // stop script timers before the runtime is destroyed
             scriptRuntime.reset();                     // here, not later as a member
@@ -187,7 +187,7 @@ public:
     // Kept for ce.daw.host(): nothing here plays audio, but a script may want to know.
     void prepareToPlay (double sampleRate, int blockSize) override
     {
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         hostSampleRate.store (sampleRate);
         hostBlockSize.store (blockSize);
        #else
@@ -200,7 +200,7 @@ public:
     // thread (script sendCC/NRPN/Sysex) into the host's MIDI buffer here.
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
     {
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         // Capture input before the outgoing collector appends script output, using
         // metadata directly so even SysEx does not allocate a MidiMessage on the audio thread.
         for (const auto message : midi)
@@ -335,7 +335,7 @@ public:
     const juce::String getName() const override
     {
        #if CEDITOR_SIDECAR_IDENTITY
-        static const auto sidecar = ceditor::exporter::readIdentityBesideModule (
+        static const auto sidecar = conspire::exporter::readIdentityBesideModule (
             juce::File::getSpecialLocation (juce::File::currentExecutableFile));
         if (sidecar.valid) return sidecar.identity.productName;
        #endif
@@ -357,7 +357,7 @@ public:
     // The honest limit, which the Export tab states too: this is a PANEL-AUTHORED bank — a list
     // somebody curated — not a live view of what is in the synth right now. The alternative is a
     // memory scan on every project load, which is not a thing a plugin should do.
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
     int getNumPrograms() override { return ce::hostProgramCount (programBank); }
 
     int getCurrentProgram() override { return currentProgram; }
@@ -399,8 +399,8 @@ public:
     // hardware drives automation window-closed without reopening the editor).
     void getStateInformation (juce::MemoryBlock& destData) override
     {
-#if CEDITOR_VALUE_LAYER
-        juce::XmlElement root ("CEDITOR_PLUGIN_STATE");
+#if CONSPIRE_VALUE_LAYER
+        juce::XmlElement root ("CONSPIRE_PLUGIN_STATE");
         if (auto apvtsXml = apvts.copyState().createXml())
             root.addChildElement (apvtsXml.release());
         root.createNewChildElement ("DeviceMappings")
@@ -443,7 +443,7 @@ public:
             if (capturedDumps.isNotEmpty())
                 root.createNewChildElement ("DeviceDumps")->addTextElement (capturedDumps);
         }
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         if (scriptRuntimeReady.load())
         {
             juce::String stateJson, settingsJson, localJson;
@@ -476,10 +476,10 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override
     {
         stateLoadAccepted.store (false);
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
         auto xml = getXmlFromBinary (data, sizeInBytes);
         if (xml == nullptr) return;
-        if (xml->hasTagName ("CEDITOR_PLUGIN_STATE"))
+        if (xml->hasTagName ("CONSPIRE_PLUGIN_STATE"))
         {
             if (auto* apvtsXml = xml->getChildByName (apvts.state.getType()))
                 apvts.replaceState (juce::ValueTree::fromXml (*apvtsXml));
@@ -516,7 +516,7 @@ public:
             // left on whatever patch it happened to be on. The state was known and not transmitted,
             // which from the user's chair is the same as not having been saved.
             stageRestorePush (std::move (dumps));
-           #if CEDITOR_SCRIPTING
+           #if CONSPIRE_SCRIPTING
             {
                 const juce::SpinLock::ScopedLockType lock (scriptStateLock);
                 pendingScriptSettingsPresent = false;
@@ -584,9 +584,9 @@ public:
 
     bool isBusesLayoutSupported (const BusesLayout&) const override { return true; }
 
-    juce::File panelFile() const { return ceditorPlayerPanelFile(); }
+    juce::File panelFile() const { return conspirePlayerPanelFile(); }
 
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
     juce::AudioProcessorValueTreeState& parameters() { return apvts; }
     const juce::Array<ce::PanelParameter>& parameterDescriptors() const { return panelParams; }
 
@@ -650,17 +650,17 @@ public:
 
     // The processor owns the MIDI engine so it survives the editor window closing. The editor's
     // PlayerHost shares this instance (so the WebView still drives it window-open).
-    ceditor::device::DeviceProfileService& getDeviceService() { return deviceService; }
+    conspire::device::DeviceProfileService& getDeviceService() { return deviceService; }
 #endif
 
 private:
-#if CEDITOR_VALUE_LAYER
+#if CONSPIRE_VALUE_LAYER
     // Parameters the page holds a press on (beginUiGesture .. endUiGesture). Message thread only.
     std::set<juce::String> uiGestures;
 
     // Window-closed automation -> MIDI. While the editor is open the WebView/JS sends (and we skip,
     // to avoid double-sends); when it closes we re-send current values then stream changes.
-   #if CEDITOR_SCRIPTING
+   #if CONSPIRE_SCRIPTING
     // ce.time events, raised from this same 30Hz message-thread timer. That polling rate is the
     // honest limit: a beat at 120bpm is 500ms, so onBeat lands within a frame of it — right for
     // lighting an LED or stepping a sequencer, and NEVER to be used to time audio. Only
@@ -794,7 +794,7 @@ private:
         const bool windowOpen = getActiveEditor() != nullptr;
         const bool loading = loadPending.exchange (false);
         juce::ignoreUnused (loading);
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         servicePendingScriptRestore();
         if (scriptRuntime != nullptr)
         {
@@ -802,7 +802,7 @@ private:
             if (windowOpen && ! scriptWindowWasOpen)      { scriptRuntime->onPanelReady (! scriptReadyFired); scriptReadyFired = true; }
             else if (! windowOpen && scriptWindowWasOpen)
             {
-               #if CEDITOR_VALUE_LAYER
+               #if CONSPIRE_VALUE_LAYER
                 // The page's scripts ran while the window was open; the window-shut engines carry on
                 // from what they last saved, rather than from where they stopped when it opened.
                 if (pageOwnsScriptState)
@@ -849,7 +849,7 @@ private:
             // parameter on close, which pushed a reopened project at the synth after the user had
             // answered "Not now" or "Never" — the restore decision is the only thing that may do that.
             rebaselineSentMidi();
-           #if CEDITOR_SCRIPTING
+           #if CONSPIRE_SCRIPTING
             // The window's scripts heard what moved while it was open; the window-shut ones take the
             // values as they are now, rather than hearing them again as the DAW's.
             for (const auto& desc : panelParams)
@@ -880,7 +880,7 @@ private:
                 }
             }
         }
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         // ce.anim, from the same message-thread timer as everything else. The engine lives in
         // ScriptRuntime so ONE list exists; this only hands it the clock. 30Hz means a 300ms ramp
         // gets ~9 steps, which is right for a value and would be wrong for audio — nothing here
@@ -1020,7 +1020,7 @@ private:
         if (desc.group.isNotEmpty()) o->setProperty ("group", desc.group);
         // The value as get() gives it, in the control's own terms; the parameter's when no script
         // model is built in.
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         if (const auto value = scriptValues.getValue (desc.path); ! value.isVoid()) o->setProperty ("value", value);
         else
        #endif
@@ -1172,12 +1172,12 @@ private:
             if (desc->valueKind == "choice") d.choices = desc->choiceLabels;
             return true;
         }
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         const auto control = scriptValues.controlByName (controlNameOf (path));
         double lo = 0.0, hi = 0.0;
-        if (! control.isObject() || ! ceditor::PanelValueModel::rangeOf (control, lo, hi)) return false;
+        if (! control.isObject() || ! conspire::PanelValueModel::rangeOf (control, lo, hi)) return false;
         d.assigned = true; d.min = (float) lo; d.max = (float) hi;
-        const auto behavior = ceditor::PanelValueModel::readChildValue (control, "Behavior");
+        const auto behavior = conspire::PanelValueModel::readChildValue (control, "Behavior");
         const auto unit = behavior.getProperty ("unit", juce::var());
         if (unit.isString()) d.unit = unit.toString();
         return true;
@@ -1238,7 +1238,7 @@ private:
     /** The control on a spare moved, not by the spare: the spare follows, so the DAW shows it. */
     void followSpare (const juce::String& pathIn)
     {
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         const auto path = controlPath (pathIn);
         for (const auto& [slot, a] : spareAssignments)
         {
@@ -1261,7 +1261,7 @@ private:
     bool dawMarkChanged()
     {
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         scriptStateDirty.store (true);   // onDawSaveState on the next tick, ready when the DAW asks
        #endif
         return true;
@@ -1371,7 +1371,7 @@ private:
         dawInfoChanged();
     }
 
-   #if CEDITOR_SCRIPTING
+   #if CONSPIRE_SCRIPTING
     /** The value events for a control a change reached, as the window raises them, with origin()
         saying who made it; and automationIn when it was the DAW. */
     void dispatchValueEvents (const juce::String& path, const juce::var& value, const juce::String& origin,
@@ -1445,9 +1445,9 @@ private:
         oscPanelNetwork = (bool) settings.getProperty ("network", false);
         scriptValues.eachControl ([this] (const juce::var& control)
         {
-            const auto bindings = ceditor::PanelValueModel::readChildValue (control, "DeviceBindings");
+            const auto bindings = conspire::PanelValueModel::readChildValue (control, "DeviceBindings");
             if (! (bool) bindings.getProperty ("enabled", true)) return;
-            const auto core = ceditor::PanelValueModel::readChildValue (control, "Core");
+            const auto core = conspire::PanelValueModel::readChildValue (control, "Core");
             auto name = core.getProperty ("name", juce::var()).toString();
             if (name.isEmpty()) name = core.getProperty ("id", "").toString();
             if (auto* list = bindings.getProperty ("bindings", juce::var()).getArray())
@@ -1512,7 +1512,7 @@ private:
         if (args == nullptr) return;
         for (const auto& b : oscBindings)
         {
-            if (! ceditor::osc::addressMatches (b.address, address)) continue;
+            if (! conspire::osc::addressMatches (b.address, address)) continue;
             if (b.valueIndex - 1 >= args->size()) continue;
             const auto& v = args->getReference (b.valueIndex - 1);
             double x = 0.0;
@@ -1522,7 +1522,7 @@ private:
             const auto t = b.max == b.min ? 0.0 : juce::jlimit (0.0, 1.0, (x - b.min) / (b.max - b.min));
             const auto control = scriptValues.controlByName (b.name);
             double lo = 0.0, hi = 0.0;
-            if (! ceditor::PanelValueModel::rangeOf (control, lo, hi)) continue;
+            if (! conspire::PanelValueModel::rangeOf (control, lo, hi)) continue;
             oscLastSender[b.name] = message.getProperty ("from", juce::var());
             const auto value = lo + t * (hi - lo);
             scriptValues.setValue (b.path, value);
@@ -1545,7 +1545,7 @@ private:
         {
             if (b.path != path || ! b.sendBack) continue;
             double lo = 0.0, hi = 0.0;
-            if (! ceditor::PanelValueModel::rangeOf (scriptValues.controlByName (b.name), lo, hi)) continue;
+            if (! conspire::PanelValueModel::rangeOf (scriptValues.controlByName (b.name), lo, hi)) continue;
             const auto t = juce::jlimit (0.0, 1.0, ((double) valueIn - lo) / (hi - lo));
             const juce::var to = b.sendTo.isNotEmpty() ? juce::var (b.sendTo) : oscLastSender[b.name];
             if (to.isVoid()) continue;   // nobody has sent to it yet, and no target is named
@@ -1757,7 +1757,7 @@ private:
             if (onDawProgramForPage != nullptr) onDawProgramForPage (payload);
             return;
         }
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         if (scriptRuntime != nullptr)
         {
             OriginScope scope (scriptOrigin, "host");
@@ -2152,7 +2152,7 @@ private:
 
     juce::Array<ce::PanelParameter> panelParams;  // declared before apvts (init order matters)
     juce::AudioProcessorValueTreeState apvts;
-    ceditor::device::DeviceProfileService deviceService;
+    conspire::device::DeviceProfileService deviceService;
     std::map<juce::String, float> lastSentMidi;
 
     // Total Recall S2. `restorePolicy` is the panel author's default, read once at construction;
@@ -2210,8 +2210,8 @@ private:
      * `bytes` may be a multi-message stream (an NRPN is four CCs), so it is split into messages.
      *
      * IT LIVES HERE, NOT IN THE SCRIPTING BLOCK, and that is the whole point of this shape. It used
-     * to be `scriptSendRawMidi`, defined under `#if CEDITOR_SCRIPTING`. The automation path calls it
-     * too — a raw-MIDI-bound control moved by the host — and that call sits under CEDITOR_VALUE_LAYER
+     * to be `scriptSendRawMidi`, defined under `#if CONSPIRE_SCRIPTING`. The automation path calls it
+     * too — a raw-MIDI-bound control moved by the host — and that call sits under CONSPIRE_VALUE_LAYER
      * alone. The two flags are independent, so a build with the value layer ON and scripting OFF had
      * the call and not the callee: `error C3861: 'scriptSendRawMidi': identifier not found`. It
      * compiled everywhere scripting happened to be on, which is every configuration anyone had run.
@@ -2222,7 +2222,7 @@ private:
 
         juce::Array<int> bytes = bytesIn;
 
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         // interceptMidiOut runs HERE, at the funnel, so a filter sees the assembled bytes rather
         // than each verb's arguments — and so it sees AUTOMATION sends as well as script ones, which
         // is the reason the automation path was routed through here in the first place. A filter
@@ -2262,7 +2262,7 @@ private:
         if (const auto dropped = scriptMidiOut.takeDroppedCount(); dropped != 0)
             scriptLogLine ("MIDI output queue full: " + juce::String (dropped) + " message(s) from '" + actionId + "' dropped");
 
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         juce::StringArray hex;
         for (const int b : bytes) hex.add (juce::String::toHexString (b & 0xff).paddedLeft ('0', 2).toUpperCase());
         // The routed role is logged, not applied: in the plugin every send leaves through the
@@ -2282,19 +2282,19 @@ private:
 #endif
 
     // Window-closed activity, appended to a file, so it is observable without a debugger or a MIDI
-    // monitor: tail %TEMP%\ceditor-player-scripts.log.
+    // monitor: tail %TEMP%\conspire-player-scripts.log.
     //
     // Every line says which instance wrote it — the panel's name and an id of this instance's own —
     // because every instance of every panel on the machine writes to this one file, and two copies
     // of a panel used to read as one, their lines interleaved with nothing to tell them apart.
     //
     // OUTSIDE BOTH GUARDS, for the reason written up on sendRawMidiBytes below: it used to live
-    // under `#if CEDITOR_SCRIPTING`, and the restore push (CEDITOR_VALUE_LAYER) logs through it
+    // under `#if CONSPIRE_SCRIPTING`, and the restore push (CONSPIRE_VALUE_LAYER) logs through it
     // too. The two flags are independent, so a build with the value layer on and scripting off had
     // the call and not the callee — the exact `C3861: identifier not found` that bit once already.
     void scriptLogLine (const juce::String& line) const
     {
-        auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ceditor-player-scripts.log");
+        auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("conspire-player-scripts.log");
         f.appendText (juce::Time::getCurrentTime().toString (true, true, true, true) + "  [" + logTag + "]  "
                       + line + juce::newLine);
     }
@@ -2311,7 +2311,7 @@ private:
         return name + " " + juce::String::toHexString (juce::Random().nextInt (0x10000)).paddedLeft ('0', 4);
     }
 
-#if CEDITOR_SCRIPTING
+#if CONSPIRE_SCRIPTING
     // Window-closed script runtime (Model 2). The full-mirror value model (scriptValues) backs
     // get/set so a script behaves identically whether the GUI is open (WebView/JS) or closed (here).
     // Stage 3 wires instantiation + lifecycle + DAW state; Stage 4 (script MIDI sends) now transmits
@@ -2319,7 +2319,7 @@ private:
     // UNBOUND controls (Stage 5) is still TODO. Declared after deviceService and in this order so the
     // runtime (holds host&) tears down before the host, and scriptValues outlives both.
 
-   #if CEDITOR_VALUE_LAYER
+   #if CONSPIRE_VALUE_LAYER
     // The role a routeMidi(role, fn) block is in force for, empty outside one.
     juce::String scriptRouteRole;
 
@@ -2404,7 +2404,7 @@ private:
                 auto* engine = deviceService.engineForRole (role);
                 const auto info = engine != nullptr
                     ? engine->presetSlotInfo (program)
-                    : ceditor::device::DeviceProfileEngine::PresetSlotInfo{};
+                    : conspire::device::DeviceProfileEngine::PresetSlotInfo{};
                 po->setProperty ("program", info.program);
                 po->setProperty ("name", info.catalogName);
                 po->setProperty ("category", info.category);
@@ -2509,7 +2509,7 @@ private:
             }
 
         // Inbound: set()s inside these handlers are silent by default.
-        ceditor::scripting::InboundScope inbound (*scriptRuntime);
+        conspire::scripting::InboundScope inbound (*scriptRuntime);
         OriginScope origin (scriptOrigin, "device");
 
         // onDumpReceived({ values, kind, role }).
@@ -2541,14 +2541,14 @@ private:
     }
    #endif
 
-    void setupScripting (const std::shared_ptr<const ceditor::SharedPanelDocument>& panel)
+    void setupScripting (const std::shared_ptr<const conspire::SharedPanelDocument>& panel)
     {
         // The document construction already parsed, shared with every other instance of the panel:
         // the script model copies what a script writes and leaves the shared document as it is.
         if (panel == nullptr || ! panel->doc.isObject()) return;
         scriptValues.load (panel);
 
-        using namespace ceditor::scripting;
+        using namespace conspire::scripting;
         BridgeScriptHost::Callbacks cb;
         // `form` is honoured, not dropped: PanelValueModel maps "normalizedValue" against the
         // control's own Behavior.min/max, so get("cutoff.normalizedValue") answers window-closed
@@ -2566,7 +2566,7 @@ private:
             { return scriptValues.writeNeedsNumber (path, form); };
         cb.setValue = [this] (const juce::String& path, const juce::var& value, bool transmit, const juce::String& form)
         {
-           #if CEDITOR_VALUE_LAYER
+           #if CONSPIRE_VALUE_LAYER
             // A bound control: drive the host parameter so the DAW records automation AND the M2 timer
             // transmits it to the synth window-closed. Unbound controls live only in the mirror.
             const auto it = scriptBoundParamByPath.find (path);
@@ -2577,7 +2577,7 @@ private:
                 const ce::PanelParameter* desc = nullptr;
                 for (const auto& p : panelParams)
                     if (p.id == it->second) { desc = &p; break; }
-                const auto read = ceditor::scripting::scriptParameterValue (
+                const auto read = conspire::scripting::scriptParameterValue (
                     desc != nullptr ? desc->valueKind : juce::String ("float"),
                     desc != nullptr ? desc->choiceLabels : juce::StringArray(), value);
                 if (! read.ok)
@@ -2605,7 +2605,7 @@ private:
                 scriptLogLine ("[script] set(\"" + path + "\"): nothing was written — that path does "
                                "not lead anywhere on this panel. A state patch key like "
                                "\"Background.Fill.colour\" is ONE map key rather than three path steps.");
-           #if CEDITOR_VALUE_LAYER
+           #if CONSPIRE_VALUE_LAYER
             else
             {
                 if (transmit) followSpare (path);   // a control on a spare parameter: the DAW sees it move
@@ -2617,14 +2617,14 @@ private:
         // only a write to one spends the flood budget.
         cb.transmitsTo = [this] (const juce::String& path)
         {
-           #if CEDITOR_VALUE_LAYER
+           #if CONSPIRE_VALUE_LAYER
             return scriptBoundParamByPath.find (path) != scriptBoundParamByPath.end();
            #else
             juce::ignoreUnused (path);
             return false;
            #endif
         };
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         // Raw CC/NRPN/Sysex mirror the byte construction in panelRuntime.js so a script transmits
         // identically whether it runs window-open (JS) or window-closed (here). Role = "mainSynth".
         cb.sendCC = [this] (int ch, int cc, const juce::var& v)
@@ -3041,7 +3041,7 @@ private:
                 auto* engine = deviceService.engineForRole (role);
                 const auto info = engine != nullptr
                     ? engine->presetSlotInfo (slot)
-                    : ceditor::device::DeviceProfileEngine::PresetSlotInfo{};
+                    : conspire::device::DeviceProfileEngine::PresetSlotInfo{};
                 out->setProperty ("program", info.program);
                 out->setProperty ("name", info.catalogName);
                 out->setProperty ("category", info.category);
@@ -3146,7 +3146,7 @@ private:
                 return deviceService.oscCommand (q);
             }
 
-           #if CEDITOR_VALUE_LAYER
+           #if CONSPIRE_VALUE_LAYER
             // ce.daw: what the DAW is and sees, and the changes a script may make to it.
             if (kind == "daw") return dawQuery (payload, false);
            #endif
@@ -3330,7 +3330,7 @@ private:
         {
             scriptLogLine ("[script] " + msg + (value.isVoid() ? juce::String() : " " + juce::JSON::toString (value)));
         };
-        // ce.storage settings. The plugin has no .cepanel to write, so they live in memory and ride
+        // ce.storage settings. The plugin has no .conspire to write, so they live in memory and ride
         // along in the DAW project state the processor already saves (see getStateInformation).
         // ce.time. The playhead is already captured on the audio thread into plain atomics
         // (captureHostPosition); this just reshapes the snapshot into the contract's vocabulary.
@@ -3387,7 +3387,7 @@ private:
         scriptRuntime = std::make_unique<ScriptRuntime> (*scriptHost);
         scriptHost->attachRuntime (scriptRuntime.get());
         scriptRuntime->setErrorLogger ([this] (const juce::String& line) { scriptLogLine ("[script-error] " + line); });
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         scriptRuntime->setActivityCallback ([this] { scriptStateDirty.store (true); });
        #endif
 
@@ -3402,7 +3402,7 @@ private:
             scriptRuntime->dispatchEvent ("onTimer", "", juce::var (info));
         });
 
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         // Map control script-path <-> bound parameter, both directions: setValue routes bound writes to
         // the APVTS; an incoming dump fills the mirror by deviceParameterId. Built once from the panel.
         for (const auto& desc : panelParams)
@@ -3424,8 +3424,8 @@ private:
 
         // Third-party modules FIRST — a module that is not installed cannot be enabled, and the
         // exporter bundles a copy of each one this panel uses into the document precisely because
-        // a shipped plugin has no CEditor install to read them from.
-        const auto extensions = ceditor::scripting::ScriptRuntime::extensionsFromPanel (scriptValues.panel());
+        // a shipped plugin has no CONspire install to read them from.
+        const auto extensions = conspire::scripting::ScriptRuntime::extensionsFromPanel (scriptValues.panel());
         if (extensions.isArray())
         {
             scriptRuntime->setExtensionModules (extensions);
@@ -3440,7 +3440,7 @@ private:
         // runs during the load, so the gate has to already be in place. The exporter resolves
         // `auto` and bakes an explicit list into the panel, so what arrives here is either a real
         // list or nothing (nothing = every module on, which is what an unmigrated panel gets).
-        const auto declaredModules = ceditor::scripting::ScriptRuntime::modulesFromPanel (scriptValues.panel());
+        const auto declaredModules = conspire::scripting::ScriptRuntime::modulesFromPanel (scriptValues.panel());
         scriptRuntime->setEnabledModules (declaredModules);
         if (! declaredModules.isEmpty())
             scriptLogLine ("scripting modules: " + declaredModules.joinIntoString (", "));
@@ -3451,13 +3451,13 @@ private:
             if (auto* scripting = scriptValues.panel().getProperty ("scripting", {}).getDynamicObject())
                 settingsFromVar (scriptSettings, scripting->getProperty ("settings"));
 
-        const auto loaded = ceditor::gatherPanelScripts (scriptValues.panel());
+        const auto loaded = conspire::gatherPanelScripts (scriptValues.panel());
         scriptRuntime->loadScripts (loaded);
         for (const auto& f : scriptRuntime->failedScripts())
             scriptLogLine ("[script-error] script '" + (f.name.isNotEmpty() ? f.name : f.id)
                            + "' (" + f.language + ") is INACTIVE — " + f.message);
         scriptRuntime->onPanelLoad();   // window-closed init phase (before any GUI exists)
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         refreshScriptStateCache();
         scriptRuntimeReady.store (true);
        #endif
@@ -3467,7 +3467,7 @@ private:
                        + " (window-closed active)");
     }
 
-    ceditor::PanelValueModel scriptValues;
+    conspire::PanelValueModel scriptValues;
     /** Which panel a yes for the network is for: its name, as the window names it too (a saved panel
         keeps no id), so the window open and shut ask once between them. */
     juce::String oscPanelKey() const
@@ -3486,21 +3486,21 @@ private:
         juce::String& slot;
         juce::String previous;
     };
-    std::unique_ptr<ceditor::scripting::BridgeScriptHost> scriptHost;
-    std::unique_ptr<ceditor::scripting::ScriptRuntime> scriptRuntime;
+    std::unique_ptr<conspire::scripting::BridgeScriptHost> scriptHost;
+    std::unique_ptr<conspire::scripting::ScriptRuntime> scriptRuntime;
     // The MIDI a device sends, decoded once for the window-shut scripts (Scripting/MidiInDecoder.h),
     // and the timer that lets a thinned bend or a lone NRPN coarse half go when its time comes.
-    ceditor::scripting::MidiInDecoder midiInDecoder;
-   #if CEDITOR_VALUE_LAYER
+    conspire::scripting::MidiInDecoder midiInDecoder;
+   #if CONSPIRE_VALUE_LAYER
     juce::TimedCallback midiInFlushTimer { [this] { flushMidiIn(); } };   // flushMidiIn is the value layer's
    #endif
     // Declared after scriptRuntime so it is destroyed FIRST (stops its juce::Timer before the
     // runtime the fire callback references goes away).
-    ceditor::scripting::TimerManager scriptTimers;
-    // ce.storage settings. The plugin cannot write the .cepanel, so these live here and are saved
+    conspire::scripting::TimerManager scriptTimers;
+    // ce.storage settings. The plugin cannot write the .conspire, so these live here and are saved
     // with the DAW project alongside the scripts' own onDawSaveState data.
     juce::NamedValueSet scriptSettings;
-   #if CEDITOR_VALUE_LAYER
+   #if CONSPIRE_VALUE_LAYER
     // DAWs may call state methods off the message thread. Engines and NamedValueSet stay on the
     // message thread; host callbacks exchange only immutable JSON under this short lock.
     juce::SpinLock scriptStateLock;
@@ -3537,7 +3537,7 @@ private:
     /** A setting moved: the saved-state cache is rebuilt on the next timer tick. */
     void noteScriptSettingsChanged()
     {
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         scriptStateDirty.store (true);
        #endif
     }
@@ -3565,11 +3565,15 @@ private:
         static const juce::String id = []
         {
             juce::PropertiesFile::Options options;
-            options.applicationName     = ceditor::product::name;
+            options.applicationName     = conspire::product::name;
             options.filenameSuffix      = ".machine";
-            options.folderName          = "CEditor";
+#if JUCE_LINUX
+            options.folderName          = "~/.config/Modus Operandi/CONspire";
+#else
+            options.folderName          = "Modus Operandi/CONspire";
+#endif
             options.osxLibrarySubFolder = "Application Support";
-            ceditor::SharedPropertiesFile file (options);
+            conspire::SharedPropertiesFile file (options);
             juce::String made;
             const bool kept = file.update ([&made] (juce::PropertySet& values)
             {
@@ -3621,7 +3625,7 @@ public:
         opens (its onDawRestoreState runs with it). */
     juce::var scriptDawStateForPage() const
     {
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         juce::String json;
         {
             const juce::SpinLock::ScopedLockType lock (scriptStateLock);
@@ -3638,7 +3642,7 @@ public:
         saves until the window closes, when the window-shut engines are handed it to continue from. */
     void applyDawStateFromPage (const juce::var& state)
     {
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         auto json = juce::JSON::toString (state.isObject() ? state : juce::var (new juce::DynamicObject()));
         {
             const juce::SpinLock::ScopedLockType lock (scriptStateLock);
@@ -3680,7 +3684,7 @@ class PlayerAudioProcessorEditor : public juce::AudioProcessorEditor
 public:
     explicit PlayerAudioProcessorEditor (PlayerAudioProcessor& p)
         : juce::AudioProcessorEditor (&p),
-         #if CEDITOR_VALUE_LAYER
+         #if CONSPIRE_VALUE_LAYER
           host (p.panelFile(), &p.getDeviceService()),
          #else
           host (p.panelFile()),
@@ -3716,7 +3720,7 @@ public:
         // asking for the same rate is harmless.
         startTimerHz (30);
 
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         // UI -> host parameter: the user moved a control, so record automation.
         host.onUiParamChange = [&p] (const juce::String& id, float value) { p.setParamFromUi (id, value); };
         host.onUiParamGesture = [&p] (const juce::String& id, bool begin) { if (begin) p.beginUiGesture (id); else p.endUiGesture (id); };
@@ -3735,7 +3739,7 @@ public:
         host.onRestoreAnswer = [&p] (const juce::String& answer) { p.answerRestorePrompt (answer); };
         // A new instance reads the synth on connect; a reopened project must not be read over.
         host.isSessionRestored = [&p] { return p.wasSessionRestored(); };
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         // ce.storage, window open: the page starts from this instance's stores and writes back to
         // them, so one store serves the window open and closed.
         host.scriptStores = [&p] { return p.scriptStoresForPage(); };
@@ -3756,7 +3760,7 @@ public:
     ~PlayerAudioProcessorEditor() override
     {
         stopTimer();
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         // The processor outlives this window and is holding a lambda that captures `this`. Leaving
         // it set means the next restore prompt calls into a destroyed editor — and the prompt is
         // raised precisely when a window has just been noticed, so it would be a live path rather
@@ -3767,7 +3771,7 @@ public:
         processor.onDawProgramForPage = nullptr;
         // A gesture a script in the window began and never ended must not hold the DAW's parameter.
         processor.endPageScriptGestures();
-       #if CEDITOR_SCRIPTING
+       #if CONSPIRE_SCRIPTING
         processor.onDawRestoreForPage = nullptr;   // the same lambda-captures-this hazard
        #endif
         // A press the closing window never finished must not hold a DAW parameter in touch mode.
@@ -3784,7 +3788,7 @@ private:
     {
         pushHostTransportIfChanged();
 
-       #if CEDITOR_VALUE_LAYER
+       #if CONSPIRE_VALUE_LAYER
         // A host restoring state into a window that is already open (a preset switch, an undo of a
         // project load): tell the Player before it runs a startup read over the restored sound.
         if (const int generation = processor.sessionRestoreGeneration(); generation != seenSessionRestore)
@@ -3866,7 +3870,7 @@ private:
     bool hasLastHostSnap = false;
     bool sentHostUnavailable = false;
 
-   #if CEDITOR_VALUE_LAYER
+   #if CONSPIRE_VALUE_LAYER
     std::map<juce::String, float> lastPushed;
     int seenSessionRestore = 0;   // the processor's state-load generation this window has reported
    #endif

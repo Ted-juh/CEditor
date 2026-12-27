@@ -1,6 +1,6 @@
 @echo off
 setlocal
-REM provision.cmd — one-shot provisioning of CEditor's export toolchains (C++/C#/Java/Python) on Windows.
+REM provision.cmd — one-shot provisioning of CONspire's export toolchains (C++/C#/Java/Python) on Windows.
 REM Runs provision.mjs with Node, which downloads the bundled toolchains into the per-user toolchain dir
 REM (or tools\toolchains\<id>\ when run elevated by the installer) so a user can export every language with
 REM NO Visual Studio / .NET SDK / GraalVM pre-installed. Pass toolchain ids to provision a subset, e.g.

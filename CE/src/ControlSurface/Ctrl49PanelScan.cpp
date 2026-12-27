@@ -69,7 +69,7 @@
 #endif
 
 using namespace Steinberg;
-namespace scan = ceditor::ctrl49::panelscan;
+namespace scan = conspire::ctrl49::panelscan;
 namespace fs = std::filesystem;
 using scan::CaptureWay;
 using scan::Control;
@@ -322,7 +322,7 @@ public:
 
     tresult PLUGIN_API getName (Vst::String128 name) override
     {
-        const char16_t* n = u"CEditor Panel Scan";
+        const char16_t* n = u"CONspire Panel Scan";
         int i = 0;
         for (; n[i] != 0 && i < 127; ++i) name[i] = (Vst::TChar) n[i];
         name[i] = 0;

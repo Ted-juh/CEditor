@@ -36,7 +36,7 @@ import { localCompileParameter } from '../src/CE_Application/stores/deviceProfil
 import { readText } from './support/readText.mjs';
 
 const profile = (name) =>
-  JSON.parse(readText(fileURLToPath(new URL(`../../profiles/test/${name}.ceditor-device.json`, import.meta.url))));
+  JSON.parse(readText(fileURLToPath(new URL(`../../profiles/test/${name}.mo-device.json`, import.meta.url))));
 
 const CC = profile('test-cc-synth');
 const GAIA = profile('roland-gaia-sh01');

@@ -21,7 +21,7 @@ what is committed is what was read from it, with the file's name, SHA-256 and wh
 | 1 | `read-radikal-manual.mjs` | The table from `pdftotext -layout`, each cell where its page's header puts it (the header moves between pages); a row without a range (CC 90) or a neutral value kept so; the page's number skipped. The PDF's text layer loses the `ff` ligature (`VCF Cuto`); the layout names the word it breaks. |
 | 2 | `import-radikal.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, where it is linked from, the pages, the broken words. |
-| 4 | `build-radikal-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/radikal-*.ceditor-device.json`. |
+| 4 | `build-radikal-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/radikal-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

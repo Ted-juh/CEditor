@@ -1207,7 +1207,7 @@ export function normalizeSurfaceLayout(payload) {
     y: Number(c?.y ?? 0),
     w: Number(c?.w ?? 0),
     h: Number(c?.h ?? 0),
-    // -1 is the honest answer for a control CEditor cannot reach, and the drawing has to keep
+    // -1 is the honest answer for a control CONspire cannot reach, and the drawing has to keep
     // saying so rather than rounding it to 0 and implying "the first one".
     index: Number.isFinite(Number(c?.index)) ? Number(c.index) : -1,
   }));
@@ -2916,7 +2916,7 @@ export function normalizePlayers(payload) {
 }
 
 /** Build product, the creator's (ProductBuilder.h; docs/design/hostage-creator-editor-player.md,
- *  step 5): whether this program builds products at all (CEditor's tab does, a HoSTage does not),
+ *  step 5): whether this program builds products at all (CONspire's tab does, a HoSTage does not),
  *  what it has to build them from, whether Inno Setup is there for the installer, the Creator
  *  licence when the build asks for one, and how the last build ended. */
 export function emptyCreator() {
@@ -5698,7 +5698,7 @@ export function mockHostState() {
       },
       scales: ['chromatic', 'major', 'minor', 'dorian', 'pentatonic minor'],
     },
-    // The preview stands in for CEditor's tab, which is the creator: it has programs to build
+    // The preview stands in for CONspire's tab, which is the creator: it has programs to build
     // from, and no Inno Setup, so a build is a folder.
     creator: { available: true, standalone: true, vst3: true, helpers: true, installer: false },
   });
@@ -9805,7 +9805,7 @@ function send(payload) {
       return;
     }
     if (payload?.cmd === 'installCreatorLicence' || payload?.cmd === 'removeCreatorLicence') {
-      hostLastError.set('This CEditor does not ask for a Creator licence; Build product is open.');
+      hostLastError.set('This CONspire does not ask for a Creator licence; Build product is open.');
       return;
     }
     if (payload?.cmd === 'toggleParameterFavourite') {

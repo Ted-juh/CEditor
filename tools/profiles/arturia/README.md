@@ -31,7 +31,7 @@ the charts prints values: a controller number and a name is all there is.
 | 1 | `read-arturia-cc.mjs` | A manual's CC chart → its rows as printed: the block's title or section, the name, the controller, the resolution where printed. Decides nothing. |
 | 2 | `import-arturia.mjs` | Writes `tables/<name>.json`: those, with the manual's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the manual, the chart's pages, a group for a chart without sections, a row grouped elsewhere. |
-| 4 | `build-arturia-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-arturia-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ```bash
 node tools/profiles/arturia/import-arturia.mjs minifreak minifreak_Manual_4_0_1_EN.pdf

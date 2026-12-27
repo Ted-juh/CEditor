@@ -1,7 +1,7 @@
 // deviceProfileTransform.test.js — encoding.transform and the ccSequence recipe in the JS engine,
 // held to the SAME profile and the same bytes as the C++ engine.
 //
-// CE/profiles/test/test-transform-synth.ceditor-device.json carries its own tests (value in,
+// CE/profiles/test/test-transform-synth.mo-device.json carries its own tests (value in,
 // bytes out; a dump in, values out). CE/tests/DeviceProfileEngineTests.cpp runs them through
 // DeviceProfileEngine.cpp; this runs them through deviceProfileLocalEngine.js. The local engine is
 // what the editor and the Device Profile Designer's preview use when the bridge is absent, so the
@@ -22,7 +22,7 @@ import {
   transformFromWire, transformToWire, validateLocalProfileSource,
 } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 
-const SOURCE = readFileSync(fileURLToPath(new URL('../../profiles/test/test-transform-synth.ceditor-device.json', import.meta.url)), 'utf8');
+const SOURCE = readFileSync(fileURLToPath(new URL('../../profiles/test/test-transform-synth.mo-device.json', import.meta.url)), 'utf8');
 const PROFILE = JSON.parse(SOURCE);
 const flat = (hex) => String(hex ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
 const parameter = (id) => PROFILE.parameters.find((p) => p.id === id);

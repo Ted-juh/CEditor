@@ -47,12 +47,12 @@ export function learnFor(call, arg) {
  */
 export function learnedOf(chipOrPayload) {
   const c = chipOrPayload ?? {};
-  if (c.kind === 'ceditor.deviceParameter') {
+  if (c.kind === 'conspire.deviceParameter') {
     const m = c.midi ?? {};
     return { kind: m.message ?? 'parameter', parameterId: String(c.parameter?.id ?? ''), controller: m.controller, channel: m.channel,
       msb: m.parameterMsb, lsb: m.parameterLsb };
   }
-  if (c.kind === 'ceditor.midiControl') {
+  if (c.kind === 'conspire.midiControl') {
     return { kind: c.message, parameterId: '', controller: c.controller, channel: c.channel, msb: c.parameterMsb, lsb: c.parameterLsb };
   }
   return { kind: c.origin, parameterId: String(c.parameterId ?? ''), controller: c.controller, channel: c.channel,

@@ -1,7 +1,7 @@
 #pragma once
 #include <juce_gui_extra/juce_gui_extra.h>
 
-namespace ceditor
+namespace conspire
 {
 class TrustedWebBrowser : public juce::WebBrowserComponent
 {
@@ -10,7 +10,7 @@ public:
     bool pageAboutToLoad (const juce::String& url) override
     {
         if (url.startsWith (getResourceProviderRoot())) return true;
-       #if CEDITOR_DEV_MODE
+       #if CONSPIRE_DEV_MODE
         if (url == "http://localhost:5173" || url.startsWith ("http://localhost:5173/")) return true;
        #endif
         return false;
@@ -32,7 +32,7 @@ public:
     static bool isOwnOrigin (const juce::String& url)
     {
         if (url.startsWith (getResourceProviderRoot())) return true;
-       #if CEDITOR_DEV_MODE
+       #if CONSPIRE_DEV_MODE
         if (url == "http://localhost:5173" || url.startsWith ("http://localhost:5173/")) return true;
        #endif
         return false;

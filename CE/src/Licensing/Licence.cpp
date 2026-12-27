@@ -1,7 +1,7 @@
 #include "Licence.h"
 #include <juce_cryptography/juce_cryptography.h>
 
-namespace ceditor::licensing
+namespace conspire::licensing
 {
 
 namespace
@@ -226,4 +226,4 @@ bool LicenceStatus::updatesIncluded() const
     return state == State::licensed;
 }
 
-} // namespace ceditor::licensing
+} // namespace conspire::licensing

@@ -43,7 +43,7 @@ export async function createScreenPreview(canvas) {
   screen.call('set_mode', [1]);
 
   return {
-    render({ title = 'CEDITOR', labels = [], values = [], active = 0 }) {
+    render({ title = 'CONSPIRE', labels = [], values = [], active = 0 }) {
       screen.call('set_labels', encodeLabels(title, labels));
       screen.call('set_values', encodeValues(active, values));
       screen.call('draw', []);

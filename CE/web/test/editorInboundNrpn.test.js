@@ -46,7 +46,7 @@ test("an NRPN, sent as the synth sends it, one CC at a time, moves its parameter
     ['oberheim-ob-6', 'sequencer.recOnOff', 1],         // on 127:127, MIDI's "nothing selected"
   ];
   for (const [file, parameterId, value] of cases) {
-    const source = readText(fileURLToPath(new URL(`../../profiles/test/${file}.ceditor-device.json`, import.meta.url)));
+    const source = readText(fileURLToPath(new URL(`../../profiles/test/${file}.mo-device.json`, import.meta.url)));
     const profile = JSON.parse(source);
     clearInboundIndexCache();
     deviceRuntimeState.set({});
@@ -69,7 +69,7 @@ test('the selector CCs of an NRPN move nothing on their own', () => {
 test('a remapped role forgets the NRPN selected before', async () => {
   const { localCompileParameter } = await import('../src/CE_Application/stores/deviceProfileLocalEngine.js');
   // The selection came from the old input; the new one's Data Entry is not for it.
-  const source = readText(fileURLToPath(new URL('../../profiles/test/asm-hydrasynth.ceditor-device.json', import.meta.url)));
+  const source = readText(fileURLToPath(new URL('../../profiles/test/asm-hydrasynth.mo-device.json', import.meta.url)));
   const profile = JSON.parse(source);
   clearInboundIndexCache();
   deviceRuntimeState.set({});

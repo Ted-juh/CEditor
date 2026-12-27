@@ -4,12 +4,12 @@
 int main()
 {
     const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
-        .getNonexistentChildFile ("ceditor-security", {}, false);
+        .getNonexistentChildFile ("conspire-security", {}, false);
     if (! root.createDirectory()) return 1;
-    const auto panel = root.getChildFile ("example.cepanel");
+    const auto panel = root.getChildFile ("example.conspire");
     const auto asset = root.getChildFile ("artwork.png");
     const auto secret = root.getChildFile ("private.txt");
-    ceditor::NativeFileAccess access;
+    conspire::NativeFileAccess access;
     int failures = 0;
     const auto check = [&] (bool ok, const char* label) {
         std::cout << (ok ? "PASS " : "FAIL ") << label << '\n';

@@ -1,7 +1,7 @@
 #include "HardwarePanelWindow.h"
 #include "Player/PlayerHost.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 namespace
 {
@@ -42,13 +42,13 @@ public:
     ~HardwarePanelWindow() override { clearContentComponent(); }
     void closeButtonPressed() override { setVisible (false); }
     juce::String error;
-    juce::TemporaryFile profileFile { ".ceditor-device.json" };
+    juce::TemporaryFile profileFile { ".mo-device.json" };
     device::DeviceProfileService devices;
     std::unique_ptr<PlayerHost> player;
 };
 }
 
-// Authoring preview uses the same renderer as an exported CEditor panel. Its controls
+// Authoring preview uses the same renderer as an exported CONspire panel. Its controls
 // address the rack through the panel's exported IDs. It has no physical MIDI connection.
 class LayoutWindow final : public juce::DocumentWindow, private juce::Timer
 {

@@ -6,7 +6,7 @@
 // even when many workers fail together, and lets the support bundle use an exact allowlist
 // instead of sweeping a directory for anything that happens to end in .dmp.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 class PluginWorkerCrashDumps
@@ -67,4 +67,4 @@ public:
     }
 };
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

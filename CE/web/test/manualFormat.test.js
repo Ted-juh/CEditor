@@ -455,7 +455,7 @@ test('a manual\'s format goes into a new profile as unconfirmed shapes that cite
 
 test('what a profile already has is left as it is: a shape built the same, and an ID it has', () => {
   // The repository's GAIA profile writes its model ID out in each shape; the manual's $modelId is the same message.
-  const gaia = legacyToDpd(JSON.parse(fs.readFileSync(path.resolve(here, '../../profiles/test/roland-gaia.ceditor-device.json'), 'utf8'))).model;
+  const gaia = legacyToDpd(JSON.parse(fs.readFileSync(path.resolve(here, '../../profiles/test/roland-gaia.mo-device.json'), 'utf8'))).model;
   const format = readMessageFormat([page(4, [
     'Data Set 1 DT1 (12H)',
     'F0H 41H dev 00H 00H 41H 12H aaH bbH ccH ddH eeH ... ffH sum F7H',

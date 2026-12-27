@@ -48,7 +48,7 @@ const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHO
  */
 async function open(name, { pads = {}, bound = '' } = {}) {
   await kit.preview(false);
-  const path = new URL(`XY pad ${name}.cepanel`, PANELS);
+  const path = new URL(`XY pad ${name}.conspire`, PANELS);
   const text = readFileSync(path, 'utf8');
   const ids = await page.evaluate(async ({ text, path, pads, bound, parameter }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');

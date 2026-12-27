@@ -19,7 +19,7 @@
 #include <functional>
 #include <vector>
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 
 class TimerManager final : private juce::Timer
@@ -117,4 +117,4 @@ private:
     FireCallback onFire;
 };
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

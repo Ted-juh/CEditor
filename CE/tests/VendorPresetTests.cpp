@@ -1,7 +1,7 @@
 #include "InstrumentHost/VendorPresetDiscovery.h"
 #include <iostream>
 
-using namespace ceditor::host;
+using namespace conspire::host;
 namespace
 {
 int failures = 0;

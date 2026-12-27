@@ -35,7 +35,7 @@ const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHO
 /** Open a showcase panel as File > Open does; its controls' ids by name. */
 async function open(name) {
   await kit.preview(false);
-  const path = new URL(`Looper ${name}.cepanel`, PANELS);
+  const path = new URL(`Looper ${name}.conspire`, PANELS);
   const text = readFileSync(path, 'utf8');
   const ids = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');

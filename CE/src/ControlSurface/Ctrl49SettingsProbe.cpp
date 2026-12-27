@@ -37,7 +37,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 using Clock = std::chrono::steady_clock;
 
 std::atomic<bool> g_quit { false };
@@ -255,7 +255,7 @@ int wmain (int argc, wchar_t** argv)
         return 2;
     }
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
         std::printf ("A CTRL49 bridge is already running.\n");

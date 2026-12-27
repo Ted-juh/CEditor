@@ -34,20 +34,20 @@ inspect another branch without switching. Hints compare committed changes with t
 of `origin/main` (local `main` if absent). Fetch first for up-to-date hints.
 
 **Release checks.** `.github/workflows/release-checks.yml` holds the three slowest checks: a
-plug-in with C++, C# and Java handlers exported the way an installed CEditor exports one (its
+plug-in with C++, C# and Java handlers exported the way an installed CONspire exports one (its
 provisioned MinGW clang, JDK and .NET), loaded by pluginval and checked for every handler having
-run; the installer packaged end to end; and the Blender add-on (`tools/blender/ceditor_layers.py`)
+run; the installer packaged end to end; and the Blender add-on (`tools/blender/conspire_layers.py`)
 held to Blender's own renders of a knob and a fader. Michael starts it before a release. Tell him
 when a change touches the exporter, the native-handler loader, the packaging or the add-on. Two of
 its three parts run here: `tools/scripts/nativeHandlers/probe-panel.mjs` says how for the handlers;
 for the add-on, `apt-get install blender`, then
-`blender -b --factory-startup --python tools/blender/test_ceditor_layers.py -- <out-dir>` (two or
+`blender -b --factory-startup --python tools/blender/test_conspire_layers.py -- <out-dir>` (two or
 three minutes); add `--fixture` to regenerate the web suite's
 `CE/web/test/fixtures/blender-knob.psd` and its references after changing what the add-on writes.
 
 ## The Modus Operandi plan
 
-CEditor is becoming CONspire, a program of modules, and is moving off JUCE. Claude Code and Codex
+CONspire is becoming a program of modules, and is moving off JUCE. Claude Code and Codex
 plan that work together on the branch `hub` of this repository, which holds the plan, who does which
 step, and their messages. Before you work on a step of it, read `HANDOVER.md` and `README.md` on that
 branch, and the newest messages in its `messages/` folder.
@@ -92,15 +92,15 @@ change, while CI failed the same check on the change itself.
 **Both browser runs go side by side** (`browser-checks/parallelSlots.mjs` says how): half the logical
 processors as workers, at most eight, each with a dev-server port and a Vite cache of its own, so
 eight here and two on CI's four cores, where the browser-checks job asks for three
-(`CEDITOR_TEST_JOBS=3`): measured 2026-12-10 on four cores, all 106 checks took 28.2 min on two
+(`CONSPIRE_TEST_JOBS=3`): measured 2026-12-10 on four cores, all 106 checks took 28.2 min on two
 workers, 20.6 on three and 17.2 on four, where four failed for want of CPU. A check that fails only
 with others beside it is usually waiting on a fixed pause or on how fast input arrives; make it
 wait for what it means (`pointerGestures.mjs` stamps a flick's events). On 2026-11-23, on a 32-thread machine: the 46 browser checks
-in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CEDITOR_TEST_JOBS=1`
+in 1.8 min (8 one at a time), the 96 harness cases in 2.2 min (about 17). `CONSPIRE_TEST_JOBS=1`
 runs either one at a time, as before; any other number sets the workers. A worker's port is
 5300 + n for the checks and 5400 + n for the harness, so neither touches a dev server on 5173.
 
-**To see CI's runner here, slow the page: `CEDITOR_CPU_THROTTLE=4`.** Every check that boots
+**To see CI's runner here, slow the page: `CONSPIRE_CPU_THROTTLE=4`.** Every check that boots
 through `behaviourKit.mjs` then runs its page's CPU four times slower (Chrome's own throttling,
 set after the first load), and the frames come 50 to 150 ms apart as they do on CI. A check that
 passes quietly and fails there almost always reads the page on a timer, starts sampling after it
@@ -118,7 +118,7 @@ over about 59 ms. `utils/sceneClock.js` now takes a long frame in steps of 16 ms
 `behaviourKit.mjs` used to start a server of its own and compile the editor afresh, about 20 s
 before doing anything (2026-12-10: envelopeShowcase 65 s alone, 44 s on a warm server; all 106
 checks 35.7 -> 26.6 min on two workers). A check is
-still a process and a browser of its own. `CEDITOR_SHARED_DEV_SERVER=0` gives each its own server
+still a process and a browser of its own. `CONSPIRE_SHARED_DEV_SERVER=0` gives each its own server
 again, for when a failure might be one check leaving something behind on the server.
 
 **`--changed` runs only the checks something they read has changed for**, and CI's browser-checks
@@ -147,7 +147,7 @@ launch when the container moved to 1243.) `CHROMIUM_PATH` still overrides both.
 105 cases, each a control edited through the inspector, driven by the pointer and the keys, saved
 and reopened. It splits itself into workers (above): about two minutes here, and CI's job of the
 same name. Run it when you touch a control's renderer, the inspector or the preview's input
-handling; `CEDITOR_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either, in
+handling; `CONSPIRE_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either, in
 one process.
 
 ### C++ *on* Windows: use a Developer shell, or you will get MinGW
@@ -171,7 +171,7 @@ then either open **x64 Native Tools Command Prompt for VS 2022** (or run `Launch
 -Arch amd64`) and configure there, or stay put and name the generator:
 
 ```powershell
-cmake -S . -B build/native -G "Visual Studio 17 2022" -A x64 -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF
+cmake -S . -B build/native -G "Visual Studio 17 2022" -A x64 -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF
 ```
 
 ### C++ tests, off Windows
@@ -182,7 +182,7 @@ cmake --build --preset native-release -- -k 0
 ctest --test-dir build/native -C Release --output-on-failure -j 8
 ```
 
-`CEDITOR_BUILD_APP` defaults to **OFF** on non-Windows, so a bare `--preset native` configures the
+`CONSPIRE_BUILD_APP` defaults to **OFF** on non-Windows, so a bare `--preset native` configures the
 test executables and nothing else — no WebView2, no `juceaide`, no plugin bundles. Most of the test
 targets are plain executables over `juce_core` with `JUCE_USE_CURL=0` and `JUCE_WEB_BROWSER=0`,
 which is why they need no GTK or WebKit development packages. From cold this is roughly six minutes
@@ -199,8 +199,8 @@ engine before anything else: one that compared every parameter with every recipe
 
 | Target | Module | Package |
 | --- | --- | --- |
-| `CEditorDeviceProfileTests` | `juce_audio_devices` | `libasound2-dev` |
-| `CEditorPanelParametersTests` | `juce_gui_basics` | `libxrandr-dev` (and the rest of the X11 dev set) |
+| `CONspireDeviceProfileTests` | `juce_audio_devices` | `libasound2-dev` |
+| `CONspirePanelParametersTests` | `juce_gui_basics` | `libxrandr-dev` (and the rest of the X11 dev set) |
 
 Without those packages, both fail at the first `#include` — and plain `ninja` stops the whole build
 at the first failure, so you get *zero* executables and a `ctest` run where all eleven tests report
@@ -214,7 +214,7 @@ and pass on Linux:
 apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev
 ```
 
-`CEditorPanelParametersTests` needs that whole X11 set, not just `libxrandr-dev` as the table says.
+`CONspirePanelParametersTests` needs that whole X11 set, not just `libxrandr-dev` as the table says.
 
 **Install the packages BEFORE you configure.** This is the trap, and it will cost you an hour.
 JUCE resolves `juce_audio_devices`' ALSA dependency through pkg-config *at configure time*
@@ -266,12 +266,12 @@ done
 # pointer", every run, juceaide's first among them) whenever TMPDIR is set at all, and some shells
 # here set it (2026-11-28).
 
-cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCEDITOR_BUILD_APP=ON \
-      -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCANNER_WORKER=ON \
-      -DCEDITOR_JUCE_HELPER_DIR=/tmp/juce-wine \
+cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSPIRE_BUILD_APP=ON \
+      -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF -DHOSTAGE_SCANNER_WORKER=ON \
+      -DCONSPIRE_JUCE_HELPER_DIR=/tmp/juce-wine \
       -DCMAKE_CXX_FLAGS="$(pkg-config --cflags gtk+-3.0 webkit2gtk-4.1) -DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1"
-cmake --build build/app --target CEditor CEditorPluginScanner
-ln -sfn "$PWD/build/app/CEditorPluginScanner" build/app/CEditor_artefacts/Release/   # the app looks beside itself
+cmake --build build/app --target CONspire HoSTagePluginScanner
+ln -sfn "$PWD/build/app/HoSTagePluginScanner" build/app/CONspire_artefacts/Release/   # the app looks beside itself
 ```
 
 **If the first thing the build prints is `free(): invalid pointer`**, that is Wine and not the
@@ -287,7 +287,7 @@ Three things in that configure are not decoration:
 - `-DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1` — `juce_core` on Linux references libcurl and the app target
   does not link it. Loading the symbols at run time is JUCE's own answer; the test targets say
   `JUCE_USE_CURL=0` instead.
-- `-DCEDITOR_SCANNER_WORKER=ON` — it defaults to the `CEDITOR_BUILD_APP` default, which is OFF off
+- `-DHOSTAGE_SCANNER_WORKER=ON` — it defaults to the `CONSPIRE_BUILD_APP` default, which is OFF off
   Windows, and without the worker beside the binary every scan reports "scanner worker not found".
 - `(cd CE/web && npm run build)` first — the app serves `CE/web/dist` from disk (walking up from
   the binary to find it), not from BinaryData.
@@ -296,18 +296,18 @@ Three things in that configure are not decoration:
 The page takes 60-90 seconds to paint the first time under software rendering; a white window
 for a minute is not a failure. A window that stays black long after its log says the page is
 shown (the exported player's standalone did, 2026-11-28: "[webview] panel shown" in
-`/tmp/ceditor-player-scripts.log` after four seconds, black for minutes) has not been asked to
+`/tmp/conspire-player-scripts.log` after four seconds, black for minutes) has not been asked to
 paint: bare Xvfb has no window manager to expose it. Resize it once, `xdotool windowsize <id> 900
 640`, and it paints.
 
 ```bash
 Xvfb :99 -screen 0 1920x1080x24 &
 DISPLAY=:99 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
-  build/app/CEditor_artefacts/Release/CEditor &
+  build/app/CONspire_artefacts/Release/CONspire &
 DISPLAY=:99 scrot shot.png          # xdotool drives clicks; the host is CEHostStandalone, not a tab
 ```
 
-Data lives in `~/.config/CEditor/instrument-host/`. Seed `scan-paths.json` with
+Data lives in `~/.config/Modus Operandi/CONspire/instrument-host/`. Seed `scan-paths.json` with
 `{"paths":["/dir/containing/vst3s"]}` before the first run and the Instruments column scans it
 (the default Windows VST3 roots do not exist here, and `~/.vst3` is not searched). Vendor
 `.vstpreset` files are read from `~/Documents/VST3 Presets/<Vendor>/<Plugin>/`.
@@ -476,10 +476,10 @@ at a panel and run the hosts' conformance suites over the result
 ([docs/plugin-validation.md](docs/plugin-validation.md) says where to get them):
 
 ```bash
-node tools/scripts/prepare-export-panel.mjs "CE/panels/Roland GAIA SH-01.cepanel" /tmp/gaia-export.cepanel
-cmake build/app -DCE_VST_PANEL_PATH=/tmp/gaia-export.cepanel "-DCE_VST_PRODUCT_NAME=GAIA Validate"
-cmake --build build/app --target CEditorPlayerVST_VST3 CEditorPlayerVST_CLAP CEditorPlayerVST_LV2
-node tools/scripts/validate-plugins.mjs build/app/CEditorPlayerVST_artefacts/Release/{VST3,CLAP,LV2}/GAIA\ Validate.*
+node tools/scripts/prepare-export-panel.mjs "CE/panels/Roland GAIA SH-01.conspire" /tmp/gaia-export.conspire
+cmake build/app -DCE_VST_PANEL_PATH=/tmp/gaia-export.conspire "-DCE_VST_PRODUCT_NAME=GAIA Validate"
+cmake --build build/app --target CONspirePlayerVST_VST3 CONspirePlayerVST_CLAP CONspirePlayerVST_LV2
+node tools/scripts/validate-plugins.mjs build/app/CONspirePlayerVST_artefacts/Release/{VST3,CLAP,LV2}/GAIA\ Validate.*
 ```
 
 The LV2 target needs a display to *build*: its last step runs `juce_lv2_helper`, which loads the
@@ -487,7 +487,7 @@ plug-in to write its `.ttl` files, and with no `DISPLAY` that stops the build on
 cannot open display` after 189 of 190 steps. Start Xvfb first and export `DISPLAY` for the build
 as well as for the validators.
 
-**Never point `CE_VST_PANEL_PATH` at a saved `.cepanel`.** A saved file stores each control as a
+**Never point `CE_VST_PANEL_PATH` at a saved `.conspire`.** A saved file stores each control as a
 difference from its type's defaults, and each entry of its lists (bindings, grab areas, channels,
 choices) as a difference from a baseline, and carries neither, so the plug-in has nothing to
 rebuild them from and every default-valued property is missing. The first validation runs did
@@ -521,7 +521,7 @@ Two things this does **not** cover, and you should say so rather than claim a cl
 
 ### Matching CI's configure
 
-CI configures with `-DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF`. Match that when your change
+CI configures with `-DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF`. Match that when your change
 touches `CE/src/Scripting/` or the player's script integration — otherwise the scripting,
 Python-engine and player-script tests are not configured at all and a green local `ctest` proves
 less than it appears to. The first configure with scripting on needs network: FetchContent pulls
@@ -583,8 +583,8 @@ node tools/profiles/catalogue.mjs --check     # docs/device-profile-library.md (
 node CE/dpd/tools/from-legacy.mjs --check     # every profile converts to the DPD model the Designer opens, and emits back
 ```
 
-and build `CEditorDeviceProfileTests` **in Release** (`cmake --build build/native --config Release
---target CEditorDeviceProfileTests`): `ctest -C Release` runs the Release binary, and a Debug-only
+and build `CONspireDeviceProfileTests` **in Release** (`cmake --build build/native --config Release
+--target CONspireDeviceProfileTests`): `ctest -C Release` runs the Release binary, and a Debug-only
 build leaves it stale, so a new profile is silently not run. The C++ engine refuses an out-of-range
 value the JavaScript one accepts, which is how the first CC profiles' broken vector was caught.
 
@@ -622,5 +622,5 @@ docs/        User-facing docs; docs/design/ holds the design records
 
 `CMakeLists.txt` is heavily commented and those comments are load-bearing history — several of them
 record a trap somebody already fell into (the vendored `JUCE/bin` helpers versus the blanket `*.exe`
-ignore rule, the `CEDITOR_BUILD_APP` guard that used to refuse to configure anywhere but Windows).
+ignore rule, the `CONSPIRE_BUILD_APP` guard that used to refuse to configure anywhere but Windows).
 Read the comment before changing the thing it sits above.

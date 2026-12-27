@@ -22,7 +22,7 @@ Kodamo's firmware notes add controllers the manual does not list (CC 16, 17, 58 
 | 1 | `read-kodamo-manual.mjs` | The controllers from `pdftotext -layout`: `CC n  Name  Remark`, a remark going on below, the list ending at `Other CCs`. |
 | 2 | `import-kodamo.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, where it is linked from, the pages. |
-| 4 | `build-kodamo-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/kodamo-*.ceditor-device.json`. |
+| 4 | `build-kodamo-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/kodamo-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

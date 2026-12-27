@@ -2,7 +2,7 @@
  * The learn chips as a drag SOURCE, which is the half that only exists in a browser.
  *
  * The reducer is unit-tested. What is not, and cannot be under server rendering, is the thing this
- * feature is actually for: a chip that carries `application/x-ceditor-device-parameter` on a real
+ * feature is actually for: a chip that carries `application/x-conspire-device-parameter` on a real
  * dragstart, so the drop handler in CanvasControl — which has never had a source in this app —
  * receives what it has always been waiting for.
  */
@@ -17,7 +17,7 @@ import {
   selectedDeviceProfileId,
 } from '../src/CE_Application/stores/deviceProfiles.js';
 import { deviceParameterDrag } from '../src/CE_Application/stores/deviceParameterDrag.js';
-import gaiaProfile from '../../profiles/test/roland-gaia-sh01.ceditor-device.json';
+import gaiaProfile from '../../profiles/test/roland-gaia-sh01.mo-device.json';
 
 const PROFILE_ID = 'roland-gaia-sh01';
 
@@ -48,7 +48,7 @@ window.__chips = {
     return {
       started,
       types: [...dataTransfer.types],
-      payload: dataTransfer.getData('application/x-ceditor-device-parameter'),
+      payload: dataTransfer.getData('application/x-conspire-device-parameter'),
       store: get(deviceParameterDrag),
     };
   },

@@ -55,7 +55,7 @@ test('in front, it is not the active panel, and it owns the window\'s chrome', (
 
 test('Save, with it in front, saves its panel — the one nobody can see behind it', () => {
   const id = setUp();
-  panels.update((list) => list.map((panel) => ({ ...panel, filePath: '/tmp/wave.cepanel', animationScenes: [newScene('Intro', { type: 'panelOpen' }, { id: 'sc_intro' })] })));
+  panels.update((list) => list.map((panel) => ({ ...panel, filePath: '/tmp/wave.conspire', animationScenes: [newScene('Intro', { type: 'panelOpen' }, { id: 'sc_intro' })] })));
   openAnimationDesigner(id);
   const emitted = [];
   const previousWindow = globalThis.window;
@@ -92,7 +92,7 @@ test('a panel\'s scenes go into its document as animationScenes, and come back',
   const saved = JSON.parse(text);
   assert.equal(saved.animationScenes.length, 1, 'what does not read as a scene is not written');
   assert.equal(saved.animationScenes[0].clips[0].label, 'Explode in');
-  const opened = deserializePanel(text, '/tmp/wave.cepanel', 'Wave Demo');
+  const opened = deserializePanel(text, '/tmp/wave.conspire', 'Wave Demo');
   assert.equal(opened.animationScenes[0].clips[0].start, 200);
   const empty = JSON.parse(serializePanel({ ...get(panels)[0], animationScenes: [] }));
   assert.equal('animationScenes' in empty, false, 'a panel with none writes no key');

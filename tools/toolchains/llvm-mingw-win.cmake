@@ -1,6 +1,6 @@
 # llvm-mingw-win.cmake — CMake toolchain file that builds a Windows x64 target with the bundled,
 # self-contained LLVM-MinGW Clang/LLD — NO Visual Studio, NO Windows SDK. Used by the exporter when a
-# system MSVC isn't present, so a freshly-installed CEditor can build the JUCE VST3 with zero extra
+# system MSVC isn't present, so a freshly-installed CONspire can build the JUCE VST3 with zero extra
 # setup. Pass -DCE_LLVM_MINGW_DIR=<tools/toolchains/llvm-mingw> (the exporter sets this).
 #
 # JUCE-on-MinGW caveats (handled by the player CMake / exporter): the Direct2D renderer is unavailable

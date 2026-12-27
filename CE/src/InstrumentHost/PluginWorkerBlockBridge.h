@@ -11,7 +11,7 @@
 // policy independently testable and prevents an accidental blocking wait from being introduced
 // into AudioProcessor::processBlock.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 class PluginWorkerBlockBridge
@@ -487,4 +487,4 @@ private:
     std::atomic<bool> failurePending { false };
 };
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

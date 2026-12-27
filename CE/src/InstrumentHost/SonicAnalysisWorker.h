@@ -27,7 +27,7 @@
 // absent dongle, a licence server, a missing dependency — and stamping five hundred presets as
 // unmeasurable because of a Tuesday would be the worse mistake.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class SonicAnalysisWorker
@@ -93,4 +93,4 @@ private:
     Options options;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

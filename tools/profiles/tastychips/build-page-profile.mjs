@@ -1,5 +1,5 @@
 // build-page-profile.mjs — the MIDI table of a Tasty Chips web manual (tables/<name>.json, read by
-// twisted/read-twisted-page.mjs) and its layout (synths/<name>.mjs) -> a CEditor device profile.
+// twisted/read-twisted-page.mjs) and its layout (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the page:
 //   - a `cc` row (or every row, where the table has no kind column) is its controller, the number
@@ -90,7 +90,7 @@ export function buildPageProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Tasty Chips',

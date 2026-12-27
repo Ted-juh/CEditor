@@ -1,6 +1,6 @@
 #include "RackModel.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -2233,4 +2233,4 @@ bool Performance::fromVar (const juce::var& stored, Performance& out)
     return true;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

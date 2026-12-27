@@ -239,7 +239,9 @@ test('the vendored CLAP wrapper reports a state the player did not recognise as 
   assert.match(readFileSync(join(repoRoot, 'CE/thirdparty/clap-juce-extensions/VENDORED.md'), 'utf8'), /`stateLoad`: returns whether the processor recognised the/);
 
   const processor = readFileSync(join(repoRoot, 'CE/src/Player/PluginProcessor.h'), 'utf8');
-  assert.match(processor, /class PlayerAudioProcessor : public juce::AudioProcessor\s+, public ceditor::ReportsStateLoad/);
+  // Our own header, which the rename to CONspire moves to conspire::; the wrapper keeps ceditor::,
+  // the alias StateLoadReport.h declares for it.
+  assert.match(processor, /class PlayerAudioProcessor : public juce::AudioProcessor\s+, public (ceditor|conspire)::ReportsStateLoad/);
   const setState = processor.slice(processor.indexOf('void setStateInformation (const void* data, int sizeInBytes) override'));
   const setBody = setState.slice(0, setState.indexOf('\n    }\n'));
   assert.ok(setBody.indexOf('stateLoadAccepted.store (false);') < setBody.indexOf('getXmlFromBinary'), 'cleared before anything can return early');

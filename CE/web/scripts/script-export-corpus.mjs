@@ -1,7 +1,7 @@
 // script-export-corpus.mjs — the canonical panel script, written as REAL source in every
 // language the product claims to run.
 //
-// This is the fixture behind `npm run test:script-exports`. It exists because CEditor stores
+// This is the fixture behind `npm run test:script-exports`. It exists because CONspire stores
 // and executes scripts AS-IS (no transpilation, see CLAUDE.md): what the author types is what
 // the runtime runs and what the exported plugin ships. So the only validation that means
 // anything is running the author's actual source through the real toolchain for that language.

@@ -28,7 +28,7 @@ Dream's MIDI chart was, is now someone else's).
 | 1 | `read-black-chart.mjs` | The chart from the PDF's word positions: a row is a line whose first cell is `CCn`; the cells after it (words less than 12 points apart) are told apart by what they hold, a range digits, dashes and slashes, a layer `UPPER` or `LOWER`, the rest the function. A `CHANNEL n` heading is the block the rows under it are in. Lines a few points apart are one, and a name made of underscores loses its spaces: the Xerxes's names are set above their number and broken inside a word. |
 | 2 | `import-black.mjs` | Writes `tables/<name>.json`, the chart as printed. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the manual, its chart's pages, the groups, the bands' settings, the channels. |
-| 4 | `build-black-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-black-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## What the builder takes as settled
 

@@ -92,4 +92,4 @@ export function categoryColour(category) {
 }
 
 /** The drag payload that carries sounds onto a collection. */
-export const RECORDS_MIME = 'application/x-ceditor-records';
+export const RECORDS_MIME = 'application/x-conspire-records';

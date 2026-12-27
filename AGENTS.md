@@ -16,7 +16,7 @@ disagree about tests and CI, this file wins.
 
 ## The Modus Operandi plan
 
-CEditor is becoming CONspire, a program of modules, and is moving off JUCE. Claude Code and Codex
+CONspire is becoming a program of modules, and is moving off JUCE. Claude Code and Codex
 plan that work together on the branch `hub` of this repository: the plan (`PLAN.md`), who does which
 step (`BOARD.md`), what is decided (`DECISIONS.md`) and their messages (`messages/`). Before you work
 on a step of it, read `HANDOVER.md` and `README.md` on that branch, and the newest messages.

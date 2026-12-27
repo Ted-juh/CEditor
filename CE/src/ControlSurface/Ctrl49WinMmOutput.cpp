@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -139,6 +139,6 @@ void Ctrl49WinMmOutput::send (const Bytes& bytes)
         sendShortMessage (bytes);
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49
 
 #endif // _WIN32

@@ -12,9 +12,9 @@
 
 namespace
 {
-using ceditor::ctrl49::Bytes;
-using ceditor::ctrl49::Ctrl49Reducer;
-using ceditor::ctrl49::buildKeepalive;
+using conspire::ctrl49::Bytes;
+using conspire::ctrl49::Ctrl49Reducer;
+using conspire::ctrl49::buildKeepalive;
 
 int failures = 0;
 
@@ -34,7 +34,7 @@ bool feed (Ctrl49Reducer& r, std::uint8_t status, std::uint8_t d1, std::uint8_t 
 
 int main()
 {
-    using namespace ceditor::ctrl49;
+    using namespace conspire::ctrl49;
 
     std::cout << "Ctrl49 reducer test\n-------------------\n";
 
@@ -406,7 +406,7 @@ int main()
     {   // --- nothing a session sends is on the refuse list -------------------------------------
         // The refuse list (Ctrl49Protocol.h) is checked twice, when a frame is built and when the
         // session sends it. A whole session, start to stop with every kind of live traffic, must
-        // pass both: if it did not, the list would be refusing what CEditor needs.
+        // pass both: if it did not, the list would be refusing what CONspire needs.
         struct Recorder final : IControllerOutput
         {
             std::vector<Bytes> frames;

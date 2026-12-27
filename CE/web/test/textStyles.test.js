@@ -163,7 +163,7 @@ test('the styles and the links are saved with the panel, and no empty list is wr
   control._children.Text.textStyle = 'heading';
   panelDoc.controls = [control];
   panelDoc.textStyles = [{ id: 'heading', name: 'Heading', text: { Font: { size: 20 } }, fromSet: ['Font.family'] }];
-  const back = deserializePanel(serializePanel(panelDoc), '/panels/Saved.cepanel');
+  const back = deserializePanel(serializePanel(panelDoc), '/panels/Saved.conspire');
   assert.deepEqual(back.textStyles, panelDoc.textStyles);
   assert.equal(back.controls[0]._children.Text.textStyle, 'heading');
   assert.equal(back.controls[0]._children.Text._children.Font.size, 20);

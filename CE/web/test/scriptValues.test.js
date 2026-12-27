@@ -1468,7 +1468,7 @@ test('a row of the panel file view is written as the file writes it', () => {
 });
 
 test('the panel\'s own settings, and a component\'s closed lists, in the panel file view', () => {
-  const panel = deserializePanel(readText(path.join(REPO, 'CE/qa/QA-08-export.cepanel')), 'QA-08-export.cepanel', null);
+  const panel = deserializePanel(readText(path.join(REPO, 'CE/qa/QA-08-export.conspire')), 'QA-08-export.conspire', null);
   const settings = panelSettingsFileText(panel).text;
   const r = readJsonValues(settings, at(settings, '"bgColour"'), { panel });
   assert.deepEqual(r.item, { kind: 'panel', controlType: null });
@@ -1491,7 +1491,7 @@ test('the panel\'s own settings, and a component\'s closed lists, in the panel f
 test('every line of a committed panel\'s whole file reads, and every row writes its own value back exactly', () => {
   let rows = 0;
   const kinds = new Set();
-  for (const rel of ['CE/qa/QA-01-components.cepanel', 'CE/qa/QA-02-properties.cepanel', 'CE/qa/QA-03-states.cepanel']) {
+  for (const rel of ['CE/qa/QA-01-components.conspire', 'CE/qa/QA-02-properties.conspire', 'CE/qa/QA-03-states.conspire']) {
     const panel = deserializePanel(readText(path.join(REPO, rel)), rel, null);
     const { text } = wholeFileText(serializePanel(panel));
     const seen = new Set();

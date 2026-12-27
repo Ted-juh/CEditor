@@ -21,7 +21,7 @@
 #include <vector>
 #include <utility>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 // --- SOUNDCHECK -----------------------------------------------------------------------------------
@@ -400,4 +400,4 @@ int discoverFirstRow (int sounds, int selected);
     Strings are [length][ASCII] as on the other pages; x and y are 0-100. */
 Bytes buildDiscoverPayload (const DiscoverView& view);
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

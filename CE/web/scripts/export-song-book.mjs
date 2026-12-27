@@ -1,4 +1,4 @@
-// Writes the Song Book (songBookPanels.js) to CE/panels/Song Book/, one `.cepanel` a song: panels
+// Writes the Song Book (songBookPanels.js) to CE/panels/Song Book/, one `.conspire` a song: panels
 // named after songs, each acting out its song with its title and original drawings, no lyrics.
 //
 //   node --import ./test/support/register-svelte.mjs scripts/export-song-book.mjs          # write

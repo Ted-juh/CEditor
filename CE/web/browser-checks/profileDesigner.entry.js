@@ -38,7 +38,7 @@ if (query.get('synth') === '1') {
   };
 }
 mount(DeviceProfileDesignerV2, { target: document.getElementById('host'), props: { profileId, midiOut, host: { history: historyService } } });
-fetch(`./profiles/${profileId}.ceditor-device.json`)
+fetch(`./profiles/${profileId}.mo-device.json`)
   .then((response) => (response.ok ? response.text() : null))
   .then((source) => {
     if (source) profileSources.update((sources) => ({ ...sources, [profileId]: { profileId, source } }));

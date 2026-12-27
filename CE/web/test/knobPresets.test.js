@@ -196,7 +196,7 @@ test('phase 2: a step plays them, a word is thrown, the readout sits in the cap,
   assert.deepEqual(Object.values(byId('burst').preset.animations).map((n) => [n.effect, n.way]), [['fly', 'in'], ['fly', 'in']]);
   assert.deepEqual(Object.values(byId('fly-away').preset.animations).map((n) => `${n.effect} ${n.way}`), ['fly out', 'fly out', 'fly in', 'fly in']);
   assert.deepEqual(Object.values(byId('fan-in').preset.animations).map((n) => n.effect), ['fan', 'fan']);
-  // An older CEditor reads where the readout sits and ignores it, as any field it does not know; a
+  // An older CONspire reads where the readout sits and ignores it, as any field it does not know; a
   // value it does not know is not kept.
   assert.deepEqual(cleanPreset({ ...byId('odometer').preset, fields: { 'Parts.labelCurrent.anchor': 'middle' } }).fields, {});
 });

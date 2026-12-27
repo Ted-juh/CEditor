@@ -63,7 +63,7 @@ struct SkippedDump
  * The preset-slot variables this dump's address uses, e.g. { "slot" } for the AN1x `userPattern`.
  * Empty for a dump that addresses the edit buffer. Non-empty means it writes stored memory.
  */
-inline juce::StringArray memorySlotVariables (const ceditor::device::DeviceProfileEngine& engine, const juce::String& dumpId)
+inline juce::StringArray memorySlotVariables (const conspire::device::DeviceProfileEngine& engine, const juce::String& dumpId)
 {
     const auto slotNames = engine.presetSlotVariables();
     juce::StringArray used;
@@ -80,7 +80,7 @@ inline juce::String describeMemoryDump (const juce::StringArray& slotVariables)
 }
 
 /** Every parameter the dump's mappings cover was supplied, and it built. */
-inline bool isCompleteDump (const ceditor::device::DumpBuildResult& result)
+inline bool isCompleteDump (const conspire::device::DumpBuildResult& result)
 {
     return result.ok && result.hex.isNotEmpty() && result.unmappedParameters.isEmpty();
 }
@@ -91,7 +91,7 @@ inline int distinctCount (juce::StringArray ids)
     return ids.size();
 }
 
-inline SkippedDump describeIncompleteDump (const juce::String& id, const ceditor::device::DumpBuildResult& result)
+inline SkippedDump describeIncompleteDump (const juce::String& id, const conspire::device::DumpBuildResult& result)
 {
     SkippedDump skipped;
     skipped.id = id;
@@ -123,7 +123,7 @@ struct DumpCapture
  * What a session may store: every declared dump the bound values cover completely, except one
  * addressed to stored memory.
  */
-inline DumpCapture captureCompleteDumps (const ceditor::device::DeviceProfileEngine& engine, const juce::var& values)
+inline DumpCapture captureCompleteDumps (const conspire::device::DeviceProfileEngine& engine, const juce::var& values)
 {
     DumpCapture capture;
     auto* built = new juce::DynamicObject();
@@ -179,7 +179,7 @@ struct RestoredDumpPlan
  * check the stored bytes against. `values` are the bound values as restored — the same thing
  * capture builds from, so a dump passes here exactly when today's panel would have captured it.
  */
-inline RestoredDumpPlan planRestoredDumps (const ceditor::device::DeviceProfileEngine* engine,
+inline RestoredDumpPlan planRestoredDumps (const conspire::device::DeviceProfileEngine* engine,
                                            const juce::var& stored, const juce::var& values)
 {
     RestoredDumpPlan plan;

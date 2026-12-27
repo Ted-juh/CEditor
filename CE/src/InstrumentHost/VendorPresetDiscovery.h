@@ -6,7 +6,7 @@
 #include <juce_cryptography/juce_cryptography.h>
 #include <map>
 
-namespace ceditor::host
+namespace conspire::host
 {
 inline juce::Array<PluginClassRecord> presetCatalogueClasses (const PluginCatalog& catalog)
 {

@@ -2,7 +2,7 @@
 #include <juce_core/juce_core.h>
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Session-local checkpoints. No files or plug-ins are owned by this container.
 struct HostEditHistory

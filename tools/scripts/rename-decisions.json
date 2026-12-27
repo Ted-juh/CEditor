@@ -1,0 +1,129 @@
+{
+  "_why": {
+    "change": {
+      "RELEASE-NOTES.md": "Both READMEs send beta testers here before installation. Step 5.6 also updates this current release.",
+      "docs/design/README.md": "The live design index links to the installer script by its current path.",
+      "docs/design/ce-ci-module.md": "The MIDI-CI command reference explains the device profiles users can open.",
+      "docs/design/ce-patch-module.md": "The patch command reference uses manual form. The keep rule preserves the historical Open decisions section.",
+      "docs/design/control-anatomy.md": "Editing explains the panel format that stores an authored control and how to verify it.",
+      "docs/design/control-set-integration.md": "Source and verification gives current regeneration commands and the CMake install component.",
+      "docs/design/control-sets.md": "The specimen rendering instructions give a control-set filename used by the browser harness.",
+      "docs/design/ctrl49-panel-scan.md": "The CTRL49 README links here for the scanner tool, test target and self-test.",
+      "docs/design/plugin-process-isolation.md": "The worker architecture and repeatable smoke-test commands name current build targets.",
+      "docs/design/vendor-preset-discovery.md": "The current recall instructions identify the worker target that checks a real preset.",
+      "docs/design/windows-installer.md": "The packaging script and Inno installer point here for build, staging, installation and testing."
+    },
+    "hostage": "Plan 8.1: a name only HoSTage uses becomes HoSTage* or HOSTAGE_*. Checked on claude/mo-step-6-hostage (#95): none of these appears in the editor own sources, its bridge or its installer. Licensing is HoSTage Creator licence only (CMakeLists, CEDITOR_CREATOR_PUBLIC_KEY_FILE).",
+    "remove": "A Vite dependency cache committed by mistake; .vite/ is a cache, not a source.",
+    "records": "Plan 8.2 keeps historical designs, mockups, measurements, handoffs, audits, prior release checks and superseded proposals as written. Only current references and working instructions are listed in change.",
+    "keep": "Dated sections inside documents that otherwise change (Codex, hub 2026-12-26T1847Z): what was true then stays as written. Anchored by text, so a merge that moves them does not move what is kept."
+  },
+  "change": [
+    "RELEASE-NOTES.md",
+    "docs/design/README.md",
+    "docs/design/ce-ci-module.md",
+    "docs/design/ce-patch-module.md",
+    "docs/design/control-anatomy.md",
+    "docs/design/control-set-integration.md",
+    "docs/design/control-sets.md",
+    "docs/design/ctrl49-panel-scan.md",
+    "docs/design/plugin-process-isolation.md",
+    "docs/design/vendor-preset-discovery.md",
+    "docs/design/windows-installer.md"
+  ],
+  "hostage": [
+    "CEDITOR_CREATOR_PUBLIC_KEY",
+    "CEDITOR_CREATOR_PUBLIC_KEY_FILE",
+    "CEDITOR_PLUGIN_WORKER",
+    "CEDITOR_REAL_PLUGIN_CHECK",
+    "CEDITOR_REAL_VST_SMOKE",
+    "CEDITOR_SCANNER_WORKER",
+    "CEditorCtrl49AssignmentTests",
+    "CEditorCtrl49MultiSynthTests",
+    "CEditorCtrl49PanelScanTests",
+    "CEditorCtrl49PresetBankTests",
+    "CEditorCtrl49PresetTests",
+    "CEditorCtrl49ProtocolTests",
+    "CEditorCtrl49RackDisplayTests",
+    "CEditorCtrl49ReducerTests",
+    "CEditorCtrl49ScreenLabTests",
+    "CEditorCtrl49StagePagesTests",
+    "CEditorCtrl49SynthCompileTests",
+    "CEditorHardwareSurface",
+    "CEditorHostKeyForwardingTests",
+    "CEditorHostMidiInputTests",
+    "CEditorInstrumentHostServiceTests",
+    "CEditorLibraryBench",
+    "CEditorLibraryCreate",
+    "CEditorLibraryPersistenceTests",
+    "CEditorLicenceTool",
+    "CEditorLicensingTests",
+    "CEditorPartMidiFilterTests",
+    "CEditorPerformanceEngineTests",
+    "CEditorPluginCatalog",
+    "CEditorPluginCatalogTests",
+    "CEditorPluginScanner",
+    "CEditorPluginScannerCoordinatorTests",
+    "CEditorPluginWorker",
+    "CEditorPluginWorkerBlockBridgeTests",
+    "CEditorPluginWorkerCrashStub",
+    "CEditorPluginWorkerDataPlaneTests",
+    "CEditorPluginWorkerIsolationTests",
+    "CEditorPluginWorkerMacTransportTests",
+    "CEditorPluginWorkerProtocolTests",
+    "CEditorPluginWorkerRealVstSmoke",
+    "CEditorProgramBankTests",
+    "CEditorRackHostTests",
+    "CEditorRackModelTests",
+    "CEditorRealPluginCheck",
+    "CEditorScannerStub",
+    "CEditorSonicAnalysisWorkerTests",
+    "CEditorVendorPresetTests",
+    "CEditor_CTRL49_Bridge"
+  ],
+  "remove": [
+    ".vite/"
+  ],
+  "keep": [
+    {
+      "file": "docs/design/control-set-integration.md",
+      "from": "The September 2026 integration brings",
+      "to": "and other instruments. Those pictures were not evidence"
+    },
+    {
+      "file": "docs/design/control-sets.md",
+      "from": "# Control sets — one design, every control",
+      "to": "the knob body's colour if that reads"
+    },
+    {
+      "file": "docs/design/ce-patch-module.md",
+      "from": "## Open decisions",
+      "to": "end"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [Hostage integration audit](instrument-host-integration-audit.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [HoSTage: creator, editor and player](hostage-creator-editor-player.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [HoSTage dock: the Chain tab](hostage-dock-chain-design.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [HoSTage: the smaller Build features](hostage-build-small-design.md)"
+    },
+    {
+      "file": "docs/design/README.md",
+      "from": "| [Four more ways in](import-formats.md)"
+    },
+    {
+      "file": "docs/design/plugin-process-isolation.md",
+      "from": "Automatic Failover's native completion gate passed on 2026-09-03",
+      "to": "own workers and restored captured state successfully."
+    }
+  ]
+}

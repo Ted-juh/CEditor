@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-namespace ceditor::device
+namespace conspire::device
 {
 
 // Thin initiator-side wrapper around juce::midi_ci::Device for live device discovery (MIDI 2.0 plan,
@@ -131,4 +131,4 @@ private:
     std::unique_ptr<Impl> impl;
 };
 
-} // namespace ceditor::device
+} // namespace conspire::device

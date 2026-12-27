@@ -4,7 +4,7 @@
 #include <cmath>
 #include <set>
 
-namespace ceditor::practice
+namespace conspire::practice
 {
 using namespace juce;
 namespace

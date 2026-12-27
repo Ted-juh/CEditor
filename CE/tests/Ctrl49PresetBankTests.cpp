@@ -8,7 +8,7 @@
 
 namespace
 {
-using ceditor::ctrl49::Bytes;
+using conspire::ctrl49::Bytes;
 int failures = 0;
 
 void check (bool cond, const juce::String& label)
@@ -19,8 +19,8 @@ void check (bool cond, const juce::String& label)
 
 juce::File sourceRoot()
 {
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT);
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT);
    #else
     return juce::File::getCurrentWorkingDirectory();
    #endif
@@ -29,7 +29,7 @@ juce::File sourceRoot()
 
 int main()
 {
-    using ceditor::ctrl49::PresetBank;
+    using conspire::ctrl49::PresetBank;
 
     std::cout << "Ctrl49 preset-bank test\n-----------------------\n";
 

@@ -45,7 +45,7 @@ test('all but Attention are one setting of the Panic section, none of it what it
 });
 
 test('a preset file keeps only the words and switches the button knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Panic.demo': 'storm' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Panic.demo': 'drill', 'Panic.hazard': 'yes' }).fields, { 'Panic.demo': 'drill' });
   assert.equal(read({ 'Panic.scope': 'channel' }), null, 'what it silences is not a preset\'s to set');

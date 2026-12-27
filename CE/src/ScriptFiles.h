@@ -21,7 +21,7 @@
 #include <map>
 #include <memory>
 
-namespace ceditor
+namespace conspire
 {
 class ScriptFiles
 {

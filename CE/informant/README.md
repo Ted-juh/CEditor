@@ -3,7 +3,7 @@
 A MIDI monitor: choose one or more MIDI inputs and see each message as it arrives, named
 (Note On, C3, velocity 100; CC 74 Cutoff; a Roland SysEx of 412 bytes). It is step 3 of the
 Modus Operandi plan (`docs/design/modus-operandi-modules.md`), and the first of its programs built
-on choc and libremidi alone, apart from CEditor's backend.
+on choc and libremidi alone, apart from CONspire's backend.
 
 - **Window and page:** a choc window with a choc web view (WebView2 on Windows, WebKitGTK on
   Linux, WebKit on macOS) showing a Svelte page, `CE/web/informant.html`, built into the program.
@@ -18,7 +18,7 @@ on choc and libremidi alone, apart from CEditor's backend.
 
 **Windows:** run `build-informant.cmd` at the repository root. It builds the page, configures and
 builds with MSVC, runs the tests, and says where `INFOrmant.exe` is. It needs the Visual Studio
-C++ workload and Node, as the CEditor build does.
+C++ workload and Node, as the CONspire build does.
 
 **Linux:**
 
@@ -31,7 +31,7 @@ ctest --test-dir build/informant --output-on-failure
 ```
 
 `CE/informant` is a CMake project of its own and the root `CMakeLists.txt` does not add it, so a
-configure here never finds CEditor's backend libraries at all.
+configure here never finds CONspire's backend libraries at all.
 
 ## Tests
 
@@ -47,14 +47,14 @@ configure here never finds CEditor's backend libraries at all.
   starts a JACK server on the dummy driver, sends from a JACK port, and checks what arrives; a port
   that goes away and comes back is reopened by itself. Skipped when `jackd` is not installed.
 - `CE/web/test/informantPage.test.js`: the page's MIDI names, the list, the find box, the licences,
-  and that the page imports nothing of CEditor's editor.
+  and that the page imports nothing of CONspire's editor.
 
 ## Try by hand (Windows, with a synth)
 
 What the tests here cannot do:
 
 1. Tick your synth's input, play: each note, knob and the SysEx of a patch dump should appear.
-2. Open the same port in CEditor or a DAW first, then tick it in INFOrmant: the port's line should
+2. Open the same port in CONspire or a DAW first, then tick it in INFOrmant: the port's line should
    say that another program may be using it, and what to do.
 3. Switch the synth off and on: the input should say "not connected", then reopen by itself.
 4. Close INFOrmant and start it again: the same inputs should be ticked and open.

@@ -35,10 +35,10 @@ import { PREINSTALLED_CHROMIUM } from './chromiumLaunch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, '..', '..', '..');
-export const STATE_DIR = path.resolve(process.env.CEDITOR_CHECK_STATE_DIR || path.join(HERE, '.state'));
+export const STATE_DIR = path.resolve(process.env.CONSPIRE_CHECK_STATE_DIR || path.join(HERE, '.state'));
 const STATE_FILE = path.join(STATE_DIR, 'state.json');
 const STATE_VERSION = 2;
-export const MAX_AGE_DAYS = Number(process.env.CEDITOR_CHECK_MAX_AGE_DAYS) || 7;
+export const MAX_AGE_DAYS = Number(process.env.CONSPIRE_CHECK_MAX_AGE_DAYS) || 7;
 
 /**
  * What every check depends on through how it is run, whether or not it reads it. Not runAll.mjs:

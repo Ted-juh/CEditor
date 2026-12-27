@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <set>
 
-namespace ceditor
+namespace conspire
 {
 // Capabilities live in the native host, never in a document or bridge payload.
 class NativeFileAccess

@@ -17,7 +17,7 @@
 // launching a process. Kernel events provide the cross-process publication barrier; sequence
 // numbers prevent a late/dead worker generation from being mistaken for the current block.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 inline constexpr juce::uint32 dataPlaneMagic = 0x48534450; // "HSDP"
@@ -476,4 +476,4 @@ inline bool decodeMidi (std::span<const std::byte> source, juce::MidiBuffer& des
     return true;
 }
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

@@ -20,7 +20,7 @@ the lines beneath (`0 = Off`). So a profile is read out of the manual, not retyp
 | 1 | `read-nrpn-tables.mjs` | `pdftotext -layout` text → rows. A table is found by its header, and its columns by where its rows start (a header is centred over its column and a row is not). Reads tables side by side, two-page spreads, tables that run onto the next page without their header, footnotes printed beside a row, rows printed without a range. Each footnote mark is resolved against the footnote printed with that table. Decides nothing. |
 | 2 | `import-manual.mjs` | Writes `tables/<name>.json`: the rows, plus the document's file name, SHA-256 and URL, and what the tables say about themselves (a dump position printed twice, a layer B number off its offset, a backward range). **This is what is committed. The PDF is Sequential's copyright and is not.** |
 | 3 | `synths/<name>.mjs` | The layout: which pages hold which table, the order of its columns, how labels are printed, the identity reply, the bank table, what to leave out and why. `groups.mjs` groups names the same way for every model. |
-| 4 | `build-nrpn-profile.mjs`, `make-profiles.mjs` | Layout + tables → `CE/profiles/test/<id>.ceditor-device.json`. A row whose labels name every value in its range is a choice; otherwise a number, with any partial labels in its description. A run of NRPNs (`256-319  Seq Step 1-64 Note 1`) is one parameter per number, only when a span in its name counts out to the run. |
+| 4 | `build-nrpn-profile.mjs`, `make-profiles.mjs` | Layout + tables → `CE/profiles/test/<id>.mo-device.json`. A row whose labels name every value in its range is a choice; otherwise a number, with any partial labels in its description. A run of NRPNs (`256-319  Seq Step 1-64 Note 1`) is one parameter per number, only when a span in its name counts out to the run. |
 
 ## The profiles
 
@@ -49,7 +49,7 @@ them; they are listed under Oberheim in the program, and the TEO-5 answers to Ob
 (02) where the rest answer as DSI (01).
 
 Each profile has every parameter of the manual's program, global and control tables; the identity
-reply, so CEditor can tell which instrument is connected (except the OB-6 and OB-X8, below); and, where the manual's Bank Select line
+reply, so CONspire can tell which instrument is connected (except the OB-6 and OB-X8, below); and, where the manual's Bank Select line
 is unambiguous, preset recall by Bank Select (CC 32) and Program Change. Layered instruments (Rev2,
 Prophet 12, Prophet X, Prophet '08, Tetra) have every parameter twice, `A:` and `B:`.
 
@@ -58,7 +58,7 @@ What they do not have, said in each profile's notes:
 - **Pull.** Each manual describes a program edit buffer dump, in the packed 8-bits-in-7 format the
   C++ engine can decode, but which byte holds which parameter is not mapped yet; and the preview
   engine cannot unpack that format at all.
-- **The program name.** One character per NRPN; CEditor cannot edit text over NRPN.
+- **The program name.** One character per NRPN; CONspire cannot edit text over NRPN.
 - **Value meanings the tables do not print.** Most ranges carry no labels (a filter's 0 - 164, a
   bipolar amount's 0 - 254): they are numbers, as printed. Mod source and destination numbers refer
   to separate lists, not read yet.

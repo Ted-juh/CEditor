@@ -1,6 +1,6 @@
 #pragma once
 
-namespace ceditor
+namespace conspire
 {
 
 /**
@@ -20,4 +20,7 @@ struct ReportsStateLoad
     virtual bool lastStateLoadAccepted() const noexcept = 0;
 };
 
-} // namespace ceditor
+} // namespace conspire
+
+// JUCE/VENDORED.md: our patches in vendored JUCE and the CLAP wrapper name `ceditor::`.
+namespace ceditor = conspire;

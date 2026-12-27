@@ -12,8 +12,8 @@
 * text=auto eol=lf
 
 # Generated artefacts and goldens: never touched by hand, compared byte for byte.
-*.cepanel                     text eol=lf
-*.ceditor-device.json         text eol=lf
+*.conspire                     text eol=lf
+*.mo-device.json         text eol=lf
 CE/web/test/golden/*.txt      text eol=lf
 
 # Binaries, so nothing tries to normalize them.

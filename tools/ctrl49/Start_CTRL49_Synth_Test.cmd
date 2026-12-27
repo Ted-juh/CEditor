@@ -10,8 +10,8 @@ REM right one at the prompt.
 setlocal
 set "HERE=%~dp0"
 set "EXE=%HERE%..\..\build\native\Debug\Ctrl49SynthTest.exe"
-set "PROFILE=%HERE%..\..\CE\profiles\test\roland-gaia.ceditor-device.json"
-set "LUA=%HERE%CEditor_Knob_Test.lua"
+set "PROFILE=%HERE%..\..\CE\profiles\test\roland-gaia.mo-device.json"
+set "LUA=%HERE%CONspire_Knob_Test.lua"
 set "PNG=%HERE%knob_strip.png"
 set "PARAM=filter.cutoff"
 

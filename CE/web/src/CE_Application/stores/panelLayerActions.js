@@ -155,7 +155,7 @@ export const setLayerKind = (name, kind) =>
 /* ------------------------------------------------------------------ the active layer */
 
 // Which layer a newly-drawn control lands on. UI state, not document state: it is a statement about
-// what you are working on right now, and storing it in the .cepanel would make "where I was" a
+// what you are working on right now, and storing it in the .conspire would make "where I was" a
 // property of the file, shared with everyone who opens it and undoable, which it is not.
 //
 // Deliberately NOT reset when the panel changes. Resolution is total (utils/panelLayers.js), so a

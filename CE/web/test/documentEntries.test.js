@@ -25,13 +25,13 @@ import { createValueChannel } from '../src/CE_Application/utils/customComponentF
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PANELS = [
-  'CE/panels/Roland GAIA SH-01.cepanel',
-  'CE/panels/Yamaha AN1x.cepanel',
-  'CE/panels/Roland SH-201.cepanel',
-  'CE/panels/Roland SH-201 (hardware look).cepanel',
-  'CE/qa/QA-06-roland-gaia.cepanel',
-  'CE/qa/QA-08-export.cepanel',
-  'CE/qa/QA-09-custom-stress.cepanel',
+  'CE/panels/Roland GAIA SH-01.conspire',
+  'CE/panels/Yamaha AN1x.conspire',
+  'CE/panels/Roland SH-201.conspire',
+  'CE/panels/Roland SH-201 (hardware look).conspire',
+  'CE/qa/QA-06-roland-gaia.conspire',
+  'CE/qa/QA-08-export.conspire',
+  'CE/qa/QA-09-custom-stress.conspire',
 ];
 const json = (value) => JSON.parse(JSON.stringify(value));
 const throughFile = (control) => restoreEntries(json(shrinkEntries(control)));
@@ -172,7 +172,7 @@ test('every panel in the tree opens to the controls its entries written whole wo
 });
 
 test('the plug-in\'s payload writes its entries the same way, and carries the baselines it used', () => {
-  const panel = deserializePanel(readText(path.join(REPO, 'CE/panels/Roland GAIA SH-01.cepanel')), 'gaia.cepanel', null);
+  const panel = deserializePanel(readText(path.join(REPO, 'CE/panels/Roland GAIA SH-01.conspire')), 'gaia.conspire', null);
   const payload = exportFormDocument(JSON.parse(serializePanelForExport(panel)));
   // The very diff a saved document writes (exportForm.test.js compares the whole of it).
   let zones = 0;
@@ -227,7 +227,7 @@ test('a payload is read against the baselines it carries, and one that carries n
 });
 
 test('the point of it: the saved GAIA and AN1x are a good deal smaller', () => {
-  for (const [rel, atMost] of [['CE/panels/Roland GAIA SH-01.cepanel', 0.9], ['CE/panels/Yamaha AN1x.cepanel', 0.8]]) {
+  for (const [rel, atMost] of [['CE/panels/Roland GAIA SH-01.conspire', 0.9], ['CE/panels/Yamaha AN1x.conspire', 0.8]]) {
     const text = readText(path.join(REPO, rel));
     const doc = JSON.parse(text);
     const whole = `${panelDocumentText({ ...restoreDocumentEntries(doc, doc.formatVersion), formatVersion: 3 })}\n`;

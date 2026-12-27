@@ -35,13 +35,13 @@ bool near (float value, float wanted, float tolerance = 0.001f)
     return std::abs (value - wanted) <= tolerance;
 }
 
-using ceditor::host::InstrumentRackHost;
-using ceditor::host::Performance;
-using ceditor::host::PartMidiRules;
-using ceditor::host::LayerGroup;
-using StubSynth = ceditor::test::StubSynthProcessor;   // shared with InstrumentHostServiceTests
+using conspire::host::InstrumentRackHost;
+using conspire::host::Performance;
+using conspire::host::PartMidiRules;
+using conspire::host::LayerGroup;
+using StubSynth = conspire::test::StubSynthProcessor;   // shared with InstrumentHostServiceTests
 
-struct ThrowingWorkerSynth final : StubSynth, ceditor::host::PluginWorkerBoundary
+struct ThrowingWorkerSynth final : StubSynth, conspire::host::PluginWorkerBoundary
 {
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override
     {
@@ -55,14 +55,14 @@ struct ThrowingWorkerSynth final : StubSynth, ceditor::host::PluginWorkerBoundar
     bool running = true;
 };
 
-struct StoppedWorkerSynth final : StubSynth, ceditor::host::PluginWorkerBoundary
+struct StoppedWorkerSynth final : StubSynth, conspire::host::PluginWorkerBoundary
 {
     bool workerIsRunning() const noexcept override { return false; }
     void terminateWorker() noexcept override { terminated = true; }
     bool terminated = false;
 };
 
-struct ThrowingEffect final : ceditor::test::StubEffectProcessor
+struct ThrowingEffect final : conspire::test::StubEffectProcessor
 {
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override
     {
@@ -499,7 +499,7 @@ void testUnloadAndRemove()
 // zone and its modules — and the source keeps playing its own instrument too.
 void testInputMidiOutput()
 {
-    struct Tracker final : ceditor::test::StubEffectProcessor
+    struct Tracker final : conspire::test::StubEffectProcessor
     {
         bool producesMidi() const override { return true; }
         bool held=false, fail=false;
@@ -685,7 +685,7 @@ void testLatencyCompensation()
     const auto effectId = rig.host.addEffectSlot (slow);
     const auto generation = rig.host.beginEffectLoad (effectId);
     rig.host.commitEffectLoad (effectId, generation,
-                               std::make_unique<ceditor::test::DelayingEffectProcessor> (lateBy),
+                               std::make_unique<conspire::test::DelayingEffectProcessor> (lateBy),
                                { "stub-delay", {}, "Delay", "Test" });
 
     check (rig.host.partLatencySamples (slow) == lateBy,
@@ -743,7 +743,7 @@ void testLatencyCompensation()
     const auto wetEffect = rig.host.addEffectSlot (returnId);
     const auto wetGeneration = rig.host.beginEffectLoad (wetEffect);
     rig.host.commitEffectLoad (wetEffect, wetGeneration,
-                               std::make_unique<ceditor::test::DelayingEffectProcessor> (wetLatency),
+                               std::make_unique<conspire::test::DelayingEffectProcessor> (wetLatency),
                                { "stub-delay", {}, "Delay", "Test" });
 
     check (rig.host.graphLatencySamples() == wetLatency,
@@ -905,7 +905,7 @@ void testSongTail()
 void testSmoothEffectBypass()
 {
     {
-        ceditor::host::EffectAnalysis analysis;
+        conspire::host::EffectAnalysis analysis;
         analysis.prepare (10240);
         // Four 100 ms windows in one callback, with no intermediate UI polls.
         juce::AudioBuffer<float> input (1,4096), output (1,4096);
@@ -924,7 +924,7 @@ void testSmoothEffectBypass()
         analysis.prepare (48000);
         check (analysis.reading().isVoid(), "restarting audio clears the previous effect reading");
     }
-    struct Delay final : ceditor::test::StubEffectProcessor
+    struct Delay final : conspire::test::StubEffectProcessor
     {
         Delay() {setLatencySamples(0);}
         double getTailLengthSeconds() const override {return .03;}
@@ -1072,7 +1072,7 @@ void testLayerVoiceAllocationAndCrossfade()
 void testStereoMeters()
 {
     std::cout << "\nstereo output meters" << std::endl;
-    ceditor::host::StereoPeakMeter meter;
+    conspire::host::StereoPeakMeter meter;
     juce::AudioBuffer<float> audio (2, 64);
     audio.clear();
     audio.setSample (0, 2, -1.25f);
@@ -1103,7 +1103,7 @@ void testStereoMeters()
     {
         const auto id = rig.host.addEffectSlot (chain);
         check (rig.host.commitEffectLoad (id, rig.host.beginEffectLoad (id),
-                   std::make_unique<ceditor::test::StubEffectProcessor> (0.5f),
+                   std::make_unique<conspire::test::StubEffectProcessor> (0.5f),
                    { "stub.effect", "stub", "Half", "Test" }), "meter fixture installs its insert");
     }
     rig.noteOn (1, 60);
@@ -1144,8 +1144,8 @@ void testStereoMeters()
 void testSoundcheckMeter()
 {
     std::cout << "\nSoundcheck peak and RMS" << std::endl;
-    ceditor::host::SoundcheckMeter meter;
-    ceditor::host::SoundcheckMeter::Reading reading;
+    conspire::host::SoundcheckMeter meter;
+    conspire::host::SoundcheckMeter::Reading reading;
     juce::AudioBuffer<float> audio (2, 4);
     audio.clear();
     meter.capture (audio, 48000);
@@ -1227,7 +1227,7 @@ void testGroupSolo()
 
 void testShowTranspose()
 {
-    using namespace ceditor;
+    using namespace conspire;
     perf::Setlist set;
     set.transpose=-3;
     perf::SetlistItem song;
@@ -1266,7 +1266,7 @@ void testShowTranspose()
 
 void testHeldModulePreview()
 {
-    ceditor::host::PartMidiFilterProcessor filter;
+    conspire::host::PartMidiFilterProcessor filter;
     filter.prepareToPlay(48000,64);
     juce::AudioBuffer<float> audio(2,64);
     juce::MidiBuffer midi;
@@ -1282,7 +1282,7 @@ void testHeldModulePreview()
     midi.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)90),0);
     midi.addEvent(juce::MidiMessage::noteOn(1,67,(juce::uint8)110),0);
     check(render()==juce::Array<int>{60,67},"preview begins with the unmodified chord");
-    auto slot=ceditor::perf::MidiSlot::create("key","preview");
+    auto slot=conspire::perf::MidiSlot::create("key","preview");
     slot.fx.transpose=12;
     filter.previewModule({slot});
     check(render()==juce::Array<int>{-60,-67,72,79},"preview replays both held keys through the proposed module");
@@ -1296,10 +1296,10 @@ void testHeldModulePreview()
 void testPanicReachesMidiInserts()
 {
     std::cout << "\npanic reaches MIDI inserts" << std::endl;
-    ceditor::host::PartMidiFilterProcessor processor;
+    conspire::host::PartMidiFilterProcessor processor;
     processor.prepareToPlay (48000.0, 64);
 
-    auto latch = ceditor::perf::MidiSlot::create ("latch", "latch-1");
+    auto latch = conspire::perf::MidiSlot::create ("latch", "latch-1");
     latch.mod.latchOn = true;
     processor.setMidiChain ({ latch });
 
@@ -1346,13 +1346,13 @@ void testPartShortcutBanks()
     check(r.host.renameShortcutBank(2,second,"Lead") && !r.host.renameShortcutBank(2,first,"wrong"),
           "bank renaming addresses the instance");
     r.load(second);
-    ceditor::host::Performance recalled;
-    check(ceditor::host::Performance::fromVar(rack.toVar(),recalled) && recalled.shortcutBanks.size()==2
+    conspire::host::Performance recalled;
+    check(conspire::host::Performance::fromVar(rack.toVar(),recalled) && recalled.shortcutBanks.size()==2
           && recalled.bankName(recalled.shortcutBanks[1])=="Lead" && recalled.bankName(recalled.shortcutBanks[0])=="Stub Synth",
           "replacing and recalling instruments retains independent bank names");
     auto legacy=rack.toVar();
     legacy.getDynamicObject()->removeProperty("shortcutBanks");
-    check(ceditor::host::Performance::fromVar(legacy,recalled) && recalled.shortcutBanks.size()==2
+    check(conspire::host::Performance::fromVar(legacy,recalled) && recalled.shortcutBanks.size()==2
           && recalled.controlShortcuts()==rack.controlShortcuts(),"older racks gain banks without moving shortcuts");
     row->setProperty("shortcut",10);
     r.host.setControllerNavigation(juce::var(juce::Array<juce::var>{juce::var(row)}));
@@ -1364,7 +1364,7 @@ void testPartShortcutBanks()
 
 void testMasterEq()
 {
-    using namespace ceditor::host;
+    using namespace conspire::host;
     auto measure = [] (const MasterEqSettings& settings, double rate, double hz)
     {
         MasterEqDSP dsp; dsp.set(settings); dsp.prepare(rate);
@@ -1450,7 +1450,7 @@ int main()
 {
     std::cout << "RackHost tests" << std::endl;
     {
-        struct Headphones final : ceditor::host::ListenDevice
+        struct Headphones final : conspire::host::ListenDevice
         {
             float peak=0;
             std::map<std::string,std::string> outputs() override { return {}; }
@@ -1480,7 +1480,7 @@ int main()
         check(near(phones->peak,0) && near(rig.level(),0),"spare mode cannot leak headphone audio");
     }
     {
-        ceditor::host::InputPerformanceTools tools;
+        conspire::host::InputPerformanceTools tools;
         tools.prepare(48000);
         juce::AudioBuffer<float> audio(2,4096);
         audio.clear();
@@ -1729,7 +1729,7 @@ int main()
                "Pair trim survives rack recall");
     }
     {
-        using ceditor::host::InterfaceChannelMap;
+        using conspire::host::InterfaceChannelMap;
         InterfaceChannelMap routes;
         const auto stage = InterfaceChannelMap::deviceKey ("ALSA","Stage");
         const auto rehearsal = InterfaceChannelMap::deviceKey ("ALSA","Rehearsal");

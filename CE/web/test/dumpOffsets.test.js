@@ -17,7 +17,7 @@ import {
 } from '../src/CE_Application/scripting/deviceDefinitions.js';
 
 const profileText = (file) => readFileSync(fileURLToPath(new URL(`../../profiles/test/${file}`, import.meta.url)), 'utf8');
-const GAIA = profileText('roland-gaia-sh01.ceditor-device.json');
+const GAIA = profileText('roland-gaia-sh01.mo-device.json');
 const devicesFor = (text, name = 'Roland GAIA SH-01') => deviceValueContext({
   mappings: { mainSynth: { profileId: 'p' } }, profiles: [{ id: 'p', name }], sources: { p: { source: text } },
 });
@@ -34,8 +34,8 @@ test('every field of every dump is where the engine puts it, as wide as it write
     return [lo, lo + 1];
   };
   let fieldsChecked = 0;
-  for (const file of ['roland-gaia-sh01.ceditor-device.json', 'roland-sh-201.ceditor-device.json',
-    'yamaha-an1x-dpd.ceditor-device.json', 'test-sysex-synth.ceditor-device.json']) {
+  for (const file of ['roland-gaia-sh01.mo-device.json', 'roland-sh-201.mo-device.json',
+    'yamaha-an1x-dpd.mo-device.json', 'test-sysex-synth.mo-device.json']) {
     const profile = JSON.parse(profileText(file));
     // A field whose range holds one value (the AN1x's reserved bytes are 0-0) cannot be built two
     // ways: any other value is refused, by this engine as by C++. It is given room for the second
@@ -65,7 +65,7 @@ test('every field of every dump is where the engine puts it, as wide as it write
         const after = localBuildDumpMessage(profile, dump.id, { [field.parameter]: two });
         if (!before.ok || !after.ok) {
           // test-sysex-synth carries dumps that are wrong on purpose, for the engine's own tests.
-          assert.equal(file, 'test-sysex-synth.ceditor-device.json', `${file} ${dump.id} ${field.parameter}: ${before.error || after.error}`);
+          assert.equal(file, 'test-sysex-synth.mo-device.json', `${file} ${dump.id} ${field.parameter}: ${before.error || after.error}`);
           continue;
         }
         const changed = after.bytes.map((b, i) => (b !== before.bytes[i] && !sum.has(i) ? i : -1)).filter((i) => i >= 0);
@@ -103,7 +103,7 @@ test('a slice says every field it takes, a header byte its meaning, and the end 
 });
 
 test('a packed payload is said as one run, since no byte of it is one value', () => {
-  const synth = profileText('test-sysex-synth.ceditor-device.json');
+  const synth = profileText('test-sysex-synth.mo-device.json');
   const at = dumpAt('ce.midi.read("F0 7D 00 08 01 02 03 F7", 5, 1)', devicesFor(synth, 'Test SysEx Synth'));
   assert.deepEqual(at.lines.map((l) => [l.who, l.text]),
     [['Packed Payload Dump', 'packed values, bytes 4–6: unpacked before they are read, so no byte here is one value']]);

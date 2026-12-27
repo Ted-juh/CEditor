@@ -169,7 +169,7 @@ They exist because each one was broken once, and the breakage looked like a work
    wrong, the layout records the error with its reason and the page; a correction is made only when
    the page itself shows the right answer, and an inference is written down as one.
 5. **Checked against something that is not this code.** A manual's printed example messages, both
-   of CEditor's engines (the C++ one and the JavaScript one must agree byte for byte), the
+   of CONspire's engines (the C++ one and the JavaScript one must agree byte for byte), the
    document's own internal cross-references (a chart's numbers against its list, a hexadecimal
    column against the decimal), and a second source where there is one.
 6. **Fresh, or the build fails.** Every generator has a `--check`, and a test compares each

@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Matrix section, none of it an amo
 });
 
 test('a preset file keeps only the words and switches the matrix knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Matrix.demo': 'wobble' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Matrix.demo': 'sweep', 'Matrix.cellGlow': 'yes' }).fields, { 'Matrix.demo': 'sweep' });
   assert.equal(read({ 'Matrix.amounts': [1, 0, 0, 1] }), null, 'its routes are not a preset\'s to set');

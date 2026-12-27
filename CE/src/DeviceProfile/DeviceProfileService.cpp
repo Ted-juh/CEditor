@@ -12,7 +12,7 @@
 #include <memory>
 #include <mutex>
 
-namespace ceditor::device
+namespace conspire::device
 {
 
 namespace
@@ -111,7 +111,7 @@ bool DeviceProfileService::wantsProfileFile (const juce::File& file) const
 {
     if (! limitedToProfiles)
         return true;
-    static const juce::String suffix (".ceditor-device.json");
+    static const juce::String suffix (".mo-device.json");
     const auto name = file.getFileName();
     return name.endsWithIgnoreCase (suffix) && wantedProfileIds.contains (name.dropLastCharacters (suffix.length()));
 }
@@ -286,8 +286,10 @@ juce::var DeviceProfileService::validateProfileSource (const juce::var& payload)
 juce::File DeviceProfileService::defaultUserProfilesFolder()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("CEditor")
-        .getChildFile ("profiles");
+#if JUCE_MAC
+        .getChildFile ("Application Support")
+#endif
+        .getChildFile ("Modus Operandi/Profiles");
 }
 
 juce::var DeviceProfileService::saveProfileSource (const juce::var& payload)
@@ -323,13 +325,13 @@ juce::var DeviceProfileService::saveProfileSource (const juce::var& payload)
             return errorResponse (requestId, "The profile has no id, so it cannot be given a file");
         if (newId != profileId && profiles.find (newId) != profiles.end())
             return errorResponse (requestId, "Another profile already has the id " + newId);
-        file = userProfilesFolder.getChildFile (juce::File::createLegalFileName (newId) + ".ceditor-device.json");
+        file = userProfilesFolder.getChildFile (juce::File::createLegalFileName (newId) + ".mo-device.json");
         if (file.exists())
             return errorResponse (requestId, "A profile file is already there: " + file.getFullPathName());
         if (! userProfilesFolder.createDirectory())
             return errorResponse (requestId, "Could not make the profiles folder: " + userProfilesFolder.getFullPathName());
     }
-    if (! ceditor::writeTextAtomically (file, source))
+    if (! conspire::writeTextAtomically (file, source))
         return errorResponse (requestId, "Could not save profile: " + file.getFullPathName());
 
     auto savedSource = file.loadFileAsString();
@@ -582,7 +584,7 @@ juce::var DeviceProfileService::saveProfileParameterDetail (const juce::var& pay
     }
 
     auto file = profile->second.file;
-    if (! ceditor::writeTextAtomically (file, nextSource))
+    if (! conspire::writeTextAtomically (file, nextSource))
         return errorResponse (requestId, "Could not save profile: " + file.getFullPathName());
 
     if (! loadProfileFile (file, error))
@@ -808,7 +810,7 @@ void DeviceProfileService::loadInternalTestProfiles (bool force)
     juce::Array<juce::File> files;
     for (const auto& directory : { bundled, userProfilesFolder })
         if (directory.isDirectory())
-            files.addArray (directory.findChildFiles (juce::File::findFiles, false, "*.ceditor-device.json"));
+            files.addArray (directory.findChildFiles (juce::File::findFiles, false, "*.mo-device.json"));
 
     for (const auto& file : files)
     {
@@ -972,7 +974,7 @@ bool DeviceProfileService::wasAnsweredWith (const juce::String& inputId, const j
 
 juce::File DeviceProfileService::pendingRequestsDirectory()
 {
-    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("CEditorMidiRequests");
+    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("CONspireMidiRequests");
 }
 
 /*  Another process can share a MIDI input too: a standalone beside a DAW, or the editor beside

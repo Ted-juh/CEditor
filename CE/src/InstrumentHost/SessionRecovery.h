@@ -40,7 +40,7 @@
 //
 // juce_core only.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class SessionRecovery
@@ -229,7 +229,7 @@ private:
         juce::Array<juce::var> pending;
         for (const auto& entry : operations) pending.add (entry.second);
         document.getDynamicObject()->setProperty ("pending", pending);
-        (void) ceditor::writeTextAtomically (operationMarkerFile(), juce::JSON::toString (document));
+        (void) conspire::writeTextAtomically (operationMarkerFile(), juce::JSON::toString (document));
     }
 
     mutable std::mutex operationMutex;
@@ -239,4 +239,4 @@ private:
     Report currentReport;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

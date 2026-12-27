@@ -1,14 +1,14 @@
-# CEditor Panel Scripting Runtime (C++ host — Milestone 1, tasks 5–7)
+# CONspire Panel Scripting Runtime (C++ host — Milestone 1, tasks 5–7)
 
 Model 2: scripts **always run here, in the C++ host, on the message thread** (never the audio
 thread). One engine per language (Lua via Sol3, JavaScript via `juce_javascript`/QuickJS). A script
 is stored and run in the language it was written in — **never converted**. The shared contract is the
 panel API (mirrors `CE/web/src/CE_Application/scripting/panelApi.js`).
 
-> **Status: compiled and covered.** `CMakeLists.txt` builds `ceditor_scripting` plus three test
-> targets behind `-DCEDITOR_SCRIPTING=ON` (still opt-in, so a default build is untouched), and
+> **Status: compiled and covered.** `CMakeLists.txt` builds `conspire_scripting` plus three test
+> targets behind `-DCONSPIRE_SCRIPTING=ON` (still opt-in, so a default build is untouched), and
 > `CE/src/Player/PluginProcessor.h` wires the full host — lifecycle, value writes, device events,
-> timers. `CEditorScriptingTests` runs Lua and JS through the real engines.
+> timers. `CONspireScriptingTests` runs Lua and JS through the real engines.
 >
 > **The API surface is enforced, not just documented.** `CE/web/test/panelApiParity.test.js`
 > fails the build if a member declared in `panelApi.js` is missing from any runtime, or if a
@@ -22,24 +22,24 @@ panel API (mirrors `CE/web/src/CE_Application/scripting/panelApi.js`).
 | `ScriptRuntime.h/.cpp` | Interfaces + routing: lifecycle hooks, event dispatch, origin/transmit tracking, error logging. Pure C++. |
 | `LuaScriptEngine.cpp` | Lua 5.4 via Sol3. Per-script `sol::environment` isolation, native API bindings, pure-Lua helper prelude. |
 | `JsScriptEngine.cpp` | JS via `juce::JavascriptEngine`. One engine per panel, each script a function scope with its own per-script context (listeners, timers, `state`, `self`, and any new name it assigns without declaring or puts on `globalThis`, kept behind the global by a proxy that relies on patch 7 in `JUCE/VENDORED.md`); native `__api` object + JS prelude. |
-| `PythonScriptEngine.cpp` | Embedded CPython 3.12+ (behind `CEDITOR_PYTHON`). An interpreter per instance, so two instances share no module, builtin or host; its own `ceditor` bridge module, whose state names the instance; each script its own namespace dict; no threads. |
+| `PythonScriptEngine.cpp` | Embedded CPython 3.12+ (behind `CONSPIRE_PYTHON`). An interpreter per instance, so two instances share no module, builtin or host; its own `conspire` bridge module, whose state names the instance; each script its own namespace dict; no threads. |
 | `BridgeScriptHost.h` | `ScriptHostApi` impl forwarding to app-supplied callbacks; computes transmit-by-default. Reads every set()'s colours by the editor's rule (`colourWrites`) before writing. |
 | `ScriptColours.h` | The editor's colour-property rule (`scriptColours.js`) in C++, in its words: what is stored, written out or refused, and which fields are colours. Its tables are `ScriptColours.generated.h`, written by `tools/scripts/gen-colour-fields.mjs`; `CE/web/test/fixtures/colourPropertyCases.json` holds both sides to the same answers. |
 
 ## Build
 ```
-cmake -B build -DCEDITOR_SCRIPTING=ON
+cmake -B build -DCONSPIRE_SCRIPTING=ON
 ```
-Then add `ceditor_scripting` to the link libraries of the target that hosts scripts:
-- **CEditor** (live authoring/preview),
-- **CEditorPlayer** / **CEditorPlayerVST** (export).
+Then add `conspire_scripting` to the link libraries of the target that hosts scripts:
+- **CONspire** (live authoring/preview),
+- **CONspirePlayer** / **CONspirePlayerVST** (export).
 
 The CMake block fetches Lua (walterschell/Lua → `lua_static`) and Sol3 (ThePhD/sol2), and links
 `juce::juce_javascript`. Adjust the Lua provider/target name if you vendor Lua differently.
 
 ## Integration (done in `PluginProcessor.h`; this is the shape)
 ```cpp
-using namespace ceditor::scripting;
+using namespace conspire::scripting;
 
 BridgeScriptHost::Callbacks cb;
 cb.getValue = [&](auto path, auto form) { return resolveAndReadValue (tree, path, form); };  // YOU: tree schema
@@ -97,12 +97,12 @@ runtime.loadScripts (gatherScriptsFromPanel());  // array of {id,name,language,s
 ## Confidence
 - **Verified by running it:** `ScriptRuntime` routing/lifecycle/origin logic, the Lua engine, and
   the `JsScriptEngine` surface (`registerNativeObject` / `callFunction` / `NativeFunctionArgs` /
-  `execute` / `evaluate`) — `CEditorScriptingTests` and `CEditorPlayerScriptTests` execute real Lua
+  `execute` / `evaluate`) — `CONspireScriptingTests` and `CONspirePlayerScriptTests` execute real Lua
   and real QuickJS and pass.
 - **Verified by comparison:** the prelude helpers, against the WebView runtime, value by value
   (`scriptPreludeAgreement.test.js` runs both and diffs the results).
 - **Name parity only:** the Python prelude — CPython is not in the JS test run.
-  `CEditorPythonScriptTests` covers it wherever a Python dev install exists.
+  `CONspirePythonScriptTests` covers it wherever a Python dev install exists.
 - **You supply:** value-path resolution (`"cutoff.value"` ↔ the ValueTree schema) and the
   DeviceProfileService payload schemas — these live in your code, not guessed here.
 
@@ -396,7 +396,7 @@ already checks every call. See the note in `NativeHandlerAbi.h`.
 ### Third-party modules (`ce.ext.*`)
 
 A user can ship a module. It is one JSON file — `<id>.cemodule` — holding a manifest plus a prelude
-per language, installed into the app under `userAppData/CEditor/modules/`. `ScriptRuntime::
+per language, installed into the app under `userAppData/CONspire/modules/`. `ScriptRuntime::
 setExtensionModules()` hands the list to every engine, which evaluates its own language's source and
 calls the generated `__ce_register_module` to wire the namespace. After that a third-party module is
 indistinguishable from a built-in one: same tables, same gate, same `ce.has()`, same picker group.
@@ -408,7 +408,7 @@ Three rules make that safe:
   a module may not define a member anything else already defines, may not use a word that is a
   keyword in Lua/JS/Python, and may not depend on something absent. A rejected module is not
   registered at all.
-- **The exporter copies it into the panel.** A shipped plugin has no CEditor install to read from,
+- **The exporter copies it into the panel.** A shipped plugin has no CONspire install to read from,
   so `scripting.extensions` carries the modules the panel enabled. The player loads them from there.
 
 `CE/profiles/modules/ce.ext.roland_sysex.cemodule` is the reference example. It is not installed by
@@ -485,7 +485,7 @@ Backstops so a bad script can't freeze the DAW or spam MIDI. All invisible in no
 |-------|-------|-------|---------|
 | Lua instruction budget | `LuaScriptEngine` (`lua_sethook`, `LUA_MASKCOUNT`) | 20M instructions per outermost entry | Lua error → reported to the error sink, handler aborted |
 | JS execution time | `JsScriptEngine` (`JavascriptEngine::maximumExecutionTime`) | 2 s per call | QuickJS interrupt → error reported, handler aborted |
-| Python execution time | `PythonScriptEngine` (a watchdog thread per instance raises `ceditor.TimeLimit` in that instance's interpreter) | 2 s per outermost entry | error reported, handler aborted; `TimeLimit` is a `BaseException`, so `except Exception:` does not catch it; one raised as the call returns is cleared so the next dispatch runs clean |
+| Python execution time | `PythonScriptEngine` (a watchdog thread per instance raises `conspire.TimeLimit` in that instance's interpreter) | 2 s per outermost entry | error reported, handler aborted; `TimeLimit` is a `BaseException`, so `except Exception:` does not catch it; one raised as the call returns is cleared so the next dispatch runs clean |
 | Dispatch depth | `ScriptRuntime::dispatchEvent` | 16 nested dispatches | event dropped + reported (emit→dispatch feedback loop) |
 | Action depth | `ScriptRuntime::runAction` | shares the same 16 | `run()` dropped + reported — a run→handler→run loop recurses through C++ frames, so it needs the same backstop as `emit` |
 | MIDI send rate | `BridgeScriptHost` | 1000 sends / rolling second (CC+NRPN+sysex+transmitting `set`) | excess sends dropped, local value writes still apply, one log notice per burst |

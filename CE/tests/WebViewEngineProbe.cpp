@@ -2,7 +2,7 @@
 //
 // Every webview one plug-in binary makes in one process gets the same WebView2 profile folder
 // (WebViewProfileFolders.h), so the copies of a panel in a DAW share one engine instead of starting
-// a browser each; CEDITOR_WEBVIEW2_SHARED=0 opts out. It was off by default until this probe showed
+// a browser each; CONSPIRE_WEBVIEW2_SHARED=0 opts out. It was off by default until this probe showed
 // it working, because a shared folder is what once blanked a second panel, and what it waited on was
 // somebody opening several copies in a host and watching them draw. This is that somebody: it loads
 // an exported player plug-in several times in one process, opens every editor in a window of its
@@ -23,16 +23,16 @@
 //      thread's stack and CPU time, and how the machine (memory, CPU, the busiest processes) and the
 //      process itself had been doing since it started, sampled every few seconds.
 //
-// "Came up" is read from the player's own log (%TEMP%\ceditor-player-scripts.log): the editor logs
+// "Came up" is read from the player's own log (%TEMP%\conspire-player-scripts.log): the editor logs
 // its webview's profile folder when it opens, then "page ready" when the page answers and "panel
 // shown" when the panel is in it. A webview that never started logs neither. On Windows it also
 // counts the WebView2 engines (browser processes) this process owns and their memory, and checks
 // the count is the number of profile folders in use: one shared, one per window opted out.
 //
 // Not a ctest: it needs an exported plug-in and a desktop. Build it with
-// -DCEDITOR_WEBVIEW_ENGINE_PROBE=ON and run it twice, once with CEDITOR_WEBVIEW2_SHARED=0:
+// -DCONSPIRE_WEBVIEW_ENGINE_PROBE=ON and run it twice, once with CONSPIRE_WEBVIEW2_SHARED=0:
 //
-//   CEditorWebViewEngineProbe <player.vst3> [--copies 3] [--cycles 3] [--timeout 120]
+//   CONspireWebViewEngineProbe <player.vst3> [--copies 3] [--cycles 3] [--timeout 120]
 //
 // Exit code 0 when every stage passed.
 
@@ -131,7 +131,7 @@ struct WebViewLine
 class PlayerLog
 {
 public:
-    PlayerLog() : file (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ceditor-player-scripts.log")),
+    PlayerLog() : file (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("conspire-player-scripts.log")),
                   marked (file.getSize()) {}
 
     /** Every line since `mark()` (or since the probe started). */
@@ -142,7 +142,7 @@ public:
         if (! in.openedOk())
             return lines;
         in.setPosition (marked);
-        const auto ownPrefix = "p" + juce::String (ceditor::webview::currentProcessId()) + "-";
+        const auto ownPrefix = "p" + juce::String (conspire::webview::currentProcessId()) + "-";
         juce::StringArray text;
         text.addLines (in.readEntireStreamAsString());
         for (const auto& raw : text)
@@ -674,8 +674,8 @@ public:
 
     void run (const juce::String& selfPath, bool asChild)
     {
-        shared = ceditor::webview::sharedEnginePerProcess();
-        say (juce::String ("shared engine switch (CEDITOR_WEBVIEW2_SHARED): ") + (shared ? "on" : "off"));
+        shared = conspire::webview::sharedEnginePerProcess();
+        say (juce::String ("shared engine switch (CONSPIRE_WEBVIEW2_SHARED): ") + (shared ? "on" : "off"));
         step ("looking for a desktop");
         if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
         {
@@ -793,7 +793,7 @@ private:
 class ProbeApp final : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override    { return "CEditorWebViewEngineProbe"; }
+    const juce::String getApplicationName() override    { return "CONspireWebViewEngineProbe"; }
     const juce::String getApplicationVersion() override { return "1"; }
     bool moreThanOneInstanceAllowed() override          { return true; }   // the second process is one
     void initialise (const juce::String&) override      {}
@@ -811,7 +811,7 @@ int main (int argc, char* argv[])
 
     if (args.isEmpty() || args[0].startsWith ("-"))
     {
-        say ("usage: CEditorWebViewEngineProbe <player.vst3> [--copies N] [--cycles N] [--timeout seconds]");
+        say ("usage: CONspireWebViewEngineProbe <player.vst3> [--copies N] [--cycles N] [--timeout seconds]");
         return 2;
     }
 

@@ -179,7 +179,7 @@ export function listGenerators(repo = root) {
   add(scripts + '/sh201-panel/make-sh201-panel.mjs', names.filter(p => p.startsWith(panels + '/Roland SH-201')),
     [profileById.get('roland-sh-201'), scripts + '/sh201-panel/'], [],
     { manual: 'initial draft only, preserve hand-edited panels (sh201Panel.test.js)' });
-  add(scripts + '/nativeHandlers/make-selftest-panel.mjs', [scripts + '/nativeHandlers/selftest.cepanel'],
+  add(scripts + '/nativeHandlers/make-selftest-panel.mjs', [scripts + '/nativeHandlers/selftest.conspire'],
     ['panelModel.js', 'native handler examples'], ['selftestPanel']);
   add(scripts + '/qa/make-qa-panels.mjs', ['CE/qa/QA-*'], [scripts + '/qa/', 'panelModel.js'], ['qaPanels']);
 

@@ -236,7 +236,7 @@ test('a CLEARED bound is no scale — the two halves of the feature agree about 
 test('every other coercion that yields zero is refused too', () => {
   // null was the one that shipped, but Number() turns '', '  ', false and [] into a finite 0 just
   // as happily, and an emptied NumberInput is a genuinely reachable ''. A bound is a number — or a
-  // string holding one, because that is what survives a hand-edited .cepanel.
+  // string holding one, because that is what survives a hand-edited .conspire.
   for (const empty of [undefined, null, '', '   ', false, true, [], {}, [5], NaN, Infinity]) {
     assert.equal(displayScale({ displayMin: empty, displayMax: empty }, 61, 67), null,
       `${JSON.stringify(empty) ?? String(empty)} is not a display bound`);

@@ -1,6 +1,6 @@
 #pragma once
 
-// QuitGate — the page is asked before CEditor quits.
+// QuitGate — the page is asked before CONspire quits.
 //
 // Quitting used to be immediate: the window's close button, Alt+F4 and File → Close Program all
 // went straight to quit(), and every panel, script workspace, component and device profile with
@@ -22,7 +22,7 @@
 #include <functional>
 #include <memory>
 
-namespace ceditor
+namespace conspire
 {
 class QuitGate
 {
@@ -86,4 +86,4 @@ private:
     int requestSerial = 0;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
-} // namespace ceditor
+} // namespace conspire

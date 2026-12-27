@@ -4,7 +4,7 @@
 # The scripts used to run it only when node_modules was missing, so a pull that added a package
 # (tesseract.js, 2026-12-18) built against the old folder, and the build failed or shipped without
 # it until somebody ran npm ci by hand. What was installed is recorded as the lockfile's SHA-256 in
-# node_modules\.ceditor-lockfile.sha256, written only after npm ci succeeds: a folder with no record
+# node_modules\.conspire-lockfile.sha256, written only after npm ci succeeds: a folder with no record
 # (one installed by hand, or by an older script) is installed afresh once, and a failed install is
 # tried again next time. npm ci empties node_modules first, so the record cannot outlive it.
 #
@@ -26,7 +26,7 @@ function Get-WebLockfileHash([string]$Path) {
 function Get-WebDependencyState([string]$WebRoot) {
     $lockfile = Join-Path $WebRoot "package-lock.json"
     $modules = Join-Path $WebRoot "node_modules"
-    $record = Join-Path $modules ".ceditor-lockfile.sha256"
+    $record = Join-Path $modules ".conspire-lockfile.sha256"
     $hash = Get-WebLockfileHash $lockfile
 
     if (-not (Test-Path -LiteralPath $modules)) {

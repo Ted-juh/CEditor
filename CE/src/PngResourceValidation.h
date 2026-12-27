@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ceditor
+namespace conspire
 {
 
 /** Cheap validation for bytes that will be exposed to the WebView as plug-in artwork.
@@ -39,4 +39,4 @@ inline bool isSafePngResource (const void* bytes, std::size_t size) noexcept
         && std::uint64_t (width) * std::uint64_t (height) <= maximumPixels;
 }
 
-} // namespace ceditor
+} // namespace conspire

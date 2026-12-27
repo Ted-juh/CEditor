@@ -107,7 +107,7 @@ test('the hit test and the marquee pick exactly what the full scan picks', () =>
 });
 
 test('on the Roland GAIA sheet: the same answers, and how much faster', () => {
-  const panel = deserializePanel(readFileSync(new URL('../../qa/QA-06-roland-gaia.cepanel', import.meta.url), 'utf8'), 'gaia.cepanel', 'qa');
+  const panel = deserializePanel(readFileSync(new URL('../../qa/QA-06-roland-gaia.conspire', import.meta.url), 'utf8'), 'gaia.conspire', 'qa');
   const controls = panel.controls;
   assert.ok(worthIndexing(controls), `${controls.length} top-level controls`);
   const rnd = random(41);

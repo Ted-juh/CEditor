@@ -26,7 +26,7 @@
 // THREADING. Settings arrive from the message thread through one atomic packed word plus an
 // atomic scale mask; the audio thread reads them once per block. Nothing allocates.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 class MidiFxChain
@@ -997,4 +997,4 @@ private:
     std::array<Trigger, 64> triggers {};
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

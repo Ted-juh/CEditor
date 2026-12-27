@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -368,6 +368,6 @@ std::optional<Bytes> Ctrl49PrivateInput::dequeue()
     return front;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49
 
 #endif // _WIN32

@@ -7,7 +7,7 @@
 #include <cstring>
 #include <vector>
 
-namespace ceditor::host::show::media
+namespace conspire::host::show::media
 {
 // The portable form is a JSON array: the version tag, the ordinary show, then one array
 // per asset containing its metadata and base64 chunks. Fixed chunk sizes let a native

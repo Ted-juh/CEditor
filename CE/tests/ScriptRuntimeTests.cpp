@@ -6,20 +6,20 @@
 //   • event dispatch routes to the right handlers, payloads pass through
 //   • lifecycle hooks fire (onPanelReady with firstTime)
 //
-// Build with -DCEDITOR_SCRIPTING=ON, then run ./CEditorScriptingTests.
+// Build with -DCONSPIRE_SCRIPTING=ON, then run ./CONspireScriptingTests.
 // Prints PASS/FAIL per check and returns non-zero on any failure.
 
 #include "Scripting/ScriptRuntime.h"
 #include "Player/PanelValueModel.h"
-#if defined(CEDITOR_NATIVE_HANDLERS) && defined(_WIN32)
+#if defined(CONSPIRE_NATIVE_HANDLERS) && defined(_WIN32)
  #include "Scripting/NativeHandlerCrashGuard.h"
 #endif
 #include <juce_core/juce_core.h>
 #include <iostream>
 
-using namespace ceditor::scripting;
+using namespace conspire::scripting;
 
-#if defined(CEDITOR_NATIVE_HANDLERS) && defined(_WIN32)
+#if defined(CONSPIRE_NATIVE_HANDLERS) && defined(_WIN32)
 static int CE_CALL raiseNativeHardwareFault (void*, CeStr, CeStr, const CeValue*, CeValue*)
 {
     *static_cast<volatile int*> (nullptr) = 1;
@@ -39,7 +39,7 @@ public:
     // Values are a flat path->var map by default, which is all most tests need. Attach a
     // PanelValueModel instead when a test needs REAL path semantics — sections, nesting, the
     // "has a value at all" distinction snapshot depends on.
-    ceditor::PanelValueModel* model = nullptr;
+    conspire::PanelValueModel* model = nullptr;
 
     juce::var getValue (const juce::String& path, const juce::String& form) override
     {
@@ -320,7 +320,7 @@ int main()
     int activityCount = 0;
     runtime.setActivityCallback ([&activityCount] { ++activityCount; });
 
-   #if defined(CEDITOR_NATIVE_HANDLERS) && defined(_WIN32)
+   #if defined(CONSPIRE_NATIVE_HANDLERS) && defined(_WIN32)
     {
         CeValue payload {};
         CeValue result {};
@@ -2027,7 +2027,7 @@ int main()
                                "k1": { "_children": { "Core": { "name": "Deep" }, "Value": { "value": 77 } } } } } } }
           ]
         })JSON");
-        ceditor::PanelValueModel model;
+        conspire::PanelValueModel model;
         model.load (panelDoc);
 
         check (model.controlNames().size() == 4, "controlNames lists every control, containers included");
@@ -2238,7 +2238,7 @@ int main()
                                "k": { "_children": { "Core": { "name": "B" } } } } } } }
           ]
         })JSON");
-        ceditor::PanelValueModel eachModel;
+        conspire::PanelValueModel eachModel;
         eachModel.load (eachDoc);
         TestHost eachHost;
         eachHost.model = &eachModel;

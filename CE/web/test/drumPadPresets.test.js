@@ -52,7 +52,7 @@ test('all but Attention are settings of the DrumPads section alone, each turning
 });
 
 test('a preset file keeps only the words and switches the pads know', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'DrumPads.demo': 'samba' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'DrumPads.demo': 'breakbeat', 'DrumPads.flash': 'yes' }).fields, { 'DrumPads.demo': 'breakbeat' });
   assert.deepEqual(read({ 'DrumPads.heat': true, 'DrumPads.splash': false }).fields, { 'DrumPads.heat': true, 'DrumPads.splash': false });

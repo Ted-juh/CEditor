@@ -49,7 +49,7 @@ test('all but Attention are one setting of the NoteRibbon section, each showing 
 });
 
 test('a preset file keeps only the words and switches the strip knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'NoteRibbon.demo': 'solo' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'NoteRibbon.demo': 'melody', 'NoteRibbon.trail': 1 }).fields, { 'NoteRibbon.demo': 'melody' });
   assert.equal(read({ 'NoteRibbon.mode': 'glide' }), null, 'how it plays is not a preset\'s to set');

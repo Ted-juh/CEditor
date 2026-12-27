@@ -1,5 +1,5 @@
 // build-nord-profile.mjs — a Nord transcription (tables/<name>.json) and a layout (synths/<name>.mjs)
-// -> a CEditor device profile.
+// -> a CONspire device profile.
 //
 // What it takes as settled, from the list:
 //   - a row is the controller it prints, sent as a control change; or, printed `2:22`, the NRPN
@@ -151,7 +151,7 @@ export function buildNordProfile(data, layout) {
   for (const p of parameters) byRecipe.set(p.messageRecipe, [...(byRecipe.get(p.messageRecipe) ?? []), p]);
   const label = (r) => (r.kind === 'cc' ? `CC ${r.controller}` : `NRPN ${r.parameterMsb}:${r.parameterLsb}`) + (r.channel === '$channel' ? '' : ` (${r.channel.slice(1)})`);
   const shared = [...byRecipe].filter(([, ps]) => ps.length > 1).map(([id, ps]) => `${label(recipes.get(id))}: ${ps.map((p) => p.name).join(', ')}`);
-  if (shared.length) notes.push(`Messages the list gives to two rows, both laid out: ${shared.join('; ')}. CEditor sends either, and follows neither when the instrument sends it.`);
+  if (shared.length) notes.push(`Messages the list gives to two rows, both laid out: ${shared.join('; ')}. CONspire sends either, and follows neither when the instrument sends it.`);
   if (renamed.length) notes.push(`Names corrected by the layout: ${renamed.join(', ')}.`);
   if (unread.length) notes.push(`Rows left out, their number column not one message the builder can send: ${unread.join('; ')}.`);
   if (left.length) notes.push(`Left out, the pedals, the wheel and bank select: ${left.join(', ')}.`);
@@ -175,7 +175,7 @@ export function buildNordProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Nord',

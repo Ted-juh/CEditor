@@ -240,7 +240,7 @@ test('Photoshop: a Multichannel file comes in as its inks overprinted; a mode no
   odd[24] = 0; odd[25] = 6;
   const refused = readPhotoshop(odd);
   assert.equal(refused.ok, false);
-  assert.match(refused.error, /not a Photoshop file CEditor can read/);
+  assert.match(refused.error, /not a Photoshop file CONspire can read/);
   assert.equal(planPsdPanelImport(odd).error, refused.error);
 });
 

@@ -10,7 +10,7 @@
 #include <functional>
 #include "ProductName.h"
 
-namespace ceditor
+namespace conspire
 {
 /**
  * The manual in a window of its own.
@@ -35,7 +35,7 @@ public:
                          const juce::String& pageUrl,
                          juce::Rectangle<int> savedBounds,
                          std::function<void()> onCloseRequested)
-        : juce::DocumentWindow (juce::String (ceditor::product::name) + " Documentation",
+        : juce::DocumentWindow (juce::String (conspire::product::name) + " Documentation",
                                 juce::Colour (0xFF1E1E1E),
                                 juce::DocumentWindow::allButtons),
           closeRequested (std::move (onCloseRequested))
@@ -117,4 +117,4 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DocumentationWindow)
 };
-} // namespace ceditor
+} // namespace conspire

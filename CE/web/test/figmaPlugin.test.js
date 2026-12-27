@@ -1,5 +1,5 @@
 // The Figma plugin (tools/figma-plugin): run here in a sandbox with a stand-in for Figma's `figma`
-// object, its exports written as Figma writes them, and what it saves read by CEditor's SVG
+// object, its exports written as Figma writes them, and what it saves read by CONspire's SVG
 // component import. It has not run in Figma itself here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,7 +56,7 @@ const knob = () => node('Knob / Vintage', {
   ],
 });
 
-test('the plugin reads names with CEditor\'s words, in CEditor\'s order, and the installer ships it', () => {
+test('the plugin reads names with CONspire\'s words, in CONspire\'s order, and the installer ships it', () => {
   const importer = readFileSync(new URL('../src/CE_Application/utils/artworkComponent.js', import.meta.url), 'utf8');
   const table = (text) => {
     const from = text.indexOf('const ROLE_WORDS = [');
@@ -99,7 +99,7 @@ test('the window lists what each layer will do, and warns where a name or an eff
   assert.match(describeSelection([node('Vector 3', { type: 'VECTOR' })], {}).message, /not one of its layers/);
 });
 
-test('a frame is saved as Figma writes it, its layers named, and CEditor makes a dial of it', async () => {
+test('a frame is saved as Figma writes it, its layers named, and CONspire makes a dial of it', async () => {
   const { exportSelection } = load();
   const result = await exportSelection([knob()], { text: true, variants: true, flatten: false }, { base64Encode });
   assert.equal(result.ok, true);

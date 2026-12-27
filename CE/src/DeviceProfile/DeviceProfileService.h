@@ -16,7 +16,7 @@
 #include <set>
 #include <vector>
 
-namespace ceditor::device
+namespace conspire::device
 {
 class DeviceProfileService final : private juce::Timer,
                                    private juce::MidiInputCallback
@@ -357,7 +357,7 @@ private:
     // ce.ci: one session per role, kept while the service lives, so replies, later reads and
     // subscriptions are heard at any time, and the app keeps one MUID (ciSessionFor).
     std::map<juce::String, std::unique_ptr<MidiCiSession>> ciSessions;
-    std::unique_ptr<ceditor::osc::OscService> oscTransport;   // made on the first ce.osc command
+    std::unique_ptr<conspire::osc::OscService> oscTransport;   // made on the first ce.osc command
     struct CiDiscovery { juce::var token; juce::String role; double deadline = 0.0; };
     std::vector<CiDiscovery> ciDiscoveries;
     std::map<juce::String, std::pair<juce::String, int>> ciSubscriptions;   // token -> (role, session id)

@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace ceditor::device
+namespace conspire::device
 {
 SimulatedDevice::SimulatedDevice (const DeviceProfileEngine& engine)
     : protocol (engine.addressedProtocol())

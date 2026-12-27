@@ -595,7 +595,7 @@ catalogue conversion draws them from each board's palette, with one hand-written
 which archetype each board is. That table is the design decision per set, and it is short
 enough to read.
 
-**How to look at a set before it is one.** `CONTROL_SET_SHOT_FILE=my.ceditor-controlset.json`
+**How to look at a set before it is one.** `CONTROL_SET_SHOT_FILE=my.mo-controlset.json`
 renders the specimen under a set file instead of the built-ins — the harness gained a
 `showSet(set)` for it — so a design can be seen in the real renderer in one command.
 

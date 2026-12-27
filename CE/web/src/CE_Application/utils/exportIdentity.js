@@ -48,6 +48,6 @@ export function deriveIdentity(guid, name, vendor, mfrCode, version) {
   const pluginCode = code4(fnv1a(guid, 0x9E3779B97F4A7C15n));
   const auSubtype = code4(fnv1a(guid, 0xC2B2AE3D27D4EB4Fn));
   const shortGuid = ((fnv1a(guid, 0n) >> 32n) & 0xFFFFFFFFn).toString(16).padStart(8, '0');
-  const clapId = `com.${slug(vendor || 'ceditor')}.${slug(name) ? slug(name) + '.' : ''}${shortGuid}`;
+  const clapId = `com.${slug(vendor || 'conspire')}.${slug(name) ? slug(name) + '.' : ''}${shortGuid}`;
   return { guid, productName: name || DEFAULT_PLUGIN_NAME, vendor, mfrCode, version, pluginCode, auSubtype, clapId };
 }

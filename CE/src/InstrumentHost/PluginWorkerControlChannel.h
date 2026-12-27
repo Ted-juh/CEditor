@@ -10,7 +10,7 @@
 // request/reply lock is deliberate: state and editor lifecycle are rare, ordered operations,
 // while parameter automation uses the shared block data plane.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 class PluginWorkerControlChannel
@@ -195,4 +195,4 @@ private:
     int pendingBodyBytes = 0;
 };
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

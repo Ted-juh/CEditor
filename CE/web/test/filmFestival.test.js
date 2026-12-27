@@ -13,7 +13,7 @@ import { cleanScene } from '../src/CE_Application/utils/sceneFormat.js';
 
 test('the committed films are what the script writes: run export-film-festival.mjs after changing one', () => {
   const names = FILMS.map(([id]) => filmPanel(id).name);
-  assert.deepEqual(readdirSync(FESTIVAL_DIR).filter((f) => f.endsWith('.cepanel')).sort(), names.map((name) => `${name}.cepanel`).sort());
+  assert.deepEqual(readdirSync(FESTIVAL_DIR).filter((f) => f.endsWith('.conspire')).sort(), names.map((name) => `${name}.conspire`).sort());
   for (const [id] of FILMS) {
     const { path, text } = filmFile(id);
     assert.equal(readFileSync(path, 'utf8'), text, `${path} is stale`);

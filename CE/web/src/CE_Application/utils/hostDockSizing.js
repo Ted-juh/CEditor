@@ -12,7 +12,7 @@ const TAB_MINIMUMS = Object.freeze({
   rack: 220,
 });
 
-const STORAGE_KEY = 'ceditor.instrumentHost.dockHeights.v1';
+const STORAGE_KEY = 'conspire.instrumentHost.dockHeights.v1';
 
 // The dock may take up to three quarters of the workspace: the part editor is where the work
 // happens, and a tall window should give it the room rather than the rack list above it. The

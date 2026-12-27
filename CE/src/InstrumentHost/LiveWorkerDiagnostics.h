@@ -7,7 +7,7 @@
 // never opaque plug-in state or parameter values, and rotates at a fixed size so a crash loop
 // cannot consume the user's disk. The support bundle names both files explicitly.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class LiveWorkerDiagnostics
@@ -81,4 +81,4 @@ public:
     }
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

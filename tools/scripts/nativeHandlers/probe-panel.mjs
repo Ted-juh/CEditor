@@ -1,9 +1,9 @@
 // probe-panel.mjs — a plug-in with a load handler in each compiled language, exported the way an
-// installed CEditor exports one; for the release checks (.github/workflows/release-checks.yml).
+// installed CONspire exports one; for the release checks (.github/workflows/release-checks.yml).
 //
-//   node tools/scripts/nativeHandlers/probe-panel.mjs write   <out.cepanel>
-//   node tools/scripts/nativeHandlers/probe-panel.mjs modules <probe.cepanel> <plug-in binary folder>
-//   node tools/scripts/nativeHandlers/probe-panel.mjs check   <ceditor-player-scripts.log>
+//   node tools/scripts/nativeHandlers/probe-panel.mjs write   <out.conspire>
+//   node tools/scripts/nativeHandlers/probe-panel.mjs modules <probe.conspire> <plug-in binary folder>
+//   node tools/scripts/nativeHandlers/probe-panel.mjs check   <conspire-player-scripts.log>
 //
 // `write` makes the payload: QA-08, which exports a host parameter for most control types, with
 // its scripts replaced by one onPanelLoad handler per language, each setting a different parameter
@@ -21,7 +21,7 @@ import { exportFormFor } from '../lib/exportDocument.mjs';
 import { compileNativeHandlers } from './index.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SOURCE = path.resolve(HERE, '../../../CE/qa/QA-08-export.cepanel');
+const SOURCE = path.resolve(HERE, '../../../CE/qa/QA-08-export.conspire');
 export const PRODUCT_NAME = 'NH Probe';
 
 /** One load handler per language; each sets an exported parameter away from its default. */
@@ -70,7 +70,7 @@ async function main([mode, ...args]) {
     for (const { language } of PROBE_SCRIPTS) console.log(`${ran.has(language) ? 'ran    ' : 'MISSING'} ${language}`);
     return PROBE_SCRIPTS.every(({ language }) => ran.has(language)) ? 0 : 1;
   }
-  console.error('Usage: probe-panel.mjs write <out.cepanel> | modules <probe.cepanel> <binary folder> | check <log>');
+  console.error('Usage: probe-panel.mjs write <out.conspire> | modules <probe.conspire> <binary folder> | check <log>');
   return 2;
 }
 

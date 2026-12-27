@@ -22,7 +22,7 @@ download page. Importing needs poppler's `pdftotext`.
 | 1 | `read-novation-pdf.mjs` | A document's pages → their table rows as printed: section, parameter, CC/NRPN, control number, range, default, notes. Decides nothing. |
 | 2 | `import-novation.mjs` | Writes `tables/<name>.json`: those rows, with each document's name, SHA-256, address and pages. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the documents and their pages, groups, parts and their channels, what to leave out and why. |
-| 4 | `build-novation-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-novation-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## Reading the tables
 
@@ -59,7 +59,7 @@ that it copes with, each found on a real page:
   left out and said.
 - **Switches can share an NRPN.** The MiniNova keeps many on 0:122, each with its own values
   (`42=FreqLink Off, 43=FreqLink On`, `0=Single, 1=Multi` for Envelope 1's trigger): a choice each on
-  that NRPN. CEditor does not attribute that message to one of them when the instrument sends it.
+  that NRPN. CONspire does not attribute that message to one of them when the instrument sends it.
 - **A table played per part** goes out on each part's channel, a variable each (layout `parts`):
   the Circuit Tracks' synth table on 1 for Synth 1 and 2 for Synth 2, its drums on 10 and its project
   on 16; the Circuit Rhythm's sampler parts on 1 to 8, its effects and global controls on 16.
@@ -104,7 +104,7 @@ at the first word in capitals, a use wrapped onto the next line while a bracket 
 and reads a use in that key: `0..5 = up, down, …` and `(0=internal 1=external)` are choices,
 `(64..191 bpm)` is 0-127 shown as 64-191, and `(0=off 64=full vocoder 127=modulator only)`, points
 on a scale, stays a number. The instruments send and read only the NRPN LSB; the manual says to
-assume an MSB of 0, which CEditor sends. The **packed parameters** (several settings in one value's
+assume an MSB of 0, which CONspire sends. The **packed parameters** (several settings in one value's
 bits, `see packed parameter 2`) are left out: sending one means knowing the others' bits.
 
 ## The profiles
@@ -137,7 +137,7 @@ bits, `see packed parameter 2`) are left out: sending one means knowing the othe
 - **Circuit Rhythm**: its effects and global tables print no channel; the profile sends them on its
   global channel, which the guide's note table gives as 16. Its macro knobs repeat the sampler
   parts' controllers and are left out.
-- **MiniNova**: KeyboardOctave runs 124 - 4, two's complement, which CEditor cannot send yet;
+- **MiniNova**: KeyboardOctave runs 124 - 4, two's complement, which CONspire cannot send yet;
   Tempo Rate (40 - 240) is wider than its NRPN's one data byte.
 
 ## Not done

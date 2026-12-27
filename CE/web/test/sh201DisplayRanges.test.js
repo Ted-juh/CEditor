@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { parameterAdoptionPatches } from '../src/CE_Application/utils/parameterAdoptionRules.js';
 import { displayScale, toDisplay, fromDisplay, displayPrecision } from '../src/CE_Application/utils/valueDisplayScale.js';
 
-const profile = JSON.parse(readFileSync(new URL('../../profiles/test/roland-sh-201.ceditor-device.json', import.meta.url), 'utf8'));
+const profile = JSON.parse(readFileSync(new URL('../../profiles/test/roland-sh-201.mo-device.json', import.meta.url), 'utf8'));
 const parameter = (id) => profile.parameters.find((p) => p.id === id);
 
 /** What a knob bound to `id` shows for wire value `wire`, through the adopted Behavior. */

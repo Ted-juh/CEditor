@@ -6,7 +6,7 @@
  * writes it. A person's preset is data, made from animations they built, so it has to carry what
  * those animations depend on to work anywhere else:
  *
- *   { format: 'ceditor-animation-preset', version: 1,
+ *   { format: 'mo-animation-preset', version: 1,
  *     id,                        // stable across machines: what a linked animation follows
  *     name, category, tags,
  *     size,                      // 'effect' (one animation) or 'recipe' (several, on one control)

@@ -22,8 +22,8 @@ import { gaiaExpectedArpValues, gaiaSyncStatus } from '../src/CE_Application/uti
 import { createGaiaPatternTransfer } from '../src/CE_Application/utils/gaiaPatternTransfer.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../profiles/test/${name}`, import.meta.url), 'utf8'));
-const SH201 = read('roland-sh-201.ceditor-device.json');
-const GAIA = read('roland-gaia-sh01.ceditor-device.json');
+const SH201 = read('roland-sh-201.mo-device.json');
+const GAIA = read('roland-gaia-sh01.mo-device.json');
 const layout = ARP_PATTERN_LAYOUTS.sh201;
 
 function sh201Grid() {

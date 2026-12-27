@@ -42,17 +42,17 @@ test('the editor page reaches none of HoSTage\'s own modules', () => {
     assert.equal(editor.has(file), false, `${path.relative(web, file)} is HoSTage's, not the editor's`);
 });
 
-test('the CMake guard reads every block that gives CEditor sources, and the variables in them', () => {
+test('the CMake guard reads every block that gives CONspire sources, and the variables in them', () => {
   const forbidden = '"${CE_ROOT}/src/InstrumentHost/RackModel.cpp"';
-  const base = 'juce_add_gui_app(CEditor\n    PRODUCT_NAME "CEditor")\ntarget_sources(CEditor PRIVATE\n    "a.cpp"\n    )\n';
-  const leaks = (cmake) => cmakeSourcesOf(cmake, 'CEditor').some((b) => b.includes('InstrumentHost/'));
+  const base = 'juce_add_gui_app(CONspire\n    PRODUCT_NAME "CONspire")\ntarget_sources(CONspire PRIVATE\n    "a.cpp"\n    )\n';
+  const leaks = (cmake) => cmakeSourcesOf(cmake, 'CONspire').some((b) => b.includes('InstrumentHost/'));
   assert.equal(leaks(base), false);
-  assert.equal(leaks(`${base}target_sources(CEditor PRIVATE ${forbidden})\n`), true, 'a second block');
-  assert.equal(leaks(`${base}target_sources( CEditor\n  PRIVATE\n    ${forbidden}\n)\n`), true, 'spaced out');
-  assert.equal(leaks(`set(MORE ${forbidden})\n${base}target_sources(CEditor PRIVATE \${MORE})\n`), true, 'through a variable');
-  assert.equal(leaks(`set(INNER ${forbidden})\nset(OUTER \${INNER})\nlist(APPEND MORE \${OUTER})\n${base}target_sources(CEditor PRIVATE \${MORE})\n`), true,
+  assert.equal(leaks(`${base}target_sources(CONspire PRIVATE ${forbidden})\n`), true, 'a second block');
+  assert.equal(leaks(`${base}target_sources( CONspire\n  PRIVATE\n    ${forbidden}\n)\n`), true, 'spaced out');
+  assert.equal(leaks(`set(MORE ${forbidden})\n${base}target_sources(CONspire PRIVATE \${MORE})\n`), true, 'through a variable');
+  assert.equal(leaks(`set(INNER ${forbidden})\nset(OUTER \${INNER})\nlist(APPEND MORE \${OUTER})\n${base}target_sources(CONspire PRIVATE \${MORE})\n`), true,
     'through variables of variables, and list(APPEND)');
-  assert.equal(leaks(`${base}target_sources(CEditorPlayer PRIVATE ${forbidden})\n`), false, 'but not another target');
+  assert.equal(leaks(`${base}target_sources(CONspirePlayer PRIVATE ${forbidden})\n`), false, 'but not another target');
 });
 
 test('host.html still reaches them', () => {
@@ -61,7 +61,7 @@ test('host.html still reaches them', () => {
     assert.equal(host.has(file), true, `${path.relative(web, file)} is still HoSTage's page`);
 });
 
-// Every call that gives CEditor sources (juce_add_gui_app, add_executable, each target_sources),
+// Every call that gives CONspire sources (juce_add_gui_app, add_executable, each target_sources),
 // with the variables they name expanded from their set() and list(APPEND) calls.
 export function cmakeSourcesOf(cmake, target) {
   const callsTo = (pattern) => {
@@ -94,7 +94,7 @@ export function cmakeSourcesOf(cmake, target) {
 
 test('the editor program is built without HoSTage\'s C++', () => {
   const cmake = read(path.join(repoRoot, 'CMakeLists.txt'));
-  const blocks = cmakeSourcesOf(cmake, 'CEditor');
+  const blocks = cmakeSourcesOf(cmake, 'CONspire');
   assert.ok(blocks.some((b) => b.startsWith('juce_add_gui_app')) && blocks.some((b) => b.startsWith('target_sources')));
   for (const block of blocks)
     assert.doesNotMatch(block, /src\/(InstrumentHost|Performance|ControlSurface)\//, block.slice(0, 80));

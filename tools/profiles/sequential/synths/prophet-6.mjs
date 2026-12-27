@@ -29,7 +29,7 @@ export default {
     '†': { note: 'The manual marks it: controller transmitted, but ignored when received.', readOnly: true },
   },
   skip: [
-    [/^Name \d+\s*-\s*\d+$/, 'the program name, one character per NRPN (32 - 125); CEditor cannot edit text over NRPN yet'],
+    [/^Name \d+\s*-\s*\d+$/, 'the program name, one character per NRPN (32 - 125); CONspire cannot edit text over NRPN yet'],
   ],
   identity: { familyCode: ['2D', '01'], modelNumber: ['00', '00'] },
   groups: [

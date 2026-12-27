@@ -8,7 +8,7 @@
 // always visible so an author can never feel stuck in the wrong mode.
 import { writable } from 'svelte/store';
 
-const STORAGE_KEY = 'ceditor.creatorMode';
+const STORAGE_KEY = 'conspire.creatorMode';
 
 function initialMode() {
   // Default to Simple so a new component opens decluttered (the whole point of

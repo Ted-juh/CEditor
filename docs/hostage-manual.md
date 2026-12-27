@@ -1,12 +1,12 @@
 # HoSTage manual
 
-HoSTage is the instrument host built into CEditor: a rack of instruments for playing live. This
+HoSTage hosts a rack of instruments for playing live. This
 manual explains it in plain language, from building a rack to playing a set, and how to put your
 own pages of knobs on a MIDI controller — including the screen of an M-Audio CTRL49 keyboard.
 
 It is written for the beta. Where something is unfinished or works differently from what you would
-expect, it says so in a note marked **Not finished yet**. The CEditor manual covers the rest of the
-program: building panels, binding them to synths and exporting plugins.
+expect, it says so in a note marked **Not finished yet**. The CONspire manual explains how to build
+panels, bind them to synths and export plugins.
 
 > **Windows first.** Loading plugins into HoSTage, showing their windows, and driving the CTRL49 work
 > on Windows only. On other systems HoSTage opens and you can look around, but plugins do not load.
@@ -740,14 +740,14 @@ pages.
 
 ### The editor's "New Screen (CTRL49)"
 
-CEditor's start screen has a button **New Screen (CTRL49)**. That opens a different, older tool: the
-**Screen Builder**, an early prototype of the same idea for hardware synths edited with CEditor.
+CONspire's start screen has a button **New Screen (CTRL49)**. That opens a different, older tool: the
+**Screen Builder**, an early prototype of the same idea for hardware synths edited with CONspire.
 
 It has pages of eight slots, each a **LABEL** and a parameter name (**param.id**) from a device
 profile, a live preview of the page as the CTRL49 would draw it, and **Export**, which shows the page
 set as text ("Assignment JSON", with a **Copy** button). It cannot save — closing its tab asks first,
 then the screen is gone — and it cannot send anything to the keyboard: the only program that reads its
-JSON is a developer tool that is not part of the installed CEditor. HoSTage does not use it.
+JSON is a developer tool that is not part of the installed CONspire. HoSTage does not use it.
 
 To put your own screens on a CTRL49, use HoSTage's control pages, described above.
 
@@ -931,8 +931,8 @@ the folder and says that the installer is the part it skipped. The folder works 
 building again after installing Inno Setup adds the installer. The utility says before you press
 the button whether Inno Setup was found.
 
-**The Creator licence.** A CEditor built to require one asks for a **Creator licence** before it
-builds. Paste the contents of your `.celicence` file into the box, and press **Install licence**.
+**The Creator licence.** If your build of HoSTage requires a **Creator licence**, it asks before
+building a product. Paste the contents of your `.celicence` file into the box, and press **Install licence**.
 **Remove licence** takes it off this computer. The beta does not ask for one.
 
 > **Not finished yet:**
@@ -998,7 +998,7 @@ and the logs. While HoSTage was a tab in CEditor it kept them in `%APPDATA%\CEdi
 (`~/.config/CEditor/instrument-host/` on Linux); HoSTage does not read that folder.
 
 **A product made with Build product** has a folder of its own:
-`%APPDATA%\CEditorInstrumentHost\products\<id>\` (`~/.config/CEditorInstrumentHost/products/<id>/` on
+`%APPDATA%\Modus Operandi\HoSTage\products\<id>\` (`~/.config/Modus Operandi/HoSTage/products/<id>/` on
 Linux). The id is the product's **Installer identity** from the [Project](#project) utility, so
 renaming a product keeps its rig. A file in the folder, `product.json`, names the product. The
 Product utility shows the folder under **This machine**. Two products on one computer keep
@@ -1013,7 +1013,7 @@ so it travels with it. The claim on the CTRL49 stays on each computer.
 **Shows** are kept in a `shows` folder inside the data folder. The shows a product came with sit in a
 `shows` folder beside the program (inside a VST3, in `Contents/Resources/shows`).
 
-**Products built before that** all shared `%APPDATA%\CEditorInstrumentHost\` itself. When a newer
+**Products built before that** all shared `%APPDATA%\Modus Operandi\HoSTage\` itself. When a newer
 build of a product starts in its own folder and finds data in the shared one, it asks once, in a card
 at the top right of the workspace (its **×** folds it to a chip that opens it again):
 

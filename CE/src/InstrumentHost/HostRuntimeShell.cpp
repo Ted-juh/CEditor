@@ -5,7 +5,7 @@
 #include "ControlSurface/Ctrl49Endpoints.h"
 #include "ControlSurface/Ctrl49EmbeddedAssets.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -144,7 +144,7 @@ HostRuntimeShell::HostRuntimeShell()
    #endif
     configureHardwarePanelWindow (options);
 
-    // The generated product's own per-user directory — never CEditor's, and since each product
+    // The generated product's own per-user directory — never CONspire's, and since each product
     // knows which it is, never another product's (HostageManifest.h). Its catalogue, scan paths
     // and session live and die with the product.
     configureForThisProgram (options);
@@ -290,7 +290,7 @@ HostRuntimeShell::HostRuntimeShell()
     // then pump — all driven from the same 30 Hz timer that drains parameter events. Without
     // the hardware the broker idles in `searching` at one poll every two seconds.
     {
-        namespace surface = ceditor::ctrl49;
+        namespace surface = conspire::ctrl49;
         surface::Ctrl49SurfaceBroker::Options surfaceOptions;
         surfaceOptions.discover = [connectionLog] { return surface::discoverCtrl49Endpoints (connectionLog); };
         surfaceOptions.emit = [safe = juce::Component::SafePointer<HostRuntimeShell> (this)]
@@ -395,7 +395,7 @@ HostRuntimeShell::HostRuntimeShell()
 
     if (juce::WebBrowserComponent::areOptionsSupported (webViewOptions))
     {
-        webView = std::make_unique<ceditor::TrustedWebBrowser> (webViewOptions);
+        webView = std::make_unique<conspire::TrustedWebBrowser> (webViewOptions);
         addAndMakeVisible (*webView);
         webView->goToURL (hostRuntimeStartUrl());
     }
@@ -475,4 +475,4 @@ void HostRuntimeShell::resized()
     statusLabel.setBounds (getLocalBounds());
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

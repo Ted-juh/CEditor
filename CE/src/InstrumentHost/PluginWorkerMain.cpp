@@ -1,4 +1,4 @@
-// CEditorPluginWorker — one live VST3 instance in one disposable process.
+// HoSTagePluginWorker — one live VST3 instance in one disposable process.
 //
 // Audio/MIDI uses the fixed shared-memory pipeline; this process may wait, allocate, crash or be
 // terminated without ever making Hostage's audio callback wait. State/editor lifecycle uses the
@@ -41,7 +41,7 @@
 
 namespace
 {
-using namespace ceditor::host::plugin_worker;
+using namespace conspire::host::plugin_worker;
 
 /** Whether this is one of the parameters a VST3 built with JUCE lists for MIDI controllers.
 
@@ -64,7 +64,7 @@ juce::var parameterMetadata (juce::AudioProcessor& processor)
 {
     juce::Array<juce::var> result;
     std::map<const juce::AudioProcessorParameter*, juce::String> groups;
-    ceditor::host::collectGroups(processor.getParameterTree(),{},groups);
+    conspire::host::collectGroups(processor.getParameterTree(),{},groups);
     const auto parameters = processor.getParameters();
     for (int index = 0; index < parameters.size(); ++index)
     {
@@ -75,7 +75,7 @@ juce::var parameterMetadata (juce::AudioProcessor& processor)
         object->setProperty ("id", hosted != nullptr ? hosted->getParameterID()
                                                    : "#" + juce::String (index));
         object->setProperty ("name", parameter->getName (128));
-        const auto* group = dynamic_cast<const ceditor::host::HostedParameterGroup*> (parameter);
+        const auto* group = dynamic_cast<const conspire::host::HostedParameterGroup*> (parameter);
         object->setProperty ("group", group ? group->groupPath() : groups[parameter]);
         object->setProperty ("label", parameter->getLabel());
         object->setProperty ("value", parameter->getValue());
@@ -871,7 +871,7 @@ public:
     }
     juce::MemoryBlock remoteSnapshot() { return macPublisher.thumbnail(); }
 private:
-    ceditor::host::macEditor::Publisher macPublisher;
+    conspire::host::macEditor::Publisher macPublisher;
    #endif
     std::unique_ptr<Frame> frame;            // message thread only
     juce::int64 frameHostWindow = 0;         // message thread only: which Hostage window it is in
@@ -1223,7 +1223,7 @@ public:
                         invokeExclusiveProcessor ([&]
                         {
                             if (deferredState) processor.getStateInformation (beforeState);
-                            applied = ceditor::host::applyVendorPresetInWorker (*instance, preset);
+                            applied = conspire::host::applyVendorPresetInWorker (*instance, preset);
                         });
                         if (applied && deferredState) waitForDeferredState (beforeState);
                         if (applied)
@@ -1669,7 +1669,7 @@ int main (int argc, char* argv[])
     std::unique_ptr<juce::AudioPluginInstance> processor;
     try
     {
-        processor = ceditor::host::createWorkerInstance (manager, description, *xml, sampleRate, blockSize, error);
+        processor = conspire::host::createWorkerInstance (manager, description, *xml, sampleRate, blockSize, error);
         // A vendor constructor is allowed to install its own top-level filter. Put the worker's
         // boundary back before any state, prepare or processing callback can enter vendor code.
         crashReporter.reinstall();

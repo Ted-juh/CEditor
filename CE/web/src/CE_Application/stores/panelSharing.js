@@ -162,7 +162,7 @@ export async function openSharedPanel(envelope) {
 export function panelPackageFile(envelope) {
   const safe = String(envelope?.metadata?.name ?? 'Panel').replace(/[\\/:*?"<>|]/g, '_').trim();
   return {
-    fileName: `${safe || 'Panel'}.cepanelpkg`,
+    fileName: `${safe || 'Panel'}.conspirepkg`,
     text: `${JSON.stringify(envelope, null, 2)}\n`,
   };
 }

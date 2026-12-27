@@ -260,14 +260,14 @@
       {#if failover.isolationAvailable}
         <p class="note">
           Each plug-in runs in its own worker process. If it crashes, disconnects or stops meeting
-          audio deadlines, Hostage removes only that instance from the audio path. Effects pass dry
+          audio deadlines, HoSTage removes only that instance from the audio path. Effects pass dry
           audio and instruments fall silent while a fresh worker receives the last saved state.
-          Other parts keep playing; Hostage never silently reloads the plug-in in its own process.
+          Other parts keep playing; HoSTage never silently reloads the plug-in in its own process.
         </p>
       {:else}
         <p class="note warn" data-testid="reliability-isolation-unavailable">
           The isolated live-worker executable is not available in this build. Plug-in loading will
-          refuse safely instead of falling back to running third-party code inside Hostage.
+          refuse safely instead of falling back to running third-party code inside HoSTage.
         </p>
       {/if}
       <span class="check">

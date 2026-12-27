@@ -49,7 +49,7 @@ test('all but Attention are settings of the TextInput section', () => {
 });
 
 test('a preset file keeps the text input\'s own words and switches', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'TextInput.demo': 'words', 'TextInput.keyFlash': true, 'TextInput.focusRing': 'yes', 'TextInput.demoWords': 'A' }).fields, { 'TextInput.demo': 'words', 'TextInput.keyFlash': true });
 });
 

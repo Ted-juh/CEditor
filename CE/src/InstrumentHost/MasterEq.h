@@ -4,7 +4,7 @@
 #include <atomic>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 struct MasterEqSettings
 {

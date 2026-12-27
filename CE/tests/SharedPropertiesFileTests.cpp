@@ -18,7 +18,7 @@ void check (bool condition, const char* message)
 juce::File tempDirectory()
 {
     auto directory = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                         .getNonexistentChildFile ("ceditor-shared-properties", {}, false);
+                         .getNonexistentChildFile ("conspire-shared-properties", {}, false);
     directory.createDirectory();
     return directory;
 }
@@ -27,7 +27,7 @@ void testDisjointUpdatesMerge()
 {
     const auto directory = tempDirectory();
     const auto file = directory.getChildFile ("settings.xml");
-    ceditor::SharedPropertiesFile first (file), second (file);
+    conspire::SharedPropertiesFile first (file), second (file);
 
     check (first.update ([] (juce::PropertySet& p) { p.setValue ("first", "A"); }),
            "the first instance saves");
@@ -60,7 +60,7 @@ void testSameProcessWritersAreSerialised()
     for (int writer = 0; writer < writerCount; ++writer)
         writers.emplace_back ([=]
         {
-            ceditor::SharedPropertiesFile settings (file);
+            conspire::SharedPropertiesFile settings (file);
             for (int value = 0; value < valuesPerWriter; ++value)
             {
                 const auto key = "writer-" + juce::String (writer) + "-" + juce::String (value);
@@ -71,7 +71,7 @@ void testSameProcessWritersAreSerialised()
     for (auto& writer : writers)
         writer.join();
 
-    const auto values = ceditor::SharedPropertiesFile (file).read();
+    const auto values = conspire::SharedPropertiesFile (file).read();
     check (values.has_value() && values->size() == writerCount * valuesPerWriter,
            "same-process plugin instances keep every concurrent key");
     directory.deleteRecursively();
@@ -83,7 +83,7 @@ void testCorruptFileIsNotOverwritten()
     const auto file = directory.getChildFile ("settings.xml");
     file.replaceWithText ("<not-properties>");
 
-    ceditor::SharedPropertiesFile settings (file);
+    conspire::SharedPropertiesFile settings (file);
     check (! settings.update ([] (juce::PropertySet& p) { p.setValue ("lost", "change"); }),
            "a corrupt settings file refuses an update");
     check (file.loadFileAsString() == "<not-properties>",
@@ -95,9 +95,9 @@ void testSharedJsonMutationsMerge()
 {
     const auto directory = tempDirectory();
     const auto file = directory.getChildFile ("settings.json");
-    check (ceditor::updateSharedJsonObject (file, [] (juce::DynamicObject& root)
+    check (conspire::updateSharedJsonObject (file, [] (juce::DynamicObject& root)
            { root.setProperty ("first", 1); }), "the first JSON mutation saves");
-    check (ceditor::updateSharedJsonObject (file, [] (juce::DynamicObject& root)
+    check (conspire::updateSharedJsonObject (file, [] (juce::DynamicObject& root)
            { root.setProperty ("second", 2); }), "the second JSON mutation saves");
     const auto stored = juce::JSON::parse (file.loadFileAsString());
     check ((int) stored.getProperty ("first", 0) == 1
@@ -105,7 +105,7 @@ void testSharedJsonMutationsMerge()
            "shared JSON mutations preserve unrelated keys");
 
     file.replaceWithText ("{ broken");
-    check (! ceditor::updateSharedJsonObject (file, [] (juce::DynamicObject& root)
+    check (! conspire::updateSharedJsonObject (file, [] (juce::DynamicObject& root)
            { root.setProperty ("lost", true); }), "malformed shared JSON refuses an update");
     check (file.loadFileAsString() == "{ broken", "malformed shared JSON is not overwritten");
     directory.deleteRecursively();

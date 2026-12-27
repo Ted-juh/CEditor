@@ -1,6 +1,6 @@
 #pragma once
 
-namespace ceditor::host
+namespace conspire::host
 {
 inline bool isStageSafeCommand (const juce::String& command)
 {

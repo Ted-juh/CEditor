@@ -20,7 +20,7 @@ import { TONE_STRIP } from '../../../tools/scripts/gaia-panel/layout.mjs';
 import { flatControls, buildControlIndex, controlPanelRect } from '../src/CE_Application/utils/containment.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const PANEL = path.join(REPO, 'CE/panels/Roland GAIA SH-01.cepanel');
+const PANEL = path.join(REPO, 'CE/panels/Roland GAIA SH-01.conspire');
 const panel = buildGaiaPanel();
 const index = buildControlIndex(panel.controls);
 const layoutControls = flatControls(panel.controls).map((control) => {
@@ -175,6 +175,6 @@ test('every control renders', () => {
 
 test('the committed panel matches the generator', () => {
   assertSameText(readText(PANEL), serializeGaiaPanel(),
-    'CE/panels/Roland GAIA SH-01.cepanel is stale — run: node tools/scripts/gaia-panel/make-gaia-panel.mjs',
+    'CE/panels/Roland GAIA SH-01.conspire is stale — run: node tools/scripts/gaia-panel/make-gaia-panel.mjs',
     { actual: 'committed', expected: 'the generator' });
 });

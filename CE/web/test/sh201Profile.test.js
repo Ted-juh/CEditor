@@ -19,7 +19,7 @@ import {
 import { buildInboundIndex, decodeInbound } from '../src/CE_Application/utils/inboundParameterIndex.js';
 import { hasStartupRead, startupReadPlan } from '../src/CE_Application/utils/playerStartup.js';
 
-const profile = JSON.parse(readFileSync(new URL('../../profiles/test/roland-sh-201.ceditor-device.json', import.meta.url), 'utf8'));
+const profile = JSON.parse(readFileSync(new URL('../../profiles/test/roland-sh-201.mo-device.json', import.meta.url), 'utf8'));
 const byId = new Map(profile.parameters.map((p) => [p.id, p]));
 const hex = (bytes) => bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 const wire = (parameter, value) => { const encoded = encodeParameterValue(parameter, value); return hex(encoded.bytes ?? encoded); };

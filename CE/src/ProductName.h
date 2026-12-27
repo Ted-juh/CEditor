@@ -6,10 +6,10 @@
 
 #pragma once
 
-namespace ceditor::product
+namespace conspire::product
 {
-    inline constexpr const char* name    = "CEditor";         // the program
-    inline constexpr const char* player  = "CEditor Player";  // the stand-alone player
-    inline constexpr const char* company = "Tedjuh";          // the vendor an exported plug-in names
-    inline constexpr const char* defaultPluginName = "CEditor Panel";   // a plug-in whose panel has no name
+    inline constexpr const char* name    = "CONspire";         // the program
+    inline constexpr const char* player  = "CONspire Player";  // the stand-alone player
+    inline constexpr const char* company = "Modus Operandi";          // the vendor an exported plug-in names
+    inline constexpr const char* defaultPluginName = "CONspire Panel";   // a plug-in whose panel has no name
 }

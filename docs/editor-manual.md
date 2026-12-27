@@ -1,23 +1,23 @@
-# CEditor Manual
+# CONspire Manual
 
-CEditor builds the control panel for a piece of hardware. You draw the knobs, sliders and buttons,
+CONspire builds the control panel for a piece of hardware. You draw the knobs, sliders and buttons,
 tell each one which setting of your synth it changes, try it out, and export the result as a
 plugin you can open in your DAW next to the track it controls.
 
-This manual explains the program in two parts. **Part 1** walks through CEditor in the order you
+This manual explains the program in two parts. **Part 1** walks through CONspire in the order you
 will use it: finding your way around, building a panel, connecting it to a synth, testing it,
 saving it and exporting it. **Part 2** is the reference: every menu, every tool in the dock, every
 component and every keyboard shortcut.
 
-CEditor is still being built. This manual describes the program as it is today, and where
+CONspire is still being built. This manual describes the program as it is today, and where
 something is unfinished or does not work yet, it says so in a note marked **Not finished yet**.
 Scripting has its own manual: see the [scripting manual](scripting-manual.md).
 
 ## Contents
 
-**Part 1: Using CEditor**
+**Part 1: Using CONspire**
 
-1. [What CEditor does](#1-what-ceditor-does)
+1. [What CONspire does](#1-what-conspire-does)
 2. [The window](#2-the-window)
 3. [Building a panel](#3-building-a-panel)
 4. [Making it look right](#4-making-it-look-right)
@@ -42,14 +42,14 @@ Scripting has its own manual: see the [scripting manual](scripting-manual.md).
 
 ---
 
-# Part 1: Using CEditor
+# Part 1: Using CONspire
 
-## 1. What CEditor does
+## 1. What CONspire does
 
 A few words come up again and again in this manual:
 
 - A **panel** is what you build: one screen of controls for one synth (or a few). It is saved as a
-  `.cepanel` file.
+  `.conspire` file.
 - A **control** — also called a **component** — is one thing on the panel: a knob, a slider, a
   button, a label, a keyboard. Part 2 lists all of them.
 - A **device profile** describes a synth: its parameters, the MIDI messages that change them, and
@@ -69,7 +69,7 @@ If you would rather follow along step by step for a first panel, read
 
 ## 2. The window
 
-The CEditor window has these parts:
+The CONspire window has these parts:
 
 - **The menu bar** along the top: File, Edit, View, Insert, Build, Window and Help, then the tabs
   (below). The [Menus](#menus) reference lists every item.
@@ -91,13 +91,13 @@ The CEditor window has these parts:
 - **The properties panel** on the far right: every setting of the selected control, or of the
   panel itself when nothing is selected.
 - **The dock** under the canvas: a strip of tools such as Colors, Text, Effects, Layers, Align,
-  Device and MIDI. It is hidden when you first start CEditor; press **Ctrl+J** or **Dock** in the
+  Device and MIDI. It is hidden when you first start CONspire; press **Ctrl+J** or **Dock** in the
   icon rail to show it. [The dock tools](#the-dock-tools) in Part 2 describes each one.
 - **The status bar** along the bottom: messages, the MIDI output in use, the size and position of
   the selection, the panel size, grid and snap, ruler and guide toggles, and the zoom.
 
 You can drag the borders between the canvas, the tree, the properties panel and the dock to resize
-them. CEditor remembers the sizes, and which parts were showing, for next time. The properties
+them. CONspire remembers the sizes, and which parts were showing, for next time. The properties
 panel opens 600 pixels wide and goes down to 420, which on a laptop screen gives the canvas about a
 third more room; narrower than about 525, its tabs put two fields in a row instead of four, so
 every value stays readable. **Ctrl+\\** (**Window → Canvas Only**) hides the tree, the properties
@@ -127,7 +127,7 @@ Device Profile**.
 **New Screen (CTRL49)** (also **File → New CTRL49 Screen**) opens the Screen Builder, an early
 prototype for putting knob pages for a hardware synth on the screen of an M-Audio CTRL49 keyboard.
 **Save** (Ctrl+S) and **Save As…** write the screen as a `.assignment.json` file, which is also the file
-CEditor's CTRL49 bridge loads; **File → Open CTRL49 Screen...** opens one again. It cannot send pages to
+CONspire's CTRL49 bridge loads; **File → Open CTRL49 Screen...** opens one again. It cannot send pages to
 the keyboard itself. To put your own pages on a CTRL49, use the control pages in HoSTage, which is
 a program of its own ([chapter 13](#13-hostage-is-a-program-of-its-own)).
 
@@ -144,11 +144,11 @@ The dock also opens by itself when it is needed: clicking a colour swatch anywhe
 
 ### Help
 
-**Help → Documentation** opens the manuals inside CEditor as a tab beside your panels, with a
+**Help → Documentation** opens the manuals inside CONspire as a tab beside your panels, with a
 search box (**Ctrl+F**). A link in a manual jumps to the section it names; **Back** (or
 **Alt+Left**) returns to where you clicked it. **Own window** moves the manual into a window of its
 own, which you can move, resize or put on a second screen; **Back to the editor** in that window
-puts it in a tab again. CEditor remembers which of the two you used last. **F1** shows every
+puts it in a tab again. CONspire remembers which of the two you used last. **F1** shows every
 keyboard shortcut. When you hover over a setting in the properties panel, the **Info** bar at its
 bottom explains what the setting does.
 
@@ -159,7 +159,7 @@ Export tab. A ring marks the next thing to click and a box beside it says what t
 on once you have done it. Where a step asks for one click, clicks elsewhere are ignored, so you
 cannot lose your place; **Esc** still closes a menu. **Back** returns to the step before, **Skip**
 goes on without doing a step, and **×** leaves the tutorial. What you made stays. The first time
-CEditor starts, it offers this tutorial once.
+CONspire starts, it offers this tutorial once.
 
 **Connect your synth** takes a knob to your synth: it has you choose the synth's ports in **Ports**,
 its profile with the profile button in the dock's **Device** tool, a parameter from that tool's list
@@ -293,7 +293,7 @@ where a plain scroll drives it; anywhere else it does nothing. The size of the w
 
 ### Copying, duplicating and deleting
 
-**Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste within CEditor (not to other programs).
+**Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste within CONspire (not to other programs).
 **Ctrl+Shift+V** pastes in exactly the same place; right-click → **Paste Here** pastes where you
 clicked. **Ctrl+D** duplicates the selection, a little offset. **Delete** removes it.
 
@@ -546,7 +546,7 @@ controls land on; with controls selected, click a layer's name to move them ther
 ### Undo and History
 
 **Ctrl+Z** undoes and **Ctrl+Y** redoes; the Edit menu says what the step was ("Undo Move Cutoff").
-**Edit → History...** lists the steps — click one to go straight back to it. CEditor keeps the last 50
+**Edit → History...** lists the steps — click one to go straight back to it. CONspire keeps the last 50
 steps of each document. Changing the panel's background image cannot be undone.
 
 > **Not finished yet:** container controls show a **Grid** tab that is still empty.
@@ -806,11 +806,11 @@ the player and an exported plugin show the same panel with or without them.
 
 ### Fonts and icons
 
-CEditor has a set of fonts built in. You can add your own in **Settings → Fonts**, in two ways:
+CONspire has a set of fonts built in. You can add your own in **Settings → Fonts**, in two ways:
 
 - **From Google Fonts.** Under **Add Google Font**, type the name of the font exactly as it appears
   on [fonts.google.com](https://fonts.google.com) — for example *JetBrains Mono* — and press **Add**
-  (or Enter). CEditor checks the name with Google, downloads the regular, bold and italic styles and
+  (or Enter). CONspire checks the name with Google, downloads the regular, bold and italic styles and
   keeps them on your computer, so you need the internet only this once. If the name is not quite
   right, it says "Google could not find that family"; copy the name from the Google Fonts page.
 - **From a file.** Press **Import Local Fonts**, which opens a file browser for .ttf, .otf, .woff and
@@ -820,12 +820,12 @@ The **Library** below lists every font you added, marked **Google** or **Local**
 off or remove it. Added fonts then appear in the font list wherever you choose a font.
 
 Your fonts are kept on your computer, not in the panel file. When the panel leaves your computer —
-with **File → Share Panel...**, or as an exported plugin — CEditor puts the fonts it uses inside, cut
+with **File → Share Panel...**, or as an exported plugin — CONspire puts the fonts it uses inside, cut
 down to the characters the panel shows, so the text looks the same everywhere. That includes a font
 only a script applies, as long as the script names it in quotes, as in
 `ce.text.style("Title", { family: "Inter" })`. Whoever opens the shared panel finds those fonts in
 the font list as *"name (carried by the panel)"*, so they can use them on other controls of that
-panel too. A plain `.cepanel` file opened on another computer shows a stand-in font instead.
+panel too. A plain `.conspire` file opened on another computer shows a stand-in font instead.
 
 **Icons** for buttons and labels are added in **Settings → Icons**, also in two ways:
 
@@ -834,10 +834,10 @@ panel too. A plain `.cepanel` file opened on another computer shows a stand-in f
   volume, piano, tune and so on); type in the search box to search them all, for example *volume* or
   *arrow*. Choose the look: **Outlined**, **Rounded** or **Sharp**, **Filled** or not, the **Weight**
   (thin 100 to bold 700) and the colour, **White** or **Black**. The previews show the result. Click
-  the icons you want — they get a blue outline — and press **Add to library**. CEditor fetches them
+  the icons you want — they get a blue outline — and press **Add to library**. CONspire fetches them
   from Google and keeps them on your computer, so the internet is needed only now. To browse the
   whole set with pictures, visit [fonts.google.com/icons](https://fonts.google.com/icons) and type the
-  name you find there; if the name is newer than CEditor's list, **Try "…" anyway** fetches it
+  name you find there; if the name is newer than CONspire's list, **Try "…" anyway** fetches it
   directly.
 - **From a file.** Press **Import Icons**, or drop files onto the page; SVG, PNG, JPG, GIF, BMP and
   WebP all work, and an icon you already have is skipped.
@@ -853,11 +853,11 @@ a control's Icon tab recolours any icon.
 
 Icons travel the same way fonts do. Your icon library is kept on your computer, and a panel only
 points at the icons in it — but when the panel leaves your computer, with **File → Share Panel...**
-or as an exported plugin, CEditor packs in the icons the panel uses. Whoever opens the shared panel
+or as an exported plugin, CONspire packs in the icons the panel uses. Whoever opens the shared panel
 sees them even though their own library does not have them; in the icon list they appear as
 *"name (carried by the panel)"*, and stay with the panel when it is saved or shared again. An icon
 that only a script switches to is packed too, as long as the script names it in quotes, as in
-`ce.image.icon("Play", "pause")`. As with fonts, a plain `.cepanel` file copied to another computer
+`ce.image.icon("Play", "pause")`. As with fonts, a plain `.conspire` file copied to another computer
 does not carry them.
 
 ### Effects
@@ -1675,7 +1675,7 @@ behind, and a line as heavy as the set's other drawing.
 
 ### Importing artwork
 
-If you design your panel in a drawing program, CEditor can build it from the drawing.
+If you design your panel in a drawing program, CONspire can build it from the drawing.
 
 1. In the drawing, put a layer (or group) called **components**. In it, draw a rectangle, circle or
    ellipse wherever a control should go. Name each one after what it should become — knob, slider,
@@ -1685,19 +1685,19 @@ If you design your panel in a drawing program, CEditor can build it from the dra
    artwork is an SVG, a PDF, or an Illustrator file saved with **Create PDF Compatible File**
    (Illustrator's default).
 
-The Console lists what CEditor guessed and what it skipped. When the drawing changes, **Update Panel
+The Console lists what CONspire guessed and what it skipped. When the drawing changes, **Update Panel
 from Vector Artwork...** moves the controls whose placeholders moved and adds new ones; it never
 removes controls, and it shows you what will change first. Photoshop layer styles, masks and
 adjustment layers are not drawn.
 
 A PDF or an Illustrator file keeps the names of its top-level layers and nothing below them, so put
-the placeholders in a top-level layer called **components** and give each its colour: CEditor types
+the placeholders in a top-level layer called **components** and give each its colour: CONspire types
 them by colour and shape, and you rename the controls afterwards. A file with several artboards asks
 which one to read.
 
 ### A panel made in Ctrlr
 
-**File → New Panel from Ctrlr Panel...** opens a panel made in Ctrlr as a new CEditor panel. It reads
+**File → New Panel from Ctrlr Panel...** opens a panel made in Ctrlr as a new CONspire panel. It reads
 every form a Ctrlr panel comes in: a `.panel`, a `.bpanelz` or `.bpanel`, and a program or plug-in
 Ctrlr exported (an `.exe`, `.dll`, `.vst3`, `.so` or `.dylib`), which carries its panel inside it.
 The panel comes across in three parts:
@@ -1716,7 +1716,7 @@ The panel comes across in three parts:
   hidden start hidden. Knobs, sliders and buttons drawn from a strip of pictures draw from the same
   pictures, and the panel keeps its background picture — when the file carries them.
 - Many panels send a control's MIDI from **Lua** rather than from the control itself. For each such
-  control, the import runs its Lua, in CEditor's own Lua against a stand-in for Ctrlr, through every
+  control, the import runs its Lua, in CONspire's own Lua against a stand-in for Ctrlr, through every
   value the control can take, and records what it sends. Where those bytes follow from the control's
   value, it becomes a parameter of the profile like any other, checked to send exactly what the Lua
   sent, value for value. A control whose Lua also reads other controls (a mode switch, a mute) is
@@ -1724,7 +1724,7 @@ The panel comes across in three parts:
   sandbox while it is learned: it cannot reach your files, start programs or load anything from disk.
 - The rest of the **Lua** does not run in the new panel. Each method is kept, as text, in the panel's
   notes (**Ctrlr Lua**), with the hooks that call it, marked by what porting it takes: value and MIDI
-  logic that maps onto CEditor's scripting, panel logic, or drawing, which has no counterpart.
+  logic that maps onto CONspire's scripting, panel logic, or drawing, which has no counterpart.
 
 Not everything converts, and what does not is listed, by name and with the reason, in the Console
 and in the note **Ctrlr import**: a control whose Lua moves other controls or sends something
@@ -1783,7 +1783,7 @@ for the layer it lights. The **Layers** list marks each layer **Picture**, **Fra
 
 ### A 3D part
 
-A **3D part** is a knob CEditor renders itself, with no other program: a small scene of objects,
+A **3D part** is a knob CONspire renders itself, with no other program: a small scene of objects,
 each with a shape, a material and a motion, lit by the control set's lamp and seen from straight above.
 
 1. Choose **3D** in the tool strip under the canvas and drag a square on the canvas (a click places
@@ -1821,41 +1821,41 @@ use the add-on below instead.
 
 ### A control drawn in Figma
 
-The **CEditor Export** plugin saves a Figma frame as an SVG with every layer's name kept. It comes
-with CEditor, in `tools/figma-plugin` beside the program; in Figma choose **Plugins → Development →
+The **CONspire Export** plugin saves a Figma frame as an SVG with every layer's name kept. It comes
+with CONspire, in `tools/figma-plugin` beside the program; in Figma choose **Plugins → Development →
 Import plugin from manifest...** and pick `manifest.json` there, once.
 
-1. Select the frame, component or component set that is the control, and run **CEditor Export**.
-   Its window lists each layer and what it will do in CEditor (turns with the value, shown when on,
+1. Select the frame, component or component set that is the control, and run **CONspire Export**.
+   Its window lists each layer and what it will do in CONspire (turns with the value, shown when on,
    stays put), and warns about a layer with Figma's own name (**Ellipse 12**) and about effects.
 2. With **Variants as states** on, a component set's variants become the control's looks: the one
    whose property says on (**State=On**, **On=true**) is shown when on, off when off, pressed while
    held. **Keep text as text** keeps text editable. **Flatten effects into pictures** keeps drop
-   shadows and blurs, which CEditor does not draw from an SVG, by saving each layer that has one as a
+   shadows and blurs, which CONspire does not draw from an SVG, by saving each layer that has one as a
    picture of it.
-3. Choose **Save SVG for CEditor**, then in CEditor **File → New Component from Vector Artwork...**
+3. Choose **Save SVG for CONspire**, then in CONspire **File → New Component from Vector Artwork...**
    (or **New Panel from Vector Artwork...** for a frame with a **components** layer).
 
 ### A knob modelled in Blender
 
 A knob, a fader or a switch modelled in Blender comes in the same way, every part a layer, through a
-small add-on that comes with CEditor.
+small add-on that comes with CONspire.
 
 1. Install it once. In Blender (3.0 or later, from blender.org), choose **Edit → Preferences →
-   Add-ons → Install...** and pick `tools\blender\ceditor_layers.py` in CEditor's folder.
+   Add-ons → Install...** and pick `tools\blender\conspire_layers.py` in CONspire's folder.
 2. Name the objects as for a drawing: **pointer** turns with the value (model it pointing straight
    up, the middle of its travel); **rotor** is a round cap whose grip turns while its light stays;
    **lamp** lights; **fader** slides. Everything else stays still. The object the control sits on
    is the **panel** (or ground, floor, backdrop); without one, a plane is put under the control
    while it renders, to catch its shadow.
-3. Choose **File → Export → CEditor Layers (.psd)**, or **Export for CEditor...** on the CEditor
-   tab of the 3D Viewport's sidebar, which also lists what each object will do. Then, in CEditor,
+3. Choose **File → Export → CONspire Layers (.psd)**, or **Export for CONspire...** on the CONspire
+   tab of the 3D Viewport's sidebar, which also lists what each object will do. Then, in CONspire,
    **File → New Component from Photoshop Artwork...**.
 
 Each object comes in as its colour, with its shading multiplied over it and its highlights added:
 change a part's colour (see [Importing a control you drew](#importing-a-control-you-drew)) and it is
 lit as Blender would light it in that colour, its edge included: the add-on writes the light on each
-part beside it, and CEditor works the part's shading and highlights out again with the new colour. A
+part beside it, and CONspire works the part's shading and highlights out again with the new colour. A
 metal's reflections are its colour: a metal cap's glint, and the pointer's reflection in it, take its
 new colour. So does the light a part that stays put throws on what is beside it: a red skirt casts
 red on the panel by it, and a brass cap a warm light on the skirt under its rim. The shadow
@@ -1871,7 +1871,7 @@ show when the switch is on, and on a knob they light with a value of their own, 
 panel sets with a binding or a script. The **Interact** card lists it under **Set by the panel**,
 with the layers it shows and whether it starts on or off; its **Value From** can make it follow a
 knob or slider on the panel instead, on once that is past half way. Light on the panel brightens whatever panel the control is
-put on in proportion, as light does, a little on a dark panel and a lot on a light one. And CEditor
+put on in proportion, as light does, a little on a dark panel and a lot on a light one. And CONspire
 mixes the knob's outline with the colour under it as Blender does, so it looks right on a panel of
 any colour, or on a plate filled with one. **For this panel** in the export (on by default) lights a
 lit lamp's outermost pixels as on the scene's own panel.
@@ -1923,7 +1923,7 @@ Photoshop's Bevel, Satin and some adjustments.
 
 ### Devices and ports
 
-CEditor talks to each synth through a **device**: a name, such as **mainSynth**, with a MIDI output
+CONspire talks to each synth through a **device**: a name, such as **mainSynth**, with a MIDI output
 to send to, a MIDI input to listen to, and the device profile that describes the synth. Every binding
 on the panel names the device it belongs to. A new panel uses **mainSynth**.
 
@@ -1938,10 +1938,10 @@ Set up the ports in either of two places:
   for the device you pick.
 
 **Preview Only** means the messages are prepared but not sent anywhere; **No MIDI Input** means nothing
-is received. The port choices are saved with the panel and with CEditor's settings. MIDI only works in
+is received. The port choices are saved with the panel and with CONspire's settings. MIDI only works in
 the desktop app.
 
-Two kinds of output never leave CEditor, and they are listed after your computer's ports:
+Two kinds of output never leave CONspire, and they are listed after your computer's ports:
 
 - **Simulated device** stands in for the synth when it is not connected. It answers from the device's
   profile: it keeps what your controls send, sends a patch back when the panel asks for one, and
@@ -1950,9 +1950,9 @@ Two kinds of output never leave CEditor, and they are listed after your computer
   and trying a panel, and no proof that the profile matches the real instrument. It does this for
   profiles that use Roland-style addresses, such as the GAIA SH-01 and SH-201. For other profiles it
   only answers **Test**, and only if the profile describes the synth's identity.
-- **Internal cable 1** to **4** connect devices inside CEditor. What one device sends to a cable arrives
+- **Internal cable 1** to **4** connect devices inside CONspire. What one device sends to a cable arrives
   on every device whose **Listen To** is that cable. Other programs cannot see these cables. To
-  connect CEditor to another program on Windows, use a virtual MIDI port program such as loopMIDI;
+  connect CONspire to another program on Windows, use a virtual MIDI port program such as loopMIDI;
   its ports then appear in the lists like any other.
 
 ### Binding a control
@@ -1987,7 +1987,7 @@ In Preview, moving a bound control sends its message to the synth. When the synt
 binding's **Feedback** is on. Values that arrive
 from the synth are not sent back to it.
 
-When a panel opens and its device is connected, CEditor offers once to **Read the current patch** from
+When a panel opens and its device is connected, CONspire offers once to **Read the current patch** from
 the synth, so the controls start at the synth's real settings. Reading changes nothing on the synth.
 
 ### Several synths in one panel
@@ -2020,9 +2020,9 @@ belongs to this copy of the grid, not to its library component.
 A **device profile** is the description of one synth: its parameters, with their names, ranges and
 choices; the MIDI message that changes each one (CC, NRPN or SysEx); how the synth sends and receives a
 whole sound in one go (a **dump**); and its banks of presets. With a profile, you bind controls by
-choosing a parameter by name, and CEditor builds the right message.
+choosing a parameter by name, and CONspire builds the right message.
 
-CEditor comes with over a hundred profiles: a generic MIDI CC profile, the Yamaha AN1x, reface synths, MONTAGE, MODX, MOTIF, MOXF, MX and CP and YC stage keyboards, Roland synths
+CONspire comes with over a hundred profiles: a generic MIDI CC profile, the Yamaha AN1x, reface synths, MONTAGE, MODX, MOTIF, MOXF, MX and CP and YC stage keyboards, Roland synths
 from the JD-Xi, INTEGRA-7 and FANTOM to the Boutiques and the TR drum machines, Novation's Peak, Summit, Bass Station II and Circuits, Moog's Sub 37, Subsequent, Matriarch, Grandmother and Muse, Korg's minilogue,
 prologue and volca families, Sequential and Dave Smith Instruments synths from the Mopho to the Prophet-6, the Oberheim OB-6, OB-X8 and
 TEO-5, the Waldorf Blofeld, Microwave, Microwave II/XT, Wave, micro Q, Pulse, Rocket and Streichfett, and Elektron's Digitone, Digitakt, Syntakt, Analog Four, Rytm, Heat, Octatrack, Tonverk and Model:Cycles and :Samples, Behringer's UB-1 Micro, PRO-800, JN-80, CZ-1 Mini, Spice and minis, Arturia's MiniFreak, MicroFreak, MatrixBrute and PolyBrute, and ASM's Hydrasynth and Leviasynth, most of them read out of the maker's
@@ -2055,7 +2055,7 @@ the panel to the synth, or both, all the time. **Scan presets** asks the synth f
 **Interrogator (device profiles)** opens the profile beside the panel.
 
 Some synths send a knob as two controllers, a coarse one and a fine one, for 16,384 steps instead of
-128 (the Moog profiles do this wherever the manual prints both). CEditor sends both, and when you turn
+128 (the Moog profiles do this wherever the manual prints both). CONspire sends both, and when you turn
 the knob on the synth the control follows either: the coarse controller on its own, the fine one
 together with it.
 
@@ -2077,7 +2077,7 @@ Device Profile**. Its screens are listed on the left:
   there belongs to that instance alone, and emptying it goes back to the block's. A block that does
   not number its instances lists them without letting them be edited.
 - **Bulk dumps** — the dumps the synth sends, with a map of which byte holds which parameter.
-- **Device structure** — how CEditor talks to the synth: its device ID and channel, the pause between
+- **Device structure** — how CONspire talks to the synth: its device ID and channel, the pause between
   messages, how it answers a device inquiry, its parameters' blocks and how often each repeats, what
   it can be asked (each request, and the dump that answers it) and what is asked when it connects.
   The device ID, channel, pause, identity codes and each block's count, base address and stride can
@@ -2291,7 +2291,7 @@ A new profile (**File → New Device Profile**) starts as a copy of **Generic MI
 controllers every synth answers (modulation, volume, pan, expression, filter and envelope CCs). It is a
 working profile from the start: rename it, delete what your synth does not have and add its own
 parameters. The first **Save to engine** gives it a file of its own, in a `profiles` folder in your
-CEditor settings folder, and from then on it is loaded with the others every time CEditor starts.
+CONspire settings folder, and from then on it is loaded with the others every time CONspire starts.
 **File → Discover Device (MIDI-CI)...** opens a new profile on **Detect devices** instead, to start from
 what the device says about itself.
 
@@ -2324,7 +2324,7 @@ says why.
 The dock's **Ports** tool shows the connection, who answered the last identity request, lets you send
 raw bytes (for example `B0 4A 64`), and decodes a dump you paste or capture.
 
-Seeing a message go out proves that CEditor sent it. If the synth does not react, check its MIDI
+Seeing a message go out proves that CONspire sent it. If the synth does not react, check its MIDI
 channel and what that controller number does on it.
 
 ### Panic
@@ -2561,7 +2561,7 @@ or all of the control's as a recipe, with a name, a category and tags, in **My l
 **This panel only**, keeping its colours or leaving colour to the control it goes on. It takes the
 state changes the animation eases with it, and says before you save what it needs (a state, a part)
 and which kinds of control it goes on. **Library…** at the end of the presets lists **Mine** and
-**This panel**, each with **Apply**, **Export…** and **Remove**, and **Import…** for a `.ceanim`
+**This panel**, each with **Apply**, **Export…** and **Remove**, and **Import…** for a `.mo-anim`
 file; a preset with a keyframe, text or value animation previews it while you point at it. A preset is applied linked: the animation follows it. Change a setting on the animation and it
 is an override, marked with a blue bar in the card above **Kind**, with **Revert**; **Apply to
 preset** makes your change the preset's, for every animation that follows it; **Clear overrides**
@@ -2784,7 +2784,7 @@ on a button whose set draws no lamp, each with the reason. **Glide**,
 **Name ↔ value** and **Decode** go on the control's name Label, not on the control. The
 **Components** showcase (below) shows every one of them on a knob, a fader, a button, a choice
 group, a meter, an LCD or a keyboard. They come with
-CEditor, so a panel that uses one never asks you to add it to your library.
+CONspire, so a panel that uses one never asks you to add it to your library.
 
 The **States** tab has a **Motion** section for the state you are editing: **Entering** (mouse over,
 for Hover), **While in** and **Leaving** (mouse exit), each showing the animations that fill it and
@@ -2975,7 +2975,7 @@ The scripting manual has the details.
 
 #### Showcases
 
-CEditor installs seven folders of example panels next to the **Control set starters**, in
+CONspire installs seven folders of example panels next to the **Control set starters**, in
 `CE/panels/`. Each panel shows off something the Designer can do. Open one with **File › Open**,
 then choose **Preview** to play it, or open **Diversion (animations)** to see how it is made.
 
@@ -3100,7 +3100,7 @@ Most of them play by themselves. A few wait for you:
   its meters; trust its scripts for the readings to change. **LCD Change** and **LCD Pages** do the
   same, turning their knobs and pages; **LCD Power & Backlight** powers on once, as Preview starts,
   so stop and start Preview to see it again. The **Keyboard** panels play their demos by
-  themselves and under your hand; **Echo MIDI in** waits for a MIDI keyboard played into CEditor,
+  themselves and under your hand; **Echo MIDI in** waits for a MIDI keyboard played into CONspire,
   and the power-on sweep and the scale reveal play as Preview starts. **Pixel Display Change**,
   **Pages**, **Every element** and **Phosphor** run small scripts (turning knobs and pages), so trust
   them; **Pixel Display Power & Backlight** powers on as Preview starts, and its SAVE is yours to
@@ -3252,7 +3252,7 @@ Two things to know from the editor's side:
   are paused in <panel>.": a card in the bottom-left corner of the canvas, or, in the Script tab and
   the other workspaces, a bar above the status bar. Press **Enable scripts for this session** to run
   them; the panel stays where it is. The card's **×** folds it to a **Scripts paused** chip, which
-  opens it again, and the scripts stay paused until you enable them. CEditor asks again after every
+  opens it again, and the scripts stay paused until you enable them. CONspire asks again after every
   change to the code, and never remembers the approval in the panel file. Scripts in Python, C++, C#
   or Java need an extra tick, because that code is not sandboxed.
 - **Export needs the approval too.** A panel with scripts cannot be exported until its scripts are
@@ -3271,7 +3271,7 @@ Import one or start one, change it, choose what a panel may change about it, and
 1. Start from one of these:
    - **File → New Custom Component** opens an empty component in a **Forger (components)** tab.
    - **File → Import Component...** (or a component file dropped on the window) brings in a
-     `.ceditor-component.json` file, puts it in your library and opens it.
+     `.mo-component.json` file, puts it in your library and opens it.
    - **File → Open Component from Library...** opens one you saved before.
    - On a panel: insert a **Custom Component** (Insert → Values & Sliders → Custom Component, or
      from the icon rail), select it and press **Forger (components)** on the canvas (or **Open Forger (components)** at the foot of the properties panel).
@@ -3285,7 +3285,7 @@ Import one or start one, change it, choose what a panel may change about it, and
 4. Press **Export...** in the designer's header (or Ctrl+S in a component's own tab). Give it a
    **Name** and a **Version** (it suggests the next one after what your library holds under that
    name) and, if you like, a line on **What changed**. Under **Save to**, tick **My component
-   library**, **A file** (a `.ceditor-component.json` to keep or give to someone), or both, and
+   library**, **A file** (a `.mo-component.json` to keep or give to someone), or both, and
    press **Export**. **Details** opens the description, category, tags, author and licence the
    library shows and searches; they are filled in from the last version you exported.
 5. On a panel, press **Back to Panel**. A component exported from a panel stays there as a linked
@@ -3443,7 +3443,7 @@ value arrives as a knob's does. A button's or a label's text keeps where it is p
 its baseline shift and a line under, through or over it; its icon comes in as a layer of its own.
 A button, switch, meter or piece of artwork that is turned or scaled comes in turned and scaled, and
 a button is pressed where it is drawn. A control's shadow, bevel and colour filters come with it,
-the shadow cast by its plate. Buttons and meters come in as layers only. CEditor saves
+the shadow cast by its plate. Buttons and meters come in as layers only. CONspire saves
 the result as a component in your library and puts a linked copy in their place. Each label's text
 becomes a setting, so every copy can have its own.
 
@@ -3454,7 +3454,7 @@ becomes a setting, so every copy can have its own.
 
 The dock's **Library** tool shows every saved component, drawn as it really looks. Double-click a
 card, drag it onto the panel, or press **Place a copy**. **Open in Forger (components)** opens it in a tab of
-its own to change and export again, and **Save as file...** writes it as a `.ceditor-component.json`.
+its own to change and export again, and **Save as file...** writes it as a `.mo-component.json`.
 The icon rail and the insert search list your saved components too.
 
 An **image strip** is a component drawn from pictures, one per position: an imported strip, a KnobMan
@@ -3484,7 +3484,7 @@ can edit.
 
 ### Sharing a component
 
-Your library lives inside CEditor, not as files on disk. To give a component to someone else, export
+Your library lives inside CONspire, not as files on disk. To give a component to someone else, export
 it with **A file** ticked. On the other computer, use **File → Import Component...** or drop the file
 on the window. To give all of them at once, press **Export all...** in the dock's **Library** tool;
 **Import...** beside it (or File → Import Component...) adds every component in that file to the
@@ -3492,12 +3492,12 @@ library.
 
 ## 11. Saving and sharing
 
-**File → Save** (Ctrl+S) saves the panel as a `.cepanel` file; **Save As...** (Ctrl+Shift+S) saves
+**File → Save** (Ctrl+S) saves the panel as a `.conspire` file; **Save As...** (Ctrl+Shift+S) saves
 it under a new name. A failed save is reported and the panel stays marked as unsaved.
 
-A `.cepanel` file refers to its images, fonts and icons where they are on your computer. On another
+A `.conspire` file refers to its images, fonts and icons where they are on your computer. On another
 computer they are missing. To give a panel to someone else, use **File → Share Panel...**: it writes
-one `.cepanelpkg` file with the images, fonts and icons inside, and without your file paths and MIDI
+one `.conspirepkg` file with the images, fonts and icons inside, and without your file paths and MIDI
 port settings. If some files could not be found, it says how many and lists them in the Console. Open
 a shared panel with **File → Open Shared Panel...**, then use **Save** to keep your own editable copy;
 the fonts and icons it brought stay in that copy, so it can be shared on again. Files that scripts
@@ -3561,7 +3561,7 @@ properties with their defaults, to look up a property's name; that view is for r
 
 Change the text and press **Apply** (or Ctrl+Enter). **Revert** throws your changes away. An edit you
 have not applied stays when you look at another item; the outline marks it with a dot. Before
-anything is applied, CEditor checks:
+anything is applied, CONspire checks:
 
 - **The text has to be valid JSON.** A mistake is shown with its line; click it to jump there.
 - **A control's type and id stay as they are.** Turning a knob into a slider is not an edit. The id
@@ -3601,15 +3601,15 @@ not in it.
 
 ### Autosave and recovery
 
-CEditor's autosave does **not** save your file. It keeps a recovery copy of panels with unsaved
-changes, every 20 seconds by default, so that after a crash CEditor can offer to restore your work.
+CONspire's autosave does **not** save your file. It keeps a recovery copy of panels with unsaved
+changes, every 20 seconds by default, so that after a crash CONspire can offer to restore your work.
 Save to a file when you want your work kept. The options are in **Settings → General**: **Enable
 Autosave**, **Autosave Delay**, **Restore Unsaved Work** and **Reopen Last Session**.
 
 ### Quitting
 
-When you quit CEditor — **File → Close Program**, Alt+F4 or the window's close button — and something
-has unsaved changes, CEditor lists it and asks: panels, script workspaces, components, CTRL49 screens
+When you quit CONspire — **File → Close Program**, Alt+F4 or the window's close button — and something
+has unsaved changes, CONspire lists it and asks: panels, script workspaces, components, CTRL49 screens
 and device profiles in the Designer. Choose:
 
 - **Save and quit** saves everything that already has a file, waits until each is written, and then
@@ -3618,18 +3618,18 @@ and device profiles in the Designer. Choose:
   and quit again.
 - **Quit without saving** keeps the recovery copy of your open panels first, so **Restore Unsaved Work**
   can offer it next time, and quits.
-- **Cancel** goes back to CEditor.
+- **Cancel** goes back to CONspire.
 
-With nothing unsaved CEditor quits at once. If the window is not answering at all, CEditor still quits
+With nothing unsaved CONspire quits at once. If the window is not answering at all, CONspire still quits
 after a few seconds, so it can always be closed.
 
 ## 12. Exporting a plugin
 
-Choose **Build → Export Plugin**. CEditor deselects everything, opens the panel's **Export** tab in the
+Choose **Build → Export Plugin**. CONspire deselects everything, opens the panel's **Export** tab in the
 properties panel and starts building. The same **Export Plugin** button sits at the top of the Export
 tab.
 
-Before it builds, CEditor checks that the panel's scripts are approved, collects every image, font and
+Before it builds, CONspire checks that the panel's scripts are approved, collects every image, font and
 icon the panel uses (if one cannot be read, the export stops and says which), and works out which
 settings the DAW will be able to automate.
 
@@ -3641,7 +3641,7 @@ settings the DAW will be able to automate.
   **Vendor** and **Mfr Code** (a four-letter maker code with at least one capital letter).
 - **Identity** — the plugin's unique ID, which a DAW uses to find the plugin again when it reopens a
   project. **Regenerate** gives the plugin a new ID — and then old projects no longer find it. When you
-  export a copy of a panel that has already been exported, CEditor asks whether you are making an
+  export a copy of a panel that has already been exported, CONspire asks whether you are making an
   **update** of that plugin or a **new plugin**.
 - **Scripting Modules** — leave it on **Auto**; see the [scripting manual](scripting-manual.md).
 - **Hardware Restore** — what the plugin does when a DAW project is reopened: **Ask**, **Always** send
@@ -3653,7 +3653,7 @@ settings the DAW will be able to automate.
 
 ### Where the plugin goes
 
-The installed CEditor puts the result in `Documents\CEditor\Exports`:
+The installed CONspire puts the result in `Documents\CONspire\Exports`:
 
 - `<Name>.vst3` — copy it into your VST3 folder.
 - `<Name>\<Name>.clap` — a folder; copy the whole folder into your CLAP folder.
@@ -3661,14 +3661,14 @@ The installed CEditor puts the result in `Documents\CEditor\Exports`:
 
 Exporting again replaces the previous export of the same name.
 
-The installed CEditor exports panels whose scripts are written in Lua, JavaScript and TypeScript. A
+The installed CONspire exports panels whose scripts are written in Lua, JavaScript and TypeScript. A
 panel with Python, C++, C# or Java scripts needs the developer version of the exporter (a source
 checkout with a C++ build setup), and then only as VST3. There is no standalone app, AU, AAX or VST2
 export.
 
 > **Not finished yet:** some texts on the Export tab are out of date. The **Formats** note says CLAP
-> and LV2 need a source checkout — the installed CEditor does build them. The **Build** note says the
-> plugin goes into `export-out/` — it goes into `Documents\CEditor\Exports`. The **History** list labels
+> and LV2 need a source checkout — the installed CONspire does build them. The **Build** note says the
+> plugin goes into `export-out/` — it goes into `Documents\CONspire\Exports`. The **History** list labels
 > every export "VST3". The **Export Defaults** in Settings → General are not used yet.
 
 ### The plugin in your DAW
@@ -3700,9 +3700,9 @@ Preview, without the editor around it.
 
 HoSTage, the plugin host for playing live, used to be a tab in CEditor. It is now a separate
 program, with its own installer and its own manual: the [HoSTage manual](hostage-manual.md), also
-in **Help**. A panel or device profile you make in CEditor opens in HoSTage from its file.
+in **Help**. A panel or device profile you make in CONspire opens in HoSTage from its file.
 
-HoSTage also builds products now (**Build product**), and drives the CTRL49 keyboard live. CEditor
+HoSTage also builds products now (**Build product**), and drives the CTRL49 keyboard live. CONspire
 no longer does either.
 
 ## 14. Settings
@@ -3717,7 +3717,7 @@ Open **File → Settings...** (Ctrl+,). Changes apply straight away. There are s
   Always** is here too. A panel's motion and its Demos hold still wherever the computer asks for
   reduced motion, and Windows asks for it whenever **Animation effects** is off (Settings >
   Accessibility > Visual effects). If your panels do not move in Preview, that is why: turn this on
-  and they play in CEditor whatever Windows says. The row tells you what your system asks for now. An
+  and they play in CONspire whatever Windows says. The row tells you what your system asks for now. An
   exported plug-in has no such switch; it follows the computer it runs on.
 - **Control Sets** — the ready-made looks for controls: the default for new panels, the built-in sets,
   and your own. Built-in sets must be duplicated before you can change them.
@@ -3731,20 +3731,20 @@ Open **File → Settings...** (Ctrl+,). Changes apply straight away. There are s
 - **Scripting Toolchains** — Lua, JavaScript and TypeScript are built in; Python, C++, C# and Java
   need a one-time download, which you can start here.
 
-**Help → Check for Updates** checks whether a newer CEditor exists and tells you; it never downloads or
+**Help → Check for Updates** checks whether a newer CONspire exists and tells you; it never downloads or
 installs anything. The automatic check at start-up is off by default, because it tells GitHub your
 computer's address.
 
 ## 15. Known limits
 
-CEditor is a beta. Things to know before you rely on it:
+CONspire is a beta. Things to know before you rely on it:
 
 - **Windows first.** The release is built and tested for Windows.
 - **Untested on real hardware.** The MIDI has been checked in software, not yet against real synths.
 - **Unsigned.** There is no code-signing certificate yet, so Windows SmartScreen warns about the
   installer and about every plugin you export. Choose **More info → Run anyway**.
-- **Licence.** CEditor is AGPL-3.0, and exported plugins include JUCE, so they carry the AGPL too: if
-  you give an exported plugin to others, you must offer its source. Your `.cepanel` designs are your
+- **Licence.** CONspire is AGPL-3.0, and exported plugins include JUCE, so they carry the AGPL too: if
+  you give an exported plugin to others, you must offer its source. Your `.conspire` designs are your
   own.
 - **Interrogator (device profiles) is partly built.** It edits the profiles it was built with, new ones
   and ones found over MIDI-CI, not other imported profiles. See
@@ -3769,7 +3769,7 @@ CEditor is a beta. Things to know before you rely on it:
 | Item | Shortcut | What it does |
 |---|---|---|
 | **New Panel** | Ctrl+N | Opens the New Panel dialog: name, starting template and size. |
-| **Open Panel** | Ctrl+O | Opens a `.cepanel` file. |
+| **Open Panel** | Ctrl+O | Opens a `.conspire` file. |
 | **New Panel from Device Profile** | | Creates a panel with a control for each parameter of a loaded device profile. |
 | **New Panel from Vector Artwork...** | | Builds a panel from an SVG, PDF or Illustrator drawing; see [Importing artwork](#importing-artwork). |
 | **Update Panel from Vector Artwork...** | | Applies a revised drawing to the open panel, after showing what will change. |
@@ -3778,10 +3778,10 @@ CEditor is a beta. Things to know before you rely on it:
 | **Update Panel from Photoshop Artwork...** | | The same update from a Photoshop file. |
 | **Open Recent** | | Recently used panels, components, device profiles and script workspaces. |
 | **New Custom Component** | | Opens an empty custom component in its own tab. |
-| **Import Component...** | | Brings in a `.ceditor-component.json` (or library) file and opens a single component. Dropping the file on the window does the same. |
+| **Import Component...** | | Brings in a `.mo-component.json` (or library) file and opens a single component. Dropping the file on the window does the same. |
 | **New Component from Vector Artwork...** | | Makes a control from an SVG, PDF or Illustrator drawing, every shape a layer; see [Importing a control you drew](#importing-a-control-you-drew). |
 | **New Component from Photoshop Artwork...** | | The same from a Photoshop file, every layer a layer; a knob modelled in Blender comes in this way too, see [A knob modelled in Blender](#a-knob-modelled-in-blender). |
-| **New Component from 3D Model...** | | Makes a control of a glTF model's objects, rendered by CEditor; see [A 3D part](#a-3d-part). |
+| **New Component from 3D Model...** | | Makes a control of a glTF model's objects, rendered by CONspire; see [A 3D part](#a-3d-part). |
 | **Open Component from Library...** | | Opens a component from your library in its own tab. |
 | **New Device Profile** | | Starts a new device profile in Interrogator (device profiles), from the standard MIDI controllers. |
 | **Open Device Profile** | | Opens a loaded device profile in the designer. |
@@ -3794,12 +3794,12 @@ CEditor is a beta. Things to know before you rely on it:
 | **Open CTRL49 Screen...** | | Opens a saved screen (a `.assignment.json` file). |
 | **Save** | Ctrl+S | Saves the panel (or the script workspace or CTRL49 screen in front); with a component's own tab in front, opens **Export**. |
 | **Save As...** | Ctrl+Shift+S | Saves under a new name. |
-| **Share Panel...** | | Saves a `.cepanelpkg` with images, fonts, icons and library components inside, for another computer. |
-| **Open Shared Panel...** | | Opens a `.cepanelpkg`. |
+| **Share Panel...** | | Saves a `.conspirepkg` with images, fonts, icons and library components inside, for another computer. |
+| **Open Shared Panel...** | | Opens a `.conspirepkg`. |
 | **Export Picture...** | | Saves a PNG of the panel, the selection, or a filmstrip of the selected control, at 1× to 4×. See [Pictures of the design](#pictures-of-the-design). |
 | **Close Tab** | Ctrl+W | Closes the tab in front, asking first if it has unsaved changes. |
 | **Settings...** | Ctrl+, | Opens the Settings page. |
-| **Close Program** | Alt+F4 | Quits CEditor, asking first when something has unsaved changes; see [Quitting](#quitting). |
+| **Close Program** | Alt+F4 | Quits CONspire, asking first when something has unsaved changes; see [Quitting](#quitting). |
 
 ### Edit
 
@@ -3859,7 +3859,7 @@ an open panel the items are greyed out.
 | **Tutorials** | | Takes you through a task in the editor, step by step: **Your first button**, **Connect your synth**, **A device profile from a manual**, **Your first script** and **A tour of the dock**. |
 | **Keyboard Shortcuts** | F1 | Lists every shortcut. |
 | **Check for Updates** | | Checks for a newer version and shows the result in About. |
-| **About CEditor** | | The version, the licence notices and the last update check. |
+| **About CONspire** | | The version, the licence notices and the last update check. |
 
 ## The dock tools
 

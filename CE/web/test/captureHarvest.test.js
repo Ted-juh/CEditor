@@ -26,7 +26,7 @@ import { assembleDump, dumpRoundTrip, parseDump } from '../src/CE_Application/ge
 const library = JSON.parse(fs.readFileSync(new URL('../src/CE_Application/generated/dpd/dpdLibrary.json', import.meta.url)));
 const TODAY = '2026-12-17';
 const fresh = () => newProfileModel(library, { id: 'test.synth', name: 'Test Synth' });
-const gaiaModel = () => legacyToDpd(JSON.parse(fs.readFileSync(new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json', import.meta.url)))).model;
+const gaiaModel = () => legacyToDpd(JSON.parse(fs.readFileSync(new URL('../../profiles/test/roland-gaia-sh01.mo-device.json', import.meta.url)))).model;
 
 const live = (label, controller, extra = {}) => ({
   id: label, label, group: '', kind: 'cc', controller, offsets: [], range: { min: 0, max: 127 },

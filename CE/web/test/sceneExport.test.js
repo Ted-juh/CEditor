@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { exportFormFor } from '../../../tools/scripts/lib/exportDocument.mjs';
 import { deserializePanel } from '../src/CE_Application/stores/panelModel.js';
 
-const saved = JSON.parse(readFileSync(new URL('../../qa/QA-01-components.cepanel', import.meta.url), 'utf8'));
+const saved = JSON.parse(readFileSync(new URL('../../qa/QA-01-components.conspire', import.meta.url), 'utf8'));
 const firstId = saved.controls[0]?._children?.Core?.id ?? saved.controls[0]?.Core?.id;
 
 const scenes = [
@@ -24,7 +24,7 @@ const scenes = [
 
 test('the export payload carries the panel\'s scenes, and the player reads them back', async () => {
   assert.ok(firstId, 'the fixture has a control to animate');
-  const payload = await exportFormFor({ ...saved, animationScenes: scenes }, 'QA-01-components.cepanel');
+  const payload = await exportFormFor({ ...saved, animationScenes: scenes }, 'QA-01-components.conspire');
   assert.deepEqual(payload.animationScenes.map((scene) => [scene.id, scene.trigger.type]), [['sc_intro', 'panelOpen'], ['sc_beat', 'beat'], ['sc_press', 'state']]);
   const player = deserializePanel(JSON.stringify(payload), null, null);
   assert.equal(player.animationScenes.length, 3);

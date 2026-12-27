@@ -14,13 +14,16 @@ namespace
 juce::File getDevWebView2ProfileFolder()
 {
     return juce::File::getSpecialLocation (juce::File::tempDirectory)
-        .getChildFile ("CEditor_WebView2");
+        .getChildFile ("CONspire_WebView2");
 }
 
 juce::File getInstalledWebView2ProfileFolder()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("CEditor")
+#if JUCE_MAC
+        .getChildFile ("Application Support")
+#endif
+        .getChildFile ("Modus Operandi/CONspire")
         .getChildFile ("WebView2");
 }
 
@@ -185,7 +188,7 @@ std::optional<juce::WebBrowserComponent::Resource> makeMissingFrontendPage()
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <title>CEditor Setup Incomplete</title>
+    <title>CONspire Setup Incomplete</title>
     <style>
       body {
         margin: 0;
@@ -214,11 +217,11 @@ std::optional<juce::WebBrowserComponent::Resource> makeMissingFrontendPage()
   </head>
   <body>
     <div class="panel">
-      <h1>CEditor could not find its packaged frontend.</h1>
+      <h1>CONspire could not find its packaged frontend.</h1>
       <p>The native executable started, but <code>web/dist/index.html</code> was not found next to the app.</p>
       <ol>
         <li>Run <code>npm run build</code> in <code>CE/web</code>.</li>
-        <li>Build the native app with <code>CEDITOR_DEV_MODE=OFF</code>.</li>
+        <li>Build the native app with <code>CONSPIRE_DEV_MODE=OFF</code>.</li>
         <li>Stage the install files with <code>cmake --install</code> or use <code>tools/scripts/package-installer.ps1</code>.</li>
       </ol>
     </div>
@@ -259,7 +262,7 @@ std::optional<juce::WebBrowserComponent::Resource> provideFrontendResource (cons
 
 juce::String makeMissingWebView2Message()
 {
-    return juce::String (ceditor::product::name) + " could not start the Microsoft Edge WebView2 browser engine.\n\n"
+    return juce::String (conspire::product::name) + " could not start the Microsoft Edge WebView2 browser engine.\n\n"
            "Install or repair the Microsoft Edge WebView2 Runtime, then launch the app again.\n\n"
            "Frontend bundle expected at:\n"
            + getFrontendDistFolder().getChildFile ("index.html").getFullPathName();
@@ -274,10 +277,10 @@ juce::String makeFrontendLoadErrorMessage (const juce::String& errorInfo)
            + getFrontendDistFolder().getFullPathName();
 }
 
-class CEditorWebBrowserComponent final : public ceditor::TrustedWebBrowser
+class CONspireWebBrowserComponent final : public conspire::TrustedWebBrowser
 {
 public:
-    using ceditor::TrustedWebBrowser::TrustedWebBrowser;
+    using conspire::TrustedWebBrowser::TrustedWebBrowser;
 
     std::function<void (const juce::String&)> onPageFinishedLoading;
     std::function<void (const juce::String&)> onNetworkError;
@@ -308,7 +311,7 @@ juce::WebBrowserComponent::Options::WinWebView2 makeWebView2Options()
         .withBackgroundColour (juce::Colour (0xFF1E1E1E))
         .withStatusBarDisabled();
 
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     // Use a fixed user data folder so we can locate/clear WebView2 cache,
     // and pass flags to disable aggressive caching during development.
     return webview2Options.withUserDataFolder (getDevWebView2ProfileFolder());
@@ -337,7 +340,7 @@ juce::WebBrowserComponent::Options makeEditorOriginOptions()
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withWinWebView2Options (makeWebView2Options());
 
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     // In dev mode, allow the Vite dev server as an origin for resource provider access
     return options.withResourceProvider (
         [] (const juce::String& path)
@@ -359,7 +362,7 @@ juce::WebBrowserComponent::Options makeEditorOriginOptions()
 /** Where the editor's pages are served from, with the trailing slash. */
 juce::String editorOrigin()
 {
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     return "http://localhost:5173/";
    #else
     return juce::WebBrowserComponent::getResourceProviderRoot();
@@ -379,7 +382,7 @@ WebViewHost::WebViewHost (AppSettings* settings)
 {
     bridge.setAppSettings (settings);
 
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     trimDevWebView2Caches (getDevWebView2ProfileFolder());
    #endif
 
@@ -419,7 +422,7 @@ WebViewHost::WebViewHost (AppSettings* settings)
         return;
     }
 
-    auto browser = std::make_unique<CEditorWebBrowserComponent> (options);
+    auto browser = std::make_unique<CONspireWebBrowserComponent> (options);
     browser->onPageFinishedLoading = [this] (const juce::String&)
     {
         if (statusLabel != nullptr)
@@ -435,7 +438,7 @@ WebViewHost::WebViewHost (AppSettings* settings)
 
     bridge.connectToWebView (webView.get());
 
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     webView->goToURL ("http://localhost:5173");
    #else
     webView->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
@@ -509,9 +512,9 @@ void WebViewHost::openDocumentationWindow (const juce::String& doc, const juce::
     const auto savedBounds = appSettings != nullptr ? appSettings->getDocumentationWindowBounds()
                                                     : juce::Rectangle<int>();
 
-    documentationWindow = std::make_unique<ceditor::DocumentationWindow> (
+    documentationWindow = std::make_unique<conspire::DocumentationWindow> (
         options,
-        ceditor::DocumentationWindow::pageUrl (editorOrigin(), doc, anchor),
+        conspire::DocumentationWindow::pageUrl (editorOrigin(), doc, anchor),
         savedBounds,
         [safeThis]
         {

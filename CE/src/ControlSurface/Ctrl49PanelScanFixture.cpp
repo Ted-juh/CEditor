@@ -32,7 +32,7 @@
 #include <string>
 
 using namespace Steinberg;
-namespace fx = ceditor::ctrl49::panelscan::fixture;
+namespace fx = conspire::ctrl49::panelscan::fixture;
 
 namespace
 {
@@ -429,7 +429,7 @@ public:
 
     tresult PLUGIN_API getFactoryInfo (PFactoryInfo* info) override
     {
-        *info = PFactoryInfo ("CEditor", "", "", PFactoryInfo::kUnicode);
+        *info = PFactoryInfo ("CONspire", "", "", PFactoryInfo::kUnicode);
         return kResultOk;
     }
     int32 PLUGIN_API countClasses() override { return 1; }

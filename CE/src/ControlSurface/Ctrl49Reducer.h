@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 // What one processed input message asks the host to do.
@@ -112,4 +112,4 @@ public:
     Ctrl49Reducer();
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

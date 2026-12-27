@@ -5,7 +5,7 @@
 // APPLICATION can do, so every panel gets it (design doc §8). The cost of that decision is three
 // things, and all three are handled here or by the exporter:
 //
-//   1. The exporter must BUNDLE it. A shipped plugin has no CEditor install to read from, so the
+//   1. The exporter must BUNDLE it. A shipped plugin has no CONspire install to read from, so the
 //      module's prelude is copied into the exported panel (`scripting.extensions`).
 //   2. MISSING-MODULE handling. Opening a panel that wants ce.ext.roland_sysex without it
 //      installed must name it, say where it came from, and keep the rest of the panel working.

@@ -51,7 +51,7 @@ test('all but Attention are one setting of the Setlist section, none of it the s
 });
 
 test('a preset file keeps only the words and switches the setlist knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Setlist.demo': 'shuffle' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Setlist.demo': 'step', 'Setlist.slide': 'yes' }).fields, { 'Setlist.demo': 'step' });
   assert.equal(read({ 'Setlist.wrap': true }), null, 'how the set runs is not a preset\'s to set');

@@ -24,20 +24,20 @@ void check (bool cond, const juce::String& label)
 
 juce::File profileFile()
 {
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT).getChildFile ("CE").getChildFile ("profiles")
-        .getChildFile ("test").getChildFile ("roland-gaia.ceditor-device.json");
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT).getChildFile ("CE").getChildFile ("profiles")
+        .getChildFile ("test").getChildFile ("roland-gaia.mo-device.json");
    #else
     return juce::File::getCurrentWorkingDirectory()
         .getChildFile ("CE").getChildFile ("profiles").getChildFile ("test")
-        .getChildFile ("roland-gaia.ceditor-device.json");
+        .getChildFile ("roland-gaia.mo-device.json");
    #endif
 }
 } // namespace
 
 int main()
 {
-    using ceditor::device::DeviceProfileEngine;
+    using conspire::device::DeviceProfileEngine;
 
     std::cout << "Ctrl49 synth-compile test\n-------------------------\n";
 

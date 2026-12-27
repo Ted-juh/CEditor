@@ -1,7 +1,7 @@
 @echo off
 REM Double-click launcher for the CTRL49 screen lab: the showcase of baked-PNG pages, or the
 REM stress page that measures what the screen can draw, or the upload probe. Connect the CTRL49 and close VIP,
-REM your DAW and HoSTage / CEditor first (only one program can own the screen).
+REM your DAW and HoSTage / CONspire first (only one program can own the screen).
 
 setlocal
 set "HERE=%~dp0"

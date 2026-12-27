@@ -4,7 +4,7 @@
 #include <atomic>
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Lives only on Main and return nodes. The message thread consumes completed stereo
 // windows; the audio thread never waits for the analyser.

@@ -1,4 +1,4 @@
-// harvest.js — S2 of the Ctrlr import: the panel's modulators as a CEditor device profile.
+// harvest.js — S2 of the Ctrlr import: the panel's modulators as a CONspire device profile.
 //
 // A Ctrlr modulator is a named value with a rule for turning it into MIDI bytes; a device-profile
 // parameter is the same thing in a richer model. So this is a translation, and the one standard it
@@ -736,7 +736,7 @@ function recipeIdFor(recipe, taken) {
 }
 
 /**
- * A whole panel → a `.ceditor-device` profile, plus a report.
+ * A whole panel → a `.conspire-device` profile, plus a report.
  *
  * Marked `status: 'imported'` and `trust: 'local'`: it is a transcription of somebody else's
  * transcription and has never been near the instrument.
@@ -802,7 +802,7 @@ export function harvestProfile(read, { id = '', group = 'Imported' } = {}) {
     profile: {
       schemaVersion: 1,
       profileVersion: '0.1.0',
-      minCEditorVersion: '0.2.0',
+      minVersion: '0.2.0',
       id: profileId,
       name: `${panelName} (imported)`,
       manufacturer: read.panel.manufacturer || '',

@@ -9,7 +9,7 @@ setlocal
 set "HERE=%~dp0"
 set "EXE=%HERE%..\..\build\native\Debug\Ctrl49PresetTest.exe"
 set "BANK=%HERE%gaia-patches.presetbank.json"
-set "LUA=%HERE%CEditor_PresetList.lua"
+set "LUA=%HERE%CONspire_PresetList.lua"
 
 if not exist "%EXE%" (
     echo Could not find Ctrl49PresetTest.exe at:

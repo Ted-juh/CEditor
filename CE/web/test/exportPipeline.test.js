@@ -3,7 +3,7 @@
 // The export plan's D1 second half and E1–E5. What this pins is the one thing the whole registry
 // exists for and that no amount of careful GUID generation would have caught:
 //
-//   TWO PANELS DO NOT COLLIDE BY PICKING THE SAME RANDOM GUID. They collide because a .cepanel was
+//   TWO PANELS DO NOT COLLIDE BY PICKING THE SAME RANDOM GUID. They collide because a .conspire was
 //   COPIED. Duplicate a panel file to start a variant, edit it, export it, and it exports the
 //   ORIGINAL plugin's identity — the DAW sees one plugin, the new build silently replaces the old
 //   one in every project that loaded it, and nothing at any point looks wrong.
@@ -27,10 +27,10 @@ import { normalizeGeneralSettings } from '../src/CE_Application/stores/appSettin
 const GUID = 'aaaa-bbbb';
 
 function panel(overrides = {}) {
-  return { id: 'p1', name: 'Bass Station', panelGuid: GUID, filePath: '/panels/bass.cepanel', ...overrides };
+  return { id: 'p1', name: 'Bass Station', panelGuid: GUID, filePath: '/panels/bass.conspire', ...overrides };
 }
 
-const REGISTRY = [registryEntry({ guid: GUID, panelId: 'p1', panelPath: '/panels/bass.cepanel', productName: 'Bass Station' })];
+const REGISTRY = [registryEntry({ guid: GUID, panelId: 'p1', panelPath: '/panels/bass.conspire', productName: 'Bass Station' })];
 
 // --- the identity fork ---------------------------------------------------------------------------
 
@@ -55,16 +55,16 @@ test('a reused panel counter after restart cannot claim another file\'s plugin i
   const fromPreviousSession = [registryEntry({
     guid: GUID,
     panelId: 'p1',
-    panelPath: '/panels/bass.cepanel',
+    panelPath: '/panels/bass.conspire',
     productName: 'Bass Station',
     sessionId: `${REGISTRY_SESSION_ID}-previous`,
   })];
-  const copyOpenedFirst = panel({ id: 'p1', filePath: '/panels/bass-copy.cepanel' });
+  const copyOpenedFirst = panel({ id: 'p1', filePath: '/panels/bass-copy.conspire' });
   assert.equal(identityDecision({ panel: copyOpenedFirst, registry: fromPreviousSession }).action, 'ask');
 });
 
 test('A COPIED PANEL IS ASKED ABOUT — the whole point of the registry', () => {
-  const copy = panel({ id: 'p2', name: 'Bass Station variant', filePath: '/panels/bass-variant.cepanel' });
+  const copy = panel({ id: 'p2', name: 'Bass Station variant', filePath: '/panels/bass-variant.conspire' });
   const decision = identityDecision({ panel: copy, registry: REGISTRY });
   assert.equal(decision.action, 'ask');
   assert.equal(decision.owner.productName, 'Bass Station');
@@ -81,7 +81,7 @@ test('and it says which of the three shapes it is looking at, not always "copied
   // wrong one: "almost certainly copied", told to somebody who renamed their file, is a wrong
   // explanation of a right question and sends them hunting for a duplicate that does not exist.
   const copied = identityDecision({
-    panel: panel({ id: 'p2', filePath: '/panels/bass-variant.cepanel' }), registry: REGISTRY,
+    panel: panel({ id: 'p2', filePath: '/panels/bass-variant.conspire' }), registry: REGISTRY,
   });
   assert.match(copied.reason, /copied from/);
   assert.match(copied.reason, /moved or renamed/);
@@ -119,12 +119,12 @@ test('the registry answers who owns an identity, and that has exactly one answer
 
 test('recording a partial export result preserves the owner file path', () => {
   const claimed = recordExport([], {
-    guid: GUID, panelId: 'p1', panelPath: '/panels/bass.cepanel', productName: 'Bass Station',
+    guid: GUID, panelId: 'p1', panelPath: '/panels/bass.conspire', productName: 'Bass Station',
   });
   const finished = recordExport(claimed, {
     guid: GUID, panelId: 'p1', productName: 'Bass Station', at: 'later',
   });
-  assert.equal(ownerOf(finished, GUID).panelPath, '/panels/bass.cepanel');
+  assert.equal(ownerOf(finished, GUID).panelPath, '/panels/bass.conspire');
   assert.equal(ownerOf(finished, GUID).at, 'later');
 });
 
@@ -149,7 +149,7 @@ test('copy names count up rather than stacking suffixes', () => {
   assert.equal(nextCopyName('Bass Station'), 'Bass Station 2');
   assert.equal(nextCopyName('Bass Station 2'), 'Bass Station 3');
   assert.equal(nextCopyName('Bass Station 9'), 'Bass Station 10');
-  assert.equal(nextCopyName(''), 'CEditor Panel 2');
+  assert.equal(nextCopyName(''), 'CONspire Panel 2');
 });
 
 test('a new copy keeps the rest of the export settings', () => {
@@ -163,7 +163,7 @@ test('open panels sharing an identity are found before anybody exports', () => {
   // difference between a warning and an interruption.
   const collisions = openPanelCollisions([
     panel(),
-    panel({ id: 'p2', name: 'Copy', filePath: '/panels/copy.cepanel' }),
+    panel({ id: 'p2', name: 'Copy', filePath: '/panels/copy.conspire' }),
     { id: 'p3', name: 'Other', panelGuid: 'other' },
     { id: 'p4', name: 'Never exported' },
   ]);

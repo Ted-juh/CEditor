@@ -25,7 +25,7 @@
 //      "a component stopped rendering" — in seconds, on every `npm test`, without launching the
 //      app. That is the difference between finding it now and finding it in a beta tester's hands.
 //
-//   3. FRESHNESS. The committed .cepanel files must match what the generator emits, so the copy a
+//   3. FRESHNESS. The committed .conspire files must match what the generator emits, so the copy a
 //      tester opens is the copy this file just checked.
 //
 // Regenerate with: node tools/scripts/qa/make-qa-panels.mjs
@@ -142,7 +142,7 @@ test('QA-03 covers every stateful type in every state', () => {
   assert.deepEqual(STATE_NAMES, [...SECTION_DEFAULTS.States.priority],
     'QA-03 reads its state list from the model; this should be impossible');
 
-  const doc = JSON.parse(serializeSheet(SHEETS.find((s) => s.file === 'QA-03-states.cepanel')));
+  const doc = JSON.parse(serializeSheet(SHEETS.find((s) => s.file === 'QA-03-states.conspire')));
   const ids = new Set(doc.controls.map((control) => control._children?.Core?.id));
 
   const missing = [];
@@ -201,7 +201,7 @@ test('QA-05 resolves each family to exactly one section, and the lookup is hones
 /* --- QA-07: custom-component packages --- */
 
 test('QA-07 places every custom-component starter', () => {
-  const doc = JSON.parse(serializeSheet(SHEETS.find((s) => s.file === 'QA-07-packages.cepanel')));
+  const doc = JSON.parse(serializeSheet(SHEETS.find((s) => s.file === 'QA-07-packages.conspire')));
   const ids = new Set(doc.controls.map((control) => control._children?.Core?.id));
 
   const missing = STARTER_IDS
@@ -370,7 +370,7 @@ test('QA-06 exports the GAIA\'s switches and menus as switches and menus', () =>
   // The end-to-end version of the above, on the one sheet that is a real instrument. Before
   // valueKind, all 162-odd of the GAIA's bound controls exported as anonymous floats — every
   // waveform selector, every on/off. This asserts the shape a host would actually be handed.
-  const doc = JSON.parse(serializeSheet(SHEETS.find((s) => s.file === 'QA-06-roland-gaia.cepanel')));
+  const doc = JSON.parse(serializeSheet(SHEETS.find((s) => s.file === 'QA-06-roland-gaia.conspire')));
   const byKind = { float: 0, bool: 0, choice: 0, other: 0 };
   for (const param of doc.exportParameters ?? []) {
     byKind[param.valueKind] = (byKind[param.valueKind] ?? byKind.other) + 1;
@@ -484,7 +484,7 @@ test('QA-06 binds every parameter the GAIA profile declares', () => {
   // A device sheet that covers most of a profile is the same defect as the fifteen-parameter
   // profile it replaced: it looks complete, and the parameter nobody bound is the one nobody
   // finds. So the assertion is equality, not coverage.
-  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.cepanel');
+  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.conspire');
   const doc = JSON.parse(serializeSheet(sheet));
 
   const bound = new Set();
@@ -505,7 +505,7 @@ test('QA-06 binds every parameter the GAIA profile declares', () => {
 test('QA-06 keeps the three tones on separate addresses', () => {
   // The failure this catches is a copy-paste one: three columns that all drive tone 1, which
   // looks completely correct on screen and sends every edit to the wrong layer.
-  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.cepanel');
+  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.conspire');
   const doc = JSON.parse(serializeSheet(sheet));
   const perTone = { tone1: 0, tone2: 0, tone3: 0 };
 
@@ -522,7 +522,7 @@ test('QA-06 keeps the three tones on separate addresses', () => {
 });
 
 test('QA-06 declares the profile it needs', () => {
-  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.cepanel');
+  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.conspire');
   const doc = JSON.parse(serializeSheet(sheet));
   assert.deepEqual(doc.requiredProfiles, [{ role: 'primary', profileId: 'roland-gaia-sh01', version: '*' }]);
 });
@@ -536,7 +536,7 @@ test('QA-06 controls actually carry the profile\'s ranges and choices', () => {
   //
   // "Is it bound" and "is it shaped like what it is bound to" are two questions. Only the first
   // was being asked.
-  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.cepanel');
+  const sheet = SHEETS.find((s) => s.file === 'QA-06-roland-gaia.conspire');
   const doc = JSON.parse(serializeSheet(sheet));
   const byId = new Map(gaiaProfile().parameters.map((p) => [p.id, p]));
   const wrong = [];

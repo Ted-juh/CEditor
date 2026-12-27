@@ -2,7 +2,7 @@
 //
 // On many panels a control has no MIDI of its own: its luaModulatorValueChange method builds the
 // message and sends it. The method is code, but what the importer needs from it is not the code —
-// it is the BYTES, for each value the control can take. So each such control is run, in CEditor's
+// it is the BYTES, for each value the control can take. So each such control is run, in CONspire's
 // own Lua against a stand-in for Ctrlr (ctrlrLua.js), through every value, and what it sent is
 // recorded. Where those bytes follow from the control's value alone, they are described the way a
 // Ctrlr panel describes its own MIDI — a SysEx formula, a CC, a Multi list — and become a

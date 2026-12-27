@@ -51,6 +51,6 @@ export default {
   ],
   notes: [
     'Parameters go to instrument 1\'s sound (instrument 0), and Pull reads that instrument\'s sound; the Wave\'s other seven instruments are not laid out.',
-    'The Wave sends the same Sound Parameter dump (SBPRPAR) when a sound parameter is edited on its panel; CEditor reads those by byte.',
+    'The Wave sends the same Sound Parameter dump (SBPRPAR) when a sound parameter is edited on its panel; CONspire reads those by byte.',
   ],
 };

@@ -52,7 +52,7 @@ export function buildEngineE2E({ work, main }) {
 #include <juce_core/juce_core.h>
 #include <cstdio>
 #include <map>
-using namespace ceditor::scripting;
+using namespace conspire::scripting;
 struct TestHost : ScriptHostApi {
   std::map<juce::String,double> vals; int cc=-1; juce::String log_; juce::var logValue; juce::Array<juce::var> sysex;
   juce::var getValue(const juce::String&, const juce::String&) override { return {}; }

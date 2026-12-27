@@ -1,4 +1,4 @@
-// updateCheck.test.js — "is there a newer CEditor than this one?"
+// updateCheck.test.js — "is there a newer CONspire than this one?"
 //
 // There has never been an update check, so the release notes have had to say "watch the
 // repository", which nobody does. The feature is one HTTP GET and a version comparison; the GET
@@ -147,7 +147,7 @@ test('the fetch happens off the message thread and cannot outlive the bridge', (
   const handler = HANDLERS.slice(HANDLERS.indexOf('"checkForUpdates"'), HANDLERS.indexOf('"revealFile"'));
   assert.match(handler, /juce::Thread::launch/, 'the GET must not run on the message thread');
   assert.match(handler, /stillAlive->load\(\)/, 'the completion callback must check the bridge is still there');
-  assert.match(handler, /User-Agent: " \+ juce::String \(ceditor::product::name\)/, 'GitHub rejects requests without a User-Agent');
+  assert.match(handler, /User-Agent: " \+ juce::String \(conspire::product::name\)/, 'GitHub rejects requests without a User-Agent');
 });
 
 test('every outcome has a sentence, including the ones that are not news', () => {

@@ -115,7 +115,7 @@ try {
         Invoke-HomeStep 'Web build' $web npm @('run','build')
     }
     if ('cxx' -in $parts) {
-        Invoke-HomeStep 'C++ configure' $root cmake @('--preset','native','-DCEDITOR_SCRIPTING=ON','-DCEDITOR_DEV_MODE=OFF')
+        Invoke-HomeStep 'C++ configure' $root cmake @('--preset','native','-DCONSPIRE_SCRIPTING=ON','-DCONSPIRE_DEV_MODE=OFF')
         Invoke-HomeStep 'C++ build' $root cmake @('--build','build/native','--config','Release')
         Invoke-HomeStep 'C++ tests' $root ctest @('--test-dir','build/native','-C','Release','--output-on-failure','-j','8','--no-tests=error')
     }

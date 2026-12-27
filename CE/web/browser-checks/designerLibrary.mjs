@@ -39,11 +39,11 @@ const stored = (id, presetId) => page.evaluate(async ({ id, presetId }) => {
 const words = async (selector) => (await page.locator(selector).first().innerText()).replace(/\s+/g, ' ').trim();
 
 try {
-  const text = readFileSync(new URL('../../panels/Components/Knob/Knob Touch.cepanel', import.meta.url), 'utf8');
+  const text = readFileSync(new URL('../../panels/Components/Knob/Knob Touch.conspire', import.meta.url), 'utf8');
   const { ids, panelId } = await page.evaluate(async ({ text }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel, openAnimationDesigner } = await window.__ceImport('/src/CE_Application/stores/panels.js');
-    const panel = deserializePanel(text, '/tmp/Knob Touch.cepanel', null);
+    const panel = deserializePanel(text, '/tmp/Knob Touch.conspire', null);
     addPanel(panel);
     openAnimationDesigner(panel.id);
     return { ids: Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id])), panelId: panel.id };

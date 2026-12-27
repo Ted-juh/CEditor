@@ -1,4 +1,4 @@
-# Dot-sourced by package-installer.ps1, after Invoke-Logged.ps1. The checks build-ceditor.cmd asks
+# Dot-sourced by package-installer.ps1, after Invoke-Logged.ps1. The checks build-conspire.cmd asks
 # about before it builds (package-installer.ps1 -Checks):
 #
 #   None   no checks: the build as it always was.

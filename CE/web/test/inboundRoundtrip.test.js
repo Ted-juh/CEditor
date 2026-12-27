@@ -72,7 +72,7 @@ test('writable CC and SysEx parameters come back unchanged or explicitly ambiguo
 });
 
 test('Kronos EXi engines can send identical bytes with different value widths', () => {
-  const profile = read('korg-kronos-exi.ceditor-device.json');
+  const profile = read('korg-kronos-exi.mo-device.json');
   const ids = ['exi1Al1Lfo1.shape', 'exi1Cx3Drawbar.drawbarLevelCurve'];
   const index = buildInboundIndex({ ...profile, parameters: profile.parameters.filter(p => ids.includes(p.id)) });
   const compile = createParameterCompiler(profile);
@@ -85,7 +85,7 @@ test('Kronos EXi engines can send identical bytes with different value widths', 
 });
 
 test('the first letter and the complete SH-201 name share an address, not a length', () => {
-  const profile = read('roland-sh-201.ceditor-device.json');
+  const profile = read('roland-sh-201.mo-device.json');
   const index = buildInboundIndex(profile);
   const compile = createParameterCompiler(profile);
   for (const [parameterId, value] of [['patch.nameChar01', 65], ['patch.name', 'AB']]) {
@@ -95,7 +95,7 @@ test('the first letter and the complete SH-201 name share an address, not a leng
 });
 
 test('the AX-Edge TONE choice is 128 sent as two nibbles', () => {
-  const profile = read('roland-ax-edge.ceditor-device.json');
+  const profile = read('roland-ax-edge.mo-device.json');
   const parameterId = 'part1.portamentoTime';
   const sent = createParameterCompiler(profile)({ parameterId, value: 'tone' });
   assert.equal(sent.transaction.encodedValueHex, '08 00');

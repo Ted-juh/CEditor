@@ -2,7 +2,7 @@
  * What a MIDI message is, in words: the kind, the channel, and what its bytes say.
  *
  * INFOrmant's own, and pure, so it is tested without a window or a synth. It imports nothing:
- * INFOrmant's page must not pull CEditor's editor code into its bundle (test/informantPage.test.js).
+ * INFOrmant's page must not pull CONspire's editor code into its bundle (test/informantPage.test.js).
  */
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];

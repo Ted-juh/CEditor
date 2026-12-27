@@ -1,7 +1,7 @@
 #include "InstrumentHost/PluginWorkerSharedMemory.h"
 #include <iostream>
 
-using namespace ceditor::host::plugin_worker;
+using namespace conspire::host::plugin_worker;
 int main (int argc, char* argv[])
 {
     juce::String error;

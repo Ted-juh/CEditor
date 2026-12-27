@@ -22,9 +22,9 @@
  *
  * WHERE THE PANEL IS. A CLAP on Windows and Linux is one file, and the CLAP folder is shared by
  * every CLAP a user has. A panel loose in that folder would be ambiguous, so the template exporter
- * writes each CLAP into a folder of its own — `<Name>/<Name>.clap` beside `panel.cepanel` and the
+ * writes each CLAP into a folder of its own — `<Name>/<Name>.clap` beside `panel.conspire` and the
  * device profiles — and hosts find it there because the CLAP spec has them search CLAP folders
- * recursively (clap/entry.h). The lookup is PanelIdentitySidecar.h's own: the one .cepanel in the
+ * recursively (clap/entry.h). The lookup is PanelIdentitySidecar.h's own: the one .conspire in the
  * module's directory.
  *
  * WITHOUT A PANEL, NO PLUGIN. A template copied without its panel would otherwise report the
@@ -33,7 +33,7 @@
  * at all (`clapSidecarPluginCount`), which a host shows as a file that contains nothing rather than
  * as a second copy of something else.
  */
-namespace ceditor
+namespace conspire
 {
 
 struct ClapSidecarDescriptor
@@ -90,4 +90,7 @@ void applyClapSidecarIdentity (Descriptor& descriptor)
     descriptor.version = sidecar.version.c_str();
 }
 
-} // namespace ceditor
+} // namespace conspire
+
+// JUCE/VENDORED.md: our patches in vendored JUCE and the CLAP wrapper name `ceditor::`.
+namespace ceditor = conspire;

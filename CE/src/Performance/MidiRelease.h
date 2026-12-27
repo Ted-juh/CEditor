@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 inline bool isMidiRelease (const std::uint8_t* data, int size) noexcept
 {

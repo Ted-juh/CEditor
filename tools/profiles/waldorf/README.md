@@ -50,7 +50,7 @@ which for the Blofeld's edit buffer is `7F`, the value always accepted.
 | 1 | `read-waldorf-text.mjs` | A sound dump typed byte by byte (the Microwave's text file, the Wave's PDF) and its modifier table → the rows as printed. Decides nothing. |
 | 2 | `import-waldorf.mjs` | Writes `tables/<name>.json`: those, with the document's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the document, the rows the reader cannot split, the choices the specification describes in words, the groups. |
-| 4 | `build-waldorf-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-waldorf-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ```bash
 node tools/profiles/waldorf/import-waldorf.mjs blofeld Blofeld_sysex_v1_04.pdf
@@ -162,7 +162,7 @@ as stored, and nothing is read on connect, which would put P.1 on the panel what
 playing. A program dump sent from the Pulse's panel is the current program, edits and all, and is read
 as it arrives. Its Controller Dump (and the request for it, `$4B`) sends the program as these same
 control changes; a request answered by control changes is not something a profile can wait for, so
-it is not laid out, but CEditor follows the controllers as they come.
+it is not laid out, but CONspire follows the controllers as they come.
 
 The performance controllers (Mod Wheel, Breath Control, Main Volume, Sustain Switch) and the channel
 mode messages are left out by name, as on the other charts.

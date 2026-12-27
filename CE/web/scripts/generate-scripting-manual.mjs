@@ -126,7 +126,7 @@ const MODULE_INTROS = {
     + 'end\n'
     + '```',
   'ce.ci': 'MIDI-CI lets a script ask a device who it is, read and change its properties, follow them as they change, and turn its profiles on and off. Most synths do not speak MIDI-CI, and say nothing: an empty answer to `discover` is the usual one.\n\n'
-    + 'A device is found by `discover`, and named by its `muid`, a number it keeps until it is switched off. `get`, `set` and `subscribe` work on its named resources (property exchange): `DeviceInfo`, `ResourceList`, controller and program lists, and resources of its own whose names start with `X-`. `profiles` and `setProfile` work on its MIDI-CI profiles, agreed ways for a device to behave, which are not CEditor\'s device profiles.\n\n'
+    + 'A device is found by `discover`, and named by its `muid`, a number it keeps until it is switched off. `get`, `set` and `subscribe` work on its named resources (property exchange): `DeviceInfo`, `ResourceList`, controller and program lists, and resources of its own whose names start with `X-`. `profiles` and `setProfile` work on its MIDI-CI profiles, agreed ways for a device to behave, which are not CONspire\'s device profiles.\n\n'
     + 'Nothing waits: every command that talks to a device returns at once and calls its function when the answer comes, or when it does not, after a timeout. The talking is done once, in the device layer, so the editor, the player and an exported plug-in, window open or shut, see the same devices and answers. It goes out on the role\'s own MIDI ports. Not yet tried against a real MIDI-CI device.\n\n'
     + '```lua\n'
     + '-- Lua: find the synth, and show the first four of its program names\n'
@@ -476,7 +476,7 @@ function componentChapter(byModule, label) {
   });
   return `## Commands: ${label}
 
-Many of CEditor's ready-made components — the Arpeggiator, the Envelope, the LCD and the rest —
+Many of CONspire's ready-made components — the Arpeggiator, the Envelope, the LCD and the rest —
 can be driven from a script. Each component has a module of its own, named after it:
 \`ce.components.arp.pattern("myArp", "up")\` sets the pattern of the arpeggiator called
 \`myArp\`. They all follow the same pattern:
@@ -549,9 +549,9 @@ export function generateManual() {
 
   const hooks = LIFECYCLE_HOOKS.map((h) => memberEntry({ ...h, kind: 'lifecycle' }, 3)).join('\n');
 
-  return `# CEditor Scripting Manual
+  return `# CONspire Scripting Manual
 
-This manual explains how to add behaviour to a CEditor panel with scripts, and describes every
+This manual explains how to add behaviour to a CONspire panel with scripts, and describes every
 command a script can use.
 
 It has two parts. **Part 1** explains scripting from the ground up: what a script is, when it
@@ -559,7 +559,7 @@ runs, how it changes controls, and how it talks to your synth. Read it in order 
 **Part 2** is the reference: every hook, event and command, grouped by what it is for, so you can
 look things up as you work.
 
-Never written a CEditor script before? [Getting started](scripting-getting-started.md) walks you
+Never written a CONspire script before? [Getting started](scripting-getting-started.md) walks you
 through the screens step by step, and the [cookbook](scripting-cookbook.md) has ready-made
 recipes for common jobs.
 
@@ -643,7 +643,7 @@ right is the code, with three settings above it:
 
 - **Runs on** — the one event or hook this script answers, such as \`onValueChanged\` or
   \`onPanelReady\`. The script defines a function with exactly that name, and that is the function
-  CEditor calls. [Chapter 3](#3-when-a-script-runs) explains what this means.
+  CONspire calls. [Chapter 3](#3-when-a-script-runs) explains what this means.
 - **Attached control** — for a script in the Runtime group, which control it listens to. A new
   script starts as **Any control**, which means it runs for every control on the panel. Pick your
   control here unless that is what you want.
@@ -664,7 +664,7 @@ Scripts are saved inside the panel file and go into the exported plugin with it.
 ### Trying a script out
 
 Turn on the panel **preview** and use the panel; there is nothing to build. The first time, and
-again after every change to the code, CEditor pauses the scripts and shows a notice asking whether you
+again after every change to the code, CONspire pauses the scripts and shows a notice asking whether you
 trust them (on the canvas, a card in its bottom-left corner). Press **Enable scripts for this session** to run them. It asks because a script can send
 MIDI to your instruments.
 
@@ -681,7 +681,7 @@ settings saved with \`ce.storage.saveSetting\`.
 ## 3. When a script runs
 
 A script does nothing until something calls it. Each script is called for **one** moment: the event
-or hook in its **Runs on** setting. It defines a function with that name, and CEditor calls that
+or hook in its **Runs on** setting. It defines a function with that name, and CONspire calls that
 function every time the moment comes round. There are two kinds of moment.
 
 ### Hooks: moments in the panel's life
@@ -743,7 +743,7 @@ never called. To react to a second event, give it a script of its own, or listen
 
 ### Listening with on
 
-\`on(target, event, fn)\` asks CEditor to call \`fn\` whenever \`event\` happens on \`target\`. Name the
+\`on(target, event, fn)\` asks CONspire to call \`fn\` whenever \`event\` happens on \`target\`. Name the
 event by its handler name, such as \`"onValueChanged"\`; \`target\` is a control's name, or \`"*"\` for
 anything. Put \`on\` calls at the top of a script, outside any function, so they are set up once,
 when the script loads:
@@ -790,7 +790,7 @@ set("cutoff.value", 8000)
 set("button2.background.fill.colour", "#5B9BD5")
 \`\`\`
 
-Upper and lower case do not matter in a path. When you rename a control, CEditor updates the
+Upper and lower case do not matter in a path. When you rename a control, CONspire updates the
 name in every script for you. A path that leads nowhere is not an error: \`get\` returns nothing,
 and \`set\` writes a line to the script console and carries on. So check what \`get\` gave you before
 doing arithmetic with it.
@@ -889,7 +889,7 @@ function onClick(mouse) {
 For anything the device profile does not cover, send the message directly: \`sendCC\`,
 \`sendNRPN\`, \`sendNote\`, \`sendProgramChange\`, \`sendSysex\` and the rest of
 ${moduleLink('ce.midi')}. MIDI channels are always numbered 1 to 16, as on the
-synth's display; CEditor does the conversion.
+synth's display; CONspire does the conversion.
 
 \`\`\`lua
 sendCC(1, 74, 100)          -- CC 74, value 100, on channel 1
@@ -912,7 +912,7 @@ sends everything inside \`fn\` to another device.
 
 ## 6. Hearing from your synth
 
-When the synth sends something, CEditor raises an event. Start with the events at the top of this
+When the synth sends something, CONspire raises an event. Start with the events at the top of this
 list — they arrive already decoded by the device profile — and use the raw ones only for things the
 profile does not describe:
 
@@ -990,7 +990,7 @@ and stepping a pattern, but not for timing audio: leave that to the synth.
 
 ## 8. Remembering things
 
-Variables in your script last only as long as the script does. CEditor gives you three places to
+Variables in your script last only as long as the script does. CONspire gives you three places to
 keep things for longer:
 
 - **\`ce.storage.state\`** keeps values between one run of a handler and the next — a counter, the
@@ -1038,10 +1038,10 @@ Most commands also have a **short name** that works on its own: \`sendCC\` for \
 you prefer. Where the short name is different from the end of the full name, the reference says
 what it is — \`deviceRead\` for \`ce.device.read\`, for example.
 
-You do not normally need to think about modules: CEditor switches on the ones your scripts use.
+You do not normally need to think about modules: CONspire switches on the ones your scripts use.
 If you choose them by hand instead, in the **Scripting Modules** list on the Export tab, a command
 from a module you left out does nothing and prints a message naming the module to add. Leaving the
-list empty lets CEditor choose again.
+list empty lets CONspire choose again.
 
 ## 11. Choosing a language
 
@@ -1113,7 +1113,7 @@ The same conventions hold everywhere:
 
 | What | Range or form |
 |---|---|
-| MIDI channel | **1 to 16**, as on the synth (CEditor converts it for the wire) |
+| MIDI channel | **1 to 16**, as on the synth (CONspire converts it for the wire) |
 | CC number, 7-bit value | 0 to 127 |
 | NRPN value | 0 to 16383 (14-bit) |
 | Note number | 0 to 127; middle C is **C4 = 60** |
@@ -1172,8 +1172,8 @@ ${reference()}
 
 # Appendix A: The same script in every language
 
-The script from [chapter 1](#1-what-scripts-are-for), written in every language CEditor supports.
-These are not hand-copied: each one is checked by that language's own tools whenever CEditor is
+The script from [chapter 1](#1-what-scripts-are-for), written in every language CONspire supports.
+These are not hand-copied: each one is checked by that language's own tools whenever CONspire is
 built, so they always work as shown.
 
 ${crossLanguage}
@@ -1217,7 +1217,7 @@ Two more things to know:
 ---
 
 *This manual is generated from the same list of commands the editor uses, so it always matches
-your version of CEditor. To change it, edit \`CE/web/src/CE_Application/scripting/panelApi.js\` or
+your version of CONspire. To change it, edit \`CE/web/src/CE_Application/scripting/panelApi.js\` or
 \`CE/web/scripts/generate-scripting-manual.mjs\` and run \`npm run docs:manual\` in \`CE/web\`.*
 `;
 }

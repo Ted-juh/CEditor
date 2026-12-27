@@ -21,7 +21,7 @@ import { activePanel, panels } from '../src/CE_Application/stores/panels.js';
 import { generatePanelFromProfile, profileById } from '../src/CE_Application/stores/autoPanelActions.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const SOURCE = readFileSync(join(REPO, 'CE/profiles/test/roland-gaia-dpd.ceditor-device.json'), 'utf8');
+const SOURCE = readFileSync(join(REPO, 'CE/profiles/test/roland-gaia-dpd.mo-device.json'), 'utf8');
 const PROFILE = JSON.parse(SOURCE);
 
 test.beforeEach(() => {

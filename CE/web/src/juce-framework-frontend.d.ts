@@ -1,6 +1,6 @@
 /**
  * The JUCE WebView injects this module into generated frontend projects.
- * CEditor keeps the adapter optional, so describe the small relay surface used
+ * CONspire keeps the adapter optional, so describe the small relay surface used
  * by JuceScrub without making the JUCE JavaScript bundle an npm dependency.
  */
 declare module 'juce-framework-frontend' {

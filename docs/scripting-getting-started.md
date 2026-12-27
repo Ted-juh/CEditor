@@ -1,7 +1,7 @@
 # Scripting: getting started
 
 This guide takes you through your first panel script, step by step.
-To do it with CEditor pointing at each click, choose **Help → Tutorials → Your first script**.
+To do it with CONspire pointing at each click, choose **Help → Tutorials → Your first script**.
 Every call used here is described in the [scripting manual](scripting-manual.md).
 More examples are in the [cookbook](scripting-cookbook.md).
 
@@ -100,7 +100,7 @@ Three tools help you while you type:
 
 ## 4. Run it
 
-Turn on the panel **preview**. The first time, CEditor pauses your scripts and shows
+Turn on the panel **preview**. The first time, CONspire pauses your scripts and shows
 a card in the corner of the canvas asking whether you trust them, because a script
 can send MIDI to your instruments. Press **Enable scripts for this session**. It asks again after every
 change to the code. Then move the control: the handler runs, and `reso` follows.

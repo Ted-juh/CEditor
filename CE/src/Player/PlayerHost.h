@@ -22,7 +22,7 @@ public:
     // externalService: when the plugin processor owns the MIDI engine (so it persists window-closed),
     // it passes its service here. nullptr (the standalone) makes PlayerHost own its own.
     explicit PlayerHost (juce::File panelFile = {},
-                         ceditor::device::DeviceProfileService* externalService = nullptr,
+                         conspire::device::DeviceProfileService* externalService = nullptr,
                          const juce::var& document = {});
     ~PlayerHost() override;
 
@@ -83,7 +83,7 @@ public:
     // The instance's two stores ({ panel: {...}, local: {...} }), handed to the page with the panel,
     // and each write the page makes ({ store, key, value } or { store, key, forget: true }) handed
     // back, so the page and the window-closed runtime keep one store between them. Unset (the
-    // CEditor Player app, which has no plug-in instance), the page keeps its own.
+    // CONspire Player app, which has no plug-in instance), the page keeps its own.
     std::function<juce::var()> scriptStores;
     std::function<void (const juce::var& change)> onScriptSetting;
 
@@ -91,7 +91,7 @@ public:
     // What the instance last saved for its scripts (onDawSaveState's merged store), handed to the page
     // with the panel so its scripts start from it; and what the page's scripts would save now
     // (JS "scriptDawState"), handed back so the project saves the state of the scripts that run.
-    // Unset (the CEditor Player app), the page raises neither hook.
+    // Unset (the CONspire Player app), the page raises neither hook.
     std::function<juce::var()> scriptDawState;
     std::function<void (const juce::var& state)> onScriptDawState;
     /** A project restored while the window is open: the page's onDawRestoreState hears it too. */
@@ -102,7 +102,7 @@ public:
     // bank and the program, the spare parameters' assignments), pushed whenever it changes; the
     // page's ce.daw answers from it, as the bridge cannot answer while a script waits. What a page's
     // script changes (JS "dawCommand": a gesture, a name, an assignment, markChanged) goes to the
-    // processor, which pushes the new picture back. Unset (the CEditor Player app), the page has no DAW.
+    // processor, which pushes the new picture back. Unset (the CONspire Player app), the page has no DAW.
     std::function<void (const juce::var& command)> onDawCommand;
     void pushDawInfo (const juce::var& info);
     /** The DAW chose a program and the plug-in has sent it: the page raises dawProgramIn. */
@@ -119,7 +119,7 @@ public:
     // --- Keys for the DAW --------------------------------------------------------------------------
     /** Set by the plug-in's editor: the keys the page does not use go to the host's window, so Space
         starts the transport and the DAW's shortcuts work while the panel has focus. Windows only,
-        where the webview takes every key (HostKeyForwarding.h); elsewhere, and in the CEditor Player
+        where the webview takes every key (HostKeyForwarding.h); elsewhere, and in the CONspire Player
         app, which has no host, the page keeps them. Set before the page loads, which is told. */
     bool forwardKeysToHost = false;
 
@@ -134,8 +134,8 @@ private:
 
     juce::File panelFile;
     juce::String panelJson;
-    std::unique_ptr<ceditor::device::DeviceProfileService> ownedService; // standalone only
-    ceditor::device::DeviceProfileService& service;                      // owned or the processor's
+    std::unique_ptr<conspire::device::DeviceProfileService> ownedService; // standalone only
+    conspire::device::DeviceProfileService& service;                      // owned or the processor's
     std::unique_ptr<juce::WebBrowserComponent> webView;
     std::unique_ptr<juce::Label> statusLabel;
     juce::String webViewProfileName;
@@ -143,5 +143,5 @@ private:
     // ce.file while the window is open (ScriptFiles.h). Declared last, so it goes first: no dialog
     // answers into a host that is half gone. The files chosen go with the window.
     std::shared_ptr<std::unique_ptr<juce::FileChooser>> scriptFileChooser = std::make_shared<std::unique_ptr<juce::FileChooser>>();
-    ceditor::ScriptFiles scriptFiles { ceditor::scriptFileDialog (scriptFileChooser) };
+    conspire::ScriptFiles scriptFiles { conspire::scriptFileDialog (scriptFileChooser) };
 };

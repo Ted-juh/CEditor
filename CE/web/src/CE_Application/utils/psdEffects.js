@@ -5,7 +5,7 @@
 // Photoshop writes some by name ('BlnM.multiply' where older ones wrote 'BlnM.Mltp'), and 31 of
 // psd-tools' 316 test files lose every style that way, ag-psd keeping only the legacy 'lrFX' block,
 // which has no strokes, overlays or gradients. This reads the descriptor itself, either spelling, into
-// the shape ag-psd gives (`layer.effects`), for the styles CEditor draws.
+// the shape ag-psd gives (`layer.effects`), for the styles CONspire draws.
 //
 // The descriptor format is Adobe's (Photoshop File Formats, "Descriptor structure").
 
@@ -70,7 +70,7 @@ export function readDescriptor(view, at) {
   return { value: result, end: r.at };
 }
 
-// Blend modes by Photoshop's four-letter code or by name, as CEditor names them.
+// Blend modes by Photoshop's four-letter code or by name, as CONspire names them.
 const BLEND = {
   Nrml: 'normal', Dslv: 'dissolve', Drkn: 'darken', Mltp: 'multiply', CBrn: 'color burn', linearBurn: 'linear burn',
   darkerColor: 'darker color', Lghn: 'lighten', Scrn: 'screen', CDdg: 'color dodge', linearDodge: 'linear dodge',

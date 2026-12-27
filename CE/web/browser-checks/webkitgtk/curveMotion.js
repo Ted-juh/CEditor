@@ -37,7 +37,7 @@
     const open = async (key) => {
       setPreviewModeEnabled(false);
       await wait(400);
-      const panel = deserializePanel(window.__PANELS[key], `/tmp/${key}.cepanel`, null);
+      const panel = deserializePanel(window.__PANELS[key], `/tmp/${key}.conspire`, null);
       addPanel(panel);
       await wait(1500);
       await trust();

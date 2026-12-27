@@ -21,8 +21,8 @@ void check (bool cond, const juce::String& label)
 
 juce::File sourceRoot()
 {
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT);
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT);
    #else
     return juce::File::getCurrentWorkingDirectory();
    #endif
@@ -31,8 +31,8 @@ juce::File sourceRoot()
 
 int main()
 {
-    using ceditor::ctrl49::Assignment;
-    using ceditor::device::DeviceProfileEngine;
+    using conspire::ctrl49::Assignment;
+    using conspire::device::DeviceProfileEngine;
 
     std::cout << "Ctrl49 multi-synth test\n-----------------------\n";
 
@@ -49,9 +49,9 @@ int main()
     check (rig.pages.size() == 2, "rig has two pages");
 
     // Page 0 inherits the default (GAIA); page 1 overrides to SH-201 with its own role/port.
-    check (rig.pageProfile (0, baseDir).getFileName() == "roland-gaia.ceditor-device.json",
+    check (rig.pageProfile (0, baseDir).getFileName() == "roland-gaia.mo-device.json",
            "page 0 resolves to the GAIA profile");
-    check (rig.pageProfile (1, baseDir).getFileName() == "roland-sh-201.ceditor-device.json",
+    check (rig.pageProfile (1, baseDir).getFileName() == "roland-sh-201.mo-device.json",
            "page 1 overrides to the SH-201 profile");
     check (rig.pageRole (0) == "gaia" && rig.pageRole (1) == "sh201",
            "per-page roles resolve (gaia / sh201)");

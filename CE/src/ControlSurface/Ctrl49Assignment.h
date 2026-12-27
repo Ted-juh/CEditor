@@ -13,7 +13,7 @@
 #include <array>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 struct SlotBinding
@@ -61,4 +61,4 @@ struct Assignment
     juce::StringArray distinctProfilePaths (const juce::File& baseDir) const;
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

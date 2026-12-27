@@ -1,8 +1,8 @@
 // Opt-in acceptance smoke for Hostage's real VST3 process boundary.
 //
-// This executable must never instantiate vendor code itself. It asks CEditorPluginScanner for
+// This executable must never instantiate vendor code itself. It asks HoSTagePluginScanner for
 // one serialized PluginDescription, then gives that opaque XML to IsolatedPluginProxy. The real
-// CEditorPluginWorker owns construction, preparation, processing and state calls. Keeping this
+// HoSTagePluginWorker owns construction, preparation, processing and state calls. Keeping this
 // outside CTest is intentional: a representative installed VST3, its licence state and any UI it
 // opens are properties of the test machine rather than deterministic repository fixtures.
 
@@ -74,9 +74,9 @@ int finish (const SmokeResult& result)
     return result.passed ? 0 : 1;
 }
 
-juce::String scanStatusName (ceditor::host::PluginScannerCoordinator::JobStatus status)
+juce::String scanStatusName (conspire::host::PluginScannerCoordinator::JobStatus status)
 {
-    using Status = ceditor::host::PluginScannerCoordinator::JobStatus;
+    using Status = conspire::host::PluginScannerCoordinator::JobStatus;
     switch (status)
     {
         case Status::ok:            return "ok";
@@ -89,8 +89,8 @@ juce::String scanStatusName (ceditor::host::PluginScannerCoordinator::JobStatus 
     return "failed";
 }
 
-const ceditor::host::PluginClassRecord* chooseClass (
-    const juce::Array<ceditor::host::PluginClassRecord>& classes,
+const conspire::host::PluginClassRecord* chooseClass (
+    const juce::Array<conspire::host::PluginClassRecord>& classes,
     const juce::String& selector)
 {
     if (selector.isNotEmpty())
@@ -123,7 +123,7 @@ std::unique_ptr<juce::AudioProcessor> launchProxy (const juce::File& worker,
                                                    juce::String& error)
 {
     auto launch = std::make_shared<AsyncLaunch>();
-    ceditor::host::IsolatedPluginProxy::launchAsync (
+    conspire::host::IsolatedPluginProxy::launchAsync (
         worker, staging, descriptionXml, sampleRate, blockSize,
         [launch] (std::unique_ptr<juce::AudioProcessor> processor,
                   const juce::String& launchError)
@@ -156,7 +156,7 @@ int main (int argc, char* argv[])
 
     if (argc < 4 || argc > 6)
     {
-        result.detail = "usage: CEditorPluginWorkerRealVstSmoke <scanner.exe> <worker.exe> "
+        result.detail = "usage: HoSTagePluginWorkerRealVstSmoke <scanner.exe> <worker.exe> "
                         "<plugin.vst3> [exact-class-name-or-id] [preset-file]";
         return finish (result);
     }
@@ -192,7 +192,7 @@ int main (int argc, char* argv[])
     }
 
     result.phase = "scan";
-    ceditor::host::PluginScannerCoordinator scannerCoordinator ({
+    conspire::host::PluginScannerCoordinator scannerCoordinator ({
         scanner,
         workspace.getChildFile ("scanner"),
         60'000,
@@ -201,7 +201,7 @@ int main (int argc, char* argv[])
         {}
     });
     const auto scan = scannerCoordinator.runOneJob (module.getFullPathName());
-    if (scan.status != ceditor::host::PluginScannerCoordinator::JobStatus::ok)
+    if (scan.status != conspire::host::PluginScannerCoordinator::JobStatus::ok)
     {
         result.detail = "scanner " + scanStatusName (scan.status) + ": " + scan.detail;
         std::cout << "Workspace retained for diagnosis: " << workspace.getFullPathName() << std::endl;
@@ -233,7 +233,7 @@ int main (int argc, char* argv[])
         return finish (result);
     }
 
-    auto* isolated = dynamic_cast<ceditor::host::IsolatedPluginProxy*> (processor.get());
+    auto* isolated = dynamic_cast<conspire::host::IsolatedPluginProxy*> (processor.get());
     if (isolated == nullptr || ! isolated->workerIsRunning())
     {
         result.detail = "isolated proxy did not retain a running worker after its handshake";
@@ -257,7 +257,7 @@ int main (int argc, char* argv[])
             {
                 juce::DocumentWindow window ("HoSTage editor smoke", juce::Colours::black, 0);
                 auto* editor = processor->createEditorIfNeeded();
-                auto* native = dynamic_cast<ceditor::host::editorSnapshot::ForeignWindowSource*> (editor);
+                auto* native = dynamic_cast<conspire::host::editorSnapshot::ForeignWindowSource*> (editor);
                 juce::Component rack;
                 juce::Viewport dock;
                 rack.addAndMakeVisible (dock);
@@ -298,7 +298,7 @@ int main (int argc, char* argv[])
             processor->getStateInformation (after);
             if (after == before)
                 throw std::runtime_error ("preset returned success without changing the initial sound");
-            const auto preset = ceditor::host::readVendorPreset (juce::File (juce::String::fromUTF8 (argv[5])));
+            const auto preset = conspire::host::readVendorPreset (juce::File (juce::String::fromUTF8 (argv[5])));
             if (preset.sourceType == "h2p")
             {
                 bool changed = false;
@@ -316,7 +316,7 @@ int main (int argc, char* argv[])
             }
             if (preset.sourceType == "spire")
             {
-                const auto controller = ceditor::host::readSpireController (after);
+                const auto controller = conspire::host::readSpireController (after);
                 if (controller.getProperty ("preset_meta", {}).getProperty ("name", {}).toString() != preset.name)
                     throw std::runtime_error ("Spire retained the wrong preset name");
                 for (const auto& property : preset.parameters.getDynamicObject()->getProperties())
@@ -428,7 +428,7 @@ int main (int argc, char* argv[])
                         processor.reset();
                         processor = launchProxy (worker, workspace.getChildFile ("restart-" + juce::String (++restarts)),
                                                  selected->descriptionXml, launchError);
-                        isolated = dynamic_cast<ceditor::host::IsolatedPluginProxy*> (processor.get());
+                        isolated = dynamic_cast<conspire::host::IsolatedPluginProxy*> (processor.get());
                         if (processor == nullptr || isolated == nullptr)
                             throw std::runtime_error ("could not start the worker again");
                         processor->prepareToPlay (sampleRate, blockSize);
@@ -577,7 +577,7 @@ int main (int argc, char* argv[])
                 processor = launchProxy (worker, workspace.getChildFile ("restore-worker"),
                                          selected->descriptionXml, launchError);
                 if (processor == nullptr) throw std::runtime_error ("could not create state-restore worker");
-                isolated = dynamic_cast<ceditor::host::IsolatedPluginProxy*> (processor.get());
+                isolated = dynamic_cast<conspire::host::IsolatedPluginProxy*> (processor.get());
                 processor->prepareToPlay (sampleRate, blockSize);
             }
             processor->setStateInformation (state.getData(), static_cast<int> (state.getSize()));

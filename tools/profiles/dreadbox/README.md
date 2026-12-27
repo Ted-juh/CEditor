@@ -29,7 +29,7 @@ row: every row is the same. The profile cites both files, with both checksums.
 | 1 | `../behringer/read-behringer-tables.mjs` | Each list is read by the Behringer anchored-row reader (`readAnchoredRows`): a row is the line with its number, a long value over several lines around it. |
 | 2 | `import-dreadbox.mjs` | Writes `tables/<name>.json`: the list as printed, with the document's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the document, its pages, its columns, whether its values are spread over 0 - 127. |
-| 4 | `build-dreadbox-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-dreadbox-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## What the builder takes as settled
 

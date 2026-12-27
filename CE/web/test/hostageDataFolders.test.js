@@ -17,11 +17,11 @@ const source = (file) => readFileSync(new URL(`../src/CE_Application/${file}`, i
 test('the state says where the data is and what became of the earlier rig', () => {
   assert.deepEqual(normalizeProductData(undefined), { folder: '', legacy: 'none', legacyFolder: '', legacyFailed: [] });
   assert.deepEqual(normalizeProductData({
-    folder: '/u/CEditorInstrumentHost/products/8F3A', legacy: 'adopted',
-    legacyFolder: '/u/CEditorInstrumentHost', legacyFailed: ['library.db'],
+    folder: '/u/Modus Operandi/HoSTage/products/8F3A', legacy: 'adopted',
+    legacyFolder: '/u/Modus Operandi/HoSTage', legacyFailed: ['library.db'],
   }), {
-    folder: '/u/CEditorInstrumentHost/products/8F3A', legacy: 'adopted',
-    legacyFolder: '/u/CEditorInstrumentHost', legacyFailed: ['library.db'],
+    folder: '/u/Modus Operandi/HoSTage/products/8F3A', legacy: 'adopted',
+    legacyFolder: '/u/Modus Operandi/HoSTage', legacyFailed: ['library.db'],
   });
   assert.equal(normalizeProductData({ legacy: 'something-new' }).legacy, 'none',
     'a state this page does not know offers nothing rather than guessing');

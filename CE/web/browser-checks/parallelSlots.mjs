@@ -15,12 +15,12 @@
 // would rebuild it under each other. A worker's own cache is warm from its last run.
 //
 // Both reach Vite through two variables vite.config.js and browser-checks/vite.config.mjs read:
-// CEDITOR_DEV_PORT and CEDITOR_VITE_CACHE_DIR. Unset, everything is as it was.
+// CONSPIRE_DEV_PORT and CONSPIRE_VITE_CACHE_DIR. Unset, everything is as it was.
 //
-// How many workers: CEDITOR_TEST_JOBS, else half the logical processors, at most eight. Each is a
+// How many workers: CONSPIRE_TEST_JOBS, else half the logical processors, at most eight. Each is a
 // browser and a dev server, and the checks wait on the page more than they compute, but they also
 // time out: half leaves room on a shared runner (2 on CI's four cores; its browser-checks job asks
-// for 3, measured in ci.yml). CEDITOR_TEST_JOBS=1 runs
+// for 3, measured in ci.yml). CONSPIRE_TEST_JOBS=1 runs
 // everything one at a time, as before.
 import os from 'node:os';
 import path from 'node:path';
@@ -30,7 +30,7 @@ const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const MAX_WORKERS = 8;
 
 export function workerCount() {
-  const asked = Number.parseInt(process.env.CEDITOR_TEST_JOBS ?? '', 10);
+  const asked = Number.parseInt(process.env.CONSPIRE_TEST_JOBS ?? '', 10);
   if (Number.isInteger(asked) && asked > 0) return asked;
   const cores = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
   return Math.max(1, Math.min(MAX_WORKERS, Math.floor(cores / 2)));
@@ -42,8 +42,8 @@ export function workerCount() {
  */
 export function slotEnv(slot, { base, cacheName }) {
   return {
-    CEDITOR_DEV_PORT: String(base + slot),
-    CEDITOR_VITE_CACHE_DIR: path.join(WEB_ROOT, 'node_modules', `.vite-${cacheName}-${slot}`),
+    CONSPIRE_DEV_PORT: String(base + slot),
+    CONSPIRE_VITE_CACHE_DIR: path.join(WEB_ROOT, 'node_modules', `.vite-${cacheName}-${slot}`),
   };
 }
 

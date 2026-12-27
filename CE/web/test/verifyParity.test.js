@@ -150,7 +150,7 @@ test('byte widths and dump lengths follow the encodings', () => {
 });
 
 test('the GAIA profile\'s dump lengths add up as its layout says', () => {
-  const profile = JSON.parse(readFileSync(join(here, '..', '..', 'profiles', 'test', 'roland-gaia-sh01.ceditor-device.json'), 'utf8'));
+  const profile = JSON.parse(readFileSync(join(here, '..', '..', 'profiles', 'test', 'roland-gaia-sh01.mo-device.json'), 'utf8'));
   const encodings = {};
   for (const p of profile.parameters) encodings[p.id] = p.encoding;
   const dumps = verifyDumps({ dumps: profile.dumpDefinitions, requests: profile.requests, encodings });
@@ -270,7 +270,7 @@ import sys, json
 class _Bridge:
     def __getattr__(self, name):
         return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:

@@ -2,7 +2,7 @@
 //
 // Settings → Fonts could always take a Google font by name; Settings → Icons could only take files,
 // so using one of Google's icons meant a trip to fonts.google.com/icons, a download and an import.
-// This is the icon half of the same idea: search the names, pick a style, and CEditor fetches the
+// This is the icon half of the same idea: search the names, pick a style, and CONspire fetches the
 // SVG itself and keeps it, so the internet is needed once, when the icon is added.
 //
 // WHERE THE FILES COME FROM. Google serves every Material Symbol as a single SVG on fonts.gstatic.com,

@@ -1,6 +1,6 @@
 #include "Entitlements.h"
 
-namespace ceditor::licensing
+namespace conspire::licensing
 {
 
 juce::String featureName (Feature feature)
@@ -95,4 +95,4 @@ juce::StringArray neverGated()
     };
 }
 
-} // namespace ceditor::licensing
+} // namespace conspire::licensing

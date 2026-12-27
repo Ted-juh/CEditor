@@ -3,7 +3,7 @@
    * The animation preset library (stores/animationPresetLibrary.js), and the form that saves one.
    *
    * Library: Mine (your library, on this machine) and This panel (what the panel carries, which is
-   * what its linked animations follow), each preset with Apply, Export and Remove; Import a .ceanim;
+   * what its linked animations follow), each preset with Apply, Export and Remove; Import a .mo-anim;
    * and, when the panel carries presets you lack — a panel someone sent you — the offer to add them.
    * Then each component's built-in presets (stores/animationPresetLibrary.js COMPONENT_PRESETS), under
    * its name and by group: Knob › Numbers, Ticks, Touch… Each says what plays it and what it does,
@@ -73,7 +73,7 @@
 
   async function exportPreset(preset) {
     const result = await saveTypedDocumentAs('animationPreset', preset.name, presetFileText(preset));
-    if (result.ok) onreport(`${preset.name} saved as ${result.name || 'a .ceanim file'}.`);
+    if (result.ok) onreport(`${preset.name} saved as ${result.name || 'a .mo-anim file'}.`);
     else if (!result.cancelled) onreport(`${preset.name} could not be saved.`);
   }
 
@@ -198,7 +198,7 @@
           </span>
         </div>
       {:else}
-        <p class="none">None yet. Save one from an animation, or import a .ceanim file.</p>
+        <p class="none">None yet. Save one from an animation, or import a .mo-anim file.</p>
       {/each}
     </div>
     <div class="sect">

@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Kinetic section, none of it the p
 });
 
 test('a preset file keeps only the words and switches the box knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Kinetic.demo': 'throw' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Kinetic.demo': 'fling', 'Kinetic.ghosts': 'yes' }).fields, { 'Kinetic.demo': 'fling' });
   assert.equal(read({ 'Kinetic.gravity': 1 }), null, 'its physics are not a preset\'s to set');

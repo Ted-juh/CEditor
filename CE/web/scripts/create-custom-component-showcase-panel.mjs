@@ -16,9 +16,9 @@ import { materializedCustomComponentSnapshot } from '../src/CE_Application/utils
 import { instantiateCustomComponentPackageControl } from '../src/CE_Application/utils/customComponentPackage.js';
 import { resolveInteractiveControl } from '../src/CE_Application/utils/interactionRuntime.js';
 
-const OUTPUT_PANEL = 'C:/tmp/CEditor_Custom_Component_Showcase.cepanel';
-const OUTPUT_REPORT = 'C:/tmp/CEditor_Custom_Component_Showcase.report.json';
-const THREE_VALUE_PACKAGE = 'C:/tmp/circular-three-value-slider.ceditor-component.json';
+const OUTPUT_PANEL = 'C:/tmp/CONspire_Custom_Component_Showcase.conspire';
+const OUTPUT_REPORT = 'C:/tmp/CONspire_Custom_Component_Showcase.report.json';
+const THREE_VALUE_PACKAGE = 'C:/tmp/circular-three-value-slider.mo-component.json';
 
 function setAtPath(object, path, value) {
   const parts = String(path).split('.');
@@ -233,7 +233,7 @@ function buildCleanPanel(threeValueControl = null) {
   panel.resizable = true;
   panel.minWidth = 1100;
   panel.minHeight = 700;
-  panel.author = 'CEditor / Codex';
+  panel.author = 'CONspire / Codex';
   panel.description = 'Clean gallery panel for custom components: LED rings, circular sliders, grids, piano bars, filmstrips, multi-value controls, and public API routes.';
   panel.bgColour = 'FF15191D';
   panel.gridEnabled = false;
@@ -441,7 +441,7 @@ function buildPanel(threeValueControl = null) {
   panel.resizable = true;
   panel.minWidth = 980;
   panel.minHeight = 620;
-  panel.author = 'CEditor / Codex';
+  panel.author = 'CONspire / Codex';
   panel.description = 'A stress-test panel for generated custom components, public value channels, generators, hit zones, filmstrips, and component-to-component routes.';
   panel.bgColour = 'FF15191D';
   panel.gridEnabled = false;
@@ -623,7 +623,7 @@ function buildPanel(threeValueControl = null) {
       72,
       { size: 12, colour: 'FFD6E0EA', background: '33182028', borderEnabled: true, paddingLeft: 12 }),
     label('release_note',
-      'Open this .cepanel in the release app, switch to preview/run mode, then drag the controls. The generator layers and links are part of the saved panel.',
+      'Open this .conspire in the release app, switch to preview/run mode, then drag the controls. The generator layers and links are part of the saved panel.',
       238,
       664,
       820,

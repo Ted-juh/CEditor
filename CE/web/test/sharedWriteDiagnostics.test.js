@@ -43,7 +43,7 @@ test('other errors are left alone', () => {
 });
 
 test('a write into a section GAIA\'s controls share is the error it explains', () => {
-  const rel = 'CE/panels/Roland GAIA SH-01.cepanel';
+  const rel = 'CE/panels/Roland GAIA SH-01.conspire';
   const panel = deserializePanel(readText(path.join(REPO, rel)), rel, null);
   // The first section of any control that is shared, and a plain value in it.
   const section = panel.controls.flatMap((c) => Object.values(c._children))

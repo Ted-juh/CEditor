@@ -27,7 +27,7 @@
  #include <X11/extensions/shape.h>
 #endif
 
-namespace ceditor::host
+namespace conspire::host
 {
 using namespace plugin_worker;
 
@@ -1828,4 +1828,4 @@ bool IsolatedPluginProxy::applyVstPreset (const juce::File& presetFile)
     throw std::runtime_error (error.toStdString());
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

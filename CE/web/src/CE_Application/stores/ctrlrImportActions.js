@@ -9,7 +9,7 @@
 //   S2  harvest  its modulators as a device profile, saved into the engine as a new profile
 //                (DeviceProfileService gives it a file of its own on its first save)
 //   S3  rebuild  its components as controls on a new panel, bound to that profile's parameters
-//   S4  Lua      a control whose MIDI the panel's Lua sends is run, in CEditor's Lua against a stand-in
+//   S4  Lua      a control whose MIDI the panel's Lua sends is run, in CONspire's Lua against a stand-in
 //                for Ctrlr (ctrlrImport/learn.js), and what it sends becomes a parameter where the bytes
 //                follow from its value; every method's text also goes into the panel's notes
 //

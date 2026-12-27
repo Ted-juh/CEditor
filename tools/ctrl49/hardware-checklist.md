@@ -31,15 +31,15 @@ The big dial under the screen moves five at a time.
 - [ ] Build on Windows, in a Developer shell (the root `CLAUDE.md` says why a plain PowerShell
       picks up MinGW and fails late):
 
-      cmake --preset native -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF
-      cmake --build --preset native-release --target CEditor Ctrl49ScreenLab
+      cmake --preset native -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF
+      cmake --build --preset native-release --target CONspire Ctrl49ScreenLab
 
-- [ ] Close VIP, the DAW and any other CEditor: one program owns the keyboard's screen at a time.
+- [ ] Close VIP, the DAW and any other CONspire: one program owns the keyboard's screen at a time.
 - [ ] Connect the CTRL49 before starting anything.
 
 ## 1. HoSTage's pages on the keyboard
 
-Start HoSTage (it is no longer a tab in CEditor), then open the **Controller** workspace. The CTRL49 screen card
+Start HoSTage (it is no longer a tab in CONspire), then open the **Controller** workspace. The CTRL49 screen card
 is at the bottom.
 
 - [x] The card says **Showing on the keyboard too**, and the keyboard shows the same page.
@@ -195,7 +195,7 @@ takes the keyboard's screen, so close HoSTage and open it again to watch it from
 results are in the [README](README.md#still-requires-hardware-open-phase-3-measurements). The
 steps stay here for a different unit or firmware.
 
-Close CEditor first. The full procedure, and what each number means, is
+Close CONspire first. The full procedure, and what each number means, is
 [Stress testing them on the keyboard](screen-lab/feature-mockups/README.md#stress-testing-them-on-the-keyboard).
 The short version:
 
@@ -213,8 +213,8 @@ The short version:
 
 ## 3. The largest page script the keyboard takes
 
-Close CEditor, VIP and your DAW first, and switch the CTRL49 off and on, so nothing from an
-earlier session is in its memory. Then, in the VS 2022 prompt, in your CEditor folder:
+Close CONspire, VIP and your DAW first, and switch the CTRL49 off and on, so nothing from an
+earlier session is in its memory. Then, in the VS 2022 prompt, in your CONspire folder:
 
     build\native\Release\Ctrl49ScreenLab.exe size > %TEMP%\size-log.txt 2>&1
 
@@ -234,7 +234,7 @@ last. When the prompt comes back, `notepad %TEMP%\size-log.txt`. The last line i
 
 ## 4. HoSTage Live: four more mockups
 
-Close CEditor, VIP and your DAW first. Double-click `tools\ctrl49\Start_CTRL49_Feature_Mockups.cmd`
+Close CONspire, VIP and your DAW first. Double-click `tools\ctrl49\Start_CTRL49_Feature_Mockups.cmd`
 and press **5** (HoSTage Live). Page Left / Right walks the four pages. What each should look like
 is in `tools\ctrl49\screen-lab\feature-mockups\hostage-live\preview-*.png`.
 
@@ -257,7 +257,7 @@ is in `tools\ctrl49\screen-lab\feature-mockups\hostage-live\preview-*.png`.
 
 ## 5. The smooth envelope
 
-Close CEditor, VIP and your DAW first. Double-click `tools\ctrl49\Start_CTRL49_Machined_Metal.cmd`,
+Close CONspire, VIP and your DAW first. Double-click `tools\ctrl49\Start_CTRL49_Machined_Metal.cmd`,
 press Page Right twice to AMP ENVELOPE, and turn knobs 1-4 (attack, decay, sustain, release).
 
 - [ ] The green curve is one smooth line with soft edges, no staircase and no gaps, at every
@@ -320,7 +320,7 @@ a plug-in loaded and a control page assigned to it. On the keyboard:
 
 The stress page decoded eight 1 MB blocks and drew none of them. It now decodes two kinds, at two
 times, so one run says why (`tools/ctrl49/README.md`, "Why the blocks did not draw"). Close
-CEditor, VIP and your DAW first. In the VS 2022 prompt, in your CEditor folder:
+CONspire, VIP and your DAW first. In the VS 2022 prompt, in your CONspire folder:
 
     build\native\Release\Ctrl49ScreenLab.exe stress tools\ctrl49\screen-lab > %TEMP%\stress-log.txt 2>&1
 
@@ -338,7 +338,7 @@ bottom left: **EARLY** with an **F** and a **T** over two places for a square, a
 ## 8. Pictures uploaded while a page runs
 
 What a SECTION page (a plug-in's own window) and a LABELS page (words in the app's typeface)
-would need. Close CEditor, VIP and your DAW first. In the VS 2022 prompt, in your CEditor folder:
+would need. Close CONspire, VIP and your DAW first. In the VS 2022 prompt, in your CONspire folder:
 
     build\native\Release\Ctrl49ScreenLab.exe upload tools\ctrl49\screen-lab > %TEMP%\upload-log.txt 2>&1
 

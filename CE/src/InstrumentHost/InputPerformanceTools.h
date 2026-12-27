@@ -2,7 +2,7 @@
 #include "BeatboxCapture.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // One live input's session-only pedal looper and muting tuner. Allocation and pitch
 // analysis happen on the controlling thread. Stored audio never enters the rack document.

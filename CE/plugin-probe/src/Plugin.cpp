@@ -14,7 +14,7 @@ using probe::Knob;
 constexpr clap_id cutoff = 1;
 const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr };
 const clap_plugin_descriptor_t descriptor {
-    CLAP_VERSION, "org.tedjuh.panel-probe", "Panel Probe", "Tedjuh",
+    CLAP_VERSION, "org.tedjuh.panel-probe", "Panel Probe", "Modus Operandi",
     "https://github.com/Ted-juh/CEditor", "", "", "0.1.0", "One knob sending MIDI CC 74", features
 };
 

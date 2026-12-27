@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 /** A moduleinfo snapshot path as the SDK writes it, relative to the BUNDLE
@@ -66,4 +66,4 @@ inline juce::File validatedVst3Snapshot (const juce::File& moduleFileOrBundle,
     return candidate;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

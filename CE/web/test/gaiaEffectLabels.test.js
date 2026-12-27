@@ -131,7 +131,7 @@ test('the table matches the profile about which types exist', () => {
   // rather than the panel, because the type selectors are custom LED columns and carry their
   // options inside the component rather than in a Value.rows list.
   const profile = JSON.parse(readFileSync(
-    path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json'), 'utf8'));
+    path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.mo-device.json'), 'utf8'));
   const byId = new Map(profile.parameters.map((p) => [p.id, p]));
 
   for (const [effect, types] of Object.entries(EFFECT_PARAMETER_NAMES)) {
@@ -368,7 +368,7 @@ test('the probe reads the WHOLE block, not just the four the panel shows', () =>
 
 test('the probe addresses the profile\'s real request and parameter ids', () => {
   const profile = JSON.parse(readFileSync(
-    path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json'), 'utf8'));
+    path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.mo-device.json'), 'utf8'));
   const requests = new Set(profile.requests.map((r) => r.id));
   const parameters = new Set(profile.parameters.map((p) => p.id));
 

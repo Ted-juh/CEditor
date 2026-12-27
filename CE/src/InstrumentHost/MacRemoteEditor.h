@@ -17,7 +17,7 @@
 - (void)invalidate;
 @end
 
-namespace ceditor::host::macEditor
+namespace conspire::host::macEditor
 {
 // Some vendor frameworks reject synthetic events unless their window is the
 // frontmost native window at that point. In the worker only, virtualise that

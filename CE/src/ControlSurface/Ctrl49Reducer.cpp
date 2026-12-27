@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -219,4 +219,4 @@ Bytes Ctrl49Reducer::displayArguments() const
     return result;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

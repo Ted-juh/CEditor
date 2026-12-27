@@ -27,7 +27,7 @@ public:
           windowStateFile (std::move (stateFile))
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new ceditor::host::HostRuntimeShell(), true);
+        setContentOwned (new conspire::host::HostRuntimeShell(), true);
         setResizable (true, true);
         if (! restoreWindowStateFromString (windowStateFile.loadFileAsString()))
             centreWithSize (getWidth(), getHeight());
@@ -69,9 +69,9 @@ public:
     {
         // A player is called what it was named when it was made (hostage.json), not what the
         // program it was copied from was compiled as.
-        const auto manifest = ceditor::host::readHostageManifest();
+        const auto manifest = conspire::host::readHostageManifest();
         const auto programDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
-        const auto dataDir = ceditor::host::dataDirectoryFor (manifest, programDir, ceditor::host::hostDataRoot());
+        const auto dataDir = conspire::host::dataDirectoryFor (manifest, programDir, conspire::host::hostDataRoot());
         mainWindow = std::make_unique<HostRuntimeWindow> (
             manifest.productName.isNotEmpty() ? manifest.productName : getApplicationName(),
             dataDir.getChildFile ("window-state.txt"));
@@ -81,7 +81,7 @@ public:
     void systemRequestedQuit() override
     {
         if (mainWindow != nullptr)
-            static_cast<ceditor::host::HostRuntimeShell*> (mainWindow->getContentComponent())->requestClose();
+            static_cast<conspire::host::HostRuntimeShell*> (mainWindow->getContentComponent())->requestClose();
     }
 
 private:

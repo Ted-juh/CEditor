@@ -206,7 +206,7 @@ export async function checkBank(profile, messages, { adapter } = {}) {
 }
 
 function loadProfile(arg) {
-  const file = arg.endsWith('.json') ? resolve(arg) : join(PROFILES, `${arg}.ceditor-device.json`);
+  const file = arg.endsWith('.json') ? resolve(arg) : join(PROFILES, `${arg}.mo-device.json`);
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 

@@ -32,7 +32,7 @@
 // All host-facing setters are atomic; InstrumentRackHost owns policy (solo math, panic
 // ordering) and calls down.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 // The head of one part's MIDI path. Stage 1 made it the zone filter; Stage 6 makes it the
@@ -262,7 +262,7 @@ public:
         midi.swapWith (merged);
     }
 
-    const juce::String getName() const override               { return "CEditor Part MIDI Filter"; }
+    const juce::String getName() const override               { return "CONspire Part MIDI Filter"; }
     bool acceptsMidi() const override                         { return true; }
     bool producesMidi() const override                        { return true; }
     bool isMidiEffect() const override                        { return true; }
@@ -421,7 +421,7 @@ public:
         midi.swapWith (combined);
     }
 
-    const juce::String getName() const override               { return "CEditor Performance Engine"; }
+    const juce::String getName() const override               { return "CONspire Performance Engine"; }
     bool acceptsMidi() const override                         { return true; }
     bool producesMidi() const override                        { return true; }
     bool isMidiEffect() const override                        { return true; }
@@ -520,7 +520,7 @@ public:
             sink (rechannelled);
     }
 
-    const juce::String getName() const override               { return "CEditor Hardware MIDI Send"; }
+    const juce::String getName() const override               { return "CONspire Hardware MIDI Send"; }
     bool acceptsMidi() const override                         { return true; }
     bool producesMidi() const override                        { return false; }
     bool isMidiEffect() const override                        { return true; }
@@ -712,7 +712,7 @@ public:
         if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);
     }
 
-    const juce::String getName() const override               { return "CEditor Part Gain/Pan"; }
+    const juce::String getName() const override               { return "CONspire Part Gain/Pan"; }
     bool acceptsMidi() const override                         { return false; }
     bool producesMidi() const override                        { return false; }
     double getTailLengthSeconds() const override              { return 0.0; }
@@ -756,4 +756,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GainPanProcessor)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

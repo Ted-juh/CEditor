@@ -78,7 +78,7 @@ export function savePanel(panelId, filePath, data) {
 }
 
 /**
- * Build a VST3 from the given panel document. C++ writes the JSON to a temp .cepanel, then runs
+ * Build a VST3 from the given panel document. C++ writes the JSON to a temp .conspire, then runs
  * tools/scripts/export-panel-vst3.mjs (npm build + cmake). Streams 'buildProgress' { line } and
  * a final 'buildComplete' { ok, code, message, path }. `guid` is the panel's stable export GUID.
  */
@@ -833,7 +833,7 @@ export function onUpdateCheckResult(callback) {
   return () => window.__JUCE__.backend.removeEventListener(token);
 }
 
-// --- Panel packages (.cepanelpkg) ---
+// --- Panel packages (.conspirepkg) ---
 // A shareable panel with its images embedded. Both of these are dialogs and nothing more: the
 // package text goes out as the payload, and an opened package comes back as a path that the web
 // side reads through requestFileData.

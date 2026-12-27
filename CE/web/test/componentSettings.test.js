@@ -181,8 +181,8 @@ test('on export, every setting\'s default becomes what the component shows', () 
   assert.deepEqual(componentExportDetails(live(), get(customComponentLibrary), 'Cutoff Knob'),
     { description: 'A knob for the filter.', category: 'display', tags: 'knob, filter', author: 'Tester', license: 'CC0' });
   // The dock Library tab's file actions name their files as Export does.
-  assert.equal(saveLibraryEntryToFile(saved), 'Cutoff Knob-1.0.0.ceditor-component.json');
-  assert.match(exportWholeLibrary(get(customComponentLibrary)), /^ceditor-component-library-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(saveLibraryEntryToFile(saved), 'Cutoff Knob-1.0.0.mo-component.json');
+  assert.match(exportWholeLibrary(get(customComponentLibrary)), /^conspire-component-library-\d{4}-\d{2}-\d{2}\.json$/);
 });
 
 // --- Where it is ---------------------------------------------------------------------------------

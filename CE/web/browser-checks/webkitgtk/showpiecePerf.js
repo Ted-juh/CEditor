@@ -6,7 +6,7 @@
 // panel every frame.
 //
 // Serve the editor in production mode for this (`NODE_ENV=production npx vite --port 5181`, with a Vite cache of
-// its own in CEDITOR_VITE_CACHE_DIR): a plain dev server runs Svelte's development build, which collects a stack
+// its own in CONSPIRE_VITE_CACHE_DIR): a plain dev server runs Svelte's development build, which collects a stack
 // trace for a state written over and over, and under SES that cost a quarter of a knob turn in Chromium that the
 // app never pays (the record says more).
 //
@@ -50,7 +50,7 @@
     const open = async (key) => {
       setPreviewModeEnabled(false);
       await wait(400);
-      const panel = deserializePanel(window.__PANELS[key], `/tmp/${key}.cepanel`, null);
+      const panel = deserializePanel(window.__PANELS[key], `/tmp/${key}.conspire`, null);
       addPanel(panel);
       editorZoom.set(100);
       await wait(2500);

@@ -1,4 +1,4 @@
-// Emit the C++ engine's legacy profile format (.ceditor-device.json) FROM a resolved DPD profile,
+// Emit the C++ engine's legacy profile format (.mo-device.json) FROM a resolved DPD profile,
 // so OUTBOUND is also DPD-sourced (single source of truth) without rewriting the engine.
 // Writes a NEW id (roland-gaia-dpd) so the working profile is untouched. Outbound is already
 // proven byte-identical (verify.mjs); this lets the live engine consume the DPD too.
@@ -18,7 +18,7 @@ const legacyId = id.replace(/\./g, '-') + '-dpd';
 const legacy = buildLegacyProfile(resolved, { legacyId, log: (m) => console.log('  ' + m) });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const out = join(HERE, '..', '..', 'profiles', 'test', legacyId + '.ceditor-device.json');
+const out = join(HERE, '..', '..', 'profiles', 'test', legacyId + '.mo-device.json');
 writeFileSync(out, JSON.stringify(legacy, null, 2));
 console.log(`wrote ${out}`);
 console.log(`  ${legacy.parameters.length} params; sample addresses: ` +

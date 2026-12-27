@@ -1,5 +1,5 @@
 /**
- * panelFormat.js — the .cepanel format version, the migrations between versions, and the check
+ * panelFormat.js — the .conspire format version, the migrations between versions, and the check
  * that a document is shaped like a panel before anything reads it.
  *
  * VERSIONS. A document carries `formatVersion`. One without it predates the field and is version 1.
@@ -7,7 +7,7 @@
  * version up to it, in order, once — MIGRATIONS[n] takes a version-n document to n+1. Before this,
  * conversions ran on every load whatever the document's age (a dotted-names check on every open of
  * every panel, forever) and there was no way to tell a converted document from an old one, or to
- * know that a document came from a newer CEditor at all.
+ * know that a document came from a newer CONspire at all.
  *
  * Adding one: bump PANEL_FORMAT_VERSION and register the step under the OLD number. A step gets a
  * deep copy of a document of exactly that version, in document form (sparse controls — see
@@ -38,11 +38,11 @@ const MIGRATIONS = {
   // was converted with them (utils/controlNames.js has the reasoning and the list).
   1: (doc) => migrateDottedControlNames(doc),
   // 2 -> 3: a drawing more than one control uses is written once (stores/documentDrawings.js). No
-  // step: a version-2 document has no table to convert. The number moves so that an older CEditor,
+  // step: a version-2 document has no table to convert. The number moves so that an older CONspire,
   // which would open such a file with every shared drawing missing, says a newer one wrote it.
   // 3 -> 4: the entries of a control's lists are written as a diff against a baseline
   // (stores/documentEntries.js). No step, for the same reason: a version-3 document's entries are
-  // whole, and are read as they are. An older CEditor would open a version-4 file with the
+  // whole, and are read as they are. An older CONspire would open a version-4 file with the
   // defaults of every binding, grab area, channel and choice missing.
   // 4 -> 5: a Background's `mode` is gone. What it decided for a part saved without layer flags is
   // written into the flags, and the key is removed everywhere (utils/fillLayers.js).
@@ -117,7 +117,7 @@ export function validatePanelDocument(doc) {
 }
 
 /**
- * Parse, migrate and check a .cepanel's text. Returns `{ doc, migration, error }`: `doc` is the
+ * Parse, migrate and check a .conspire's text. Returns `{ doc, migration, error }`: `doc` is the
  * migrated document or null, and `error` is a sentence for a person when it is null.
  */
 export function readPanelDocument(json) {

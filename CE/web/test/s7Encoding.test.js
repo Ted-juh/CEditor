@@ -18,7 +18,7 @@ import {
 import { readText } from './support/readText.mjs';
 
 const SYNTH = JSON.parse(readText(fileURLToPath(
-  new URL('../../profiles/test/test-sysex-synth.ceditor-device.json', import.meta.url))));
+  new URL('../../profiles/test/test-sysex-synth.mo-device.json', import.meta.url))));
 const PAN = SYNTH.parameters.find((p) => p.id === 'lfo.pan');
 
 test('a signed value is written as the value plus its bias', () => {

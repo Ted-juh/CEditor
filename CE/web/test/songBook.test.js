@@ -14,7 +14,7 @@ import { cleanScene } from '../src/CE_Application/utils/sceneFormat.js';
 
 test('the committed songs are what the script writes: run export-song-book.mjs after changing one', () => {
   const names = SONGS.map(([id]) => songPanel(id).name);
-  assert.deepEqual(readdirSync(SONG_BOOK_DIR).filter((f) => f.endsWith('.cepanel')).sort(), names.map((name) => `${name}.cepanel`).sort());
+  assert.deepEqual(readdirSync(SONG_BOOK_DIR).filter((f) => f.endsWith('.conspire')).sort(), names.map((name) => `${name}.conspire`).sort());
   for (const [id] of SONGS) {
     const { path, text } = songFile(id);
     assert.equal(readFileSync(path, 'utf8'), text, `${path} is stale`);

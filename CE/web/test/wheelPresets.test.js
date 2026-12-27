@@ -53,7 +53,7 @@ test('all but Attention are settings of the Ribbon section alone, each turning s
 });
 
 test('a preset file keeps only the words and switches the wheels know', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Ribbon.demo': 'wobble' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Ribbon.readoutUnit': 'midi', 'Ribbon.echo': 'yes' }).fields, { 'Ribbon.readoutUnit': 'midi' });
   assert.deepEqual(read({ 'Ribbon.ticks': true, 'Ribbon.readoutUnit': 'midi' }).fields, { 'Ribbon.ticks': true, 'Ribbon.readoutUnit': 'midi' });

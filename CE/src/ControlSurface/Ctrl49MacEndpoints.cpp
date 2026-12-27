@@ -10,7 +10,7 @@
 #include <mutex>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 namespace
 {

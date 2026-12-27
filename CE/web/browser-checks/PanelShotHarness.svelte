@@ -1,5 +1,5 @@
 <script>
-  // A whole .cepanel rendered at 1:1, so a generated panel can be looked at rather than reasoned
+  // A whole .conspire rendered at 1:1, so a generated panel can be looked at rather than reasoned
   // about. It exists because two bugs in the AN1x panel were invisible to every structural check:
   // a Combobox whose Behavior.buttonType had been elided drew NOTHING, and four curve lanes drew
   // in the stock blue because their colours had been written under a child section nothing reads.

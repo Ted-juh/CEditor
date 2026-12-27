@@ -16,7 +16,7 @@ found the C++ export failing on Linux: the exporter linked with `-static`, which
 object there, while the verifiers, compiling with flags of their own, passed. Both now build with
 `cpp/moduleCommand.mjs`. Not yet automated, and not yet run on Windows.
 
-**Windows too, on every PR.** CI configures with `CEDITOR_NATIVE_HANDLERS=ON`, so MSVC builds the loader,
+**Windows too, on every PR.** CI configures with `CONSPIRE_NATIVE_HANDLERS=ON`, so MSVC builds the loader,
 and runs `verify-all.mjs --require`, where a missing toolchain fails instead of skipping: the C++, C# and
 Java modules are built and dispatched on `windows-latest`, two instances of each in one process apart.
 
@@ -24,7 +24,7 @@ Java modules are built and dispatched on `windows-latest`, two instances of each
 | Piece | File | Status |
 |---|---|---|
 | Shared C ABI | `NativeHandlerAbi.h` | ✅ done; compiles as C and C++ |
-| Host loader (`ScriptEngine`) | `NativeHandlerEngine.cpp` (+ `ScriptRuntime`/CMake wiring, `CEDITOR_NATIVE_HANDLERS` off by default) | ✅ **verified against real JUCE 8**: `node tools/scripts/nativeHandlers/cpp/verify-host.mjs` builds the loader + `juce_core` + a generated module and asserts load→init→hasHandler→dispatch→host callbacks. (Building it caught two real bugs: a `juce::DynamicLibrary` move-assignment and a dangling-`CeStr` lifetime.) |
+| Host loader (`ScriptEngine`) | `NativeHandlerEngine.cpp` (+ `ScriptRuntime`/CMake wiring, `CONSPIRE_NATIVE_HANDLERS` off by default) | ✅ **verified against real JUCE 8**: `node tools/scripts/nativeHandlers/cpp/verify-host.mjs` builds the loader + `juce_core` + a generated module and asserts load→init→hasHandler→dispatch→host callbacks. (Building it caught two real bugs: a `juce::DynamicLibrary` move-assignment and a dangling-`CeStr` lifetime.) |
 | C++ user surface | `tools/scripts/nativeHandlers/cpp/ce_runtime.h` | ✅ |
 | C++ generator | `tools/scripts/nativeHandlers/cpp/genCpp.mjs` | ✅ **verified**: `node tools/scripts/nativeHandlers/cpp/verify.mjs` compiles a generated module + a JUCE-free host harness and asserts the full round-trip (load → init → dispatch → host callbacks) |
 | Java generator (hosted-JVM) | `tools/scripts/nativeHandlers/java/{CeRuntime.java,ce_java_shim.c,genJava.mjs}` | ✅ **FULLY verified on JDK 21 (linux-x64)**: `verify-java.mjs` runs the real build — `javac` the handlers, `jar` them, `jlink` a ~39 MB JRE, and clang the JNI shim `ce_java_shim.c` (bundled clang, **no MSVC**) — then the shared host harness loads `ce_handlers_java.so`, the shim boots the JVM via the JNI Invocation API, and a Java handler dispatches + calls back into the host (`out=21`, `log='ran'`). **Replaced GraalVM native-image** (multi-GB/​multi-minute closed-world rebuild per export). |
@@ -47,7 +47,7 @@ in a DAW.
 
 ## 1. The problem, stated honestly
 
-CEditor runs scripts two ways:
+CONspire runs scripts two ways:
 
 - **Editor live-preview** — every language (incl. C++/C#/Java) runs through a small JS *subset
   interpreter* (`cppPreview.js`, `csharpPreview.js`, `javaPreview.js`) so handlers move controls while
@@ -57,7 +57,7 @@ CEditor runs scripts two ways:
   runtime routes unknown languages to Lua, which can't parse them, so they're skipped.
 
 The shipped `.vst3` / standalone is **already compiled** at export by the existing pipeline
-(`tools/scripts/export-panel-vst3.mjs` → `cmake --build … CEditorPlayerVST`). So the natural way to
+(`tools/scripts/export-panel-vst3.mjs` → `cmake --build … CONspirePlayerVST`). So the natural way to
 make C++/C#/Java *do something* in the shipped plugin is **not** to embed a compiler/VM at runtime —
 it is to **compile the user's handler at export time, on the dev machine, into a small native module
 the plugin loads.** No language runtime ships.
@@ -122,7 +122,7 @@ It plugs into `ScriptRuntime` exactly like the Lua/JS/Python engines. `engineFor
 
 ```cpp
 if (language == "cpp" || language == "csharp" || language == "java")
-    return native.get();   // NativeHandlerEngine, when CEDITOR_NATIVE_HANDLERS is built
+    return native.get();   // NativeHandlerEngine, when CONSPIRE_NATIVE_HANDLERS is built
 ```
 
 `NativeHandlerEngine`:
@@ -200,7 +200,7 @@ step needs no MSVC linker (`-p:LinkerFlavor=lld` → `Linker: Ubuntu LLD 18.1.3`
 But on **Windows** NativeAOT's generated objects still reference the **MSVC CRT + Windows SDK import
 libraries** (`libcmt.lib`, `libucrt.lib`, `kernel32.lib`, …). `llvm-mingw` does not supply those, and
 they are **Microsoft-proprietary and outside the VS redistribution grant** — we cannot legally bundle
-them into CEditor and ship them to a user's machine. (Tools like `xwin` fetch them *per-developer at
+them into CONspire and ship them to a user's machine. (Tools like `xwin` fetch them *per-developer at
 build time*, which doesn't cover shipping them to end users.) So NativeAOT-no-VS is a licensing
 dead-end. Kept only as an optional path for users who *do* have the C++ build tools.
 
@@ -338,7 +338,7 @@ languages' handlers.
 1. **Foundation** *(this change)*: `NativeHandlerAbi.h` (done) + this design.
 2. **C++ first** — highest value, lowest cost: no new toolchain (reuses the plugin's compiler), tens of
    KB, ~1 s builds. Build `NativeHandlerEngine` (host loader + marshalling), the C++ glue generator,
-   and the exporter step behind `CEDITOR_NATIVE_HANDLERS` (default OFF). This proves the whole ABI end
+   and the exporter step behind `CONSPIRE_NATIVE_HANDLERS` (default OFF). This proves the whole ABI end
    to end with the cheapest language.
 3. **C# second** *(done)* — reuses the same host engine + ABI unchanged; Roslyn → a managed DLL + a
    self-contained CoreCLR shipped in the plugin, booted by the `CeHost.c` shim via hostfxr. Provisioned

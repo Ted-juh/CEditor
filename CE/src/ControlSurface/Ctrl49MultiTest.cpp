@@ -1,5 +1,5 @@
 // CTRL49 multi-knob page driving a real synth (Phase 5). Eight encoders drive eight
-// assigned device parameters, shown as eight CEditor filmstrip knobs with labels+values;
+// assigned device parameters, shown as eight CONspire filmstrip knobs with labels+values;
 // Page Left/Right switches assignment pages. This is the "a few knobs per synth" scenario
 // and the first use of the assignment model (slot -> parameter bindings from a file).
 //
@@ -32,7 +32,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 std::atomic<bool> g_quit { false };
 
@@ -114,14 +114,14 @@ int wmain (int argc, wchar_t** argv)
     const juce::File baseDir = assignmentFile.getParentDirectory();
     struct SynthEngine
     {
-        std::unique_ptr<ceditor::device::DeviceProfileEngine> engine;
+        std::unique_ptr<conspire::device::DeviceProfileEngine> engine;
         std::map<juce::String, Range> ranges;
     };
     std::map<juce::String, SynthEngine> engines;  // keyed by profile full path
     for (const auto& path : assignment.distinctProfilePaths (baseDir))
     {
         SynthEngine se;
-        se.engine = std::make_unique<ceditor::device::DeviceProfileEngine>();
+        se.engine = std::make_unique<conspire::device::DeviceProfileEngine>();
         if (! se.engine->loadFromFile (juce::File (path), error))
         {
             std::printf ("profile load failed (%s): %s\n", path.toRawUTF8(), error.toRawUTF8());
@@ -186,7 +186,7 @@ int wmain (int argc, wchar_t** argv)
 
     const std::wstring synthPortName = argv[4];
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     { std::printf ("A CTRL49 bridge is already running.\n"); if (mutex) CloseHandle (mutex); return 1; }
     SetConsoleCtrlHandler (consoleHandler, TRUE);

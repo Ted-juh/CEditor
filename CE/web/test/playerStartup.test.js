@@ -9,9 +9,9 @@ import { readOfferCandidates, readOfferKey } from '../src/CE_Application/stores/
 
 const repo = new URL('../../', import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, repo), 'utf8'));
-const GAIA_PANEL = read('panels/Roland GAIA SH-01.cepanel');
-const SH01 = read('profiles/test/roland-gaia-sh01.ceditor-device.json');
-const SLIM = read('profiles/test/roland-gaia.ceditor-device.json');
+const GAIA_PANEL = read('panels/Roland GAIA SH-01.conspire');
+const SH01 = read('profiles/test/roland-gaia-sh01.mo-device.json');
+const SLIM = read('profiles/test/roland-gaia.mo-device.json');
 
 const bound = (role) => ({ _children: { Core: { id: role, name: role },
   DeviceBindings: { bindings: [{ kind: 'deviceParameter', deviceRole: role, parameterId: 'x' }] } } });

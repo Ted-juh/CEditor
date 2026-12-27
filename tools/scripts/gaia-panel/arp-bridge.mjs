@@ -79,7 +79,7 @@ import { blocksToLanes } from '../../../CE/web/src/CE_Application/utils/gaiaArpP
  * Function.prototype.toString() hands back the function's RAW SOURCE SLICE as it sits on disk. On a
  * Windows checkout that is CRLF — and this string is then embedded in a panel script and
  * JSON.stringify'd, which escapes each "\r\n" as the four-character `\\r\\n` instead of the
- * two-character `\\n`. So the generated .cepanel came out 104 characters longer on Windows than on
+ * two-character `\\n`. So the generated .conspire came out 104 characters longer on Windows than on
  * Linux, from the same source.
  *
  * That one is worse than an ordinary line-ending mismatch, and worth being precise about. The CR

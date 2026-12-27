@@ -28,7 +28,7 @@ themselves and ASM's manager.
 | 1 | `read-asm-nrpn.mjs` | The spec's table → its rows as printed: category, name, CC, NRPN MSB and LSB, comment; and the rhythm lists. Decides nothing. |
 | 2 | `import-asm.mjs` | Writes `tables/<name>.json`: those, with the document's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the document, its pages, the first row of each group, the rows the spec prints wrongly, the names a line break split. |
-| 4 | `build-asm-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-asm-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 | 4 | `build-asm-cc-profile.mjs` | The same for a CC chart: each row its controller, 0 - 127. |
 
 ```bash

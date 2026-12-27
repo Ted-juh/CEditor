@@ -1,9 +1,9 @@
 # The device profile library
 
-A **device profile** describes one synth to CEditor: its parameters, the MIDI message that changes
+A **device profile** describes one synth to CONspire: its parameters, the MIDI message that changes
 each one, how it sends a whole sound (a dump), and its presets. The
-[CEditor manual](editor-manual.md#6-describing-a-synth-device-profiles) explains how to use one.
-This page is about the profiles that come with CEditor: where they come from, what they can be
+[CONspire manual](editor-manual.md#6-describing-a-synth-device-profiles) explains how to use one.
+This page is about the profiles that come with CONspire: where they come from, what they can be
 trusted for, and what is known to be missing.
 
 Until November 2026 there were three real ones (the Roland GAIA SH-01 and SH-201, the Yamaha
@@ -14,7 +14,7 @@ read out of the manufacturer's own MIDI documentation by tools in
 
 ## Where they live
 
-Every profile is a `.ceditor-device.json` file in `CE/profiles/test/`. The folder's name is
+Every profile is a `.mo-device.json` file in `CE/profiles/test/`. The folder's name is
 historical: the installer ships the whole of `CE/profiles` beside the program, and the program loads
 every profile in that folder, so all of them are available in the Device tool and to bindings.
 Generated profiles are rebuilt from committed sources, never edited by hand: each one's first
@@ -61,7 +61,7 @@ None of these checks depends on trusting the code that wrote the profile:
   reported.
 - **The manual's own example messages.** Roland prints worked SysEx examples in most MIDI
   Implementations. Each address-map profile carries its manual's example as a test vector, and
-  both of CEditor's engines (the C++ one the program uses, and the JavaScript one behind previews)
+  both of CONspire's engines (the C++ one the program uses, and the JavaScript one behind previews)
   must produce it byte for byte. Where a manual's example contradicts its own tables, the profile
   says so instead.
 - **Every parameter, through the app's engine.** Each controller of each Control Change profile is
@@ -102,7 +102,7 @@ whole edit buffer, block by block:
 - every parameter, sent as a Roland DT1 message with its checksum;
 - one RQ1 request per block, and the dump that answers it mapped back to parameters, so **Pull**
   reads the synth's current sound into the panel;
-- the identity reply, so CEditor can tell which synth is connected;
+- the identity reply, so CONspire can tell which synth is connected;
 - the preset banks, recalled by Bank Select and Program Change.
 
 What they do not cover, each listed in the profile's `coverage`:
@@ -155,7 +155,7 @@ profile read from those tables:
 - **needs the instrument set to receive NRPNs** (Global: MIDI Param Receive = NRPN or All);
 - **cannot read the synth back yet.** The manuals describe the program dump, but which byte holds
   which parameter is not mapped, so **Pull** does nothing. The program name is not editable either:
-  it is one character per NRPN, which CEditor cannot edit as text.
+  it is one character per NRPN, which CONspire cannot edit as text.
 
 ### Korg profiles
 
@@ -171,7 +171,7 @@ Korg publishes each instrument's MIDI Implementation as a plain-text file, read 
 - on the microKORG (2002), has the panel's knobs on the control changes the Owner's Manual gives
   them from the factory (the MIDI Implementation leaves them assignable). Six knobs mean one thing in
   a synth program and another in a vocoder program; each is two parameters, the second named
-  `Vocoder …`, and CEditor does not attribute that controller when the instrument sends it;
+  `Vocoder …`, and CONspire does not attribute that controller when the instrument sends it;
 - on the microKORG S, KingKORG and KingKORG NEO, reaches every setting of the program, the timbres,
   the effects, the vocoder and the arpeggiator by SysEx parameter change, a bipolar setting as a
   signed value (how the profiles read the documents' "signed value");
@@ -594,7 +594,7 @@ These are recorded in [known issues](known-issues.md#device-profiles) with what 
   reply, differing at most in a revision byte, which profiles deliberately do not compare (a
   firmware update is not a different instrument): FANTOM-6/7/8 and FANTOM EX; Fantom-X and
   Fantom-XR; V-Synth and V-Synth XT; XV-5080, XV-3080 and XV-88; RD-2000 and RD-2000EX; RD-88,
-  RD-88EX and RD-08; Korg's KingKORG and KingKORG NEO. CEditor cannot warn when the wrong one of a
+  RD-88EX and RD-08; Korg's KingKORG and KingKORG NEO. CONspire cannot warn when the wrong one of a
   pair is chosen.
 - **The startup read stops at the first request that is not answered.** That is why a workstation's
   optional blocks are read on request, and why a synth set to a different device ID will appear to
@@ -643,14 +643,14 @@ These are recorded in [known issues](known-issues.md#device-profiles) with what 
   it to take sound parameters at all.
 - **The Hydrasynth needs Param RX set to NRPN**, and is the firmware 1.5 specification: parameters
   added since are not in it. Where one NRPN is several parameters (the three oscillators' modes, the
-  arpeggiator's settings), CEditor sends each correctly but does not follow them when the instrument
+  arpeggiator's settings), CONspire sends each correctly but does not follow them when the instrument
   sends them.
 - **A 14-bit knob is followed from its coarse half.** A knob sent as two controllers (the Moog
   profiles' MSB and LSB) moves its control when either arrives: the coarse half on its own, the fine
   half together with the value the control already has. A fine half that arrives before any coarse
   one is ignored, so an instrument that sends only the fine half of a knob is not followed.
 - **Korg's wide NRPN values are send-only.** A minilogue xd value wider than 7 bits goes out low bits
-  first on CC 63, as Korg prints it; when the instrument sends one, CEditor does not put the halves
+  first on CC 63, as Korg prints it; when the instrument sends one, CONspire does not put the halves
   back together.
 - **The preview engine does not check ranges.** The JavaScript engine compiles a value outside a
   parameter's range where the C++ engine refuses it, so a preview can show a message the program

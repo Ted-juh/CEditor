@@ -1,7 +1,7 @@
 // midiEndpoints.js — what a row in the MIDI port lists can do.
 //
 // The device service lists outputs of four kinds: Preview Only and Disabled, which send nothing;
-// the computer's MIDI ports; and two that never leave CEditor (DeviceProfileServiceLoopback.cpp):
+// the computer's MIDI ports; and two that never leave CONspire (DeviceProfileServiceLoopback.cpp):
 // four internal cables, and the simulated device, which answers what a role sends from that role's
 // profile. Inputs are No MIDI Input, the computer's ports, and the same four cables.
 //
@@ -12,7 +12,7 @@
 export const INTERNAL_CABLE = 'internalCable';
 export const SIMULATED_DEVICE = 'simulatedDevice';
 
-/** A port on the computer, not a choice CEditor provides. */
+/** A port on the computer, not a choice CONspire provides. */
 export function isHardwareEndpoint(endpoint) {
   return endpoint?.type === 'hardwareOutput' || endpoint?.type === 'hardwareInput';
 }

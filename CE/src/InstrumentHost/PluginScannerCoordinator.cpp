@@ -6,7 +6,7 @@
 #include <set>
 #include <thread>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -316,4 +316,4 @@ juce::Array<juce::File> PluginScannerCoordinator::defaultVst3Roots()
     return roots;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

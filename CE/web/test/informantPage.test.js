@@ -1,5 +1,5 @@
 // INFOrmant's page (Modus Operandi plan, step 3): the MIDI decoder, the list, and the page's
-// separation from CEditor's editor code.
+// separation from CONspire's editor code.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -169,7 +169,7 @@ test('the licences are read from the vendored libraries, whole', () => {
   assert.ok(licences[2].text.length < 4000, 'only the licence, not the DLL beside it');
 });
 
-test("INFOrmant is not one of CEditor's pages", () => {
+test("INFOrmant is not one of CONspire's pages", () => {
   assert.ok(!EMBEDDED_PAGES.includes('informant.html'));
   assert.doesNotMatch(readFileSync(path.join(web, 'vite.config.js'), 'utf8'), /informant/i);
 });

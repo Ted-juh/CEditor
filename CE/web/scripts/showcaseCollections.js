@@ -87,5 +87,5 @@ export function collectionPanel(key, id) {
 /** The committed file for one panel of a collection: where it goes and exactly what it holds. */
 export function collectionFile(key, id) {
   const panel = collectionPanel(key, id);
-  return { path: join(collectionDir(key), `${panel.name}.cepanel`), text: `${serializePanel(panel)}\n` };
+  return { path: join(collectionDir(key), `${panel.name}.conspire`), text: `${serializePanel(panel)}\n` };
 }

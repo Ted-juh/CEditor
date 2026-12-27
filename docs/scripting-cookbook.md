@@ -1,4 +1,4 @@
-# CEditor Scripting Cookbook
+# CONspire Scripting Cookbook
 
 This page holds ready-to-use recipes for panel scripting. Every call comes from
 the [scripting manual](scripting-manual.md). Look a name up there for the full

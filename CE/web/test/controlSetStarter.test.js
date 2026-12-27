@@ -36,14 +36,14 @@ test('the shipped starters are what the generator writes, byte for byte', () => 
   // starterFile numbers them from a fixed point, and this holds the files to it. Run after the test
   // above has opened all sixty, so a starter whose bytes depend on what the process did first —
   // the panel counter, the control counter — fails here rather than in CI.
-  assert.deepEqual(readdirSync(STARTERS_DIR).filter((f) => f.endsWith('.cepanel')).sort(),
-    SHIPPED_STARTER_IDS.map((id) => `${id}.cepanel`).sort(),
+  assert.deepEqual(readdirSync(STARTERS_DIR).filter((f) => f.endsWith('.conspire')).sort(),
+    SHIPPED_STARTER_IDS.map((id) => `${id}.conspire`).sort(),
     'every file in the folder is a starter the code still makes, and every starter has its file');
   const owner = new Map();
   for (const id of SHIPPED_STARTER_IDS) {
     const { path, text } = starterFile(id);
     assertSameText(readText(path), text,
-      `${id}.cepanel is stale — run scripts/export-control-set-starters.mjs from CE/web`,
+      `${id}.conspire is stale — run scripts/export-control-set-starters.mjs from CE/web`,
       { actual: 'committed', expected: 'the generator' });
     // Distinct across starters, so controls copied from two of them into one panel do not collide.
     for (const control of JSON.parse(text).controls) {

@@ -2,7 +2,7 @@
 
 #include "InstrumentHostService.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 void configureHardwarePanelWindow (InstrumentHostService::Options&);
 }

@@ -1,4 +1,4 @@
-// documentLayout.test.js — a .cepanel is written one line per control section.
+// documentLayout.test.js — a .conspire is written one line per control section.
 //
 // The layout is only whitespace, so the first thing to hold is that it changes nothing a reader sees.
 // The second is the reason for its shape: an edit lands on the line that holds it, so a panel's git
@@ -14,8 +14,8 @@ import { panelDocumentText } from '../src/CE_Application/stores/documentLayout.j
 import { deserializePanel, serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const GAIA = 'CE/panels/Roland GAIA SH-01.cepanel';
-const AN1X = 'CE/panels/Yamaha AN1x.cepanel';
+const GAIA = 'CE/panels/Roland GAIA SH-01.conspire';
+const AN1X = 'CE/panels/Yamaha AN1x.conspire';
 
 const open = (rel) => deserializePanel(readText(path.join(REPO, rel)), rel, null);
 

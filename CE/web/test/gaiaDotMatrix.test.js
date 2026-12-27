@@ -8,7 +8,7 @@ import { composeLayout } from '../src/CE_Application/utils/lcdZones.js';
 import { mountPanel, controlNamed } from './support/gaiaScriptHarness.mjs';
 import { scriptApiForTesting } from '../src/CE_Application/scripting/panelRuntime.js';
 
-const profile=JSON.parse(readFileSync(new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json',import.meta.url)));
+const profile=JSON.parse(readFileSync(new URL('../../profiles/test/roland-gaia-sh01.mo-device.json',import.meta.url)));
 test('dot-matrix uses four read-only menu pages and an idempotent layout migration',()=>{
   const p=buildGaiaPanel(), screen=controlNamed(p,'gaia_status_screen'), d=screen._children.Display;
   assert.equal(d.dotMatrix,true);

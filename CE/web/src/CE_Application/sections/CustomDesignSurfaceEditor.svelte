@@ -582,7 +582,7 @@
     { id: 'arcTrack', label: 'Arc', key: 'A' },
     { id: 'capsule', label: 'Capsule', key: 'C' },
     { id: 'hitZone', label: 'Hit Zone', key: 'H' },
-    // A knob CEditor renders from objects with a shape, a material and a motion (stores/scene3dActions.js).
+    // A knob CONspire renders from objects with a shape, a material and a motion (stores/scene3dActions.js).
     { id: 'scene3d', label: '3D', key: '' },
     { id: 'interactive', label: 'Interactive', key: 'I' },
     { id: 'text', label: 'Text', key: 'T' },

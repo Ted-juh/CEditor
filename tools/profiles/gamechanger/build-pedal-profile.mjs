@@ -1,5 +1,5 @@
 // build-pedal-profile.mjs — a Gamechanger Audio pedal's CC table (tables/<name>.json, from
-// read-pedal-cc.mjs) and its layout (synths/<name>.mjs) -> a CEditor device profile.
+// read-pedal-cc.mjs) and its layout (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the table:
 //   - the band form (AUTO pedals, Motor Pedal): a row is CC n, its LSB n + 32, as the header says
@@ -117,7 +117,7 @@ export function buildPedalProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Gamechanger Audio',

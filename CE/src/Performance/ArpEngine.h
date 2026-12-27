@@ -29,7 +29,7 @@
 // mode or losing the held set releases exactly what is sounding, at the sample where it
 // happened. Nothing here allocates or locks.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 class ArpEngine
@@ -839,4 +839,4 @@ private:
     std::atomic<double> stepScale { 1.0 };
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

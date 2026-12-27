@@ -25,7 +25,7 @@ committed is what was read from them, with each file's name, SHA-256 and where t
 | 1 | `read-gotharman-manual.mjs` | The Anamono's list from the PDF's word positions: a section a title, a header (`Parameter  Values  MIDI ctrl  NRPN 99  NRPN 98`), a row on the line with its NRPN numbers and its cells wrapping below it; a word is the column its left edge falls in, a cell starting left of its centred title (a controller's `Secondary` under `MIDI`). The MIDI page's sections have no numbers. And an LD list from `pdftotext -layout`: a row a line, a name going on below. |
 | 2 | `import-gotharman.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, where it is linked from, its pages and its form. |
-| 4 | `build-gotharman-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/gotharman-*.ceditor-device.json`. |
+| 4 | `build-gotharman-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/gotharman-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

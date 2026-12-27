@@ -27,7 +27,7 @@ import { buildInboundIndex, decodeInbound } from '../src/CE_Application/utils/in
 import { readText } from './support/readText.mjs';
 
 const profileFile = (name) => JSON.parse(readText(fileURLToPath(
-  new URL(`../../profiles/test/${name}.ceditor-device.json`, import.meta.url))));
+  new URL(`../../profiles/test/${name}.mo-device.json`, import.meta.url))));
 
 /** The reported case: a bank select on CC 0, declared 0-3. */
 const BANK = {

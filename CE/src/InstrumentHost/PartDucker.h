@@ -3,7 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 /** The second input drives the gain of the first. Only the programme pair reaches the output. */
 class PartDucker final : public juce::AudioProcessor

@@ -33,7 +33,7 @@ import { stateEditScope } from './stateEditScope.js';
  * that argued the other way has been deleted and this is the file the argument was about.
  *
  * The 2026-08-13 GUI review's S3 called this out as a structural problem: Canva, Figma and
- * Illustrator all anchor colour editing next to the thing being edited, while CEditor routes it
+ * Illustrator all anchor colour editing next to the thing being edited, while CONspire routes it
  * through a dock at the far end of the window that can push the edited object out of view. That
  * reading was accepted; the conclusion was not. The owner elected to KEEP colour and gradient
  * editing in the display panel, and the complaints that were really about the dock being unusable

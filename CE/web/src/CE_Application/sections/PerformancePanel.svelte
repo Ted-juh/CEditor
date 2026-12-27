@@ -1327,7 +1327,7 @@
       {#if looperLayers.length === 0}
         <div class="looper-empty">
           Play naturally after pressing <strong>Record new layer</strong>, then close the loop.
-          Hostage starts the transport, creates the editable pattern and begins playback.
+          HoSTage starts the transport, creates the editable pattern and begins playback.
         </div>
       {:else}
         <div class="looper-layers">
@@ -1372,7 +1372,7 @@
         <div>
           <strong>Gesture Recorder</strong>
           <div class="looper-hint">
-            Record Hostage controls, plug-in knobs and CTRL49 movements as editable automation.
+            Record HoSTage controls, plug-in knobs and CTRL49 movements as editable automation.
           </div>
         </div>
         <span class="perf-spacer"></span>

@@ -54,7 +54,7 @@ export function buildUnsavedSessionSnapshot(panelList) {
     .filter((panel) => !panel.filePath || panel.modified)
     .map((panel) => ({
       ...panel,
-      // Use the same lossless default elision as .cepanel files: a snapshot is a document, and the
+      // Use the same lossless default elision as .conspire files: a snapshot is a document, and the
       // expanded model of a large panel is several times its saved size.
       controls: (panel.controls ?? []).map(shrinkControl),
       _sessionControlsSparse: true,

@@ -230,7 +230,7 @@ export function exportLibraryBankJson(profileId, bankId) {
   const bank = bankOf(get(presetLibrary), profileId, bankId);
   if (!bank) return null;
   return {
-    kind: 'ceditor-preset-bank',
+    kind: 'mo-preset-bank',
     version: 1,
     profileId,
     exportedAt: new Date().toISOString(),
@@ -240,7 +240,7 @@ export function exportLibraryBankJson(profileId, bankId) {
 
 export function importLibraryBankJson(profileId, payload) {
   const bank = normalizeBank(payload?.bank);
-  if (payload?.kind !== 'ceditor-preset-bank' || !bank) {
+  if (payload?.kind !== 'mo-preset-bank' || !bank) {
     return { ok: false, error: `Not a ${PRODUCT_NAME} preset bank export.`, bankId: '' };
   }
   const id = mintBankId(); // re-mint so imports never collide with existing banks
