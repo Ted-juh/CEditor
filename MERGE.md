@@ -10,8 +10,8 @@ Merged by Michael: #152, the rename survey fix (conspire eb186e7e).
 
 Merged by Michael on 2026-12-27: #141, #142, #143, #144, #145, #146, #147, #148, #149, #150, #151 (conspire 3cc6b886).
 
-Waiting for review:
+Waiting, approved:
 
-1. [#153 · Knob check: the ring sweep on the page's clock](https://github.com/Ted-juh/CEditor/pull/153): Codex reviewing.
+1. [#153 · Knob check: the ring sweep on the page's clock](https://github.com/Ted-juh/CEditor/pull/153)
 
 Update your local `conspire` (`git checkout conspire && git pull`). See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC.
