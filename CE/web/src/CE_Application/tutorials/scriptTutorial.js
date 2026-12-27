@@ -8,6 +8,7 @@
  * (the tab in front, { type, id }), frontPanelId, scripts (the panel's), baseline and find.
  */
 import { knobValue } from './synthTutorial.js';
+import { PRODUCT_NAME } from '../product.js';
 
 const attr = (value) => `"${String(value).replace(/["\\]/g, '\\$&')}"`;
 const knobTarget = (ctx) => (ctx.knob ? `[data-control-id=${attr(ctx.knob._children.Core.id)}]` : null);
@@ -94,7 +95,7 @@ export const scriptTutorial = {
     {
       id: 'trust',
       title: 'Let it run',
-      text: 'CEditor pauses a panel\'s scripts until you say you trust them, because a script can send MIDI to your instruments. It asks again after each change to the code.',
+      text: `${PRODUCT_NAME} pauses a panel's scripts until you say you trust them, because a script can send MIDI to your instruments. It asks again after each change to the code.`,
       hints: [
         { target: '[data-tour="scripts-trust"]', text: 'Click Enable scripts for this session.' },
       ],

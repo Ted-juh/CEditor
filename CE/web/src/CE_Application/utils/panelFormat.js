@@ -29,6 +29,7 @@ import { migrateLegacyFillModes } from './fillLayers.js';
 import { migrateDottedControlNames } from './controlNames.js';
 import { resolveDrawings } from '../stores/documentDrawings.js';
 import { restoreDocumentEntries } from '../stores/documentEntries.js';
+import { PRODUCT_NAME } from '../product.js';
 
 export const PANEL_FORMAT_VERSION = 5;
 
@@ -66,7 +67,7 @@ export function migratePanelDocument(doc, { migrations = MIGRATIONS, target = PA
   const fromVersion = panelFormatVersion(doc);
   const result = { doc, fromVersion, toVersion: fromVersion, applied: [], changed: false, warnings: [] };
   if (fromVersion > target) {
-    result.warnings.push(`This panel was saved by a newer CEditor (format ${fromVersion}; this one reads up to ${target}). `
+    result.warnings.push(`This panel was saved by a newer ${PRODUCT_NAME} (format ${fromVersion}; this one reads up to ${target}). `
       + 'It opens, but anything the newer version added may not work here.');
     return result;
   }

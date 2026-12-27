@@ -524,7 +524,8 @@
         "mode": "linear"
       },
       "encoding": {
-        "type": "u7"
+        "type": "s7",
+        "signedOffset": 64
       },
       "access": {
         "canRead": true,
@@ -1116,7 +1117,8 @@
         "mode": "linear"
       },
       "encoding": {
-        "type": "u7"
+        "type": "s7",
+        "signedOffset": 64
       },
       "access": {
         "canRead": true,
@@ -1708,7 +1710,8 @@
         "mode": "linear"
       },
       "encoding": {
-        "type": "u7"
+        "type": "s7",
+        "signedOffset": 64
       },
       "access": {
         "canRead": true,

@@ -23,6 +23,8 @@
  * earns it, with a committed panel in the tests that shows the shape.
  */
 
+import { PRODUCT_NAME } from '../product.js';
+
 const string = { type: 'string' };
 const number = { type: 'number' };
 const boolean = { type: 'boolean' };
@@ -140,7 +142,7 @@ const carriedIcon = {
 export const PANEL_DOCUMENT_SCHEMA = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   $id: 'https://ceditor.local/schemas/cepanel.json',
-  title: 'CEditor panel document',
+  title: `${PRODUCT_NAME} panel document`,
   type: 'object',
   properties: {
     formatVersion: { type: 'integer', minimum: 1 },

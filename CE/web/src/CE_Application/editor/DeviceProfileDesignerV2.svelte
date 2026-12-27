@@ -26,7 +26,6 @@
   import { registerUnsavedEditor } from '../stores/unsavedEditors.js';
   import { familyLabel as familyLabelOf } from './dpd/dpdLabels.js';
   import { createDeviceProfileHistory, designerOwnsUndo } from './dpd/dpdHistory.js';
-  import { activeEditorTab } from '../stores/panels.js';
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
 
@@ -39,7 +38,7 @@
   import { cwarn } from '../stores/console.js';
   // `midiOut` sends one raw message ({ deviceRole, actionId, message, dryRun }) and is the app's
   // bridge unless a host page stands in for the synth (browser-checks/profileDesigner.entry.js).
-  let { profileId = '', midiOut = null } = $props();
+  let { host, profileId = '', midiOut = null } = $props();
 
   // Map an engine profileId to a new-DPD model: direct id, or via the legacy->dpd backlink map.
   function resolveDpdId(pid) {
@@ -146,7 +145,8 @@
     // edit would wipe the history it had just made.
     const history = untrack(() => createDeviceProfileHistory({
       id,
-      isActive: () => designerOwnsUndo({ activeTab: get(activeEditorTab), profileId, focusWithin }),
+      history: host.history,
+      isActive: () => designerOwnsUndo({ activeTab: host.activeTab, profileId, focusWithin }),
       // History hands back the object it stored, and the screens edit what they
       // are given in place, so this has to be a copy or the next edit would
       // rewrite the undo entry it came from.
@@ -332,7 +332,7 @@
   <!-- Plain header — this is a tab inside CEditor, not an app of its own.
        (The mockup's fake macOS traffic lights + wordmark shipped here once.) -->
   <div class="titlebar">
-    <div class="crumb">Device Profile Designer · <b>{model?.label ?? profileId ?? 'No profile'}</b></div>
+    <div class="crumb">Interrogator (device profiles) · <b>{model?.label ?? profileId ?? 'No profile'}</b></div>
     <div class="spacer"></div>
     {#if model}
       <div class="device-chip"><span class="led"></span>{model.label} · <b>v{model.version}</b></div>
@@ -342,7 +342,7 @@
   <div class="body">
     <div class="side">
       <div class="profilecard">
-        <div class="pn"><span class="led"></span>{model?.label ?? 'No new-DPD profile'}</div>
+        <div class="pn"><span class="led"></span>{model?.label ?? 'No profile selected'}</div>
         <div class="pm">{familyLabel} family · {paramCount} params · {dumpCount} dumps</div>
       </div>
 
@@ -400,10 +400,10 @@
           <DpdPresetsScreen {model} {merged} {profileId} shown={activeScreen === 'presets'} />
         </div>
         <div class={['screen', activeScreen === 'share' && 'active']}>
-          <DpdShareImpactScreen {model} {merged} {profileId} shown={activeScreen === 'share'} />
+          <DpdShareImpactScreen panels={host.panels ?? []} {model} {merged} {profileId} shown={activeScreen === 'share'} />
         </div>
         <div class={['screen', activeScreen === 'capture' && 'active']}>
-          <DpdCaptureScreen {model} {merged} {profileId} role={captureRole} deviceChannel={captureChannel}
+          <DpdCaptureScreen {host} {model} {merged} {profileId} role={captureRole} deviceChannel={captureChannel}
             deviceId={captureDeviceId} sendRequest={sendRaw ? sendCaptureRequest : null}
             dumps={captureDumps} requestDump={requestCaptureDump}
             deviceDumps={!!sendRaw && captureDumps.length > 0} />
@@ -422,7 +422,7 @@
       <!-- The dirty mark is the visible half of the undo wiring: history knows
            which state was last saved, so undoing back to it clears this again
            instead of leaving it stuck on. -->
-      <div class="ft">Editing the new-DPD model for <b>{model.id}</b>{#if dirty} · <b>unsaved changes</b>{/if}{#if saveStatus} · <b style="color:var(--accent)">{saveStatus}</b>{/if}</div>
+      <div class="ft">Editing the profile for <b>{model.id}</b>{#if dirty} · <b>unsaved changes</b>{/if}{#if saveStatus} · <b style="color:var(--accent)">{saveStatus}</b>{/if}</div>
       <button class="btn" data-tour="dpd-save" onclick={() => save()}>Save to engine</button>
       <button class="btn primary" onclick={() => exportProfile()}>Export portable profile ⇩</button>
     </div>

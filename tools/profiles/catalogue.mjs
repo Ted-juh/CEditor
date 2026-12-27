@@ -34,7 +34,7 @@ function madeBy(profile) {
   const tool = /tools\/profiles\/[\w/.-]+\.mjs/.exec(note)?.[0];
   if (tool) return `\`${tool.replace('tools/profiles/', '')}\``;
   // The DPD's own profiles carry the document they were emitted from; the rest predate these tools.
-  return profile.dpdSource ? 'Device Profile Designer' : 'before these tools';
+  return profile.dpdSource ? 'Interrogator (device profiles)' : 'before these tools';
 }
 
 export function catalogue() {

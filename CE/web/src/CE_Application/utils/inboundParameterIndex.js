@@ -50,6 +50,7 @@
  */
 
 import {
+  createParameterCompiler,
   decodeParameterValue,
   encodeParameterValue,
   localCompileParameter,
@@ -133,10 +134,18 @@ export function fingerprintParameter(profile, parameterId) {
   const parameter = (profile?.parameters ?? []).find((p) => String(p?.id ?? '') === String(parameterId));
   if (!parameter) return null;
 
-  const probes = probeValues(parameter);
+  return fingerprint(profile, parameter, request => localCompileParameter(profile, request));
+}
+
+function fingerprint(profile, parameter, compileRequest) {
+  const parameterId = String(parameter.id);
+  // A dump may allow a wider value than a single send (test-sysex-synth
+  // mod.depth is u7 when sent alone). Probe only encodable values.
+  const probes = probeValues(parameter).filter(value => !encodeParameterValue(parameter, value).error);
+  if (!probes.length) return null;
   const variableSets = variableProbes(profile);
   const compile = (value, variables) => {
-    const result = localCompileParameter(profile, { parameterId, value, variables });
+    const result = compileRequest({ parameterId, value, variables });
     if (!result?.ok) return null;
     const bytes = bytesFromHex(result.hex);
     return bytes.length ? bytes : null;
@@ -210,6 +219,11 @@ export function fingerprintParameter(profile, parameterId) {
     mask,
     valueStart: Math.max(0, raw.length - lead),
     valueLength: width,
+    messageLength: shortest,
+    // A one-value field (e.g. Yamaha bulk format version) has no changing
+    // byte. The whole message matched, including its checksum and terminator.
+    ...(probes.length === 1 && parameter.type !== 'action' ? { fixedBytes: encoded[0] } : {}),
+    range: parameter.range,
     encoding: parameter.encoding ?? U7,
     // The TYPE travels with the encoder. Without it the decoder sees `{type: undefined,
     // encoding: {type: 'text-ascii'}}` and falls through to the numeric path, handing back the
@@ -261,37 +275,26 @@ function declaredInboundEntries(parameter) {
 }
 
 /**
- * Looking a message up, without scanning every entry for it.
- *
- * Built once per index. Entries are grouped by prefix length, longest first, and within a length by
- * the prefix's last byte, which identifies the parameter (a CC's controller, a DT1's address) and so
- * is almost never masked; the few entries whose last byte is part-masked are checked at their length
- * whatever it holds. Returns every entry the message matches at the LONGEST length any of them
- * match — not merely the first — because two entries of one length can both match, and choosing
- * between them is `resolve`'s job, not the order the profile happened to list them in.
+ * Match the complete masked prefix. Thousands of Korg addresses end in the
+ * same byte, so indexing only the last byte makes a full pass quadratic.
+ * A constant leading value byte can rule a candidate out, but it does not
+ * make its address more specific than another parameter at the same address.
  */
 function lookupFor(entries) {
-  const lengths = [...new Set(entries.map((entry) => entry.prefix.length))].sort((a, b) => b - a);
-  const byLastByte = new Map();
-  const partMasked = new Map();
-  const push = (map, key, entry) => (map.get(key) ?? map.set(key, []).get(key)).push(entry);
+  const groups = new Map();
   for (const entry of entries) {
-    const last = entry.prefix.length - 1;
-    if (entry.mask[last] === 0xff) push(byLastByte, `${last + 1}:${entry.prefix[last]}`, entry);
-    else push(partMasked, last + 1, entry);
+    const key = entry.mask.join(',');
+    if (!groups.has(key)) groups.set(key, { mask: entry.mask, heads: new Map() });
+    groups.get(key).heads.set(entry.prefix.join(','), entry);
   }
-  const matches = (entry, bytes) => entry.prefix.every((byte, i) => (bytes[i] & entry.mask[i]) === byte);
-
   return (bytes) => {
-    for (const length of lengths) {
-      if (length > bytes.length) continue;
-      const found = [
-        ...(byLastByte.get(`${length}:${bytes[length - 1]}`) ?? []),
-        ...(partMasked.get(length) ?? []),
-      ].filter((entry) => matches(entry, bytes));
-      if (found.length) return found;
+    const found = [];
+    for (const { mask, heads } of groups.values()) {
+      if (mask.length > bytes.length) continue;
+      const entry = heads.get(mask.map((bits, i) => bytes[i] & bits).join(','));
+      if (entry) found.push(entry);
     }
-    return [];
+    return found;
   };
 }
 
@@ -309,7 +312,7 @@ const HEAD_CACHE_LIMIT = 8;
  * see which one produced the message. Cached per variable set, because a knob sends a stream.
  * Null for a member that has no recipe to compile — a declared inbound CC.
  */
-function headsFor(profile) {
+function headsFor(compileRequest) {
   const bySession = new Map();
   return (member, variables = {}) => {
     if (member?.source !== 'compiled') return null;
@@ -322,7 +325,7 @@ function headsFor(profile) {
     }
     const headKey = `${member.parameterId}|${member.half ?? ''}`;
     if (!heads.has(headKey)) {
-      const result = localCompileParameter(profile, { parameterId: member.parameterId, value: member.probe, variables });
+      const result = compileRequest({ parameterId: member.parameterId, value: member.probe, variables });
       // A 14-bit pair compiles to both its CCs; the fine half's head is the second one.
       const bytes = (result?.ok ? bytesFromHex(result.hex) : []).slice(member.half === 'lsb' ? 3 : 0);
       heads.set(headKey, bytes.length >= member.prefix.length ? bytes.slice(0, member.prefix.length) : null);
@@ -341,7 +344,15 @@ function headsFor(profile) {
  * message it shares with anything stays ambiguous.
  */
 function resolve(index, bytes, variables = {}) {
-  const members = (index?.lookup?.(bytes) ?? []).flatMap((entry) => entry.members);
+  const matches = (index?.lookup?.(bytes) ?? []).flatMap((entry) => entry.members);
+  // The SH-201 writes either the first letter or the whole name at the
+  // same address. A complete SysEx tells us which by its length. Equal-size
+  // matches still compete: Korg EXi pads one-byte choices with two zeroes,
+  // so a 21-bit number at that address can produce the very same message.
+  const complete = bytes[0] === 0xf0 && bytes.at(-1) === 0xf7
+    ? matches.filter(member => member.messageLength === bytes.length) : [];
+  const members = complete.length ? complete
+    : matches.filter(member => member.prefix.length === matches[0].prefix.length);
   if (!members.length) return null;
   if (members.length === 1) return { member: members[0] };
 
@@ -368,6 +379,7 @@ function resolve(index, bytes, variables = {}) {
  * told apart by their channels, are not one, and two parameters on one controller still are.
  */
 export function buildInboundIndex(profile) {
+  const compileRequest = createParameterCompiler(profile ?? {});
   const byPrefix = new Map();
   const unresolved = [];
 
@@ -382,7 +394,7 @@ export function buildInboundIndex(profile) {
   for (const parameter of profile?.parameters ?? []) {
     const id = String(parameter?.id ?? '');
     if (!id) continue;
-    const print = fingerprintParameter(profile, id);
+    const print = fingerprint(profile, parameter, compileRequest);
     if (print) add(print);
     else unresolved.push(id);
     // The fine half of a 14-bit pair, on its own controller.
@@ -402,7 +414,7 @@ export function buildInboundIndex(profile) {
     // compiled under a session's variables. Closures, not a side table keyed by the index, because
     // the Player keeps the index in $state and gets a proxy of it back, which no WeakMap would know.
     lookup: lookupFor(entries),
-    headUnder: headsFor(profile),
+    headUnder: headsFor(compileRequest),
   };
 
   const reported = new Set();
@@ -445,7 +457,7 @@ export function inboundValueBytes(index, hex, variables = {}) {
   const bytes = bytesFromHex(hex);
   const member = resolve(index, bytes, variables)?.member;
   if (!member) return [];
-  const value = bytes.slice(member.valueStart, member.valueStart + member.valueLength);
+  const value = member.fixedBytes?.slice() ?? bytes.slice(member.valueStart, member.valueStart + member.valueLength);
   return value.length === member.valueLength ? value : [];
 }
 
@@ -465,7 +477,7 @@ export function decodeInbound(index, hex, values = {}, variables = {}) {
   const member = resolve(index, bytes, variables)?.member;
   if (!member) return null;
 
-  const raw = bytes.slice(member.valueStart, member.valueStart + member.valueLength);
+  const raw = member.fixedBytes ?? bytes.slice(member.valueStart, member.valueStart + member.valueLength);
   if (raw.length !== member.valueLength) return null;
   if (member.half) return decodePairHalf(member, raw[0], values);
   const alternate = member.alternate;
@@ -476,7 +488,7 @@ export function decodeInbound(index, hex, values = {}, variables = {}) {
     return Number.isFinite(value) ? { parameterId, value } : null;
   }
   const value = decodeParameterValue(
-    { id: parameterId, type: member.valueType, encoding: member.encoding, trueValue: member.trueValue, falseValue: member.falseValue }, raw);
+    { id: parameterId, type: member.valueType, encoding: member.encoding, range: member.range, trueValue: member.trueValue, falseValue: member.falseValue }, raw);
   return value === null ? null : { parameterId, value };
 }
 

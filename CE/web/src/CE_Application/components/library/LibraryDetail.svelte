@@ -99,8 +99,8 @@
         <Plus size={11} /> Place a copy
       </button>
       <!-- File › Open Component from Library…, for this card; and the old "Package file". -->
-      <button type="button" data-testid="library-open" onclick={() => onopen(row)} title={`Open ${row.name} in the Component Designer, in a tab of its own`}>
-        <PencilRuler size={11} /> Open in Designer
+      <button type="button" data-testid="library-open" onclick={() => onopen(row)} title={`Open ${row.name} in Forger (components), in a tab of its own`}>
+        <PencilRuler size={11} /> Open in Forger (components)
       </button>
       <button type="button" data-testid="library-save-file" disabled={!row.envelope} onclick={() => onsavefile(row)} title={`Save ${row.name} ${row.version} as a .ceditor-component.json file, to keep or give to someone`}>
         <Download size={11} /> Save as file…

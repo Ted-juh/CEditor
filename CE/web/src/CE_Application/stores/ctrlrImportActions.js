@@ -29,6 +29,7 @@ import { planReconstruction } from '../ctrlrImport/reconstruct.js';
 import { buildCtrlrPanel } from '../ctrlrImport/buildPanel.js';
 import { learnFromLua } from '../ctrlrImport/learn.js';
 import luaWasmUrl from 'wasmoon/dist/glue.wasm?url';
+import { PRODUCT_NAME } from '../product.js';
 
 /**
  * A fresh Lua engine for learning (not the panel scripts' shared one): wasmoon, with the wasm the
@@ -99,7 +100,7 @@ export function importReportNote(fileName, { harvest, plan }) {
 export function luaNote(luaMethods) {
   if (!luaMethods?.length) return null;
   const parts = [
-    `${luaMethods.length} Lua method(s) from the Ctrlr panel. None of them runs in CEditor: port what you need to a panel script.`,
+    `${luaMethods.length} Lua method(s) from the Ctrlr panel. None of them runs in ${PRODUCT_NAME}: port what you need to a panel script.`,
     'shimmable: value and MIDI logic that maps onto ce.* · port: panel orchestration · paint: drawing, which has no mapping',
   ];
   for (const method of luaMethods) {

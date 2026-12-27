@@ -142,7 +142,7 @@ export function buildPackagesSheet() {
     notes: [
       'WHAT THIS SHEET IS',
       '',
-      `Every starter in the custom-component designer — ${CUSTOM_COMPONENT_STARTERS.length} of them —`,
+      `Every starter in Forger (components) — ${CUSTOM_COMPONENT_STARTERS.length} of them —`,
       'built through the same patch the Starters flyout applies, instantiated as a real',
       'CustomComponent, and printed beside its readiness verdict.',
       '',

@@ -1,4 +1,4 @@
-# DPD — Device Profile Designer (new architecture)
+# Interrogator (device profiles) — DPD architecture
 
 Implementation of the overhaul specified in `dpd.zip/device-library-architecture.md`
 (+ `dpd-mockup-v2.html`, `packing-studio.html`). This directory is the **foundation** —

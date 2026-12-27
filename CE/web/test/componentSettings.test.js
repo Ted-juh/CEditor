@@ -209,7 +209,7 @@ test('Settings replaces Publish; Package & Library\'s parts went to Export and t
   assert.match(libraryTab, /data-testid="library-import" onclick=\{\(\) => importComponentFromFile\(\)\}/);
   assert.match(libraryTab, /data-testid="library-export-all"/);
   const detail = src('CE_Application/components/library/LibraryDetail.svelte');
-  assert.match(detail, /Open in Designer/);
+  assert.match(detail, /Open in Forger \(components\)/);
   assert.match(detail, /Save as file…/);
   assert.equal(LIBRARY_SORT_KEYS.includes('ready'), false);
   const designer = src('CE_Application/sections/CustomDesignSurfaceEditor.svelte');

@@ -43,3 +43,16 @@ WebView2 **Runtime** redistributable, `MicrosoftEdgeWebView2RuntimeInstallerX64.
 if it is missing. That file is deliberately not committed: `.gitignore` excludes `*.exe`, and it is
 a prerequisite you place on the build machine. Two different artifacts, two different directories,
 and mixing them up is easy enough that it is written down here.
+
+## choc
+
+Header-only C++ helpers from Tracktion, ISC licence. Two uses: the player plug-in's script-MIDI
+output queue, and INFOrmant's window and web view, which take the place of JUCE's there. Which
+headers, which commits, and the local patches to the FIFO are in
+[`choc/VENDORED.md`](choc/VENDORED.md).
+
+## libremidi
+
+MIDI ports on every system's own MIDI API, BSD 2-clause and MIT. INFOrmant's MIDI input, in place of
+JUCE's. The release, what was left out and the build options INFOrmant sets are in
+[`libremidi/VENDORED.md`](libremidi/VENDORED.md).

@@ -2,7 +2,6 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "ValueTreeBridge.h"
-#include "InstrumentHost/PluginEditorHost.h"
 
 /**
  * A component that hosts a WebBrowserComponent and bridges it to a ValueTree.
@@ -35,11 +34,7 @@ private:
     AppSettings* appSettings = nullptr;
 
     ValueTreeBridge bridge;
-    // Declared after the bridge ON PURPOSE: members destroy in reverse order, so the pane —
-    // and any plug-in editor it holds — is gone before the bridge's instrument host destroys
-    // the processors those editors watch. The webView below stays after the bridge for the
-    // lifetime invariant ValueTreeBridge.h documents.
-    ceditor::host::PluginEditorHost editorPane;
+    // After the bridge, for the lifetime invariant ValueTreeBridge.h documents.
     std::unique_ptr<juce::WebBrowserComponent> webView;
     std::unique_ptr<juce::Label> statusLabel;
     // After the webView, so it goes first: its browser shares the editor's WebView2 profile.

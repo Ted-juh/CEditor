@@ -1039,8 +1039,8 @@ onMount(() => {
             <!-- The full editor, its own tab: scenes across controls, a timeline, the stage. -->
             <button type="button" class="ic" data-open-designer disabled={$activePanel?.id == null}
                     onclick={() => openAnimationDesigner($activePanel?.id)}
-                    title="Open the Animation Designer: this panel's scenes and every animation on one timeline, in a tab of its own"
-                    aria-label="Open the Animation Designer"><Maximize2 size={14} /></button>
+                    title="Open Diversion (animations): this panel's scenes and every animation on one timeline, in a tab of its own"
+                    aria-label="Open Diversion (animations)"><Maximize2 size={14} /></button>
             <button type="button" class="ic" disabled={!($selectedComponentIds?.size)} onclick={armFromSelection}
                     title="Use selection: point this tab at the control that is selected now" aria-label="Use selection"><Crosshair size={14} /></button>
             <button type="button" class="ic" onclick={clearEditorTarget} title="Clear: stop editing this control" aria-label="Clear"><X size={14} /></button>

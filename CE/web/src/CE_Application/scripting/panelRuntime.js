@@ -117,7 +117,7 @@ import {
   deviceWriteUnknownWords, deviceWriteNoProfileWords, deviceBindUnknownWords, DEVICE_OVERRIDES, deviceOverrideValue,
   deviceSetNoNameWords, deviceTimingUnknownWords, deviceNoIdWords, deviceNotOptionsWords, devicePortsDirectionWords, deviceSetNoProfileWords, profileDumpKinds, dumpKindUnknownWords,
 } from './deviceWords.js';
-import { parseProfileSourceText } from '../stores/deviceProfileLocalEngine.js';
+import { parseProfileSourceText } from '../stores/deviceProfileSource.js';
 import { mapDeviceRole } from '../stores/deviceProfileSession.js';
 import {
   defineParameter as defineRuntimeParameter, defineDump as defineRuntimeDump,
@@ -5906,7 +5906,7 @@ function sceneNamedForScript(verb, name) {
   const scenes = panelScenes();
   const scene = scenes.find((entry) => String(entry.name).toLowerCase() === wanted || entry.id === name) ?? null;
   if (!scene) {
-    const have = scenes.length ? `The panel's scenes: ${scenes.map((entry) => entry.name).join(', ')}.` : 'The panel has no scenes — make one in the Animation Designer.';
+    const have = scenes.length ? `The panel's scenes: ${scenes.map((entry) => entry.name).join(', ')}.` : 'The panel has no scenes — make one in Diversion (animations).';
     addScriptTrace('error', '', `${verb}: no scene called "${name ?? ''}". ${have}`);
   }
   return scene;

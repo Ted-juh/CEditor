@@ -15,6 +15,7 @@
  *   find(sel)   the element on screen for a selector, or null
  */
 import { isMidiControlBinding } from '../utils/midiControlBindings.js';
+import { PRODUCT_NAME } from '../product.js';
 
 const attr = (value) => `"${String(value).replace(/["\\]/g, '\\$&')}"`;
 const controlTarget = (ctx) => (ctx.control ? `[data-control-id=${attr(ctx.control._children.Core.id)}]` : null);
@@ -35,7 +36,7 @@ export const buttonTutorial = {
     {
       id: 'panel',
       title: 'Start a panel',
-      text: 'Everything in CEditor sits on a panel. Make a new one to practise on; your other panels are not touched.',
+      text: `Everything in ${PRODUCT_NAME} sits on a panel. Make a new one to practise on; your other panels are not touched.`,
       hints: [
         { target: '[data-tour="new-panel-create"]', area: '.dialog[aria-label="New Panel"]', text: 'Give it a name if you like, keep Blank, and click Create Panel.' },
         { target: '[data-tour="menu-new-panel"]', area: '.dropdown', text: 'Click New Panel. Next time, Ctrl+N does the same.' },

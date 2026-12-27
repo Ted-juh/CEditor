@@ -18,6 +18,7 @@
   import { OSC_CONTROL_KIND, oscControlBinding } from '../utils/oscControlBindings.js';
   import { oscLearnNext } from '../scripting/panelRuntime.js';
   import { repliesCanArrive, SIMULATED_DEVICE } from '../utils/midiEndpoints.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let { control = null } = $props();
 
@@ -375,7 +376,7 @@
       <PropertyCell label="Feedback" span={1} hint="Receive backend parameter updates for this binding.">
         <PropertyToggle value={selectedBinding?.feedback?.receiveUpdates !== false} onchange={() => setFeedbackProp('receiveUpdates', !(selectedBinding?.feedback?.receiveUpdates !== false))} />
       </PropertyCell>
-      <PropertyCell label="Echo" span={1} hint="Ignore obvious echoes of messages sent by CEditor.">
+      <PropertyCell label="Echo" span={1} hint="Ignore obvious echoes of messages sent by {PRODUCT_NAME}.">
         <PropertyToggle value={selectedBinding?.feedback?.ignoreOwnEchoes !== false} onchange={() => setFeedbackProp('ignoreOwnEchoes', !(selectedBinding?.feedback?.ignoreOwnEchoes !== false))} />
       </PropertyCell>
       {/if}

@@ -2724,7 +2724,7 @@ export function createCustomComponentStarterPatch(starterId) {
           showHitZones: true,
           showBounds: true,
         },
-        notes: 'Blank canvas for drawing custom parts and hit zones directly in the Component Designer.',
+        notes: 'Blank canvas for drawing custom parts and hit zones directly in Forger (components).',
       },
     };
   }

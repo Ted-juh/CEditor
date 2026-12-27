@@ -8,6 +8,7 @@
 #endif
 
 #include <functional>
+#include "ProductName.h"
 
 namespace ceditor
 {
@@ -34,7 +35,7 @@ public:
                          const juce::String& pageUrl,
                          juce::Rectangle<int> savedBounds,
                          std::function<void()> onCloseRequested)
-        : juce::DocumentWindow ("CEditor Documentation",
+        : juce::DocumentWindow (juce::String (ceditor::product::name) + " Documentation",
                                 juce::Colour (0xFF1E1E1E),
                                 juce::DocumentWindow::allButtons),
           closeRequested (std::move (onCloseRequested))
