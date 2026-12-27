@@ -1969,7 +1969,10 @@ export function validateLocalProfileSource(profileId, source = '') {
     const id = String(dump?.id ?? '').trim();
     if (!id) validation.push({ level: 'error', path: `dumpDefinitions.${index}.id`, message: 'Dump definition id is required.' });
     const mappings = Array.isArray(dump?.mappings) ? dump.mappings : [];
-    if (mappings.length === 0) {
+    // The JS and native parsers count collection members even when they carry
+    // no mapped values (bulk headers, footers and parts without a layout).
+    const collectionId = dump?.completion?.collectionId;
+    if (mappings.length === 0 && !(typeof collectionId === 'string' && collectionId.trim())) {
       validation.push({ level: 'warning', path: `dumpDefinitions.${index}.mappings`, message: 'Dump definition has no mappings.' });
     }
     for (const [mappingIndex, mapping] of mappings.entries()) {

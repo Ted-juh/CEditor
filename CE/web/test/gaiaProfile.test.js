@@ -474,3 +474,11 @@ test('the address map itself is well formed', () => {
     }
   }
 });
+
+test('the DPD GAIA reproduces Example 1 at the manual’s device address', () => {
+  const dpd = JSON.parse(readText(path.join(REPO, 'CE/profiles/test/roland-gaia-dpd.ceditor-device.json')));
+  // The DPD inherits Roland's 7F. Example 1 addresses 10, so use it only for this dry run.
+  const addressed = { ...dpd, variables: { ...dpd.variables, deviceId: 0x10 } };
+  const result = localCompileParameter(addressed, { parameterId: 'osc.wave', value: 'supersaw' });
+  assert.equal(result.hex, MANUAL_EXAMPLE_1);
+});
