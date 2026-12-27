@@ -20,9 +20,9 @@ working, ready for review, merged.
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
 | - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, #104 | Michael to merge |
-| - | Step 5.4 module tab names | codex | Refreshed `c1f2d7c9` on `2159b8cc`, clean trial merge, API explorer and four documentation test files passed | `codex/mo-step-5-tabs`, ready #106 | includes #101 and #105, Windows scaling pending |
+| - | Step 5.4 module tab names | codex | Refreshed `c1f2d7c9` on `2159b8cc`, clean trial merge, API explorer and four documentation test files passed | `codex/mo-step-5-tabs`, merged #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
-| - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
+| - | Generate help during web builds | codex | Refreshed `310373ea` on `092228da`. Clean build, four documentation test files and trial merge passed | `codex/helpdocs-generated`, ready #108 | Windows help window check pending |
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, ready #109 | approved at `240c1db` |
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
@@ -31,7 +31,7 @@ working, ready for review, merged.
 | - | GAIA overlay cleanup | codex | Claude approved, no measured production speedup | `codex/overlay-store`, #121 ready | Michael merge gate |
 | - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, #122 ready | Michael merge gate |
 | - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, #123 ready | After #122, Michael merge gate |
-| - | Component timing | codex | Three-worker Listbox momentum failure under investigation | `codex/component-timing` | Retest with a controlled flick at 1× and 4× |
+| - | Component timing | codex | 104/105 in the three-worker baseline. Listbox retest passed at 1× and 4× on `092228da` | `codex/component-timing`, draft #124 | Full 4× component baseline underway |
 | - | Full timing pass | codex | 109/115 on #118 + #119, all five revised checks pass together with three workers. Sixth covered by #106. Review changes at `9bfe629e` passed all four checks at 1× and 4×. 85/115 on the full 4× baseline. Synced with `2159b8cc` at `aeb310f3` | `codex/check-timing-3`, draft #120 | three workers, then 4× with one worker |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
