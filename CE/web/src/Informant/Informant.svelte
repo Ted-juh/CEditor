@@ -64,9 +64,11 @@
   async function toggleThru(port) {
     lastError = '';
     try {
-      state = await call('setThru', {
+      const answer = await call('setThru', {
         displayName: port.displayName, portName: port.portName, deviceName: port.deviceName ?? '', on: !port.thru,
       });
+      state = answer;
+      lastError = answer?.warning ?? '';
     } catch (e) {
       lastError = e.message;
     }

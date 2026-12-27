@@ -44,12 +44,77 @@ static std::string errorText (const stdx::error& e)
 MidiOutputs::MidiOutputs (std::function<void()> changed)
     : portsChanged (std::move (changed))
 {
+    sender = std::thread ([this] { runSender(); });
 }
 
 MidiOutputs::~MidiOutputs()
 {
+    {
+        std::lock_guard guard (queueLock);
+        stopping = true;
+    }
+    queueChanged.notify_all();
+    sender.join();   // before the output goes: the sender may be sending to it
     close();
     observer.reset();
+}
+
+void MidiOutputs::runSender()
+{
+    std::unique_lock guard (queueLock);
+    for (;;)
+    {
+        queueChanged.wait (guard, [this] { return stopping || ! queue.empty(); });
+        if (stopping)
+            return;
+
+        auto next = std::move (queue.front());
+        queue.pop_front();
+        queuedBytes -= next.bytes.size();
+        if (next.generation != generation)
+            continue;   // queued for an output that has since changed
+        guard.unlock();
+
+        std::string error;
+        {
+            std::lock_guard sending (outLock);
+            error = sendNow (next.bytes);
+        }
+
+        guard.lock();
+        if (next.generation == generation)
+            ++(error.empty() ? counts.sent : counts.failed);
+    }
+}
+
+std::string MidiOutputs::sendNow (std::span<const uint8_t> bytes)
+{
+    if (sink)
+        return sink (bytes);
+    if (! out || ! out->is_port_open())
+        return "not open";
+    if (auto err = out->send_message (bytes.data(), bytes.size()); err.is_set())
+        return errorText (err);
+    return {};
+}
+
+void MidiOutputs::install (std::unique_ptr<libremidi::midi_out> opened, Sink testSink)
+{
+    {
+        std::lock_guard sending (outLock);
+        out = std::move (opened);
+        sink = std::move (testSink);
+    }
+    std::lock_guard guard (queueLock);
+    ++generation;
+    outputOpen = true;
+}
+
+void MidiOutputs::openForTests (Sink testSink)
+{
+    close();
+    install (nullptr, std::move (testSink));
+    openHandle = "test";
 }
 
 std::string MidiOutputs::describeNothingChosen()
@@ -168,10 +233,7 @@ std::string MidiOutputs::openPort (const LivePort& port)
         return openError;
     }
 
-    {
-        std::lock_guard guard (lock);
-        out = std::move (opened);
-    }
+    install (std::move (opened), {});
     openHandle = port.handle;
     openError.clear();
     return {};
@@ -179,10 +241,20 @@ std::string MidiOutputs::openPort (const LivePort& port)
 
 void MidiOutputs::close()
 {
+    {
+        // What is still queued was meant for this output: it goes nowhere else.
+        std::lock_guard guard (queueLock);
+        ++generation;
+        outputOpen = false;
+        queue.clear();
+        queuedBytes = 0;
+    }
+    // Waits for a message the sender is in the middle of, then closes.
     std::unique_ptr<libremidi::midi_out> closing;
     {
-        std::lock_guard guard (lock);
+        std::lock_guard sending (outLock);
         closing = std::move (out);
+        sink = {};
     }
     if (closing)
         closing->close_port();
@@ -286,13 +358,13 @@ std::vector<OutputState> MidiOutputs::ports() const
 
 void MidiOutputs::setThruInputs (std::set<int> ids)
 {
-    std::lock_guard guard (lock);
+    std::lock_guard guard (queueLock);
     thruIds = std::move (ids);
 }
 
 std::set<int> MidiOutputs::getThruInputs() const
 {
-    std::lock_guard guard (lock);
+    std::lock_guard guard (queueLock);
     return thruIds;
 }
 
@@ -300,28 +372,36 @@ std::string MidiOutputs::send (std::span<const uint8_t> bytes)
 {
     if (bytes.empty())
         return "There is nothing to send.";
-    std::lock_guard guard (lock);
-    if (! out || ! out->is_port_open())
-        return chosen ? describeNotOpen (MidiInputs::labelFor (*chosen)) : describeNothingChosen();
-    if (auto err = out->send_message (bytes.data(), bytes.size()); err.is_set())
-        return "The output did not take the message: " + errorText (err);
-    return {};
+    std::string error;
+    {
+        std::lock_guard sending (outLock);
+        if (! sink && (! out || ! out->is_port_open()))
+            return chosen ? describeNotOpen (MidiInputs::labelFor (*chosen)) : describeNothingChosen();
+        error = sendNow (bytes);
+    }
+    return error.empty() ? std::string() : "The output did not take the message: " + error;
 }
 
 void MidiOutputs::forward (int inputId, std::span<const uint8_t> bytes)
 {
-    std::lock_guard guard (lock);
-    if (bytes.empty() || thruIds.count (inputId) == 0 || ! out || ! out->is_port_open())
-        return;
-    if (out->send_message (bytes.data(), bytes.size()).is_set())
-        ++counts.failed;
-    else
-        ++counts.sent;
+    {
+        std::lock_guard guard (queueLock);
+        if (bytes.empty() || ! outputOpen || thruIds.count (inputId) == 0)
+            return;
+        if (queue.size() >= queueMessages || queuedBytes + bytes.size() > queueBytes)
+        {
+            ++counts.dropped;
+            return;
+        }
+        queue.push_back ({ generation, std::vector<uint8_t> (bytes.begin(), bytes.end()) });
+        queuedBytes += bytes.size();
+    }
+    queueChanged.notify_one();
 }
 
 MidiOutputs::Counts MidiOutputs::thruCounts() const
 {
-    std::lock_guard guard (lock);
+    std::lock_guard guard (queueLock);
     return counts;
 }
 

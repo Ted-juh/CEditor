@@ -7,7 +7,14 @@
 //     the MIDI thread, so INFOrmant can sit between a DAW and a synth (a virtual cable such as
 //     loopMIDI in, the synth out);
 //   - send(): one message from the page, a SysEx patch from the Stash for instance.
-// Both go through one lock, so a message is never interleaved with another.
+// Both send whole messages, one at a time, so a message is never interleaved with another.
+//
+// Thru never calls the MIDI system from the input's callback. WinMM calls that callback from its
+// driver and asks that it make no multimedia calls there (midiOutLongMsg waits for a long message
+// to go out), so a slow output would stall every input. forward() only puts the message on a
+// bounded queue, under a lock nothing slow ever holds; a sender thread of the output's own sends
+// it. A full queue drops the message and counts it. Changing the output, or closing it, drops what
+// is still queued for the old one, so nothing meant for one synth reaches the next.
 //
 // The MIDI system ("API") is the inputs' one (MidiInputs::currentApiName); changing it closes the
 // output and reopens it on the new system. Every method but send() and forward() runs on the
@@ -18,7 +25,9 @@
 #include "PortSelection.h"
 #include "Settings.h"
 
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -26,6 +35,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace libremidi { class observer; class midi_out; }
@@ -74,9 +84,18 @@ public:
     /** Called with each incoming message, on the MIDI thread: sent on if its input is marked. */
     void forward (int inputId, std::span<const uint8_t>);
 
-    /** How many messages thru has sent, and how many it could not; for the page and the tests. */
-    struct Counts { uint64_t sent = 0, failed = 0; };
+    /** How many messages thru has sent, how many the output refused, and how many were dropped
+        because the queue was full; for the page and the tests. */
+    struct Counts { uint64_t sent = 0, failed = 0, dropped = 0; };
     Counts thruCounts() const;
+
+    /** At most this many messages, or this many bytes, wait to be passed on. */
+    static constexpr std::size_t queueMessages = 4096, queueBytes = 1 << 20;
+
+    /** For the tests: an output that is not a MIDI port. `sink` is called on the sender thread (and
+        by send()) with each message, and answers why it was not taken, or nothing. */
+    using Sink = std::function<std::string (std::span<const uint8_t>)>;
+    void openForTests (Sink sink);
 
     static std::string describeNothingChosen();
     static std::string describeNotOpen (const std::string& label);
@@ -86,6 +105,9 @@ private:
     std::vector<LivePort> livePorts() const;
     std::string openPort (const LivePort&);
     void close();
+    void install (std::unique_ptr<libremidi::midi_out>, Sink);
+    std::string sendNow (std::span<const uint8_t>);   // with outLock held
+    void runSender();
 
     std::function<void()> portsChanged;
     std::unique_ptr<libremidi::observer> observer;
@@ -96,10 +118,25 @@ private:
     std::string openError;        // why the chosen output did not open
     bool held = false;            // the port picked went, and a namesake stays shut until picked
 
-    mutable std::mutex lock;      // out, thruIds and the counts: the MIDI thread reads them
-    std::unique_ptr<libremidi::midi_out> out;
+    // The queue's lock: held only to look at or change what is below it, never across a call
+    // into the MIDI system, because the inputs' callbacks take it.
+    mutable std::mutex queueLock;
+    std::condition_variable queueChanged;
+    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; };
+    std::deque<Queued> queue;
+    std::size_t queuedBytes = 0;
     std::set<int> thruIds;
     Counts counts;
+    uint64_t generation = 0;      // one more each time the output changes; older messages are dropped
+    bool outputOpen = false;      // whether there is somewhere to send to
+    bool stopping = false;
+
+    // The output itself: the sender thread and send() take this lock to send, close() to close.
+    mutable std::mutex outLock;
+    std::unique_ptr<libremidi::midi_out> out;
+    Sink sink;                    // set instead of `out` by openForTests
+
+    std::thread sender;           // last: started once everything above exists, joined first
 };
 
 } // namespace informant

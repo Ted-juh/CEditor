@@ -24,6 +24,7 @@
       onstate(answer);
       // An error about the chosen output shows under the picker; any other (the list was stale) at the top.
       if (answer?.error && !(answer.outputs ?? []).some((o) => o.error === answer.error)) onerror(answer.error);
+      else if (answer?.warning) onerror(answer.warning);
     } catch (e) {
       onerror(e.message);
     }
@@ -60,6 +61,9 @@
   {/if}
   {#if programState?.thruFailed}
     <p class="status error">{programState.thruFailed} passed on but not taken by the output</p>
+  {/if}
+  {#if programState?.thruDropped}
+    <p class="status error">{programState.thruDropped} not passed on: they came faster than the output took them</p>
   {/if}
 </section>
 

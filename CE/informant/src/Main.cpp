@@ -207,6 +207,22 @@ private:
         outputs->setThruInputs (std::move (ids));
     }
 
+    /** A warning, not a refusal, when an input passed on has the output's name: that may be one
+        cable round to itself (a loopMIDI port), which loops for ever, or a synth's own in and out,
+        which is what most people want. The names alone cannot tell, so INFOrmant says so. */
+    std::string loopWarning() const
+    {
+        const auto output = outputs->getChosen();
+        if (! output)
+            return {};
+        for (auto& t : settings.thruInputs)
+            if ((! t.displayName.empty() && t.displayName == output->displayName)
+                 || (! t.portName.empty() && t.portName == output->portName))
+                return "\"" + MidiInputs::labelFor (t) + "\" is passed on to an output with the same name. If that is "
+                       "one cable going back into itself, MIDI will go round in a loop: untick Thru if the list starts to run away.";
+        return {};
+    }
+
     bool isThru (const PortName& port) const
     {
         return std::any_of (settings.thruInputs.begin(), settings.thruInputs.end(),
@@ -361,6 +377,7 @@ private:
     /** The output's commands (MidiOutputs.h):
           setOutput { displayName, portName, deviceName, handle } picks it; { none: true } picks none.
           setThru   { displayName, portName, deviceName, on } marks an input for thru, or unmarks it.
+          Both answer the state, with `warning` beside it when an input passed on has the output's name.
           send      { bytes: [...] } sends one message; answers { ok: true } or { error }. */
     std::optional<choc::value::Value> handleOutput (const std::string& command, const choc::value::ValueView& argument)
     {
@@ -373,6 +390,7 @@ private:
             saveSoon();
             auto result = state();
             result.addMember ("error", error);
+            result.addMember ("warning", loopWarning());
             return result;
         }
 
@@ -384,7 +402,10 @@ private:
                 settings.thruInputs.push_back (port);
             syncThru();
             saveSoon();
-            return state();
+            auto result = state();
+            if (argument["on"].getWithDefault<bool> (false))
+                result.addMember ("warning", loopWarning());
+            return result;
         }
 
         if (command == "send")
@@ -453,7 +474,8 @@ private:
                                    "ports", ports,
                                    "outputs", outputList,
                                    "thruSent", static_cast<int64_t> (counts.sent),
-                                   "thruFailed", static_cast<int64_t> (counts.failed));
+                                   "thruFailed", static_cast<int64_t> (counts.failed),
+                                   "thruDropped", static_cast<int64_t> (counts.dropped));
     }
 
     void sendState()

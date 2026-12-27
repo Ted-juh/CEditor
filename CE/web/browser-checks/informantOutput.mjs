@@ -25,7 +25,11 @@ try {
     const outputs = [
       { displayName: 'Synth', label: 'Synth', portName: 'Synth', deviceName: '', handle: 'o1', present: true, chosen: false, open: false, error: '' },
       { displayName: 'Busy', label: 'Busy', portName: 'Busy', deviceName: '', handle: 'o2', present: true, chosen: false, open: false, error: '' },
+      { displayName: 'loopMIDI Port', label: 'loopMIDI Port', portName: 'loopMIDI Port', deviceName: '', handle: 'o3', present: true, chosen: false, open: false, error: '' },
     ];
+    // As Main.cpp's loopWarning: an input passed on to an output of the same name.
+    const warning = () => (ports[0].thru && outputs.some(o => o.chosen && o.displayName === ports[0].displayName))
+      ? '"loopMIDI Port" is passed on to an output with the same name.' : '';
     window.calls = [];
     const state = (error = '') => structuredClone({ apis: [], ports, outputs, error, thruSent: 0, thruFailed: 0 });
     window.informant_call = async (command, args) => {
@@ -38,9 +42,9 @@ try {
         o.chosen = true;
         if (o.displayName === 'Busy') { o.error = 'Another program is using it.'; return state(o.error); }
         o.open = true;
-        return state();
+        return { ...state(), warning: warning() };
       }
-      if (command === 'setThru') { ports[0].thru = args.on; return state(); }
+      if (command === 'setThru') { ports[0].thru = args.on; return { ...state(), warning: args.on ? warning() : '' }; }
       if (command === 'send') return { ok: true };
       throw new Error(command);
     };
@@ -66,6 +70,15 @@ try {
   assert.equal(await thru.isChecked(), true);
   const asked = await page.evaluate(() => window.calls.find(c => c[0] === 'setThru')[1]);
   assert.deepEqual(asked, { displayName: 'loopMIDI Port', portName: 'loopMIDI Port', deviceName: '', on: true });
+
+  assert.equal(await page.locator('.notice').count(), 0, 'no warning when the names differ');
+
+  // Thru on, then an output with the input's name: a warning at the top, and the output still opens.
+  await picker.selectOption({ label: 'loopMIDI Port' });
+  await page.locator('.notice').filter({ hasText: 'passed on to an output with the same name' }).waitFor();
+  await panel.getByText('open', { exact: true }).waitFor();
+  await picker.selectOption({ label: 'Synth' });
+  await page.locator('.notice').filter({ hasText: 'same name' }).waitFor({ state: 'detached' });
 
   await picker.selectOption({ label: 'Busy' });
   await panel.getByRole('alert').filter({ hasText: 'Another program is using it.' }).waitFor();

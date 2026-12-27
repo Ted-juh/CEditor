@@ -12,7 +12,12 @@
 
 #include <choc/text/choc_JSON.h>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
+#include <mutex>
+#include <thread>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -203,6 +208,95 @@ static void midiOutputsNeverThrowWhateverTheSystem()
         CHECK (outputs.choose (std::nullopt).empty());
         CHECK (! outputs.getChosen());
     }
+}
+
+static void thruNeverWaitsForASlowOutput()
+{
+    // The output hangs on the first message, as a driver might (WinMM's midiOutLongMsg waits for a
+    // long SysEx to go out). The input's callback must not wait with it; a full queue drops and
+    // counts; picking another output drops what was queued for this one, and nothing of it is sent.
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::condition_variable cv;
+    bool release = false;
+    std::vector<std::vector<uint8_t>> sunk;
+    std::atomic<bool> blocked { false };
+
+    MidiOutputs outputs ({});
+    outputs.openForTests ([&] (std::span<const uint8_t> b)
+    {
+        std::unique_lock g (m);
+        sunk.emplace_back (b.begin(), b.end());
+        blocked = true;
+        cv.wait (g, [&] { return release; });
+        return std::string();
+    });
+    outputs.setThruInputs ({ 1 });
+
+    const std::vector<uint8_t> first { 0x90, 0x3C, 0x64 }, later { 0x80, 0x3C, 0x00 };
+    outputs.forward (2, first);   // not marked for thru: nothing
+    outputs.forward (1, first);
+    for (int i = 0; i < 200 && ! blocked; ++i)
+        std::this_thread::sleep_for (5ms);
+    CHECK (blocked.load());
+
+    // From another thread, as an input's callback: it returns at once, however many arrive.
+    auto started = std::chrono::steady_clock::now();
+    std::thread input ([&]
+    {
+        for (std::size_t i = 0; i < MidiOutputs::queueMessages + 10; ++i)
+            outputs.forward (1, later);
+    });
+    input.join();
+    CHECK (std::chrono::steady_clock::now() - started < 2s);
+    CHECK (outputs.thruCounts().dropped == 10);
+
+    // The person picks no output while the driver is stuck: it waits for the message in flight,
+    // then nothing queued for the old output is sent.
+    std::thread change ([&] { outputs.choose (std::nullopt); });
+    std::this_thread::sleep_for (50ms);
+    {
+        std::lock_guard g (m);
+        release = true;
+    }
+    cv.notify_all();
+    change.join();
+    std::this_thread::sleep_for (100ms);
+    {
+        std::lock_guard g (m);
+        CHECK (sunk.size() == 1 && sunk[0] == first);
+    }
+    outputs.forward (1, later);   // no output: dropped quietly, not counted as full
+    CHECK (outputs.thruCounts().dropped == 10);
+    CHECK (outputs.send (later) == MidiOutputs::describeNothingChosen());
+}
+
+static void thruPassesMessagesOnInOrder()
+{
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::vector<uint8_t> seen;
+    MidiOutputs outputs ({});
+    outputs.openForTests ([&] (std::span<const uint8_t> b)
+    {
+        std::lock_guard g (m);
+        seen.push_back (b[1]);
+        return b[1] == 99 ? std::string ("refused") : std::string();
+    });
+    outputs.setThruInputs ({ 3 });
+    for (uint8_t n = 0; n < 100; ++n)
+    {
+        const std::vector<uint8_t> note { 0x90, n, 0x40 };
+        outputs.forward (3, note);
+    }
+    for (int i = 0; i < 200 && outputs.thruCounts().sent + outputs.thruCounts().failed < 100; ++i)
+        std::this_thread::sleep_for (5ms);
+    CHECK (outputs.thruCounts().sent == 99 && outputs.thruCounts().failed == 1);
+    std::lock_guard g (m);
+    bool inOrder = seen.size() == 100;
+    for (std::size_t i = 0; inOrder && i < seen.size(); ++i)
+        inOrder = seen[i] == i;
+    CHECK (inOrder);
 }
 
 static void settingsRefuseAWindowNoOneCouldUse()
@@ -522,6 +616,8 @@ int main()
     aTickedInputThatDidNotOpenIsTriedAgainOnEveryLook();
     midiInputsNeverThrowWhateverTheSystem();
     midiOutputsNeverThrowWhateverTheSystem();
+    thruNeverWaitsForASlowOutput();
+    thruPassesMessagesOnInOrder();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);
     return failures == 0 ? 0 : 1;
