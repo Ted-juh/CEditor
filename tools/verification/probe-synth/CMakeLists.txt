@@ -5,7 +5,7 @@ find_package(JUCE CONFIG REQUIRED)
 
 juce_add_plugin(ProbeSynth
     PRODUCT_NAME "Probe Synth"
-    COMPANY_NAME "CEditor Verification"
+    COMPANY_NAME "CONspire Verification"
     PLUGIN_MANUFACTURER_CODE Cedv
     PLUGIN_CODE Prb1
     FORMATS VST3

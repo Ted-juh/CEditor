@@ -16,7 +16,7 @@
 // snapshot later — including while the transport is stopped — which is the foundation shared
 // by retrospective capture, the looper, performance replay and a future MIDI freeze command.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 class MidiCaptureJournal
@@ -232,4 +232,4 @@ private:
     std::atomic<double> publishedSampleRate { 44100.0 };
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

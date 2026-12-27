@@ -5,7 +5,7 @@ node tools/scripts/qa/roland-gaia/make-gaia-profile.mjs           # regenerate
 node tools/scripts/qa/roland-gaia/make-gaia-profile.mjs --check   # fail if the committed copy is stale
 ```
 
-Emits `CE/profiles/test/roland-gaia-sh01.ceditor-device.json` — **265 parameters**: Patch Common,
+Emits `CE/profiles/test/roland-gaia-sh01.mo-device.json` — **265 parameters**: Patch Common,
 all three tone layers, the four effect blocks, and Arpeggio Common.
 
 | Block | Base | Size | Parameters |
@@ -20,7 +20,7 @@ all three tone layers, the four effect blocks, and Arpeggio Common.
 
 ## Why this exists
 
-`roland-gaia.ceditor-device.json` — the profile that was already here — has **15** parameters. All
+`roland-gaia.mo-device.json` — the profile that was already here — has **15** parameters. All
 of them are Tone 1's filter section, and their ids (`filter.cutoff`, `filter.mode`) carry no tone
 at all. It is a demo of the profile format, and a good one; it is not an editor for the synth.
 

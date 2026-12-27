@@ -1,5 +1,5 @@
 // build-behringer-nrpn-profile.mjs — a Behringer manual's NRPN table whose rows are also the bytes of
-// its program dump (the DeepMind 12's) and a layout -> a CEditor device profile that writes every
+// its program dump (the DeepMind 12's) and a layout -> a CONspire device profile that writes every
 // parameter and reads the sound back.
 //
 // What it takes as settled, from each row:
@@ -148,7 +148,7 @@ export function buildBehringerNrpnProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Behringer',

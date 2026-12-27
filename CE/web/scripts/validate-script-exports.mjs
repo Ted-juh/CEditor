@@ -1,7 +1,7 @@
-// validate-script-exports.mjs — prove that a script an author writes in CEditor is valid,
+// validate-script-exports.mjs — prove that a script an author writes in CONspire is valid,
 // runnable source in its own language.
 //
-// CEditor stores and runs scripts AS-IS: no transpilation, no projection through an
+// CONspire stores and runs scripts AS-IS: no transpilation, no projection through an
 // intermediate model (CLAUDE.md, docs/design/panel-api-spec.md). So this harness takes the
 // canonical script source for each language (script-export-corpus.mjs), hands it to that
 // language's REAL toolchain, and asserts it produces the canonical effects against a stubbed
@@ -46,7 +46,7 @@ const { scriptTrace } = await import('../src/CE_Application/stores/scriptConsole
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(here, '..');
-const workspaceRoot = path.resolve(os.tmpdir(), 'ceditor-script-export-validation');
+const workspaceRoot = path.resolve(os.tmpdir(), 'conspire-script-export-validation');
 
 function quote(value) {
   return `"${String(value).replace(/"/g, '""')}"`;
@@ -74,7 +74,7 @@ function commandCandidates(name) {
 }
 
 /**
- * The JDK to compile and run with: the one on PATH, else the one CEditor provisioned for exports
+ * The JDK to compile and run with: the one on PATH, else the one CONspire provisioned for exports
  * (tools/toolchains/jdk), which is on nobody's PATH. javac and java come from the same place.
  */
 function resolveJdk() {
@@ -148,7 +148,7 @@ function result(target, status, detail, extra = {}) {
 }
 
 async function resetWorkspace() {
-  if (!workspaceRoot.endsWith('ceditor-script-export-validation')) {
+  if (!workspaceRoot.endsWith('conspire-script-export-validation')) {
     throw new Error(`Refusing to clear unexpected validation workspace: ${workspaceRoot}`);
   }
   await rm(workspaceRoot, { recursive: true, force: true });

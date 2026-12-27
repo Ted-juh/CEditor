@@ -5,7 +5,7 @@
 // one check and said nothing about the rest, and the chain's first broken link (playerIcons, for a
 // day) hid every check after it. CI runs this, so a failure there names all of them.
 //
-// They run side by side, on as many workers as parallelSlots.mjs says (CEDITOR_TEST_JOBS=1 for one at
+// They run side by side, on as many workers as parallelSlots.mjs says (CONSPIRE_TEST_JOBS=1 for one at
 // a time): each check is still a process of its own, on its worker's dev-server port and Vite cache.
 // A check's lines are printed when it ends, so two checks' output never interleaves. The checks that
 // drive the editor share their worker's one warm dev server (sharedDevServer, below).
@@ -71,7 +71,7 @@ const failed = [];
 const notRun = [];
 const started = Date.now();
 const workers = workerCount();
-if (workers > 1) console.log(`${workers} workers (CEDITOR_TEST_JOBS=1 for one at a time)`);
+if (workers > 1) console.log(`${workers} workers (CONSPIRE_TEST_JOBS=1 for one at a time)`);
 
 const state = loadState();
 // The longest first, by what each took last time here, so no long check starts late and holds the
@@ -112,22 +112,22 @@ const RECORDER = pathToFileURL(path.join(HERE, 'recordReads.mjs')).href;
 // config, and a record of what it served to each check) is a process of its own (its
 // compiling does not hold up this runner's reading of the checks' output), on a port and a dependency
 // cache of its own: the worker's port and cache stay the checks' that start a server themselves, and
-// two servers alive at once must not rebuild one cache under each other. CEDITOR_SHARED_DEV_SERVER=0
+// two servers alive at once must not rebuild one cache under each other. CONSPIRE_SHARED_DEV_SERVER=0
 // gives every check its own server again, as before; so does a server that will not start.
 const SHARED_BASE_PORT = 5500;
 const SHARED_READY_MS = 120 * 1000;
 const sharedServers = new Map();
 
 function sharedDevServer(slot) {
-  if (process.env.CEDITOR_SHARED_DEV_SERVER === '0') return Promise.resolve(null);
+  if (process.env.CONSPIRE_SHARED_DEV_SERVER === '0') return Promise.resolve(null);
   if (!sharedServers.has(slot)) sharedServers.set(slot, startDevServer(slot));
   return sharedServers.get(slot);
 }
 
 async function startDevServer(slot) {
   const port = SHARED_BASE_PORT + slot;
-  const env = { ...process.env, CEDITOR_VITE_CACHE_DIR: path.join(HERE, '..', 'node_modules', `.vite-checks-shared-${slot}`) };
-  delete env.CEDITOR_DEV_PORT;
+  const env = { ...process.env, CONSPIRE_VITE_CACHE_DIR: path.join(HERE, '..', 'node_modules', `.vite-checks-shared-${slot}`) };
+  delete env.CONSPIRE_DEV_PORT;
   const child = spawn(process.execPath, [path.join(HERE, 'sharedDevServer.mjs'), String(port)], { cwd: path.resolve(HERE, '..'), env });
   let log = '';
   const keep = (chunk) => { log = (log + chunk).slice(-4000); };
@@ -192,7 +192,7 @@ await runPool(chosen, workers, async (name, slot) => {
   const run = await runCheck(name, {
     ...(workers > 1 ? slotEnv(slot, { base: 5300, cacheName: 'checks' }) : {}),
     ...(shared ? { CE_BEHAVIOUR_URL: shared.url } : {}),
-    CEDITOR_CHECK_RECORD: record,
+    CONSPIRE_CHECK_RECORD: record,
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import=${RECORDER}`.trim(),
   });
   const served = await takeServed(shared);

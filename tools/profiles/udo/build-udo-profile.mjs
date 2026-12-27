@@ -1,5 +1,5 @@
 // build-udo-profile.mjs — a UDO transcription (tables/<name>.json) and a layout (synths/<name>.mjs)
-// -> a CEditor device profile.
+// -> a CONspire device profile.
 //
 // What it takes as settled, from the manual's MIDI specifications:
 //   - a parameter the NRPN table gives is sent as that NRPN, its MSB and LSB as printed (checked
@@ -141,7 +141,7 @@ export function buildUdoProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'UDO',

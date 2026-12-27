@@ -1,4 +1,4 @@
-// ctrlrLua.js — a Ctrlr panel's Lua, run in CEditor's own Lua (5.4) against a stand-in for Ctrlr.
+// ctrlrLua.js — a Ctrlr panel's Lua, run in CONspire's own Lua (5.4) against a stand-in for Ctrlr.
 //
 // Ctrlr runs a panel's methods in LuaJIT (CtrlrX; Lua 5.1 in the original), against objects its C++
 // binds with luabind: the panel, its modulators and components, CtrlrMidiMessage, MemoryBlock and

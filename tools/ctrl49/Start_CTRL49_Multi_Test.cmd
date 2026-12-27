@@ -9,7 +9,7 @@ setlocal
 set "HERE=%~dp0"
 set "EXE=%HERE%..\..\build\native\Debug\Ctrl49MultiTest.exe"
 set "ASSIGNMENT=%HERE%gaia-filter-amp.assignment.json"
-set "LUA=%HERE%CEditor_MultiKnob.lua"
+set "LUA=%HERE%CONspire_MultiKnob.lua"
 set "PNG=%HERE%knob_strip.png"
 
 if not exist "%EXE%" (

@@ -8,7 +8,7 @@
 #include <atomic>
 #include <exception>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 using IOProcessor = juce::AudioProcessorGraph::AudioGraphIOProcessor;
@@ -3595,4 +3595,4 @@ void InstrumentRackHost::refreshStateBlob (RackPart& part, juce::String* error, 
         captureBlob (*lp->instrumentNode->getProcessor(), part.stateBlobBase64, error, incomplete);
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

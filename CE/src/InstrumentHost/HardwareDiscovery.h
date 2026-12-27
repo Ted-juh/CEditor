@@ -5,7 +5,7 @@
 #include <map>
 #include <mutex>
 
-namespace ceditor::host
+namespace conspire::host
 {
 class HardwareDiscovery : public juce::MidiInputCallback
 {
@@ -46,7 +46,7 @@ public:
             }
             if (reply.isNotEmpty() && outputs.containsKey(it->first))
             {
-                for (const auto& file : catalog.findChildFiles(juce::File::findFiles,false,"*.ceditor-device.json"))
+                for (const auto& file : catalog.findChildFiles(juce::File::findFiles,false,"*.mo-device.json"))
                 {
                     const auto json = file.loadFileAsString();
                     device::DeviceProfileEngine engine;
@@ -55,7 +55,7 @@ public:
                     const auto id = engine.getProfileId();
                     if (ignored.contains(id)) break;
                     const auto doc = juce::JSON::parse(json);
-                    const auto panel = file.getSiblingFile(file.getFileName().upToLastOccurrenceOf(".ceditor-device.json",false,false)+".cepanel");
+                    const auto panel = file.getSiblingFile(file.getFileName().upToLastOccurrenceOf(".mo-device.json",false,false)+".conspire");
                     offers[it->first] = {it->first, outputs[it->first], id, doc["name"].toString(), file, panel,
                                           juce::jlimit(1,16,(int)engine.variableValue("channel"))};
                     changed = true;

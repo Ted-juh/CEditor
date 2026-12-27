@@ -2,7 +2,7 @@
 REM Double-click launcher for the ten era designs (screen-lab\era-presets), five pages each:
 REM Controls, Mixer, Envelope, and an arpeggiator on a piano roll (Arp Edit, Arp Play). Needs a
 REM Ctrl49ScreenLab.exe with the preset mode, beside this file or built under build\native.
-REM Connect the CTRL49 and close VIP, your DAW and HoSTage / CEditor first (only one program can
+REM Connect the CTRL49 and close VIP, your DAW and HoSTage / CONspire first (only one program can
 REM own the screen).
 
 setlocal

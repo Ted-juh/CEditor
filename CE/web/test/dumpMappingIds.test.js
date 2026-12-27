@@ -24,7 +24,7 @@ import { buildLegacyProfile as buildLegacyProfileInApp } from '../src/CE_Applica
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const PROFILE_DIR = at('../../profiles/test/');
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const FILES = readdirSync(PROFILE_DIR).filter((name) => name.endsWith('.ceditor-device.json')).sort();
+const FILES = readdirSync(PROFILE_DIR).filter((name) => name.endsWith('.mo-device.json')).sort();
 const DPD_MAP = read(at('../src/CE_Application/generated/dpdProfileMap.json'));
 
 // A parameter read from two offsets of one dump is not something any shipped profile does: every
@@ -65,7 +65,7 @@ test('every shipped dump mapping names a parameter the profile defines, once per
 });
 
 test('the AN1x Scene 2 dump reads and writes Scene 2, offset for offset', () => {
-  const profile = read(PROFILE_DIR + 'yamaha-an1x-dpd.ceditor-device.json');
+  const profile = read(PROFILE_DIR + 'yamaha-an1x-dpd.mo-device.json');
   const dump = (id) => profile.dumpDefinitions.find((d) => d.id === id);
   const scene1 = dump('scene1').mappings;
   const scene2 = dump('scene2').mappings;
@@ -94,7 +94,7 @@ test('each DPD-built profile is what its generator emits today', () => {
   // and the in-app Designer saves through the bundled copy of the emitter, which emit-library.mjs
   // has to re-copy. Both paths are checked against the file the engine loads.
   for (const [legacyId, entry] of Object.entries(DPD_MAP)) {
-    const shipped = read(`${PROFILE_DIR}${legacyId}.ceditor-device.json`);
+    const shipped = read(`${PROFILE_DIR}${legacyId}.mo-device.json`);
     const resolved = resolveProfile(entry.dpdSource);
     assert.deepEqual(buildLegacyProfile(resolved, { legacyId }), shipped,
       `${legacyId} is stale — re-run node CE/dpd/tools/emit-legacy.mjs ${entry.dpdSource}`);

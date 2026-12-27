@@ -1,6 +1,6 @@
 // make-profiles.mjs — build every Roland profile that has a map and a layout.
 //
-//   node tools/profiles/roland/make-profiles.mjs            # write CE/profiles/test/<id>.ceditor-device.json
+//   node tools/profiles/roland/make-profiles.mjs            # write CE/profiles/test/<id>.mo-device.json
 //   node tools/profiles/roland/make-profiles.mjs --check    # fail if a committed profile is stale
 //   node tools/profiles/roland/make-profiles.mjs jd-xi      # just one
 //
@@ -29,7 +29,7 @@ export async function loadSynth(name) {
 export async function build(name) {
   const { synth, map } = await loadSynth(name);
   const profile = buildProfile(map, synth);
-  return { synth, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${synth.id}.ceditor-device.json`) };
+  return { synth, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${synth.id}.mo-device.json`) };
 }
 
 async function main() {

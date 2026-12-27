@@ -25,7 +25,7 @@ The gallery includes a grayscale comparison switch.
 Core → Control design → Form selects a mechanism independently of the set. Size, depth,
 scale divisions, readout, face, housing, ink, legends and indicator colours are editable
 in the same card. The shape remains vector geometry; it scales with the control and saves
-in `.cepanel`. Form choices and authored properties survive copying into another set.
+in `.conspire`. Form choices and authored properties survive copying into another set.
 
 The new parametric forms use their own geometry renderer. They do not claim to expose every
 SVG vertex as an independent Part. **Original parts** explicitly restores the previous

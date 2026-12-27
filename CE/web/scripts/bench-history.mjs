@@ -12,7 +12,7 @@
 //   retained   heap still held after MAX_HISTORY steps, per step, after a forced GC
 //
 // Run from CE/web:
-//   node --expose-gc --import ./test/support/register-svelte.mjs scripts/bench-history.mjs [panel.cepanel ...]
+//   node --expose-gc --import ./test/support/register-svelte.mjs scripts/bench-history.mjs [panel.conspire ...]
 
 import { readFileSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
@@ -34,7 +34,7 @@ const STEPS = 50;                       // MAX_HISTORY in stores/history.js
 const here = resolve(import.meta.dirname, '..', '..', 'panels');
 const files = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : ['Roland GAIA SH-01.cepanel', 'Yamaha AN1x.cepanel'].map((name) => resolve(here, name));
+  : ['Roland GAIA SH-01.conspire', 'Yamaha AN1x.conspire'].map((name) => resolve(here, name));
 
 initHistory();
 
@@ -102,9 +102,9 @@ const rows = [];
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
   const heapBeforeLoad = heap();
-  const loaded = deserializePanel(text, file, basename(file, '.cepanel'));
+  const loaded = deserializePanel(text, file, basename(file, '.conspire'));
   if (!loaded) { console.error(`cannot load ${file}`); continue; }
-  const name = `bench-${basename(file, '.cepanel')}`;
+  const name = `bench-${basename(file, '.conspire')}`;
   addPanel({ ...loaded, name });
   const live = get(panels).find((p) => p.name === name);
   setActivePanel(live.id);
@@ -135,7 +135,7 @@ for (const file of files) {
     scenario(live.id, 'select all, nudge — deepClone path (before)', topLevel, moveByDeepClone),
     scenario(live.id, 'biggest control — deepClone path (before)', [biggest.id], moveByDeepClone),
   ]) {
-    rows.push({ panel: basename(file, '.cepanel'), ...result });
+    rows.push({ panel: basename(file, '.conspire'), ...result });
     console.log(`  ${result.label.padEnd(44)} edit ${ms(result.edit)} (p95 ${ms(result.editP95)})  commit ${ms(result.commit)} (p95 ${ms(result.commitP95)})  `
       + `undo ${ms(result.undo)}  redo ${ms(result.redo)}  retained/step ${kb(result.retainedPerStep)} → ${mb(result.retainedPerStep * STEPS)} at ${STEPS}`);
   }

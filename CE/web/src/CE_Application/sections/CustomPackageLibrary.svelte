@@ -301,7 +301,7 @@
       const libraryEnvelope = normalizeCustomComponentLibraryEnvelope(parsed);
       const envelopes = libraryEnvelope?.packages ?? [normalizeCustomComponentEnvelope(parsed)].filter(Boolean);
       if (!envelopes.length) {
-        return { state: 'invalid', envelope: null, envelopes: [], rejected: 0, error: 'No ceditor-component packages found.' };
+        return { state: 'invalid', envelope: null, envelopes: [], rejected: 0, error: 'No mo-component packages found.' };
       }
       return {
         state: 'ready',
@@ -379,7 +379,7 @@
   function downloadPackageJson() {
     if (!control) return;
     const envelope = createCustomComponentExportEnvelope(control, packageMetadata());
-    const filename = `${safeFileName(envelope.metadata?.name)}-${safeFileName(envelope.metadata?.version, '1.0.0')}.ceditor-component.json`;
+    const filename = `${safeFileName(envelope.metadata?.name)}-${safeFileName(envelope.metadata?.version, '1.0.0')}.mo-component.json`;
     downloadJson(envelope, filename);
     libraryStatus = 'Package JSON downloaded';
   }
@@ -398,7 +398,7 @@
 
   function downloadLibraryJson() {
     const bundle = createCustomComponentLibraryEnvelope(libraryEntries);
-    const filename = `ceditor-component-library-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `conspire-component-library-${new Date().toISOString().slice(0, 10)}.json`;
     downloadJson(bundle, filename);
     libraryStatus = `Library JSON downloaded (${bundle.packageCount})`;
   }
@@ -511,7 +511,7 @@
     if (!selectedLibraryEntry?.envelope) return;
     const name = safeFileName(selectedLibraryEntry.name);
     const version = safeFileName(selectedLibraryEntry.version, '1.0.0');
-    downloadJson(selectedLibraryEntry.envelope, `${name}-${version}.ceditor-component.json`);
+    downloadJson(selectedLibraryEntry.envelope, `${name}-${version}.mo-component.json`);
     libraryStatus = 'Selected package downloaded';
   }
 
@@ -796,7 +796,7 @@
         </button>
       </PropertyCell>
     {/if}
-    <PropertyCell label="Import" span={3} hint="Paste one package JSON, a package array, or a ceditor-component-library bundle.">
+    <PropertyCell label="Import" span={3} hint="Paste one package JSON, a package array, or a mo-component-library bundle.">
       <textarea class="val package-text" rows="4" bind:value={importText} placeholder="paste package or library JSON"></textarea>
     </PropertyCell>
     <PropertyCell label="" span={1} hint={$importComponentFileAtOnce ? 'File imports the chosen file at once (Settings → General). Import takes pasted package JSON.' : 'File puts the chosen file in the box above; Import then adds it to the library.'} compact>

@@ -146,7 +146,7 @@ export function fegParam(track, index) {
  *
  * Function.prototype.toString() hands back the raw source slice as it sits on disk, which on a
  * Windows checkout is CRLF. Embedded in a panel script and JSON.stringify'd, each "\r\n" escapes to
- * the four-character `\\r\\n` rather than `\\n`, so the generated .cepanel comes out longer on
+ * the four-character `\\r\\n` rather than `\\n`, so the generated .conspire comes out longer on
  * Windows than on Linux from identical source — and because the CR ends up escaped INSIDE a JSON
  * string there is no raw CR byte left for .gitattributes to normalize or the freshness gate to spot.
  * It reads as a genuinely stale panel, and regenerating commits the corruption for everybody. Folded

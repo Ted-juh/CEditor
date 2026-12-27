@@ -41,7 +41,7 @@
 // outside it again — the audio thread is never blocked for longer than a vector swap, and
 // nothing is allocated or freed while it holds the lock.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 class MidiInsertRack
@@ -140,4 +140,4 @@ private:
     juce::MidiBuffer front, back;   // audio thread only: the ping-pong between stages
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

@@ -18,7 +18,7 @@
 
 namespace
 {
-namespace lab = ceditor::ctrl49::lab;
+namespace lab = conspire::ctrl49::lab;
 
 int failures = 0;
 
@@ -30,7 +30,7 @@ void check (bool cond, const std::string& label)
 
 // buildEnvelope (32, 64, 80, 40): shared with the browser check. If this changes on purpose,
 // change it there too — the two are the proof that preview and hardware get the same bytes.
-const ceditor::ctrl49::Bytes kGoldenEnvelope {
+const conspire::ctrl49::Bytes kGoldenEnvelope {
     0, 41, 69, 89, 102, 111, 118, 122, 125, 127, 129, 130, 121, 114, 109, 104, 100, 97, 94, 92, 91,
     89, 88, 87, 86, 86, 85, 85, 85, 84, 84, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83,
     83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83, 83,
@@ -202,7 +202,7 @@ int main()
     }
 
     {   // --- preset mode: PNGs and memory ---------------------------------------------------
-        ceditor::ctrl49::Bytes header { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R',
+        conspire::ctrl49::Bytes header { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R',
                                         0, 0, 0x01, 0xE0, 0, 0, 0x03, 0x30 };
         const auto size = lab::pngSize (header);
         check (size && size->first == 480 && size->second == 816, "a PNG's size comes from its header");
@@ -213,7 +213,7 @@ int main()
         const auto folder = std::filesystem::temp_directory_path() / "ctrl49-preset-files-test";
         std::filesystem::remove_all (folder);
         std::filesystem::create_directories (folder);
-        const auto write = [&folder] (const std::string& name, const ceditor::ctrl49::Bytes& bytes)
+        const auto write = [&folder] (const std::string& name, const conspire::ctrl49::Bytes& bytes)
         {
             std::ofstream (folder / name, std::ios::binary).write ((const char*) bytes.data(), (std::streamsize) bytes.size());
         };
@@ -233,13 +233,13 @@ int main()
         auto png = header;
         png[1] = 'P';
         write ("panels.png", png);
-        write ("Skin.lua", ceditor::ctrl49::Bytes (100, 'x'));
+        write ("Skin.lua", conspire::ctrl49::Bytes (100, 'x'));
         check (lab::loadPreset (manifest).preset.has_value(), "a small Lua and a PNG beside the manifest load");
         write ("Skin.lua", {});
         check (saysSo (lab::loadPreset (manifest), "1-65536 bytes"), "an empty Lua is refused");
-        write ("Skin.lua", ceditor::ctrl49::Bytes (65537, 'x'));
+        write ("Skin.lua", conspire::ctrl49::Bytes (65537, 'x'));
         check (saysSo (lab::loadPreset (manifest), "1-65536 bytes"), "and so is one over 64 KiB");
-        write ("Skin.lua", ceditor::ctrl49::Bytes (65536, 'x'));
+        write ("Skin.lua", conspire::ctrl49::Bytes (65536, 'x'));
         png[16] = 0; png[17] = 0; png[18] = 0x23; png[19] = 0x29;     // 9001 px wide
         write ("panels.png", png);
         check (saysSo (lab::loadPreset (manifest), "outside 1-8192"), "a PNG over 8192 px a side is refused");
@@ -323,7 +323,7 @@ int main()
 
     std::cout << "-------------------" << std::endl;
     {   // --- the page script as uploaded: without comments (Ctrl49LuaStrip.h) ----------------
-        using ceditor::ctrl49::stripLuaForUpload;
+        using conspire::ctrl49::stripLuaForUpload;
         check (stripLuaForUpload (std::string ("t")) == "t", "a script with nothing to strip is itself");
         check (stripLuaForUpload (std::string ("  local a = 1 -- one\n\n  -- a line\nb = 2")) == "local a = 1\nb = 2",
                "line comments, indentation and empty lines go");

@@ -553,7 +553,7 @@ test('createCustomComponentExportEnvelope normalizes metadata and can be reloade
   });
   const reloaded = normalizeCustomComponentEnvelope(envelope);
 
-  assert.equal(envelope.format, 'ceditor-component');
+  assert.equal(envelope.format, 'mo-component');
   assert.equal(envelope.compatibility.customComponentVersion, 1);
   assert.equal(envelope.metadata.id, 'macrogrid');
   assert.equal(envelope.metadata.version, '2.0.0');
@@ -641,7 +641,7 @@ test('custom component library envelopes round-trip multiple packages', () => {
   ]);
   const reloaded = normalizeCustomComponentLibraryEnvelope(bundle);
 
-  assert.equal(bundle.format, 'ceditor-component-library');
+  assert.equal(bundle.format, 'mo-component-library');
   assert.equal(bundle.packageCount, 2);
   assert.equal(reloaded.packageCount, 2);
   assert.equal(reloaded.rejected, 0);

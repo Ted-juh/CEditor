@@ -41,7 +41,7 @@ function shared(profile) {
     .map(([key, ids]) => [profile.id, key, ...[...ids].sort()].join('\t')).sort();
 }
 
-const actual = readdirSync(folder).filter(f => f.endsWith('.ceditor-device.json')).sort()
+const actual = readdirSync(folder).filter(f => f.endsWith('.mo-device.json')).sort()
   .flatMap(file => shared(JSON.parse(readFileSync(new URL(file, folder), 'utf8'))));
 
 // The manual tables are identical for the two models and both slots. Store

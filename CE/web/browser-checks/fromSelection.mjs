@@ -108,14 +108,14 @@ check('and the component looks like what was selected, pixel for pixel', () => {
 
 // --- Real panels ------------------------------------------------------------------------------------
 
-for (const file of ['QA-06-roland-gaia.cepanel', 'QA-04-scripting.cepanel', 'QA-03-states.cepanel']) {
+for (const file of ['QA-06-roland-gaia.conspire', 'QA-04-scripting.conspire', 'QA-03-states.conspire']) {
   const qa = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
   qa.on('pageerror', (error) => failures.push(`${file}: ${error}`));
   await qa.goto(`http://127.0.0.1:${server.address().port}/fromSelectionQa.html`);
   await qa.waitForFunction(() => window.__qa);
   const run = await qa.evaluate((f) => window.__qa.run(f), file);
   await qa.waitForTimeout(1500);
-  const result = await compare(qa, `fromSelection-${file.replace('.cepanel', '')}`);
+  const result = await compare(qa, `fromSelection-${file.replace('.conspire', '')}`);
   console.log(`      ${file}: ${run.converted} of ${run.offered} labels into one component; ${result.bad} of ${result.total} pixels differ beyond a 1px shift (${(result.share * 100).toFixed(3)}%); ${result.strict} strictly`);
   if (Object.keys(run.reasons).length) console.log(`        refused: ${JSON.stringify(run.reasons)}`);
   check(`${file}: the labels it accepts become one component that looks the same`, () => {
@@ -123,7 +123,7 @@ for (const file of ['QA-06-roland-gaia.cepanel', 'QA-04-scripting.cepanel', 'QA-
     assert.ok(run.converted > 0);
     assert.equal(run.after, run.before - run.converted + 1);
     assert.deepEqual(result.size.slice(0, 2), result.size.slice(2));
-    assert.ok(result.share < 0.0005, `${(result.share * 100).toFixed(3)}% differ — see dist-scenery/fromSelection-${file.replace('.cepanel', '')}-diff.png`);
+    assert.ok(result.share < 0.0005, `${(result.share * 100).toFixed(3)}% differ — see dist-scenery/fromSelection-${file.replace('.conspire', '')}-diff.png`);
   });
   await qa.close();
 }

@@ -8,7 +8,7 @@
 // still holds its FACTORY default for that property — the value createControl gave it. An author
 // who typed a colour, a radius or a size into a field has overridden the set for that property and
 // keeps what they typed; everything they left alone follows the set. This is the "document is a
-// diff against defaults" idea the .cepanel format already runs on (stores/documentShape.js),
+// diff against defaults" idea the .conspire format already runs on (stores/documentShape.js),
 // applied at draw time: the set is, in effect, the defaults the document is a diff against, so a
 // set switch redraws every control and keeps every deliberate edit. Nothing is written into the
 // document — the resolved tree is what the canvas draws, `documentControl` is what edits go to.

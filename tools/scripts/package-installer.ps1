@@ -4,7 +4,7 @@ param(
     [string]$Version = "",
     [string]$WebView2InstallerPath = "",
     [switch]$StageOnly,
-    # Which checks to run on the way (Invoke-BuildChecks.ps1): build-ceditor.cmd asks.
+    # Which checks to run on the way (Invoke-BuildChecks.ps1): build-conspire.cmd asks.
     [ValidateSet("None", "Quick", "All")]
     [string]$Checks = "None"
 )
@@ -22,7 +22,7 @@ function Get-RepoRoot {
 
 function Get-ProjectVersion {
     $cmakeLists = Join-Path (Get-RepoRoot) "CMakeLists.txt"
-    $match = Select-String -Path $cmakeLists -Pattern 'project\s*\(\s*CEditor\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)'
+    $match = Select-String -Path $cmakeLists -Pattern 'project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)'
 
     if ($match -and $match.Matches.Count -gt 0) {
         return $match.Matches[0].Groups[1].Value
@@ -118,7 +118,7 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
         # CE_VST_GENERIC_PLAYER: the installer ships the player without a panel baked in — the
         # export pipeline bakes one per panel later. Saying so turns the no-panel warning into a
         # status line, so a packaging run that warns is a run worth reading.
-        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration && cmake --install `"$buildDir`" --config $Configuration --component CEditor --prefix `"$StageDir`""
+        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCONSPIRE_DEV_MODE=OFF -DCONSPIRE_SCRIPTING=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration && cmake --install `"$buildDir`" --config $Configuration --component CONspire --prefix `"$StageDir`""
         Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
@@ -135,7 +135,7 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
 function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string]$Configuration) {
     # The prebuilt player templates -- what makes the installed app able to export with no compiler.
     #
-    # A template player takes its identity AND its panel from the single .cepanel beside it
+    # A template player takes its identity AND its panel from the single .conspire beside it
     # (CE/src/Export/PanelIdentitySidecar.h), so exporting becomes: copy one of these, write the
     # panel inside it. The ids it reports are byte-identical to the ones a per-panel relink would
     # have produced, so a session saved against an older compiled export keeps finding its plugin.
@@ -157,7 +157,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
 
     Push-Location $RepoRoot
     try {
-        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=ON -DCEDITOR_TEMPLATE_PLAYER=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration --target CEditorPlayerVST_VST3 CEditorPlayerVST_CLAP CEditorPlayerVST_LV2"
+        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCONSPIRE_DEV_MODE=OFF -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_TEMPLATE_PLAYER=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration --target CONspirePlayerVST_VST3 CONspirePlayerVST_CLAP CONspirePlayerVST_LV2"
         Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
@@ -170,7 +170,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
 
     # Copy the artefacts out by extension rather than by name: JUCE names them from
     # CE_VST_PRODUCT_NAME, and the exporter finds a template by extension anyway.
-    $artefacts = Join-Path $buildDir "CEditorPlayerVST_artefacts\$Configuration"
+    $artefacts = Join-Path $buildDir "CONspirePlayerVST_artefacts\$Configuration"
     # Only these have the runtime identity hook required for copying a template safely.
     foreach ($ext in @("vst3", "clap", "lv2")) {
         $formatDir = Join-Path $artefacts $ext.ToUpperInvariant()
@@ -221,10 +221,10 @@ function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
 
     # The Blender add-on, installed in Blender from this file (Edit > Preferences > Add-ons > Install):
     # it writes a knob's objects as a layered PSD for File > New Component from Photoshop Artwork. Its
-    # test (test_ceditor_layers.py) is for the repository, not for an installed CEditor.
+    # test (test_conspire_layers.py) is for the repository, not for an installed CONspire.
     $blenderDst = Join-Path $toolsDst "blender"
     New-Item -ItemType Directory -Path $blenderDst -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $toolsSrc "blender\ceditor_layers.py") -Destination $blenderDst -Force
+    Copy-Item -LiteralPath (Join-Path $toolsSrc "blender\conspire_layers.py") -Destination $blenderDst -Force
 
     # The Figma plugin, imported in Figma from its manifest (Plugins > Development > Import plugin from
     # manifest): it saves a frame as an SVG for File > New Component from Vector Artwork.
@@ -285,7 +285,7 @@ function Compile-InnoInstaller([string]$RepoRoot, [string]$StageDir, [string]$Ou
         return
     }
 
-    $scriptPath = Join-Path $RepoRoot "tools\installer\CEditor.iss"
+    $scriptPath = Join-Path $RepoRoot "tools\installer\CONspire.iss"
     & $iscc "/DMyAppVersion=$Version" "/DMySourceDir=$StageDir" "/DMyOutputDir=$OutputDir" $scriptPath | Out-Host
 
     if ($LASTEXITCODE -ne 0) {
@@ -296,9 +296,9 @@ function Compile-InnoInstaller([string]$RepoRoot, [string]$StageDir, [string]$Ou
 $repoRoot = Get-RepoRoot
 # All installer-pipeline artifacts live under build\package\ (kept apart from build\native, the dev tree):
 #   build\package\build          - the cmake/compiler work tree (DEV_MODE=OFF; wiped each run)
-#   build\package\stage\CEditor  - the assembled install tree (exactly what ships)
-#   build\package\installer      - the final CEditor-Setup-<ver>.exe
-$stageDir = Join-Path $repoRoot "build\package\stage\CEditor"
+#   build\package\stage\CONspire  - the assembled install tree (exactly what ships)
+#   build\package\installer      - the final CONspire-Setup-<ver>.exe
+$stageDir = Join-Path $repoRoot "build\package\stage\CONspire"
 $outputDir = Join-Path $repoRoot "build\package\installer"
 
 if ([string]::IsNullOrWhiteSpace($Version)) {

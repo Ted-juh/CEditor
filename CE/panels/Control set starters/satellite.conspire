@@ -1,0 +1,812 @@
+{
+  "formatVersion": 5,
+  "panelGuid": "0f646714-34ec-f74c-8cc4-4d9e8f6d1a54",
+  "exportSettings": {
+    "pluginName": "",
+    "vendor": "Modus Operandi",
+    "manufacturerCode": "MdOp",
+    "version": "1.0.0",
+    "embedPython": "auto",
+    "compileNativeHandlers": "auto",
+    "exportClap": false,
+    "exportLv2": false,
+    "restoreHardware": "ask"
+  },
+  "name": "Satellite — starter",
+  "scriptId": "satellite_starter",
+  "author": "",
+  "version": "1.0.0",
+  "description": "Articulated dish arm, docking keys, orbital pods and stacked navigation steppers.",
+  "enabled": true,
+  "locked": false,
+  "filePath": null,
+  "width": 880,
+  "height": 636,
+  "resizable": false,
+  "panicShortcut": "Escape",
+  "minWidth": 0,
+  "minHeight": 0,
+  "maxWidth": 0,
+  "maxHeight": 0,
+  "lockAspectRatio": false,
+  "bgLayerOrder": [
+    "solid",
+    "gradient",
+    "image",
+    "texture"
+  ],
+  "bgSolid": true,
+  "bgColour": "FF333333",
+  "bgGradientEnabled": false,
+  "bgGradientOpacity": 100,
+  "bgGradientName": "",
+  "bgGradient": {
+    "type": "linear",
+    "angle": 90,
+    "centerX": 50,
+    "centerY": 50,
+    "radiusX": 50,
+    "radiusY": 50,
+    "edge": 0,
+    "stops": [
+      {
+        "color": "FF0000",
+        "position": 0
+      },
+      {
+        "color": "0000FF",
+        "position": 100
+      }
+    ]
+  },
+  "bgImageEnabled": false,
+  "bgImage": "",
+  "bgImageOpacity": 100,
+  "bgImageFit": "fill",
+  "bgImageAlign": "center",
+  "bgImageOffsetX": 0,
+  "bgImageOffsetY": 0,
+  "bgImageBlend": "normal",
+  "bgImageBlur": 0,
+  "bgImageTint": "FFFFFF",
+  "bgImageFlipH": false,
+  "bgImageFlipV": false,
+  "bgImageRotation": 0,
+  "bgImageGrayscale": false,
+  "bgImageSaturation": 100,
+  "bgImageBrightness": 100,
+  "bgImageContrast": 100,
+  "bgImageTileScale": 1,
+  "bgTextureEnabled": false,
+  "bgTexture": "",
+  "bgTextureOpacity": 100,
+  "bgTextureFit": "tile",
+  "bgTextureAlign": "center",
+  "bgTextureOffsetX": 0,
+  "bgTextureOffsetY": 0,
+  "bgTextureBlend": "normal",
+  "bgTextureBlur": 0,
+  "bgTextureTint": "FFFFFF",
+  "bgTextureFlipH": false,
+  "bgTextureFlipV": false,
+  "bgTextureRotation": 0,
+  "bgTextureGrayscale": false,
+  "bgTextureSaturation": 100,
+  "bgTextureBrightness": 100,
+  "bgTextureContrast": 100,
+  "bgTextureTileScale": 1,
+  "gridEnabled": true,
+  "gridSize": 10,
+  "gridColour": "33FFFFFF",
+  "gridLineWidth": 1,
+  "gridType": "lines",
+  "gridSubdivision": 1,
+  "gridSubColour": "55FFFFFF",
+  "gridCentered": false,
+  "gridOriginX": 0,
+  "gridOriginY": 0,
+  "snapToGrid": true,
+  "guides": {
+    "horizontal": [],
+    "vertical": []
+  },
+  "notepad": {
+    "notes": [
+      {
+        "name": "Note 1",
+        "content": ""
+      }
+    ],
+    "activeNoteIndex": 0
+  },
+  "viewer": {
+    "images": [],
+    "activeImageIndex": 0
+  },
+  "requiredProfiles": [],
+  "parameterSnapshots": {},
+  "exportParameters": [
+    {
+      "id": "Knob_1709143310891.value",
+      "label": "Knob_1709143310891",
+      "controlName": "Knob_1709143310891",
+      "path": "Knob_1709143310891.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.63,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Knob_1709143310892.value",
+      "label": "Knob_1709143310892",
+      "controlName": "Knob_1709143310892",
+      "path": "Knob_1709143310892.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.35,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Slider_1709143310895.value",
+      "label": "Slider_1709143310895",
+      "controlName": "Slider_1709143310895",
+      "path": "Slider_1709143310895.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.66,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Crossfader_1709143310898.value",
+      "label": "Crossfader_1709143310898",
+      "controlName": "Crossfader_1709143310898",
+      "path": "Crossfader_1709143310898.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Crossfader",
+      "field": "mix",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "ToggleButton_1709143310902.value",
+      "label": "ToggleButton_1709143310902",
+      "controlName": "ToggleButton_1709143310902",
+      "path": "ToggleButton_1709143310902.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "CyclicButton_1709143310903.value",
+      "label": "CyclicButton_1709143310903",
+      "controlName": "CyclicButton_1709143310903",
+      "path": "CyclicButton_1709143310903.value",
+      "min": 0,
+      "max": 2,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "State 1",
+        "State 2",
+        "State 3"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Combobox_1709143310904.value",
+      "label": "Combobox_1709143310904",
+      "controlName": "Combobox_1709143310904",
+      "path": "Combobox_1709143310904.value",
+      "min": 0,
+      "max": 2,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "choice",
+      "choiceLabels": [
+        "Option 1",
+        "Option 2",
+        "Option 3"
+      ],
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Number_1709143310905.value",
+      "label": "Number_1709143310905",
+      "controlName": "Number_1709143310905",
+      "path": "Number_1709143310905.value",
+      "min": 0,
+      "max": 100,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "Ribbon_1709143310912.value",
+      "label": "Ribbon_1709143310912",
+      "controlName": "Ribbon_1709143310912",
+      "path": "Ribbon_1709143310912.value",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Ribbon",
+      "field": "value",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "VectorJoystick_1709143310916.x",
+      "label": "VectorJoystick_1709143310916 X",
+      "controlName": "VectorJoystick_1709143310916",
+      "path": "VectorJoystick_1709143310916.x",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "x",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "VectorJoystick_1709143310916.y",
+      "label": "VectorJoystick_1709143310916 Y",
+      "controlName": "VectorJoystick_1709143310916",
+      "path": "VectorJoystick_1709143310916.y",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0.5,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "Joystick",
+      "field": "y",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepSequencer_1709143310917.bpm",
+      "label": "StepSequencer_1709143310917 Tempo",
+      "controlName": "StepSequencer_1709143310917",
+      "path": "StepSequencer_1709143310917.bpm",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 1,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "section": "StepSequencer",
+      "field": "bpm",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    },
+    {
+      "id": "StepSequencer_1709143310917.run",
+      "label": "StepSequencer_1709143310917 Run",
+      "controlName": "StepSequencer_1709143310917",
+      "path": "StepSequencer_1709143310917.run",
+      "min": 0,
+      "max": 1,
+      "defaultValue": 0,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "bool",
+      "section": "StepSequencer",
+      "field": "running",
+      "deviceRole": "",
+      "deviceParameterId": ""
+    }
+  ],
+  "scripts": [],
+  "scripting": {
+    "enabled": true,
+    "runInPreview": true,
+    "runOnExport": true
+  },
+  "controlSet": {
+    "id": "satellite"
+  },
+  "controls": [
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310887","controlSetId":"satellite","id":"ctrl_1709143310887","controlType":"Label"},
+        "Transform": {"x":26,"y":16,"width":650,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"SATELLITE","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":24,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310888","controlSetId":"satellite","id":"ctrl_1709143310888","controlType":"Label"},
+        "Transform": {"x":26,"y":48,"width":650,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Space / articulated","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310889","controlSetId":"satellite","id":"ctrl_1709143310889","controlType":"Label"},
+        "Transform": {"x":26,"y":82,"width":250,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"TURN / SLIDE","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":13,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310890","controlSetId":"satellite","id":"ctrl_1709143310890","controlType":"Label"},
+        "Transform": {"x":580,"y":82,"width":250,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PRESS / SELECT","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":13,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Knob_1709143310891","controlSetId":"satellite","controlForm":"new-satellite","formFaceColour":"FFC2DADB","formHousingColour":"FF162B35","formInkColour":"FF202020","formLabelColour":"FFF7F4EC","formAccentColour":"FF70CFC0","id":"ctrl_1709143310891","controlType":"Knob"},
+        "Transform": {"x":36,"y":112,"width":170,"height":170},
+        "Behavior": {"defaultCurrentValue":0.63,"showTicks":false},
+        "Parts": {
+          "_drawing": "56d2070b"
+        },
+        "States": {"_children":{"Dragging":{"patches":{"parts":{"bodyTrackFill":{"Background.Fill.colour":"FFFFFFFF"},"bodySelectedRange":{"Background.Fill.colour":"FFFFC1EA"},"pointerCurrent":{"Background.Fill.colour":"FFFFFFFF"}}}},"Focused":{"patches":{"parts":{"pointerCurrent":{"Background.Border.colour":"FF70CFC0"},"labelValue":{"Text.Fill.colour":"FFF7F4EC"}}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Knob_1709143310892","controlSetId":"satellite","controlForm":"new-satellite","formFaceColour":"FFC2DADB","formHousingColour":"FF162B35","formInkColour":"FF202020","formLabelColour":"FFF7F4EC","formAccentColour":"FF70CFC0","id":"ctrl_1709143310892","controlType":"Knob"},
+        "Transform": {"x":228,"y":132,"width":112,"height":112},
+        "Behavior": {"defaultCurrentValue":0.35,"showTicks":false},
+        "Parts": {
+          "_drawing": "56d2070b"
+        },
+        "States": {"_children":{"Dragging":{"patches":{"parts":{"bodyTrackFill":{"Background.Fill.colour":"FFFFFFFF"},"bodySelectedRange":{"Background.Fill.colour":"FFFFC1EA"},"pointerCurrent":{"Background.Fill.colour":"FFFFFFFF"}}}},"Focused":{"patches":{"parts":{"pointerCurrent":{"Background.Border.colour":"FF70CFC0"},"labelValue":{"Text.Fill.colour":"FFF7F4EC"}}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310893","controlSetId":"satellite","id":"ctrl_1709143310893","attachedTo":"ctrl_1709143310891","controlType":"Label"},
+        "Transform": {"x":70,"y":284,"width":102,"height":19},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
+        "ContentLayout": {"paddingLeft":0,"paddingRight":0,"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310894","controlSetId":"satellite","id":"ctrl_1709143310894","attachedTo":"ctrl_1709143310892","controlType":"Label"},
+        "Transform": {"x":251,"y":246,"width":67,"height":19},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
+        "ContentLayout": {"paddingLeft":0,"paddingRight":0,"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Slider_1709143310895","controlSetId":"satellite","id":"ctrl_1709143310895","controlType":"Slider"},
+        "Transform": {"x":364,"y":150,"width":190},
+        "Behavior": {"defaultCurrentValue":0.66,"showTicks":false},
+        "Parts": {
+          "_children": {
+            "bodyHousing": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF162B35"}}}}},
+            "bodySkirt": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFFFFF"}}}}},
+            "bodyTrackBase": {"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"55FFFFFF"},"Border":{"colour":"88FFFFFF"}}}}},
+            "bodyTrackFill": {"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFFFE27A"}}}}},
+            "bodySelectedRange": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFB6E6"}}}}},
+            "bodyCap": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Border":{"colour":"99FFFFFF"}}}}},
+            "bodyInsert": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Border":{"colour":"99FFFFFF"}}}}},
+            "bodyCenterMarker": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFFFFF"}}}}},
+            "pointerStart": {"_children":{"Layout":{"width":20,"height":20},"Background":{"_children":{"Fill":{"colour":"FFFFE27A"},"Border":{"thickness":2,"colour":"FFFFE27A"}}}},"shadow":true},
+            "pointerCurrent": {"_children":{"Background":{"_children":{"Fill":{"colour":"E6FFFFFF"},"Border":{"thickness":2,"colour":"FFFFE27A"}}}},"shadow":true},
+            "pointerEnd": {"_children":{"Layout":{"width":20,"height":20},"Background":{"_children":{"Fill":{"colour":"FFB6FFE8"},"Border":{"thickness":2,"colour":"FFFFE27A"}}}},"shadow":true},
+            "tickMajor": {"_children":{"Background":{"_children":{"Fill":{"colour":"CCFFFFFF"}}}}},
+            "tickMinor": {"_children":{"Background":{"_children":{"Fill":{"colour":"88FFFFFF"}}}}},
+            "tickNumber": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+            "labelMin": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelMax": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelStart": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFFFE27A"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelCurrent": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFC2DADB"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelEnd": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFB6FFE8"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelValue": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelTitle": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+            "labelUnit": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}}
+          }
+        },
+        "States": {"_children":{"Dragging":{"patches":{"parts":{"bodyTrackFill":{"Background.Fill.colour":"FFFFFFFF"},"bodySelectedRange":{"Background.Fill.colour":"FFFFC1EA"},"pointerCurrent":{"Background.Fill.colour":"FFFFFFFF"}}}},"Focused":{"patches":{"parts":{"pointerCurrent":{"Background.Border.colour":"FF70CFC0"},"labelValue":{"Text.Fill.colour":"FFF7F4EC"}}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310896","controlSetId":"satellite","id":"ctrl_1709143310896","attachedTo":"ctrl_1709143310895","controlType":"Label"},
+        "Transform": {"x":364,"y":126,"width":190,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"LEVEL","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":11,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310897","controlSetId":"satellite","id":"ctrl_1709143310897","attachedTo":"ctrl_1709143310895","controlType":"Label"},
+        "Transform": {"x":439,"y":200,"width":40,"height":19},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
+        "ContentLayout": {"paddingLeft":0,"paddingRight":0,"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Crossfader_1709143310898","controlSetId":"satellite","id":"ctrl_1709143310898","controlType":"Crossfader"},
+        "Transform": {"x":364,"y":234,"width":190,"height":62},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Crossfader": {"handleSize":22,"handleStyle":"block","trackSize":8,"trackColour":"FF162B35","fillAColour":"FF70CFC0","fillBColour":"FFFFB6E6","handleColour":"FFC2DADB"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "track": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF162B35"},"Corners":{"radius":4}}}}},
+            "fillA": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FF70CFC0"},"Corners":{"radius":4}}}}},
+            "fillB": {"visible":true,"_children":{"Layout":{"height":8},"Background":{"_children":{"Fill":{"colour":"FFFFB6E6"},"Corners":{"radius":4}}}}},
+            "detent": {"visible":true,"_children":{"Layout":{"height":12}}},
+            "gainA": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}},
+            "gainB": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFB6E6"}}}}},
+            "handle": {"visible":true,"shadowOffsetX":2,"shadowOffset":3,"shadowColour":"66000000","_children":{"Layout":{"width":22,"height":22},"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Border":{"enabled":true,"colour":"FF162B35"},"Corners":{"radius":2}}}}},
+            "shine": {"visible":true,"_children":{"Layout":{"y":-9,"width":18,"height":7.33,"anchorY":"top"},"Background":{"_children":{"Corners":{"radius":1}}}}},
+            "grip": {"visible":true,"shape":"rect","_children":{"Layout":{"width":16,"height":2},"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}}
+          }
+        }
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310899","controlSetId":"satellite","id":"ctrl_1709143310899","attachedTo":"ctrl_1709143310898","controlType":"Label"},
+        "Transform": {"x":374,"y":298,"width":24,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"SemiBold","weightValue":600,"size":11,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"start"},
+        "ContentLayout": {"horizontalAlign":"left","paddingLeft":0,"paddingRight":0,"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310900","controlSetId":"satellite","id":"ctrl_1709143310900","attachedTo":"ctrl_1709143310898","controlType":"Label"},
+        "Transform": {"x":520,"y":298,"width":24,"height":18},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"SemiBold","weightValue":600,"size":11,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"end"},
+        "ContentLayout": {"horizontalAlign":"right","paddingLeft":0,"paddingRight":0,"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Button_1709143310901","controlSetId":"satellite","controlForm":"new-satellite","formFaceColour":"FFC2DADB","formHousingColour":"FF162B35","formInkColour":"FF202020","formLabelColour":"FFF7F4EC","formAccentColour":"FF70CFC0","id":"ctrl_1709143310901","controlType":"Button"},
+        "Transform": {"x":576,"y":118,"width":124,"height":84},
+        "Background": {"_children":{"Fill":{"colour":"38FFFFFF"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
+        "Text": {"content":"TRIGGER","_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.7}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"},
+        "Parts": {
+          "_drawing": "97905745"
+        },
+        "States": {"_children":{"Hover":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB"}}},"Pressed":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB"}}},"Focused":{"patches":{"component":{"Background.Border.colour":"FF70CFC0"}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"ToggleButton_1709143310902","controlSetId":"satellite","controlForm":"new-satellite","formFaceColour":"FFC2DADB","formHousingColour":"FF162B35","formInkColour":"FF202020","formLabelColour":"FFF7F4EC","formAccentColour":"FF70CFC0","id":"ctrl_1709143310902","controlType":"ToggleButton"},
+        "Transform": {"x":716,"y":118,"height":84},
+        "Background": {"_children":{"Fill":{"colour":"38FFFFFF"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
+        "Text": {"content":"HOLD","_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.7}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "ContentLayout": {"lamp":"led","lampSize":7,"lampColour":"FFFFFFFF","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"},
+        "Behavior": {"defaultValue":true},
+        "Parts": {
+          "_drawing": "97905745"
+        },
+        "States": {"_children":{"Hover":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB"}}},"Pressed":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB"}}},"Focused":{"patches":{"component":{"Background.Border.colour":"FF70CFC0"}}},"Selected":{"patches":{"component":{"Background.Border.colour":"FF70CFC0","_removed":["Background.Fill.colour","Text.Fill.colour"]}}},"Mixed":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB","Background.Border.colour":"FFFFE27A","Text.Fill.colour":"FF202529"}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CyclicButton_1709143310903","controlSetId":"satellite","id":"ctrl_1709143310903","controlType":"CyclicButton"},
+        "Transform": {"x":576,"y":220,"width":124,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"38FFFFFF"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
+        "Text": {"content":"CYCLE","_children":{"Fill":{"colour":"FFF2F2F2"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"},
+        "Parts": {
+          "_drawing": "97905745"
+        },
+        "States": {"_children":{"Hover":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB"}}},"Pressed":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB"}}},"Focused":{"patches":{"component":{"Background.Border.colour":"FF70CFC0"}}},"Selected":{"patches":{"component":{"Background.Border.colour":"FF70CFC0","Text.Fill.colour":"FFF2F2F2","_removed":["Background.Fill.colour"]}}},"Mixed":{"patches":{"component":{"Background.Fill.colour":"FFC2DADB","Background.Border.colour":"FFFFE27A","Text.Fill.colour":"FF202529"}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Combobox_1709143310904","controlSetId":"satellite","id":"ctrl_1709143310904","controlType":"Combobox"},
+        "Transform": {"x":716,"y":220,"width":136,"height":36},
+        "Background": {"_children":{"Fill":{"colour":"38FFFFFF"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
+        "Text": {"_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.7}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"},
+        "States": {"_children":{"Hover":{"patches":{"component":{"Background.Fill.colour":"55FFFFFF"}}},"Pressed":{"patches":{"component":{"Background.Fill.colour":"22FFFFFF"}}},"Focused":{"patches":{"component":{"Background.Border.colour":"FF70CFC0"}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Number_1709143310905","controlSetId":"satellite","id":"ctrl_1709143310905","controlType":"Number"},
+        "Transform": {"x":576,"y":265,"width":124,"height":46},
+        "Parts": {
+          "_children": {
+            "decrement": {"_children":{"Layout":{"y":52,"width":27,"height":45,"anchorY":"top"},"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Border":{"colour":"FF70CFC0"},"Corners":{"radius":20}}},"Text":{"_children":{"Fill":{"colour":"FF202529"}}}},"kind":"circle"},
+            "valueField": {"_children":{"Layout":{"x":31,"y":18,"width":65,"height":64,"anchorX":"left","anchorY":"top"},"Background":{"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"FF70CFC0"},"Corners":{"radius":3}}},"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"JetBrains Mono"}}}},"kind":"rect"},
+            "increment": {"_children":{"Layout":{"x":0,"y":0,"width":27,"height":45,"anchorX":"left","anchorY":"top"},"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Border":{"colour":"FF70CFC0"},"Corners":{"radius":20}}},"Text":{"_children":{"Fill":{"colour":"FF202529"}}}},"kind":"circle"}
+          }
+        },
+        "States": {"_children":{"Hover":{"patches":{"parts":{"decrement":{"Background.Fill.colour":"FFC2DADB"},"increment":{"Background.Fill.colour":"FFC2DADB"},"valueField":{"Background.Fill.colour":"44FFFFFF"}}}},"Pressed":{"patches":{"parts":{"decrement":{"Background.Fill.colour":"FFC2DADB"},"increment":{"Background.Fill.colour":"FFC2DADB"}}}},"Dragging":{"patches":{"parts":{"valueField":{"Background.Fill.colour":"55FFFFFF","Background.Border.colour":"FF70CFC0"}}}},"Focused":{"patches":{"parts":{"valueField":{"Background.Border.colour":"FF70CFC0"}}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"TextInput_1709143310906","controlSetId":"satellite","id":"ctrl_1709143310906","controlType":"TextInput"},
+        "Transform": {"x":716,"y":273,"width":136},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":14}}},
+        "Text": {"content":"Studio A","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"},
+        "States": {"_children":{"Hover":{"patches":{"component":{"Background.Fill.colour":"55FFFFFF"}}},"Pressed":{"patches":{"component":{"Background.Fill.colour":"22FFFFFF"}}},"Focused":{"patches":{"component":{"Background.Border.colour":"FF70CFC0"}}}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310907","controlSetId":"satellite","id":"ctrl_1709143310907","controlType":"Label"},
+        "Transform": {"x":26,"y":310,"width":250,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"PLAY / SHAPE","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":13,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310908","controlSetId":"satellite","id":"ctrl_1709143310908","controlType":"Label"},
+        "Transform": {"x":540,"y":310,"width":250,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"MEASURE / ROUTE","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"size":13,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"DrumPads_1709143310909","controlSetId":"satellite","id":"ctrl_1709143310909","controlType":"DrumPads"},
+        "Transform": {"x":26,"y":348,"width":228,"height":214},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "DrumPads": {"rows":2,"cols":2,"showNotes":false,"showHeader":false,"padForm":"pod","padLayout":"orbit","padAppearance":"raised","padRadius":4,"fieldColour":"FF162B35","padColour":"FFC2DADB","accentColour":"FF70CFC0","hitColour":"FF70CFC0","labelColour":"FF202020"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Envelope_1709143310910","controlSetId":"satellite","id":"ctrl_1709143310910","controlType":"Envelope"},
+        "Transform": {"x":284,"y":348,"width":106,"height":70},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Envelope": {"lineWidth":3,"nodeRadius":3,"lineColour":"FF70CFC0","fillColour":"20000000","nodeColour":"FFC2DADB","gridColour":"88FFFFFF","sustainColour":"FFFFB6E6","playheadColour":"FF70CFC0"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"CurveDisplay_1709143310911","controlSetId":"satellite","id":"ctrl_1709143310911","controlType":"CurveDisplay"},
+        "Transform": {"x":398,"y":348,"width":106,"height":70},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Curve": {"lineWidth":3,"dotRadius":4,"padColour":"FF162B35","gridColour":"88FFFFFF","lineColour":"FF70CFC0","fillColour":"3370CFC0","dotColour":"FFC2DADB","labelColour":"FFF2F2F2"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Ribbon_1709143310912","controlSetId":"satellite","id":"ctrl_1709143310912","controlType":"Ribbon"},
+        "Transform": {"x":284,"y":427,"width":220,"height":30},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Ribbon": {"orientation":"horizontal","style":"wheel3d","showGlow":false,"indicatorSize":8,"trackColour":"FF162B35","fillColour":"FF70CFC0","indicatorColour":"FFC2DADB","glowColour":"FF70CFC0","wheelColour":"FFFFFFFF"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "bezel": {"visible":true,"growAlong":2,"growAcross":2,"cornerUnit":"percent","_children":{"Background":{"_children":{"Corners":{"radius":28}}}}},
+            "body": {"visible":true,"cornerUnit":"percent","_children":{"Background":{"_children":{"Fill":{"colour":"FFFFFFFF","gradientEnabled":true,"gradient":{"type":"linear","angle":180,"edge":0,"stops":[{"color":"9E000000","position":0},{"color":"0DFFFFFF","position":13},{"color":"61FFFFFF","position":40},{"color":"0FFFFFFF","position":52},{"color":"08FFFFFF","position":72},{"color":"A8000000","position":100}]}},"Corners":{"radius":28}}}}},
+            "ridges": {"visible":true,"opacity":0.58,"cornerUnit":"percent","activeOpacity":0.26,"edgeOpacity":0.16,"activeEdgeOpacity":0.04,"_children":{"Background":{"_children":{"Corners":{"radius":28}}}}},
+            "shade": {"visible":true,"cornerUnit":"percent","_children":{"Background":{"_children":{"Fill":{"gradientEnabled":true,"gradient":{"type":"linear","angle":90,"edge":0,"stops":[{"color":"99000000","position":0},{"color":"00000000","position":18},{"color":"00000000","position":82},{"color":"99000000","position":100}]}},"Corners":{"radius":28}}}}},
+            "centre": {"visible":true,"growAcross":1},
+            "fill": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}},
+            "glow": {"visible":true,"opacity":1,"zIndex":9,"follows":"","growAlong":-0.5,"growAcross":-0.5,"cornerUnit":"percent","_children":{"Layout":{"width":100,"xUnit":"percent","widthUnit":"percent","anchorX":"left"},"Background":{"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":true,"colour":"FF70CFC0","thickness":2},"Corners":{"radius":28}}}}},
+            "indicator": {"visible":true,"opacity":0.85,"growAcross":-1,"activeOpacity":1,"_children":{"Layout":{"width":16},"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Corners":{"radius":8}}}}},
+            "rim": {"visible":true,"growAlong":-0.5,"growAcross":-0.5,"cornerUnit":"percent","touch":"never","_children":{"Background":{"_children":{"Border":{"enabled":true,"colour":"14FFFFFF"},"Corners":{"radius":28}}}}}
+          }
+        }
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Meter_1709143310913","controlSetId":"satellite","controlForm":"new-satellite","formFaceColour":"FFC2DADB","formHousingColour":"FF162B35","formInkColour":"FF202020","formLabelColour":"FFF7F4EC","formAccentColour":"FF70CFC0","id":"ctrl_1709143310913","controlType":"Meter"},
+        "Transform": {"x":540,"y":342,"width":312,"height":86},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Meter": {"value":0.7,"segments":12,"segmentGap":3,"trackColour":"FF162B35","fillColour":"FF70CFC0","thickness":16,"rounded":false,"peakColour":"FF70CFC0","showTicks":true,"valuePrecision":2},
+        "Text": {"_children":{"Fill":{"colour":"FFF2F2F2"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}},
+        "Parts": {
+          "_children": {
+            "housing": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF162B35"}}}}},
+            "face": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFC2DADB"}}}}},
+            "track": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+            "scale": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+            "indicator": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}},
+            "marker": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}},
+            "cover": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+            "legend": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+            "lamp": {"activeColour":"FF70CFC0","_children":{"Background":{"_children":{"Fill":{"colour":"FF162B35"}}}}}
+          }
+        }
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310914","controlSetId":"satellite","id":"ctrl_1709143310914","attachedTo":"ctrl_1709143310913","controlType":"Label"},
+        "Transform": {"x":676,"y":430,"width":40,"height":19},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.9},"Multiline":{"wrapMode":"none"}},"shows":"value"},
+        "ContentLayout": {"paddingLeft":0,"paddingRight":0,"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Matrix_1709143310915","controlSetId":"satellite","id":"ctrl_1709143310915","controlType":"Matrix"},
+        "Transform": {"x":540,"y":466,"width":166,"height":100},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Matrix": {"rows":["LFO","ENV","VEL"],"cols":["OSC","FLT","AMP"],"amounts":[0.6,0,-0.4,0,0.7,0,0,0.4,0.8],"cellStyle":"dot","rowHeaderW":42,"cellBg":"FF162B35","gridColour":"88FFFFFF","posColour":"FF70CFC0","negColour":"FFFFB6E6","labelColour":"FFF2F2F2","activeColour":"FF70CFC0"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"VectorJoystick_1709143310916","controlSetId":"satellite","id":"ctrl_1709143310916","controlType":"VectorJoystick"},
+        "Transform": {"x":728,"y":466,"width":124,"height":100},
+        "Background": {"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"AAFFFFFF"},"Corners":{"radius":4}}},
+        "Joystick": {"puckRadius":7,"padColour":"FF162B35","gridColour":"88FFFFFF","crosshairColour":"FF70CFC0","puckColour":"FFC2DADB","cornerColour":"FFF7F4EC","labelColour":"FFF2F2F2"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk"}}},
+        "Effects": {"_children":{"Shadows":{"items":[{"enabled":true,"type":"drop","offsetX":0,"offsetY":4,"blur":12,"spread":0,"colour":"33000000"}]}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"StepSequencer_1709143310917","controlSetId":"satellite","id":"ctrl_1709143310917","controlType":"StepSequencer"},
+        "Transform": {"x":284,"y":466,"width":220,"height":100},
+        "StepSequencer": {"cellForm":"pod","steps":8,"trackHeaderWidth":38,"tracks":[{"id":"kick","label":"Kick","note":36,"channel":10},{"id":"hat","label":"Hat","note":42,"channel":10}],"pattern":{"kick:0":{"on":true,"velocity":100},"kick:4":{"on":true,"velocity":100},"hat:0":{"on":true,"velocity":70},"hat:2":{"on":true,"velocity":70},"hat:4":{"on":true,"velocity":70},"hat:6":{"on":true,"velocity":70}},"cellColour":"FFC2DADB","cellOnColour":"FF70CFC0","playheadColour":"FF70CFC0","gridColour":"88FFFFFF","labelColour":"FFF7F4EC"},
+        "Text": {"_children":{"Fill":{"colour":"FFF7F4EC"}}}
+      },
+      "_type": "Control"
+    },
+    {
+      "_children": {
+        "Core": {"name":"Label_1709143310918","controlSetId":"satellite","id":"ctrl_1709143310918","controlType":"Label"},
+        "Transform": {"x":26,"y":590,"width":820,"height":26},
+        "Background": {"_children":{"Fill":{"colour":"00000000"},"Border":{"enabled":false}}},
+        "Text": {"content":"Copy a control into your panel. Its pinned design travels with it.","_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","weight":"Bold","weightValue":700,"letterSpacing":0.9}}},
+        "ContentLayout": {"lampColour":"FF70CFC0","lampOffColour":"FF162B35","lampBezelColour":"AAFFFFFF"}
+      },
+      "_type": "Control"
+    }
+  ],
+  "drawings": {
+    "97905745": {
+      "_children": {
+        "housing": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF162B35"}}}}},
+        "guard": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+        "key": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFC2DADB"}}}}},
+        "symbol": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+        "indicator": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}},
+        "legend": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}}
+      }
+    },
+    "56d2070b": {
+      "_children": {
+        "bodyHousing": {"_children":{"Background":{"_children":{"Fill":{"colour":"FF162B35"}}}}},
+        "bodySkirt": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFFFFF"}}}}},
+        "bodyTrackBase": {"_children":{"Layout":{"height":5},"Background":{"_children":{"Fill":{"colour":"FF162B35"},"Border":{"colour":"55FFFFFF"}}}}},
+        "bodyTrackFill": {"_children":{"Layout":{"height":5},"Background":{"_children":{"Fill":{"colour":"FF70CFC0"}}}}},
+        "bodySelectedRange": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFB6E6"}}}}},
+        "bodyCap": {"visible":true,"_children":{"Layout":{"width":77,"height":77},"Background":{"_children":{"Fill":{"colour":"38FFFFFF"},"Border":{"thickness":1.2,"colour":"8CFFFFFF"}}}}},
+        "bodyInsert": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFC2DADB"},"Border":{"colour":"99FFFFFF"}}}}},
+        "bodyCenterMarker": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFFFFF"}}}}},
+        "pointerStart": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFFFE27A"},"Border":{"colour":"99FFFFFF"}}}}},
+        "pointerCurrent": {"_children":{"Layout":{"width":3,"height":92,"offsetX":30},"Background":{"_children":{"Fill":{"colour":"FFFFFFFF"},"Border":{"enabled":false,"colour":"99FFFFFF"}}}},"kind":"line"},
+        "pointerEnd": {"_children":{"Background":{"_children":{"Fill":{"colour":"FFB6FFE8"},"Border":{"colour":"99FFFFFF"}}}}},
+        "tickMajor": {"_children":{"Background":{"_children":{"Fill":{"colour":"CCFFFFFF"}}}}},
+        "tickMinor": {"_children":{"Background":{"_children":{"Fill":{"colour":"88FFFFFF"}}}}},
+        "tickNumber": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"}}}}},
+        "labelMin": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelMax": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelStart": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFFFE27A"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelCurrent": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFC2DADB"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelEnd": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFB6FFE8"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelValue": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelTitle": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}},
+        "labelUnit": {"_children":{"Text":{"_children":{"Fill":{"colour":"FFF7F4EC"},"Font":{"family":"Space Grotesk","letterSpacing":0.9}}}}}
+      }
+    }
+  },
+  "layers": [
+    {
+      "_type": "Layer",
+      "kind": "controls",
+      "visible": true,
+      "locked": false,
+      "name": "Main"
+    }
+  ]
+}

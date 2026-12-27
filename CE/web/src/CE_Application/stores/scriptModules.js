@@ -1,6 +1,6 @@
 // scriptModules.js — the installed third-party scripting modules (ce.ext.*), as a store.
 //
-// The host owns the directory they live in (userApplicationData/CEditor/modules/*.cemodule) and is
+// The host owns the directory they live in (userApplicationData/CONspire/modules/*.cemodule) and is
 // the only thing that touches the filesystem. This module is the editor side: it asks for the list,
 // validates every manifest before letting it near a runtime, registers what passes, and reports
 // what does not.

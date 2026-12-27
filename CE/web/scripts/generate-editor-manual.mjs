@@ -1,4 +1,4 @@
-// generate-editor-manual.mjs — emit the CEditor user manual.
+// generate-editor-manual.mjs — emit the CONspire user manual.
 //
 // The manual is written prose — editor-manual.template.md, beside this script — with two reference
 // tables filled in from the program's own data, so they cannot drift from what the editor does:

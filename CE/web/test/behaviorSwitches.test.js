@@ -89,7 +89,7 @@ test('the generated panels\' value controls take the wheel, as they always turne
       assert.equal(behavior.interaction.wheel, true, `${behavior.name} (${behavior.role})`);
     }
   }
-  const panels = readdirSync(join(REPO, 'CE/panels')).filter((f) => /\.(cepanel|json)$/.test(f));
+  const panels = readdirSync(join(REPO, 'CE/panels')).filter((f) => /\.(conspire|json)$/.test(f));
   let seen = 0;
   for (const file of panels) {
     const visit = (node) => {

@@ -14,7 +14,7 @@
 // through the rack host's own transaction. The library never instantiates anything itself.
 //
 // PROVENANCE IS KEPT, not inferred later: every record says whether it came from a vendor
-// .vstpreset on disk, a CEditor-captured processor state, or a captured rack — and vendor
+// .vstpreset on disk, a CONspire-captured processor state, or a captured rack — and vendor
 // rescans only ever touch vendor-derived fields. User metadata (favourite, rating, notes,
 // tags, collections) lives in its own block on the record and survives rescans, renames the
 // identity can follow, and even the source disappearing: a missing source marks the record
@@ -29,7 +29,7 @@
 // (`toVar`, `loadFrom`, `saveTo`) is what the library used to be stored as; it is now read once,
 // to import an old library, and written only as an export.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 // -- what a sound measured like ----------------------------------------------------------------
@@ -166,7 +166,7 @@ struct LibraryRecord
                                   // a chain is a one-part Performance, so it reuses this)
     juce::String classIdHex;      // the .vstpreset's own 32-hex VST3 class id, when known
     juce::String fingerprint;     // content identity for change detection and matching
-    bool factory = false;         // vendor-derived (true) vs CEditor-captured (false)
+    bool factory = false;         // vendor-derived (true) vs CONspire-captured (false)
     bool missing = false;         // the source vanished; the record and its metadata stay
 
     // Folded into another record as a duplicate. NOT deleted, because deleting is not durable:
@@ -362,7 +362,7 @@ struct SmartCollection
 // record, and certainly not the library. So every mutator on Library notes WHAT it changed, in
 // groups that match the database's columns, and LibraryStore turns the journal into row updates.
 //
-// The groups are finest where two CEditor processes are likely to touch one record at once. The
+// The groups are finest where two CONspire processes are likely to touch one record at once. The
 // standalone and the plug-in in a DAW share a library, and the case that matters is one of them
 // favouriting a sound while the other auditions it. The favourite is a `favourite` change, the
 // audition a usage delta, and neither writes over the other. Usage is kept as a DELTA for the same
@@ -429,7 +429,7 @@ public:
     LibraryRecord* edit (const juce::String& recordId,
                          juce::uint32 fields = LibraryChanges::everything);
 
-    /** Adds a CEditor-captured record (user preset or rack capture): minted id, never
+    /** Adds a CONspire-captured record (user preset or rack capture): minted id, never
         touched by vendor rescans. Returns the new record id. */
     juce::String addCapturedRecord (LibraryRecord record);
 
@@ -745,4 +745,4 @@ RefusalCause refusalCause (const juce::String& refusal);
 /** The stable wire name for a cause — what the browser receives and groups on. */
 juce::String refusalCauseId (RefusalCause cause);
 
-} // namespace ceditor::host
+} // namespace conspire::host

@@ -1,4 +1,4 @@
-// ScannerStubMain — a fake CEditorPluginScanner for the coordinator tests.
+// ScannerStubMain — a fake HoSTagePluginScanner for the coordinator tests.
 //
 // The coordinator's whole job is surviving what a worker does to it — hang, die, print
 // garbage, report an error — and none of that needs a real VST3 or juce_audio_processors.

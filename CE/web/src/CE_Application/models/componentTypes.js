@@ -1084,7 +1084,7 @@ export const COMPONENT_TYPES = {
     // side wins depends on a setting the automation lane cannot see. A parameter that is ignored
     // half the time is worse than no parameter, because the lane looks like it is doing something.
     //
-    // `swing` has no such conflict. It is CEditor's own, applied to every synced step follower, and
+    // `swing` has no such conflict. It is CONspire's own, applied to every synced step follower, and
     // no host has an opinion about it — so it behaves identically whichever source the Transport is
     // on, which is exactly the property `bpm` lacks.
     exportValues: [

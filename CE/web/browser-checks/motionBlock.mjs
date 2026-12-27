@@ -47,11 +47,11 @@ const slideSwitch = () => page.locator('[data-motion-block] [role="group"]')
   .filter({ has: page.locator('.property-label', { hasText: /^Slide$/ }) }).locator('[role="switch"]').first();
 
 try {
-  const text = readFileSync(new URL('../../panels/Components/Tab container/Tab container Strip.cepanel', import.meta.url), 'utf8');
+  const text = readFileSync(new URL('../../panels/Components/Tab container/Tab container Strip.conspire', import.meta.url), 'utf8');
   const slide = await page.evaluate(async ({ text }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
     const { addPanel, selectComponent } = await window.__ceImport('/src/CE_Application/stores/panels.js');
-    const panel = deserializePanel(text, '/tmp/Tab container Strip.cepanel', null);
+    const panel = deserializePanel(text, '/tmp/Tab container Strip.conspire', null);
     addPanel(panel);
     const id = panel.controls.find((c) => c._children.Core.name === 'Slide')?._children.Core.id;
     selectComponent(id);

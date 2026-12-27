@@ -1,6 +1,6 @@
 # QA panel suite
 
-Generated `.cepanel` sheets that put the program's own surface on screen, so a beta pass is
+Generated `.conspire` sheets that put the program's own surface on screen, so a beta pass is
 "open nine files and look" rather than a checklist nobody finishes.
 
 **Do not hand-edit these files.** They are generated from the model, and edits are lost on the next
@@ -23,15 +23,15 @@ QA-09 then deliberately combines the hardest custom-component paths in one inter
 
 | File | What it proves | What it cannot prove |
 |---|---|---|
-| `QA-01-components.cepanel` | Every one of the 50 component types renders at its **authored default** — the state a user meets first, and the one nothing else checks. | Nothing is interactive, bound, or scripted here. |
-| `QA-02-properties.cepanel` | The cross-cutting sections survive being **driven hard**: nine stacked text-effect layers, four live background fill layers, rotation + scale + opacity at once. | Component-specific sections (Arp, Matrix, …) sit at defaults — those are their own sheet's job. |
-| `QA-03-states.cepanel` | The **15 stateful types × 7 states** — hover, focused, checked, mixed, dragging, pressed, disabled — each with its own state patch already applied, so a state that paints wrong is side by side with the six that do not. | The states are baked in, not entered. That a control *reaches* `pressed` on a real press is a mouse. |
-| `QA-04-scripting.cepanel` | Every **script language × every panel-API event**: 7 × 37 = 259 handlers, carried on the panel as scripts the editor will actually list and the player will actually load. | The handlers are stubs. That an event *fires* is `nativeHandlers/make-selftest-panel.mjs` and a running player. |
-| `QA-05-verbs.cepanel` | The **23 verb families and all 426 verbs**, each beside the component it drives — the only place the scripting API and the thing it addresses are on screen together. | Verbs are listed, not called. Correctness of the reducers is `componentVerbs.test.js`. |
-| `QA-06-roland-gaia.cepanel` | A real hardware editor: **every parameter of the Roland GAIA SH-01 profile bound to a control**, all three tone layers on screen at once, each control adopting its range and choices from the profile. | Without a synth attached it proves the bytes we would send, not that the synth liked them. |
-| `QA-07-packages.cepanel` | All **14 custom-component starters**, built through the designer's own patch, instantiated by the real package path, each printing its readiness verdict. This is the sheet QA-02's eleven authoring exemptions defer to. | Wiring is validated, not exercised. A hit zone pointing at the right behavior and never firing looks identical here. |
-| `QA-08-export.cepanel` | **The parameter list the exported plugin will have.** Which of the 50 types export anything and which do not and why, plus 14 recipes for the derivation branches a default panel never reaches — named choices, device wires, raw CC and NRPN, the inbound-only messages that must get no wire. | That the host and the panel agree. The C++ processor builds its APVTS from the same document, and the two have drifted before. |
-| `QA-09-custom-stress.cepanel` | **Fourteen package-instantiated custom components under pressure:** arcs, ticks, meters, grids, XY, envelope, waveform icons, arpeggiator, keyboard and matrix, plus an XY→meter public route and JavaScript→Lua visual side effects. | Physical MIDI and DAW-host behavior remain separate platform checks. |
+| `QA-01-components.conspire` | Every one of the 50 component types renders at its **authored default** — the state a user meets first, and the one nothing else checks. | Nothing is interactive, bound, or scripted here. |
+| `QA-02-properties.conspire` | The cross-cutting sections survive being **driven hard**: nine stacked text-effect layers, four live background fill layers, rotation + scale + opacity at once. | Component-specific sections (Arp, Matrix, …) sit at defaults — those are their own sheet's job. |
+| `QA-03-states.conspire` | The **15 stateful types × 7 states** — hover, focused, checked, mixed, dragging, pressed, disabled — each with its own state patch already applied, so a state that paints wrong is side by side with the six that do not. | The states are baked in, not entered. That a control *reaches* `pressed` on a real press is a mouse. |
+| `QA-04-scripting.conspire` | Every **script language × every panel-API event**: 7 × 37 = 259 handlers, carried on the panel as scripts the editor will actually list and the player will actually load. | The handlers are stubs. That an event *fires* is `nativeHandlers/make-selftest-panel.mjs` and a running player. |
+| `QA-05-verbs.conspire` | The **23 verb families and all 426 verbs**, each beside the component it drives — the only place the scripting API and the thing it addresses are on screen together. | Verbs are listed, not called. Correctness of the reducers is `componentVerbs.test.js`. |
+| `QA-06-roland-gaia.conspire` | A real hardware editor: **every parameter of the Roland GAIA SH-01 profile bound to a control**, all three tone layers on screen at once, each control adopting its range and choices from the profile. | Without a synth attached it proves the bytes we would send, not that the synth liked them. |
+| `QA-07-packages.conspire` | All **14 custom-component starters**, built through the designer's own patch, instantiated by the real package path, each printing its readiness verdict. This is the sheet QA-02's eleven authoring exemptions defer to. | Wiring is validated, not exercised. A hit zone pointing at the right behavior and never firing looks identical here. |
+| `QA-08-export.conspire` | **The parameter list the exported plugin will have.** Which of the 50 types export anything and which do not and why, plus 14 recipes for the derivation branches a default panel never reaches — named choices, device wires, raw CC and NRPN, the inbound-only messages that must get no wire. | That the host and the panel agree. The C++ processor builds its APVTS from the same document, and the two have drifted before. |
+| `QA-09-custom-stress.conspire` | **Fourteen package-instantiated custom components under pressure:** arcs, ticks, meters, grids, XY, envelope, waveform icons, arpeggiator, keyboard and matrix, plus an XY→meter public route and JavaScript→Lua visual side effects. | Physical MIDI and DAW-host behavior remain separate platform checks. |
 
 ### About QA-06
 
@@ -49,7 +49,7 @@ The profile behind it is generated and cross-checked against Roland's published 
 
 ## How to run a pass
 
-1. Open a sheet — **File → Open** → `CE/qa/QA-01-components.cepanel`.
+1. Open a sheet — **File → Open** → `CE/qa/QA-01-components.conspire`.
 2. Scan it. Each control sits under a caption naming what it is. A blank cell, a control collapsed
    to caption height, or a cell overlapping its neighbour is a finding.
 3. Open the panel's **Notepad** — each sheet carries its own "how to read this / what a failure
@@ -149,7 +149,7 @@ Three things this had to get right, all of them in `documentShape.test.js`:
 - **A missing key means two things.** "Unchanged, take the default" and "the author deleted it".
   A diff that cannot tell them apart resurrects deleted states and layers on the next load, on a
   panel that had been working. Removals are recorded explicitly in a `_removed` list.
-- **The exported plugin never runs any of this.** `Player/PanelValueModel.h` parses the `.cepanel`
+- **The exported plugin never runs any of this.** `Player/PanelValueModel.h` parses the `.conspire`
   in C++ and reads `Core`, `Behavior` and `Scripts` straight off `controls[]`; a field elided out
   of the authoring document is simply absent to it. So the build payload opts out
   (`serializePanel(panel, { elide: false })`) and the split is explicit rather than something the

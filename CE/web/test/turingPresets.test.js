@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Turing section, none of it the re
 });
 
 test('a preset file keeps only the words and switches the machine knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Turing.demo': 'chaos' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Turing.demo': 'seed', 'Turing.gateRing': 'yes' }).fields, { 'Turing.demo': 'seed' });
   assert.equal(read({ 'Turing.randomness': 1 }), null, 'its chance is not a preset\'s to set');

@@ -129,7 +129,7 @@
   // --- what each control currently does ------------------------------------------------
   //
   // The drawing was a picture and nothing more: it showed which knobs exist and which ones
-  // CEditor can reach, and left you to work out what any of them DO from a list of eight text
+  // CONspire can reach, and left you to work out what any of them DO from a list of eight text
   // rows somewhere else. That is the list the picture was drawn to replace.
   //
   // The join is one number. A control page has eight slots; the profile gives its encoders
@@ -1278,7 +1278,7 @@
     font-size: 10px;
     overflow: hidden;
     cursor: default;
-    /* No light at all on a control CEditor cannot reach: it is on the box and not ours. */
+    /* No light at all on a control CONspire cannot reach: it is on the box and not ours. */
     --led: transparent;
   }
   /* Mapped controls carry a light; the rest are visibly on the box and visibly not ours. */
@@ -1336,7 +1336,7 @@
   /* Pad: translucent silicone over an RGB LED, the way the real ones are built — the whole
      pad glows in its colour, dimly at rest and at full brightness when it is ON. The colour
      is the pad's state, the same --led every other face uses, so the key under the drawing
-     reads for pads as it does for knobs. A pad CEditor cannot reach stays unlit. */
+     reads for pads as it does for knobs. A pad CONspire cannot reach stays unlit. */
   .ctl.pad .body {
     inset: 3%; border-radius: 9%;
     background:

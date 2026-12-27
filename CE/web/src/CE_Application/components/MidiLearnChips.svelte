@@ -91,7 +91,7 @@
     const payload = chipDragPayload(chip, deviceRole);
     if (!payload) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('application/x-ceditor-device-parameter', JSON.stringify(payload));
+    event.dataTransfer.setData('application/x-conspire-device-parameter', JSON.stringify(payload));
     startDeviceParameterDrag(payload);
   }
 </script>

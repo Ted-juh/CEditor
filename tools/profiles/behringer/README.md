@@ -41,7 +41,7 @@ have none at all.
 | 1 | `read-behringer-tables.mjs` | A manual's tables that print a row a line (the Wave's controllers, NRPNs and preset bytes; the DeepMind's NRPNs), and tables of rows anchored on a number with their cells set around it (the PolyEight's) → their rows as printed. |
 | 2 | `import-behringer.mjs` | Writes `tables/<name>.json`: those, with the document's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the document, the pages the table is on, the rows the guide prints wrongly. |
-| 4 | `build-behringer-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-behringer-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 | 4 | `build-behringer-nrpn-profile.mjs`, `build-behringer-nrpn-table-profile.mjs` | The same for an NRPN table: with its program dump (the DeepMind 12's), or without one (the PolyEight's). |
 | 4 | `build-behringer-dump-profile.mjs` | The same for a manual that prints its preset's bytes: every parameter written, and read back. |
 

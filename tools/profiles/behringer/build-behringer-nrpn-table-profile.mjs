@@ -1,5 +1,5 @@
 // build-behringer-nrpn-table-profile.mjs — a Behringer manual's NRPN mappings (the PolyEight's), with
-// a second table's descriptions for the value lists, and a layout -> a CEditor device profile.
+// a second table's descriptions for the value lists, and a layout -> a CONspire device profile.
 //
 // What it takes as settled:
 //   - a row is its NRPN, the 14-bit number its HEX column gives, the value 14 bits on data entry
@@ -114,7 +114,7 @@ export function buildBehringerNrpnTableProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Behringer',

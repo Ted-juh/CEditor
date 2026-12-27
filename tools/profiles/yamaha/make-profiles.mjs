@@ -1,6 +1,6 @@
 // make-profiles.mjs — build every Yamaha profile from its transcription and layout.
 //
-//   node tools/profiles/yamaha/make-profiles.mjs              # write CE/profiles/test/<id>.ceditor-device.json
+//   node tools/profiles/yamaha/make-profiles.mjs              # write CE/profiles/test/<id>.mo-device.json
 //   node tools/profiles/yamaha/make-profiles.mjs --check      # fail if a committed profile is stale
 //   node tools/profiles/yamaha/make-profiles.mjs reface-cs         # just one
 //
@@ -26,7 +26,7 @@ export async function build(name) {
   const layout = await loadLayout(name);
   const data = JSON.parse(readFileSync(path.join(HERE, 'tables', `${name}.json`), 'utf8'));
   const profile = buildYamahaProfile(data, layout);
-  return { name, layout, data, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${layout.id}.ceditor-device.json`) };
+  return { name, layout, data, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${layout.id}.mo-device.json`) };
 }
 
 async function main() {

@@ -144,7 +144,7 @@
   }
   function exportJson(bank) {
     const payload = exportLibraryBankJson(libraryKey, bank.id);
-    if (payload) download(`${bank.label || bank.id}.ceditor-presets.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    if (payload) download(`${bank.label || bank.id}.conspire-presets.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
   }
   function exportSyx(bank) {
     const result = exportLibraryBankSyx(libraryKey, bank.id);

@@ -25,7 +25,7 @@
 // A drawing's name is a hash of its content, so it does not change when a control elsewhere in the
 // panel is added or removed, and a git diff of an edit elsewhere does not renumber the table.
 //
-// A reference may carry keys of its own beside `_drawing` (an older CEditor that read the file
+// A reference may carry keys of its own beside `_drawing` (an older CONspire that read the file
 // without understanding the table keeps the reference and writes any part added to it next to it).
 // They go over the drawing the way a diff goes over its base, as everywhere else in the format.
 
@@ -125,7 +125,7 @@ function over(own, base) {
  * never changed), and `missing` names each drawing a control referred to that the table does not
  * have. Such a control opens without it.
  *
- * `keepTable` leaves the table on the document as well, for one from a newer CEditor: whatever such
+ * `keepTable` leaves the table on the document as well, for one from a newer CONspire: whatever such
  * a table holds that this build did not put back (an entry no control names, or anything a later
  * format keeps there) is written back on save, as everything else a newer document carries is
  * (utils/panelFormat.js). serializePanel writes it under the drawings it shares itself.

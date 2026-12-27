@@ -1,4 +1,4 @@
-// CEditor CTRL49 Bridge — the self-contained product exe. Double-click and the CTRL49
+// CONspire CTRL49 Bridge — the self-contained product exe. Double-click and the CTRL49
 // becomes a control surface for a hardware synth, with BOTH surfaces live in one session,
 // switched from the keyboard's own mode buttons:
 //
@@ -48,7 +48,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 constexpr int kVisibleRows = 6;
 
@@ -125,13 +125,13 @@ std::unique_ptr<Ctrl49WinMmOutput> openSynthPort (std::wstring wanted, const cha
 // A per-profile engine with its parameter range map.
 struct SynthEngine
 {
-    std::unique_ptr<ceditor::device::DeviceProfileEngine> engine;
+    std::unique_ptr<conspire::device::DeviceProfileEngine> engine;
     struct Range { int min = 0; int max = 127; };
     std::map<juce::String, Range> ranges;
 
     bool load (const juce::String& profileKey, const juce::File& baseDir, juce::String& error)
     {
-        engine = std::make_unique<ceditor::device::DeviceProfileEngine>();
+        engine = std::make_unique<conspire::device::DeviceProfileEngine>();
         bool ok = false;
         if (profileKey == "embedded:roland-gaia")
             ok = engine->loadFromJson (assetString (assets::kGaiaProfileJson, assets::kGaiaProfileJsonSize), error);
@@ -505,7 +505,7 @@ int runSelfTest()
 
 int wmain (int argc, wchar_t** argv)
 {
-    std::printf ("CEditor CTRL49 Bridge\n");
+    std::printf ("CONspire CTRL49 Bridge\n");
 
     bool presets = false, selfTest = false;
     std::wstring fileArg, portArg;
@@ -521,7 +521,7 @@ int wmain (int argc, wchar_t** argv)
     if (selfTest)
         return runSelfTest();
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
         std::printf ("A CTRL49 bridge is already running.\n");

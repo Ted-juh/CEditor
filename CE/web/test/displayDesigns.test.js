@@ -85,7 +85,7 @@ test('a shape is drawn in the set\'s section language, and its line reads on its
 });
 
 test('a personal set gets them too, from its own colours', () => {
-  const old = JSON.parse(readFileSync(new URL('./fixtures/tolex-before-set-designs.ceditor-controlset.json', import.meta.url), 'utf8')).set;
+  const old = JSON.parse(readFileSync(new URL('./fixtures/tolex-before-set-designs.mo-controlset.json', import.meta.url), 'utf8')).set;
   const copy = normalizeControlSetDefinition({ ...old, id: 'tolex-copy', name: 'Tolex Copy' });
   assert.equal(displayTreatmentFor({ ...copy, id: copy.basedOn }), 'glow');
   for (const type of DISPLAY_TYPES) assert.ok(familyPatchFor(copy, type), type);

@@ -1,7 +1,7 @@
 <script>
   /**
    * A value you drag or type. Drag up or down to change it; click (without dragging) to type a
-   * new one; arrow keys step it. The way the rest of CEditor wants numbers set: no slider, and
+   * new one; arrow keys step it. The way the rest of CONspire wants numbers set: no slider, and
    * no dropdown for a value that is really a number.
    *
    * With `choices` ([[value, label], ...]) it steps through those instead of a range, and typing

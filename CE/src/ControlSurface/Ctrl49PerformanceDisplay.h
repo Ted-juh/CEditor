@@ -20,7 +20,7 @@
 #include <array>
 #include <string>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 struct PerformanceTransportView
@@ -69,4 +69,4 @@ Bytes buildPerformanceStatePayload (int activeClip, const PerformanceClipViews& 
 Bytes buildPerformanceStatePayload (int activeClip, const PerformanceClipViews& clips,
                                     const PerformanceTransportView& transport);
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

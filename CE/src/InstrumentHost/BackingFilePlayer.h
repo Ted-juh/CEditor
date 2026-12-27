@@ -4,7 +4,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // The song owns the trim and loop. Disk reads run ahead on a shared thread and each
 // stem advances at its original speed, independently of the performance tempo.

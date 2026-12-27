@@ -38,7 +38,7 @@ let attached = {};
 /** Open a showcase panel as File > Open does; its controls' ids by name. `bound` binds a wheel's value. */
 async function open(name, { bound = '' } = {}) {
   await kit.preview(false);
-  const path = new URL(`Pitch and mod wheels ${name}.cepanel`, PANELS);
+  const path = new URL(`Pitch and mod wheels ${name}.conspire`, PANELS);
   const text = readFileSync(path, 'utf8');
   const opened = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');

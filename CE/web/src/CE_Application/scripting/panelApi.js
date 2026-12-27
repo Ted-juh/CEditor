@@ -1,4 +1,4 @@
-// panelApi.js — single source of truth for the CEditor panel scripting API.
+// panelApi.js — single source of truth for the CONspire panel scripting API.
 //
 // What it does not hold itself, and re-exports:
 //   • what a module costs, measured from the preludes by tools/scripts/gen-script-modules.mjs

@@ -238,7 +238,7 @@
   );
 
   // The identity fork, asked only when it is a real question. `identityFor` returns 'ask' solely
-  // for a GUID that belongs to a DIFFERENT panel — the copied-.cepanel case — so a normal
+  // for a GUID that belongs to a DIFFERENT panel — the copied-.conspire case — so a normal
   // re-export never sees this and never learns to click through it.
   let identityAsk = $derived($exportIdentityPrompt?.panelId === panel?.id
     ? $exportIdentityPrompt.decision : null);
@@ -939,7 +939,7 @@
       <PropertyCell label="Mfr Code" span={2} hint="Exactly 4 characters, at least one uppercase (JUCE / AudioUnit requirement)">
         <input class="val val-mono" type="text" maxlength="4"
                value={panel.exportSettings?.manufacturerCode ?? ''}
-               placeholder="Tdjh"
+               placeholder="MdOp"
                onfocus={(e) => e.target.select()}
                onchange={(e) => handleExportChange('manufacturerCode', e)} />
       </PropertyCell>

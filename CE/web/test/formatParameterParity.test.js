@@ -119,7 +119,7 @@ import sys, json
 class _Bridge:
     def __getattr__(self, name):
         return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 said = []
 g = {"__name__": "prelude"}

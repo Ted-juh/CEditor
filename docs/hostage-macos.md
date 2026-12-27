@@ -137,9 +137,9 @@ third-party code:
 
 ```sh
 cmake --build build/hostage-macos-intel --config Release --parallel 2 --target \
-  CEditorPluginWorkerMacTransportTests CEditorMachOArchitecturesTests \
-  CEditorPluginWorkerProtocolTests CEditorPluginWorkerDataPlaneTests \
-  CEditorPluginWorkerBlockBridgeTests
+  HoSTagePluginWorkerMacTransportTests CONspireMachOArchitecturesTests \
+  HoSTagePluginWorkerProtocolTests HoSTagePluginWorkerDataPlaneTests \
+  HoSTagePluginWorkerBlockBridgeTests
 ctest --test-dir build/hostage-macos-intel -C Release --output-on-failure \
   -R '^(PluginWorkerMacTransport|MachOArchitectures|PluginWorkerProtocol|PluginWorkerDataPlane|PluginWorkerBlockBridge)$'
 ```
@@ -150,7 +150,7 @@ The existing real-VST smoke target is enabled by the presets but is not a defaul
 
 ```sh
 cmake --build build/hostage-macos-intel --config Release --parallel 2 \
-  --target CEditorPluginWorkerRealVstSmoke
+  --target HoSTagePluginWorkerRealVstSmoke
 # Run with the scanner, worker and a native Intel Mac VST3 path; see the harness usage.
 ```
 

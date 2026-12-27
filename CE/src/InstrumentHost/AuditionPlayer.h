@@ -22,7 +22,7 @@
 // clicks, and a click is exactly the thing that makes a preview feel cheap. The fade is short —
 // long enough to be inaudible, short enough that nobody waits for it.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class AuditionPlayer : public juce::AudioProcessor
@@ -190,4 +190,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AuditionPlayer)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

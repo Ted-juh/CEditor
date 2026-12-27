@@ -51,7 +51,7 @@ let enabled = true;
  * Turn rehearsing off (the player) or on (the editor).
  *
  * The player installs a runtime host and owns its document: its "preview" is the plugin running,
- * and its panel is reloaded from the .cepanel rather than restored from a snapshot.
+ * and its panel is reloaded from the .conspire rather than restored from a snapshot.
  */
 export function setPreviewRehearsalEnabled(on) {
   enabled = on !== false;

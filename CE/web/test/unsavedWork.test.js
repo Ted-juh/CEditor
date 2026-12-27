@@ -1,4 +1,4 @@
-// unsavedWork.test.js — the places CEditor used to lose work without asking.
+// unsavedWork.test.js — the places CONspire used to lose work without asking.
 //
 //   Quitting: the close button, Alt+F4 and File → Close Program quit at once (QuitGate.h asks the
 //     page now; stores/quitGuard.js answers, layout/QuitDialog.svelte asks the person).
@@ -48,9 +48,9 @@ test('what counts as unsaved, and what Save and quit can save without a dialog',
   const editor = { kind: 'deviceProfile', profileId: 'p1', name: () => 'My Synth', canSave: () => true };
   const list = unsavedDocumentsFrom({
     panels: [
-      { id: 1, name: 'Lead', modified: true, filePath: '/x/Lead.cepanel' },
+      { id: 1, name: 'Lead', modified: true, filePath: '/x/Lead.conspire' },
       { id: 2, name: 'Fresh', modified: true, filePath: '' },
-      { id: 3, name: 'Clean', modified: false, filePath: '/x/Clean.cepanel' },
+      { id: 3, name: 'Clean', modified: false, filePath: '/x/Clean.conspire' },
     ],
     scripts: [
       { id: 's1', name: 'Lead · Scripts', panelId: '1', modified: true },          // with its panel: listed once
@@ -87,7 +87,7 @@ test('quitting with nothing unsaved: the page says it is asking, then quit, and 
 test('quitting with unsaved work: the window lists it; Cancel stays, and nothing quits', async () => {
   const { panels } = await import('../src/CE_Application/stores/panels.js');
   const { _handleQuitRequest, quitPrompt, stayOpen } = await import('../src/CE_Application/stores/quitGuard.js');
-  panels.set([{ id: 42, name: 'Lead', modified: true, filePath: '/x/Lead.cepanel', controls: [] }]);
+  panels.set([{ id: 42, name: 'Lead', modified: true, filePath: '/x/Lead.conspire', controls: [] }]);
   await withBridge(({ sent }) => {
     _handleQuitRequest();
     assert.deepEqual(answers(sent), ['asking'], 'asking, and nothing more until the person answers');
@@ -104,13 +104,13 @@ test('quitting with unsaved work: the window lists it; Cancel stays, and nothing
 test('Save and quit saves what has a file, waits for the program to say so, then quits', async () => {
   const { panels } = await import('../src/CE_Application/stores/panels.js');
   const { _handleQuitRequest, quitPrompt, saveAndQuit } = await import('../src/CE_Application/stores/quitGuard.js');
-  panels.set([{ id: 43, name: 'Lead', modified: true, filePath: '/x/Lead.cepanel', controls: [] }]);
+  panels.set([{ id: 43, name: 'Lead', modified: true, filePath: '/x/Lead.conspire', controls: [] }]);
   await withBridge(async ({ sent }) => {
     _handleQuitRequest();
     const done = saveAndQuit();
     const save = sent.find((event) => event.name === 'savePanel');
     assert.ok(save, 'the panel is saved to its file, with no dialog');
-    assert.equal(save.payload.filePath, '/x/Lead.cepanel');
+    assert.equal(save.payload.filePath, '/x/Lead.conspire');
     await settle();
     assert.deepEqual(answers(sent), ['asking'], 'not quit before the program says the file was written');
     // As C++'s 'panelSaved' does, through applyPanelSavedPayload.
@@ -126,7 +126,7 @@ test('Save and quit leaves the window open on what it could not save, and says s
   const { panels } = await import('../src/CE_Application/stores/panels.js');
   const { _handleQuitRequest, quitPrompt, saveAndQuit } = await import('../src/CE_Application/stores/quitGuard.js');
   panels.set([
-    { id: 44, name: 'Saved', modified: true, filePath: '/x/Saved.cepanel', controls: [] },
+    { id: 44, name: 'Saved', modified: true, filePath: '/x/Saved.conspire', controls: [] },
     { id: 45, name: 'Untitled', modified: true, filePath: '', controls: [] },
   ]);
   await withBridge(async ({ sent }) => {

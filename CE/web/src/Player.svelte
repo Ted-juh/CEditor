@@ -509,7 +509,7 @@
     selectPort(match.id);          // opens the port + loads params + RQ1 sync
   }
 
-  // Accepts a panel object, a JSON string, or a saved .cepanel document.
+  // Accepts a panel object, a JSON string, or a saved .conspire document.
   function loadPanelDocument(input, filePath = null) {
     if (input == null) return null;
     // The rendered looks the export baked (utils/renderedLook.js): drawn from these, no WebGL needed.
@@ -551,7 +551,7 @@
     setPreviewModeEnabled(false);
     panel = next;
     panelLoadGeneration += 1;
-    // ce.storage: the plug-in instance's own stores, when there is an instance (the CEditor Player
+    // ce.storage: the plug-in instance's own stores, when there is an instance (the CONspire Player
     // app has none, and the page then keeps its own). Each write goes back to it as it happens. Made
     // once per session the processor hands over: the copy it sent is stale after the first write,
     // and a reload of the panel within the session keeps what was written since.
@@ -565,7 +565,7 @@
       // The DAW-state hooks, window open (panelRuntime.js, setDawStateSink): the scripts start from
       // what the instance last saved, and what they would save now goes back to it, so the project
       // saves the state of the scripts that are running. Only a plug-in instance has a dawState to
-      // give; the CEditor Player app has none and raises neither hook, as before.
+      // give; the CONspire Player app has none and raises neither hook, as before.
       const instanceHasState = Boolean(session && backendForStorage && Object.hasOwn(session, 'dawState'));
       setDawStateSink(instanceHasState ? (store) => backendForStorage.emitEvent('scriptDawState', { state: store }) : null);
       setDawRestoreForNextStart(instanceHasState ? session.dawState : null);

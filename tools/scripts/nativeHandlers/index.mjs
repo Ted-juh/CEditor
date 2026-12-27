@@ -5,7 +5,7 @@
 // on Linux into a VST3 that a host loaded, all three languages (the design record says how).
 //
 // Wiring: export-panel-vst3.mjs calls compileNativeHandlers() after the plugin binary is built, only
-// when Export settings opt in (compileNativeHandlers === 'on'); it also passes -DCEDITOR_NATIVE_HANDLERS=ON
+// when Export settings opt in (compileNativeHandlers === 'on'); it also passes -DCONSPIRE_NATIVE_HANDLERS=ON
 // to the player CMake so the loader is linked in.
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, cpSync, statSync, readdirSync, rmSync } from 'node:fs';

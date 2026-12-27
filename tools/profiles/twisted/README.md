@@ -31,7 +31,7 @@ read otherwise.
 | 1 | `read-twisted-pdf.mjs` | A PDF's table: TherapSID's and AY3's `Control CC#n  range  result  direction` rows read by their words (their headers are centred, and a range can hold spaces: `0=off   1=on`), a band or a note going on below; MEGAfm's `name  CC  range` lines under their sections. |
 | 2 | `import-twisted.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the document, its address, the day a page was saved, the tables, the channel targets (BlastBeats), a stated default channel (deton8), a rename (MEGAfm). |
-| 4 | `build-twisted-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/twisted-electrons-*.ceditor-device.json`. |
+| 4 | `build-twisted-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/twisted-electrons-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

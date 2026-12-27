@@ -16,7 +16,7 @@ import { scriptTrace, clearScriptTrace } from '../src/CE_Application/stores/scri
 import { profileParameterTables } from '../src/CE_Application/stores/deviceParameterTable.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const GAIA = JSON.parse(readFileSync(join(here, '..', '..', 'profiles', 'test', 'roland-gaia-sh01.ceditor-device.json'), 'utf8'));
+const GAIA = JSON.parse(readFileSync(join(here, '..', '..', 'profiles', 'test', 'roland-gaia-sh01.mo-device.json'), 'utf8'));
 
 function withGaia(fn) {
   resetScriptStateForTesting();

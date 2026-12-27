@@ -1,7 +1,7 @@
 #pragma once
 #include "ShowMedia.h"
 
-namespace ceditor::host::show::gig
+namespace conspire::host::show::gig
 {
 // A gig is an ordinary portable show. Reading its first record for comparison
 // leaves its backing files in the archive and the playing show untouched.

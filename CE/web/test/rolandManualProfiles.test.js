@@ -463,7 +463,7 @@ for (const { synth, profile, text, out } of BUILT) {
 }
 
 test('RD-700GX Arpeggio Style cannot fit 0..149 into its documented seven bits', () => {
-  const profile = JSON.parse(readText(new URL('../../profiles/test/roland-rd-700gx.ceditor-device.json', import.meta.url)));
+  const profile = JSON.parse(readText(new URL('../../profiles/test/roland-rd-700gx.mo-device.json', import.meta.url)));
   const style = profile.parameters.find(p => p.id === 'setup.rhythmArpeggio.arpeggioStyle');
   assert.equal(style.access.canWrite, false);
 });

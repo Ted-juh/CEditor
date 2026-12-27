@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Read the architecture table only. No plug-in code is loaded. Unknown/truncated
 // tables remain unknown so the scanner can report the actual loader error.

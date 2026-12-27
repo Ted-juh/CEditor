@@ -19,7 +19,7 @@
 // The controlling thread compiles a complete replacement. The audio thread takes it by
 // swapping buffers under a try-lock and keeps its previous map if the publisher is busy.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 class ArticulationManagerEngine
@@ -248,4 +248,4 @@ private:
     std::atomic<bool> partEnabled { true };
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

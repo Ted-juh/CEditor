@@ -15,7 +15,7 @@
  *
  * WHAT AN LV2 IS KNOWN BY. A URI, and nothing else: `lv2_descriptor` reports it, every derived URI
  * (the UI, the state keys, the parameters' IRIs, the presets) hangs off it, and the bundle's Turtle
- * files declare it. The compiling exporter passes `urn:ceditor:<clapId>` as CE_LV2_URI; the same
+ * files declare it. The compiling exporter passes `urn:conspire:<clapId>` as CE_LV2_URI; the same
  * string is derived here from the panel, so a session saved against either build finds the plugin.
  *
  * THE TURTLE FILES ARE WRITTEN BY THE PLUG-IN. JUCE generates manifest.ttl, dsp.ttl and ui.ttl by
@@ -25,7 +25,7 @@
  * panel's URI and the panel's parameters. No text is rewritten anywhere; the exporter's job is to
  * put the panel in place first.
  *
- * WITHOUT A PANEL. The compiled identity (`urn:ceditor:default`, the template's name). Not "no
+ * WITHOUT A PANEL. The compiled identity (`urn:conspire:default`, the template's name). Not "no
  * plugin", as the CLAP does: the template build itself generates its Turtle files from the bare
  * binary, and a descriptor that refused would fail that build. A template .lv2 copied without its
  * panel therefore reports the template's own URI, which is documented, and which the exporter
@@ -34,7 +34,7 @@
  * WHERE THE PANEL IS. An .lv2 is a folder of its own, with the binary at its top, so the panel sits
  * beside the binary and PanelIdentitySidecar.h's lookup finds it there with no special case.
  */
-namespace ceditor
+namespace conspire
 {
 
 /** The LV2 URI a panel gets, from the same identity the CLAP id comes from. Pure. */
@@ -42,7 +42,7 @@ inline std::string lv2UriFor (const exporter::SidecarIdentity& identity)
 {
     if (! identity.valid || identity.identity.clapId.isEmpty())
         return {};
-    return "urn:ceditor:" + identity.identity.clapId.toStdString();
+    return "urn:conspire:" + identity.identity.clapId.toStdString();
 }
 
 struct Lv2SidecarIdentity
@@ -104,4 +104,7 @@ inline const char* lv2PluginVersion (const char* compiled)
     return value.c_str();
 }
 
-} // namespace ceditor
+} // namespace conspire
+
+// JUCE/VENDORED.md: our patches in vendored JUCE and the CLAP wrapper name `ceditor::`.
+namespace ceditor = conspire;

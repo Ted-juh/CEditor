@@ -254,7 +254,7 @@ static void theDataFolderIsINFOrmantsOwn()
     {
         CHECK (folder.find ("Modus Operandi") != std::string::npos);
         CHECK (folder.find ("INFOrmant") != std::string::npos);
-        CHECK (folder.find ("CEditor") == std::string::npos);
+        CHECK (folder.find ("CONspire") == std::string::npos);
     }
 }
 

@@ -35,7 +35,7 @@ manuals are on the downloads pages, current and legacy; one profile is read from
 | 1 | `read-nord-cc.mjs` | A manual's controller list → its rows as printed: name, number column (`74`, `2:22`, `2:32-34`, `59, 65`), the column after it, the heading over it. Decides nothing. |
 | 2 | `import-nord.mjs` | Writes `tables/<name>.json`: those, with the manual's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the manual, the pages its list is on, an organ's manuals and which rows are on which, notes. |
-| 4 | `build-nord-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-nord-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ```bash
 node tools/profiles/nord/import-nord.mjs lead-a1 "Nord Lead A1 English User Manual v1.3x Edition F.pdf"

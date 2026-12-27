@@ -5,7 +5,7 @@
 // sendDump/buildDump, run/emit, log, noTransmit/transmit, on. Pure-math helpers (scale/clamp/…,
 // MIDI encoding) are defined in a Lua prelude (kept in sync with the JS prelude + panelApi.js).
 //
-// Requires Sol3 + Lua (added by CMake behind the CEDITOR_SCRIPTING option). UNVERIFIED until built.
+// Requires Sol3 + Lua (added by CMake behind the CONSPIRE_SCRIPTING option). UNVERIFIED until built.
 
 #include "ScriptRuntime.h"
 
@@ -17,7 +17,7 @@
 #include <map>
 #include <vector>
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 namespace
 {
@@ -8857,4 +8857,4 @@ private:
 
 std::unique_ptr<ScriptEngine> createLuaEngine() { return std::make_unique<LuaScriptEngine>(); }
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

@@ -171,7 +171,7 @@ test('saved and opened, the link is kept, and the text editor does not call it a
   const saved = JSON.parse(text).controls.find((entry) => entry._children?.Core?.id === a);
   assert.deepEqual(saved._children.Animations[SETTINGS_LINK_KEY], { [TYPE]: { revision: 1, fields: { 'Label.demo': 'type', 'Label.caret': true } } });
   assert.deepEqual(unknownKeys(saved), []);
-  const reopened = deserializePanel(text, '/tmp/settings.cepanel', null);
+  const reopened = deserializePanel(text, '/tmp/settings.conspire', null);
   assert.deepEqual(settingsLinks(reopened.controls.find((entry) => entry._children.Core.id === a)), settingsLinks(control(a)));
   assert.ok(reopened.animationPresets.some((preset) => preset.id === TYPE));
   // A control that follows nothing writes no key.

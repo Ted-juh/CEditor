@@ -21,7 +21,7 @@
 #include <cstdio>
 #include <string>
 
-namespace ceditor::ctrl49::lab
+namespace conspire::ctrl49::lab
 {
 
 // --- the showcase ------------------------------------------------------------------------------
@@ -313,4 +313,4 @@ struct SizeSweep
     }
 };
 
-} // namespace ceditor::ctrl49::lab
+} // namespace conspire::ctrl49::lab

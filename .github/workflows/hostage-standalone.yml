@@ -52,20 +52,20 @@ jobs:
           export WINEARCH=win64
           xvfb-run -a bash -e -c '
             cmake -S . -B build/hostage-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
-              -DCEDITOR_BUILD_APP=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCRIPTING=OFF \
-              -DCEDITOR_SCANNER_WORKER=ON -DCEDITOR_PLUGIN_WORKER=ON -DCEDITOR_REAL_VST_SMOKE=ON \
-              -DCEDITOR_JUCE_HELPER_DIR="$1"
+              -DCONSPIRE_BUILD_APP=ON -DCONSPIRE_DEV_MODE=OFF -DCONSPIRE_SCRIPTING=OFF \
+              -DHOSTAGE_SCANNER_WORKER=ON -DHOSTAGE_PLUGIN_WORKER=ON -DHOSTAGE_REAL_VST_SMOKE=ON \
+              -DCONSPIRE_JUCE_HELPER_DIR="$1"
             cmake --build build/hostage-ci --parallel 4 --target CEHostStandalone \
-              CEditorPluginScanner CEditorPluginWorker CEditorInstrumentHostServiceTests \
-              CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests PackageSmokeInstrument_VST3 CEditorPluginWorkerRealVstSmoke
+              HoSTagePluginScanner HoSTagePluginWorker HoSTageInstrumentHostServiceTests \
+              HoSTageScannerStub HoSTagePluginWorkerBlockBridgeTests HoSTageCtrl49ScreenLabTests PackageSmokeInstrument_VST3 HoSTagePluginWorkerRealVstSmoke
           ' bash "$helpers"
       - name: Check fresh saves, sample kits, MIDI transport and controller assets
         run: |
           native="$PWD/build/hostage-ci"
-          HOSTAGE_TEST_RELIABILITY=1 "$native/CEditorInstrumentHostServiceTests" "$native/CEditorScannerStub"
-          HOSTAGE_TEST_BUILD_DRUMS=1 "$native/CEditorInstrumentHostServiceTests" "$native/CEditorScannerStub"
-          "$native/CEditorPluginWorkerBlockBridgeTests"
-          "$native/CEditorCtrl49ScreenLabTests"
+          HOSTAGE_TEST_RELIABILITY=1 "$native/HoSTageInstrumentHostServiceTests" "$native/HoSTageScannerStub"
+          HOSTAGE_TEST_BUILD_DRUMS=1 "$native/HoSTageInstrumentHostServiceTests" "$native/HoSTageScannerStub"
+          "$native/HoSTagePluginWorkerBlockBridgeTests"
+          "$native/HoSTageCtrl49ScreenLabTests"
       - name: Package and smoke-test standalone installation
         env:
           PACKAGE_VERSION: ${{ inputs.linux_version }}
@@ -75,10 +75,10 @@ jobs:
           sudo apt-get install -y "$PWD"/build/hostage-installers/hostage_*.deb
           dpkg -V hostage
           test -x /usr/bin/hostage
-          for app in HoSTage CEditorPluginScanner CEditorPluginWorker; do
+          for app in HoSTage HoSTagePluginScanner HoSTagePluginWorker; do
             test -x "/usr/lib/hostage/$app"
           done
-          test -f '/usr/lib/hostage/Hardware instruments/yamaha-an1x-dpd.cepanel'
+          test -f '/usr/lib/hostage/Hardware instruments/yamaha-an1x-dpd.conspire'
           xvfb-run -a bash -e -c '
             export XDG_CONFIG_HOME="$RUNNER_TEMP/hostage-smoke-config"
             export XDG_DATA_HOME="$RUNNER_TEMP/hostage-smoke-data"
@@ -86,7 +86,7 @@ jobs:
             export HOSTAGE_PACKAGE_READY_FILE="$RUNNER_TEMP/rack-ready"
             export HOSTAGE_SMOKE_REQUIRE_SOUND=1
             native="$PWD/build/hostage-ci"
-            "$native/CEditorPluginWorkerRealVstSmoke" /usr/lib/hostage/CEditorPluginScanner /usr/lib/hostage/CEditorPluginWorker \
+            "$native/HoSTagePluginWorkerRealVstSmoke" /usr/lib/hostage/HoSTagePluginScanner /usr/lib/hostage/HoSTagePluginWorker \
               "$native/PackageSmokeInstrument_artefacts/Release/VST3/PackageSmokeInstrument.vst3"
             cd "$RUNNER_TEMP"
             /usr/bin/hostage >hostage-startup.log 2>&1 &
@@ -137,22 +137,22 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $studio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $vcvars = Join-Path $studio 'VC/Auxiliary/Build/vcvars64.bat'
-          $command = "`"$vcvars`" && cmake -S . -B build/hostage-windows -DCEDITOR_REAL_VST_SMOKE=ON && cmake --build --preset hostage-windows-release --target CEditorInstrumentHostServiceTests CEditorScannerStub CEditorPluginWorkerBlockBridgeTests CEditorCtrl49ScreenLabTests PackageSmokeInstrument_VST3 CEditorPluginWorkerRealVstSmoke"
+          $command = "`"$vcvars`" && cmake -S . -B build/hostage-windows -DHOSTAGE_REAL_VST_SMOKE=ON && cmake --build --preset hostage-windows-release --target HoSTageInstrumentHostServiceTests HoSTageScannerStub HoSTagePluginWorkerBlockBridgeTests HoSTageCtrl49ScreenLabTests PackageSmokeInstrument_VST3 HoSTagePluginWorkerRealVstSmoke"
           cmd /c $command
           if ($LASTEXITCODE -ne 0) { throw 'Building native HoSTage tests failed.' }
           $native = 'build/hostage-windows/Release'
-          $stub = (Resolve-Path "$native/CEditorScannerStub.exe").Path
+          $stub = (Resolve-Path "$native/HoSTageScannerStub.exe").Path
           $env:HOSTAGE_TEST_RELIABILITY = '1'
-          & "$native/CEditorInstrumentHostServiceTests.exe" $stub
+          & "$native/HoSTageInstrumentHostServiceTests.exe" $stub
           if ($LASTEXITCODE -ne 0) { throw 'Native save and MIDI tests failed.' }
           Remove-Item Env:HOSTAGE_TEST_RELIABILITY
           $env:HOSTAGE_TEST_BUILD_DRUMS = '1'
-          & "$native/CEditorInstrumentHostServiceTests.exe" $stub
+          & "$native/HoSTageInstrumentHostServiceTests.exe" $stub
           if ($LASTEXITCODE -ne 0) { throw 'Native sample-kit tests failed.' }
           Remove-Item Env:HOSTAGE_TEST_BUILD_DRUMS
-          & "$native/CEditorPluginWorkerBlockBridgeTests.exe"
+          & "$native/HoSTagePluginWorkerBlockBridgeTests.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Native worker tests failed.' }
-          & "$native/CEditorCtrl49ScreenLabTests.exe"
+          & "$native/HoSTageCtrl49ScreenLabTests.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Native controller asset tests failed.' }
       - name: Smoke-test standalone installation
         shell: pwsh
@@ -164,15 +164,15 @@ jobs:
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$destination`""
           ) -PassThru -Wait
           if ($setup.ExitCode -ne 0) { throw "HoSTage installer exited with $($setup.ExitCode)." }
-          foreach ($item in @('HoSTage.exe', 'CEditorPluginScanner.exe', 'CEditorPluginWorker.exe',
-              'hostage.json', 'Hardware instruments/yamaha-an1x-dpd.cepanel')) {
+          foreach ($item in @('HoSTage.exe', 'HoSTagePluginScanner.exe', 'HoSTagePluginWorker.exe',
+              'hostage.json', 'Hardware instruments/yamaha-an1x-dpd.conspire')) {
             if (-not (Test-Path -LiteralPath (Join-Path $destination $item) -PathType Leaf)) {
               throw "Missing installed file: $item"
             }
           }
           $env:HOSTAGE_SMOKE_REQUIRE_SOUND = '1'
           $fixture = Resolve-Path 'build/hostage-windows/PackageSmokeInstrument_artefacts/Release/VST3/PackageSmokeInstrument.vst3'
-          & 'build/hostage-windows/Release/CEditorPluginWorkerRealVstSmoke.exe' "$destination/CEditorPluginScanner.exe" "$destination/CEditorPluginWorker.exe" $fixture.Path
+          & 'build/hostage-windows/Release/HoSTagePluginWorkerRealVstSmoke.exe' "$destination/HoSTagePluginScanner.exe" "$destination/HoSTagePluginWorker.exe" $fixture.Path
           if ($LASTEXITCODE -ne 0) { throw 'Installed scanner or live worker smoke failed.' }
           $env:HOSTAGE_PACKAGE_READY_FILE = Join-Path $env:RUNNER_TEMP 'rack-ready'
           $app = Start-Process -FilePath (Join-Path $destination 'HoSTage.exe') -WorkingDirectory $destination -PassThru

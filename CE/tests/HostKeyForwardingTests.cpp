@@ -13,7 +13,7 @@
 
 namespace
 {
-using namespace ceditor::player::hostkeys;
+using namespace conspire::player::hostkeys;
 
 int failures = 0;
 

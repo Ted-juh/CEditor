@@ -233,7 +233,7 @@
       // editable, and the layers named pointer, fader or lamp wired to move (utils/artworkComponent.js).
       { label: 'New Component from Vector Artwork...', action: () => newComponentFromSvgArtwork() },
       { label: 'New Component from Photoshop Artwork...', action: () => newComponentFromPsdArtwork() },
-      // A glTF model as a 3D part: its objects rendered by CEditor, each changeable (stores/scene3dActions.js).
+      // A glTF model as a 3D part: its objects rendered by CONspire, each changeable (stores/scene3dActions.js).
       { label: 'New Component from 3D Model...', action: () => newComponentFrom3dModel() },
       { label: 'Open Component from Library...', action: () => openSavedCustomComponent() },
       { type: 'separator' },
@@ -255,7 +255,7 @@
       { label: 'Save',       shortcut: 'Ctrl+S', tour: 'menu-save', enabled: canSave, action: () => saveFromMenu() },
       { label: 'Save As...', shortcut: 'Ctrl+Shift+S', enabled: canSave, action: () => saveFromMenu({ saveAs: true }) },
       { type: 'separator' },
-      // Sharing is a separate command from Save, and has to be: a .cepanel points at its images
+      // Sharing is a separate command from Save, and has to be: a .conspire points at its images
       // by absolute path, so the file that is correct to keep is the file that arrives blank on
       // somebody else's computer. A package embeds them. Naming both "Save" would hide exactly
       // the distinction the user has to make.

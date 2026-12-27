@@ -1,7 +1,7 @@
 // The user's library of control sets, and the sets a document carries.
 //
 // The storage model is the card presets' (stores/cardPresets.js), for the same reason: a set
-// that lives only in localStorage is a property of the MACHINE, and a shared .cepanel would
+// that lives only in localStorage is a property of the MACHINE, and a shared .conspire would
 // arrive without the set it was designed in. So a set lives in two places —
 //
 //   - the user's LIBRARY (localStorage), which makes it available to every panel they open;
@@ -102,7 +102,7 @@ export function carryControlSetInDocument(value) {
 export function importControlSetText(text, { carry = true } = {}) {
   const envelope = normalizeControlSetEnvelope(text);
   if (!envelope) {
-    return { ok: false, error: 'Not a control-set file this build can read (expected format "ceditor-controlset", version 1).' };
+    return { ok: false, error: 'Not a control-set file this build can read (expected format "mo-controlset", version 1).' };
   }
   const set = addControlSetToLibrary(envelope.set);
   if (carry) carryControlSetInDocument(set);

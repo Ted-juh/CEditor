@@ -336,7 +336,7 @@
 // default here), tests pass an inline executor. One scan at a time; the destructor asks a
 // running scan to stop (checked between modules) and joins it.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class FeedbackFinder;
@@ -379,7 +379,7 @@ public:
         // instead of the editor. A test with no worker, or one measuring a processor that lives
         // in the test's own process, sets this false.
         bool auditionOutOfProcess = true;
-        // How long a library write waits for another CEditor's write to finish before the change
+        // How long a library write waits for another CONspire's write to finish before the change
         // is kept for later instead (LibraryStore). Writes take milliseconds; a test that holds
         // the lock on purpose sets this short.
         int libraryBusyTimeoutMs = 1000;
@@ -409,7 +409,7 @@ public:
         // inline executor wants and what an app must NOT leave unset.
         std::function<void (std::function<void()>)> onControlThread;
         // -- Build product: the creator's (ProductBuilder.h) --------------------------------
-        /** This program builds products: CEditor's Hostage tab, the creator. A HoSTage program
+        /** This program builds products: CONspire's Hostage tab, the creator. A HoSTage program
             is not one (it makes players), and buildHostProduct says where products are built.
             What a product is copied from is playerTemplate, the same programs a player is. */
         bool creator = false;
@@ -420,7 +420,7 @@ public:
             (product::findInnoCompiler). A file that is not there: none, which is what a test
             that wants the folder alone passes. */
         juce::File innoCompiler;
-        /** The public half of the key Creator licences are signed with (CEditorLicenceTool
+        /** The public half of the key Creator licences are signed with (HoSTageLicenceTool
             keypair), compiled into the creator. Empty: this build asks for no Creator licence
             and Build product is open, which is every build until the owner sets one. */
         juce::String creatorPublicKey;
@@ -488,11 +488,11 @@ public:
             makes screens, control pages and players; a player shows the ones it was given and
             refuses the commands that would change them — here, natively, the way Stage Lock
             refuses rig edits, so nothing the page or a script sends gets around it. The runtime
-            shells read it from hostage.json beside the program (HostageManifest.h); CEditor's
+            shells read it from hostage.json beside the program (HostageManifest.h); CONspire's
             tab is always the editor. Everything else a player keeps, and Stage Lock restricts. */
         bool player = false;
         /** Where the claim on the hardware surface is kept. One keyboard has one owner, so
-            every HoSTage on the machine — CEditor's tab, each product, each instance in a DAW —
+            every HoSTage on the machine — CONspire's tab, each product, each instance in a DAW —
             claims it in the same place, whichever folder its own data is in. Empty means
             dataDirectory, which is what a test with one service wants. */
         juce::File hardwareClaimDirectory;
@@ -1239,7 +1239,7 @@ private:
         only tickLibrarySync passes true, because a command may be holding a record pointer. */
     LibraryStore::SyncReport syncLibrary (bool readOthers);
 
-    /** Another CEditor on the same library (the standalone and the plug-in in a DAW, say) writes
+    /** Another CONspire on the same library (the standalone and the plug-in in a DAW, say) writes
         to it too. Once a second, on the controlling-thread pump: write anything still pending
         from a busy moment, and read what the other process wrote, so the browser shows it. The
         check is one counter read when nothing has changed. */
@@ -1483,10 +1483,10 @@ private:
         return options.dataDirectory.getChildFile ("parameter-favourites.json");
     }
     // -- the owner's own controller --------------------------------------------------------
-    // Everything CEditor drives, it drives over MIDI learn, which never cared what device sent
+    // Everything CONspire drives, it drives over MIDI learn, which never cared what device sent
     // the message. So a controller nobody authored a profile for is not unsupported — it is
     // undrawn, and the only thing missing is how many of each control it has. The owner can
-    // say, or CEditor can count while they sweep. Stored per user beside the catalogue: it is
+    // say, or CONspire can count while they sweep. Stored per user beside the catalogue: it is
     // a fact about their desk, not about a song.
     juce::File userSurfaceFile() const
     {
@@ -2633,8 +2633,8 @@ private:
     // because that is what drives the live readouts. All that was missing was remembering
     // which ones moved and why.
     juce::String parameterLearnPageId, parameterLearnSlotId;
-    /** Parameters CEditor itself wrote since the last drain. Excluded from "touched", because
-        a list of what you just dragged in CEditor answers a question nobody asked — the point
+    /** Parameters CONspire itself wrote since the last drain. Excluded from "touched", because
+        a list of what you just dragged in CONspire answers a question nobody asked — the point
         is what moved in the VENDOR's window. */
     std::map<ParameterAddress,float> parametersWrittenByUs;
     /** Live source positions are performance state, not document state. */
@@ -2787,7 +2787,7 @@ private:
     //
     // Capture is armed, not automatic, and for a reason worth stating. A patch dump is
     // indistinguishable from any other system-exclusive traffic — an editor's handshake, a
-    // librarian's backup, the synth's own chatter — so CEditor never guesses. You arm the
+    // librarian's backup, the synth's own chatter — so CONspire never guesses. You arm the
     // part, press Send on the synth, and what arrives in that window is the patch.
     struct HardwarePatchCapture
     {
@@ -2928,4 +2928,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InstrumentHostService)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

@@ -147,7 +147,7 @@ test('the GAIA panel names its device after the instrument', () => {
   // by that name, so all 189 bindings resolved no mapping and failed with "Not sent: unresolved
   // profile for primary" whichever port was picked. Generated from make-gaia-panel.mjs, so this
   // guards the generator as much as the file.
-  const panel = JSON.parse(readText(fileURLToPath(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url))));
+  const panel = JSON.parse(readText(fileURLToPath(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url))));
   const counts = countRolesInControls((panel.controls ?? []).map(expandControl));
 
   assert.deepEqual([...counts.keys()], ['Roland GAIA SH-01'], 'the panel names some other device');

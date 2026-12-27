@@ -1,5 +1,5 @@
 // build-arturia-profile.mjs — an Arturia transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the chart:
 //   - a row is that controller, sent as a control change on the channel variable, under its block's
@@ -64,7 +64,7 @@ export function buildArturiaProfile(data, layout) {
   const byCc = new Map();
   for (const p of parameters) { const cc = recipes.get(p.messageRecipe).controller; byCc.set(cc, [...(byCc.get(cc) ?? []), p]); }
   const shared = [...byCc].filter(([, ps]) => ps.length > 1).map(([cc, ps]) => `CC ${cc}: ${ps.map((p) => `${p.group} ${p.name}`).join(', ')}`);
-  if (shared.length) notes.push(`Controllers the chart gives to two rows, both laid out: ${shared.join('; ')}. CEditor sends either, and follows neither when the instrument sends it.`);
+  if (shared.length) notes.push(`Controllers the chart gives to two rows, both laid out: ${shared.join('; ')}. CONspire sends either, and follows neither when the instrument sends it.`);
   // A pedal on a knob's controller (the MatrixBrute's expression pedals on CC 3 and 4, as its macro
   // knobs M4 and M3 are): the knob is laid out, the pedal not.
   const withPedal = data.rows.filter((r) => performance(r) && byCc.has(r.cc)).map((r) => `CC ${r.cc} (${r.name}; ${byCc.get(r.cc).map((p) => `${p.group} ${p.name}`).join(', ')})`);
@@ -85,7 +85,7 @@ export function buildArturiaProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Arturia',

@@ -153,7 +153,7 @@ test('what is built is what is embedded: the build writes it, CMake takes it, th
   for (const rel of ['CE/src/Player/PlayerHost.cpp', 'CE/src/InstrumentHost/HostRuntimeShared.h']) {
     const source = read(rel);
     assert.ok(source.includes('#include "EmbeddedWebBundle.h"'), `${rel} does not use the helper`);
-    assert.ok(source.includes('ceditor::embeddedWebFile (basename)'), `${rel} does not look files up through it`);
+    assert.ok(source.includes('conspire::embeddedWebFile (basename)'), `${rel} does not look files up through it`);
     assert.ok(!source.includes('PlayerWebData::namedResourceListSize'), `${rel} reads the bundle itself, and would miss a compressed file`);
   }
 });

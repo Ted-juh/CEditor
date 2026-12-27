@@ -6,7 +6,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "PatternModel.h"
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 /** Converts one expressive MIDI dialect into another without allocating on the audio thread.
@@ -418,4 +418,4 @@ private:
     }
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

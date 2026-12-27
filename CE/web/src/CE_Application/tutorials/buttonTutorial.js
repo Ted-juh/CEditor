@@ -133,7 +133,7 @@ export const buttonTutorial = {
     {
       id: 'save',
       title: 'Save it',
-      text: 'A panel is saved as a .cepanel file. Windows asks where; the tutorial waits.',
+      text: 'A panel is saved as a .conspire file. Windows asks where; the tutorial waits.',
       free: true,
       hints: [
         { target: '[data-tour="menu-save"]', area: '.dropdown', text: 'Click Save.' },

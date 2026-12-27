@@ -1,4 +1,4 @@
-# Beta differentiation — what actually sets CEditor apart
+# Beta differentiation — what actually sets CONspire apart
 
 > Status: **product strategy, 2026-08-11.** Written against the code and the design records as
 > they stand at `e007732`. Companion to the
@@ -8,7 +8,7 @@
 
 ## The question
 
-Closing in on the first beta: what does CEditor carry that the alternatives don't? What is the
+Closing in on the first beta: what does CONspire carry that the alternatives don't? What is the
 unique selling point — the thing that makes a musician choose this over Ctrlr, over Midi Quest,
 over the editor that shipped in the box?
 
@@ -41,7 +41,7 @@ mention.
 
 ### The panel is a performance instrument, not a remote control
 
-Every competing editor stops at "move a control, send a message." CEditor ships, per
+Every competing editor stops at "move a control, send a message." CONspire ships, per
 `groundbreaking-components.md`:
 
 | Family | Shipped | What it means to a musician |
@@ -101,7 +101,7 @@ Or, for the shorter version: **your synth, playable.**
 a PDF, and the category's entire history is a handful of such people. When they stop, the device is
 unsupported forever. This is why there are thousands of synths and a few hundred editors.
 
-**The feature.** Put the device in the room. Press Learn. Turn a knob on the *hardware*. CEditor
+**The feature.** Put the device in the room. Press Learn. Turn a knob on the *hardware*. CONspire
 tells you what parameter that was and writes it into the profile.
 
 - **CC / NRPN / RPN** — trivial: watch the monitor stream, take the controller that moved the most
@@ -132,7 +132,7 @@ The genuinely new work is the **inference engine** (byte-diff → address/codec/
 hypothesis, with confidence) and the **capture-session UI** (a guided loop: baseline, change one
 thing, confirm, name it, next). Everything it stands on exists and is tested.
 
-**The claim it earns:** *CEditor learns synths nobody has ever written an editor for.* That is the
+**The claim it earns:** *CONspire learns synths nobody has ever written an editor for.* That is the
 mission statement in `midi2-integration-plan.md` — "control and automate almost any hardware synth"
 — made literal.
 
@@ -155,7 +155,7 @@ before anyone proposed learning one.
 
 **The problem it kills.** You open a six-month-old session and the synth is on whatever patch it
 was left on. This is the single most-complained-about fact of hardware-in-a-DAW life, and it is
-precisely what an exported CEditor panel is positioned to fix and currently does not.
+precisely what an exported CONspire panel is positioned to fix and currently does not.
 
 **One finding first, because it changes the shape of the work.** The session already remembers more
 than the completeness review implied: `getStateInformation` (`PluginProcessor.h:222`) saves the APVTS
@@ -233,7 +233,7 @@ Ctrlr's moat was never the editor — it was fifteen years of community panels c
 devices. Those panels are XML property bags, and **the MIDI half of one is a device profile**.
 
 The reframing that makes this tractable: *do not write a UI converter, write a profile harvester.*
-Extract the modulators, their ranges, and their message definitions into a `.ceditor-device`
+Extract the modulators, their ranges, and their message definitions into a `.conspire-device`
 profile, then let **Auto-Panel** rebuild the interface natively. One evening of work per hundred
 devices instead of one week per device.
 
@@ -247,7 +247,7 @@ has the numbers, and where the plan's guesses about the format were wrong.
 
 ### 5. Verified profiles — a trust signal nobody else can offer
 
-Because profiles carry **test vectors** that actually run, CEditor can state something no other
+Because profiles carry **test vectors** that actually run, CONspire can state something no other
 editor can: whether a profile is *known correct*.
 
 **This is far more built than it looks, and cheaper than anything else on this list.** The
@@ -386,7 +386,7 @@ what does it do?"* No file paths, no schema, no acronyms.
 
 ## 1. Teach the program your synth by playing with it
 
-**The problem today.** Before CEditor can control a synth, someone has to tell it what messages that
+**The problem today.** Before CONspire can control a synth, someone has to tell it what messages that
 synth understands. Right now that means a person sits down with the manual and types in hundreds of
 numbers by hand. It takes days, it's boring, and for old synths the manual often doesn't even have
 the information. That's why most synths in the world have no editor at all — nobody was willing to

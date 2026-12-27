@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace ceditor::ctrl49::assets
+namespace conspire::ctrl49::assets
 {
 
 extern const unsigned char kBridgePageLua[];      extern const unsigned int kBridgePageLuaSize;
@@ -21,4 +21,4 @@ extern const unsigned char kDefaultAssignment[];  extern const unsigned int kDef
 extern const unsigned char kDefaultPresetBank[];  extern const unsigned int kDefaultPresetBankSize;
 extern const unsigned char kGaiaProfileJson[];    extern const unsigned int kGaiaProfileJsonSize;
 
-} // namespace ceditor::ctrl49::assets
+} // namespace conspire::ctrl49::assets

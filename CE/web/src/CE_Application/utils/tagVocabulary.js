@@ -1,6 +1,6 @@
 // Tags for the library, in three families, and suggestions read from a preset's name.
 //
-// The vocabulary is CEditor's own. It exists so that tags people add tend to agree ("Bass",
+// The vocabulary is CONspire's own. It exists so that tags people add tend to agree ("Bass",
 // not "bass", "Basses" and "BS") and so the browser can offer a few likely ones. A suggestion is
 // only ever offered, never applied: a name is a hint, and a library that tags itself wrongly is
 // worse than one with no tags — the reason other products' ready-made tag data is not imported.

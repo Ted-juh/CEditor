@@ -548,7 +548,7 @@ test('the summary says what is unsettled as loudly as what is settled', () => {
 
 test('a session survives a round trip through a panel document', () => {
   // S5's save/resume. The session lives on the panel, beside `deviceSession`, so it survives
-  // whatever the panel survives — and a shared .cepanel carries it, which is the accepted cost.
+  // whatever the panel survives — and a shared .conspire carries it, which is the accepted cost.
   const synth = createFakeSynth();
   let session = newSession({ profileId: 'juno', now: '2026-08-24T09:00:00Z' });
   // Kept, rather than re-dumped in the assertion: the fake synth's volatile counter ticks on every

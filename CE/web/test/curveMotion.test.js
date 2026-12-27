@@ -217,7 +217,7 @@ test('all but Attention are one setting of the Curve section, each showing somet
 });
 
 test('a preset file keeps only the words, the range and the switches the display knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Curve.demo': 'wobble' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Curve.demo': 'cycle', 'Curve.ghost': 1 }).fields, { 'Curve.demo': 'cycle' });
   assert.deepEqual(read({ 'Curve.morphMs': 99999 }).fields, { 'Curve.morphMs': 2000 });

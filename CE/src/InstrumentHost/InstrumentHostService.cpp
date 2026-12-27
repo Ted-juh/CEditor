@@ -35,7 +35,7 @@
 #include <utility>
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -55,7 +55,7 @@ bool withHardwareClaimLock (const juce::File& file, Callback&& callback)
     path = path.toLowerCase();
    #endif
     juce::InterProcessLock lock (
-        "CEditorHardwareSurface-" + juce::String::toHexString (path.hashCode64()));
+        "HoSTageHardwareSurface-" + juce::String::toHexString (path.hashCode64()));
     if (! lock.enter (500))
         return false;
     struct Unlock { juce::InterProcessLock& lock; ~Unlock() { lock.exit(); } } unlock { lock };
@@ -137,7 +137,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     if (options.creator)
     {
         const auto helpers = player::helperNames (options.playerTemplate);
-        creatorHasHelpers = helpers.contains ("CEditorPluginScanner") && helpers.contains ("CEditorPluginWorker");
+        creatorHasHelpers = helpers.contains ("HoSTagePluginScanner") && helpers.contains ("HoSTagePluginWorker");
         creatorHasInstaller = options.installerScript.existsAsFile() && innoCompiler().existsAsFile();
     }
 
@@ -1279,7 +1279,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             const auto doc=payload["document"];
             if(!doc["controls"].isArray() || !doc["exportParameters"].isArray() || doc["exportParameters"].size()>4096)
-            {emitError("Choose a CEditor panel with exported controls.");return;}
+            {emitError("Choose a CONspire panel with exported controls.");return;}
             if(options.closeLayout) options.closeLayout();
             page->panelLayout=doc.clone();
             auto* bindings=new juce::DynamicObject();
@@ -1489,7 +1489,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         return;
     }
 
-    // Counting instead of asking: sweep every knob and fader you want to use, and CEditor
+    // Counting instead of asking: sweep every knob and fader you want to use, and CONspire
     // counts the distinct controllers it hears. It cannot tell a knob from a fader — both are
     // continuous controllers on the wire — so it calls them all encoders and the owner can
     // split them afterwards if the picture matters to them. Saying that plainly beats
@@ -3479,7 +3479,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         {
             emitError (rack.getPerformance().findPage (pageId) == nullptr
                          ? "Unknown control page."
-                         : "CEditor does not address that control (" + kind + " "
+                         : "CONspire does not address that control (" + kind + " "
                              + juce::String (index) + ").");
             return;
         }
@@ -3925,9 +3925,9 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
             if (const auto path = payload.getProperty ("path", {}).toString(); path.isNotEmpty())
                 text = juce::File (path).loadFileAsString();
         if (! options.creator)
-            emitError ("Products are built in CEditor, the HoSTage creator; this program has no use for a Creator licence.");
+            emitError ("Products are built in CONspire, the HoSTage creator; this program has no use for a Creator licence.");
         else if (! creatorLicenceRequired())
-            emitError ("This CEditor does not ask for a Creator licence; Build product is open.");
+            emitError ("This CONspire does not ask for a Creator licence; Build product is open.");
         else if (const auto failure = ensureCreatorLicence().install (text); failure.isNotEmpty())
             emitError (failure);
         emitState();
@@ -9218,7 +9218,7 @@ void InstrumentHostService::handleCommand (const juce::var& payload)
         // Answered on demand for the ONE record somebody is looking at, the way similarSounds
         // is, rather than carried on every row of a browse: a family is read when a family is
         // asked about, and most rows are never asked.
-        const auto family = ceditor::host::recordFamily (library, record->recordId);
+        const auto family = conspire::host::recordFamily (library, record->recordId);
         juce::Array<juce::var> nodeVars;
         for (const auto& node : family.nodes)
         {
@@ -12539,7 +12539,7 @@ void InstrumentHostService::enableAvailableMidiInputs()
     for (const auto& input : juce::MidiInput::getAvailableDevices())
     {
        #if JUCE_MAC
-        if (ceditor::ctrl49::isCtrl49MacControlInput (input.identifier))
+        if (conspire::ctrl49::isCtrl49MacControlInput (input.identifier))
         {
             // The surface broker's own input. It may have been opened for playing while the
             // keyboard's four ports were still appearing one by one.
@@ -13777,7 +13777,7 @@ void InstrumentHostService::importPanelDocument (const juce::String& partId, boo
     if (!options.pickDocumentFile) { emitError ("The file chooser is unavailable."); return; }
     const auto epoch = panelEpoch;
     options.pickDocumentFile (false, profile ? "Import device profile" : "Import hardware panel",
-        profile ? "*.ceditor-device.json" : "*.cepanel", {},
+        profile ? "*.mo-device.json" : "*.conspire", {},
         [this, token = alive, epoch, partId, profile] (const juce::String& path)
         {
             if (!token->load() || path.isEmpty() || epoch != panelEpoch || stageLocked || isPlayer()) return;
@@ -13791,7 +13791,7 @@ void InstrumentHostService::importPanelDocument (const juce::String& partId, boo
             if (juce::JSON::parse(source,doc).failed() || !doc.isObject()
                 || (profile ? !doc.hasProperty("schemaVersion") || doc["id"].toString().isEmpty()
                             : !doc["controls"].isArray()))
-            { emitError (profile ? "This file is not a device profile." : "This file is not a CEditor panel."); return; }
+            { emitError (profile ? "This file is not a device profile." : "This file is not a CONspire panel."); return; }
             if (openedPanelPart == partId) closeHardwarePanel();
             const auto name = doc.getProperty ("name", file.getFileNameWithoutExtension()).toString();
             if (profile)
@@ -16154,14 +16154,14 @@ void InstrumentHostService::ensureLibrary()
 
         case LibraryStore::OpenResult::newerFormat:
             emitError ("The sound library at \"" + libraryFile().getFullPathName() + "\" was written "
-                       "by a newer version of CEditor. It has been left exactly as it is, and changes "
+                       "by a newer version of CONspire. It has been left exactly as it is, and changes "
                        "made here will not be saved to it.");
             break;
 
         case LibraryStore::OpenResult::failed:
             emitError ("The sound library at \"" + libraryFile().getFullPathName() + "\" could not "
                        "be opened (" + opened.error + "). It has been left as it is, and changes made "
-                       "here will not be saved until CEditor is started again.");
+                       "here will not be saved until CONspire is started again.");
             break;
     }
 
@@ -17554,12 +17554,12 @@ LibraryStore::SyncReport InstrumentHostService::syncLibrary (bool readOthers)
     switch (report.result)
     {
         case LibraryStore::SyncResult::busy:
-            emitError ("The sound library is busy in another CEditor. Changes made here are kept, "
+            emitError ("The sound library is busy in another CONspire. Changes made here are kept, "
                        "and will be saved as soon as it is free.");
             break;
         case LibraryStore::SyncResult::closed:
             emitError ("Library changes are not being saved: the library at \""
-                       + libraryFile().getFullPathName() + "\" could not be opened when CEditor "
+                       + libraryFile().getFullPathName() + "\" could not be opened when CONspire "
                        "started, and has been left untouched.");
             break;
         case LibraryStore::SyncResult::failed:
@@ -17606,10 +17606,10 @@ bool InstrumentHostService::saveCatalog()
                  ? "Plug-in catalogue changes are not being saved because the existing file "
                    "could not be read. It was left untouched."
                : failure == PluginCatalog::SaveFailure::newerSchema
-                 ? "This CEditor build cannot save the plug-in catalogue because it was written "
+                 ? "This CONspire build cannot save the plug-in catalogue because it was written "
                    "by a newer version. The newer file was left untouched."
                  : failure == PluginCatalog::SaveFailure::lockUnavailable
-                 ? "The plug-in catalogue is busy in another CEditor instance. Its changes were "
+                 ? "The plug-in catalogue is busy in another CONspire instance. Its changes were "
                    "left pending in this instance."
                  : "Could not save the plug-in catalogue to \""
                      + catalogFile().getFullPathName() + "\".");
@@ -17757,9 +17757,9 @@ juce::String InstrumentHostService::saveCapturedLibraryRecord (LibraryRecord rec
         emitError ("Could not save \"" + name + "\" to the sound library at \""
                    + libraryFile().getFullPathName() + "\": "
                    + (report.result == LibraryStore::SyncResult::busy
-                        ? juce::String ("it is busy in another CEditor. Try again in a moment.")
+                        ? juce::String ("it is busy in another CONspire. Try again in a moment.")
                         : report.result == LibraryStore::SyncResult::closed
-                            ? juce::String ("it could not be opened when CEditor started.")
+                            ? juce::String ("it could not be opened when CONspire started.")
                             : report.error + "."));
         return {};
     }
@@ -27296,7 +27296,7 @@ SupportBundleContents InstrumentHostService::supportBundleContents() const
 {
     SupportBundleContents contents;
 
-    // The generated product's own identity, not CEditor's — a bundle from somebody's shipped
+    // The generated product's own identity, not CONspire's — a bundle from somebody's shipped
     // instrument has to say which instrument it came from.
     contents.productName    = hostProject.getProperty ("productName", {}).toString();
     contents.productVersion = hostProject.getProperty ("version", {}).toString();
@@ -27906,7 +27906,7 @@ void InstrumentHostService::buildHostProduct (const juce::var& payload)
     ensureHostProject();
     if (! options.creator)
     {
-        emitError ("Products are built in CEditor, the HoSTage creator. This HoSTage makes players "
+        emitError ("Products are built in CONspire, the HoSTage creator. This HoSTage makes players "
                    "instead: Shows, Make a player.");
         return;
     }
@@ -28016,10 +28016,10 @@ void InstrumentHostService::startProductBuild (product::Request request)
             return finish (false, {}, "The product could not be built: " + copied.getErrorMessage());
         say ("Made " + folder.getFullPathName());
 
-        // The folder is the product. The installer is the one part that needs more than CEditor,
+        // The folder is the product. The installer is the one part that needs more than CONspire,
         // so its absence is said, not failed: the folder runs, and a build later can add it.
         if (! script.existsAsFile())
-            return finish (true, {}, "Built as a folder, without an installer: this CEditor does not have the "
+            return finish (true, {}, "Built as a folder, without an installer: this CONspire does not have the "
                                      "installer's script (tools/installer/HostProductTemplate.iss).");
         if (! compiler.existsAsFile())
             return finish (true, {}, "Built as a folder, without an installer: Inno Setup 6 was not found. "
@@ -30118,9 +30118,9 @@ bool InstrumentHostService::writePerformanceDocument (const juce::var& document)
     lockPath = lockPath.toLowerCase();
    #endif
     juce::InterProcessLock processLock (
-        "CEditorPerformance-" + juce::String::toHexString (lockPath.hashCode64()));
+        "CONspirePerformance-" + juce::String::toHexString (lockPath.hashCode64()));
     if (! processLock.enter (1000))
-        return reportFailure ("Could not save the current session because another CEditor "
+        return reportFailure ("Could not save the current session because another CONspire "
                               "instance is writing it. The session remains dirty.");
 
     struct Unlock
@@ -30145,7 +30145,7 @@ bool InstrumentHostService::writePerformanceDocument (const juce::var& document)
                 performanceConflictCopy = recovery;
 
             return reportFailure (
-                "The session changed in another CEditor instance. Its newer file was not "
+                "The session changed in another CONspire instance. Its newer file was not "
                 "overwritten."
                 + (performanceConflictCopy != juce::File()
                      ? " This instance's unsaved session was preserved at \""
@@ -30235,4 +30235,4 @@ bool InstrumentHostService::saveScanPath (const juce::String& path, bool add)
     return saved;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

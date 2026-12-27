@@ -307,7 +307,7 @@ try {
     return icon ? { mask: /^url\("data:image\/svg/.test(getComputedStyle(icon).maskImage || getComputedStyle(icon).webkitMaskImage), width: Math.round(box.width), height: Math.round(box.height), ink: getComputedStyle(icon).backgroundColor === getComputedStyle(row).color } : null;
   }));
   assert.deepEqual(icons, [{ mask: true, width: 14, height: 14, ink: true }, { mask: true, width: 14, height: 14, ink: true }], 'each row shows its icon');
-  if (process.env.CEDITOR_MENU_SHOT) await page.screenshot({ path: process.env.CEDITOR_MENU_SHOT });
+  if (process.env.CONSPIRE_MENU_SHOT) await page.screenshot({ path: process.env.CONSPIRE_MENU_SHOT });
   await page.mouse.click(file.x, file.y);
   await gone();
   await new Promise((r) => setTimeout(r, 150));

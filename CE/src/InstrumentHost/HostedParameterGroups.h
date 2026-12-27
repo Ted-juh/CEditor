@@ -2,7 +2,7 @@
 #include <map>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 struct HostedParameterGroup
 {

@@ -4,7 +4,7 @@
 #include <cmath>
 #include <set>
 
-namespace ceditor::device
+namespace conspire::device
 {
 namespace
 {

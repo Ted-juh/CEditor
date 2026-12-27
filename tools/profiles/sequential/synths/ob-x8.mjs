@@ -21,7 +21,7 @@ export default {
     { id: 'control', header: /Name\s+NRPN\s+Range/g, fields: ['name', 'nrpn', 'range'], pages: [131, 133] },
   ],
   skip: [
-    [/^PROGRAM NAME CHAR\b/i, 'the program name, one character per NRPN; CEditor cannot edit text over NRPN yet'],
+    [/^PROGRAM NAME CHAR\b/i, 'the program name, one character per NRPN; CONspire cannot edit text over NRPN yet'],
   ],
   // No identity. The Device Inquiry reply (p124) prints the family code as 0011 0011 (33H), as the
   // Prophet-5's document does for the Prophet-5; every other SysEx message here addresses the

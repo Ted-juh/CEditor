@@ -39,7 +39,7 @@ function madeBy(profile) {
 
 export function catalogue() {
   const profiles = readdirSync(PROFILE_DIR)
-    .filter((f) => f.endsWith('.ceditor-device.json'))
+    .filter((f) => f.endsWith('.mo-device.json'))
     .map((f) => JSON.parse(readFileSync(path.join(PROFILE_DIR, f), 'utf8')))
     .filter((p) => p.family !== 'Internal Test');
   const byMaker = new Map();

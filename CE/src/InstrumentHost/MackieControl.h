@@ -1,7 +1,7 @@
 #pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::host::mackie
+namespace conspire::host::mackie
 {
 // The Mackie Control section of a keyboard, read as controls rather than as notes to play.
 //
@@ -92,4 +92,4 @@ inline Event decode (const juce::MidiMessage& message)
     return event;
 }
 
-} // namespace ceditor::host::mackie
+} // namespace conspire::host::mackie

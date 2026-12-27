@@ -7,7 +7,7 @@
 #include <thread>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -368,4 +368,4 @@ SonicProfile analyseProbe (const ProbeRender& loud, const ProbeRender& quiet, co
     return profile;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

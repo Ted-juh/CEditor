@@ -1,7 +1,7 @@
-// Golden-byte tests for ceditor::ctrl49 — the CTRL49 vendor SysEx protocol library.
+// Golden-byte tests for conspire::ctrl49 — the CTRL49 vendor SysEx protocol library.
 //
 // Expected byte strings come from the reverse-engineering handoff
-// (CTRL49_CEditor_Complete_Engineering_Handoff.md): frames either proven live on the
+// (CTRL49_CONspire_Complete_Engineering_Handoff.md): frames either proven live on the
 // physical keyboard or decoded exactly from the captured VIP replay. Vectors marked
 // "derived" follow the documented layouts/algorithms but were not printed verbatim in
 // the handoff.
@@ -14,7 +14,7 @@
 
 namespace
 {
-using ceditor::ctrl49::Bytes;
+using conspire::ctrl49::Bytes;
 
 int failures = 0;
 
@@ -56,7 +56,7 @@ void checkThrows (Fn&& fn, const std::string& label)
 
 int main()
 {
-    using namespace ceditor::ctrl49;
+    using namespace conspire::ctrl49;
 
     std::cout << "Ctrl49 protocol test\n--------------------\n";
 
@@ -340,7 +340,7 @@ int main()
         check (refused (0x04, 0x02, { 38 }) && refused (0x04, 0x02, {}),
                "reading past the table, or with no id, is refused");
 
-        // Everything CEditor builds still builds.
+        // Everything CONspire builds still builds.
         check (allowed (0x01, 0x00, { 0x01, 0x7F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }),
                "01/00 (background colour), as the session sends it, is built");
         check (! refusalReason (buildKeepalive()) && ! refusalReason (buildIdentityQuery())

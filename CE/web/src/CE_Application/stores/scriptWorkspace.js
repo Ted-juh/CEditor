@@ -188,7 +188,7 @@ export function markScriptWorkspaceSaved(documentId, { filePath = '', name = '' 
   persistOpenScriptWorkspacePaths();
 }
 
-/** A panel-bound workspace is saved with its .cepanel, not as a second required file. */
+/** A panel-bound workspace is saved with its .conspire, not as a second required file. */
 export function markPanelBoundScriptWorkspaceSaved(panelId) {
   const id = String(panelId ?? '');
   scriptDocuments.update((documents) => documents.map((document) =>

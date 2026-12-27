@@ -20,7 +20,7 @@
 // windowing arithmetic below is the part that is easy to get subtly wrong (a cursor that walks
 // off the end, a list that jitters by a row on every turn) and it should be provable anywhere.
 
-namespace ceditor::surface
+namespace conspire::surface
 {
 
 /** What the connected surface actually offers, read off its profile's capabilities. */
@@ -108,4 +108,4 @@ std::string browseLimitations (const BrowseSurface& surface, int facetCount);
     that silently clips reads as damage; one that says "Glass Cathedr…" reads as a long name. */
 std::string fitToColumns (const std::string& text, int columns);
 
-} // namespace ceditor::surface
+} // namespace conspire::surface

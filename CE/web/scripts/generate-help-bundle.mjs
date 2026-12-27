@@ -54,7 +54,7 @@ export const HELP_DOCUMENTS = [
     id: 'editor-manual',
     file: 'docs/editor-manual.md',
     section: 'Start here',
-    title: 'CEditor manual',
+    title: 'CONspire manual',
     blurb: 'The whole program in plain language: building, binding, testing and exporting a panel.',
   },
   {
@@ -97,7 +97,7 @@ export const HELP_DOCUMENTS = [
     file: 'docs/device-profile-library.md',
     section: 'Reference',
     title: 'The device profile library',
-    blurb: 'The synth profiles that come with CEditor: where each comes from, what it covers, and what is not checked yet.',
+    blurb: 'The synth profiles that come with CONspire: where each comes from, what it covers, and what is not checked yet.',
   },
   {
     id: 'known-issues',

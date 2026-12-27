@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const stateDir = mkdtempSync(path.join(tmpdir(), 'ce-check-state-'));
-process.env.CEDITOR_CHECK_STATE_DIR = stateDir;
+process.env.CONSPIRE_CHECK_STATE_DIR = stateDir;
 const {
   GLOBAL_DEPS, REPO_ROOT, depName, depsOf, fingerprint, forget, loadState, recordPass, saveState, shapeOf, whyRun,
 } = await import('../browser-checks/checkDeps.mjs');
@@ -32,7 +32,7 @@ test('a path is named from the repository, and what is not an input is not named
 
 test('what a check read: its own reads, its folders and what it was served, less what it wrote', () => {
   const record = [
-    `r ${abs('CE/panels/Components/Envelope/Envelope Play.cepanel')}`,
+    `r ${abs('CE/panels/Components/Envelope/Envelope Play.conspire')}`,
     `d ${abs('CE/panels/Components/Envelope')}`,
     `r ${abs('CE/web/browser-checks/out.json')}`,
     `w ${abs('CE/web/browser-checks/out.json')}`,
@@ -40,7 +40,7 @@ test('what a check read: its own reads, its folders and what it was served, less
     'not a line',
   ].join('\n');
   const deps = depsOf(record, [abs('CE/web/index.html')]);
-  assert.ok(deps.includes('CE/panels/Components/Envelope/Envelope Play.cepanel'));
+  assert.ok(deps.includes('CE/panels/Components/Envelope/Envelope Play.conspire'));
   assert.ok(deps.includes('dir:CE/panels/Components/Envelope'));
   assert.ok(deps.includes('CE/web/index.html'));
   assert.ok(!deps.includes('CE/web/browser-checks/out.json'), 'its own output is not an input');

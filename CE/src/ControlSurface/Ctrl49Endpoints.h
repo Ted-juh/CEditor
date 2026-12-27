@@ -2,7 +2,7 @@
 
 #include "Ctrl49SurfaceBroker.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
     // The CTRL49's fourth USB MIDI cable carries four rows of eight Mackie switches.
     inline void bindDeskButtonLights (Ctrl49SurfaceEndpoints& endpoints, std::function<bool(int,bool)> send)

@@ -52,7 +52,7 @@ test('all but Attention are settings of the Envelope section alone; the playing 
 });
 
 test('a preset file keeps only words, ranges and switches the Envelope knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Envelope.trace': 'sparkle' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Envelope.morphMs': 90000 }).fields, { 'Envelope.morphMs': 2000 });
   assert.deepEqual(read({ 'Envelope.playOn': 'notes', 'Envelope.legato': 'yes' }).fields, { 'Envelope.playOn': 'notes' });

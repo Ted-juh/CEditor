@@ -50,6 +50,6 @@ that the proxy can write back over the new sound during processing or a session 
 Validation includes synthetic malformed/truncated containers, legacy and VST3-only NKS
 identities, nested/overlapping directories, rescan metadata preservation, asynchronous scan
 dispatch, each vendor source's new-instance and in-place load routes, missing files and worker
-program refreshes above 4,096 entries. The opt-in `CEditorPluginWorkerRealVstSmoke` accepts an
+program refreshes above 4,096 entries. The opt-in `HoSTagePluginWorkerRealVstSmoke` accepts an
 optional preset after the class selector and checks actual recall plus parameter restoration
 in a fresh worker. Vendor binaries and factory preset content are not repository fixtures.

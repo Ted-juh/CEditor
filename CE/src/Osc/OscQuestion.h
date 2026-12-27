@@ -2,7 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace ceditor::osc
+namespace conspire::osc
 {
 
 /** ce.osc's question about the network, in a dialog of the app's own: "Allow" or "Don't allow". The
@@ -19,4 +19,4 @@ inline void askAboutNetworkWithDialog (const juce::String& question, std::functi
     juce::AlertWindow::showAsync (options, [answer = std::move (answer)] (int result) { answer (result == 1); });
 }
 
-} // namespace ceditor::osc
+} // namespace conspire::osc

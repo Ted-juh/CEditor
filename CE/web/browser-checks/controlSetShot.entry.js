@@ -137,7 +137,7 @@ window.__controlSetShot = {
   /** The same specimen under a set given as an object — a set file's contents, or a probe. */
   showSet(set) {
     if (mounted) unmount(mounted);
-    // The panel carries it as a document set, which is how a set file travels in a .cepanel.
+    // The panel carries it as a document set, which is how a set file travels in a .conspire.
     const panel = specimenPanel(set.id ?? 'probe');
     panel.controlSets = [set];
     mounted = mount(ControlSetShotHarness, { target: document.getElementById('host'), props: { panel } });

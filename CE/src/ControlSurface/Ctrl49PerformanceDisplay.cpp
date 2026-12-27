@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -100,4 +100,4 @@ Bytes buildPerformanceStatePayload (int activeClip, const PerformanceClipViews& 
     return result;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

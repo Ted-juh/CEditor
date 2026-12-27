@@ -19,8 +19,8 @@ void check (bool cond, const juce::String& label)
 
 juce::File sourceRoot()
 {
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT);
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT);
    #else
     return juce::File::getCurrentWorkingDirectory();
    #endif
@@ -29,8 +29,8 @@ juce::File sourceRoot()
 
 int main()
 {
-    using ceditor::ctrl49::Assignment;
-    using ceditor::device::DeviceProfileEngine;
+    using conspire::ctrl49::Assignment;
+    using conspire::device::DeviceProfileEngine;
 
     std::cout << "Ctrl49 assignment test\n----------------------\n";
 

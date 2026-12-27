@@ -169,13 +169,13 @@ test('a new version reaches every follower, except where each overrode it', () =
   assert.equal(dropped.iterations, undefined);
 });
 
-test('a .ceanim file round-trips, and anything else is refused with a reason', () => {
+test('a .mo-anim file round-trips, and anything else is refused with a reason', () => {
   const { preset } = buildPreset(liftedButton(), ['lift', 'glow'], { ...fixedId, name: 'Hover set: lift/glow?' });
   const textValue = presetFileText(preset);
   const back = readPresetFile(textValue);
   assert.ok(back.preset);
   assert.ok(sameValue(back.preset, preset));
-  assert.equal(presetFileName(preset), 'Hover set lift glow.ceanim', 'what a file system refuses is taken out');
+  assert.equal(presetFileName(preset), 'Hover set lift glow.mo-anim', 'what a file system refuses is taken out');
   assert.match(readPresetFile('not json').error, /not JSON/);
   assert.match(readPresetFile('{"format":"something-else"}').error, /not an animation preset/);
   assert.match(readPresetFile(JSON.stringify({ ...preset, version: 99 })).error, /saved by a newer version/);

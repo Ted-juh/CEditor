@@ -4,7 +4,7 @@
    *
    * This is the editor for utils/containerFit.js, and it exists because that mechanism shipped
    * without one: `fitWidth`, the minimums and the per-side padding were reachable only from a script
-   * or by hand-editing the .cepanel, which is the same as not existing.
+   * or by hand-editing the .conspire, which is the same as not existing.
    *
    * PADDING IS TRI-STATE and that is the only fiddly thing here. `padding` is one number every
    * existing panel already has; the four sides are null when unset and fall back to it. A number

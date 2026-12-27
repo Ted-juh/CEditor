@@ -15,7 +15,7 @@ you drew become real controls on exactly the spots you drew them.
 The convention follows VCV Rack's, which has built thousands of module panels this way.
 
 1. Draw the panel artwork as usual: faceplate, legends, scales and screws.
-2. Add a layer named **`components`**. `controls`, `placeholders` and `ceditor` also work. Inkscape
+2. Add a layer named **`components`**. `controls`, `placeholders` and `conspire` also work. Inkscape
    layer names, Illustrator layer names and plain group ids all count.
 3. In that layer, draw one **rectangle, circle or ellipse** per control, covering the area the control
    should occupy. Hiding the layer is fine; it is read either way and is never drawn on the panel.
@@ -55,7 +55,7 @@ CSS classes, as Illustrator writes them, count.
 - **Text in the artwork keeps its font.** A browser draws an SVG background without the page's
   fonts, so the fonts the artwork's text names are carried inside it: the panel fonts and any font
   you imported under Settings → Fonts, each cut down to the characters the artwork uses. The
-  background is replaced with that copy a moment after the panel opens. Text in a font CEditor
+  background is replaced with that copy a moment after the panel opens. Text in a font CONspire
   cannot supply draws in a fallback font and is reported. Import the font and import again, or
   convert the text to outlines in the drawing program.
 
@@ -74,11 +74,11 @@ CSS classes, as Illustrator writes them, count.
 
 The three Vector Artwork commands (New Panel, Update Panel, New Component) open a `.pdf` or an `.ai`
 as well as an `.svg`. An Illustrator file saved with **Create PDF Compatible File** (Illustrator's
-default) carries a PDF copy of its artwork; CEditor reads that copy with pdf.js (Mozilla, Apache 2.0)
+default) carries a PDF copy of its artwork; CONspire reads that copy with pdf.js (Mozilla, Apache 2.0)
 and turns it into an SVG in memory (`utils/pdfArtwork.js`), which the SVG import then reads as it reads
 any other. A PDF from Affinity, Inkscape or anywhere else comes in the same way.
 
-| In the file | In CEditor |
+| In the file | In CONspire |
 |---|---|
 | Top-level layers | Groups named after them: `components` for a panel's placeholders, `pointer`, `cap`, `lamp on` for a component's parts. A layer switched off comes into a component hidden (as a hidden Photoshop layer does: a switch's lit look), and stays out of a panel's background |
 | Paths, fills, strokes | Vector layers, with their widths, caps, joins, dashes and fill rule. A closed run of four lines along the axes is a rectangle, and four curves through the ends of the axes an ellipse or a circle, so a panel's placeholders are measured |
@@ -108,7 +108,7 @@ pdf.js reads it, where it took the editor's page down with it: no program writes
 
 **File › New Panel from Photoshop Artwork...** does the same from a `.psd`:
 
-- A **layer group** named `components` (or `controls`, `placeholders`, `ceditor`) holds the
+- A **layer group** named `components` (or `controls`, `placeholders`, `conspire`) holds the
   placeholders, one layer per control, at any depth. The group may be hidden.
 - Each layer is placed on its bounds, the box Photoshop keeps around the layer's pixels. Its
   **name** says what it is, exactly as for SVG (`knob-cutoff`, `slider volume`). With no keyword, its
@@ -313,7 +313,7 @@ group's blend mode).
 **File › New Component from 3D Model…** opens a glTF file, the exchange format Blender writes with
 File › Export › glTF 2.0 (a `.glb`, or a `.gltf` and the files it names beside it, which the desktop
 app reads from there; the browser cannot, and asks for a `.glb`). It makes a component whose 3D part
-(Forger's, rendered by CEditor with three.js) is the model's objects
+(Forger's, rendered by CONspire with three.js) is the model's objects
 (`utils/scene3dGltf.js`):
 
 - Each top-level object is an object of the 3D part, moving by the words of its name, as the other
@@ -335,19 +335,19 @@ It draws as a real-time renderer does: soft shadows and a studio's reflections, 
 from one part onto another, so it is close to Blender's Eevee, not to Cycles. For a knob that must look
 as Cycles draws it, the add-on below writes Cycles' light into the file.
 
-## A control drawn in Figma: the CEditor Export plugin
+## A control drawn in Figma: the CONspire Export plugin
 
-Figma's own file format is undocumented and changes without notice, so CEditor does not read it.
+Figma's own file format is undocumented and changes without notice, so CONspire does not read it.
 `tools/figma-plugin` is a Figma plugin (Figma's supported way out), imported once in Figma from its
 `manifest.json` (Plugins › Development › Import plugin from manifest). It needs no account, token or
 network, and says so in its manifest. It does for Figma what the Blender add-on below does for
 Blender:
 
 - Its window lists each layer of the selected frame, component or component set and what it will do
-  in CEditor, by the words above (it keeps a copy, which `test/figmaPlugin.test.js` holds to the
+  in CONspire, by the words above (it keeps a copy, which `test/figmaPlugin.test.js` holds to the
   importer's), and warns about a layer with Figma's own name (`Ellipse 12`: it stays put) and about
   effects.
-- **Save SVG for CEditor** saves the selection as Figma writes SVG, each layer's name its `id`, which
+- **Save SVG for CONspire** saves the selection as Figma writes SVG, each layer's name its `id`, which
   the importer reads as the name; File › New Component (or New Panel) from Vector Artwork opens it.
 - **Variants as states** (on by default): a component set's variant whose property says on
   (`State=On`, `On=true`, `Lit`) is drawn as a group named `on`, shown when on; off as `off`; pressed
@@ -364,11 +364,11 @@ Blender:
 It is tested here against a stand-in for Figma's plugin API and its window in Chromium; it has not run
 in Figma itself.
 
-## A knob modelled in Blender: the CEditor Layers add-on
+## A knob modelled in Blender: the CONspire Layers add-on
 
-`tools/blender/ceditor_layers.py`, installed in Blender (Edit › Preferences › Add-ons › Install),
+`tools/blender/conspire_layers.py`, installed in Blender (Edit › Preferences › Add-ons › Install),
 writes the objects of a Blender scene as a layered Photoshop file for New Component from Photoshop
-Artwork: File › Export › CEditor Layers (.psd), or the CEditor tab of the 3D Viewport's sidebar,
+Artwork: File › Export › CONspire Layers (.psd), or the CONspire tab of the 3D Viewport's sidebar,
 which lists what each object will do before it is written. The names are the ones above; the
 add-on keeps a copy of the words, which `test/blenderLayersImport.test.js` holds to the importer's.
 
@@ -402,7 +402,7 @@ travel; the camera looks straight down (the scene's own when it is orthographic,
 without a panel object, a plane is put under the control to catch its shadow. The renders run in a
 scene of their own, and the author's is left as it was.
 
-**The panel.** CEditor lays a component's layers straight onto the panel it is on (a layer's blend
+**The panel.** CONspire lays a component's layers straight onto the panel it is on (a layer's blend
 mode reaches the panel, nothing composites the component on its own first), so what depends on the
 panel is worked out for whatever panel the control is on:
 
@@ -414,7 +414,7 @@ panel is worked out for whatever panel the control is on:
   over nothing, as in Photoshop's own view of the file, it shows as a dark patch.)
 - *The outline.* Where a part covers only some of a pixel, Cycles mixes it with what is behind in
   linear light, a browser in sRGB, so a pale part's edge on a dark panel came out too dark. The parts
-  that stay put are written as they cover each pixel and named in the file's XMP, and CEditor mixes
+  that stay put are written as they cover each pixel and named in the file's XMP, and CONspire mixes
   their edge for the colour under the control (the panel's, or a plate filled with a colour under
   it; under a gradient or a picture, the panel's colour) and the component's own layers under the
   part (`utils/linearEdges.js`).
@@ -427,7 +427,7 @@ layers on in sRGB, so layers split for one colour do not add up for another: cha
 a darker colour's weak channels came out a few levels short of Blender where the part is glossy, and
 a metal's glint, many times white, went dark. So the add-on writes beside each colour layer the light
 on the part without its colour (Cycles' diffuse light passes, a metal's glossy ones) and its gloss,
-in linear light, past white too; and CEditor, given a new colour, works out the part's colour,
+in linear light, past white too; and CONspire, given a new colour, works out the part's colour,
 shading and highlights layers again as the add-on works them out: each pixel the new colour times
 that light plus the gloss, split as the add-on splits it, with its highlights over the whole inside
 so that light can come where there was none. The colour there is the colour layer's own where the
@@ -449,7 +449,7 @@ that stays put again colourless (its base colour black, its gloss kept), and wri
 on each other part, the light and gloss that come off that part's colour
 (`skirt lighting from cap`); on the panel, the share of its light there that comes off it and what
 it adds to the shine (`bounce from skirt`), with the panel's look under them (`bounce base`). Given
-a new colour, CEditor scales each by the change of colour, in linear light, channel by channel: a
+a new colour, CONspire scales each by the change of colour, in linear light, channel by channel: a
 part it lights is worked out again with that light added, in its own colour; on the panel, the light
 there is scaled and the shadow, the bounce and its shine are worked out again for it: the shadow a
 multiply where the panel must darken (black at an opacity is a multiply by black at that opacity),
@@ -457,7 +457,7 @@ the bounce where it must brighten. The bounce and its shine cover every pixel su
 adding nothing where there is none. A part that turns throws its light on the parts under it as its
 reflection, rendered at each angle: the add-on renders it again colourless at each angle and writes
 the share of the reflection off its colour and the look under it (`pointer reflection from pointer
-at 27`, `pointer reflection base at 27`), and CEditor works each frame out again in the part's new
+at 27`, `pointer reflection base at 27`), and CONspire works each frame out again in the part's new
 colour (`rethrownPixels`), then changes it with the metal it falls in. Measured on the test knob
 with the orange pointer made blue: within 1.7 levels of Blender's render on the cap where the
 pointer's colour changes it by 3 or more, 4.6 with the reflection in its drawn colour. The light it
@@ -467,7 +467,7 @@ does not change by a level with the pointer's colour.
 **A turning part.** The light stays put while the part turns, so what it does with the light
 changes: its own light (the side towards the sun lit, the sun's glint on it), its shadow on the
 panel and the cap, its reflection in a metal cap. Each is rendered with the part turned every 27
-degrees, a tenth of a dial's travel, and written turned back to rest, `... at <angle>`. CEditor's
+degrees, a tenth of a dial's travel, and written turned back to rest, `... at <angle>`. CONspire's
 import makes each set one part of frames, which turns with the value and whose frame follows it,
 the two frames either side mixed by how near each is (`utils/imageFrames.js`: mixed inside the part,
 so that two shadows or two multiplies half way between are their mix, not a quarter lighter). Its
@@ -488,10 +488,10 @@ every sliding layer, its shadow and reflection too, goes as far as the cap. Meas
 lit by a lamp near the top of its slot, slid from where it was modelled (0.24) to 0.8: within 1.7
 levels of Blender's render on the cap, 22.8 with its light as rendered where it was modelled.
 
-**How exact.** `tools/blender/test_ceditor_layers.py` (run with `blender -b --factory-startup
---python tools/blender/test_ceditor_layers.py`) builds a knob (a pale skirt, a metal cap, a rounded
+**How exact.** `tools/blender/test_conspire_layers.py` (run with `blender -b --factory-startup
+--python tools/blender/test_conspire_layers.py`) builds a knob (a pale skirt, a metal cap, a rounded
 orange pointer, a lamp beside it), writes it, renders Blender's own images of it and checks the
-layers against them, laid as CEditor lays them:
+layers against them, laid as CONspire lays them:
 
 - the knob itself, the edges where its parts meet included: a mean 0.6, the 99th percentile 1 level
   in 255;
@@ -522,11 +522,11 @@ shadow for what a part leaves of a pixel, not the pixel as a whole; the shadow l
 parts, darkens just that. `--fixture` writes the small file the web suite reads
 (`test/fixtures/blender-knob.psd`), checked by `test/blenderLayersImport.test.js` for what turns,
 about where (the shadow about its own point), in which modes, which frame shows as the pointer
-turns, the parts whose outline CEditor mixes, the lamp's value, each colour layer's drawn colour,
+turns, the parts whose outline CONspire mixes, the lamp's value, each colour layer's drawn colour,
 light, gloss and light layers, the light each part throws on the others and on the panel, and for
-CEditor's compositor drawing it as the add-on composed it. `--fixture` also writes Blender's renders
+CONspire's compositor drawing it as the add-on composed it. `--fixture` also writes Blender's renders
 of the knob with the skirt red and the cap brass (`test/fixtures/blender-knob-recoloured.json`), to
-which the suite holds CEditor's own recolour (within a mean 1.4 and 1.1, the 99th percentile 4 and 5)
+which the suite holds CONspire's own recolour (within a mean 1.4 and 1.1, the 99th percentile 4 and 5)
 and what each lights beside it (the panel by the skirt, the skirt by the cap: a mean 2.2 and 1.5 levels);
 `browser-checks/pictureColour.mjs` changes the skirt's colour in the editor and on a panel.
 
@@ -539,7 +539,7 @@ that work. Before changing anything it shows what it will do and asks.
 What it changes:
 
 - **The background** is replaced with the new drawing, and the panel is resized if the drawing was.
-- **A control moves only if its placeholder moved in the drawing.** A control you nudged in CEditor
+- **A control moves only if its placeholder moved in the drawing.** A control you nudged in CONspire
   keeps your position while the drawing leaves it alone. If both moved, the drawing wins and the
   summary names the control.
 - **A new placeholder becomes a new control.**
@@ -554,7 +554,7 @@ What it never does:
 
 How controls are matched to placeholders:
 
-1. **By the placeholder's name**, or its id if it has none. Renaming a control in CEditor does not
+1. **By the placeholder's name**, or its id if it has none. Renaming a control in CONspire does not
    break the match. Renaming the *placeholder* in the drawing does: it becomes a new placeholder, so
    the old control is kept and a new one is added.
 2. **Unnamed placeholders** (common in Illustrator) are matched by overlap with where they were.

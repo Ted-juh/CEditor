@@ -1,8 +1,8 @@
 // cite-pages.mjs — where in Roland's MIDI Implementation each parameter of a hand-made profile is
 // printed, read from the reader's map of that document.
 //
-//   node tools/profiles/roland/cite-pages.mjs <profile.ceditor-device.json> <maps/<synth>.json>           # write
-//   node tools/profiles/roland/cite-pages.mjs <profile.ceditor-device.json> <maps/<synth>.json> --check   # verify
+//   node tools/profiles/roland/cite-pages.mjs <profile.mo-device.json> <maps/<synth>.json>           # write
+//   node tools/profiles/roland/cite-pages.mjs <profile.mo-device.json> <maps/<synth>.json> --check   # verify
 //
 // The profiles build-profile.mjs writes cite each parameter's table and page as they are built
 // (rule 8, tools/profiles/README.md). The GAIA and SH-201 profiles were transcribed by hand and

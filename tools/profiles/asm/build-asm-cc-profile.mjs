@@ -1,5 +1,5 @@
 // build-asm-cc-profile.mjs — an ASM owner's manual's CC chart (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile of control changes.
+// (synths/<name>.mjs) -> a CONspire device profile of control changes.
 //
 // What it takes as settled: a row is its controller, grouped by its module, its value the
 // controller's 0 - 127 (the chart prints no ranges); the System and Global module's controllers
@@ -50,7 +50,7 @@ export function buildAsmCcProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'ASM',

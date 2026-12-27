@@ -43,15 +43,15 @@ const REPO = path.resolve(HERE, '../../..');
  * the components a user builds themselves (07), and what leaves the building (08).
  */
 export const SHEETS = [
-  { file: 'QA-01-components.cepanel', build: buildComponentsSheet, commit: true },
-  { file: 'QA-02-properties.cepanel', build: buildPropertiesSheet, commit: true },
-  { file: 'QA-03-states.cepanel', build: buildStatesSheet, commit: true },
-  { file: 'QA-04-scripting.cepanel', build: buildScriptingSheet, commit: true },
-  { file: 'QA-05-verbs.cepanel', build: buildVerbsSheet, commit: true },
-  { file: 'QA-06-roland-gaia.cepanel', build: buildGaiaSheet, commit: true },
-  { file: 'QA-07-packages.cepanel', build: buildPackagesSheet, commit: true },
-  { file: 'QA-08-export.cepanel', build: buildExportSheet, commit: true },
-  { file: 'QA-09-custom-stress.cepanel', build: buildCustomStressSheet, commit: true },
+  { file: 'QA-01-components.conspire', build: buildComponentsSheet, commit: true },
+  { file: 'QA-02-properties.conspire', build: buildPropertiesSheet, commit: true },
+  { file: 'QA-03-states.conspire', build: buildStatesSheet, commit: true },
+  { file: 'QA-04-scripting.conspire', build: buildScriptingSheet, commit: true },
+  { file: 'QA-05-verbs.conspire', build: buildVerbsSheet, commit: true },
+  { file: 'QA-06-roland-gaia.conspire', build: buildGaiaSheet, commit: true },
+  { file: 'QA-07-packages.conspire', build: buildPackagesSheet, commit: true },
+  { file: 'QA-08-export.conspire', build: buildExportSheet, commit: true },
+  { file: 'QA-09-custom-stress.conspire', build: buildCustomStressSheet, commit: true },
 ];
 
 /**
@@ -65,7 +65,7 @@ export const SHEETS = [
  */
 export function serializeSheet(sheet) {
   const panel = sheet.build();
-  const slug = sheet.file.replace(/\.cepanel$/i, '').replace(/\W+/g, '_').toLowerCase();
+  const slug = sheet.file.replace(/\.conspire$/i, '').replace(/\W+/g, '_').toLowerCase();
   // The GUID is made from the name the sheet had before the rename to CONspire, so the rename
   // (step 5) changes the file's name and keeps its identity.
   const seed = `${sheet.file.replace(/\.[^.]+$/, '')}.cepanel`;

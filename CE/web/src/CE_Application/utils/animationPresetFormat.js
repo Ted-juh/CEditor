@@ -1,5 +1,5 @@
 /**
- * animationPresetFormat.js — an animation preset as data: what a .ceanim file and a panel's
+ * animationPresetFormat.js — an animation preset as data: what a .mo-anim file and a panel's
  * `animationPresets` hold, checked as it is read, and written back (the Animation Designer's step 4;
  * the model that makes and applies presets is animationPresetModel.js).
  *
@@ -15,7 +15,7 @@
 /**
  * The animation kinds a preset may hold: animationModel.js ANIMATION_KINDS, VALUE_KIND (what a
  * knob's value draws, step 6) and EMIT_KIND (words thrown from its pointer, the Components' Knob).
- * A CEditor from before either refuses such a preset, as it should.
+ * A CONspire from before either refuses such a preset, as it should.
  */
 export const PRESET_KINDS = Object.freeze(['transition', 'keyframes', 'sequence', 'text', 'value', 'emit']);
 
@@ -26,9 +26,9 @@ export function cleanPresetAnimationName(wanted) {
 
 const deepCopy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
-export const PRESET_FORMAT = 'ceditor-animation-preset';
+export const PRESET_FORMAT = 'mo-animation-preset';
 export const PRESET_FORMAT_VERSION = 1;
-export const PRESET_FILE_EXTENSION = '.ceanim';
+export const PRESET_FILE_EXTENSION = '.mo-anim';
 // 'scene' — several controls on one time axis — arrives with panel scenes (step 5).
 // 'settings': no animation, only settings — a needle's ballistics (the Meter, phase 2): how it moves
 // is a setting of the meter, not something that plays.
@@ -547,7 +547,7 @@ function keptSetting(path, value) {
 /**
  * A preset read as data from anywhere — a file, a panel, the library — checked and tidied, or null.
  * What it keeps of an animation is what the editor writes; a kind it does not know is refused, so a
- * newer CEditor's preset says so rather than half-applying.
+ * newer CONspire's preset says so rather than half-applying.
  */
 export function cleanPreset(raw) {
   if (!raw || typeof raw !== 'object' || raw.format !== PRESET_FORMAT) return null;
@@ -627,12 +627,12 @@ export function cleanPreset(raw) {
 
 // --- As a file ----------------------------------------------------------------------------------
 
-/** A preset as the text of a .ceanim file. */
+/** A preset as the text of a .mo-anim file. */
 export function presetFileText(preset) {
   return `${JSON.stringify(cleanPreset(preset), null, 2)}\n`;
 }
 
-/** A .ceanim file's text, read: `{ preset }` or `{ error }` saying what is wrong with it. */
+/** A .mo-anim file's text, read: `{ preset }` or `{ error }` saying what is wrong with it. */
 export function readPresetFile(textValue) {
   const source = String(textValue ?? '');
   if (source.length > LIMITS.bytes) return { error: 'This file is too large to be an animation preset.' };

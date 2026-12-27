@@ -56,7 +56,7 @@ test('the binary rename migrates the old default without changing identity', () 
     'an existing build tree must migrate the legacy cached default');
   assert.match(cmake, /juce_add_gui_app\(CEHostStandalone/);
   assert.match(cmake, /juce_add_plugin\(CEHostVST3/);
-  assert.match(cmake, /set\(CE_HOST_PLUGIN_CODE\s+"CehR"/,
+  assert.match(cmake, /set\(CE_HOST_PLUGIN_CODE\s+"HstG"/,
     'renaming a VST3 must not give existing DAW projects a new plug-in identity');
   assert.match(read('../../../CE/src/InstrumentHost/HostRuntimeMain.cpp'),
     /CEHOST_PRODUCT_NAME "Hostage"/);
@@ -71,7 +71,7 @@ test('renaming leaves existing Hostage data and installer identities recoverable
   // its name, a program that does not know its product stays in it, and a product that does is
   // offered what it kept there (testLegacyDataOffer).
   const manifest = read('../../../CE/src/InstrumentHost/HostageManifest.h');
-  assert.match(manifest, /getChildFile \("CEditorInstrumentHost"\)/,
+  assert.match(manifest, /getChildFile \("Modus Operandi\/HoSTage"\)/,
     'changing the data directory would hide existing sessions and scan catalogues');
   assert.match(manifest, /manifest\.hasProduct\(\) \? root\.getChildFile \("products"\)[\s\S]*: root;/,
     'a program with no product identity keeps the shared folder its data is already in');

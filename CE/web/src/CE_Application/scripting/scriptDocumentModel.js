@@ -82,7 +82,7 @@ export function serializeScriptWorkspaceDocument(document) {
   const sanitized = sanitizeScriptDocument(document);
   if (!sanitized) throw new Error('Cannot serialize an empty script workspace.');
   return JSON.stringify({
-    kind: 'ceditor.scriptWorkspace',
+    kind: 'conspire.scriptWorkspace',
     version: SCRIPT_WORKSPACE_FILE_VERSION,
     name: sanitized.name,
     activeScriptId: sanitized.activeScriptId,
@@ -93,7 +93,7 @@ export function serializeScriptWorkspaceDocument(document) {
 
 export function deserializeScriptWorkspaceDocument(text, filePath = '', fallbackName = '') {
   const parsed = typeof text === 'string' ? JSON.parse(text) : text;
-  const body = parsed?.kind === 'ceditor.scriptWorkspace' ? parsed : { scripts: parsed?.scripts ?? parsed };
+  const body = parsed?.kind === 'conspire.scriptWorkspace' ? parsed : { scripts: parsed?.scripts ?? parsed };
   const name = body?.name || fallbackName || filePath.split(/[\\/]/).pop()?.replace(/\.cescript\.json$/i, '') || 'Untitled Script Workspace';
   const document = sanitizeScriptDocument({
     id: body.id ?? stableId('script_workspace'),

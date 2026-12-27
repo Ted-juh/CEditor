@@ -29,7 +29,7 @@ test('a path-backed entry is opened without a file dialog', () => {
   // Skipping the dialog is the whole point of a recent list. With no JUCE backend attached the
   // bridge call is a no-op, but the routing decision — "this is openable, do not discard it" — is
   // what this asserts.
-  assert.equal(openRecentFile({ kind: 'panel', path: 'C:/Panels/Kit.cepanel' }), true);
+  assert.equal(openRecentFile({ kind: 'panel', path: 'C:/Panels/Kit.conspire' }), true);
   assert.equal(openRecentFile({ kind: 'script', path: 'C:/Scripts/Boot.cescript.json' }), true);
 });
 

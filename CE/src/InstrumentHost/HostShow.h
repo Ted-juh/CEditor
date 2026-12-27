@@ -23,7 +23,7 @@
 // restore a session does. What is here is the part that needs no service: names, and walking a
 // rack for what it refers to. juce_core and the rack model only, so a plain test can prove it.
 
-namespace ceditor::host::show
+namespace conspire::host::show
 {
 
 inline constexpr const char* formatName = "hostage-show";
@@ -181,4 +181,4 @@ inline void stripStageNotes (Performance& performance)
     }
 }
 
-} // namespace ceditor::host::show
+} // namespace conspire::host::show

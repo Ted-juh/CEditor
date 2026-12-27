@@ -27,7 +27,7 @@ Every document marks System Exclusive as neither sent nor received. No NRPN.
 | 1 | `read-dexibell-midi.mjs` | The blocks, from the PDF's word positions: two side by side on a page (split where a line's second `Status` starts), each a heading `Name (Controller number N)`, its channel line, its `vv=` line, what its values mean and its notes; a footage's fraction set just below its heading joined to it. The document prints the received messages and then the same as transmitted, with no heading of its own: the second half starts on the first page whose notes say "Not transmitted". |
 | 2 | `import-dexibell.mjs` | Writes `tables/<name>.json`, the received blocks. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the document and where it is linked from; the J7's note. |
-| 4 | `build-dexibell-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/dexibell-*.ceditor-device.json`. |
+| 4 | `build-dexibell-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/dexibell-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

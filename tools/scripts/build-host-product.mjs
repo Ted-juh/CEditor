@@ -218,15 +218,15 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
     standaloneExe: firstMatch(candidateDirs.standalone, (n) => {
       const lower = n.toLowerCase();
       return lower.endsWith('.exe') && !lower.includes('scanner')
-        && lower !== 'ceditorpluginworker.exe';
+        && lower !== 'hostagepluginworker.exe';
     }),
     hardwareCatalog: firstMatch(candidateDirs.standalone, (n) => n === "Hardware instruments"),
     linkLicenses: firstMatch(candidateDirs.standalone, (n) => n === 'Link-Licenses.txt'),
     vst3Bundle: firstMatch(candidateDirs.vst3, (n) => n.toLowerCase().endsWith('.vst3')),
-    scannerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginscanner.exe'),
-    liveWorkerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'ceditorpluginworker.exe'),
+    scannerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'hostagepluginscanner.exe'),
+    liveWorkerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'hostagepluginworker.exe'),
     liveWorkerPdb: firstMatch(candidateDirs.symbols ?? [],
-      (n) => n.toLowerCase() === 'ceditorpluginworker.pdb'),
+      (n) => n.toLowerCase() === 'hostagepluginworker.pdb'),
   };
 }
 
@@ -279,9 +279,9 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
       if (artifacts.linkLicenses)
         ops.push({ kind: 'copyFile', from: artifacts.linkLicenses, to: path.join(stageDir, 'Standalone', 'Link-Licenses.txt') });
       if (artifacts.scannerExe)
-        ops.push({ kind: 'copyFile', from: artifacts.scannerExe, to: path.join(stageDir, 'Standalone', 'CEditorPluginScanner.exe') });
+        ops.push({ kind: 'copyFile', from: artifacts.scannerExe, to: path.join(stageDir, 'Standalone', 'HoSTagePluginScanner.exe') });
       if (artifacts.liveWorkerExe)
-        ops.push({ kind: 'copyFile', from: artifacts.liveWorkerExe, to: path.join(stageDir, 'Standalone', 'CEditorPluginWorker.exe') });
+        ops.push({ kind: 'copyFile', from: artifacts.liveWorkerExe, to: path.join(stageDir, 'Standalone', 'HoSTagePluginWorker.exe') });
       // WRITTEN, not copied: what ships is the stripped rack from factoryPerformance, and
       // copying the author's own file would put their stage notes back.
       if (performanceJson)
@@ -309,13 +309,13 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
           from: artifacts.scannerExe,
           // Beside the module: <bundle>/Contents/x86_64-win/ is where the plug-in's own binary
           // lives, and the runtime's worker search starts beside the loaded binary.
-          to: path.join(stageDir, 'VST3', bundleName, 'Contents', 'x86_64-win', 'CEditorPluginScanner.exe'),
+          to: path.join(stageDir, 'VST3', bundleName, 'Contents', 'x86_64-win', 'HoSTagePluginScanner.exe'),
         });
       if (artifacts.liveWorkerExe)
         ops.push({
           kind: 'copyFile',
           from: artifacts.liveWorkerExe,
-          to: path.join(stageDir, 'VST3', bundleName, 'Contents', 'x86_64-win', 'CEditorPluginWorker.exe'),
+          to: path.join(stageDir, 'VST3', bundleName, 'Contents', 'x86_64-win', 'HoSTagePluginWorker.exe'),
         });
       if (performanceJson)
         // Contents/Resources is the bundle's place for non-binary assets, and where the
@@ -331,9 +331,9 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
   // The scanner is how the product finds instruments; a product without it would install and
   // then scan nothing, which is worse than refusing here.
   if ((project.includeStandalone || project.includeVst3) && !artifacts.scannerExe)
-    missing.push('CEditorPluginScanner.exe (the out-of-process scanner ships with every target)');
+    missing.push('HoSTagePluginScanner.exe (the out-of-process scanner ships with every target)');
   if ((project.includeStandalone || project.includeVst3) && !artifacts.liveWorkerExe)
-    missing.push('CEditorPluginWorker.exe (live plug-in crash isolation ships with every target)');
+    missing.push('HoSTagePluginWorker.exe (live plug-in crash isolation ships with every target)');
 
   return { ops, missing };
 }
@@ -346,11 +346,11 @@ export function privateSymbolPlan({ project, artifacts, symbolsRoot,
                                     workerExeSha256, workerPdbSha256 }) {
   const missing = [];
   if (!artifacts.liveWorkerPdb)
-    missing.push('CEditorPluginWorker.pdb (private crash symbols were not produced)');
+    missing.push('HoSTagePluginWorker.pdb (private crash symbols were not produced)');
   if (!/^[0-9a-f]{64}$/i.test(workerExeSha256 ?? ''))
-    missing.push('CEditorPluginWorker.exe SHA-256');
+    missing.push('HoSTagePluginWorker.exe SHA-256');
   if (!/^[0-9a-f]{64}$/i.test(workerPdbSha256 ?? ''))
-    missing.push('CEditorPluginWorker.pdb SHA-256');
+    missing.push('HoSTagePluginWorker.pdb SHA-256');
   if (missing.length > 0)
     return { ops: [], missing, manifest: null, manifestPath: null };
 
@@ -367,7 +367,7 @@ export function privateSymbolPlan({ project, artifacts, symbolsRoot,
       visibility: 'private-not-shipped',
       product: { name: project.productName, version: project.version, appId: project.appId },
       binary: {
-        name: 'CEditorPluginWorker.exe',
+        name: 'HoSTagePluginWorker.exe',
         sha256: workerExeSha256.toLowerCase(),
       },
       symbols: { name: pdbName, sha256: workerPdbSha256.toLowerCase() },
@@ -554,7 +554,7 @@ async function main() {
   const allMissing = [...missing, ...symbolPlan.missing];
   if (allMissing.length > 0) {
     for (const m of allMissing) console.error(`MISSING: ${m}`);
-    console.error('Build the C++ targets first (cmake --build build/native --target CEHostStandalone CEHostVST3 CEditorPluginScanner CEditorPluginWorker).');
+    console.error('Build the C++ targets first (cmake --build build/native --target CEHostStandalone CEHostVST3 HoSTagePluginScanner HoSTagePluginWorker).');
     process.exit(3);
   }
 

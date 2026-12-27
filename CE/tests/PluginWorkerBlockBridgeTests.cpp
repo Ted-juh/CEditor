@@ -16,7 +16,7 @@ void check (bool condition, const char* label)
         ++failures;
 }
 
-using namespace ceditor::host::plugin_worker;
+using namespace conspire::host::plugin_worker;
 
 struct Fixture
 {

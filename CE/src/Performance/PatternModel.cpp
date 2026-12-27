@@ -4,7 +4,7 @@
 #include <cmath>
 #include <initializer_list>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 namespace
@@ -2679,4 +2679,4 @@ void transportSettingsFromVar (const juce::var& stored, TransportSettings& out)
     out.defaultQuantize            = quantizeFromName (stored.getProperty ("defaultQuantize", {}).toString());
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

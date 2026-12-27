@@ -10,7 +10,7 @@ test('both export paths receive portable artwork, automation and current TypeScr
   fileCache.set({ [artPath]: data });
   // Complete, as serializePanelForExport hands it over: whole controls, and the mark that says so.
   const panel = {
-    panelGuid: 'portable-export', name: 'Portable Export', filePath: 'C:/private/panel.cepanel', documentForm: 'complete',
+    panelGuid: 'portable-export', name: 'Portable Export', filePath: 'C:/private/panel.conspire', documentForm: 'complete',
     controls: [createControl('Knob')], bgImage: artPath,
     deviceSession: { restorePolicy: 'ask', marker: 'preserve recall' },
     scripts: [{ language: 'typescript', source: 'function onPanelReady() { const amount: number = 2; set("amount", amount); }', compiledJs: 'stale' }],

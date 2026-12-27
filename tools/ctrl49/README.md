@@ -187,14 +187,14 @@ nine strings of a `set_labels` call always fit one frame.
 `0x4C` not found, `0x4D` Lua script error, `0x4E` error; the
 [fifth reading](#fifth-reading-2026-11-23-native-knobs-scenes-and-the-type-03-replies) adds
 `0x45`, `0x46`, `0x47`, `0x4A` and `0x50`. HoSTage shows a refusal on the CTRL49
-screen card, and the startup trace (`%APPDATA%\CEditor\ctrl49-trace.log`) names every reply.
+screen card, and the startup trace (`%APPDATA%\Modus Operandi\CONspire\ctrl49-trace.log`) names every reply.
 
 **Commands we had not named.** 02/31 creates an off-screen canvas, 02/32 selects or resizes one,
 02/33 decodes a PNG into one; 02/11 most likely attaches an object to a canvas (first read as a
 control/colour state; VIP's frames say otherwise, see
 [the fourth reading](#fourth-reading-2026-11-23-the-usb-captures-of-vip)); 02/23 binds a screen
 control to show a device setting (it does not change the setting: 04/01 does, see
-[the second reading](#second-reading-2026-11-21)). The canvas family is unused by CEditor (it
+[the second reading](#second-reading-2026-11-21)). The canvas family is unused by CONspire (it
 redraws per frame) and is noted for later.
 
 **Lua functions.** The full registered set: `get_byte`, `print`, `mem_usage(selector)`,
@@ -668,7 +668,7 @@ text does not follow the arc by itself: a host sends 02/1B with the new number a
 - 03/06 reads setting 13, keeps it, and writes 14 = 3: the request for update mode, never to be
   sent. 03/07 writes the kept value back to 14.
 - 03/08: answered 03/09 with the chip's 96-bit unique ID, the twelve bytes every STM32F4 carries
-  at `0x1FFF7A10`, in the LSB-first MIDI-7 packing CEditor uses for bulk data. It is a serial
+  at `0x1FFF7A10`, in the LSB-first MIDI-7 packing CONspire uses for bulk data. It is a serial
   number, not a version. The CTRL49's reply in the captures decodes to ST's layout exactly (the
   die's X and Y on the wafer, the wafer number, a seven-letter ASCII lot code), so the CTRL49 is
   an STM32F4 running this same identity code. The values are this keyboard's serial and are left
@@ -1121,9 +1121,9 @@ LTDC and DMA2D screens. None of them changes what a page can do under the stock 
 The ADVANCE's asset flash holds 512 tintable knob frames and other sprites, under asset types
 other than the 14/18 a host uploads. If the CTRL49 has them too, pages could draw them with no
 upload and no decode. `Start_CTRL49_Asset_Probe.cmd` finds out, read-only: its page
-(`CEditor_Asset_Probe.lua`) only asks `asset_get_valid(type, id)` for each type the ADVANCE
+(`CONspire_Asset_Probe.lua`) only asks `asset_get_valid(type, id)` for each type the ADVANCE
 uses (ids 0..600) and tries `draw_image` on the first few, plain and tinted orange. It writes
-nothing to the keyboard. Close HoSTage/CEditor, VIP and your DAW first; turn encoder 1 to step
+nothing to the keyboard. Close HoSTage/CONspire, VIP and your DAW first; turn encoder 1 to step
 through the types that have images.
 
 **Result (2026-11-24, on the CTRL49).** Three types answered valid; every other type the probe asks
@@ -1166,13 +1166,13 @@ draw_image(_, _, x, y, _, _, width, height, colour, frame)
 
 It always draws from type 11 id 0, frame `frame`, tinted `colour`; arguments 1, 2, 5 and 6 are not
 read, and it returns 64 whether or not the frame exists. `Start_CTRL49_KnobArt_Probe.cmd`
-(`CEditor_KnobArt_Probe.lua`, read-only) draws frame 0 and one frame of each strip with it, and
+(`CONspire_KnobArt_Probe.lua`, read-only) draws frame 0 and one frame of each strip with it, and
 the base with the arc on it. On the CTRL49 every piece drew: base, value arc, its cover, ring and
 its cover, at the ADVANCE's sizes (74×71, 66×62, 48×45), and all four strips followed encoder 1
 from 0 to 127, one frame per value. A page can draw the keyboard's own knob art from Lua with no
 upload and no decode.
 
-**Fonts.** `Start_CTRL49_Font_Probe.cmd` (`CEditor_Font_Probe.lua`, read-only) writes one line in
+**Fonts.** `Start_CTRL49_Font_Probe.cmd` (`CONspire_Font_Probe.lua`, read-only) writes one line in
 each of `text_data`'s sixteen font indexes. On the CTRL49 all sixteen came out as different faces:
 the whole Aileron family from Black to UltraLight Italic is there and usable by a page, whatever
 `asset_get_valid` says about type 15.
@@ -1200,7 +1200,7 @@ session. It pings three times, reads every named setting once with `buildReadSet
 prints each change as it happens, until Ctrl+C. Without arguments it sends only 06/02 and 04/02.
 `--set id=value` (repeatable) also writes a setting with `buildSetSetting` and reads it back; it
 takes only the named ids, and the refuse list stands behind it (`--set 14=3` and `--set 13=1` stop
-before the port is opened). Close HoSTage/CEditor, VIP and your DAW first.
+before the port is opened). Close HoSTage/CONspire, VIP and your DAW first.
 
 **Result (2026-11-24, on the CTRL49, outside VIP mode).**
 
@@ -1280,7 +1280,7 @@ run.
 ---
 
 These are **Phase-3 probes**, not the production path. In the shipped feature, filmstrips
-are generated from CEditor's own renderer at bundle-compile time; this standalone Python
+are generated from CONspire's own renderer at bundle-compile time; this standalone Python
 generator exists to answer the "will it look good / how big is it" questions before the
 compiler is built.
 
@@ -1300,7 +1300,7 @@ range (~13 KB). Consecutive frames are nearly identical, so PNG compresses them 
 
 ## On-hardware knob beauty test
 
-`CEditor_Knob_Test.lua` is a display page that decodes the uploaded filmstrip (PNG object
+`CONspire_Knob_Test.lua` is a display page that decodes the uploaded filmstrip (PNG object
 id `0x0200`) and, on `set_value([0..127])`, crops+tints the matching frame. The
 `Ctrl49KnobTest` host uploads both, opens the hidden input, and maps encoder 1 to the
 value:
@@ -1308,7 +1308,7 @@ value:
 ```bash
 # built by CMake as a WIN32 target; run from a VS dev prompt with the CTRL49 connected
 # and VIP / the DAW closed:
-build/native/Debug/Ctrl49KnobTest.exe tools/ctrl49/CEditor_Knob_Test.lua tools/ctrl49/knob_strip.png
+build/native/Debug/Ctrl49KnobTest.exe tools/ctrl49/CONspire_Knob_Test.lua tools/ctrl49/knob_strip.png
 ```
 
 Turn Encoder 1: the pre-rendered, anti-aliased arc sweeps on the real 480×272 screen.
@@ -1316,7 +1316,7 @@ Ctrl+C restores the stock screen via the watchdog.
 
 ## Phase 4: CTRL49 -> real synth
 
-`Ctrl49SynthTest` maps encoder 1 to a real synth parameter through CEditor's DeviceProfile
+`Ctrl49SynthTest` maps encoder 1 to a real synth parameter through CONspire's DeviceProfile
 intent compiler: encoder value -> `compileSetParameter` -> MIDI transaction bytes -> synth
 port, with the value shown on the filmstrip knob. The screen stays a pure renderer; the
 host owns the value and the profile turns it into the exact bytes the synth expects.
@@ -1329,7 +1329,7 @@ tools/ctrl49/Start_CTRL49_Synth_Test.cmd
 Ctrl49SynthTest.exe <profile.json> <knob.lua> <knob_strip.png> <synth-port-name> [paramId]
 ```
 
-Default profile `CE/profiles/test/roland-gaia.ceditor-device.json`, param `filter.cutoff`
+Default profile `CE/profiles/test/roland-gaia.mo-device.json`, param `filter.cutoff`
 (GAIA, range 0..127, Roland DT1 SysEx). If the port name doesn't match, the tool prints
 the available output ports so you can pick the right one. Swap the profile/param for the
 SH-201 or AN1x (`roland-sh-201`, `yamaha-an1x-dpd`).
@@ -1347,7 +1347,7 @@ model: pages of `{ slot -> { label, param } }` plus the profile and device role.
 ```bash
 tools/ctrl49/Start_CTRL49_Multi_Test.cmd          # prompts for the synth port
 # or:
-Ctrl49MultiTest.exe <assignment.json> <CEditor_MultiKnob.lua> <knob_strip.png> <synth-port>
+Ctrl49MultiTest.exe <assignment.json> <CONspire_MultiKnob.lua> <knob_strip.png> <synth-port>
 ```
 
 Encoder e (0..127) scales linearly into each parameter's range for the synth send; the
@@ -1370,7 +1370,7 @@ SH-201). `Ctrl49MultiTest` loads one engine per distinct profile, opens one outp
 port, and routes each page's encoder sends to its own synth — so Page Left/Right walks the rig.
 
 ```bash
-Ctrl49MultiTest.exe multi-synth-rig.assignment.json CEditor_MultiKnob.lua knob_strip.png <fallback-port>
+Ctrl49MultiTest.exe multi-synth-rig.assignment.json CONspire_MultiKnob.lua knob_strip.png <fallback-port>
 ```
 
 The `<fallback-port>` is used for any page without its own `port`. Locked by the
@@ -1380,7 +1380,7 @@ bytes (`…16 12 10 00 01 13 40 1C…`) on page 2 — different model ids, addre
 
 ## Preset browser
 
-`Ctrl49PresetTest` uploads a list page (`CEditor_PresetList.lua`) showing a **preset bank** —
+`Ctrl49PresetTest` uploads a list page (`CONspire_PresetList.lua`) showing a **preset bank** —
 a named list of patches with their Bank Select / Program Change addresses
 (`gaia-patches.presetbank.json`). The data dial (and cursor up/down, Page L/R) scroll the
 selection; pressing the data dial loads the patch on the synth's MIDI port.
@@ -1388,7 +1388,7 @@ selection; pressing the data dial loads the patch on the synth's MIDI port.
 ```bash
 tools/ctrl49/Start_CTRL49_Preset_Test.cmd            # prompts for a port override
 # or:
-Ctrl49PresetTest.exe gaia-patches.presetbank.json CEditor_PresetList.lua [synth-port]
+Ctrl49PresetTest.exe gaia-patches.presetbank.json CONspire_PresetList.lua [synth-port]
 ```
 
 The bank is authored JSON, so it works for any synth regardless of whether patch names can
@@ -1430,7 +1430,7 @@ committed design with the tool's own loader, and `npm run test:screen-eras` and
 memory, a Lua script error, ...); preset mode also counts the keyboard's answers after the upload
 and every ten seconds, beside the redraws a second that actually went out.
 
-Close VIP, your DAW and HoSTage / CEditor first: only one program can own the screen.
+Close VIP, your DAW and HoSTage / CONspire first: only one program can own the screen.
 
 **Showcase** (`Hostage_Showcase.lua`) — six pages, **Page < >** walks them:
 
@@ -1639,7 +1639,7 @@ run of HoSTage's own 42 KB page, and the script-size test.
   did not freeze the keyboard, which does not settle it: the host sends the held notes as well,
   and nothing shows whether this keyboard calls the hook at all.
 - **The app does not notice a keyboard that has stopped answering.** It sent keepalives into the
-  silence for as long as it ran. `%APPDATA%\CEditor\ctrl49-trace.log` is where it showed.
+  silence for as long as it ran. `%APPDATA%\Modus Operandi\CONspire\ctrl49-trace.log` is where it showed.
 - **Script size.** 64 KB and 128 KB loaded and ran (upload and startup 2 s and 3 s). At 256 KB
   the keyboard acknowledged the scene and its target and then answered nothing, and had to be
   switched off and on; the test stops there, so the gap was not narrowed. The limit is between

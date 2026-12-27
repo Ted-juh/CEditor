@@ -7,7 +7,7 @@
 // design differences are split into what the library changed and what this copy changed; and an
 // update keeps the copy's own values and REFUSES rather than discarding design edits it cannot keep.
 //
-// The components are the fourteen in CE/qa/QA-07-packages.cepanel, the same evidence
+// The components are the fourteen in CE/qa/QA-07-packages.conspire, the same evidence
 // customComponentFingerprint.test.js reads.
 
 import test from 'node:test';
@@ -26,7 +26,7 @@ import {
 } from '../src/CE_Application/utils/customComponentSourceLink.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sheet = resolve(here, '..', '..', 'qa', 'QA-07-packages.cepanel');
+const sheet = resolve(here, '..', '..', 'qa', 'QA-07-packages.conspire');
 const customs = deserializePanel(readFileSync(sheet, 'utf8'), '', 'qa')
   .controls.filter((c) => c._children?.Core?.controlType === 'CustomComponent');
 

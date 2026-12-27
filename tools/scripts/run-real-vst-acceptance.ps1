@@ -37,7 +37,7 @@ function Resolve-SmokeBinary {
     )
     $matches = @($candidatePaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     if ($matches.Count -eq 0) {
-        throw "Missing $FileName under '$resolvedBuildDirectory'. Build the explicit CEditorPluginWorkerRealVstSmoke target first."
+        throw "Missing $FileName under '$resolvedBuildDirectory'. Build the explicit HoSTagePluginWorkerRealVstSmoke target first."
     }
     if ($matches.Count -gt 1) {
         throw "Ambiguous ${FileName}: both multi-config and single-config outputs exist. Pass the exact build directory for the intended binary set."
@@ -119,9 +119,9 @@ function Invoke-SmokeRole {
 
 $instrumentModule = Resolve-Vst3Module -Path $InstrumentVst3 -Role "Instrument"
 $effectModule = Resolve-Vst3Module -Path $EffectVst3 -Role "Effect"
-$smokeExecutable = Resolve-SmokeBinary -FileName "CEditorPluginWorkerRealVstSmoke.exe"
-$scannerExecutable = Resolve-SmokeBinary -FileName "CEditorPluginScanner.exe"
-$workerExecutable = Resolve-SmokeBinary -FileName "CEditorPluginWorker.exe"
+$smokeExecutable = Resolve-SmokeBinary -FileName "HoSTagePluginWorkerRealVstSmoke.exe"
+$scannerExecutable = Resolve-SmokeBinary -FileName "HoSTagePluginScanner.exe"
+$workerExecutable = Resolve-SmokeBinary -FileName "HoSTagePluginWorker.exe"
 
 $instrumentResult = Invoke-SmokeRole -Role "instrument" -ModulePath $instrumentModule `
     -ClassSelector $InstrumentClass

@@ -1,5 +1,5 @@
 // build-nrpn-profile.mjs — a Sequential manual's NRPN tables (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What the tables say, and nothing they do not:
 //
@@ -291,7 +291,7 @@ export function buildNrpnProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: layout.manufacturer ?? 'Sequential',

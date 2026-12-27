@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Macro section, none of it the val
 });
 
 test('a preset file keeps only the words and switches the macro knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Macro.demo': 'spin' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Macro.demo': 'wander', 'Macro.wires': 'yes' }).fields, { 'Macro.demo': 'wander' });
   assert.equal(read({ 'Macro.value': 0.5 }), null, 'its value is not a preset\'s to set');

@@ -27,7 +27,7 @@ import { scriptNotifications } from '../src/CE_Application/stores/scriptUi.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const read = (rel) => readFileSync(path.join(REPO, rel), 'utf8');
-const sh201 = () => deserializePanel(read('CE/panels/Roland SH-201.cepanel'), 'Roland SH-201.cepanel', null);
+const sh201 = () => deserializePanel(read('CE/panels/Roland SH-201.conspire'), 'Roland SH-201.conspire', null);
 const sh201Library = () => normalizeCustomComponentLibraryEnvelope(JSON.parse(read('CE/panels/Roland SH-201 components.json'))).packages;
 const copiesOf = (panel) => flatControls(panel.controls).filter((c) => c._children.Core.controlType === 'CustomComponent');
 

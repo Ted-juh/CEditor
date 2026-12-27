@@ -2,10 +2,10 @@
 //
 // Given a panel document + its persisted GUID, derive the unique plugin identity (mirrors
 // CE/src/Export/PanelExportIdentity.h) and build a uniquely-identified VST3 from the shared
-// CEditorPlayerVST template via CMake cache vars. Distinct GUID -> distinct PLUGIN_CODE ->
+// CONspirePlayerVST template via CMake cache vars. Distinct GUID -> distinct PLUGIN_CODE ->
 // distinct VST3 FUID (the Ctrlr fix), even for identically-named panels.
 //
-// Usage: node export-panel-vst3.mjs <panel.cepanel> <guid> [productName]
+// Usage: node export-panel-vst3.mjs <panel.conspire> <guid> [productName]
 import { execSync, execFileSync } from 'node:child_process';
 import { exportFileName, assertExportChild, validateBuildIdentity, runCmake, visualStudioEnvironment } from './lib/exportSecurity.mjs';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync, statSync, readdirSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { assertNativeHandlersBuilt, validateRuntimeFormats } from './exportValid
 
 // Self-check against the canonical C++ output (PanelExportIdentityTests).
 {
-  const t = deriveIdentity('guid-AAAA-1111', 'GAIA Filter', 'Tedjuh', 'Tdjh', '1.0.0');
+  const t = deriveIdentity('guid-AAAA-1111', 'GAIA Filter', 'Modus Operandi', 'MdOp', '1.0.0');
   // pluginCode + auSubtype drive the VST3/AU FUID — these must match C++ exactly.
   if (t.pluginCode !== 'HlSQ' || t.auSubtype !== 'HU7n') {
     console.error('IDENTITY MISMATCH vs C++:', t);
@@ -32,7 +32,7 @@ import { assertNativeHandlersBuilt, validateRuntimeFormats } from './exportValid
 
 const [panel, guid, productNameArg] = process.argv.slice(2);
 if (!panel || !guid) {
-  console.log('Usage: node export-panel-vst3.mjs <panel.cepanel> <guid> [productName]');
+  console.log('Usage: node export-panel-vst3.mjs <panel.conspire> <guid> [productName]');
   process.exit(0);
 }
 
@@ -42,7 +42,7 @@ const outDir = path.join(repo, 'export-out');
 
 // Read the panel + its Export settings (Panel Properties → Export). These drive the plugin identity;
 // the CLI productName arg and built-in defaults are fallbacks (keeps the CLI and in-app paths aligned).
-// A saved .cepanel stores controls as differences from their defaults and carries no defaults, so the
+// A saved .conspire stores controls as differences from their defaults and carries no defaults, so the
 // plug-in cannot rebuild them and the host parameter list comes out wrong (lib/exportDocument.mjs).
 // The app hands this script the payload it prepared; a saved file passed by hand is made into one
 // here the same way.
@@ -84,7 +84,7 @@ if (embedPython && process.platform !== 'win32')
 // 'auto' (default) AOT-compiles the native-handler languages the panel actually uses, when their
 // toolchain is present. A required handler that cannot be built fails the export;
 // 'on' forces it; 'off' keeps those handlers preview-only. When active it also links the loader
-// (-DCEDITOR_NATIVE_HANDLERS=ON) so the shipped plugin can load the modules.
+// (-DCONSPIRE_NATIVE_HANDLERS=ON) so the shipped plugin can load the modules.
 const nhMode = es.compileNativeHandlers ?? 'auto';
 const nativeLangs = ['cpp', 'csharp', 'java'].filter((l) => panelScriptLanguages(panelDoc).has(l));
 const compileNative = nhMode === 'on' || (nhMode === 'auto' && nativeLangs.length > 0);
@@ -245,7 +245,7 @@ function bundlePythonRuntime(vst3Dir) {
     }
   } else {
     // macOS/Linux: place the shared libpython next to the binary (rpath @loader_path / $ORIGIN — see
-    // CMakeLists CEDITOR_PYTHON), and the stdlib + lib-dynload under PythonRuntime/lib/pythonX.Y.
+    // CMakeLists CONSPIRE_PYTHON), and the stdlib + lib-dynload under PythonRuntime/lib/pythonX.Y.
     for (const lib of [info.ldlibrary, info.instsoname].filter(Boolean)) {
       const src = path.join(info.libdir, lib);
       if (existsSync(src)) { const dst = path.join(binDir, path.basename(src)); cpSync(src, dst); added += statSync(dst).size; }
@@ -297,7 +297,7 @@ mkdirSync(outDir, { recursive: true });
     console.warn(`  WARNING: unknown scripting module(s) ignored: ${resolved.unknown.join(', ')}`);
   }
   // Third-party modules the panel uses are COPIED into the export. A shipped plugin has no
-  // CEditor install to read one from, so a module left as a reference would break the export on
+  // CONspire install to read one from, so a module left as a reference would break the export on
   // anybody else's machine — including the author's, once they uninstall it. Only what the panel
   // actually turned on: bundling the whole install would put someone else's module in an export
   // that never calls it.
@@ -331,7 +331,7 @@ mkdirSync(outDir, { recursive: true });
 
 const ep = await import(pathToFileURL(path.join(repo, 'CE/web/src/CE_Application/utils/exportParameters.js')).href);
 panelDoc.exportParameters = ep.deriveExportParameters(panelDoc);
-const bakedPanel = assertExportChild(outDir, path.join(outDir, `${outputName}.cepanel`));
+const bakedPanel = assertExportChild(outDir, path.join(outDir, `${outputName}.conspire`));
 // Compact: the plug-in parses this file in full at load (three times, as it happens) and nobody
 // reads it. Indented, GAIA's was 94 MB; compact it is 28 MB. The report below says where those go.
 writeFileSync(bakedPanel, JSON.stringify(panelDoc));
@@ -343,7 +343,7 @@ console.log(`Baked ${panelDoc.exportParameters.length} parameters into ${bakedPa
 }
 
 // 2. Build the web bundle (the self-contained UI embedded into the plugin). The bundle is
-//    PANEL-INDEPENDENT (the .cepanel is loaded at runtime, not baked into the JS), so we only rebuild
+//    PANEL-INDEPENDENT (the .conspire is loaded at runtime, not baked into the JS), so we only rebuild
 //    it when the web sources changed since the last `dist/` — otherwise every export paid an ~18 s Vite
 //    build for an identical bundle. Set exportSettings.forceWebBuild=true (or env CE_FORCE_WEB=1) to force.
 {
@@ -395,21 +395,21 @@ console.log(`CLAP format: ${exportClap ? `BUILD (id ${id.clapId})` : 'skip (Expo
 // AU/AUv3 need a macOS build). Windows LV2 hosts are rare, so the toggle exists — but the default
 // follows "every reachable format ships".
 const exportLv2 = es.exportLv2 !== false;
-const lv2Uri = `urn:ceditor:${id.clapId}`;
+const lv2Uri = `urn:conspire:${id.clapId}`;
 console.log(`LV2 format: ${exportLv2 ? `BUILD (uri ${lv2Uri})` : 'skip (Export settings)'}`);
 
 // The build targets, from the same two flags that set the cache vars — written once so a format
 // can never be configured ON and then not built, which produces a silent "artifact not found".
-const formatTargets = ['CEditorPlayerVST_VST3',
-  ...(exportClap ? ['CEditorPlayerVST_CLAP'] : []),
-  ...(exportLv2 ? ['CEditorPlayerVST_LV2'] : [])];
+const formatTargets = ['CONspirePlayerVST_VST3',
+  ...(exportClap ? ['CONspirePlayerVST_CLAP'] : []),
+  ...(exportLv2 ? ['CONspirePlayerVST_LV2'] : [])];
 
 // Common CMake cache vars (identity + feature flags), generator-agnostic.
-const cacheVars = ['-DCEDITOR_DEV_MODE=OFF', '-DCEDITOR_SCRIPTING=ON',
-  `-DCEDITOR_PYTHON=${embedPython ? 'ON' : 'OFF'}`,
-  `-DCEDITOR_NATIVE_HANDLERS=${compileNative ? 'ON' : 'OFF'}`,
-  `-DCEDITOR_CLAP=${exportClap ? 'ON' : 'OFF'}`, `-DCE_CLAP_ID=${id.clapId}`,
-  `-DCEDITOR_LV2=${exportLv2 ? 'ON' : 'OFF'}`, `-DCE_LV2_URI=${lv2Uri}`,
+const cacheVars = ['-DCONSPIRE_DEV_MODE=OFF', '-DCONSPIRE_SCRIPTING=ON',
+  `-DCONSPIRE_PYTHON=${embedPython ? 'ON' : 'OFF'}`,
+  `-DCONSPIRE_NATIVE_HANDLERS=${compileNative ? 'ON' : 'OFF'}`,
+  `-DCONSPIRE_CLAP=${exportClap ? 'ON' : 'OFF'}`, `-DCE_CLAP_ID=${id.clapId}`,
+  `-DCONSPIRE_LV2=${exportLv2 ? 'ON' : 'OFF'}`, `-DCE_LV2_URI=${lv2Uri}`,
   `-DCE_VST_PLUGIN_CODE=${id.pluginCode}`, `-DCE_VST_PRODUCT_NAME=${productName}`,
   `-DCE_VST_COMPANY_NAME=${vendor}`, `-DCE_VST_MFR_CODE=${mfrCode}`,
   `-DCE_VST_VERSION=${version}`, `-DCE_VST_PANEL_PATH=${panelAbs}`];
@@ -422,7 +422,7 @@ const vcvars = findVcvars();
 const mingw = vcvars ? null : llvmMingwDir();
 const cacheFile = path.join(build, 'CMakeCache.txt');
 const previousDevMode = existsSync(cacheFile)
-  ? (/^CEDITOR_DEV_MODE:BOOL=(ON|OFF)$/m.exec(readFileSync(cacheFile, 'utf8'))?.[1] ?? 'ON')
+  ? (/^CONSPIRE_DEV_MODE:BOOL=(ON|OFF)$/m.exec(readFileSync(cacheFile, 'utf8'))?.[1] ?? 'ON')
   : 'ON';
 let runBuild, runRestore;
 if (vcvars) {
@@ -432,7 +432,7 @@ if (vcvars) {
     runCmake(['-S', repo, '-B', build, ...cacheVars], { env });
     runCmake(['--build', build, '--target', ...formatTargets, '--config', 'Release'], { env });
   };
-  runRestore = () => runCmake(['-S', repo, '-B', build, `-DCEDITOR_DEV_MODE=${previousDevMode}`], { env });
+  runRestore = () => runCmake(['-S', repo, '-B', build, `-DCONSPIRE_DEV_MODE=${previousDevMode}`], { env });
 } else if (mingw) {
   const ninja = ninjaExe();
   if (!ninja) throw new Error('Ninja not found — run: node tools/toolchains/provision.mjs ninja');
@@ -441,7 +441,7 @@ if (vcvars) {
   const cfg = ['-S', repo, '-B', build, '-G', 'Ninja', `-DCMAKE_MAKE_PROGRAM=${ninja}`,
     `-DCMAKE_TOOLCHAIN_FILE=${tcFile}`, `-DCE_LLVM_MINGW_DIR=${mingw}`, '-DCMAKE_BUILD_TYPE=Release', ...cacheVars];
   runBuild = () => { runCmake(cfg); runCmake(['--build', build, '--target', ...formatTargets]); };
-  runRestore = () => runCmake(['-S', repo, '-B', build, `-DCEDITOR_DEV_MODE=${previousDevMode}`]);
+  runRestore = () => runCmake(['-S', repo, '-B', build, `-DCONSPIRE_DEV_MODE=${previousDevMode}`]);
 } else {
   throw new Error('No C++ build toolchain found. Install Visual Studio (Desktop C++) OR run: node tools/toolchains/provision.mjs llvm-mingw ninja');
 }
@@ -453,7 +453,7 @@ const outputs = [];
 try {
   runBuild();
 
-  const built = path.join(build, 'CEditorPlayerVST_artefacts', 'Release', 'VST3', `${productName}.vst3`);
+  const built = path.join(build, 'CONspirePlayerVST_artefacts', 'Release', 'VST3', `${productName}.vst3`);
   const dest = path.join(stageRoot, `${outputName}.vst3`);
   if (existsSync(built)) {
     rmSync(dest, { recursive: true, force: true });   // clear stale output so the size report is accurate
@@ -491,21 +491,21 @@ try {
       }
       return null;
     };
-    const builtClap = findClap(path.join(build, 'CEditorPlayerVST_artefacts'));
+    const builtClap = findClap(path.join(build, 'CONspirePlayerVST_artefacts'));
     if (builtClap) {
       const destClap = path.join(stageRoot, `${outputName}.clap`);
       rmSync(destClap, { force: true });
       cpSync(builtClap, destClap);
       outputs.push(destClap);
     } else {
-      throw new Error(`CLAP artifact not found under ${path.join(build, 'CEditorPlayerVST_artefacts')}`);
+      throw new Error(`CLAP artifact not found under ${path.join(build, 'CONspirePlayerVST_artefacts')}`);
     }
   }
 
   if (exportLv2) {
     // An .lv2 is a DIRECTORY bundle — the binary plus its Turtle manifests — so it is copied
     // recursively and measured with dirSize, like the VST3 above and unlike the single-file .clap.
-    const builtLv2 = path.join(build, 'CEditorPlayerVST_artefacts', 'Release', 'LV2', `${productName}.lv2`);
+    const builtLv2 = path.join(build, 'CONspirePlayerVST_artefacts', 'Release', 'LV2', `${productName}.lv2`);
     if (existsSync(builtLv2)) {
       const destLv2 = path.join(stageRoot, `${outputName}.lv2`);
       rmSync(destLv2, { recursive: true, force: true });

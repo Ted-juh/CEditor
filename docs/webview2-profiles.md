@@ -1,6 +1,6 @@
 # WebView2 profile folders
 
-Every CEditor webview on Windows — a player panel in a DAW, the standalone player, the instrument
+Every CONspire webview on Windows — a player panel in a DAW, the standalone player, the instrument
 host — runs in Microsoft's WebView2, and WebView2 needs a *profile folder* (its "user data folder")
 for cache, cookies and settings. This page says which folder each webview gets, why the copies of a
 panel in one DAW share one engine, and what clears the folders up. The code is
@@ -8,7 +8,7 @@ panel in one DAW share one engine, and what clears the folders up. The code is
 
 ## The folders, and the sweep
 
-Webviews get their folders under `%TEMP%\CEditorPlayer_WebView2\` (the instrument host uses its own
+Webviews get their folders under `%TEMP%\CONspirePlayer_WebView2\` (the instrument host uses its own
 base folder the same way), named `p<pid>-<start>-<module>-<n>`:
 
 | Part | What it is |
@@ -53,12 +53,12 @@ Every panel was shown, through three rounds of closing and reopening every windo
 second process with the same panel showed its own beside them. The saving grows with the panel and
 with the number of copies.
 
-`CEDITOR_WEBVIEW2_SHARED=0` (or `false`, `off`, `no`) in the environment gives every webview a folder
+`CONSPIRE_WEBVIEW2_SHARED=0` (or `false`, `off`, `no`) in the environment gives every webview a folder
 of its own again, as before. `1`, which testers set while sharing was off by default, still means on.
 
 ### What the log says
 
-Every player window writes three lines about its webview to `%TEMP%\ceditor-player-scripts.log`,
+Every player window writes three lines about its webview to `%TEMP%\conspire-player-scripts.log`,
 under the instance's tag:
 
 ```
@@ -68,12 +68,12 @@ under the instance's tag:
 ```
 
 By default every copy in one DAW names the same folder, ending in `-0`; with
-`CEDITOR_WEBVIEW2_SHARED=0` each names its own. A window that logs `opened` and nothing after never got a working webview — the
+`CONSPIRE_WEBVIEW2_SHARED=0` each names its own. A window that logs `opened` and nothing after never got a working webview — the
 blank panel this section is about — and `opened, no webview` means the WebView2 runtime is missing.
 
 ### The engine probe
 
-`CEditorWebViewEngineProbe` (tests/WebViewEngineProbe.cpp) does what a tester would do in a DAW,
+`CONspireWebViewEngineProbe` (tests/WebViewEngineProbe.cpp) does what a tester would do in a DAW,
 in one process of its own: loads an exported player plug-in three times, opens every editor in a
 window, leaves them open for 10 s, minimises them all for 30 s and restores them (reporting WebView2's memory by
 process at each point, the 10 s shown being what tells minimising from time passing), closes one and reopens it, closes all three and reopens them at once (three times), and
@@ -82,11 +82,11 @@ from Explorer is and once as one started from a terminal. Each window has to log
 prints their memory. Build it beside a player plug-in and run it as it is and opted out:
 
 ```
-cmake --preset native -DCEDITOR_WEBVIEW_ENGINE_PROBE=ON "-DCE_VST_PANEL_PATH=<export payload>"
-cmake --build --preset native-release --target CEditorWebViewEngineProbe CEditorPlayerVST_VST3
-build\native\Release\CEditorWebViewEngineProbe.exe "build\native\CEditorPlayerVST_artefacts\Release\VST3\<name>.vst3"
-set CEDITOR_WEBVIEW2_SHARED=0
-build\native\Release\CEditorWebViewEngineProbe.exe "build\native\CEditorPlayerVST_artefacts\Release\VST3\<name>.vst3"
+cmake --preset native -DCONSPIRE_WEBVIEW_ENGINE_PROBE=ON "-DCE_VST_PANEL_PATH=<export payload>"
+cmake --build --preset native-release --target CONspireWebViewEngineProbe CONspirePlayerVST_VST3
+build\native\Release\CONspireWebViewEngineProbe.exe "build\native\CONspirePlayerVST_artefacts\Release\VST3\<name>.vst3"
+set CONSPIRE_WEBVIEW2_SHARED=0
+build\native\Release\CONspireWebViewEngineProbe.exe "build\native\CONspirePlayerVST_artefacts\Release\VST3\<name>.vst3"
 ```
 
 `--copies`, `--cycles` and `--timeout` (seconds per stage) change the defaults of 3, 3 and 120. It
@@ -161,11 +161,11 @@ hand, from an elevated prompt:
 
 ```
 set KEY=HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments
-reg add %KEY% /v CEditorWebViewEngineProbe.exe /d --remote-debugging-port=0 /f
+reg add %KEY% /v CONspireWebViewEngineProbe.exe /d --remote-debugging-port=0 /f
 reg add %KEY% /v * /d --remote-debugging-port=0 /f
-start "" build\native\Release\CEditorWebViewEngineProbe.exe "<plug-in>.vst3"
-node tools\scripts\watch-webview-pages.mjs --root "%TEMP%\CEditorPlayer_WebView2"
-reg delete %KEY% /v CEditorWebViewEngineProbe.exe /f
+start "" build\native\Release\CONspireWebViewEngineProbe.exe "<plug-in>.vst3"
+node tools\scripts\watch-webview-pages.mjs --root "%TEMP%\CONspirePlayer_WebView2"
+reg delete %KEY% /v CONspireWebViewEngineProbe.exe /f
 reg delete %KEY% /v * /f
 ```
 
@@ -182,10 +182,10 @@ On a Windows machine with an exported player plug-in installed:
 4. Start the standalone player with the same panel while the DAW is running, and check both draw.
 5. In Task Manager, the DAW's `msedgewebview2.exe` processes: there should be one browser process
    (and its helpers) for the three windows, not three sets.
-6. In `%TEMP%\ceditor-player-scripts.log`, every window should have logged `panel shown`, all with
+6. In `%TEMP%\conspire-player-scripts.log`, every window should have logged `panel shown`, all with
    the same `…-0` folder (see *What the log says*).
 
 A panel that stays blank or white is the failure to report, with the DAW and its version and those
-log lines. To see whether sharing is the cause, run `setx CEDITOR_WEBVIEW2_SHARED 0` in a Command
+log lines. To see whether sharing is the cause, run `setx CONSPIRE_WEBVIEW2_SHARED 0` in a Command
 Prompt and start the DAW from a fresh session (setx affects programs started afterwards; signing out
-and in is the sure way). `setx CEDITOR_WEBVIEW2_SHARED ""` undoes it.
+and in is the sure way). `setx CONSPIRE_WEBVIEW2_SHARED ""` undoes it.

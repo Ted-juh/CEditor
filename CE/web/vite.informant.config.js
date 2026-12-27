@@ -3,7 +3,7 @@
 //
 // A config of its own, apart from vite.config.js, so the page is built from its own entry alone
 // and none of the editor's pages, plugins or embedded bundles come with it. It is not in
-// scripts/embed-web.mjs's EMBEDDED_PAGES either: that list is CEditor's player and host.
+// scripts/embed-web.mjs's EMBEDDED_PAGES either: that list is CONspire's player and host.
 
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';

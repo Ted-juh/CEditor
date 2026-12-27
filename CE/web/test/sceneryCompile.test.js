@@ -7,7 +7,7 @@
 //
 // The one refusal that keeps getting re-litigated is TEXT, and it is worth being precise about why
 // it is not a preference. The image is drawn through an `<img>`; an image document is isolated and
-// cannot see the page's @font-face faces. A caption in a font loaded from the .cepanel therefore
+// cannot see the page's @font-face faces. A caption in a font loaded from the .conspire therefore
 // renders in a default face, silently. Declaring a layer scenery does not change that — which is
 // why "declared conversion can allow text" is wrong, and why this file asserts the refusal rather
 // than leaving it to a comment.

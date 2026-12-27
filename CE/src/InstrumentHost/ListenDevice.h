@@ -3,7 +3,7 @@
 #include <memory>
 #include <string>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // The audio graph produces stereo at the Main device's rate. The standalone
 // backend delivers it to an explicitly selected, independently clocked device.

@@ -22,7 +22,7 @@ import { labelTreatmentFor } from '../src/CE_Application/models/labelDesigns.js'
 import { DERIVED_ROLES, lineageOf } from '../src/CE_Application/models/personalSetDesigns.js';
 import { macroUsesSetKnob } from '../src/CE_Application/utils/macroKnob.js';
 
-const OLD_TOLEX = JSON.parse(readFileSync(new URL('./fixtures/tolex-before-set-designs.ceditor-controlset.json', import.meta.url), 'utf8')).set;
+const OLD_TOLEX = JSON.parse(readFileSync(new URL('./fixtures/tolex-before-set-designs.mo-controlset.json', import.meta.url), 'utf8')).set;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const savedBefore = (id, name) => normalizeControlSetDefinition({ ...clone(OLD_TOLEX), id, name });
 

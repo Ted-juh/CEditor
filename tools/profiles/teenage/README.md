@@ -24,7 +24,7 @@ are not committed, and are live: a later one may differ, which a re-import shows
 | 1 | `read-te-guide.mjs` | A saved guide page → its tables as printed. The guides set their tables as grids of boxes, differently from guide to guide; what each keeps is a cell's text in a `txt` div, in reading order. So the page is read as that run of cells: a run of header cells (`name  cc  channel  range`, `MIDI cc number  range  function`) starts a table, and its rows follow, as many cells each, while the controller cell holds one. |
 | 2 | `import-te.mjs` | Writes `tables/<name>.json`, the tables the layout picks by the text before them. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the page, its tables, a fixed channel's variable, its groups. |
-| 4 | `build-te-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-te-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ```bash
 curl -sSL https://teenage.engineering/guides/op-z/midi -o op-z-midi.html

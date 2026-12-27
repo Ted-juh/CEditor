@@ -7,8 +7,8 @@
 #   ctest --test-dir build/informant --output-on-failure
 #
 # (On Windows, build-informant.cmd at the repository root does all three.) The root CMakeLists.txt
-# does not add this folder: INFOrmant shares no target with CEditor, and keeping it out of the root
-# build is the first half of the proof that it needs nothing from CEditor's backend. The second half
+# does not add this folder: INFOrmant shares no target with CONspire, and keeping it out of the root
+# build is the first half of the proof that it needs nothing from CONspire's backend. The second half
 # is the test below (cmake/CheckNoJuce.cmake), which searches the sources, the build and the program.
 #
 # The page is built first, by `npm run build:informant` in CE/web, into CE/web/dist-informant/,

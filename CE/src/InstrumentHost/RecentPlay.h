@@ -23,7 +23,7 @@
 // you happened to stop gives a phrase that starts on an upbeat and loops wrong. The window ends
 // at the last bar line you crossed, so what comes back starts on a downbeat and loops.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct RecentNote
@@ -139,4 +139,4 @@ private:
     juce::Array<RecentNote> notes;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

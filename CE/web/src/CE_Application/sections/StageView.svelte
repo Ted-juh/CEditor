@@ -26,7 +26,7 @@
   import StageRig from './stage/StageRig.svelte';
   import StageTrouble from './stage/StageTrouble.svelte';
 
-  const PREFS_KEY = 'ceditor.instrumentHost.stageScreen.v1';
+  const PREFS_KEY = 'conspire.instrumentHost.stageScreen.v1';
   const prefs = readStoredJson(PREFS_KEY, {}) ?? {};
   let layout = $state(['full', 'minimal', 'controls'].includes(prefs.layout) ? prefs.layout : 'full');
   let daylight = $state(prefs.daylight === true);

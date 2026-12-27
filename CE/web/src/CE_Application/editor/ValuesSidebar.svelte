@@ -226,7 +226,7 @@
   let learnNote = $state('');
   let learnNoteIn = null;
   let dropKey = $state(null);
-  const DRAG_TYPE = 'application/x-ceditor-device-parameter';
+  const DRAG_TYPE = 'application/x-conspire-device-parameter';
 
   /** What a row's Learn writes, or null: none in the panel file view, nor without an editor to write in. */
   const learnable = (row) => (!readOnly && !isJson && editor?.replaceRange ? learnFor(row.call, row.arg) : null);

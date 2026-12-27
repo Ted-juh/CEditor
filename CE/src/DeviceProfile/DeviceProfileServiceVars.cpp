@@ -6,7 +6,7 @@
 #include "DeviceProfileService.h"
 #include "DeviceProfileServiceInternal.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 juce::var DeviceProfileService::transactionToVar (const MidiTransaction& transaction)
 {

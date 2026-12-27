@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ceditor::practice
+namespace conspire::practice
 {
 using namespace juce;
 namespace

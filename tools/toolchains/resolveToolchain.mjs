@@ -16,11 +16,11 @@ function has(cmd) {
 
 // Toolchain roots. The bundled root (HERE = tools/toolchains, beside the app) is where the elevated
 // installer's [Run] step provisions and where a source checkout keeps its toolchains; for the installed,
-// non-elevated app it is READ-ONLY (it lives under Program Files). CEDITOR_TOOLCHAIN_DIR — set by the app
-// at runtime to a per-user writable path (e.g. %LOCALAPPDATA%\CEditor\toolchains) — is where runtime
+// non-elevated app it is READ-ONLY (it lives under Program Files). CONSPIRE_TOOLCHAIN_DIR — set by the app
+// at runtime to a per-user writable path (e.g. %LOCALAPPDATA%\Modus Operandi\CONspire\toolchains) — is where runtime
 // provisioning writes. Lookups check the per-user root FIRST, then the bundled root; writes go to the
 // writable root.
-export function userToolchainsRoot() { return process.env.CEDITOR_TOOLCHAIN_DIR || null; }
+export function userToolchainsRoot() { return process.env.CONSPIRE_TOOLCHAIN_DIR || null; }
 export function bundledToolchainsRoot() { return HERE; }
 export function writableToolchainsRoot() { return userToolchainsRoot() || HERE; }
 

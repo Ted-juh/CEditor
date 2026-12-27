@@ -38,7 +38,7 @@ the Analog Drive.
 | 1 | `read-elektron-midi.mjs` | A manual's MIDI appendix → its rows as printed: section, table, name, encoder, CC MSB/LSB, NRPN MSB/LSB, values info; the Octatrack's (`readCtrlChangeTables`) and Tonverk's (`readTrackColumnTables`) in their own shapes. Decides nothing. |
 | 2 | `import-elektron.mjs` | Writes `tables/<name>.json`: those, with the manual's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the manual, which tables go on which channel, the rows the manual misprints, the tables it mistitles. |
-| 4 | `build-elektron-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-elektron-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ```bash
 node tools/profiles/elektron/import-elektron.mjs digitone Digitone-User-Manual_ENG_OS1.44_260930.pdf
@@ -98,7 +98,7 @@ start phase /`) is the same row's.
   Parameter 1 - 8 set for that machine: each parameter's description lists them.
 - **A row on the same message as one before it** (`Chorus Send L/R` and `Chorus Send L`, CC 26/58
   both) is laid out once; **two different rows on one controller** (the Digitone's CC 13, Filter Trig
-  and Delay Send) are both laid out, as printed, and named in the notes: CEditor sends either, but
+  and Delay Send) are both laid out, as printed, and named in the notes: CONspire sends either, but
   follows neither when the instrument sends it.
 - **The wheels, pedals and breath controller** (Sustain, Sostenuto, Modwheel, Breath Controller) are
   left out.

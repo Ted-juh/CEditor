@@ -1,4 +1,4 @@
-// Unit test for ceditor::PanelValueModel — the C++ "full mirror" used by the window-closed script
+// Unit test for conspire::PanelValueModel — the C++ "full mirror" used by the window-closed script
 // runtime. Verifies its get/set path resolution matches the WebView JS runtime (panelRuntime.js /
 // controlTreeUtils.js): shorthands, explicit section paths, per-section search, value channels,
 // lookup by id, write round-trips, and the name index staying true across renames.
@@ -249,8 +249,8 @@ int main()
 {
     std::cout << "PanelValueModel test\n--------------------\n";
 
-    ceditor::PanelValueModel model;
-    check (model.loadFromJson (kPanel), "Parsed sample .cepanel JSON");
+    conspire::PanelValueModel model;
+    check (model.loadFromJson (kPanel), "Parsed sample .conspire JSON");
 
     // --- reads: shorthands -----------------------------------------------------------------------
     check ((int)  model.getValue ("cutoff.value")   == 42,   "value shorthand -> Value.value (42)");
@@ -294,7 +294,7 @@ int main()
     // name finds; each has to show up on the very next lookup, and the first control in document
     // order has to keep winning, whether it matched by name or by id.
     {
-        ceditor::PanelValueModel m;
+        conspire::PanelValueModel m;
         check (m.loadFromJson (kIndexPanel), "Parsed the name-index panel");
         check ((int) m.getValue ("shared.value") == 1, "index: a name beats a later control's id");
         check ((int) m.getValue ("id_a.value") == 1, "index: an id finds its control");
@@ -336,7 +336,7 @@ int main()
     // Reads answer as the complete form would; a write reaches the control written to and nothing
     // that shares its defaults; the old complete form still loads as it is (everything above).
     {
-        ceditor::PanelValueModel m;
+        conspire::PanelValueModel m;
         check (m.loadFromJson (kExportPanel), "Parsed the export payload");
         check ((int) m.getValue ("first.x") == 10 && (int) m.getValue ("first.y") == 0,
                "export: the diff over its type's defaults (x written, y the default)");
@@ -370,7 +370,7 @@ int main()
 
     // --- an export payload with drawings written once: each control that names one has it --------
     {
-        ceditor::PanelValueModel m;
+        conspire::PanelValueModel m;
         check (m.loadFromJson (kDrawingsPanel), "Parsed the payload with drawings");
         const auto fill = [&m] (const char* control) { return m.getValue (juce::String (control) + ".Parts.cap.Background.Fill.colour").toString(); };
         check ((int) m.getValue ("twinA.Parts.cap.Layout.x") == 4 && fill ("twinA") == "FFFFFFFF"
@@ -393,7 +393,7 @@ int main()
                    && (int) m.getValue ("twinA.Parts.cap.Layout.x") == 4 && (int) m.getValue ("inner.Parts.cap.Layout.x") == 4,
                "drawings: so does one into the twin");
 
-        ceditor::PanelValueModel again;
+        conspire::PanelValueModel again;
         check (again.loadFromJson (kDrawingsPanel)
                    && again.getValue ("twinA.Parts.cap.Background.Fill.colour").toString() == "FFFFFFFF"
                    && (int) again.getValue ("twinB.Parts.cap.Layout.x") == 4,
@@ -412,8 +412,8 @@ int main()
                 for (const auto& p : o->getProperties()) names.add (p.name.toString());
             return names.joinIntoString (",");
         };
-        const auto shared = ceditor::PanelValueModel::share (juce::JSON::parse (kEntriesPanel));
-        ceditor::PanelValueModel m, other;
+        const auto shared = conspire::PanelValueModel::share (juce::JSON::parse (kEntriesPanel));
+        conspire::PanelValueModel m, other;
         m.load (shared);
         other.load (shared);
 
@@ -460,7 +460,7 @@ int main()
         check (m.setValue ("seq.level", juce::var (64)) && (int) m.getValue ("seq.level") == 64 && (int) other.getValue ("seq.level") == 0,
                "entries: and a channel's value written by its name");
 
-        ceditor::PanelValueModel before;
+        conspire::PanelValueModel before;
         check (before.loadFromJson (juce::String (kEntriesPanel).replace ("\"entries\"", "\"unrelated\"")), "entries: parsed a payload without baselines");
         check (before.getValue ("seq.HitZones.grab.cursor").isVoid() && (int) before.getValue ("seq.HitZones.grab.bounds.width") == 50
                    && before.getValue ("seq.HitZones.grab.bounds.height").isVoid(),
@@ -471,11 +471,11 @@ int main()
     // The document is parsed and rebuilt once and shared (SharedPanelDocument); each model owns
     // only what it writes, so neither sees the other's writes and the shared document stays as it was.
     {
-        const auto shared = ceditor::PanelValueModel::share (juce::JSON::parse (kExportPanel));
-        ceditor::PanelValueModel a, b;
+        const auto shared = conspire::PanelValueModel::share (juce::JSON::parse (kExportPanel));
+        conspire::PanelValueModel a, b;
         a.load (shared);
         b.load (shared);
-        const auto node = [] (const ceditor::PanelValueModel& m, const char* name) { return (const void*) m.controlByName (name).getDynamicObject(); };
+        const auto node = [] (const conspire::PanelValueModel& m, const char* name) { return (const void*) m.controlByName (name).getDynamicObject(); };
         check (node (a, "first") == node (b, "first") && node (a, "inner") == node (b, "inner"),
                "shared: two models of one document read the same controls; nothing was copied for either");
 
@@ -484,7 +484,7 @@ int main()
         check ((int) b.getValue ("first.Transform.x") == 10, "  and the other model does not see it");
         check (node (a, "first") != node (b, "first") && node (a, "second") == node (b, "second"),
                "  the control it reached is the writer's own now, and the rest are still shared");
-        ceditor::PanelValueModel later;
+        conspire::PanelValueModel later;
         later.load (shared);
         check ((int) later.getValue ("first.Transform.x") == 10,
                "  and a model loaded after it starts from the shared document, not from the write");
@@ -513,8 +513,8 @@ int main()
     // JUCE's setProperty skips a value equal to the one there, and compares arrays by their items, so
     // a copy of an array (the same items) was never put in, and a write through it went nowhere.
     {
-        const auto shared = ceditor::PanelValueModel::share (juce::JSON::parse (kArrayPanel));
-        ceditor::PanelValueModel a, b;
+        const auto shared = conspire::PanelValueModel::share (juce::JSON::parse (kArrayPanel));
+        conspire::PanelValueModel a, b;
         a.load (shared);
         b.load (shared);
         check (a.setValue ("list.Items.items.1.label", juce::var ("B2")) && a.getValue ("list.Items.items.1.label").toString() == "B2",
@@ -529,25 +529,25 @@ int main()
     // --- one document per panel file, for every caller on any thread -----------------------------
     // Hosts build plug-in instances on threads of their own choosing, sometimes several at once.
     {
-        const auto file = juce::File::createTempFile (".cepanel");
+        const auto file = juce::File::createTempFile (".conspire");
         file.replaceWithText (kExportPanel);
-        std::vector<std::shared_ptr<const ceditor::SharedPanelDocument>> got (8);
+        std::vector<std::shared_ptr<const conspire::SharedPanelDocument>> got (8);
         std::vector<std::thread> threads;
         for (size_t i = 0; i < got.size(); ++i)
-            threads.emplace_back ([&got, &file, i] { got[i] = ceditor::PanelValueModel::sharedForFile (file); });
+            threads.emplace_back ([&got, &file, i] { got[i] = conspire::PanelValueModel::sharedForFile (file); });
         for (auto& t : threads) t.join();
         bool same = got[0] != nullptr;
         for (const auto& g : got) same = same && g == got[0];
         check (same, "file: eight threads asking at once get one document");
-        check (ceditor::PanelValueModel::sharedForFile (file) == got[0], "  and so does a caller while it is held");
+        check (conspire::PanelValueModel::sharedForFile (file) == got[0], "  and so does a caller while it is held");
 
-        const std::weak_ptr<const ceditor::SharedPanelDocument> held = got[0];
+        const std::weak_ptr<const conspire::SharedPanelDocument> held = got[0];
         got.clear();
         check (held.expired(), "file: nobody holding it, it is gone (the cache keeps no document alive)");
 
         juce::Thread::sleep (20);
         file.replaceWithText (juce::String (kExportPanel).replace ("\"Export\"", "\"Changed\""));
-        check (ceditor::PanelValueModel::sharedForFile (file)->doc.getProperty ("name", {}).toString() == "Changed",
+        check (conspire::PanelValueModel::sharedForFile (file)->doc.getProperty ("name", {}).toString() == "Changed",
                "file: a file that changed is read again");
         file.deleteFile();
     }
@@ -557,7 +557,7 @@ int main()
     // the editor's scriptColours.js. Every case must be stored, written out or refused here exactly as
     // there, in the same words; every field case typed the same; every reference resolved the same.
     {
-        namespace colours = ceditor::scripting::colours;
+        namespace colours = conspire::scripting::colours;
         const auto fixture = juce::File (__FILE__).getParentDirectory()   // CE/tests
                                  .getParentDirectory()                     // CE
                                  .getChildFile ("web/test/fixtures/colourPropertyCases.json");
@@ -648,7 +648,7 @@ int main()
                           && found->stop == (bool) want.getProperty ("stop", false)
                     : ! found.has_value();
                 // ce.anim's question asks it the same way, for the script's path.
-                ceditor::PanelValueModel asked;
+                conspire::PanelValueModel asked;
                 asked.loadFromJson (juce::JSON::toString (cases.getProperty ("panel", {})));
                 agrees = agrees && asked.isColourProperty ("panel." + path) == found.has_value();
                 if (agrees) continue;
@@ -665,7 +665,7 @@ int main()
             for (const auto& c : *list)
             {
                 ++count;
-                ceditor::PanelValueModel panelModel;
+                conspire::PanelValueModel panelModel;
                 panelModel.loadFromJson (juce::JSON::toString (cases.getProperty ("panel", {})));
                 const auto path = c.getProperty ("path", {}).toString();
                 const auto value = c.getProperty ("value", {});
@@ -702,7 +702,7 @@ int main()
                "colours: a half rounds up, toward +infinity, as Math.round rounds it, and only a half");
 
         // Through the window-shut model, as BridgeScriptHost asks it for every engine's set().
-        ceditor::PanelValueModel colourModel;
+        conspire::PanelValueModel colourModel;
         check (colourModel.loadFromJson (kColourPanel), "colours: loaded the colour panel");
         auto write = [&colourModel] (const juce::String& path, const juce::var& value, const juce::String& form = "value")
         { return colourModel.colourWrites ("set(\"" + path + "\")", path, value, form); };
@@ -821,7 +821,7 @@ int main()
           ]
         })JSON");
 
-        const auto gathered = ceditor::gatherPanelScripts (doc);
+        const auto gathered = conspire::gatherPanelScripts (doc);
         juce::StringArray ids, targets;
         if (auto* arr = gathered.getArray())
             for (const auto& s : *arr)
@@ -841,7 +841,7 @@ int main()
     // A step that can only be one thing may be left out; tried only where the path as written leads
     // nowhere; two fits resolve to nothing. The WebView and this model must agree.
     {
-        ceditor::PanelValueModel shortModel;
+        conspire::PanelValueModel shortModel;
         check (shortModel.loadFromJson (R"JSON({
           "name": "Short", "controls": [
             { "_type": "Control", "_children": {
@@ -866,7 +866,7 @@ int main()
         check ((double) shortModel.getValue ("Knob01.bodyCap.scale") == 1.25, "short path: Parts left out as well");
         check (shortModel.getValue ("Knob01.labelTitle.Text.colour").toString() == "FFAA0000", "short path: a knob's title label colour");
         check (shortModel.getValue ("Btn01.Background.colour").isVoid(), "short path: Background.colour could be the fill or the border, so it is nothing");
-        check (ceditor::PanelValueModel::shortPathFits (shortModel.controlByName ("Btn01"), juce::StringArray::fromTokens ("Background.colour", ".", "")).size() >= 2,
+        check (conspire::PanelValueModel::shortPathFits (shortModel.controlByName ("Btn01"), juce::StringArray::fromTokens ("Background.colour", ".", "")).size() >= 2,
                "short path: and both are found");
         check (shortModel.getValue ("Btn01.fill.colour").toString() == "FF112233", "a bare fill.colour is found by the section search, as before");
         check (shortModel.setValue ("Btn01.Text.colour", juce::var ("FF00FF00")), "short path: setValue");

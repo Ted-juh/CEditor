@@ -159,7 +159,7 @@ device's Aileron.
 
 ## Trying them on the keyboard
 
-Close the previous test, HoSTage / CEditor, VIP and the DAW; connect and power the CTRL49; run
+Close the previous test, HoSTage / CONspire, VIP and the DAW; connect and power the CTRL49; run
 the launcher and pick a design. Wait for the upload and the three decode steps, then turn the
 encoders and walk the pages. Worth writing down:
 

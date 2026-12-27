@@ -4,7 +4,7 @@
 #include <set>
 #include <sstream>
 
-namespace ceditor::ctrl49::panelscan
+namespace conspire::ctrl49::panelscan
 {
 enum class CaptureWay { printFull, printPlain, screen, x11, none };
 

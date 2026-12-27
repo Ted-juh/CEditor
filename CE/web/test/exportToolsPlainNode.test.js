@@ -23,8 +23,8 @@ const source = (path) => readFileSync(new URL(`../src/CE_Application/${path}`, i
 test('prepare-export-panel.mjs prepares the GAIA panel under plain Node, as the Windows job runs it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ce-export-'));
   try {
-    const out = join(dir, 'gaia-export.cepanel');
-    const run = spawnSync(process.execPath, ['tools/scripts/prepare-export-panel.mjs', 'CE/panels/Roland GAIA SH-01.cepanel', out], {
+    const out = join(dir, 'gaia-export.conspire');
+    const run = spawnSync(process.execPath, ['tools/scripts/prepare-export-panel.mjs', 'CE/panels/Roland GAIA SH-01.conspire', out], {
       cwd: ROOT, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' },
     });
     assert.equal(run.status, 0, run.stderr.split('\n').slice(0, 6).join('\n'));

@@ -20,7 +20,7 @@
  * measured on import (`drawnColour`).
  *
  * A picture with the light on it written beside it (`…Lighting`, `…Gloss`: the Blender add-on
- * tools/blender/ceditor_layers.py writes them, in linear light) is worked out again in its new colour
+ * tools/blender/conspire_layers.py writes them, in linear light) is worked out again in its new colour
  * with the light layers that go with it (its shading and highlights, `…Follows` it with `…Role`), as
  * the add-on works them out: the colour layer, the shading it multiplies by and the highlights added
  * over it, each pixel from the new colour times the light, plus the gloss, in linear light. So the part
@@ -184,19 +184,19 @@ const srgbBeyond = (x) => {
 const srgbOf = (x) => Math.min(1, srgbBeyond(x));
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-/** Linear light from the add-on's 8 bits (ceditor_layers.py light_code): 0, or 1/256 to 256. */
+/** Linear light from the add-on's 8 bits (conspire_layers.py light_code): 0, or 1/256 to 256. */
 export function decodeLight(code) {
   return code ? 2 ** ((code * 16) / 255 - 8) : 0;
 }
 
-/** Light a part throws on another, from its 8 bits (ceditor_layers.py bounce_code): 1/4096 to 16. */
+/** Light a part throws on another, from its 8 bits (conspire_layers.py bounce_code): 1/4096 to 16. */
 export function decodeBounce(code) {
   return decodeLight(code) / 16;
 }
 
 /**
  * The panel's light under a component worked out again with parts in new colours, as the Blender
- * add-on lays it (ceditor_layers.py add_group): the shadow (black at an opacity), the bounce over it
+ * add-on lays it (conspire_layers.py add_group): the shadow (black at an opacity), the bounce over it
  * (colour dodge, a multiple of the panel), the shine added. `base`: the scene's panel look (linear,
  * light_code), in the bounce layer's box; `emitters`: `[{ ratio, light, shine }]`, each part's change
  * of colour (linear, per channel) and the share of the panel's light that comes off its colour and
@@ -266,7 +266,7 @@ export function recolourBouncePixels({ base, bounce: dodge, shine = null, shadow
 /**
  * A light layer a part throws on what is under it (its reflection in a metal cap; linear dodge, its
  * colour the light added and its opacity how much of it), worked out again with parts in new colours,
- * as the add-on writes it (ceditor_layers.py add_group): the light there is the look under it, in
+ * as the add-on writes it (conspire_layers.py add_group): the light there is the look under it, in
  * linear light, times a share, and each part's colour adds part of that share. `pixels` the layer
  * (RGBA straight), `under` the look under it (light_code) and each emitter's `light` (bounce_code,
  * the share off its colour), all in the layer's box; `ratio` each part's change of colour, linear,
@@ -297,7 +297,7 @@ export function rethrownPixels({ pixels, under, emitters }) {
 
 /**
  * A part's colour layer and the light layers that go with it, worked out again in `colour`, as the
- * Blender add-on works them out (ceditor_layers.py add_part, part_look). Each picture `{ pixels, box }`,
+ * Blender add-on works them out (conspire_layers.py add_part, part_look). Each picture `{ pixels, box }`,
  * RGBA straight, its box `{ x, y, width, height }` in the artwork's pixels; `lighting` and `gloss` are
  * pixels in the colour layer's box. `colour`, `drawn`: [r, g, b] 0 to 255.
  *

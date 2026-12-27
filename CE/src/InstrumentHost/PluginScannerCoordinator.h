@@ -7,7 +7,7 @@
 //
 // VST3 modules are third-party executable code, so the editor process never loads one to ask
 // what it contains. The coordinator hands each module to a helper executable
-// (CEditorPluginScanner, one clearly identified module per job), waits with a timeout, and
+// (HoSTagePluginScanner, one clearly identified module per job), waits with a timeout, and
 // classifies what came back. A crash or hang costs one short-lived child process and gets
 // attributed to exactly one module; the scan then continues with the next.
 //
@@ -35,7 +35,7 @@
 // licence dialog's collateral or a transient. juce_core only — tests drive this against a stub
 // worker on any machine.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class PluginScannerCoordinator
@@ -108,4 +108,4 @@ private:
     Options options;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

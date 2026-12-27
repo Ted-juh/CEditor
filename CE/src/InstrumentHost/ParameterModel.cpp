@@ -2,7 +2,7 @@
 #include "HostedParameterGroups.h"
 #include <set>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -194,4 +194,4 @@ juce::Array<ControlPage> generateControlPages (const juce::String& partId,
     return pages;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

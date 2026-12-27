@@ -37,7 +37,7 @@ import { getBindingCompatibility } from '../src/CE_Application/models/componentP
 import { readText } from './support/readText.mjs';
 
 const GAIA = JSON.parse(readText(fileURLToPath(
-  new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json', import.meta.url))));
+  new URL('../../profiles/test/roland-gaia-sh01.mo-device.json', import.meta.url))));
 const index = buildInboundIndex(GAIA);
 const parameterById = Object.fromEntries(GAIA.parameters.map((p) => [p.id, p]));
 const opts = { index, parameterById };
@@ -96,7 +96,7 @@ test('a controller the profile has no parameter for still binds, as a raw CC', (
   assert.match(chips[0].reason, /binds as a raw CC/);
 
   const payload = chipDragPayload(chips[0], 'Fader box');
-  assert.equal(payload.kind, 'ceditor.midiControl');
+  assert.equal(payload.kind, 'conspire.midiControl');
   assert.equal(payload.controller, 31);
   assert.equal(payload.parameter.type, 'integer', 'so the drop target can judge compatibility');
 });
@@ -113,7 +113,7 @@ test('a keyboard\'s pressure and dynamics bind too', () => {
     assert.equal(chip.origin, origin);
     assert.equal(chip.parameter, null, 'no profile parameter arrives on these');
     const payload = chipDragPayload(chip, 'Keyboard');
-    assert.equal(payload?.kind, 'ceditor.midiControl', `${origin} did not offer a binding`);
+    assert.equal(payload?.kind, 'conspire.midiControl', `${origin} did not offer a binding`);
     assert.equal(payload.message, message);
     assert.equal(payload.parameter.type, 'integer', 'so a knob will accept it');
   }
@@ -129,7 +129,7 @@ test('one NRPN knob is one chip, not four junk controllers', () => {
   assert.equal(chips[0].last, 320, 'the 14-bit reading, as the more informative of the two');
 
   const payload = chipDragPayload(chips[0], 'Fader box');
-  assert.equal(payload.kind, 'ceditor.midiControl');
+  assert.equal(payload.kind, 'conspire.midiControl');
   assert.equal(payload.message, 'nrpn');
   assert.equal(payload.parameterMsb, 1);
   assert.equal(payload.parameterLsb, 32);
@@ -261,7 +261,7 @@ test('the drag payload is the shape the drop handler already parses', () => {
   // produce it — the drop path has never had a source.
   const chip = chipList(fold([distortion(DRIVE_MAX)]), opts)[0];
   const payload = chipDragPayload(chip, 'Roland GAIA SH-01');
-  assert.equal(payload.kind, 'ceditor.deviceParameter');
+  assert.equal(payload.kind, 'conspire.deviceParameter');
   assert.equal(payload.parameter.id, 'distortion.parameter1');
   // 'integer', not 'bipolar'. Drive is 0..127 with a display offset, and only a parameter whose
   // displayed range goes NEGATIVE is bipolar. Every effect slot read bipolar while they were all
@@ -275,7 +275,7 @@ test('a chip names the part its channel belongs to, on the device\'s own channel
   // channels are the device role's. Without its variables the strip could only call CC 74 on
   // channel 6 a raw controller; with them it is the Lower cutoff.
   const JP08 = JSON.parse(readText(fileURLToPath(
-    new URL('../../profiles/test/roland-jp-08.ceditor-device.json', import.meta.url))));
+    new URL('../../profiles/test/roland-jp-08.mo-device.json', import.meta.url))));
   const jp08 = buildInboundIndex(JP08);
   const variables = { channel: 5, lowerChannel: 6 };
   const state = ['B5 4A 10', 'B5 4A 60'].reduce((s, hex) => applyChipHex(s, hex, jp08, variables), EMPTY_CHIP_STATE);

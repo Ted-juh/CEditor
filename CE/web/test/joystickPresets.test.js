@@ -56,7 +56,7 @@ test('all but Attention are settings of the Joystick section alone, each turning
 });
 
 test('a preset file keeps only the words and switches the XY pad knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Joystick.trailStyle': 'sparkle' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Joystick.demo': 'scribble', 'Joystick.settle': 'yes' }).fields, { 'Joystick.demo': 'scribble' });
   assert.deepEqual(read({ 'Joystick.litGrid': true, 'Joystick.rulers': false }).fields, { 'Joystick.litGrid': true, 'Joystick.rulers': false });

@@ -20,7 +20,7 @@ import { chromiumLaunchOptions } from './chromiumLaunch.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../dist-scenery');
-const PANEL = process.env.PICTURE_PANEL || join(HERE, '../../panels/Roland GAIA SH-01.cepanel');
+const PANEL = process.env.PICTURE_PANEL || join(HERE, '../../panels/Roland GAIA SH-01.conspire');
 const OUT = process.env.PICTURE_OUT ?? '';
 const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',

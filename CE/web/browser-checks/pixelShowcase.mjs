@@ -37,7 +37,7 @@ const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHO
 /** Open a showcase panel as File > Open does; its controls' ids by name. Preview off. */
 async function open(name, { scripts = true } = {}) {
   await kit.preview(false);
-  const path = new URL(`Pixel Display ${name}.cepanel`, PANELS);
+  const path = new URL(`Pixel Display ${name}.conspire`, PANELS);
   const text = readFileSync(path, 'utf8');
   const ids = await page.evaluate(async ({ text, path, scripts }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');

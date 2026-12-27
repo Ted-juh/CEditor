@@ -1,5 +1,5 @@
 // Writes the control-set starters that ship as files to CE/panels/Control set starters/, one
-// `<set id>.cepanel` each — the editable sample panels the installer puts beside the app.
+// `<set id>.conspire` each — the editable sample panels the installer puts beside the app.
 //
 //   node --import ./test/support/register-svelte.mjs scripts/export-control-set-starters.mjs          # write
 //   node --import ./test/support/register-svelte.mjs scripts/export-control-set-starters.mjs --check  # exit 1 if stale
@@ -42,7 +42,7 @@ export function starterFile(id) {
   panel.panelGuid = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
   panel.scriptId = `${id.replace(/\W+/g, '_')}_starter`;
   panel.filePath = null;
-  return { path: join(STARTERS_DIR, `${id}.cepanel`), text: `${serializePanel(panel)}\n` };
+  return { path: join(STARTERS_DIR, `${id}.conspire`), text: `${serializePanel(panel)}\n` };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

@@ -43,7 +43,7 @@ function starterPage(title = 'FILTER') {
 
 export function createScreenDocument({
   name = 'Untitled Screen', starter = true, pages = null, deviceRole = 'mainSynth',
-  profilePath = '../../CE/profiles/test/roland-gaia.ceditor-device.json', filePath = '',
+  profilePath = '../../CE/profiles/test/roland-gaia.mo-device.json', filePath = '',
 } = {}) {
   const id = uniqueScreenDocumentId();
   const document = {

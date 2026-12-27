@@ -24,7 +24,7 @@ const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '
 const goodProject = {
   productName: 'Super Rack',
   version: '2.1.0',
-  publisher: 'Tedjuh-inc',
+  publisher: 'Modus Operandi',
   appId: '9B2C4E86-1D2E-4F30-8A4B-000000000001',
   includeStandalone: true,
   includeVst3: true,
@@ -69,8 +69,8 @@ test('artifact resolution prefers the config directory and falls back beside it'
     listDir: fakeTree({
       [path.join('/b', 'CEHostStandalone_artefacts', 'Release')]: ['Hostage.exe'],
       [path.join('/b', 'CEHostVST3_artefacts', 'VST3')]: ['Hostage.vst3'],
-      [path.join('/b', 'Release')]: ['CEditorPluginScanner.exe', 'CEditorPluginWorker.exe'],
-      [path.join('/b', 'symbols', 'Release')]: ['CEditorPluginWorker.pdb'],
+      [path.join('/b', 'Release')]: ['HoSTagePluginScanner.exe', 'HoSTagePluginWorker.exe'],
+      [path.join('/b', 'symbols', 'Release')]: ['HoSTagePluginWorker.pdb'],
     }),
   });
   assert.equal(artifacts.standaloneExe,
@@ -78,10 +78,10 @@ test('artifact resolution prefers the config directory and falls back beside it'
   // The VST3 came from the single-config layout — the fallback, not the preferred dir.
   assert.equal(artifacts.vst3Bundle,
     path.join('/b', 'CEHostVST3_artefacts', 'VST3', 'Hostage.vst3'));
-  assert.equal(artifacts.scannerExe, path.join('/b', 'Release', 'CEditorPluginScanner.exe'));
-  assert.equal(artifacts.liveWorkerExe, path.join('/b', 'Release', 'CEditorPluginWorker.exe'));
+  assert.equal(artifacts.scannerExe, path.join('/b', 'Release', 'HoSTagePluginScanner.exe'));
+  assert.equal(artifacts.liveWorkerExe, path.join('/b', 'Release', 'HoSTagePluginWorker.exe'));
   assert.equal(artifacts.liveWorkerPdb,
-    path.join('/b', 'symbols', 'Release', 'CEditorPluginWorker.pdb'));
+    path.join('/b', 'symbols', 'Release', 'HoSTagePluginWorker.pdb'));
 });
 
 test('a staged scanner is never mistaken for the standalone', () => {
@@ -90,7 +90,7 @@ test('a staged scanner is never mistaken for the standalone', () => {
     candidateDirs: dirs,
     listDir: fakeTree({
       [path.join('/b', 'CEHostStandalone_artefacts', 'Release')]:
-        ['CEditorPluginScanner.exe', 'CEditorPluginWorker.exe', 'Hostage.exe'],
+        ['HoSTagePluginScanner.exe', 'HoSTagePluginWorker.exe', 'Hostage.exe'],
     }),
   });
   assert.equal(path.basename(artifacts.standaloneExe), 'Hostage.exe');
@@ -101,9 +101,9 @@ test('a staged scanner is never mistaken for the standalone', () => {
 const foundArtifacts = {
   standaloneExe: path.join('/b', 'exe', 'Hostage.exe'),
   vst3Bundle: path.join('/b', 'vst3', 'Hostage.vst3'),
-  scannerExe: path.join('/b', 'scan', 'CEditorPluginScanner.exe'),
-  liveWorkerExe: path.join('/b', 'scan', 'CEditorPluginWorker.exe'),
-  liveWorkerPdb: path.join('/b', 'symbols', 'CEditorPluginWorker.pdb'),
+  scannerExe: path.join('/b', 'scan', 'HoSTagePluginScanner.exe'),
+  liveWorkerExe: path.join('/b', 'scan', 'HoSTagePluginWorker.exe'),
+  liveWorkerPdb: path.join('/b', 'symbols', 'HoSTagePluginWorker.pdb'),
 };
 
 test('the plan stages both targets with both workers beside each binary', () => {
@@ -113,14 +113,14 @@ test('the plan stages both targets with both workers beside each binary', () => 
 
   const targets = ops.map((op) => op.to);
   assert.ok(targets.includes(path.join('/s', 'Standalone', 'Hostage.exe')));
-  assert.ok(targets.includes(path.join('/s', 'Standalone', 'CEditorPluginScanner.exe')));
-  assert.ok(targets.includes(path.join('/s', 'Standalone', 'CEditorPluginWorker.exe')));
+  assert.ok(targets.includes(path.join('/s', 'Standalone', 'HoSTagePluginScanner.exe')));
+  assert.ok(targets.includes(path.join('/s', 'Standalone', 'HoSTagePluginWorker.exe')));
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3')));
   // Inside the bundle, beside the module — where the plug-in's worker search starts.
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3',
-    'Contents', 'x86_64-win', 'CEditorPluginScanner.exe')));
+    'Contents', 'x86_64-win', 'HoSTagePluginScanner.exe')));
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3',
-    'Contents', 'x86_64-win', 'CEditorPluginWorker.exe')));
+    'Contents', 'x86_64-win', 'HoSTagePluginWorker.exe')));
 });
 
 test('HoSTage itself ships the product installer script beside it; a product built with it does not', () => {
@@ -177,8 +177,8 @@ test('missing artifacts refuse by name instead of staging half a product', () =>
     stageDir: '/s',
   });
   assert.match(missing.join('\n'), /CEHostStandalone/);
-  assert.match(missing.join('\n'), /CEditorPluginScanner/);
-  assert.match(missing.join('\n'), /CEditorPluginWorker/);
+  assert.match(missing.join('\n'), /HoSTagePluginScanner/);
+  assert.match(missing.join('\n'), /HoSTagePluginWorker/);
 });
 
 // --- the installer compile -----------------------------------------------------------------------
@@ -199,7 +199,7 @@ test('the ISCC switches carry the whole manifest and the discovered names', () =
 
 test('every /D the script can pass has an #ifndef guard in the template', () => {
   // The drift check: a define without a guard makes a hand compile of the template disagree
-  // with a pipeline compile — the CEditor.iss convention, enforced instead of remembered.
+  // with a pipeline compile — the CONspire.iss convention, enforced instead of remembered.
   const template = readFileSync(
     path.join(repoRoot, 'tools', 'installer', 'HostProductTemplate.iss'), 'utf8');
   for (const name of TEMPLATE_DEFINES)
@@ -411,7 +411,7 @@ test('matching worker symbols are archived privately and never enter the custome
   assert.deepEqual(plan.ops, [{
     kind: 'copyFile',
     from: foundArtifacts.liveWorkerPdb,
-    to: path.join('/private', '2.1.0', 'aaaaaaaaaaaaaaaa', 'CEditorPluginWorker.pdb'),
+    to: path.join('/private', '2.1.0', 'aaaaaaaaaaaaaaaa', 'HoSTagePluginWorker.pdb'),
   }]);
   assert.equal(plan.manifest.binary.sha256, exeHash);
   assert.equal(plan.manifest.symbols.sha256, pdbHash);
@@ -428,7 +428,7 @@ test('product assembly refuses a worker binary whose matching PDB was not preser
     project, artifacts: { ...foundArtifacts, liveWorkerPdb: null }, symbolsRoot: '/private',
     workerExeSha256: 'a'.repeat(64), workerPdbSha256: null,
   });
-  assert.match(plan.missing.join('\n'), /CEditorPluginWorker\.pdb/);
+  assert.match(plan.missing.join('\n'), /HoSTagePluginWorker\.pdb/);
   assert.deepEqual(plan.ops, []);
 });
 
@@ -438,12 +438,12 @@ test('the editor installer ships no plug-in worker or scanner: they are HoSTage\
   const script = readFileSync(path.join(
     repoRoot, 'tools', 'scripts', 'package-installer.ps1'), 'utf8');
   const installer = readFileSync(path.join(
-    repoRoot, 'tools', 'installer', 'CEditor.iss'), 'utf8');
+    repoRoot, 'tools', 'installer', 'CONspire.iss'), 'utf8');
   const cmake = readFileSync(path.join(repoRoot, 'CMakeLists.txt'), 'utf8');
 
-  assert.doesNotMatch(installer, /CEditorPlugin(Scanner|Worker)/);
+  assert.doesNotMatch(installer, /CONspirePlugin(Scanner|Worker)/);
   assert.doesNotMatch(script, /Archive-PrivateWorkerSymbols|Stage-HostTemplate|templates\\hostage/);
-  assert.doesNotMatch(cmake, /install\(TARGETS CEditorPlugin(Scanner|Worker)[^)]*COMPONENT CEditor/);
+  assert.doesNotMatch(cmake, /install\(TARGETS CONspirePlugin(Scanner|Worker)[^)]*COMPONENT CONspire/);
   assert.doesNotMatch(installer, /\.pdb\b/i,
     'the customer installer must never collect private debug symbols');
 });
@@ -475,13 +475,13 @@ test('every shipping host entry point uses the isolated live-worker instantiator
   }
 
   const formats = readRepo('CE', 'src', 'InstrumentHost', 'HostedPluginFormats.h');
-  assert.match(worker, /AudioPluginFormatManager[\s\S]*ceditor::host::createWorkerInstance\s*\(/);
+  assert.match(worker, /AudioPluginFormatManager[\s\S]*conspire::host::createWorkerInstance\s*\(/);
   assert.match(formats, /createWorkerInstance[\s\S]*initialiseWorkerFormats \(manager, xml\)[\s\S]*manager\.createPluginInstance\s*\(/,
     'the disposable worker owns the only live third-party plug-in constructor');
   assert.doesNotMatch(worker, /enableAllBuses\s*\(/,
     'the worker must preserve negotiated buses instead of activating optional sidechains');
 
-  assert.match(cmake, /add_executable\(CEditorPluginWorker[\s\S]*PluginWorkerMain\.cpp/);
+  assert.match(cmake, /add_executable\(HoSTagePluginWorker[\s\S]*PluginWorkerMain\.cpp/);
   assert.match(cmake, /CE_HOST_COMMON_SOURCES[\s\S]*IsolatedPluginProxy\.cpp/);
   assert.match(reliabilityPanel, /\{#if failover\.isolationAvailable\}/,
     'the Health panel must distinguish an available worker from a missing one');
@@ -495,11 +495,11 @@ test('the real-VST acceptance harness is opt-in, isolated and never part of defa
   const smoke = readRepo('CE', 'tests', 'PluginWorkerRealVstSmokeMain.cpp');
   const runner = readRepo('tools', 'scripts', 'run-real-vst-acceptance.ps1');
 
-  assert.match(cmake, /option\(CEDITOR_REAL_VST_SMOKE[\s\S]*CTest\)" OFF\)/,
+  assert.match(cmake, /option\(HOSTAGE_REAL_VST_SMOKE[\s\S]*CTest\)" OFF\)/,
     'a machine-dependent installed plug-in must require an explicit configure opt-in');
-  assert.match(cmake, /add_executable\(CEditorPluginWorkerRealVstSmoke EXCLUDE_FROM_ALL/,
+  assert.match(cmake, /add_executable\(HoSTagePluginWorkerRealVstSmoke EXCLUDE_FROM_ALL/,
     'the harness must not join the ordinary build graph');
-  assert.doesNotMatch(cmake, /add_test\([^)]*CEditorPluginWorkerRealVstSmoke/,
+  assert.doesNotMatch(cmake, /add_test\([^)]*HoSTagePluginWorkerRealVstSmoke/,
     'licensed or interactive vendor plug-ins must never run in default CTest');
   assert.match(cmake, /JUCE_PLUGINHOST_VST3=0/,
     'the smoke-test host must be compiled without an in-process VST3 host');
@@ -625,7 +625,7 @@ test('each live worker joins a host-owned bounded Windows job before loading ven
   assert.match(proxy, /createHost \(jobName, error\)[\s\S]*process->start/,
     'Hostage must create and retain the job before starting the child process');
   assert.match(worker,
-    /joinCurrentProcess \(workerJobName, error\)[\s\S]*ceditor::host::createWorkerInstance\s*\(/,
+    /joinCurrentProcess \(workerJobName, error\)[\s\S]*conspire::host::createWorkerInstance\s*\(/,
     'the real worker must join before discovering or constructing vendor code');
   assert.match(stub, /joinCurrentProcess[\s\S]*MessageType::createReply/,
     'the process fixture must obey the same pre-handshake job contract');
@@ -658,7 +658,7 @@ test('unhandled live-worker faults write a fixed-ring minidump with explicit exp
   assert.match(reporter, /metadataPath[\s\S]*WriteFile/,
     'the crash path must persist its precomputed sidecar without JSON work in the handler');
   assert.match(worker,
-    /crashReporter\.install[\s\S]*ceditor::host::createWorkerInstance\s*\(/,
+    /crashReporter\.install[\s\S]*conspire::host::createWorkerInstance\s*\(/,
     'the reporter must be active before vendor construction begins');
   assert.match(service, /includeWorkerDumps[^\n]*false/,
     'support export must default worker minidumps off at the native command boundary');
@@ -679,7 +679,7 @@ test('unhandled live-worker faults write a fixed-ring minidump with explicit exp
   assert.match(cmake, /PluginWorkerCrashReporter\.cpp[\s\S]*dbghelp/,
     'worker targets must link the Windows minidump implementation');
   assert.match(cmake,
-    /ce_enable_private_release_symbols\(CEditorPluginWorker\)[\s\S]*CEditor: live VST3 worker ENABLED/,
+    /ce_enable_private_release_symbols\(HoSTagePluginWorker\)[\s\S]*CONspire: live VST3 worker ENABLED/,
     'the shipping worker must retain optimized release symbols');
   assert.match(cmake, /DEBUG:FULL[\s\S]*PDBALTPATH[\s\S]*PDB_OUTPUT_DIRECTORY_RELEASE/,
     'release symbols must be complete, path-private and written outside shippable artefacts');

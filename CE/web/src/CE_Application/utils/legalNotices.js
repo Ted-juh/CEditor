@@ -19,7 +19,7 @@ export const LICENCE_NOTICE = {
     + 'links the JUCE framework and this program\'s player, so it carries the same licence: if you '
     + 'distribute the plugin, you must make its corresponding source available to whoever receives '
     + 'it. Panels you design are your own work — the obligation is on the built plugin, not on the '
-    + '.cepanel document.',
+    + '.conspire document.',
 };
 
 /** No Authenticode certificate yet. The user's decision was: unsigned now, certificate before 1.0. */

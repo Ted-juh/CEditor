@@ -1,5 +1,5 @@
 // provision.mjs — download the pinned build toolchains (manifest.json) for THIS host platform into
-// tools/toolchains/<id>/, so CEditor can export C++/C#/Java/Python with no Visual Studio / .NET SDK /
+// tools/toolchains/<id>/, so CONspire can export C++/C#/Java/Python with no Visual Studio / .NET SDK /
 // GraalVM pre-installed. Idempotent (skips already-provisioned toolchains). The installer runs this
 // (or bundles the same dirs); the exporter resolves compilers from here. Binaries are gitignored.
 //
@@ -15,7 +15,7 @@ import { writableToolchainsRoot } from './resolveToolchain.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(readFileSync(path.join(HERE, 'manifest.json'), 'utf8')).toolchains;
-// Where to WRITE provisioned toolchains: the per-user dir (CEDITOR_TOOLCHAIN_DIR) when the app set it
+// Where to WRITE provisioned toolchains: the per-user dir (CONSPIRE_TOOLCHAIN_DIR) when the app set it
 // at runtime, else the bundled tools/toolchains dir (HERE) — used by the elevated installer + source
 // checkout. Lookups still also see the bundled dir, so install-time toolchains are never re-downloaded.
 const OUT_ROOT = writableToolchainsRoot();

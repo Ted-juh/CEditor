@@ -4,7 +4,7 @@
 #include <atomic>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Read-only audio callback. Only the first eligible onset is kept between UI polls.
 class InputSignalProbe final : public juce::AudioIODeviceCallback

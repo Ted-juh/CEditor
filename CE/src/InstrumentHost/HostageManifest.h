@@ -18,7 +18,7 @@
 //
 // juce_core only, so the host's tests drive it without a webview or the embedded web bundle.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct HostageManifest
@@ -119,7 +119,7 @@ inline bool isReservedProductId (const juce::String& appId)
 }
 
 // -- where a program keeps its data ------------------------------------------------------------
-// Every HoSTage program outside CEditor keeps its per-user data under CEditorInstrumentHost — a
+// Every HoSTage program outside CONspire keeps its per-user data under Modus Operandi/HoSTage — a
 // name from before HoSTage had one, kept because existing rigs live there. Until each product
 // knew which one it was, every built product used that folder itself, so two products on one
 // machine overwrote each other's rig, plug-in list, sound library and licence. A program that
@@ -130,7 +130,10 @@ inline bool isReservedProductId (const juce::String& appId)
 inline juce::File hostDataRoot()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-               .getChildFile ("CEditorInstrumentHost");
+#if JUCE_MAC
+               .getChildFile ("Application Support")
+#endif
+               .getChildFile ("Modus Operandi/HoSTage");
 }
 
 inline juce::File productDataDirectory (const juce::File& root, const HostageManifest& manifest)
@@ -172,4 +175,4 @@ inline void labelProductDataDirectory (const juce::File& directory, const Hostag
         file.replaceWithText (text);
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

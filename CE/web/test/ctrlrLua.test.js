@@ -1,4 +1,4 @@
-// ctrlrLua.test.js — a Ctrlr panel's Lua, run in CEditor's Lua against a stand-in for Ctrlr, and
+// ctrlrLua.test.js — a Ctrlr panel's Lua, run in CONspire's Lua against a stand-in for Ctrlr, and
 // the controls it sends for learned as device-profile parameters (ctrlrImport/ctrlrLua.js, learn.js).
 //
 // The fixture is hand-built (test/fixtures/ctrlr-minimal.panel): each Lua method in it is one case

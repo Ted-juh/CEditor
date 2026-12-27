@@ -13,7 +13,7 @@
 //   transpose      semitones added after acceptance; a result outside 0..127 drops the note-on
 //                  (and, having produced no note-on, can leave no orphan note behind).
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct PartMidiRules
@@ -26,4 +26,4 @@ struct PartMidiRules
     int transpose = 0;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

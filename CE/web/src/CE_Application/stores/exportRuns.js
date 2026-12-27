@@ -150,7 +150,7 @@ export function identityFor(panel) {
   return identityDecision({ panel, registry: get(identityRegistry) });
 }
 
-/** Open panels that share a plugin identity — a copied .cepanel, nearly always. */
+/** Open panels that share a plugin identity — a copied .conspire, nearly always. */
 export function collisions(panels) {
   return openPanelCollisions(panels);
 }

@@ -1,15 +1,15 @@
-// reconstruct.js — S3 of the Ctrlr import: the panel's layout, in CEditor's own vocabulary.
+// reconstruct.js — S3 of the Ctrlr import: the panel's layout, in CONspire's own vocabulary.
 //
 // The aim is a panel a Ctrlr user recognises at once and can edit straight away: every control where
 // it was, the type it was, with the caption, words, colours and pictures it had, bound to the
 // parameter its modulator became (harvest.js). Fonts and drawing will not match pixel for pixel —
-// JUCE's look-and-feel is not CEditor's — and Lua paint callbacks cannot come across at all; the
+// JUCE's look-and-feel is not CONspire's — and Lua paint callbacks cannot come across at all; the
 // notes say both.
 //
 // HOW CTRLR LAYS A PANEL OUT, from 482 public panels (design record, "What real panels showed"):
 //
 //   A component inside a GROUP (componentGroupName) or on a TAB page (componentTabName, componentTabId)
-//   is positioned relative to it — the group's top-left, or the tab page under the tab bar. CEditor's
+//   is positioned relative to it — the group's top-left, or the tab page under the tab bar. CONspire's
 //   containers work the same way (Children, Core.tabPageId; utils/containment.js), so the tree comes
 //   across as a tree and every rectangle is copied as written. Groups sit inside tabs, and controls
 //   inside both.
@@ -78,7 +78,7 @@ export function readItemList(text) {
 
 const ROTARY = /rotary/i;
 
-/** A Ctrlr component → the CEditor control it becomes, and why. */
+/** A Ctrlr component → the CONspire control it becomes, and why. */
 export function componentForCtrlr(node) {
   const type = String(attr(node, 'uiType', '') || attr(node, 'componentType', ''));
   const lower = type.toLowerCase();
@@ -171,7 +171,7 @@ export function planReconstruction(read, { profileId = '', deviceRole = 'primary
 
   const picture = pictureLibrary(read);
   // Layers by uid. A component writes its layer's uid at full length and the layer list a shorter
-  // form of it, so they are matched by prefix. Names are made unique: CEditor keys layers by name.
+  // form of it, so they are matched by prefix. Names are made unique: CONspire keys layers by name.
   const layers = [];
   const usedLayerNames = new Set();
   for (const layer of read.panel.layers ?? []) {

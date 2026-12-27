@@ -11,7 +11,7 @@ out=${2:?Supply a new output directory}
 [[ ! -e "$out" ]] || { echo 'Output already exists; choose a new directory.' >&2; exit 1; }
 app="$build/CEHostStandalone_artefacts/Release/HoSTage.app"
 [[ -d "$app" ]] || { echo "App missing: $app" >&2; exit 1; }
-for binary in HoSTage CEditorPluginScanner CEditorPluginWorker; do
+for binary in HoSTage HoSTagePluginScanner HoSTagePluginWorker; do
     [[ -x "$app/Contents/MacOS/$binary" ]] || { echo "Missing executable: $binary" >&2; exit 1; }
 done
 mkdir -p "$out"
@@ -25,7 +25,7 @@ if [[ -n "$profile" && "$identity" == - ]]; then
 fi
 flags=(--force --sign "$identity")
 if [[ "$identity" != - ]]; then flags+=(--options runtime --timestamp); fi
-for helper in CEditorPluginScanner CEditorPluginWorker; do
+for helper in HoSTagePluginScanner HoSTagePluginWorker; do
     /usr/bin/codesign "${flags[@]}" --entitlements "$repo/tools/macos/worker.entitlements.plist" "$app/Contents/MacOS/$helper"
 done
 /usr/bin/codesign "${flags[@]}" --entitlements "$repo/tools/macos/hostage.entitlements.plist" "$app"

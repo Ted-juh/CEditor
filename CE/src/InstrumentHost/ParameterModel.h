@@ -17,7 +17,7 @@
 // made unique by suffixing the index, and the collision is recorded as a warning instead of
 // silently letting two parameters answer to one address.
 //
-// THE SYNC is the plug-in→CEditor half of the bidirectional path (§18.4.5). Vendor editors
+// THE SYNC is the plug-in→CONspire half of the bidirectional path (§18.4.5). Vendor editors
 // and automation report through AudioProcessorListener, and those callbacks may arrive on the
 // audio thread — so the listener only marks WHICH parameter changed, into a fixed lock-free
 // FIFO, and never reads values, formats text, allocates or locks. The controlling thread
@@ -26,7 +26,7 @@
 // overflows the FIFO degrades to "treat every parameter as changed", which costs one full
 // snapshot and loses nothing.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct ParameterDescriptor
@@ -195,4 +195,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PartParameterSync)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

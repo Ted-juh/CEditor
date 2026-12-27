@@ -169,7 +169,7 @@ test('a set round-trips through its file envelope, fingerprint and all', () => {
   const envelope = createControlSetEnvelope(ivory, { author: 'Someone', license: 'MIT' });
   assert.equal(envelope.format, CONTROL_SET_PACKAGE_FORMAT);
   assert.equal(envelope.metadata.author, 'Someone');
-  assert.equal(controlSetFileName(ivory), 'ivory.ceditor-controlset.json');
+  assert.equal(controlSetFileName(ivory), 'ivory.mo-controlset.json');
 
   const back = normalizeControlSetEnvelope(JSON.stringify(envelope));
   assert.deepEqual(back.set, normalizeControlSetDefinition(ivory));
@@ -185,7 +185,7 @@ test('a set round-trips through its file envelope, fingerprint and all', () => {
 
 test('the envelope reader refuses what it cannot read rather than half reading it', () => {
   assert.equal(normalizeControlSetEnvelope('not json'), null);
-  assert.equal(normalizeControlSetEnvelope({ format: 'ceditor-component', set: ivory }), null);
+  assert.equal(normalizeControlSetEnvelope({ format: 'mo-component', set: ivory }), null);
   assert.equal(normalizeControlSetEnvelope({ format: CONTROL_SET_PACKAGE_FORMAT, formatVersion: 99, set: ivory }), null);
   assert.equal(normalizeControlSetEnvelope({ format: CONTROL_SET_PACKAGE_FORMAT, set: { id: 'x' } }), null);
   // A hand-written file with no metadata is still a set.
@@ -240,7 +240,7 @@ test('importing a set file puts it in the library and the open document; choosin
 
   const bad = importControlSetText('{"format":"something-else"}');
   assert.equal(bad.ok, false);
-  assert.match(bad.error, /ceditor-controlset/);
+  assert.match(bad.error, /mo-controlset/);
 
   // Export gives the file back, with the library's copy of the set.
   const exported = exportControlSetEnvelope('parchment');
@@ -294,7 +294,7 @@ test('one of your own sets can be the default, and a new panel carries it so it 
     assert.equal(saved.controlSet.id, 'vellum');
     assert.equal(saved.controlSets[0].name, 'Vellum');
     controlSetLibrary.set([]);
-    const reopened = deserializePanel(JSON.stringify(saved), '/tmp/v.cepanel', 'v');
+    const reopened = deserializePanel(JSON.stringify(saved), '/tmp/v.conspire', 'v');
     assert.equal(resolveToken('accent', controlSetForPanel(reopened)), 'FF7A3E9A');
 
     // A default nobody has any more starts the panel on the base set instead of a missing name.
@@ -346,7 +346,7 @@ test('choosing a library set copies it into the document; a built-in is not copi
 
   // A reader with an empty library still sees Vellum, because the file carries it.
   controlSetLibrary.set([]);
-  const reopened = deserializePanel(JSON.stringify(saved), '/tmp/x.cepanel', 'x');
+  const reopened = deserializePanel(JSON.stringify(saved), '/tmp/x.conspire', 'x');
   assert.equal(controlSetForPanel({ ...reopened, controlSet: { id: 'vellum' } }).name, 'Vellum');
 
   // And "keep in library" is a deliberate step, not a side effect of opening.
@@ -361,7 +361,7 @@ test('choosing a library set copies it into the document; a built-in is not copi
 test('a panel with no carried sets writes no controlSets key', () => {
   const saved = JSON.parse(serializePanel({ ...createPanel(), id: 1 }));
   assert.equal('controlSets' in saved, false);
-  assert.deepEqual(deserializePanel(JSON.stringify(saved), '/tmp/y.cepanel', 'y').controlSets, []);
+  assert.deepEqual(deserializePanel(JSON.stringify(saved), '/tmp/y.conspire', 'y').controlSets, []);
 });
 
 // ---------------------------------------------------------------------------------------------

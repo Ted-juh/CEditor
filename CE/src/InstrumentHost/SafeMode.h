@@ -37,7 +37,7 @@
 //
 // juce_core only: this is a small persisted decision, and the tests drive it on any machine.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class SafeMode
@@ -241,7 +241,7 @@ private:
         root->setProperty ("suspects", entries);
 
         dataDirectory.createDirectory();
-        (void) ceditor::writeTextAtomically (stateFile(),
+        (void) conspire::writeTextAtomically (stateFile(),
                                              juce::JSON::toString (juce::var (root)));
     }
 
@@ -250,4 +250,4 @@ private:
     juce::Array<Suspect> suspectList;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

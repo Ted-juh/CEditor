@@ -8,7 +8,7 @@ if not exist "%EXE%" (
     exit /b 1
 )
 echo Machined Metal - CTRL49 screen preset
-echo Close HoSTage / CEditor, VIP and your DAW before starting.
+echo Close HoSTage / CONspire, VIP and your DAW before starting.
 echo Page Left / Right: Controls, Mixer, Envelope.
 echo E1-E4: knobs or ADSR. E1-E8: mixer faders. Ctrl+C: stop.
 echo Demonstration values only; no synth output.

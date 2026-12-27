@@ -8,7 +8,7 @@
 //
 // Isolation: an interpreter per instance. Two copies of a panel, or two panels, in one DAW or one
 // process share nothing through Python: each instance has its own sub-interpreter, so its own
-// sys.modules, builtins and everything its scripts import or change, and its own `ceditor` bridge
+// sys.modules, builtins and everything its scripts import or change, and its own `conspire` bridge
 // module, whose state names the instance — a call from a script reaches its own instance's host and
 // no other. Within an instance each script is exec'd into its OWN namespace dict, exactly like Lua's
 // sol::environment and the per-script QuickJS scope, so two scripts can both `def onValueChanged(...)`
@@ -30,9 +30,9 @@
 // thread state current and lets it go on the way out, so another instance (or another component
 // using Python) can run between calls. The audio thread never touches this.
 //
-// Requires Python3::Python 3.12 or later (CMake, behind CEDITOR_PYTHON) — Py_NewInterpreterFromConfig,
+// Requires Python3::Python 3.12 or later (CMake, behind CONSPIRE_PYTHON) — Py_NewInterpreterFromConfig,
 // which is what allows an interpreter without threads, and a per-thread current thread state. Stdlib
-// search path: env CEDITOR_PYTHONHOME, else a `PythonRuntime` folder next to the host binary (what the
+// search path: env CONSPIRE_PYTHONHOME, else a `PythonRuntime` folder next to the host binary (what the
 // exporter bundles, 3.13), else the build-time default.
 
 #define PY_SSIZE_T_CLEAN
@@ -73,7 +73,7 @@
  #include <dlfcn.h>     // dladdr — resolve THIS plugin's own folder from a local symbol
 #endif
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 
 class PythonScriptEngine; // defined below; the anon-namespace globals + native fns refer to it.
@@ -82,7 +82,7 @@ namespace
 {
 
 // --- Which instance a bridge call belongs to -----------------------------------------------------
-// Each instance runs its scripts in an interpreter of its own, whose `ceditor` module is its own
+// Each instance runs its scripts in an interpreter of its own, whose `conspire` module is its own
 // too, and the module's state names the instance. Every bridge call arrives with its module, so it
 // reaches the host of the instance whose script made it, whatever else is running. These used to
 // be two process-wide pointers, re-aimed at whichever instance had last been entered.
@@ -255,7 +255,7 @@ juce::var pyToVar (PyObject* o)
     return {};
 }
 
-// --- native `ceditor` module: the host bridge -------------------------------------------------
+// --- native `conspire` module: the host bridge -------------------------------------------------
 PyObject* api_set (PyObject* self, PyObject* args)
 {
     const char* path = nullptr; PyObject* value = nullptr; PyObject* opts = nullptr;
@@ -577,14 +577,14 @@ PyMethodDef apiMethods[] = {
 // Not imported: each instance makes its own module from this and puts it in its interpreter's
 // sys.modules before any script runs, so the state each one carries is that instance's.
 PyModuleDef apiModuleDef = {
-    PyModuleDef_HEAD_INIT, "ceditor", "CEditor panel host bridge", (Py_ssize_t) sizeof (BridgeOwner),
+    PyModuleDef_HEAD_INIT, "conspire", "CONspire panel host bridge", (Py_ssize_t) sizeof (BridgeOwner),
     apiMethods, nullptr, nullptr, nullptr, nullptr
 };
 
-// --- Python prelude: globals wrapping `ceditor` + helpers (parity with Lua/JS) -----------------
+// --- Python prelude: globals wrapping `conspire` + helpers (parity with Lua/JS) -----------------
 const char* kPrelude = R"PY(
 # @module -
-import ceditor as __api
+import conspire as __api
 # on()/off() first: the prelude's own sections register listeners at load (onTransport, onTimer), and
 # with these defined further down every Python script stopped at load with "name 'on' is not
 # defined" from 23 September until it was found.
@@ -8170,8 +8170,8 @@ namespace
 // accumulates what we found, surfaced into the script log so a failure is debuggable in-host.
 juce::String resolvePythonHome (juce::String& diag)
 {
-    if (auto env = juce::SystemStats::getEnvironmentVariable ("CEDITOR_PYTHONHOME", {}); env.isNotEmpty())
-    { diag << "env CEDITOR_PYTHONHOME=" << env; return env; }
+    if (auto env = juce::SystemStats::getEnvironmentVariable ("CONSPIRE_PYTHONHOME", {}); env.isNotEmpty())
+    { diag << "env CONSPIRE_PYTHONHOME=" << env; return env; }
 
     // In a PLUGIN the process exe is the HOST (reaper.exe), so currentExecutableFile is wrong. Get
     // the directory of THIS module (the plugin DLL / this code) instead, so we find the bundled runtime.
@@ -8615,7 +8615,7 @@ private:
 
     /** Anti-flood / loop guard (parity with Lua's instruction hook and JS's QuickJS interrupt).
         When an entry into this instance's interpreter overruns its budget, this thread takes the
-        GIL with a thread state of its own in that interpreter and raises `ceditor.TimeLimit` in the
+        GIL with a thread state of its own in that interpreter and raises `conspire.TimeLimit` in the
         instance's thread, which unwinds the runaway handler at its next bytecode; it does so again
         every quarter second while the entry still runs, for a loop that caught it. TimeLimit is a
         BaseException, so `except Exception:` does not catch it.
@@ -8732,7 +8732,7 @@ private:
 
     /** An interpreter of this instance's own, sharing nothing with any other instance but the
         runtime: its own modules (sys.modules, builtins, everything a script imports or changes),
-        and its own `ceditor` module, whose state names this instance. Threads are not allowed in
+        and its own `conspire` module, whose state names this instance. Threads are not allowed in
         it, as they are not in Pyodide with the window open: one would outlive the instance, and
         an interpreter cannot end while a thread of its own still runs. */
     void createInterpreter()
@@ -8771,11 +8771,11 @@ private:
 
         // `created` is current now, so this is its sys.modules.
         bridge = PyModule_Create (&apiModuleDef);
-        timeLimit = bridge != nullptr ? PyErr_NewException ("ceditor.TimeLimit", PyExc_BaseException, nullptr) : nullptr;
+        timeLimit = bridge != nullptr ? PyErr_NewException ("conspire.TimeLimit", PyExc_BaseException, nullptr) : nullptr;
         PyObject* modules = PyImport_GetModuleDict();   // borrowed
         if (timeLimit == nullptr || modules == nullptr
             || PyModule_AddObjectRef (bridge, "TimeLimit", timeLimit) != 0
-            || PyDict_SetItemString (modules, "ceditor", bridge) != 0)
+            || PyDict_SetItemString (modules, "conspire", bridge) != 0)
         {
             initInfo = "Python: this instance's bridge could not be set up: " + fetchPyError();
             juce::Logger::writeToLog ("[python] " + initInfo);
@@ -8880,9 +8880,9 @@ private:
     juce::String initInfo;                        // why init failed (or where the stdlib was found) — for the log
     PyThreadState* sub = nullptr;                 // this instance's interpreter, by its thread state
     unsigned long threadId = 0;                   // that thread state's, which the watchdog raises in
-    PyObject* bridge = nullptr;                   // its `ceditor` module (owned)
+    PyObject* bridge = nullptr;                   // its `conspire` module (owned)
     BridgeOwner* bridgeOwner = nullptr;           // that module's state
-    PyObject* timeLimit = nullptr;                // ceditor.TimeLimit (owned)
+    PyObject* timeLimit = nullptr;                // conspire.TimeLimit (owned)
     std::map<juce::String, PyObject*> namespaces; // scriptId -> namespace dict (owned ref)
     std::vector<Listener> listeners;
     mutable Watchdog watchdog;
@@ -8916,4 +8916,4 @@ PyObject* api_off (PyObject* self, PyObject* args)
 
 std::unique_ptr<ScriptEngine> createPythonEngine() { return std::make_unique<PythonScriptEngine>(); }
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

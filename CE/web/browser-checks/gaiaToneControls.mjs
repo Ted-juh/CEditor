@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { deserializePanel, serializePanel } from '../src/CE_Application/stores/panelModel.js';
 import { PATCH_TONE } from '../../../tools/scripts/qa/roland-gaia/address-map.mjs';
 
-const saved=deserializePanel(await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel',import.meta.url),'utf8'));
+const saved=deserializePanel(await readFile(new URL('../../panels/Roland GAIA SH-01.conspire',import.meta.url),'utf8'));
 // The saved panel as generated. applyToneControls is a generator pass over the flat, dotted layout
 // that exists only before sectioning; the saved panel already carries its result.
 const panel=saved;

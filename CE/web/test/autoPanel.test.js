@@ -27,7 +27,7 @@ import { createPanel, deserializePanel, serializePanel } from '../src/CE_Applica
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const loadProfile = (name) =>
-  JSON.parse(readFileSync(join(REPO, 'CE/profiles/test', `${name}.ceditor-device.json`), 'utf8'));
+  JSON.parse(readFileSync(join(REPO, 'CE/profiles/test', `${name}.mo-device.json`), 'utf8'));
 
 const GAIA = loadProfile('roland-gaia-sh01');
 const SMALL = loadProfile('roland-gaia-dpd');

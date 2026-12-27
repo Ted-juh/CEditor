@@ -1,9 +1,9 @@
 // prepare-export-panel.mjs — write the export payload a plug-in is built from.
 //
-//   node tools/scripts/prepare-export-panel.mjs <saved.cepanel> <out.cepanel>
+//   node tools/scripts/prepare-export-panel.mjs <saved.conspire> <out.conspire>
 //
 // For building the player by hand with -DCE_VST_PANEL_PATH (CLAUDE.md, "Validating the plug-in"):
-// a saved .cepanel stores controls as differences from their defaults and carries no defaults to
+// a saved .conspire stores controls as differences from their defaults and carries no defaults to
 // rebuild them from, which the payload does (tools/scripts/lib/exportDocument.mjs). The exporters
 // do this themselves. Rendered looks are baked too, in headless Chromium (lib/bakeRenderedLooks.mjs
 // says which); without one they are not, and it says so.
@@ -14,7 +14,7 @@ import { exportSizeReport, formatExportSizeReport } from './lib/exportSizeReport
 
 const [input, output] = process.argv.slice(2);
 if (!input || !output) {
-  console.error('Usage: node tools/scripts/prepare-export-panel.mjs <saved.cepanel> <out.cepanel>');
+  console.error('Usage: node tools/scripts/prepare-export-panel.mjs <saved.conspire> <out.conspire>');
   process.exit(2);
 }
 const doc = await exportFormFor(JSON.parse(readFileSync(input, 'utf8')), path.resolve(input));

@@ -21,7 +21,7 @@
 //
 // juce_core only, so a plain test executable can prove it.
 
-namespace ceditor::host::patchDiff
+namespace conspire::host::patchDiff
 {
 
 struct Difference
@@ -135,4 +135,4 @@ inline juce::var toVar (const Result& result)
     return juce::var (root);
 }
 
-} // namespace ceditor::host::patchDiff
+} // namespace conspire::host::patchDiff

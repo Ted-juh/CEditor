@@ -1,7 +1,7 @@
 @echo off
 REM Font probe: lists the CTRL49's fonts (asset type 15) and writes one line in each of the
 REM sixteen font indexes, so the screen shows which faces exist. Read-only: it only asks whether
-REM an asset exists and draws text. Close HoSTage / CEditor, VIP and your DAW first; only one
+REM an asset exists and draws text. Close HoSTage / CONspire, VIP and your DAW first; only one
 REM program can own the screen. Ctrl+C (or closing this window) hands the keyboard back.
 
 setlocal
@@ -17,7 +17,7 @@ if not exist "%EXE%" (
     exit /b 1
 )
 
-"%EXE%" "%HERE%CEditor_Font_Probe.lua" "%HERE%knob_strip.png"
+"%EXE%" "%HERE%CONspire_Font_Probe.lua" "%HERE%knob_strip.png"
 
 echo.
 echo (exit code %ERRORLEVEL%)

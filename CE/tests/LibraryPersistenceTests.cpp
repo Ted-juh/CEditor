@@ -8,7 +8,7 @@
 // only evidence is a library that is suddenly small. So what could not be read is moved aside,
 // whole, and only then is anything new started.
 //
-// THE SECOND is that a change is never lost to another CEditor process. The JSON index answered
+// THE SECOND is that a change is never lost to another CONspire process. The JSON index answered
 // that by refusing a stale save and writing a copy of the whole library beside it — and went on
 // refusing for the rest of the session. The store answers it by merging at the level of a field,
 // adding usage counts rather than overwriting them, and keeping a journal it could not write
@@ -25,7 +25,7 @@
 
 #include <iostream>
 
-using namespace ceditor::host;
+using namespace conspire::host;
 
 namespace
 {
@@ -39,7 +39,7 @@ void check (bool condition, const char* message)
 juce::File makeTempDir (const juce::String& name)
 {
     auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                   .getChildFile ("ceditor-library-persistence-tests")
+                   .getChildFile ("conspire-library-persistence-tests")
                    .getChildFile (name);
     dir.deleteRecursively();
     dir.createDirectory();
@@ -177,7 +177,7 @@ void testWriteFailureLeavesTheGoodFileAlone()
     blocked.createDirectory();
     blocked.getChildFile ("occupant.txt").replaceWithText ("still here");
 
-    check (! ceditor::writeTextAtomically (blocked, "{}"), "an impossible write reports false");
+    check (! conspire::writeTextAtomically (blocked, "{}"), "an impossible write reports false");
     check (blocked.getChildFile ("occupant.txt").loadFileAsString() == "still here",
            "and what was there is untouched");
 
@@ -189,7 +189,7 @@ void testWriteFailureLeavesTheGoodFileAlone()
     // whole document on disk rather than however much of it fitted.
     const auto good = dir.getChildFile ("good.json");
     const juce::String text ("{ \"records\": [] }");
-    check (ceditor::writeTextAtomically (good, text), "a possible write reports true");
+    check (conspire::writeTextAtomically (good, text), "a possible write reports true");
     check (good.loadFileAsString() == text, "and the whole document lands");
 
     dir.deleteRecursively();
@@ -401,7 +401,7 @@ void testStoreRoundTripsEveryField()
     check (querySql (database, "SELECT typeof(state) FROM versions WHERE version_id = 'v2'") == "text",
            "and one in any other encoding is kept exactly as the text it was");
     check (querySql (database, "PRAGMA journal_mode") == "wal",
-           "the database is in WAL mode, so another CEditor can read while this one writes");
+           "the database is in WAL mode, so another CONspire can read while this one writes");
 
     dir.deleteRecursively();
 }
@@ -566,12 +566,12 @@ void testStoreSetsAsideAnUnreadableDatabase()
 
 void testStoreLeavesANewerDatabaseAlone()
 {
-    std::cout << "\na database from a newer CEditor is left alone" << std::endl;
+    std::cout << "\na database from a newer CONspire is left alone" << std::endl;
 
     const auto dir = makeTempDir ("store-newer");
     const auto database = dir.getChildFile ("library.db");
     seedDatabase (database, { "Mine" });
-    check (execSql (database, "PRAGMA user_version = 99"), "a newer CEditor has been here");
+    check (execSql (database, "PRAGMA user_version = 99"), "a newer CONspire has been here");
     const auto before = bytesOf (database);
 
     Library library;

@@ -7,7 +7,7 @@
  * the forwarding must not depend on. Real key presses, and what the page sends as 'hostKey':
  *
  *   off       without PlayerHost's word (window.__CE_PLAYER_SESSION__.hostKeys) the page keeps every
- *             key, as it does in the CEditor Player app and off Windows
+ *             key, as it does in the CONspire Player app and off Windows
  *   space     Space, with nothing focused, goes to the host as a key-down and a key-up, and the
  *             page does nothing with it
  *   shortcut  Ctrl+S goes, with Ctrl

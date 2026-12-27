@@ -15,7 +15,7 @@
 // compares all sixteen bytes.
 //
 // The second thing tested is drift. The runtime derivation has to reproduce the exporter's fallback
-// chain in tools/scripts/export-panel-vst3.mjs exactly — 'Tedjuh', 'Tdjh', '1.0.0', the 'x' padding,
+// chain in tools/scripts/export-panel-vst3.mjs exactly — 'Modus Operandi', 'MdOp', '1.0.0', the 'x' padding,
 // the pluginName/name/constructed-default order. A difference in any one of them is a different
 // string into the hash, so a different pluginCode, so a different FUID, silently. Each is pinned.
 
@@ -52,9 +52,9 @@ juce::String toHex (const InterfaceId& id)
 /** Write a panel document to a temp directory and read identity back out of it. */
 struct TempPanel
 {
-    explicit TempPanel (const juce::String& json, const juce::String& fileName = "panel.cepanel")
+    explicit TempPanel (const juce::String& json, const juce::String& fileName = "panel.conspire")
         : directory (juce::File::getSpecialLocation (juce::File::tempDirectory)
-                         .getChildFile ("ceditor-sidecar-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30))))
+                         .getChildFile ("conspire-sidecar-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30))))
     {
         directory.createDirectory();
         directory.getChildFile (fileName).replaceWithText (json);
@@ -62,11 +62,11 @@ struct TempPanel
 
     ~TempPanel() { directory.deleteRecursively(); }
 
-    ceditor::exporter::SidecarIdentity read() const
+    conspire::exporter::SidecarIdentity read() const
     {
         // A module file that does not exist: the lookup only ever uses its parent directory, and a
         // real plugin binary is not something a unit test can produce.
-        return ceditor::exporter::readIdentityBesideModule (directory.getChildFile ("CEditorPlayer.vst3"));
+        return conspire::exporter::readIdentityBesideModule (directory.getChildFile ("CONspirePlayer.vst3"));
     }
 
     juce::File directory;
@@ -75,7 +75,7 @@ struct TempPanel
 const char* kPanel = R"JSON({
   "name": "GAIA Filter",
   "panelGuid": "7f3a1c22-90ab-4d0e-9c11-5e6b2f88a301",
-  "exportSettings": { "pluginName": "GAIA Filter", "vendor": "Tedjuh", "manufacturerCode": "Tdjh", "version": "1.0.0" },
+  "exportSettings": { "pluginName": "GAIA Filter", "vendor": "Modus Operandi", "manufacturerCode": "MdOp", "version": "1.0.0" },
   "controls": []
 })JSON";
 } // namespace
@@ -97,8 +97,8 @@ int main()
         // What a per-panel compile would have produced: the exporter passes these two 4-char codes
         // to CMake, JUCEUtils packs each into a uint32, and JUCE builds the id from them.
         const auto compiled = juce::VST3ClientExtensions::convertJucePluginId (
-            ceditor::exporter::fourccFromCode ("Tdjh"),
-            ceditor::exporter::fourccFromCode (sidecar.identity.pluginCode),
+            conspire::exporter::fourccFromCode ("MdOp"),
+            conspire::exporter::fourccFromCode (sidecar.identity.pluginCode),
             InterfaceType::component);
 
         const auto runtime = juce::VST3ClientExtensions::convertJucePluginId (
@@ -114,8 +114,8 @@ int main()
                            InterfaceType::processor, InterfaceType::compatibility, InterfaceType::ara })
         {
             const auto a = juce::VST3ClientExtensions::convertJucePluginId (
-                ceditor::exporter::fourccFromCode ("Tdjh"),
-                ceditor::exporter::fourccFromCode (sidecar.identity.pluginCode), type);
+                conspire::exporter::fourccFromCode ("MdOp"),
+                conspire::exporter::fourccFromCode (sidecar.identity.pluginCode), type);
             const auto b = juce::VST3ClientExtensions::convertJucePluginId (
                 sidecar.manufacturerCode, sidecar.pluginCode, type);
             if (a != b) allTypes = false;
@@ -126,12 +126,12 @@ int main()
     // The fourcc packing is JUCEUtils.cmake's, reproduced. "Cep1" is the repo's own default plugin
     // code, and 0x43657031 is what _juce_to_char_literal writes for it.
     {
-        check (ceditor::exporter::fourccFromCode ("Cep1") == 0x43657031u,
+        check (conspire::exporter::fourccFromCode ("Cep1") == 0x43657031u,
                "fourccFromCode packs four ASCII bytes big-endian, as JUCE's CMake does");
-        check (ceditor::exporter::fourccFromCode ("Tdjh") == 0x54646A68u, "  'Tdjh' -> 0x54646A68");
-        check (ceditor::exporter::fourccFromCode ("ab") == 0x61620000u,
+        check (conspire::exporter::fourccFromCode ("MdOp") == 0x4D644F70u, "  'MdOp' -> 0x4D644F70");
+        check (conspire::exporter::fourccFromCode ("ab") == 0x61620000u,
                "  a short code is zero-padded on the right, not space-padded");
-        check (ceditor::exporter::fourccFromCode ("abcdef") == 0x61626364u, "  a long code is truncated to four");
+        check (conspire::exporter::fourccFromCode ("abcdef") == 0x61626364u, "  a long code is truncated to four");
     }
 
     // The identity bytes really are the last eight of the id — the fact the whole approach rests on.
@@ -148,15 +148,15 @@ int main()
     // The canonical fixture, the other half of a cross-language pin.
     //
     // 'HlSQ' is the value exportIdentity.test.js and PanelExportIdentityTests.cpp both assert for
-    // (guid-AAAA-1111, GAIA Filter, Tedjuh, Tdjh, 1.0.0). Reaching it from a DOCUMENT rather than
+    // (guid-AAAA-1111, GAIA Filter, Modus Operandi, MdOp, 1.0.0). Reaching it from a DOCUMENT rather than
     // from five arguments is what proves this file's fallback chain agrees with the JavaScript one
     // in panelIdentityInputs.js -- the two cannot share code, so they share an expectation instead.
     {
         TempPanel canonical { R"JSON({
           "name": "GAIA Filter",
           "panelGuid": "guid-AAAA-1111",
-          "exportSettings": { "pluginName": "GAIA Filter", "vendor": "Tedjuh",
-                              "manufacturerCode": "Tdjh", "version": "1.0.0" }
+          "exportSettings": { "pluginName": "GAIA Filter", "vendor": "Modus Operandi",
+                              "manufacturerCode": "MdOp", "version": "1.0.0" }
         })JSON" };
         check (canonical.read().identity.pluginCode == "HlSQ",
                "the canonical fixture reaches the canonical pluginCode through a document");
@@ -194,20 +194,20 @@ int main()
         TempPanel bare { R"JSON({ "name": "Bare", "panelGuid": "abc-123", "controls": [] })JSON" };
         const auto id = bare.read();
         check (id.valid, "a panel with no exportSettings still derives an identity");
-        check (id.identity.vendorName == "Tedjuh", "  vendor falls back to Tedjuh");
-        check (id.identity.manufacturerCode == "Tdjh", "  manufacturer code falls back to Tdjh");
+        check (id.identity.vendorName == "Modus Operandi", "  vendor falls back to Modus Operandi");
+        check (id.identity.manufacturerCode == "MdOp", "  manufacturer code falls back to MdOp");
         check (id.identity.version == "1.0.0", "  version falls back to 1.0.0");
         check (id.identity.productName == "Bare", "  product name falls back to the panel's name");
     }
 
     {
-        TempPanel unnamed { R"JSON({ "panelGuid": "abc-123", "controls": [] })JSON", "Custom Name.cepanel" };
-        check (unnamed.read().identity.productName == "CEditor Custom Name",
+        TempPanel unnamed { R"JSON({ "panelGuid": "abc-123", "controls": [] })JSON", "Custom Name.conspire" };
+        check (unnamed.read().identity.productName == "CONspire Custom Name",
                "with no name at all, the product name is built from the file name");
     }
 
     {
-        TempPanel shortCode { juce::String (kPanel).replace ("\"manufacturerCode\": \"Tdjh\"",
+        TempPanel shortCode { juce::String (kPanel).replace ("\"manufacturerCode\": \"MdOp\"",
                                                             "\"manufacturerCode\": \"Ab\"") };
         check (shortCode.read().identity.manufacturerCode == "Abxx",
                "a short manufacturer code is padded with 'x' to four, as the exporter pads it");
@@ -237,15 +237,15 @@ int main()
         // Two panels beside one binary has no right answer, and picking one would mean a plugin
         // whose FUID changes when somebody drops a file in the folder.
         TempPanel two { kPanel };
-        two.directory.getChildFile ("second.cepanel").replaceWithText (kPanel);
+        two.directory.getChildFile ("second.conspire").replaceWithText (kPanel);
         check (! two.read().valid, "two panels beside the module is refused, not guessed at");
     }
 
     {
         const auto empty = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                               .getChildFile ("ceditor-sidecar-empty-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+                               .getChildFile ("conspire-sidecar-empty-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
         empty.createDirectory();
-        check (! ceditor::exporter::readIdentityBesideModule (empty.getChildFile ("x.vst3")).valid,
+        check (! conspire::exporter::readIdentityBesideModule (empty.getChildFile ("x.vst3")).valid,
                "no panel beside the module yields no identity");
         empty.deleteRecursively();
     }
@@ -258,37 +258,37 @@ int main()
 
     {
         const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                              .getChildFile ("ceditor-bundle-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
-        const auto bundle = root.getChildFile ("CEditorPlayer.vst3");
+                              .getChildFile ("conspire-bundle-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+        const auto bundle = root.getChildFile ("CONspirePlayer.vst3");
         const auto archDir = bundle.getChildFile ("Contents").getChildFile ("x86_64-win");
         archDir.createDirectory();
-        const auto binary = archDir.getChildFile ("CEditorPlayer.vst3");
+        const auto binary = archDir.getChildFile ("CONspirePlayer.vst3");
         binary.replaceWithText ("not really a dll");
 
         // At the bundle root, which is where a user would drop it.
-        bundle.getChildFile ("panel.cepanel").replaceWithText (kPanel);
-        check (ceditor::exporter::readIdentityBesideModule (binary).valid,
+        bundle.getChildFile ("panel.conspire").replaceWithText (kPanel);
+        check (conspire::exporter::readIdentityBesideModule (binary).valid,
                "a panel at the VST3 bundle root is found from the nested binary");
 
         // Contents/Resources, the VST3 convention.
-        bundle.getChildFile ("panel.cepanel").deleteFile();
+        bundle.getChildFile ("panel.conspire").deleteFile();
         const auto resources = bundle.getChildFile ("Contents").getChildFile ("Resources");
         resources.createDirectory();
-        resources.getChildFile ("panel.cepanel").replaceWithText (kPanel);
-        check (ceditor::exporter::readIdentityBesideModule (binary).valid,
+        resources.getChildFile ("panel.conspire").replaceWithText (kPanel);
+        check (conspire::exporter::readIdentityBesideModule (binary).valid,
                "  and one in Contents/Resources is found too");
 
         // Nearest wins: a panel beside the binary beats the one further out.
         const auto near = juce::String (kPanel).replace ("7f3a1c22", "cafe9999");
-        archDir.getChildFile ("panel.cepanel").replaceWithText (near);
-        const auto nearest = ceditor::exporter::readIdentityBesideModule (binary);
-        const auto expected = ceditor::exporter::identityFromPanelDocument (juce::JSON::parse (near), {});
+        archDir.getChildFile ("panel.conspire").replaceWithText (near);
+        const auto nearest = conspire::exporter::readIdentityBesideModule (binary);
+        const auto expected = conspire::exporter::identityFromPanelDocument (juce::JSON::parse (near), {});
         check (nearest.pluginCode == expected.pluginCode,
                "  a panel beside the binary wins over one further out");
 
         // An ambiguous directory refuses rather than silently resolving to the next candidate.
-        archDir.getChildFile ("second.cepanel").replaceWithText (kPanel);
-        check (! ceditor::exporter::readIdentityBesideModule (binary).valid,
+        archDir.getChildFile ("second.conspire").replaceWithText (kPanel);
+        check (! conspire::exporter::readIdentityBesideModule (binary).valid,
                "  two panels in the nearest directory refuses, rather than falling through");
 
         root.deleteRecursively();
@@ -302,7 +302,7 @@ int main()
     {
         TempPanel panel { kPanel };
         const auto id = panel.read();
-        check (id.identity.clapId.startsWith ("com.tedjuh.gaia-filter."),
+        check (id.identity.clapId.startsWith ("com.modus-operandi.gaia-filter."),
                "the CLAP id is derived from the same GUID: " + id.identity.clapId);
         check (id.identity.auSubtype.isNotEmpty() && id.identity.auSubtype != id.identity.pluginCode,
                "the AU subtype is derived too, and is independent of the plugin code");
@@ -316,37 +316,37 @@ int main()
     {
         TempPanel panel { kPanel };
         const auto sidecar = panel.read();
-        const auto descriptor = ceditor::clapDescriptorFrom (sidecar);
-        const auto compiled = ceditor::exporter::deriveIdentity ("7f3a1c22-90ab-4d0e-9c11-5e6b2f88a301",
-                                                                "GAIA Filter", "Tedjuh", "Tdjh", "1.0.0");
+        const auto descriptor = conspire::clapDescriptorFrom (sidecar);
+        const auto compiled = conspire::exporter::deriveIdentity ("7f3a1c22-90ab-4d0e-9c11-5e6b2f88a301",
+                                                                "GAIA Filter", "Modus Operandi", "MdOp", "1.0.0");
         check (descriptor.valid && descriptor.id == compiled.clapId.toStdString(),
                "the CLAP descriptor's id is the one a per-panel build bakes: " + juce::String (descriptor.id));
-        check (descriptor.name == "GAIA Filter" && descriptor.vendor == "Tedjuh" && descriptor.version == "1.0.0",
+        check (descriptor.name == "GAIA Filter" && descriptor.vendor == "Modus Operandi" && descriptor.version == "1.0.0",
                "  with the panel's product name, vendor and version");
 
         TempPanel noGuid { R"JSON({ "name": "Nameless", "controls": [] })JSON" };
-        check (! ceditor::clapDescriptorFrom (noGuid.read()).valid,
+        check (! conspire::clapDescriptorFrom (noGuid.read()).valid,
                "a panel with no GUID gives no descriptor, so the template reports no plugin");
     }
 
     // ---------------------------------------------------------------- the LV2 template
     //
     // A prebuilt .lv2 reports the URI of the panel beside it (Lv2SidecarIdentity.h). It must be the
-    // one the compiling exporter passes as CE_LV2_URI, urn:ceditor:<clapId>, or a session saved
+    // one the compiling exporter passes as CE_LV2_URI, urn:conspire:<clapId>, or a session saved
     // against one build stops finding the other. Unlike the CLAP, a template with no panel keeps
     // its compiled identity: the template build generates its own Turtle files from the bare binary.
     {
         TempPanel panel { kPanel };
         const auto sidecar = panel.read();
-        const auto lv2 = ceditor::lv2IdentityFrom (sidecar);
-        check (lv2.valid && lv2.uri == "urn:ceditor:" + sidecar.identity.clapId.toStdString(),
-               "the LV2 URI is urn:ceditor: and the CLAP id, as the compiling exporter passes it: " + juce::String (lv2.uri));
-        check (lv2.uri == "urn:ceditor:com.tedjuh.gaia-filter.983f0fe7", "  pinned, so a change to the rule shows here");
-        check (lv2.name == "GAIA Filter" && lv2.vendor == "Tedjuh" && lv2.version == "1.0.0",
+        const auto lv2 = conspire::lv2IdentityFrom (sidecar);
+        check (lv2.valid && lv2.uri == "urn:conspire:" + sidecar.identity.clapId.toStdString(),
+               "the LV2 URI is urn:conspire: and the CLAP id, as the compiling exporter passes it: " + juce::String (lv2.uri));
+        check (lv2.uri == "urn:conspire:com.modus-operandi.gaia-filter.983f0fe7", "  pinned, so a change to the rule shows here");
+        check (lv2.name == "GAIA Filter" && lv2.vendor == "Modus Operandi" && lv2.version == "1.0.0",
                "  with the panel's product name, vendor and version");
 
         TempPanel noGuid { R"JSON({ "name": "Nameless", "controls": [] })JSON" };
-        check (! ceditor::lv2IdentityFrom (noGuid.read()).valid,
+        check (! conspire::lv2IdentityFrom (noGuid.read()).valid,
                "a panel with no GUID gives no LV2 identity, so the compiled one stands");
     }
 
@@ -357,7 +357,7 @@ int main()
     {
         const auto members = [] (const char* json)
         {
-            return ceditor::exporter::topLevelMembers (json, json + std::strlen (json), { "panelGuid", "name", "exportSettings" });
+            return conspire::exporter::topLevelMembers (json, json + std::strlen (json), { "panelGuid", "name", "exportSettings" });
         };
 
         const auto fast = members (kPanel);

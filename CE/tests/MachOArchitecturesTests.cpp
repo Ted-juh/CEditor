@@ -5,7 +5,7 @@
 
 int main()
 {
-    using ceditor::host::machOArchitectures;
+    using conspire::host::machOArchitectures;
     const auto check = [] (bool condition) { if (! condition) throw std::runtime_error ("Mach-O architecture check failed"); };
     std::array<std::uint8_t, 72> bytes {};
     auto put = [&] (size_t offset, std::uint32_t value, bool little = false)

@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 struct RackSlotView
@@ -102,4 +102,4 @@ std::string browseLineForDisplay (const surface::BrowseEntry& entry);
     anyone had to look at the hardware. */
 std::string browseTitleForDisplay (const std::string& title);
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

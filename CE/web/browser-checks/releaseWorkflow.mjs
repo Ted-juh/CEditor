@@ -117,7 +117,7 @@ try {
   await page.getByLabel('MIDI output', { exact: true }).selectOption('test-output');
   assert.equal((await page.evaluate(() => window.__workflow.mapping('primary'))).profileId, 'generic-cc-dpd');
   assert.deepEqual(errors, []);
-  if (process.env.CEDITOR_WORKFLOW_SCREENSHOT) await page.screenshot({ path: process.env.CEDITOR_WORKFLOW_SCREENSHOT });
+  if (process.env.CONSPIRE_WORKFLOW_SCREENSHOT) await page.screenshot({ path: process.env.CONSPIRE_WORKFLOW_SCREENSHOT });
   console.log('PASS first-use binding guidance, port mapping, MIDI readout, navigation and actual send result');
 } finally {
   await browser?.close();

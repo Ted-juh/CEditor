@@ -1,5 +1,5 @@
 // build-gotharman-profile.mjs — a Gotharman manual's MIDI parameter list (tables/<name>.json) and its
-// layout (synths/<name>.mjs) -> a CEditor device profile.
+// layout (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the manuals:
 //   - the Anamono (`nrpn`): every numbered row is its NRPN (CC 99, CC 98 as the list gives them in
@@ -123,7 +123,7 @@ export function buildGotharmanProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Gotharman',

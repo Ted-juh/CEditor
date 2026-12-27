@@ -17,7 +17,7 @@
 //
 // NOTE: juce::JavascriptEngine's exact surface (registerNativeObject / callFunction / NativeFunctionArgs)
 // should be confirmed against the JUCE 8 headers during the build — this is the less-certain engine.
-// Requires juce::juce_javascript linked (CMake, behind CEDITOR_SCRIPTING). UNVERIFIED until built.
+// Requires juce::juce_javascript linked (CMake, behind CONSPIRE_SCRIPTING). UNVERIFIED until built.
 
 #include "ScriptRuntime.h"
 #include <juce_javascript/juce_javascript.h>
@@ -26,7 +26,7 @@
 #include <memory>
 #include <set>
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 namespace
 {
@@ -8386,4 +8386,4 @@ private:
 
 std::unique_ptr<ScriptEngine> createJsEngine() { return std::make_unique<JsScriptEngine>(); }
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

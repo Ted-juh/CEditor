@@ -35,7 +35,7 @@ const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
 
 function findPython3(spawnSync) {
   // Windows commonly installs Python 3 as python.exe, without a python3 alias.
-  return [process.env.CEDITOR_TEST_PYTHON, 'python3', 'python'].filter(Boolean).find(command => {
+  return [process.env.CONSPIRE_TEST_PYTHON, 'python3', 'python'].filter(Boolean).find(command => {
     const probe = spawnSync(command, ['-c', 'import sys; assert sys.version_info.major == 3'], { encoding: 'utf8' });
     return !probe.error && probe.status === 0;
   });
@@ -596,11 +596,11 @@ function canonical(v) {
 // still covers the engine itself where CPython definitely exists.
 const PY_DRIVER = `
 import sys, json
-# The prelude opens with "import ceditor as __api" — the native bridge. Any object may stand in
+# The prelude opens with "import conspire as __api" — the native bridge. Any object may stand in
 # for a module in sys.modules, and none of the pure helpers touch it.
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 # The host binds these before the prelude runs; the prelude CALLS on() at load time to arm after(),
@@ -952,7 +952,7 @@ class _Bridge:
     def __getattr__(self, name):
         if name == "transportState": return lambda *a, **k: {"playing": False, "bpm": 120, "beats": 0, "beatsPerBar": 4, "source": "internal", "valid": True}
         return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -1063,7 +1063,7 @@ test('ce.anim.envelope takes and refuses the same points in every engine', async
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -1148,7 +1148,7 @@ test('a point written by its numbered entries is the same point, curve and all, 
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -1293,7 +1293,7 @@ test('the ce.math colour helpers read CSS\'s short forms as a property stores th
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -1500,7 +1500,7 @@ test('a value past its end is sent as the nearest end and said once, in the same
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -1605,7 +1605,7 @@ test('ce.time\'s helpers say a number they cannot use as written, once, in the s
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -1647,7 +1647,7 @@ test('the byte helpers read each language\'s own byte type as a list', async (t)
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
     g[name] = (lambda *a, **k: None)
@@ -1824,7 +1824,7 @@ const PY_JSON_DRIVER = `
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC",
@@ -1952,7 +1952,7 @@ class _Bridge:
         if name == "deviceQuery":
             return lambda kind, payload=None: "system" if kind == "answers" and (payload or {}).get("request") == "requestSystem" else None
         return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "logWarn", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -2022,7 +2022,7 @@ class _Bridge:
         if name == "deviceQuery":
             return lambda kind, payload=None: 4500 if kind == "answerWaitMs" and (payload or {}).get("request") == "requestVoice" else None
         return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "logWarn", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -2096,7 +2096,7 @@ logWarn = function(m) __lines[#__lines + 1] = "warn: " .. tostring(m) end`);
 import sys, json
 class _Bridge:
     def __getattr__(self, name): return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:
@@ -2140,7 +2140,7 @@ test('ce.device says what it did with an id, options, a direction or a timing it
   const { panels, activePanelId } = await import('../src/CE_Application/stores/panels.js');
   const { deviceRoleMappings } = await import('../src/CE_Application/stores/deviceProfiles.js');
   const { profileSources } = await import('../src/CE_Application/stores/deviceProfileStores.js');
-  const gaiaFile = join(here, '..', '..', 'profiles', 'test', 'roland-gaia-sh01.ceditor-device.json');
+  const gaiaFile = join(here, '..', '..', 'profiles', 'test', 'roland-gaia-sh01.mo-device.json');
   const gaia = JSON.parse(readFileSync(gaiaFile, 'utf8'));
   assert.deepEqual(gaia.timing, GAIA_TIMING, 'the stand-in host answers with the GAIA\'s own timing');
   resetScriptStateForTesting();
@@ -2211,7 +2211,7 @@ class _Bridge:
         if name == "deviceQuery": return lambda kind, payload=None: {"minDelayBetweenMessagesMs": 20} if kind == "timing" else None
         if name == "deviceSet": return lambda *a, **k: True
         return lambda *a, **k: None
-sys.modules["ceditor"] = _Bridge()
+sys.modules["conspire"] = _Bridge()
 payload = json.loads(sys.stdin.read())
 g = {"__name__": "prelude"}
 for name in ["log", "logError", "on", "off", "emit", "run", "set", "get", "sendCC", "startTimer", "stopTimer"]:

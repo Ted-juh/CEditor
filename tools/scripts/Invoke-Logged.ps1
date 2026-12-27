@@ -1,7 +1,7 @@
 # Dot-sourced by the build scripts (package-installer.ps1, package-hostage.ps1, build-native.ps1).
 #
 # Invoke-Logged runs a command line through cmd and sends everything it prints, errors too, through
-# the host. build-ceditor.cmd and build-hostage.cmd record their session as a transcript, and a
+# the host. build-conspire.cmd and build-hostage.cmd record their session as a transcript, and a
 # transcript keeps only what passes through the host: a tool run bare wrote straight to the console,
 # so the log promised the full output and held none of the compiler's (2026-12-14: seven warnings on
 # screen, none in the log). The streams are joined inside cmd, not by PowerShell, which under

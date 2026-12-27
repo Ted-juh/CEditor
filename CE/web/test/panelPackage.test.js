@@ -1,6 +1,6 @@
 // panelPackage.test.js — a panel you can hand to somebody else.
 //
-// THE DEFECT. A `.cepanel` holds ABSOLUTE PATHS to its images, so sending one to another person
+// THE DEFECT. A `.conspire` holds ABSOLUTE PATHS to its images, so sending one to another person
 // sends a panel with no pictures. It looks perfect on the author's disk, which is exactly why it
 // survived this long: the failure only exists on the second computer, and the author is the one
 // person who never sees it.
@@ -186,7 +186,7 @@ test('a package from a newer build is refused, not half-opened', async () => {
 });
 
 test('something that is not a panel package is rejected by format, first', async () => {
-  for (const junk of [null, {}, { format: 'ceditor-component', formatVersion: 1 }]) {
+  for (const junk of [null, {}, { format: 'mo-component', formatVersion: 1 }]) {
     const v = validatePanelPackage(junk);
     assert.equal(v.ok, false);
     assert.match(v.issues[0], /Not a panel package/);

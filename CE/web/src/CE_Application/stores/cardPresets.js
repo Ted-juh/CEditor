@@ -6,7 +6,7 @@ import { deepClone } from '../utils/deepClone.js';
  * Card presets — the saved patch bundles behind each properties card's preset footer.
  *
  * They used to live only in localStorage, which made them a property of the MACHINE rather than
- * of the design. Share a `.cepanel` and it arrives without the presets its layout was built from:
+ * of the design. Share a `.conspire` and it arrives without the presets its layout was built from:
  * the recipient sees a preset picker with their own presets in it and none of the author's, and
  * the "reapply the card style" step the author documented cannot be followed at all.
  *

@@ -141,7 +141,7 @@ try {
     const { activePanel } = await import('/src/CE_Application/stores/panels.js');
     const { serializePanel, deserializePanel } = await import('/src/CE_Application/stores/panelModel.js');
     let panel; activePanel.subscribe((value) => { panel = value; })();
-    return deserializePanel(serializePanel(panel), 'Viewer QA.cepanel');
+    return deserializePanel(serializePanel(panel), 'Viewer QA.conspire');
   });
   assert.deepEqual(serialized.viewer.images.map((image) => image.name), ['renamed-red', 'blue.png']);
   console.log('PASS Viewer image import, tab navigation, zoom, rename, eyedropper, and panel serialization');

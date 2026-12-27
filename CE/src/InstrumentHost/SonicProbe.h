@@ -26,7 +26,7 @@
 // reach nine-tenths of the peak, and the profile says so in its own units beside every normalised
 // value. There is no model here deciding your pad is emotional.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct ProbeSpec
@@ -102,4 +102,4 @@ float tailToSeconds (float normalised);
 float normaliseCost (float percentOfOneCore);
 float costToPercent (float normalised);
 
-} // namespace ceditor::host
+} // namespace conspire::host

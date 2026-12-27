@@ -1,4 +1,4 @@
-// UpdateCheckTests — "is there a newer CEditor than this one?"
+// UpdateCheckTests — "is there a newer CONspire than this one?"
 //
 // The feature is one HTTP GET and a version comparison. The GET needs Windows and a network and is
 // untestable here; the comparison is the part that can be wrong in a way nobody notices, so it is a

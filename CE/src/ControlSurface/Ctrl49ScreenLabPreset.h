@@ -40,7 +40,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ceditor::ctrl49::lab
+namespace conspire::ctrl49::lab
 {
 
 inline constexpr int kPresetWidth = 480;
@@ -364,4 +364,4 @@ inline std::string describe (const Preset& preset, std::size_t luaBytes, std::si
          + " KB, decoded " + std::to_string (presetDecodedBytes (preset) / 1024) + " KiB at 4 bytes a pixel";
 }
 
-} // namespace ceditor::ctrl49::lab
+} // namespace conspire::ctrl49::lab

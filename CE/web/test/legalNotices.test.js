@@ -29,7 +29,7 @@ test('both notices say what they are, briefly and at length', () => {
 });
 
 test('the licence notice says the obligation follows the exported plugin', () => {
-  // The whole point. "CEditor is AGPL" alone would let someone conclude their exported plugin is
+  // The whole point. "CONspire is AGPL" alone would let someone conclude their exported plugin is
   // theirs to close, and JUCE is linked into it.
   assert.match(LICENCE_NOTICE.detail, /export/i);
   assert.match(LICENCE_NOTICE.detail, /source/i);
@@ -59,7 +59,7 @@ test('the Export tab reads both notices out of the same module', () => {
 
 test('About is a dialog, not a window.alert with a commit hash in it', () => {
   const menu = read('CE_Application/layout/MenuBar.svelte');
-  const aboutRow = menu.slice(menu.indexOf("label: 'About CEditor'"));
+  const aboutRow = menu.slice(menu.indexOf("label: 'About CONspire'"));
   assert.ok(aboutRow.length > 0, 'the About menu row disappeared');
   assert.ok(!aboutRow.slice(0, 200).includes('window.alert'),
     'About went back to an alert — an OS modal cannot be read beside the Export tab it is about');

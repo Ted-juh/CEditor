@@ -205,7 +205,7 @@ test('the three tones carry the same parameter count, and it matches the address
 test('every address the demo profile used still resolves, at the same address', () => {
   // The demo is a fixture with golden vectors of its own. Renaming its parameters is fine; moving
   // one of its addresses would mean the transcription disagrees with something already verified.
-  const demo = JSON.parse(readFileSync(path.join(REPO, 'CE/profiles/test/roland-gaia.ceditor-device.json'), 'utf8'));
+  const demo = JSON.parse(readFileSync(path.join(REPO, 'CE/profiles/test/roland-gaia.mo-device.json'), 'utf8'));
   const generated = new Set(profile.parameters.map((p) => p.address).filter(Boolean));
 
   for (const parameter of demo.parameters) {
@@ -468,9 +468,9 @@ test('no patch names are invented for the factory banks', () => {
 });
 
 test('the committed profile matches the generator', () => {
-  const committed = readText(path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json'));
+  const committed = readText(path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.mo-device.json'));
   assertSameText(committed, `${JSON.stringify(profile, null, 2)}\n`,
-    'CE/profiles/test/roland-gaia-sh01.ceditor-device.json is stale — run: node tools/scripts/qa/roland-gaia/make-gaia-profile.mjs',
+    'CE/profiles/test/roland-gaia-sh01.mo-device.json is stale — run: node tools/scripts/qa/roland-gaia/make-gaia-profile.mjs',
     { actual: 'committed', expected: 'the generator' });
 });
 
@@ -488,7 +488,7 @@ test('the address map itself is well formed', () => {
 });
 
 test('the DPD GAIA reproduces Example 1 at the manual’s device address', () => {
-  const dpd = JSON.parse(readText(path.join(REPO, 'CE/profiles/test/roland-gaia-dpd.ceditor-device.json')));
+  const dpd = JSON.parse(readText(path.join(REPO, 'CE/profiles/test/roland-gaia-dpd.mo-device.json')));
   // The DPD inherits Roland's 7F. Example 1 addresses 10, so use it only for this dry run.
   const addressed = { ...dpd, variables: { ...dpd.variables, deviceId: 0x10 } };
   const result = localCompileParameter(addressed, { parameterId: 'osc.wave', value: 'supersaw' });

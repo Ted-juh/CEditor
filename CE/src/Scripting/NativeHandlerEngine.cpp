@@ -10,7 +10,7 @@
 // script of their language and init'd once. C# NativeAOT modules cannot be unloaded, so we keep them
 // loaded for the process lifetime; Java modules tear down their isolate on reset().
 //
-// Status: UNVERIFIED until built with CEDITOR_NATIVE_HANDLERS + a real exported module to load. Build
+// Status: UNVERIFIED until built with CONSPIRE_NATIVE_HANDLERS + a real exported module to load. Build
 // is gated so the default player build is unaffected.
 
 #include "ScriptRuntime.h"
@@ -34,7 +34,7 @@
  #include <windows.h>
 #endif
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 namespace
 {
@@ -303,7 +303,7 @@ juce::File hostModuleDir()
 // next time any instance makes one (a library still loaded refuses to be deleted, so that is safe).
 juce::File privateModuleCopy (const juce::File& shared)
 {
-    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("CEditorHandlerModules");
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("CONspireHandlerModules");
     if (! dir.createDirectory()) return {};
    #if defined(_WIN32)
     // Ten minutes old at least, so a copy another process has made and not yet opened is left alone.
@@ -581,4 +581,4 @@ private:
 
 std::unique_ptr<ScriptEngine> createNativeHandlerEngine() { return std::make_unique<NativeHandlerEngine>(); }
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

@@ -4,7 +4,7 @@
   "runtime": "any",
   "requires": ["ce.core", "ce.midi"],
   "summary": "Roland address-mapped SysEx: build an address, pack a message, read one back.",
-  "author": "CEditor",
+  "author": "CONspire",
   "homepage": "docs/scripting-modules-design.md",
 
   "_comment": [

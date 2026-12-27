@@ -1,10 +1,10 @@
 // sh201Panel.test.js — the two SH-201 panels hold to what they are for: being read in the editor.
 //
 // Both were generated once (tools/scripts/sh201-panel/make-sh201-panel.mjs) and are meant to be
-// edited in CEditor from here on, so these read the FILES, not the generator: whatever an edit does
+// edited in CONspire from here on, so these read the FILES, not the generator: whatever an edit does
 // to the layout, these are the promises each panel makes to someone reading it.
 //
-// The draft, Roland SH-201.cepanel, in the GAIA panel's look:
+// The draft, Roland SH-201.conspire, in the GAIA panel's look:
 //   - every control sends one profile parameter: all 64 of each tone's, once each, Keyboard Part,
 //     what the tones share (the patch's settings, the arpeggiator, the effects) and the system
 //     settings; of Patch Common and System Common, nothing is left out but the name's characters
@@ -43,7 +43,7 @@ import { seedCustomValues } from '../src/CE_Application/utils/customComponentInt
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const read = (rel) => readFileSync(path.join(REPO, rel), 'utf8');
-const profile = JSON.parse(read('CE/profiles/test/roland-sh-201.ceditor-device.json'));
+const profile = JSON.parse(read('CE/profiles/test/roland-sh-201.mo-device.json'));
 const parameters = new Map(profile.parameters.map((p) => [p.id, p]));
 
 /** Which section of the front panel each of the profile's tone groups belongs in ("Upper OSC1" is "OSC1"). */
@@ -100,8 +100,8 @@ function load(file, libraryFile, sections) {
   return { file, panel, library, all, bound, sections };
 }
 
-const draft = load('Roland SH-201.cepanel', 'Roland SH-201 components.json', DRAFT_SECTIONS);
-const hardware = load('Roland SH-201 (hardware look).cepanel', 'Roland SH-201 (hardware look) components.json', HARDWARE_SECTIONS);
+const draft = load('Roland SH-201.conspire', 'Roland SH-201 components.json', DRAFT_SECTIONS);
+const hardware = load('Roland SH-201 (hardware look).conspire', 'Roland SH-201 (hardware look) components.json', HARDWARE_SECTIONS);
 
 const parameterOf = (control) => control._children.DeviceBindings?.bindings?.[0]?.parameterId;
 const sourceOf = (control) => control._children.Designer?.sourcePackage;
@@ -302,7 +302,7 @@ test('the draft\'s tutorial counts what the draft holds, and its answer is besid
   assert.match(tutorial.content, new RegExp(`once for all ${knobs} of them`));
   assert.match(tutorial.content, new RegExp(`Update ${knobs - 1} other copies`));
   assert.match(tutorial.content, /Save to library as 1\.1\.0/);
-  for (const answer of ['Roland SH-201 (hardware look).cepanel']) {
+  for (const answer of ['Roland SH-201 (hardware look).conspire']) {
     assert.ok(tutorial.content.includes(answer), `names ${answer}`);
     assert.ok(existsSync(path.join(REPO, 'CE/panels', answer)), `${answer} exists`);
   }

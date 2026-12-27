@@ -2,7 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Spire 1.5 keeps its displayed name in the VST3 edit controller, separately from
 // the sound parameters. Its controller chunk is NUL-terminated base64 of raw-deflate JSON.

@@ -5,8 +5,8 @@
 
 #include <juce_core/juce_core.h>
 
-#ifndef CEDITOR_PLAYER_PANEL_PATH
- #define CEDITOR_PLAYER_PANEL_PATH ""
+#ifndef CONSPIRE_PLAYER_PANEL_PATH
+ #define CONSPIRE_PLAYER_PANEL_PATH ""
 #endif
 
 #ifndef CEDITOR_SIDECAR_IDENTITY
@@ -26,11 +26,11 @@
  *
  * Behind the guard so a build that does not opt in cannot start reading files next to itself.
  */
-static inline juce::File ceditorPlayerPanelFile()
+static inline juce::File conspirePlayerPanelFile()
 {
    #if CEDITOR_SIDECAR_IDENTITY
-    return ceditor::exporter::resolvePlayerPanelFile (CEDITOR_PLAYER_PANEL_PATH);
+    return conspire::exporter::resolvePlayerPanelFile (CONSPIRE_PLAYER_PANEL_PATH);
    #else
-    return juce::File (CEDITOR_PLAYER_PANEL_PATH);
+    return juce::File (CONSPIRE_PLAYER_PANEL_PATH);
    #endif
 }

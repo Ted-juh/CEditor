@@ -1,7 +1,7 @@
 #include "DeviceRuntimeBridge.h"
 #include "DeviceProfileService.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 juce::WebBrowserComponent::Options withDeviceRuntimeEvents (
     juce::WebBrowserComponent::Options options,

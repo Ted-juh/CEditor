@@ -22,7 +22,7 @@ file's name, SHA-256 and where to get it.
 | 1 | `read-hammond-tables.mjs` | The Global, Patch and Leslie tables from the PDF's word positions: the columns from each table's header (centred over its column), a row by its run of two-character codes (NRPN LSB and MSB, SysEx address and length; eight codes for Leslie's two NRPNs), its data going on below in lines of its own (a list printed in two columns kept as two, a wrapped label joining its own column's item). And the examples under the tables, what their placeholders stand for (`“n” means Zone number`), the Drawbar Data List 2 and the Identity Reply. |
 | 2 | `import-hammond.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, its pages, and the one thing the tables cannot say (a category printed over two rows, `Upper` then `Registration`). |
-| 4 | `build-hammond-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/hammond-*.ceditor-device.json`. |
+| 4 | `build-hammond-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/hammond-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

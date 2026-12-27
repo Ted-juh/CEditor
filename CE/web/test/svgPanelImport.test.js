@@ -1,4 +1,4 @@
-// svgPanelImport.test.js — a panel drawn in a vector editor becomes a CEditor panel.
+// svgPanelImport.test.js — a panel drawn in a vector editor becomes a CONspire panel.
 //
 // Two fixtures, one per editor the convention has to survive:
 //

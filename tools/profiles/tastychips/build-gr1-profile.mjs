@@ -1,5 +1,5 @@
 // build-gr1-profile.mjs — the GR-1 manual's MIDI Command table (tables/gr-1.json, from
-// read-gr1-table.mjs) and its layout (synths/gr-1.mjs) -> a CEditor device profile.
+// read-gr1-table.mjs) and its layout (synths/gr-1.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the table and the "Precision MIDI" page after it:
 //   - a CC row numbered 0 - 127 is its control change; one above 127 its NRPN (CC 99, CC 98, the
@@ -113,7 +113,7 @@ export function buildGr1Profile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Tasty Chips',

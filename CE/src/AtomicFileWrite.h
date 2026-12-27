@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace ceditor
+namespace conspire
 {
 
 /** Writes `data` over `file` and answers whether the bytes actually landed.
@@ -59,4 +59,4 @@ inline bool writeTextAtomically (const juce::File& file, const juce::String& tex
     return writeBytesAtomically (file, text.toRawUTF8(), text.getNumBytesAsUTF8());
 }
 
-} // namespace ceditor
+} // namespace conspire

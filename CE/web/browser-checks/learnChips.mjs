@@ -4,7 +4,7 @@
  * The reducer is unit-tested; this is the part that only exists in a browser. The drag-to-bind path
  * in CanvasControl — the drop handler, the compatibility preview, the surface highlight, the
  * deviceParameterDrag store — was complete and unreachable, because nothing in the app ever set
- * `application/x-ceditor-device-parameter` on a dragstart. So what matters here is not that a chip
+ * `application/x-conspire-device-parameter` on a dragstart. So what matters here is not that a chip
  * renders, but that dragging one produces exactly what that handler has always been waiting for.
  *
  * Run by `npm run test:browser`.
@@ -84,11 +84,11 @@ try {
 
   // THE point of the feature: what a dragstart hands to CanvasControl's drop handler.
   const drag = await page.evaluate((label) => window.__chips.drag(label), named.label);
-  assert.ok(drag.types.includes('application/x-ceditor-device-parameter'),
+  assert.ok(drag.types.includes('application/x-conspire-device-parameter'),
     `dragstart set no device-parameter data (types: ${drag.types.join(', ')})`);
 
   const payload = JSON.parse(drag.payload);
-  assert.equal(payload.kind, 'ceditor.deviceParameter', 'parseDeviceParameterDrag checks this exact kind');
+  assert.equal(payload.kind, 'conspire.deviceParameter', 'parseDeviceParameterDrag checks this exact kind');
   assert.equal(payload.parameter.id, 'distortion.parameter1');
   assert.equal(payload.deviceRole, 'Roland GAIA SH-01', 'the binding must name the configured device');
   assert.equal(drag.store?.parameter?.id, 'distortion.parameter1',
@@ -100,7 +100,7 @@ try {
   // A raw CC drags as the OTHER payload kind, carrying the message instead of a name.
   const rawDrag = await page.evaluate((label) => window.__chips.drag(label), rawCc.label);
   const rawPayload = JSON.parse(rawDrag.payload);
-  assert.equal(rawPayload.kind, 'ceditor.midiControl');
+  assert.equal(rawPayload.kind, 'conspire.midiControl');
   assert.equal(rawPayload.controller, 31);
   assert.equal(rawPayload.parameter.type, 'integer', 'the drop target judges compatibility on this');
   await page.evaluate((label) => window.__chips.dragEnd(label), rawCc.label);
@@ -115,7 +115,7 @@ try {
   // Channel pressure carries no controller number, and binds by message alone.
   const pressureDrag = await page.evaluate((label) => window.__chips.drag(label), pressure.label);
   const pressurePayload = JSON.parse(pressureDrag.payload);
-  assert.equal(pressurePayload.kind, 'ceditor.midiControl');
+  assert.equal(pressurePayload.kind, 'conspire.midiControl');
   assert.equal(pressurePayload.message, 'aftertouch');
   assert.equal(pressurePayload.parameter.id, 'aftertouch', 'not a cc<n> id — there is no number');
   await page.evaluate((label) => window.__chips.dragEnd(label), pressure.label);

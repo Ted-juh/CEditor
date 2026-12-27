@@ -12,7 +12,7 @@ const page=await browser.newPage({viewport:{width:1920,height:1000}}),errors=[];
 page.on('pageerror',e=>errors.push(String(e)));
 try {
   await page.route('**/gaia-panel.json',async route=>{
-    const panel=JSON.parse(await readFile(process.env.GAIA_PANEL_PATH || new URL('../../panels/Roland GAIA SH-01.cepanel',import.meta.url),'utf8'));
+    const panel=JSON.parse(await readFile(process.env.GAIA_PANEL_PATH || new URL('../../panels/Roland GAIA SH-01.conspire',import.meta.url),'utf8'));
     panel.scripting.settings ??= {};
     panel.scripting.settings['gaia.patchNames.v1:Simulated GAIA input:Simulated GAIA output']=Object.fromEntries(Array.from({length:64},(_,i)=>[i,`CACHED ${i+1}`]));
     await route.fulfill({contentType:'application/json',body:JSON.stringify(panel)});

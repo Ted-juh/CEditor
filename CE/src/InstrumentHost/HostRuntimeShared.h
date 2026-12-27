@@ -23,10 +23,10 @@
 // wrappers read it from here.
 //
 // Header-only and app-target-only on purpose: everything in it needs PlayerWebData or
-// WebView2, which exist only under CEDITOR_BUILD_APP. The service itself stays testable
+// WebView2, which exist only under CONSPIRE_BUILD_APP. The service itself stays testable
 // without any of this — these helpers are exactly the part a test replaces with stubs.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 // -- serving host.html from the embedded bundle -----------------------------------------------
@@ -93,7 +93,7 @@ provideHostRuntimeResource (const juce::String& rawPath)
         const auto file = PluginSnapshotRegistry::instance().resolve (token);
         juce::MemoryBlock png;
         if (token.isEmpty() || ! file.existsAsFile() || ! file.hasFileExtension ("png")
-            || ! file.loadFileAsData (png) || ! ceditor::isSafePngResource (png.getData(), png.getSize()))
+            || ! file.loadFileAsData (png) || ! conspire::isSafePngResource (png.getData(), png.getSize()))
             return std::nullopt;
         std::vector<std::byte> bytes (png.getSize());
         if (! bytes.empty()) std::memcpy (bytes.data(), png.getData(), png.getSize());
@@ -110,7 +110,7 @@ provideHostRuntimeResource (const juce::String& rawPath)
         return juce::WebBrowserComponent::Resource { std::move (bytes), std::move (mime) };
     };
 
-    if (auto bytes = ceditor::embeddedWebFile (basename))
+    if (auto bytes = conspire::embeddedWebFile (basename))
         return juce::WebBrowserComponent::Resource { std::move (*bytes), hostRuntimeMimeFor (mimeName) };
 
     // Fallback: filesystem dist (dev / build tree) if the bundle wasn't embedded.
@@ -134,8 +134,8 @@ makeHostWebViewOptions (const juce::String& userDataFolderName,
                         std::function<void (const juce::var& payload)> onCommand)
 {
     // As the player's: this process's and this binary's, shared by its webviews (one per webview with
-    // CEDITOR_WEBVIEW2_SHARED=0); the folders gone processes left are swept (WebViewProfileFolders.h).
-    const auto userDataFolder = ceditor::webview::profileFolderForNewWebView (userDataFolderName);
+    // CONSPIRE_WEBVIEW2_SHARED=0); the folders gone processes left are swept (WebViewProfileFolders.h).
+    const auto userDataFolder = conspire::webview::profileFolderForNewWebView (userDataFolderName);
 
     auto webview2Options = juce::WebBrowserComponent::Options::WinWebView2()
         .withBackgroundColour (juce::Colour (0xFF1E1E1E))
@@ -158,7 +158,7 @@ makeHostWebViewOptions (const juce::String& userDataFolderName,
             juce::MessageManager::callAsync ([handler, payload] { handler (payload); });
         });
 
-   #if defined(CEDITOR_DEV_MODE) && CEDITOR_DEV_MODE
+   #if defined(CONSPIRE_DEV_MODE) && CONSPIRE_DEV_MODE
     return options.withResourceProvider ([] (const auto& p) { return provideHostRuntimeResource (p); },
                                          juce::String ("http://localhost:5173"));
    #else
@@ -168,7 +168,7 @@ makeHostWebViewOptions (const juce::String& userDataFolderName,
 
 inline juce::String hostRuntimeStartUrl()
 {
-   #if defined(CEDITOR_DEV_MODE) && CEDITOR_DEV_MODE
+   #if defined(CONSPIRE_DEV_MODE) && CONSPIRE_DEV_MODE
     return "http://localhost:5173/host.html";
    #else
     return juce::WebBrowserComponent::getResourceProviderRoot();
@@ -236,8 +236,8 @@ inline juce::File findProductInstallerScript (const juce::File& programDir)
         return root.getChildFile ("tools").getChildFile ("installer").getChildFile ("HostProductTemplate.iss");
     };
     juce::Array<juce::File> roots { programDir, programDir.getParentDirectory() };
-   #if defined (CEDITOR_SOURCE_ROOT)
-    roots.add (juce::File (CEDITOR_SOURCE_ROOT));
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    roots.add (juce::File (CONSPIRE_SOURCE_ROOT));
    #endif
     for (const auto& root : roots)
         if (under (root).existsAsFile())
@@ -274,17 +274,17 @@ inline HostageManifest configureForThisProgram (InstrumentHostService::Options& 
     {
         options.creator = true;
         options.installerScript = findProductInstallerScript (programDir);
-       #if defined (CEDITOR_CREATOR_PUBLIC_KEY)
-        // Set at configure time (CEDITOR_CREATOR_PUBLIC_KEY_FILE); without it Build product
+       #if defined (HOSTAGE_CREATOR_PUBLIC_KEY)
+        // Set at configure time (HOSTAGE_CREATOR_PUBLIC_KEY_FILE); without it Build product
         // asks for no Creator licence.
-        options.creatorPublicKey = CEDITOR_CREATOR_PUBLIC_KEY;
+        options.creatorPublicKey = HOSTAGE_CREATOR_PUBLIC_KEY;
        #endif
     }
     return manifest;
 }
 
 // -- finding the scanner worker ----------------------------------------------------------------
-// The generated product ships CEditorPluginScanner beside its binaries, same as the editor
+// The generated product ships HoSTagePluginScanner beside its binaries, same as the editor
 // does; a dev build finds it in the build tree. A path that resolves to nothing is fine to
 // hand over — the coordinator pre-checks existence and reports "scanner worker not found"
 // instead of blaming a module.
@@ -324,18 +324,18 @@ inline juce::File findHostWorkerNamed (const juce::String& workerName,
 inline juce::File findHostScannerWorker (const juce::Array<juce::File>& extraDirectories = {})
 {
    #if JUCE_WINDOWS
-    return findHostWorkerNamed ("CEditorPluginScanner.exe", extraDirectories);
+    return findHostWorkerNamed ("HoSTagePluginScanner.exe", extraDirectories);
    #else
-    return findHostWorkerNamed ("CEditorPluginScanner", extraDirectories);
+    return findHostWorkerNamed ("HoSTagePluginScanner", extraDirectories);
    #endif
 }
 
 inline juce::File findHostLiveWorker (const juce::Array<juce::File>& extraDirectories = {})
 {
    #if JUCE_WINDOWS
-    return findHostWorkerNamed ("CEditorPluginWorker.exe", extraDirectories);
+    return findHostWorkerNamed ("HoSTagePluginWorker.exe", extraDirectories);
    #else
-    return findHostWorkerNamed ("CEditorPluginWorker", extraDirectories);
+    return findHostWorkerNamed ("HoSTagePluginWorker", extraDirectories);
    #endif
 }
 
@@ -361,4 +361,4 @@ inline player::Template findPlayerTemplate (const HostageManifest& manifest, boo
     return found;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

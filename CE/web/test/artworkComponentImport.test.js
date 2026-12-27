@@ -302,7 +302,7 @@ test('an SVG drawn at several angles is one part of frames too: each a picture o
   <defs><filter id="soft"><feGaussianBlur stdDeviation="2"/></filter></defs>
   <circle id="body" cx="50" cy="50" r="40" fill="#555"/>
   <g id="pointer" fill="#123456">
-    ${shadow(-27)}${shadow(0)}${shadow(27, ' display="none" data-ceditor-hidden="true"')}
+    ${shadow(-27)}${shadow(0)}${shadow(27, ' display="none" data-conspire-hidden="true"')}
     <rect data-name="needle" x="48.5" y="12" width="3" height="30" fill="#fff"/>
   </g></svg>`, { fileName: 'knob.svg' });
   assert.equal(plan.ok, true, plan.error);

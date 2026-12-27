@@ -19,7 +19,7 @@ what was read from it, with the file's name, SHA-256 and where to get it.
 | 1 | `read-groove-spec.mjs` | The NRPN table → its rows as printed, and the value lists after it. A row's description is set over several lines around its number, the next row's title straight after the last row's values, with no more space between; so the lines between two rows are read in order, a value (`N: …`) or a run-on staying with the row before, a new title starting the next. A range cell set over lines above its row (`0-2 (0: off, 1:` / `CC, 2:` / `NRPN)`) is that row's. |
 | 2 | `import-groove.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/3rd-wave.mjs` | The layout: the spec, the pages of the table and lists, NRPN 0's name, the pages of the edit buffer's SysEx. |
-| 4 | `build-groove-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/groove-synthesis-3rd-wave.ceditor-device.json`. |
+| 4 | `build-groove-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/groove-synthesis-3rd-wave.mo-device.json`. |
 
 ## What the builder takes as settled
 

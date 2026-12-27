@@ -3,9 +3,9 @@
 A gated checklist: each gate has an **action**, the **expected result**, and **what it proves**. Run
 top-to-bottom; if a gate fails, capture the noted output before moving on. Two tracks:
 
-- **Track A — from a source checkout** (your `C:\dev\projects\ceditor`): verifies the new in-app
+- **Track A — from a source checkout** (your `C:\dev\projects\conspire`): verifies the new in-app
   features *and* a real test-panel compile, because the build environment is present.
-- **Track B — from the installer**: verifies `build-ceditor.cmd` → install → launch → toolchain management.
+- **Track B — from the installer**: verifies `build-conspire.cmd` → install → launch → toolchain management.
   (Compiler-free VST3 export uses the installed template; extra runtimes need a build environment — see
   `docs/scripting-language-options-and-shippable-export.md` §3a.)
 
@@ -29,7 +29,7 @@ nothing else is required for C++; C#/Java/Python toolchains are fetched on deman
 ```powershell
 node tools\scripts\nativeHandlers\verify-all.mjs
 node tools\toolchains\languages.mjs status
-node tools\toolchains\languages.mjs preflight tools\scripts\nativeHandlers\selftest.cepanel
+node tools\toolchains\languages.mjs preflight tools\scripts\nativeHandlers\selftest.conspire
 ```
 **Expected:** `verify-all` reports each language check ✓ (or "skipped" where a toolchain is absent — not a
 failure). `status` prints a JSON list of languages with `installed` true/false + sizes. `preflight` lists
@@ -48,7 +48,7 @@ heavy build. **If this fails, stop here** — fix the node side first (cheapest 
 powershell -ExecutionPolicy Bypass -File .\tools\scripts\build-native.ps1 -Configuration Debug
 ```
 **Expected:** compiles with no errors. This includes the new bridge handlers
-(`toolchainStatus`/`provisionToolchains`/`removeToolchains`, `ceditorSourceRoot()`).
+(`toolchainStatus`/`provisionToolchains`/`removeToolchains`, `conspireSourceRoot()`).
 
 **Proves:** the Settings-panel backend + the install-dir exporter resolution compile.
 **If it fails:** capture the compiler error (file:line) — it's in `ValueTreeBridgeHandlers.cpp` /
@@ -60,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\scripts\build-native.ps1 -Confi
 # Terminal 1
 cd CE\web ; npm run dev
 # Terminal 2
-.\build\native\CEditor_artefacts\Debug\CEditor.exe
+.\build\native\CONspire_artefacts\Debug\CONspire.exe
 ```
 In the app: **Settings → Scripting Toolchains**.
 
@@ -73,7 +73,7 @@ is never removed).
 
 ### Gate A3 — Compile the test panel *from the program*
 
-In the app: **File → Open** → `tools\scripts\nativeHandlers\selftest.cepanel`, then click **Build /
+In the app: **File → Open** → `tools\scripts\nativeHandlers\selftest.conspire`, then click **Build /
 Export VST3**. Watch the build console.
 
 **Expected, in order:**
@@ -111,34 +111,34 @@ java=26. Put the plugin on a **second track** too → CC 25/26 fire there as wel
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1
 ```
-**Expected:** builds the frontend + native app (DEV_MODE OFF), stages to `build\package\stage\CEditor`
-(including `tools\` — verify `build\package\stage\CEditor\tools\toolchains\languages.mjs` exists and that
+**Expected:** builds the frontend + native app (DEV_MODE OFF), stages to `build\package\stage\CONspire`
+(including `tools\` — verify `build\package\stage\CONspire\tools\toolchains\languages.mjs` exists and that
 `tools\toolchains\` has **no** `llvm-mingw/dotnet/jdk` binary subdirs), and compiles
-`build\package\installer\CEditor-Setup-0.2.0.exe` (needs Inno Setup 6; otherwise it stops at "staged").
+`build\package\installer\CONspire-Setup-0.2.0.exe` (needs Inno Setup 6; otherwise it stops at "staged").
 
 **Proves:** Step 4 staging (the export pipeline + toolchain scripts are in the install tree; binaries are
 not bundled).
 
 ### Gate B2 — Install with a language selection
 
-Run `CEditor-Setup-0.2.0.exe`. On **Select Components**, choose **Custom** and tick e.g. **C#** only (or
+Run `CONspire-Setup-0.2.0.exe`. On **Select Components**, choose **Custom** and tick e.g. **C#** only (or
 **Full**).
 
 **Expected:** install completes; you'll see "Installing .NET scripting toolchain…" during install (the
 installer runs the **bundled** Node, so this works with no system Node; best-effort — if a download fails
-it's fetched on demand later). Installed tree under `%ProgramFiles%\CEditor` contains `CEditor.exe`,
+it's fetched on demand later). Installed tree under `%ProgramFiles%\CONspire` contains `CONspire.exe`,
 `web\dist\`, and `tools\` (including `tools\node\node.exe`).
 
 **Proves:** the installer language-component page provisions the chosen toolchain.
 
 ### Gate B3 — Installed app: toolchain management
 
-Launch the installed CEditor → **Settings → Scripting Toolchains**.
+Launch the installed CONspire → **Settings → Scripting Toolchains**.
 
 **Expected:** the languages you ticked show "Installed"; others "Not installed" with working Install
 buttons. Install/Remove work for a **standard (non-elevated)** user because runtime provisioning writes to
-`%LOCALAPPDATA%\CEditor\toolchains` (the per-user dir set via `CEDITOR_TOOLCHAIN_DIR`), not Program Files.
-(Same panel as A2, now from the install dir — proving `ceditorSourceRoot()` finds `tools\` beside the exe
+`%LOCALAPPDATA%\Modus Operandi\CONspire\toolchains` (the per-user dir set via `CONSPIRE_TOOLCHAIN_DIR`), not Program Files.
+(Same panel as A2, now from the install dir — proving `conspireSourceRoot()` finds `tools\` beside the exe
 and the bundled `tools\node\node.exe` runs.)
 
 **Proves:** the installed app manages toolchains.
@@ -147,7 +147,7 @@ and the bundled `tools\node\node.exe` runs.)
 
 Launch the staged/installed app as a standard user, with no source checkout required. Create a
 panel using Lua or JavaScript, select VST3 only and export. Verify the output under
-Documents → CEditor → Exports, then scan/load it in a host and exercise its controls and scripts.
+Documents → CONspire → Exports, then scan/load it in a host and exercise its controls and scripts.
 Export a second panel and verify distinct plugin identities. Confirm the shipped Node and
 `tools/scripts/shared` identity helpers are used, and the app loads `web/dist` without localhost.
 
@@ -180,13 +180,13 @@ cmake --build build
 # 2. Build the gate and the out-of-process scanner.
 cd ../../..
 cmake -B build/real -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DCEDITOR_SCANNER_WORKER=ON -DCEDITOR_REAL_PLUGIN_CHECK=ON
-cmake --build build/real --target CEditorRealPluginCheck CEditorPluginScanner
+      -DHOSTAGE_SCANNER_WORKER=ON -DHOSTAGE_REAL_PLUGIN_CHECK=ON
+cmake --build build/real --target HoSTageRealPluginCheck HoSTagePluginScanner
 
 # 3. Run it. On a headless Linux box, wrap it: xvfb-run -a …
-./build/real/CEditorRealPluginCheck \
+./build/real/HoSTageRealPluginCheck \
     "tools/verification/probe-synth/build/ProbeSynth_artefacts/Release/VST3/Probe Synth.vst3" \
-    ./build/real/CEditorPluginScanner
+    ./build/real/HoSTagePluginScanner
 ```
 
 Expect `ALL PASSED`, and read the three measured lines it prints even when it passes — they are

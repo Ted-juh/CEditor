@@ -116,7 +116,7 @@ The mechanism exists **now**, not as a plan for later:
 
 - `LicenceDocument::sunset` and the `"*"` product id, in `CE/src/Licensing/Licence.h`.
 - The verification path in `verifyLicenceFile`, which recognises it before any product check.
-- `CEditorLicenceTool sunset`, which is how it gets signed.
+- `HoSTageLicenceTool sunset`, which is how it gets signed.
 - Tests in `CE/tests/LicensingTests.cpp` covering that it unlocks every product, that it reports
   no seat limit, that it cannot expire — and that an *unsigned* claim of sunset is worth nothing,
   so the promise cannot be forged either.

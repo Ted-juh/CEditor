@@ -7,7 +7,7 @@
 // it), y down. What becomes what:
 //   - Each top-level Illustrator layer is a PDF layer (an optional content group) marked round its
 //     content on the page: a <g> named after it (id and data-name, which objectName reads). A layer
-//     switched off in the file is display:none, with data-ceditor-hidden for the component import.
+//     switched off in the file is display:none, with data-conspire-hidden for the component import.
 //     Sublayers and object names are not in the PDF part (Illustrator keeps them in its own private
 //     data, which is not read), so a moving part is named as a top-level layer.
 //   - Paths with their fill, stroke, width, caps, joins, dashes and fill rule; the current transform
@@ -755,7 +755,7 @@ export function operatorsToSvg({ fnArray, argsArray, OPS, objs, commonObjs, view
           const layer = layers.get(ocgId) ?? { name: '', visible: true };
           const layerName = layer.name || `Layer ${seenLayers.length + 1}`;
           if (!seenLayers.some((l) => l.name === layerName)) seenLayers.push({ name: layerName, visible: layer.visible });
-          const hidden = layer.visible ? '' : ' display="none" data-ceditor-hidden="true"';
+          const hidden = layer.visible ? '' : ' display="none" data-conspire-hidden="true"';
           openStructure(`<g id="${escapeXml(layerName)}" data-name="${escapeXml(layerName)}"${hidden}>`, 'layer');
         } else {
           structure.push('marked');

@@ -12,7 +12,7 @@
 
 namespace
 {
-namespace c49 = ceditor::ctrl49;
+namespace c49 = conspire::ctrl49;
 
 int failures = 0;
 

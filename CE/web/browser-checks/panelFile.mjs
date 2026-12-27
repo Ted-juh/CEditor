@@ -218,11 +218,11 @@ try {
     { tab: 'panel', selected: [label] }, back);
 
   // ---- whole file (GAIA) ---------------------------------------------------------------------------
-  const gaia = await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8');
+  const gaia = await readFile(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8');
   await store(async (json) => {
     const { deserializePanel } = await import('/src/CE_Application/stores/panelModel.js');
     const { addPanel, setActivePanel, panels } = await import('/src/CE_Application/stores/panels.js');
-    addPanel(deserializePanel(json, 'Roland GAIA SH-01.cepanel', 'Roland GAIA SH-01'));
+    addPanel(deserializePanel(json, 'Roland GAIA SH-01.conspire', 'Roland GAIA SH-01'));
     let list; panels.subscribe((v) => { list = v; })();
     setActivePanel(list[list.length - 1].id);
   }, gaia);

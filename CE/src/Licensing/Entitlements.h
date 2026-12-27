@@ -26,7 +26,7 @@
 // Its only limit here is the one the baseline states — one plug-in part — and specifically NOT
 // the display, the pages, the mappings or the diagnostics.
 
-namespace ceditor::licensing
+namespace conspire::licensing
 {
 
 /** The features an edition may withhold. Everything not on this list is unconditional. */
@@ -73,4 +73,4 @@ Entitlements entitlementsFor (Edition edition);
     no business having a Feature id, because a Feature id is a thing that can be switched off. */
 juce::StringArray neverGated();
 
-} // namespace ceditor::licensing
+} // namespace conspire::licensing

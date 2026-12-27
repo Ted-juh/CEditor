@@ -15,7 +15,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 2300 } });
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
-  await page.route('**/gaia-panel.json', async route => route.fulfill({ contentType: 'application/json', body: await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8') }));
+  await page.route('**/gaia-panel.json', async route => route.fulfill({ contentType: 'application/json', body: await readFile(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8') }));
   await page.goto(`${server.resolvedUrls.local[0]}previewPreparation.html`);
   await page.waitForFunction(() => !!window.__preparation);
   const { groundCount } = await page.evaluate(() => window.__preparation.load());
@@ -56,7 +56,7 @@ try {
   assert.deepEqual(errors, []);
   const appPage = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   appPage.on('pageerror', error => errors.push(String(error)));
-  await appPage.route('**/gaia-panel.json', async route => route.fulfill({ contentType: 'application/json', body: await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8') }));
+  await appPage.route('**/gaia-panel.json', async route => route.fulfill({ contentType: 'application/json', body: await readFile(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8') }));
   await appPage.goto(`${server.resolvedUrls.local[0]}gaiaPages.html`);
   await appPage.waitForFunction(() => !!window.__gaia);
   await appPage.evaluate(() => window.__gaia.load('/gaia-panel.json', { fullApp: true, preview: false }));

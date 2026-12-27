@@ -16,7 +16,7 @@ import { flatControls } from '../src/CE_Application/utils/containment.js';
 import { resolveInteractiveControl } from '../src/CE_Application/utils/interactionRuntime.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const rel = 'CE/panels/Roland GAIA SH-01.cepanel';
+const rel = 'CE/panels/Roland GAIA SH-01.conspire';
 const panel = deserializePanel(readText(path.join(REPO, rel)), rel, null);
 const custom = flatControls(panel.controls).filter((c) => c._children.Core.controlType === 'CustomComponent');
 

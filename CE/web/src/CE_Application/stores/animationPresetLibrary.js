@@ -205,7 +205,7 @@ export const panelPresetsInUse = derived(activePanel, ($panel) => presetsInUse(f
 
 /**
  * The panel's presets your library does not have: what opening a shared panel offers to add. A
- * built-in is not among them: every CEditor has it.
+ * built-in is not among them: every CONspire has it.
  */
 export const presetsToAdopt = derived([panelAnimationPresets, animationPresetLibrary], ([$panel, $mine]) => {
   const known = new Set($mine.map((preset) => preset.id));
@@ -465,7 +465,7 @@ export function applyToPreset(controlId, name) {
 
 /**
  * Bring the panel's copy of a preset up to your library's newer version (or a built-in's, when a
- * newer CEditor changed it), and every animation that follows it with it. `{ followers }` or
+ * newer CONspire changed it), and every animation that follows it with it. `{ followers }` or
  * `{ reason }`.
  */
 export function updatePanelPreset(id) {
@@ -548,7 +548,7 @@ export function adoptPanelPresets() {
 }
 
 /**
- * Bring in a .ceanim file's text: into your library, or only this panel. A preset you already have
+ * Bring in a .mo-anim file's text: into your library, or only this panel. A preset you already have
  * in the same or a newer version is not replaced. `{ preset, replaced }` or `{ error }`.
  */
 export function importPresetText(text, { where = 'mine' } = {}) {

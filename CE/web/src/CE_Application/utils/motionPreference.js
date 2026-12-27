@@ -5,7 +5,7 @@
  * (`matchMedia('(prefers-reduced-motion: reduce)')`), thirty-one copies of one line, and the answer
  * could not be anything but the system's. On Windows that answer is "reduce" whenever Animation
  * effects is off (Settings > Accessibility > Visual effects), a switch people turn off to be rid of
- * Windows' own window animations. In CEditor it then stilled every component's motion and every
+ * Windows' own window animations. In CONspire it then stilled every component's motion and every
  * Demo, with nothing in the app to say why: on 2026-12-14 a showcase panel was opened on such a
  * machine and drew plain controls.
  *

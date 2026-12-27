@@ -15,7 +15,7 @@ import { latestMidiInputMessage, latestSysexInputMessage, profileSources } from 
 import { chipDragPayload } from '../src/CE_Application/utils/midiLearnChips.js';
 import { deviceValueContext } from '../src/CE_Application/editor/valuesContext.js';
 
-const GAIA = JSON.parse(readFileSync(fileURLToPath(new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json', import.meta.url)), 'utf8'));
+const GAIA = JSON.parse(readFileSync(fileURLToPath(new URL('../../profiles/test/roland-gaia-sh01.mo-device.json', import.meta.url)), 'utf8'));
 const DT1_WAVE = 'F0 41 10 00 00 41 12 10 00 01 00 05 6A F7';   // tone1.osc.wave = 5
 
 /** The row named `name` in the statement `src` is, with the call it is in. */
@@ -101,7 +101,7 @@ test('a CC the profile names is still the CC that moved, for a sendCC row, learn
   assert.equal(learnWords(spec, chip), 'Learned CC 7 on channel 2.');
   // Dragged from the MIDI tab, its payload is the parameter and carries the CC it moved as.
   const payload = chipDragPayload(chip, 'mainSynth');
-  assert.equal(payload.kind, 'ceditor.deviceParameter');
+  assert.equal(payload.kind, 'conspire.deviceParameter');
   assert.equal(apply(src, learnedEdit(src, spec, payload, text(src))), 'ce.midi.sendCC(2, 7, 64)');
   // …and a device parameter's row takes the same chip by its name.
   const id = rowOf('ce.device.write("filter.cutoff", 64)', 'id');
@@ -119,7 +119,7 @@ test('a dragged CC chip carries the channel it moved on, which a sendCC row writ
   assert.equal(payload.channel, 7);
   assert.equal(apply(src, learnedEdit(src, spec, payload, text(src))), 'ce.midi.sendCC(7, 7, 64)');
   // A payload of the wrong kind writes nothing.
-  assert.equal(learnedEdit(src, spec, { kind: 'ceditor.deviceParameter', parameter: { id: 'x' } }, text(src)), null);
+  assert.equal(learnedEdit(src, spec, { kind: 'conspire.deviceParameter', parameter: { id: 'x' } }, text(src)), null);
 });
 
 test('a learn stops at the first chip it takes, and a message already on the input is not one that moved', () => {

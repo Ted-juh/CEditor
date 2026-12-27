@@ -22,7 +22,7 @@ them, with each file's name, SHA-256 and address.
 | 1 | `read-erica-charts.mjs` | The chart from the PDF's word positions. The matrix: the `VOICE n` header gives the columns, a row is a name and a number under each. The lists: each `CC` / `NRPN Nr.  Function  Voice` header starts a list at its number column, a row is a number there, the function after it, the voice under the header; a page's footer (`36  LXR OWNERS MANUAL`) is passed over. |
 | 2 | `import-erica.mjs` | Writes `tables/<name>.json`, the chart as printed. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the manual, its pages, its shape, what each switch selects. |
-| 4 | `build-erica-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-erica-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## What the builder takes as settled
 

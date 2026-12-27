@@ -2,7 +2,7 @@
 #include "../Performance/MidiFxChain.h"
 #include "Ctrl49MidiModulePage.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 struct ChordPage
 {

@@ -17,7 +17,7 @@
 // folder, which is also what a USB stick wants.
 //
 //   <destination>/<Player name>/
-//       Standalone/<Player name>[.exe]   CEditorPluginScanner, CEditorPluginWorker
+//       Standalone/<Player name>[.exe]   HoSTagePluginScanner, HoSTagePluginWorker
 //                  hostage.json          shows/*.hostageshow
 //       VST3/<bundle>.vst3/…             helpers beside the module; hostage.json and shows/
 //                                        in Contents/Resources
@@ -27,7 +27,7 @@
 // would stop it is said at once and nothing is half-made; carrying it out undoes itself on the
 // first failure. juce_core only, so a plain test proves it.
 
-namespace ceditor::host::player
+namespace conspire::host::player
 {
 
 /** What a player is made of: the HoSTage that is running, found by its shell. */
@@ -266,9 +266,9 @@ inline Plan plan (const Template& from, const Request& request)
 
     // What it will lack, said before it is made.
     const auto helpers = helperNames (from);
-    if (! helpers.contains ("CEditorPluginScanner"))
+    if (! helpers.contains ("HoSTagePluginScanner"))
         result.notes.add ("The plug-in scanner was not found, so the player will not be able to scan for plug-ins.");
-    if (! helpers.contains ("CEditorPluginWorker"))
+    if (! helpers.contains ("HoSTagePluginWorker"))
         result.notes.add ("The live plug-in worker was not found, so the player will not load plug-ins.");
     return result;
 }
@@ -379,4 +379,4 @@ inline juce::File findSiblingVst3 (const juce::File& standalone, const juce::Str
     return {};
 }
 
-} // namespace ceditor::host::player
+} // namespace conspire::host::player

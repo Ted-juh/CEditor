@@ -59,7 +59,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 using Clock = std::chrono::steady_clock;
 
 std::atomic<bool> g_quit { false };
@@ -206,10 +206,10 @@ int runPreset (const std::filesystem::path& manifest, bool checkOnly, bool uploa
         return 0;
     }
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
-        std::printf ("A CTRL49 bridge is already running (close HoSTage / CEditor first).\n");
+        std::printf ("A CTRL49 bridge is already running (close HoSTage / CONspire first).\n");
         if (mutex != nullptr) CloseHandle (mutex);
         return 1;
     }
@@ -377,10 +377,10 @@ int runUploadProbe (const std::filesystem::path& labDir)
         return 2;
     }
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
-        std::printf ("A CTRL49 bridge is already running (close HoSTage / CEditor first).\n");
+        std::printf ("A CTRL49 bridge is already running (close HoSTage / CONspire first).\n");
         if (mutex != nullptr) CloseHandle (mutex);
         return 1;
     }
@@ -482,10 +482,10 @@ int runUploadProbe (const std::filesystem::path& labDir)
 
 int runSizeSweep (bool uploadKeepalive)
 {
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
-        std::printf ("A CTRL49 bridge is already running (close HoSTage / CEditor first).\n");
+        std::printf ("A CTRL49 bridge is already running (close HoSTage / CONspire first).\n");
         if (mutex != nullptr) CloseHandle (mutex);
         return 1;
     }
@@ -643,10 +643,10 @@ int wmain (int argc, wchar_t** argv)
     for (const auto& asset : assets)
         uploadBytes += asset.png.size();
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
-        std::printf ("A CTRL49 bridge is already running (close HoSTage / CEditor first).\n");
+        std::printf ("A CTRL49 bridge is already running (close HoSTage / CONspire first).\n");
         if (mutex != nullptr) CloseHandle (mutex);
         return 1;
     }

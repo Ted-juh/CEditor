@@ -19,7 +19,7 @@ import { manualTutorial } from '../tutorials/manualTutorial.js';
 import { scriptTutorial } from '../tutorials/scriptTutorial.js';
 
 export const TUTORIALS = [buttonTutorial, synthTutorial, manualTutorial, scriptTutorial, dockTour];
-const OFFERED_KEY = 'ceditor.tutorials.offered';
+const OFFERED_KEY = 'conspire.tutorials.offered';
 
 /**
  * null, or { id, index, panelIds (the panels there were before it began), panelId, baseline,

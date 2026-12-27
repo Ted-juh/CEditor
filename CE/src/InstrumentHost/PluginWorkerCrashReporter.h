@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 /** Best-effort Windows minidump capture for an otherwise unhandled worker fault.
@@ -31,4 +31,4 @@ private:
     void* state = nullptr;
 };
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

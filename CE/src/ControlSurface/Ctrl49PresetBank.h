@@ -13,7 +13,7 @@
 
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 struct PresetEntry
@@ -36,4 +36,4 @@ struct PresetBank
     std::vector<Bytes> selectSequence (int index) const;
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

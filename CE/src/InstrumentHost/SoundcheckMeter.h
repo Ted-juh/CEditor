@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cmath>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // One audio writer, one controlling-thread reader. Cumulative snapshots avoid averaging
 // peaks or weighting short buffers as heavily as long ones. Disabled costs one atomic read.

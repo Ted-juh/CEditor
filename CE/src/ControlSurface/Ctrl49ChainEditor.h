@@ -1,7 +1,7 @@
 #pragma once
 #include "Ctrl49ChordPage.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 struct ChainEditor
 {

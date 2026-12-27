@@ -11,7 +11,7 @@
 #include <optional>
 #include <utility>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 bool LibraryChanges::isEmpty() const
@@ -220,7 +220,7 @@ void Library::mergeVendorScan (const juce::String& sourceType, juce::Array<Libra
             if (matched[i] || ! predicate (*existing[i]))
                 continue;
 
-            // A rescan refreshes what the VENDOR says and nothing else. Everything CEditor or
+            // A rescan refreshes what the VENDOR says and nothing else. Everything CONspire or
             // the user put on the record outlives it — the same rule §18.6.5 states for
             // favourites, and for the same reason: a rescan is not an event that should be able
             // to destroy work. The measurements cost an hour of listening, the saves are
@@ -269,7 +269,7 @@ void Library::mergeVendorScan (const juce::String& sourceType, juce::Array<Libra
 
             // Journal only what the rescan actually moved. A scan of an unchanged folder finds
             // twelve thousand records exactly as they were, and writing them all back would be
-            // twelve thousand row updates that every other open CEditor then reads again.
+            // twelve thousand row updates that every other open CONspire then reads again.
             juce::uint32 moved = 0;
             if (record.type != before.type || record.sourceType != before.sourceType
                 || record.sourceLocator != before.sourceLocator || record.name != before.name
@@ -1684,4 +1684,4 @@ juce::String refusalCauseId (RefusalCause cause)
     return "other";
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

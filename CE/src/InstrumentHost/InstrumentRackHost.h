@@ -36,7 +36,7 @@
 // blob — a missing plug-in is repairable, not fatal (the audit's "missing is a flag"
 // ruling, applied to the rack).
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class InstrumentRackHost
@@ -615,4 +615,4 @@ private:
     bool prepared = false;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

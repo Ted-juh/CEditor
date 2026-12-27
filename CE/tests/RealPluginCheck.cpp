@@ -11,10 +11,10 @@
 // preset must measure brighter. A slow pad must measure slower. If those fail, the probe is
 // describing itself rather than the sound.
 //
-// Not part of ctest, because CI has no plug-ins. Build it with -DCEDITOR_REAL_PLUGIN_CHECK=ON
+// Not part of ctest, because CI has no plug-ins. Build it with -DHOSTAGE_REAL_PLUGIN_CHECK=ON
 // and hand it a bundle:
 //
-//   CEditorRealPluginCheck <path-to.vst3> <path-to-CEditorPluginScanner>
+//   HoSTageRealPluginCheck <path-to.vst3> <path-to-HoSTagePluginScanner>
 //
 // `tools/verification/probe-synth/` is a plug-in built for exactly this, whose three programs
 // differ along the axes the profile claims to measure. Any real instrument works; the
@@ -38,7 +38,7 @@ void check (bool condition, const juce::String& label)
         ++failures;
 }
 
-using ceditor::host::InstrumentHostService;
+using conspire::host::InstrumentHostService;
 
 struct Emits
 {
@@ -85,7 +85,7 @@ int main (int argc, char* argv[])
 {
     if (argc < 3)
     {
-        std::cout << "usage: CEditorRealPluginCheck <path-to.vst3> <path-to-CEditorPluginScanner>"
+        std::cout << "usage: HoSTageRealPluginCheck <path-to.vst3> <path-to-HoSTagePluginScanner>"
                   << std::endl;
         return 64;
     }
@@ -103,7 +103,7 @@ int main (int argc, char* argv[])
     juce::ScopedJuceInitialiser_GUI juceInit;
 
     auto dataDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                       .getChildFile ("ceditor-real-plugin-check");
+                       .getChildFile ("conspire-real-plugin-check");
     dataDir.deleteRecursively();
     dataDir.createDirectory();
 
@@ -118,8 +118,8 @@ int main (int argc, char* argv[])
     options.enableAudio = false;               // no device here; the probe renders offline
     options.emit = [&emits] (const juce::String& name, const juce::var& payload)
                    { emits.entries.push_back ({ name, payload }); };
-    options.instantiate = ceditor::host::makePluginInstantiator (formats);
-    options.applyVstPreset = ceditor::host::applyVstPresetFile;
+    options.instantiate = conspire::host::makePluginInstantiator (formats);
+    options.applyVstPreset = conspire::host::applyVstPresetFile;
     options.scanExecutor = [] (std::function<void()> body) { body(); };
 
     // WIRED AS THE APP WIRES IT, and it has to be. The auditioner borrows an instance through
@@ -347,7 +347,7 @@ int main (int argc, char* argv[])
     // and the two have to agree. This is also the only check anywhere that the in-process
     // fallback still works, which matters because it is what a build with no worker uses.
     {
-        auto inProcessDir = dataDir.getSiblingFile ("ceditor-real-plugin-check-inproc");
+        auto inProcessDir = dataDir.getSiblingFile ("conspire-real-plugin-check-inproc");
         inProcessDir.deleteRecursively();
         inProcessDir.createDirectory();
 
@@ -360,8 +360,8 @@ int main (int argc, char* argv[])
         localOptions.enableAudio = false;
         localOptions.emit = [&localEmits] (const juce::String& name, const juce::var& payload)
                             { localEmits.entries.push_back ({ name, payload }); };
-        localOptions.instantiate = ceditor::host::makePluginInstantiator (formats);
-        localOptions.applyVstPreset = ceditor::host::applyVstPresetFile;
+        localOptions.instantiate = conspire::host::makePluginInstantiator (formats);
+        localOptions.applyVstPreset = conspire::host::applyVstPresetFile;
         localOptions.scanExecutor = [] (std::function<void()> body) { body(); };
 
         std::thread localThread;
@@ -440,7 +440,7 @@ int main (int argc, char* argv[])
                  && agrees (pad, localPad, "width"),
                "the same attack, tail and width too — one scale, wherever it was taken");
 
-        ceditor::host::SnapshotStore localStore (inProcessDir.getChildFile ("snapshots"));
+        conspire::host::SnapshotStore localStore (inProcessDir.getChildFile ("snapshots"));
         check (localStore.count() >= 3,
                "and both paths leave the snapshot behind that makes the next click instant");
 
@@ -455,7 +455,7 @@ int main (int argc, char* argv[])
                 ++instant;
     check (instant >= 3, "every measured program left a real snapshot behind");
 
-    ceditor::host::SnapshotStore store (dataDir.getChildFile ("snapshots"));
+    conspire::host::SnapshotStore store (dataDir.getChildFile ("snapshots"));
     check (store.count() >= 3 && store.bytes() > 0,
            "which are on disk, in the store, taking real bytes");
 

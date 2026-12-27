@@ -398,7 +398,7 @@ section('Universal bulk dumps (assemble / parse / round-trip)');
   ok(!kEmit.notes.some((n) => /block-packing/.test(n)), 'emit: no block-packing gap note (engine supports it)');
 
   // ── Engine parity: the bytes dumps.mjs assembles are EXACTLY what the C++ engine parses ──
-  // These vectors are mirrored in CE/profiles/test/test-sysex-synth.ceditor-device.json +
+  // These vectors are mirrored in CE/profiles/test/test-sysex-synth.mo-device.json +
   // CE/tests/DeviceProfileEngineTests.cpp (packedPayloadDump / xorPatchDump) — one source of truth for
   // the wire, so the JS assembler and the C++ decoder can never silently drift.
   const eng = {
@@ -477,7 +477,7 @@ console.log('\n— the emitter\'s defaults (EMIT_DEFAULTS)');
   same(out.timing, EMIT_DEFAULTS.timing, 'timing');
   same(out.variables.channel, EMIT_DEFAULTS.channel, 'channel');
   same(out.messageRecipes.find((r) => r.id === 'edit').delayAfterMs, EMIT_DEFAULTS.shapeDelayAfterMs, 'a shape\'s pause');
-  same([out.minCEditorVersion, out.status, out.trust], [EMIT_DEFAULTS.profile.minCEditorVersion, EMIT_DEFAULTS.profile.status, EMIT_DEFAULTS.profile.trust], 'profile');
+  same([out.minVersion, out.status, out.trust], [EMIT_DEFAULTS.profile.minVersion, EMIT_DEFAULTS.profile.status, EMIT_DEFAULTS.profile.trust], 'profile');
 }
 
 console.log(`\n${fail === 0 ? '✓ ALL PASS' : '✗ FAILURES'} — ${pass} passed, ${fail} failed`);

@@ -46,14 +46,14 @@ jobs:
             chmod +x "$helpers/$name.exe"
           done
           cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCEDITOR_BUILD_APP=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCANNER_WORKER=ON \
-            -DCEDITOR_JUCE_HELPER_DIR="$helpers" -DCE_HOST_PRODUCT_NAME=HoSTage
-          cmake --build build/linux --parallel 2 --target CEHostStandalone CEditorPluginScanner
+            -DCONSPIRE_BUILD_APP=ON -DCONSPIRE_DEV_MODE=OFF -DHOSTAGE_SCANNER_WORKER=ON \
+            -DCONSPIRE_JUCE_HELPER_DIR="$helpers" -DCE_HOST_PRODUCT_NAME=HoSTage
+          cmake --build build/linux --parallel 2 --target CEHostStandalone HoSTagePluginScanner
       - name: Stage binaries outside the checkout
         run: |
           mkdir "$RUNNER_TEMP/hostage"
-          cp build/linux/CEHostStandalone_artefacts/Release/HoSTage build/linux/CEditorPluginScanner "$RUNNER_TEMP/hostage/"
-          tar -C "$RUNNER_TEMP/hostage" -czf "$GITHUB_WORKSPACE/hostage-linux-x64.tar.gz" HoSTage CEditorPluginScanner
+          cp build/linux/CEHostStandalone_artefacts/Release/HoSTage build/linux/HoSTagePluginScanner "$RUNNER_TEMP/hostage/"
+          tar -C "$RUNNER_TEMP/hostage" -czf "$GITHUB_WORKSPACE/hostage-linux-x64.tar.gz" HoSTage HoSTagePluginScanner
       - name: Capture standalone window on a virtual display
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: 1

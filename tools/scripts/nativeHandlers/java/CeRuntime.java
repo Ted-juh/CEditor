@@ -1,4 +1,4 @@
-// CeRuntime.java — the Java side of CEditor's compile-at-export native handler module, HOSTED-JVM path
+// CeRuntime.java — the Java side of CONspire's compile-at-export native handler module, HOSTED-JVM path
 // (javac bytecode + a jlink'd JRE shipped in the plugin + a JNI shim), NOT GraalVM native-image.
 //
 // Why hosted-JVM and not GraalVM: native-image needs a 8–16 GB / 30 s–5 min closed-world rebuild on

@@ -11,7 +11,7 @@
  #include <cstdlib>
 #endif
 
-using namespace ceditor::webview;
+using namespace conspire::webview;
 
 static int failures = 0;
 
@@ -112,13 +112,13 @@ static void sweep()
     base.deleteRecursively();
 }
 
-/** CEDITOR_WEBVIEW2_SHARED set to `value`, or not set at all for nullptr. */
+/** CONSPIRE_WEBVIEW2_SHARED set to `value`, or not set at all for nullptr. */
 static void setSharedSwitch (const char* value)
 {
    #if JUCE_WINDOWS
-    _putenv_s ("CEDITOR_WEBVIEW2_SHARED", value != nullptr ? value : "");   // "" removes it
+    _putenv_s ("CONSPIRE_WEBVIEW2_SHARED", value != nullptr ? value : "");   // "" removes it
    #else
-    if (value != nullptr) setenv ("CEDITOR_WEBVIEW2_SHARED", value, 1); else unsetenv ("CEDITOR_WEBVIEW2_SHARED");
+    if (value != nullptr) setenv ("CONSPIRE_WEBVIEW2_SHARED", value, 1); else unsetenv ("CONSPIRE_WEBVIEW2_SHARED");
    #endif
 }
 
@@ -128,7 +128,7 @@ static void folderForNewWebView()
     // A folder per webview, which is what the opt-out asks for, whatever the environment running
     // the test says: docs/webview2-profiles.md has testers set the switch machine-wide.
     setSharedSwitch ("0");
-    const auto app = "CEditorWebViewProfileTest_" + juce::String (currentProcessId());
+    const auto app = "CONspireWebViewProfileTest_" + juce::String (currentProcessId());
     const auto first = profileFolderForNewWebView (app);
     const auto second = profileFolderForNewWebView (app);
     const auto a = parseProfileFolderName (first.getFileName());
@@ -142,12 +142,12 @@ static void folderForNewWebView()
 
 static void sharedEngine()
 {
-    std::cout << "one engine per process, unless CEDITOR_WEBVIEW2_SHARED=0\n";
-    const auto app = "CEditorWebViewProfileTest_" + juce::String (currentProcessId());
+    std::cout << "one engine per process, unless CONSPIRE_WEBVIEW2_SHARED=0\n";
+    const auto app = "CONspireWebViewProfileTest_" + juce::String (currentProcessId());
     for (auto* off : { "0", "false", "OFF", " no " })
     {
         setSharedSwitch (off);
-        check (! sharedEnginePerProcess(), "off with CEDITOR_WEBVIEW2_SHARED=" + juce::String (off).trim());
+        check (! sharedEnginePerProcess(), "off with CONSPIRE_WEBVIEW2_SHARED=" + juce::String (off).trim());
     }
     check (profileFolderForNewWebView (app) != profileFolderForNewWebView (app), "and then each webview has a folder of its own");
     setSharedSwitch ("1");

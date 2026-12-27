@@ -53,7 +53,7 @@ std::unique_ptr<juce::AudioProcessor> launch (const juce::File& stub, const juce
     std::unique_ptr<juce::AudioProcessor> result;
     std::atomic<bool> finished { false };
     const auto staging = testDataDirectory().getChildFile ("worker-staging");
-    ceditor::host::IsolatedPluginProxy::launchAsync (
+    conspire::host::IsolatedPluginProxy::launchAsync (
         stub, staging, descriptionXml (mode), 48'000.0, 16,
         [&] (std::unique_ptr<juce::AudioProcessor> processor, const juce::String& launchError)
         {
@@ -137,7 +137,7 @@ void testProgramRefresh (const juce::File& stub)
     auto processor = launch (stub, "NormalStub", error);
     check (processor != nullptr, "program refresh worker starts");
     if (processor == nullptr) return;
-    auto* isolated = dynamic_cast<ceditor::host::IsolatedPluginProxy*> (processor.get());
+    auto* isolated = dynamic_cast<conspire::host::IsolatedPluginProxy*> (processor.get());
     check (isolated != nullptr && isolated->refreshProgramList(), "refresh requests current program names from the worker");
     check (processor->getNumPrograms() == 5002 && processor->getProgramName (5001) == "Refreshed 5001"
            && processor->getCurrentProgram() == 5001, "refresh replaces the startup cache without truncating large banks");
@@ -201,7 +201,7 @@ void testNormalWorker (const juce::File& stub)
 
 void testRackRecallsEditorEdit (const juce::File& stub)
 {
-    ceditor::host::InstrumentRackHost rack;
+    conspire::host::InstrumentRackHost rack;
     rack.prepare (48'000.0, 16);
     const auto part = rack.addPart();
     juce::String error;
@@ -222,9 +222,9 @@ void testRackRecallsEditorEdit (const juce::File& stub)
     {
         const auto saved = rack.captureState (&error);
         check (error.isEmpty(), "explicit rack save captures fresh worker state");
-        ceditor::host::Performance decoded;
+        conspire::host::Performance decoded;
         const auto serialized = juce::JSON::toString (saved.toVar());
-        if (! ceditor::host::Performance::fromVar (juce::JSON::parse (serialized), decoded))
+        if (! conspire::host::Performance::fromVar (juce::JSON::parse (serialized), decoded))
             return static_cast<juce::AudioProcessorParameter*> (nullptr);
         rack.loadModel (std::move (decoded));
         return load();
@@ -248,7 +248,7 @@ void testLargeParameterInventory (const juce::File& stub)
         return;
     check (processor->getParameters().size()
              == static_cast<int> (
-                 ceditor::host::plugin_worker::maxParameterEventsPerBlock + 1),
+                 conspire::host::plugin_worker::maxParameterEventsPerBlock + 1),
              "the proxy retains the complete parameter inventory");
     check (processor->getNumPrograms() == 5001 && processor->getProgramName (5000) == "Program 5000",
            "the initial worker metadata retains banks larger than 4096 programs");
@@ -285,10 +285,10 @@ void testDeadWorker (const juce::File& stub, const juce::String& mode, const cha
 void testUnhandledWorkerCreatesMinidump (const juce::File& stub)
 {
     std::cout << "\nunhandled worker fault creates a bounded minidump" << std::endl;
-    const auto before = ceditor::host::plugin_worker::PluginWorkerCrashDumps::supportFiles (
+    const auto before = conspire::host::plugin_worker::PluginWorkerCrashDumps::supportFiles (
         testDataDirectory());
     const auto metadataBefore =
-        ceditor::host::plugin_worker::PluginWorkerCrashDumps::supportMetadataFiles (
+        conspire::host::plugin_worker::PluginWorkerCrashDumps::supportMetadataFiles (
             testDataDirectory());
 
     juce::String error;
@@ -315,10 +315,10 @@ void testUnhandledWorkerCreatesMinidump (const juce::File& stub)
         // The proxy's failure edge is covered separately; this fixture is about the dump bytes.
     }
 
-    auto dumps = ceditor::host::plugin_worker::PluginWorkerCrashDumps::supportFiles (
+    auto dumps = conspire::host::plugin_worker::PluginWorkerCrashDumps::supportFiles (
         testDataDirectory());
     auto metadataFiles =
-        ceditor::host::plugin_worker::PluginWorkerCrashDumps::supportMetadataFiles (
+        conspire::host::plugin_worker::PluginWorkerCrashDumps::supportMetadataFiles (
             testDataDirectory());
     // Done means the SIDECAR has its bytes, not that a file exists. The reporter writes the dump,
     // closes it, and only then creates the sidecar (PluginWorkerCrashReporter.cpp), so a sidecar
@@ -340,10 +340,10 @@ void testUnhandledWorkerCreatesMinidump (const juce::File& stub)
            && juce::Time::getMillisecondCounter() < deadline)
     {
         juce::Thread::sleep (10);
-        dumps = ceditor::host::plugin_worker::PluginWorkerCrashDumps::supportFiles (
+        dumps = conspire::host::plugin_worker::PluginWorkerCrashDumps::supportFiles (
             testDataDirectory());
         metadataFiles =
-            ceditor::host::plugin_worker::PluginWorkerCrashDumps::supportMetadataFiles (
+            conspire::host::plugin_worker::PluginWorkerCrashDumps::supportMetadataFiles (
                 testDataDirectory());
     }
 
@@ -357,7 +357,7 @@ void testUnhandledWorkerCreatesMinidump (const juce::File& stub)
             break;
     }
     check (dumps.size() > before.size() && dumps.size() <=
-             ceditor::host::plugin_worker::PluginWorkerCrashDumps::slotCount,
+             conspire::host::plugin_worker::PluginWorkerCrashDumps::slotCount,
            "an unhandled native fault creates one file inside the fixed eight-slot ring");
     check (hasMinidumpSignature, "the captured file has the Windows minidump signature");
     const auto expectedWorkerHash = juce::SHA256 (stub).toHexString();
@@ -367,7 +367,7 @@ void testUnhandledWorkerCreatesMinidump (const juce::File& stub)
             || metadata.loadFileAsString().contains (expectedWorkerHash);
     check (metadataFiles.size() > metadataBefore.size()
              && metadataFiles.size() <=
-                  ceditor::host::plugin_worker::PluginWorkerCrashDumps::slotCount
+                  conspire::host::plugin_worker::PluginWorkerCrashDumps::slotCount
              && hasMatchingWorkerHash,
            "the bounded sidecar identifies the exact worker executable for symbol lookup");
 }
@@ -381,11 +381,11 @@ void testRackSurvivesWorkerDeath (const juce::File& stub)
     if (crashedProcessor == nullptr)
         return;
 
-    ceditor::host::InstrumentRackHost rack;
+    conspire::host::InstrumentRackHost rack;
     rack.prepare (48'000.0, 16);
     const auto broken = rack.addPart();
     const auto healthy = rack.addPart();
-    auto healthyProcessor = std::make_unique<ceditor::test::StubSynthProcessor> (0.25f);
+    auto healthyProcessor = std::make_unique<conspire::test::StubSynthProcessor> (0.25f);
     check (rack.commitLoad (broken, rack.beginLoad (broken), std::move (crashedProcessor),
                             { "crash-worker", {}, "Crash Worker", "Test" })
              && rack.commitLoad (healthy, rack.beginLoad (healthy),
@@ -454,7 +454,7 @@ void testRackDetectsIdleWorkerDeath (const juce::File& stub)
         return;
     processor->prepareToPlay (48'000.0, 16);
 
-    ceditor::host::InstrumentRackHost rack;
+    conspire::host::InstrumentRackHost rack;
     rack.prepare (48'000.0, 16);
     const auto part = rack.addPart();
     check (rack.commitLoad (part, rack.beginLoad (part), std::move (processor),

@@ -9,7 +9,7 @@
 #include <cmath>
 #include <optional>
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 
 // Every public ScriptRuntime method must run on the JUCE message thread (see the header). This
@@ -48,10 +48,10 @@ ScriptRuntime::ScriptRuntime (ScriptHostApi& h) : host (h)
 {
     lua = createLuaEngine();
     js  = createJsEngine();
-   #if CEDITOR_PYTHON
+   #if CONSPIRE_PYTHON
     python = createPythonEngine();   // real embedded CPython (full stdlib), window-closed only
    #endif
-   #if CEDITOR_NATIVE_HANDLERS
+   #if CONSPIRE_NATIVE_HANDLERS
     native = createNativeHandlerEngine(); // C++/C#/Java handlers compiled to native modules at export
    #endif
 }
@@ -2116,4 +2116,4 @@ juce::var ScriptRuntime::runAction (const juce::String& ref, const juce::var& ar
     return {};
 }
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

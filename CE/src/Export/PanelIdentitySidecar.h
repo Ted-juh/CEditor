@@ -13,7 +13,7 @@
  *
  * THE PROBLEM. Exporting a panel as a VST3 required a C++ toolchain on the user's machine, and the
  * only reason was identity. Panel *data* has been runtime-loaded for a long time: the player reads
- * a `.cepanel` from a path at startup and builds its whole parameter list by parsing it. What was
+ * a `.conspire` from a path at startup and builds its whole parameter list by parsing it. What was
  * baked at compile time was the FUID, the plugin name, the CLAP id and the LV2 URI — a few dozen
  * bytes — and baking them is what forced the relink, the compiler, and "export runs from a source
  * checkout" as a product limitation.
@@ -50,7 +50,7 @@
  * carries everything. It has the `panelGuid` that every identifier is derived from, and the
  * `exportSettings` the exporter reads for the name, vendor and manufacturer code. A second file
  * would be a second source of truth and one more thing to lose in a copy. So the template player
- * looks for a `.cepanel` beside its own binary and reads identity out of that, which is the same
+ * looks for a `.conspire` beside its own binary and reads identity out of that, which is the same
  * file it was going to load the panel from anyway.
  *
  * The fallback chain below is not invented here. It mirrors `tools/scripts/export-panel-vst3.mjs`
@@ -58,7 +58,7 @@
  * different FUID — the exact failure this whole header exists to avoid. The tests pin each default
  * individually for that reason.
  */
-namespace ceditor::exporter
+namespace conspire::exporter
 {
 
 /**
@@ -99,13 +99,13 @@ struct SidecarIdentity
  * The exporter's defaults, in one place so both sides can be tested against each other.
  *
  * Kept as functions rather than inline literals because the whole risk here is drift: if the JS
- * changes 'Tedjuh' and this does not, every panel exported by a template binary silently gets a
+ * changes 'Modus Operandi' and this does not, every panel exported by a template binary silently gets a
  * different FUID from the same panel exported by the compiling path.
  */
 namespace fallback
 {
-    inline juce::String vendorName()      { return ceditor::product::company; }
-    inline juce::String manufacturerCode(){ return "Tdjh"; }
+    inline juce::String vendorName()      { return conspire::product::company; }
+    inline juce::String manufacturerCode(){ return "MdOp"; }
     inline juce::String version()         { return "1.0.0"; }
 
     /// The exporter pads a short manufacturer code with 'x' and takes the first four characters.
@@ -142,7 +142,7 @@ inline SidecarIdentity identityFromPanelDocument (const juce::var& document, con
     // it is a developer convenience on the command line, never part of a shipped export.
     auto productName = setting ("pluginName");
     if (productName.isEmpty()) productName = document.getProperty ("name", juce::var()).toString().trim();
-    if (productName.isEmpty()) productName = juce::String (ceditor::product::name) + " " + panelFile.getFileNameWithoutExtension();
+    if (productName.isEmpty()) productName = juce::String (conspire::product::name) + " " + panelFile.getFileNameWithoutExtension();
 
     auto vendor = setting ("vendor");
     if (vendor.isEmpty()) vendor = fallback::vendorName();
@@ -192,7 +192,7 @@ inline juce::Array<juce::File> panelSearchDirectories (const juce::File& moduleF
 }
 
 /**
- * The panel a template binary should adopt: a single `.cepanel` in the nearest directory that has
+ * The panel a template binary should adopt: a single `.conspire` in the nearest directory that has
  * any.
  *
  * Exactly one, deliberately. Two panels in one place is an ambiguity with no right answer, and
@@ -208,7 +208,7 @@ inline juce::File findPanelBesideModule (const juce::File& moduleFile)
         if (! directory.isDirectory())
             continue;
 
-        const auto panels = directory.findChildFiles (juce::File::findFiles, false, "*.cepanel");
+        const auto panels = directory.findChildFiles (juce::File::findFiles, false, "*.conspire");
         if (panels.isEmpty())
             continue;
 
@@ -377,4 +377,4 @@ inline juce::File resolvePlayerPanelFile (const juce::String& compiledPath)
     return resolved;
 }
 
-} // namespace ceditor::exporter
+} // namespace conspire::exporter

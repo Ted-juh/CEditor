@@ -91,8 +91,8 @@ test('the suggested version follows what the library holds under that name', () 
   assert.deepEqual(componentExportVersion(control, [], 'Fresh'), { version: '1.0.0', was: null });
   const library = [{ name: 'Fresh', version: '1.0.0' }, { name: 'fresh', version: '1.2.0' }, { name: 'Other', version: '4.0.0' }];
   assert.deepEqual(componentExportVersion(control, library, 'Fresh'), { version: '1.3.0', was: '1.2.0' });
-  assert.equal(componentExportFileName('Filmstrip Knob', '1.1.0'), 'Filmstrip Knob-1.1.0.ceditor-component.json');
-  assert.equal(componentExportFileName('a/b:c', ''), 'a-b-c-1.0.0.ceditor-component.json');
+  assert.equal(componentExportFileName('Filmstrip Knob', '1.1.0'), 'Filmstrip Knob-1.1.0.mo-component.json');
+  assert.equal(componentExportFileName('a/b:c', ''), 'a-b-c-1.0.0.mo-component.json');
 });
 
 test('Export saves it to the library, and a component open on its own takes the name and is saved', () => {
@@ -130,16 +130,16 @@ test('Import reads one component or a library\'s worth, and opens a single one',
   const bundle = libraryEnvelope([envelope, createCustomComponentExportEnvelope(knob(), { name: 'Second', version: '1.0.0' })]);
   assert.equal(componentPackagesFromText(JSON.stringify(bundle)).envelopes.length, 2);
   assert.match(componentPackagesFromText('{').error, /not JSON/);
-  assert.match(componentPackagesFromText('{"a":1}').error, /no CEditor component/);
+  assert.match(componentPackagesFromText('{"a":1}').error, /no CONspire component/);
   assert.match(componentPackagesFromText('').error, /empty/);
 
   componentDocuments.set([]);
-  const result = importComponentText(JSON.stringify(envelope), 'Imported Knob-1.4.0.ceditor-component.json');
+  const result = importComponentText(JSON.stringify(envelope), 'Imported Knob-1.4.0.mo-component.json');
   assert.equal(result.ok, true);
   assert.ok(get(customComponentLibrary).some((item) => item.name === 'Imported Knob' && item.version === '1.4.0'));
   assert.equal(current()?.name, 'Imported Knob', 'it opened, to be changed and exported');
   assert.equal(importComponentText('nonsense', 'x.json').ok, false);
-  assert.equal(mayBeComponentFile({ name: 'Knob-1.0.0.ceditor-component.json' }), true);
+  assert.equal(mayBeComponentFile({ name: 'Knob-1.0.0.mo-component.json' }), true);
   assert.equal(mayBeComponentFile({ name: 'photo.png', type: 'image/png' }), false);
 });
 

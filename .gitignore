@@ -21,7 +21,7 @@
 # is GPLv3 and both are tens of MB of per-platform release binaries. docs/plugin-validation.md.
 /tools/validators/
 
-# Prebuilt player templates. Build outputs (cmake -DCEDITOR_TEMPLATE_PLAYER=ON), staged here for
+# Prebuilt player templates. Build outputs (cmake -DCONSPIRE_TEMPLATE_PLAYER=ON), staged here for
 # the compiler-free export path and by the installer. Tens of MB per format, and reproducible.
 /templates/
 # Publish-only build of the API explorer: gen-api-explorer.mjs --standalone, with the screenshots
@@ -50,7 +50,7 @@
 *.vs
 .vscode
 .DS_Store
-build-ceditor.log
+build-conspire.log
 build-informant.log
 
 # ST's own documents for the CTRL49's chip (datasheet, reference manual, application notes),
@@ -66,6 +66,6 @@ __pycache__/
 # its cases save and reopen, its workers' folders, and a failed case's screenshot. results.json is tracked
 # and rewritten by every run; the few files of these kinds committed before stay tracked.
 /work/component-behavior/worker-*/
-/work/component-behavior/ctrl_*.cepanel
+/work/component-behavior/ctrl_*.conspire
 /work/component-behavior/*.png
 /CE/web/browser-checks/.state/

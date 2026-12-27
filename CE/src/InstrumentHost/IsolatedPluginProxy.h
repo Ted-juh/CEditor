@@ -12,10 +12,10 @@
 #include <span>
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
-/** AudioProcessor façade for one VST instance owned by CEditorPluginWorker. The vendor editor
+/** AudioProcessor façade for one VST instance owned by HoSTagePluginWorker. The vendor editor
     is drawn by the worker, in a window that process creates as a CHILD of Hostage's own; the
     editor this façade hands out is the component that window sits in. JUCE's generic editor
     keeps working through the mirrored parameters. */
@@ -185,4 +185,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IsolatedPluginProxy)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

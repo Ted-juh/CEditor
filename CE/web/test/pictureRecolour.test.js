@@ -45,7 +45,7 @@ test('the drawn colour becomes the new one, and every other pixel keeps its prop
   assert.deepEqual(at(recolourPixels(pixels([2, 2, 2, 255], [30, 30, 30, 255]), [180, 30, 30], [2, 2, 2]), 0), [180, 30, 30, 255]);
 });
 
-// The add-on's own split of a look (ceditor_layers.py part_look, add_part, light_code), in sRGB 0 to 1.
+// The add-on's own split of a look (conspire_layers.py part_look, add_part, light_code), in sRGB 0 to 1.
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const beyond = (x) => (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.max(0, x) ** (1 / 2.4) - 0.055);
 const srgb = (x) => Math.min(1, beyond(x));

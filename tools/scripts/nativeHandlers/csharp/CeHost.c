@@ -1,6 +1,6 @@
 /* CeHost.c — the native C hosting shim for the C# (hosted-CoreCLR) handler path.
  *
- * This tiny C file IS the module the CEditor host loads (`ce_handlers_csharp.<dll|so|dylib>`): it
+ * This tiny C file IS the module the CONspire host loads (`ce_handlers_csharp.<dll|so|dylib>`): it
  * exports the flat C ABI (NativeHandlerAbi.h) that NativeHandlerEngine resolves by name, and forwards
  * every call to the MANAGED handler assembly `ce_managed.dll` (Roslyn-compiled IL — no native
  * toolchain) running on a SHIPPED, trimmed CoreCLR. It is the C# analog of ce_java_shim.c.

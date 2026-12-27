@@ -7,7 +7,7 @@
  * Each frame is a picture of its own, placed in the part (x, y, width, height in % of it, so frames
  * cropped to what they hold keep their places), and `frameIndex` says which shows. With
  * `blendFrames` it may fall between two, and the part is the two mixed by how near each is: a
- * turning part's light or shadow rendered at angles a step apart (tools/blender/ceditor_layers.py),
+ * turning part's light or shadow rendered at angles a step apart (tools/blender/conspire_layers.py),
  * shown between them as the two mixed.
  *
  * Mixed exactly, whatever the part's blend mode. Two layers faded against each other, each laid

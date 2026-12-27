@@ -1,6 +1,6 @@
 # Bundled build toolchains — "done at install"
 
-CEditor exports plugins by *compiling* on the user's machine. To make a freshly-installed CEditor able
+CONspire exports plugins by *compiling* on the user's machine. To make a freshly-installed CONspire able
 to export **every** language with **zero** manual setup — no Visual Studio, no .NET SDK, no GraalVM —
 it provisions small, redistributable toolchains here instead of requiring heavyweight system installs.
 
@@ -32,16 +32,16 @@ the compiler is free to choose — a self-contained Clang loads into an MSVC-bui
 node tools/toolchains/provision.mjs              # download all toolchains for this OS
 node tools/toolchains/provision.mjs dotnet       # just one (e.g. the C# SDK)
 node tools/toolchains/provision.mjs --force      # re-download
-# or the launchers (find Node on PATH first — the same node CEditor uses to export):
+# or the launchers (find Node on PATH first — the same node CONspire uses to export):
 tools\toolchains\provision.cmd dotnet llvm-mingw   (Windows)
 ./tools/toolchains/provision.sh dotnet llvm-mingw  (macOS/Linux)
 ```
 
 The exporter resolves compilers via `resolveToolchain.mjs` — **bundled first, system as a fallback** —
-so it never depends on a system Visual Studio / .NET SDK / GraalVM. CEditor runs the exporter (and can
+so it never depends on a system Visual Studio / .NET SDK / GraalVM. CONspire runs the exporter (and can
 run `provision.mjs`) with the user's Node.js from the source tree.
 
-> **Installer status:** the GUI installer (`CEditor.iss`) currently stages only the editor; export runs
+> **Installer status:** the GUI installer (`CONspire.iss`) currently stages only the editor; export runs
 > from the source tree, so provisioning is a one-line `provision.cmd`/`provision.sh` there. Bundling the
 > full `tools/` tree + a download-at-install step into the installer is a separate packaging task
 > (tracked) — it must stage the exporter scripts + their `node_modules` too, not just download binaries.
@@ -74,8 +74,8 @@ validated, and it cannot be: it fails twice over, for reasons that are not fixab
 The toolchain file's own header already conceded that Direct2D is unavailable and "the VST3 wrapper
 needs a known link tweak". Both were understatements.
 
-**What replaced it.** Not another compiler — no compiler. `CEDITOR_TEMPLATE_PLAYER` builds a
-panel-agnostic player that reads its identity and its panel from the `.cepanel` beside it, so an
+**What replaced it.** Not another compiler — no compiler. `CONSPIRE_TEMPLATE_PLAYER` builds a
+panel-agnostic player that reads its identity and its panel from the `.conspire` beside it, so an
 export is a file copy (`tools/scripts/export-panel-template.mjs`). llvm-mingw stays exactly where it
 was always genuinely needed: the ~100-line C shims for the C++, C# and Java handler modules, which
 contain no JUCE and no WebView2.

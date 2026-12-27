@@ -8,7 +8,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace ceditor::device
+namespace conspire::device
 {
 inline constexpr int maxInboundSysexBytes = 1024 * 1024;
 inline constexpr double sysexAssemblyTimeoutMs = 1000.0;
@@ -25,8 +25,8 @@ inline juce::File sourceRoot()
     for (const auto& candidate : { executable, executable.getParentDirectory() })
         if (candidate.getChildFile ("CE/profiles/test").isDirectory())
             return candidate;
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT);
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT);
    #else
     return juce::File::getCurrentWorkingDirectory();
    #endif

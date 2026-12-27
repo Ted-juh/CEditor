@@ -136,7 +136,7 @@ test('the script writes parameter ids the profile actually has', () => {
   // The ids are built by string concatenation inside the script, so nothing else can catch a
   // rename. Rebuild the same ids here and check them against the profile.
   const profile = JSON.parse(readFileSync(
-    path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json'), 'utf8'));
+    path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.mo-device.json'), 'utf8'));
   const known = new Set(profile.parameters.map((p) => p.id));
 
   for (let lane = 1; lane <= ARP_LANES; lane += 1) {

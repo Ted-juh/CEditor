@@ -1,6 +1,6 @@
 // make-cc-profiles.mjs — build every Roland profile whose MIDI is a Control Change list.
 //
-//   node tools/profiles/roland/make-cc-profiles.mjs            # write CE/profiles/test/<id>.ceditor-device.json
+//   node tools/profiles/roland/make-cc-profiles.mjs            # write CE/profiles/test/<id>.mo-device.json
 //   node tools/profiles/roland/make-cc-profiles.mjs --check    # fail if a committed profile is stale
 //   node tools/profiles/roland/make-cc-profiles.mjs jp-08      # just one
 //
@@ -30,7 +30,7 @@ export async function loadCcSynth(name) {
 export async function buildCc(name) {
   const { synth, chart } = await loadCcSynth(name);
   const profile = buildCcProfile(chart, synth);
-  return { synth, chart, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${synth.id}.ceditor-device.json`) };
+  return { synth, chart, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${synth.id}.mo-device.json`) };
 }
 
 async function main() {

@@ -31,7 +31,7 @@
 // putting 35 kB of FLAC per preset through stdout would be a second encoding of something
 // already encoded for exactly this purpose.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 /** One sound to play, with everything needed to put the plug-in into that state. */
@@ -112,4 +112,4 @@ void measurePresets (const AnalysisJob& job,
     caller that can load one passes its own. */
 juce::String applyPresetStatePlain (juce::AudioProcessor& instrument, const AnalysisPreset& preset);
 
-} // namespace ceditor::host
+} // namespace conspire::host

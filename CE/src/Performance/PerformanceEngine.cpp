@@ -1,6 +1,6 @@
 #include "PerformanceEngine.h"
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 PerformanceEngine::PerformanceEngine()
@@ -1299,4 +1299,4 @@ void PerformanceEngine::processBlock (int numSamples, juce::MidiBuffer& liveInpu
 
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

@@ -363,7 +363,7 @@
   // Persist each edit immediately so closing a workspace cannot remove its document before a
   // debounce writes the last change. The debounce only coalesces the saved indicator and version
   // history; the parent store is already current while the tab's close confirmation runs.
-  // saveState tracks draft sync, not a file write. File > Save writes the .cepanel or workspace.
+  // saveState tracks draft sync, not a file write. File > Save writes the .conspire or workspace.
   let saveTimer = null;
   let saveState = $state('saved');
   let firstSnapshot = true;

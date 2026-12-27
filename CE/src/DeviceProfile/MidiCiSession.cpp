@@ -5,7 +5,7 @@
 #include <map>
 #include <optional>
 
-namespace ceditor::device
+namespace conspire::device
 {
 
 namespace ci = juce::midi_ci;
@@ -636,4 +636,4 @@ bool MidiCiSession::busy() const
 
 void MidiCiSession::setClockForTesting (std::function<double()> clock) { impl->clock = std::move (clock); }
 
-} // namespace ceditor::device
+} // namespace conspire::device

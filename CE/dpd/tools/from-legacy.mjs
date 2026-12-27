@@ -31,7 +31,7 @@ export const NOT_CONVERTED = {
 
 /** Every engine profile but those made from a DPD model in the first place, and NOT_CONVERTED. */
 export function generatedProfiles() {
-  return readdirSync(PROFILES).filter((f) => f.endsWith('.ceditor-device.json')).sort()
+  return readdirSync(PROFILES).filter((f) => f.endsWith('.mo-device.json')).sort()
     .map((f) => JSON.parse(readFileSync(join(PROFILES, f), 'utf8')))
     .filter((p) => !p.dpdSource && !(p.id in NOT_CONVERTED));
 }
@@ -66,7 +66,7 @@ async function main(argv) {
   if (!ids.length) { console.error('usage: from-legacy.mjs --check | <profile id>... [--out <dir>]'); process.exit(2); }
   mkdirSync(out, { recursive: true });
   for (const id of ids) {
-    const legacy = JSON.parse(readFileSync(join(PROFILES, `${id}.ceditor-device.json`), 'utf8'));
+    const legacy = JSON.parse(readFileSync(join(PROFILES, `${id}.mo-device.json`), 'utf8'));
     const { model, why } = legacyToDpd(legacy, { handMade });
     if (!model) { console.log(`${id}: does not convert: ${why}`); continue; }
     const file = join(out, `${model.id}.json`);

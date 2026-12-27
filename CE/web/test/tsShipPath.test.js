@@ -53,6 +53,6 @@ test('compiledJs survives a workspace serialize → deserialize round-trip', () 
 });
 
 test('typescript is an allowed raw-code language by default', () => {
-  const doc = deserializeScriptWorkspaceDocument(JSON.stringify({ kind: 'ceditor.scriptWorkspace', scripts: [] }));
+  const doc = deserializeScriptWorkspaceDocument(JSON.stringify({ kind: 'conspire.scriptWorkspace', scripts: [] }));
   assert.ok(doc.rawCodePolicy.allowedLanguages.includes('typescript'));
 });

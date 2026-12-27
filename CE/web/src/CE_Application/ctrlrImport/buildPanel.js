@@ -1,4 +1,4 @@
-// buildPanel.js — S3's placement plan (reconstruct.js) made into a CEditor panel.
+// buildPanel.js — S3's placement plan (reconstruct.js) made into a CONspire panel.
 //
 // Shared by File → New Panel from Ctrlr Panel... (stores/ctrlrImportActions.js) and the command line
 // (tools/scripts/ctrlr-import.mjs), so the two cannot make different panels from one file.
@@ -299,7 +299,7 @@ export function buildCtrlrPanel(plan, { name, width, height, profileId }) {
   }
 
   panel.controls = top;
-  // Ctrlr's canvas scrolls; a CEditor panel is as big as it says. So it grows to hold every control
+  // Ctrlr's canvas scrolls; a CONspire panel is as big as it says. So it grows to hold every control
   // a Ctrlr user could scroll to (genesynth's keyboard sits below its 600×600 canvas).
   for (const control of top) {
     const t = control._children.Transform;

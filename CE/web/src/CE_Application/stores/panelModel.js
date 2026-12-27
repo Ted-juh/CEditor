@@ -23,7 +23,7 @@ let nextId = 1;
 
 /**
  * Stable, document-scoped GUID — the source of a panel's exported plugin identity (VST3 FUID /
- * AU subtype / CLAP id, mirrored in C++ PanelExportIdentity). Persisted in the .cepanel so the
+ * AU subtype / CLAP id, mirrored in C++ PanelExportIdentity). Persisted in the .conspire so the
  * same panel always exports to the same plugin slot (the Ctrlr "identical FUID" fix). Distinct
  * from the in-memory numeric `id`, which is not stable across sessions.
  */
@@ -156,17 +156,17 @@ export function normalizeCardPresets(value) {
 /** `Untitled 7` and friends — a stand-in the app invented, not a name anyone chose. */
 const PLACEHOLDER_PANEL_NAME = /^Untitled \d+$/;
 
-/** `C:\dev\x\qa-beta-smoke.cepanel` -> `qa-beta-smoke`. Handles both separators. */
+/** `C:\dev\x\qa-beta-smoke.conspire` -> `qa-beta-smoke`. Handles both separators. */
 function panelNameFromPath(filePath) {
   const leaf = String(filePath ?? '').split(/[\\/]/).pop() ?? '';
-  return leaf.replace(/\.cepanel$/i, '').trim();
+  return leaf.replace(/\.conspire$/i, '').trim();
 }
 
 /**
  * @param {object} panel
  * @param {object} [options]
  * @param {boolean} [options.elide=true]  Write controls as a diff against their type's defaults.
- *   Turn it OFF for a document that leaves the editor. The exported plugin parses the .cepanel in
+ *   Turn it OFF for a document that leaves the editor. The exported plugin parses the .conspire in
  *   C++ (Player/PanelValueModel.h walks controls[] and reads Core, Behavior and Scripts straight
  *   off it), and that reader has no way to reconstruct a default it never saw. So the authoring
  *   document is compact and the export payload is complete, and the split is explicit rather than
@@ -183,7 +183,7 @@ export function serializePanel(panel, options = {}) {
   const controls = stripGeneratedControls(data.controls);
   // A build payload wants literals: the player has no business looking up tokens per frame, and
   // the exported plugin's reader has never heard of a set. `bakeControlSet` names the set to
-  // resolve against. A saved .cepanel passes none and keeps its references and its `controlSet`,
+  // resolve against. A saved .conspire passes none and keeps its references and its `controlSet`,
   // which is what lets the set be switched later.
   const baked = options.bakeControlSet
     ? controls.map((control) => resolveControlForSet(control, options.bakeControlSet, { document: data.controlSets }))
@@ -197,7 +197,7 @@ export function serializePanel(panel, options = {}) {
 
   // Panel identity. deserializePanel prefers the name the host derives from the filename, so a
   // stale `name` in the document is invisible in the app and only shows up when someone reads the
-  // file — which is how it was found: a panel saved as qa-beta-smoke.cepanel still said
+  // file — which is how it was found: a panel saved as qa-beta-smoke.conspire still said
   // "Untitled 2" inside, because Save As serialises before the dialog has returned a path.
   //
   // Two cases, so the field is either right or absent, never misleading:
@@ -217,7 +217,7 @@ export function serializePanel(panel, options = {}) {
 
   // An in-progress capture, on the same "right or absent" rule. It lives on the panel so a session
   // survives whatever the panel survives and travels between machines with the file — the owner's
-  // call, made knowing a shared .cepanel then carries a half-finished capture and the raw dumps it
+  // call, made knowing a shared .conspire then carries a half-finished capture and the raw dumps it
   // took off somebody's synth.
   //
   // NOT in the build payload: `serializePanelForExport` passes `captureSession: null`. The exported
@@ -231,7 +231,7 @@ export function serializePanel(panel, options = {}) {
 
   // Card presets, on the same "right or absent" rule as `name` and `deviceSession` above: a panel
   // that defines none writes no key, so a document saved before presets travelled round-trips
-  // byte-identical and the committed .cepanel fixtures do not all grow an empty array. The key
+  // byte-identical and the committed .conspire fixtures do not all grow an empty array. The key
   // appears the moment there is a preset worth carrying.
   const cardPresets = normalizeCardPresets(data.cardPresets);
   if (cardPresets.length) data.cardPresets = cardPresets;
@@ -250,7 +250,7 @@ export function serializePanel(panel, options = {}) {
   else delete data.controlSets;
 
   // The program bank, on the same "right or absent" rule as `name` and `cardPresets`: a panel with
-  // no bank writes no key, so every committed .cepanel does not grow a `"programBank": null` and
+  // no bank writes no key, so every committed .conspire does not grow a `"programBank": null` and
   // the plugin's reader never has to tell "no bank" from "an empty one".
   if (!data.programBank || !Array.isArray(data.programBank.programs) || data.programBank.programs.length === 0) {
     delete data.programBank;
@@ -297,7 +297,7 @@ export function serializePanel(panel, options = {}) {
   }
 
   // The format version goes first, where a person opening the file sees it. A document from a
-  // newer CEditor keeps its number: writing ours would tell that newer version to run its
+  // newer CONspire keeps its number: writing ours would tell that newer version to run its
   // migrations again over a document that already had them (utils/panelFormat.js).
   // A complete document says so. It is the step before the export payload (exportFormDocument
   // above), which needs controls that still know what their author deleted, and the exporters read
@@ -307,7 +307,7 @@ export function serializePanel(panel, options = {}) {
   // Laid out one line per control section, not one per property (stores/documentLayout.js).
   //
   // The drawings table goes right after the controls that refer to it. A document from a newer
-  // CEditor brought its own table, which goes back with this one's shares over it
+  // CONspire brought its own table, which goes back with this one's shares over it
   // (resolveDrawings' keepTable); a saved document only, since the complete form shares nothing.
   const { formatVersion, documentForm, controlDefaults, drawings: carried, ...rest } = data;
   const kept = carried && typeof carried === 'object' && !Array.isArray(carried) ? carried : null;
@@ -325,7 +325,7 @@ export function serializePanel(panel, options = {}) {
 
 // What the last deserializePanel call had to say, for the caller to show: why a document was
 // refused (`error`), or what a person should know about one that opened (`warnings`, such as a
-// panel from a newer CEditor). A side channel rather than a return value because three callers
+// panel from a newer CONspire). A side channel rather than a return value because three callers
 // take the panel-or-null contract and only the editor's open path reports anything.
 let lastOpenReport = { error: null, warnings: [] };
 export function panelOpenReport() {

@@ -13,8 +13,8 @@
 // The automation path — a raw-MIDI-bound control moved by the host with the window closed — sent its
 // bytes through `scriptSendRawMidi`, deliberately, so that a script's interceptMidiOut would see
 // automation sends as well as script ones. But that function was defined under
-// `#if CEDITOR_SCRIPTING`, and the call sits under `#if CEDITOR_VALUE_LAYER`. The two flags are
-// INDEPENDENT: the export pipeline passes `-DCEDITOR_SCRIPTING=ON`, and the installer build does
+// `#if CONSPIRE_SCRIPTING`, and the call sits under `#if CONSPIRE_VALUE_LAYER`. The two flags are
+// INDEPENDENT: the export pipeline passes `-DCONSPIRE_SCRIPTING=ON`, and the installer build does
 // not. So the header compiled in every configuration anybody had run, and failed in the one nobody
 // had — with the call present and the callee preprocessed away.
 //
@@ -36,12 +36,12 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const HEADER = path.join(REPO, 'CE/src/Player/PluginProcessor.h');
 
 /** The two flags that gate this header, and every combination of them. */
-const FLAGS = ['CEDITOR_VALUE_LAYER', 'CEDITOR_SCRIPTING'];
+const FLAGS = ['CONSPIRE_VALUE_LAYER', 'CONSPIRE_SCRIPTING'];
 const CONFIGURATIONS = [
-  { CEDITOR_VALUE_LAYER: 0, CEDITOR_SCRIPTING: 0 },
-  { CEDITOR_VALUE_LAYER: 0, CEDITOR_SCRIPTING: 1 },
-  { CEDITOR_VALUE_LAYER: 1, CEDITOR_SCRIPTING: 0 },   // the one that failed
-  { CEDITOR_VALUE_LAYER: 1, CEDITOR_SCRIPTING: 1 },
+  { CONSPIRE_VALUE_LAYER: 0, CONSPIRE_SCRIPTING: 0 },
+  { CONSPIRE_VALUE_LAYER: 0, CONSPIRE_SCRIPTING: 1 },
+  { CONSPIRE_VALUE_LAYER: 1, CONSPIRE_SCRIPTING: 0 },   // the one that failed
+  { CONSPIRE_VALUE_LAYER: 1, CONSPIRE_SCRIPTING: 1 },
 ];
 
 /**
@@ -181,14 +181,14 @@ test('the guard rejects the header as it actually shipped', () => {
   // reads as coverage. This is the real defect, reduced: the call under one flag, the definition
   // under the other. If the checker above stops catching it, this fails and says so.
   const broken = [
-    '#if CEDITOR_VALUE_LAYER',
+    '#if CONSPIRE_VALUE_LAYER',
     '    void sendParamRawMidi (int v)',
     '    {',
     '        scriptSendRawMidi ("automation", v);',
     '    }',
     '#endif',
     '',
-    '#if CEDITOR_SCRIPTING',
+    '#if CONSPIRE_SCRIPTING',
     '    void scriptSendRawMidi (const char* id, int v) { queue (id, v); }',
     '#endif',
   ].join('\n');
@@ -196,8 +196,8 @@ test('the guard rejects the header as it actually shipped', () => {
   const known = definitionsIn(broken.split('\n').map((text, i) => ({ line: i + 1, text })));
   assert.ok(known.has('scriptSendRawMidi'), 'guard: the fixture should define it somewhere');
 
-  const withScripting = preprocess(broken, { CEDITOR_VALUE_LAYER: 1, CEDITOR_SCRIPTING: 1 });
-  const withoutScripting = preprocess(broken, { CEDITOR_VALUE_LAYER: 1, CEDITOR_SCRIPTING: 0 });
+  const withScripting = preprocess(broken, { CONSPIRE_VALUE_LAYER: 1, CONSPIRE_SCRIPTING: 1 });
+  const withoutScripting = preprocess(broken, { CONSPIRE_VALUE_LAYER: 1, CONSPIRE_SCRIPTING: 0 });
 
   assert.ok(definitionsIn(withScripting).has('scriptSendRawMidi'),
     'with scripting on the fixture is fine — which is why this shipped');
@@ -214,11 +214,11 @@ test('the preprocessor keeps a branch it cannot evaluate', () => {
     '#if SOME_OTHER_FLAG',
     '    void onlyThere() {}',
     '#endif',
-    '#if CEDITOR_SCRIPTING',
+    '#if CONSPIRE_SCRIPTING',
     '    void scriptOnly() {}',
     '#endif',
   ].join('\n');
-  const kept = definitionsIn(preprocess(source, { CEDITOR_VALUE_LAYER: 1, CEDITOR_SCRIPTING: 0 }));
+  const kept = definitionsIn(preprocess(source, { CONSPIRE_VALUE_LAYER: 1, CONSPIRE_SCRIPTING: 0 }));
   assert.ok(kept.has('onlyThere'), 'an unknown flag must not be treated as off');
   assert.ok(!kept.has('scriptOnly'), 'a known flag must be');
 });

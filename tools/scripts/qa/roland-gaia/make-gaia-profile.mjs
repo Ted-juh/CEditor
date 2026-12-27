@@ -145,10 +145,10 @@ const dumpBase = (row) => row.base ?? addressFor(BLOCKS[row.block], '00 00');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../../..');
-// A NEW file, deliberately. `roland-gaia.ceditor-device.json` is a fifteen-parameter demo of the
+// A NEW file, deliberately. `roland-gaia.mo-device.json` is a fifteen-parameter demo of the
 // profile format whose golden SysEx vectors are keyed to ids like `filter.mode`; overwriting it
 // would silently invalidate those and dpdMergeOnDrop.test.js with them. The demo stays a demo.
-const DEFAULT_OUT = path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json');
+const DEFAULT_OUT = path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.mo-device.json');
 
 /* ------------------------------------------------------------------ addressing */
 
@@ -635,7 +635,7 @@ function buildUncited() {
   return {
     schemaVersion: 1,
     profileVersion: '1.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: 'roland-gaia-sh01',
     name: 'Roland GAIA SH-01',
     manufacturer: 'Roland',

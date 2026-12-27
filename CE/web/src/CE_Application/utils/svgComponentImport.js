@@ -416,13 +416,13 @@ function enclosedArea(model) {
   return total;
 }
 
-// The colour filters a layer has (Effects › Filters), in the order CEditor draws them, as CSS names.
+// The colour filters a layer has (Effects › Filters), in the order CONspire draws them, as CSS names.
 const FILTER_ORDER = ['brightness', 'contrast', 'saturate', 'hue-rotate', 'grayscale', 'sepia', 'invert'];
 const FILTER_FIELDS = { brightness: 'brightness', contrast: 'contrast', saturate: 'saturation', 'hue-rotate': 'hueRotate', grayscale: 'grayscale', sepia: 'sepia', invert: 'invert' };
 
 /**
  * Colour filters as the layer's own Filters (percent, and degrees for the hue), or null where they
- * are not in the order CEditor draws them, or one comes twice: a different order draws differently.
+ * are not in the order CONspire draws them, or one comes twice: a different order draws differently.
  */
 function layerFilters(list) {
   let at = -1;
@@ -472,7 +472,7 @@ function matrixFilter(values) {
 /**
  * CSS filter functions (`blur(2px) saturate(50%) drop-shadow(...)`) as a layer effect: `{ blur,
  * shadows, filters }` as filterEffect gives them, `{}` for none, or null for what the layer cannot
- * hold as it is written: opacity(), a url() among functions, colour functions out of CEditor's order,
+ * hold as it is written: opacity(), a url() among functions, colour functions out of CONspire's order,
  * or a drop shadow followed by more, or of a blurred shape.
  */
 export function cssFilterEffect(value) {
@@ -975,7 +975,7 @@ export function planSvgComponentImport(text, { fileName = '', files = {}, geomet
     for (const property of INHERITED) if (own[property] != null && own[property] !== 'inherit') style[property] = own[property];
     // A layer switched off in the file it came from (utils/pdfArtwork.js marks one so): its parts come
     // in hidden, as a hidden Photoshop layer does (often the lit or pressed look), not dropped.
-    const switchedOff = node.attributes?.['data-ceditor-hidden'] === 'true';
+    const switchedOff = node.attributes?.['data-conspire-hidden'] === 'true';
     if ((own.display === 'none' && !switchedOff) || style.visibility === 'hidden') return;
     if (switchedOff) style.switchedOff = true;
     const m = multiply(matrix, parseTransform(node.attributes?.transform));

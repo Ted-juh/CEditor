@@ -758,7 +758,7 @@
   // --- Insert-panel drag-to-place ---
   // The Insert panel writes a payload on dragstart; dropping on the panel
   // surface lands the component centred on the drop point.
-  const INSERT_DRAG_MIME = 'application/x-ceditor-insert';
+  const INSERT_DRAG_MIME = 'application/x-conspire-insert';
 
   function handleInsertDragOver(e) {
     if (!Array.from(e.dataTransfer?.types ?? []).includes(INSERT_DRAG_MIME)) return;

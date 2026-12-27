@@ -5,7 +5,7 @@
 #include <tuple>
 #include <vector>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 class TimedParameterBlock
 {

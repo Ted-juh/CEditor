@@ -112,7 +112,7 @@ export function readableName(name) {
     .trim();
 }
 
-// CEditor's own type names (and "control", "component", "toggle", "switch" as people say them): a
+// CONspire's own type names (and "control", "component", "toggle", "switch" as people say them): a
 // name that is one of these is the kind of thing, not what it is for.
 const TYPE_WORDS = ['knob', 'slider', 'button', 'toggle', 'togglebutton', 'momentarybutton', 'combobox', 'number',
   'meter', 'label', 'switch', 'control', 'customcomponent', 'component', 'textinput',

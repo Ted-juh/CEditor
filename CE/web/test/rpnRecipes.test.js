@@ -12,7 +12,7 @@
 // 14-bit value on CC 6 and 38, the delays — is shared, and a second copy would be a second place for
 // the value handling to drift.
 //
-// The C++ side is pinned by the declared tests in CE/profiles/test/test-nrpn-synth.ceditor-device
+// The C++ side is pinned by the declared tests in CE/profiles/test/test-nrpn-synth.conspire-device
 // .json, which DeviceProfileEngineTests runs. This file is the local engine, which has to build the
 // same bytes: it runs when the JUCE bridge is absent or a draft is being edited, and a fallback
 // engine that disagrees with the real one is worse than no fallback, because you would "fix" a

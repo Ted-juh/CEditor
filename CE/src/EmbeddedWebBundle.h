@@ -18,7 +18,7 @@
 #include <optional>
 #include <vector>
 
-namespace ceditor
+namespace conspire
 {
 /** The bytes of `name` from the embedded web bundle, inflated when it is stored compressed. */
 inline std::optional<std::vector<std::byte>> embeddedWebFile (const juce::String& name)
@@ -51,4 +51,4 @@ inline std::optional<std::vector<std::byte>> embeddedWebFile (const juce::String
     }
     return std::nullopt;
 }
-} // namespace ceditor
+} // namespace conspire

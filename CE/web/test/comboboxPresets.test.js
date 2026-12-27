@@ -57,7 +57,7 @@ test('Choose is the text engine\'s swaps on the shown option; Open, Place and De
 });
 
 test('a preset file keeps the combobox\'s own words and switches', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Combobox.demo': 'jump', 'Combobox.optionDots': true, 'Combobox.listDrop': 1, 'Combobox.demo2': 'x' }).fields, { 'Combobox.demo': 'jump', 'Combobox.optionDots': true });
 });
 

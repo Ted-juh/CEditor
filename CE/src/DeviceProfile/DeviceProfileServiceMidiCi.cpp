@@ -4,7 +4,7 @@
 #include "DeviceProfileService.h"
 #include "DeviceProfileServiceInternal.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 juce::var DeviceProfileService::startMidiCiDiscovery (const juce::var& payload)
 {
@@ -236,7 +236,7 @@ juce::var DeviceProfileService::oscCommand (const juce::var& payload)
 {
     if (oscTransport == nullptr)
     {
-        oscTransport = std::make_unique<ceditor::osc::OscService>();
+        oscTransport = std::make_unique<conspire::osc::OscService>();
         oscTransport->emit = [this] (const juce::String& name, const juce::var& message) { emitDeviceEvent (name, message); };
         oscTransport->ask = [this] (const juce::String& question, std::function<void (bool)> answer)
         {
@@ -245,7 +245,10 @@ juce::var DeviceProfileService::oscCommand (const juce::var& payload)
             return true;
         };
         oscTransport->grantsFile = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                                       .getChildFile ("CEditor").getChildFile ("osc-grants.json");
+#if JUCE_MAC
+                                       .getChildFile ("Application Support")
+#endif
+                                       .getChildFile ("Modus Operandi/CONspire").getChildFile ("osc-grants.json");
     }
     return oscTransport->command (payload);
 }

@@ -146,7 +146,7 @@ try {
     window.__JUCE__ = window.__scriptSavePreviousJuce;
     return event ? JSON.parse(event.payload.data) : null;
   });
-  led.check(S, 'Save file includes the authored script', 'the Behavior Designer Save file button submits a .cepanel containing the script, rather than a separate workspace file',
+  led.check(S, 'Save file includes the authored script', 'the Behavior Designer Save file button submits a .conspire containing the script, rather than a separate workspace file',
     true, String(savedPanel?.scripts?.at(-1)?.source ?? '').includes('authored'));
 
   // ===============================================================================================

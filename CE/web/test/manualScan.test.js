@@ -323,7 +323,7 @@ function chartRowsOf(profile) {
 }
 
 test('the answer key: charts from the repository\'s CC profiles, as slightly crooked scans, read back', async (t) => {
-  const files = readdirSync(PROFILES).filter((f) => f.endsWith('.ceditor-device.json')).sort();
+  const files = readdirSync(PROFILES).filter((f) => f.endsWith('.mo-device.json')).sort();
   // Every twelfth profile with a chart worth the name, its first thirty rows: the recogniser takes a
   // second or so a page, and the whole library is S1's to read back.
   const charts = files.map((f) => [f, chartRowsOf(JSON.parse(readFileSync(path.join(PROFILES, f), 'utf8')))])

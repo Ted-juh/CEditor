@@ -48,7 +48,7 @@
     try {
       if(file.size>32*1024*1024) throw Error('Choose a panel smaller than 32 MB.');
       const doc=JSON.parse(await file.text());
-      if(!Array.isArray(doc.controls)) throw Error('Choose a CEditor panel.');
+      if(!Array.isArray(doc.controls)) throw Error('Choose a CONspire panel.');
       doc.exportParameters=collectExportParameters(doc);
       if(!doc.exportParameters.length) throw Error('This layout has no exported controls.');
       setPageLayout(page.pageId,doc);error='';
@@ -80,7 +80,7 @@
       {/each}
     </div>
   {/if}
-  <label>Import layout <input type="file" accept=".cepanel,application/json" onchange={e=>load(e.currentTarget.files[0])}/></label>
+  <label>Import layout <input type="file" accept=".conspire,application/json" onchange={e=>load(e.currentTarget.files[0])}/></label>
   {#if error}<span role="alert">{error}</span>{/if}
   {#if control}
     <label>Control <select bind:value={selected}>{#each controls as c}<option value={c.id}>{c.label || c.id}</option>{/each}</select></label>

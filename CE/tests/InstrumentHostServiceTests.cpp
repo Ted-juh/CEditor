@@ -61,15 +61,15 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using ceditor::host::InstrumentHostService;
-namespace licensing = ceditor::licensing;
-using ceditor::host::PluginCatalog;
-using ceditor::host::PluginClassRecord;
-using ceditor::host::ModuleScanResult;
-using ceditor::host::PluginSnapshotRegistry;
-namespace editorSnapshot = ceditor::host::editorSnapshot;
-using ceditor::test::StubEffectProcessor;
-using ceditor::test::StubSynthProcessor;
+using conspire::host::InstrumentHostService;
+namespace licensing = conspire::licensing;
+using conspire::host::PluginCatalog;
+using conspire::host::PluginClassRecord;
+using conspire::host::ModuleScanResult;
+using conspire::host::PluginSnapshotRegistry;
+namespace editorSnapshot = conspire::host::editorSnapshot;
+using conspire::test::StubEffectProcessor;
+using conspire::test::StubSynthProcessor;
 
 struct SwitchableServiceSynth final : StubSynthProcessor
 {
@@ -112,10 +112,10 @@ juce::File freshDataDir (const juce::String& name)
 }
 
 /** The sound library as the service left it on disk — read the way the next start reads it. */
-ceditor::host::Library storedLibrary (const juce::File& dataDir)
+conspire::host::Library storedLibrary (const juce::File& dataDir)
 {
-    ceditor::host::Library library;
-    ceditor::host::LibraryStore store;
+    conspire::host::Library library;
+    conspire::host::LibraryStore store;
     store.open (dataDir.getChildFile ("library.db"), {}, library);
     return library;
 }
@@ -136,11 +136,11 @@ bool editStoredLibrary (const juce::File& dataDir, const juce::String& sql)
     have it open. Seeding through library.json only works before the first start: after that the
     database exists and the file is never read again. `replacement` must be unsaved (built with
     addCapturedRecord / mergeVendorScan), so its journal names every record as new. */
-void replaceStoredLibrary (const juce::File& dataDir, ceditor::host::Library replacement)
+void replaceStoredLibrary (const juce::File& dataDir, conspire::host::Library replacement)
 {
     editStoredLibrary (dataDir, "PRAGMA foreign_keys = ON; DELETE FROM records; DELETE FROM smart_collections;");
-    ceditor::host::Library emptied;
-    ceditor::host::LibraryStore store;
+    conspire::host::Library emptied;
+    conspire::host::LibraryStore store;
     store.open (dataDir.getChildFile ("library.db"), {}, emptied);
     store.write (replacement);
 }
@@ -411,7 +411,7 @@ struct Harness
             }
             if (descriptionXml.contains ("Reverb"))
             {
-                auto fx = std::make_unique<ceditor::test::StubEffectProcessor>();
+                auto fx = std::make_unique<conspire::test::StubEffectProcessor>();
                 lastEffectStub = fx.get();
                 callback (std::move (fx), {});
                 return;
@@ -536,7 +536,7 @@ struct Harness
     double lastSampleRate = 0.0;
     int instantiateCount = 0;
     StubSynthProcessor* lastStub = nullptr;
-    ceditor::test::StubEffectProcessor* lastEffectStub = nullptr;
+    conspire::test::StubEffectProcessor* lastEffectStub = nullptr;
     bool failInstantiation = false;
     bool deferCallbacks = false;
     bool captureScanBody = false;
@@ -552,7 +552,7 @@ void testCommandFlow()
     const auto dir = freshDataDir ("flow");
     seedCatalog (dir);
     Harness h (dir);
-    check (ceditor::ctrl49::SurfaceProfileRegistry::instance().find ("akai-ctrl49") != nullptr,
+    check (conspire::ctrl49::SurfaceProfileRegistry::instance().find ("akai-ctrl49") != nullptr,
            "service startup registers the built-in CTRL49 profile");
 
     h.cmd ("getState");
@@ -706,7 +706,7 @@ void testStaleSessionInstanceCannotOverwriteANewerOne()
 
         stale.emits.clear();
         stale.cmd ("addPart");
-        check (stale.emits.lastError().contains ("changed in another CEditor instance"),
+        check (stale.emits.lastError().contains ("changed in another CONspire instance"),
                "the stale instance reports the conflict");
         check (dir.getChildFile ("session-performance.json").loadFileAsString() == newer,
                "the newer instance's session is untouched");
@@ -854,7 +854,7 @@ void testDeadManStartup()
 
     const auto dir = freshDataDir ("deadman");
     seedCatalog (dir);
-    ceditor::host::PluginScannerCoordinator::markerFile (dir).replaceWithText ("C:\\VST3\\Good.vst3");
+    conspire::host::PluginScannerCoordinator::markerFile (dir).replaceWithText ("C:\\VST3\\Good.vst3");
 
     Harness h (dir);
     h.cmd ("getState");
@@ -867,7 +867,7 @@ void testDeadManStartup()
                 goodQuarantined = (bool) module.getProperty ("quarantined", false);
 
     check (goodQuarantined, "the module named by a leftover marker starts quarantined");
-    check (! ceditor::host::PluginScannerCoordinator::markerFile (dir).existsAsFile(),
+    check (! conspire::host::PluginScannerCoordinator::markerFile (dir).existsAsFile(),
            "and the marker is consumed");
     check (state != nullptr && state->getProperty ("instruments", {}).size() == 0,
            "its classes leave the browser projection until the user clears it");
@@ -892,7 +892,7 @@ void testSafeStartup()
     seedCatalog (dir);
 
     // A previous run died with Good.vst3 live. That is what its marker looks like on disk.
-    ceditor::host::ActiveHostingMarker marker (dir);
+    conspire::host::ActiveHostingMarker marker (dir);
     marker.markActive ("C:\\VST3\\Good.vst3", "Good Synth");
 
     {
@@ -1054,11 +1054,11 @@ void testSessionRecovery()
                                                        .getProperty ("recovery", {});
         check (! (bool) recoveryBlock.getProperty ("interrupted", true),
                "a first run reports no interruption");
-        check (! ceditor::host::SessionRecovery (dir).operationMarkerFile().existsAsFile(),
+        check (! conspire::host::SessionRecovery (dir).operationMarkerFile().existsAsFile(),
                "and leaves no operation marker behind when a load finishes");
     }
 
-    check (! ceditor::host::SessionRecovery (dir).lastKnownGoodFile().existsAsFile(),
+    check (! conspire::host::SessionRecovery (dir).lastKnownGoodFile().existsAsFile(),
            "a first run has no known-good yet — nothing has been proved to load");
 
     // The proof is a NEW RUN restoring it cleanly. That is the only thing that establishes a
@@ -1070,7 +1070,7 @@ void testSessionRecovery()
         check (h.instantiateCount == 1, "the second run restores the rig");
     }
 
-    ceditor::host::SessionRecovery probe (dir);
+    conspire::host::SessionRecovery probe (dir);
     check (probe.lastKnownGoodFile().existsAsFile(),
            "and a restore that resolved everything becomes the last known good");
 
@@ -1125,7 +1125,7 @@ void testSessionRecovery()
         // This run restored the edited state cleanly, and must NOT have promoted it: it is the
         // state that was live at the interruption, and promoting it would replace the offer
         // with the very thing the user is being offered an escape from.
-        check (! ceditor::host::SessionRecovery (dir).lastKnownGoodFile().loadFileAsString()
+        check (! conspire::host::SessionRecovery (dir).lastKnownGoodFile().loadFileAsString()
                    .contains ("edited-after-known-good"),
                "a run that follows an interruption does not promote what it just restored");
 
@@ -1165,9 +1165,9 @@ void testSessionRecovery()
                "the part itself survives a damaged state");
 
         // And a rig with damaged state does not become the thing recovery goes back to.
-        check (ceditor::host::SessionRecovery (dir).lastKnownGoodFile().loadFileAsString()
+        check (conspire::host::SessionRecovery (dir).lastKnownGoodFile().loadFileAsString()
                  == goodBefore || ! juce::JSON::toString (
-                      juce::JSON::parse (ceditor::host::SessionRecovery (dir)
+                      juce::JSON::parse (conspire::host::SessionRecovery (dir)
                                              .lastKnownGoodFile().loadFileAsString()))
                       .contains ("deadbeef"),
                "a run with damaged state is not promoted to known-good");
@@ -1186,15 +1186,15 @@ void testLiveWorkerDiagnostics()
     std::cout << "\nlive worker diagnostics: structured, bounded and allowlisted" << std::endl;
 
     const auto dir = freshDataDir ("live-worker-diagnostics");
-    const auto current = ceditor::host::LiveWorkerDiagnostics::currentFile (dir);
-    const auto previous = ceditor::host::LiveWorkerDiagnostics::previousFile (dir);
-    const auto supportFiles = ceditor::host::LiveWorkerDiagnostics::supportFiles (dir);
+    const auto current = conspire::host::LiveWorkerDiagnostics::currentFile (dir);
+    const auto previous = conspire::host::LiveWorkerDiagnostics::previousFile (dir);
+    const auto supportFiles = conspire::host::LiveWorkerDiagnostics::supportFiles (dir);
 
     check (supportFiles.size() == 2 && supportFiles[0] == current
              && supportFiles[1] == previous,
            "only the current and previous internally-owned logs are support-bundled");
 
-    ceditor::host::LiveWorkerDiagnostics::append (
+    conspire::host::LiveWorkerDiagnostics::append (
         current, "worker_ready", 42, "Fragile Synth", "2 inputs, 2 outputs, 17 parameters");
 
     const auto first = juce::JSON::parse (current.loadFileAsString());
@@ -1209,7 +1209,7 @@ void testLiveWorkerDiagnostics()
     std::vector<char> oversized (512 * 1024, 'x');
     check (current.replaceWithData (oversized.data(), oversized.size()),
            "the rotation fixture fills the exact current log");
-    ceditor::host::LiveWorkerDiagnostics::append (
+    conspire::host::LiveWorkerDiagnostics::append (
         current, "launch_failed", 43, "Fragile Synth", "invalid worker handshake");
 
     const auto afterRotation = juce::JSON::parse (current.loadFileAsString());
@@ -1234,17 +1234,17 @@ void testSupportBundle()
     dir.getChildFile ("logs").createDirectory();
     dir.getChildFile ("logs").getChildFile ("unrelated-worker-notes.txt")
        .replaceWithText ("also unrelated");
-    ceditor::host::LiveWorkerDiagnostics::append (
-        ceditor::host::LiveWorkerDiagnostics::currentFile (dir),
+    conspire::host::LiveWorkerDiagnostics::append (
+        conspire::host::LiveWorkerDiagnostics::currentFile (dir),
         "worker_exited", 27, "Fragile Synth", "exit code 99");
-    const auto dumpDirectory = ceditor::host::plugin_worker::PluginWorkerCrashDumps::directory (dir);
+    const auto dumpDirectory = conspire::host::plugin_worker::PluginWorkerCrashDumps::directory (dir);
     dumpDirectory.createDirectory();
-    const auto workerDump = ceditor::host::plugin_worker::PluginWorkerCrashDumps::slotFile (
+    const auto workerDump = conspire::host::plugin_worker::PluginWorkerCrashDumps::slotFile (
         dumpDirectory, 3);
     const juce::uint8 dumpFixture[] { 'M', 'D', 'M', 'P', 0, 1, 2, 3 };
     workerDump.replaceWithData (dumpFixture, sizeof (dumpFixture));
     const auto workerDumpMetadata =
-        ceditor::host::plugin_worker::PluginWorkerCrashDumps::metadataFile (dumpDirectory, 3);
+        conspire::host::plugin_worker::PluginWorkerCrashDumps::metadataFile (dumpDirectory, 3);
     workerDumpMetadata.replaceWithText (
         "{\"plugin\":\"Fragile Synth\",\"workerSha256\":\""
         + juce::String::repeatedString ("a", 64) + "\"}");
@@ -1729,8 +1729,8 @@ void testTwinPresetsKeepTheirOwnRecords()
 {
     std::cout << "\ntwin files with identical fingerprints (§18.6.6)" << std::endl;
 
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
 
     const auto make = [] (const juce::String& name, const juce::String& path)
     {
@@ -1896,7 +1896,7 @@ void testSonicProbe()
 {
     std::cout << "\nthe auditioner: what a sound measured like" << std::endl;
 
-    using namespace ceditor::host;
+    using namespace conspire::host;
 
     ProbeSpec spec;
     spec.sampleRate = 44100.0;
@@ -2066,7 +2066,7 @@ void testBrowseOnSurface()
 {
     std::cout << "\nbrowsing with your hands on the keys" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "Init", 0.5f }, { "Bright", 0.9f }, { "Dark", 0.1f } };
 
     const auto dir = freshDataDir ("surface-browse");
@@ -2168,7 +2168,7 @@ void testSubstitutes()
 {
     std::cout << "\nthe rack whose plug-in has gone" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.5f }, { "Bright", 0.9f } };
+    conspire::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.5f }, { "Bright", 0.9f } };
 
     const auto dir = freshDataDir ("substitutes");
     seedCatalog (dir);
@@ -2404,7 +2404,7 @@ void testVersionsInTheService()
 {
     std::cout << "\nversions over the command surface" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "Init", 0.50f }, { "Bright", 0.90f } };
 
     const auto dir = freshDataDir ("versions");
@@ -2556,7 +2556,7 @@ void testPresetMorphOnAMacro()
 
     // Two programs are two library records of the same class, and the stub's cutoff is the
     // one parameter a program moves — so the line between them is one number to check.
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "Dark", 0.20f }, { "Bright", 0.80f }, { "Same as dark", 0.20f } };
 
     const auto dir = freshDataDir ("morph");
@@ -2713,7 +2713,7 @@ void testPresetMorphOnAMacro()
     check (h.emits.lastError().contains ("Unknown parameter"),
            "without a pair the address is gone, like a send whose return was removed");
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {};
+    conspire::test::StubSynthProcessor::factoryPrograms = {};
 }
 
 
@@ -2889,8 +2889,8 @@ void testProgramListPlaceholdersAndLateNames()
 {
     std::cout << "\nprogram lists: empty slots are not sounds, and late names are looked at again" << std::endl;
 
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
 
     const auto dir = freshDataDir ("program-placeholders");
     seedCatalog (dir);
@@ -2915,7 +2915,7 @@ void testProgramListPlaceholdersAndLateNames()
 
     // The bank as a plug-in reports it before anything is loaded into it: every slot Empty,
     // one with no name at all.
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "Empty", 0.5f }, { "Empty", 0.5f }, { "", 0.5f }, { "Empty", 0.5f } };
 
     Harness h (dir);
@@ -2967,13 +2967,13 @@ void testProgramListPlaceholdersAndLateNames()
     check (! programRecords().contains ("Quietly"),
            "a list that changed without an announcement is not re-read on every tick");
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {};
+    conspire::test::StubSynthProcessor::factoryPrograms = {};
 }
 
 void testZebra3ProgramNames()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
     const auto dir = freshDataDir ("zebra-program-names");
     seedCatalog (dir);
     Library library;
@@ -3027,11 +3027,11 @@ void testNearestSounds()
 {
     std::cout << "\nsounds like, and the substitute for a plug-in that has gone" << std::endl;
 
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::SonicProfile;
-    using ceditor::host::nearestSounds;
-    using ceditor::host::sonicDifferences;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::SonicProfile;
+    using conspire::host::nearestSounds;
+    using conspire::host::sonicDifferences;
 
     const auto profile = [] (float brightness, float attack, float tail, float width)
     {
@@ -3065,7 +3065,7 @@ void testNearestSounds()
     const auto unheard = add ("Never Heard", {}, false);
     add ("Silent One", profile (0.30f, 0.75f, 0.65f, 0.80f), true, true);
 
-    const auto names = [] (const juce::Array<ceditor::host::SoundMatch>& matches)
+    const auto names = [] (const juce::Array<conspire::host::SoundMatch>& matches)
     {
         juce::StringArray out;
         for (const auto& m : matches) out.add (m.record->name);
@@ -3122,8 +3122,8 @@ void testVersionRetention()
 {
     std::cout << "\nversions, and what survives" << std::endl;
 
-    using ceditor::host::LibraryVersion;
-    using ceditor::host::pruneLibraryVersions;
+    using conspire::host::LibraryVersion;
+    using conspire::host::pruneLibraryVersions;
 
     constexpr juce::int64 day = 24ll * 60 * 60 * 1000;
     const juce::int64 now = 1'700'000'000'000ll;
@@ -3204,7 +3204,7 @@ void testInstantAudition()
 {
     std::cout << "\ninstant audition: snapshots, the handoff, and your last few bars" << std::endl;
 
-    using namespace ceditor::host;
+    using namespace conspire::host;
 
     // -- the store -----------------------------------------------------------------------
     {
@@ -3513,7 +3513,7 @@ void testAuditioner()
 {
     std::cout << "\nthe auditioner, over the command surface" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "Init", 0.50f }, { "Bright", 0.90f }, { "Dark", 0.10f } };
 
     const auto dir = freshDataDir ("auditioner");
@@ -3551,7 +3551,7 @@ void testAuditioner()
     int withEnvelope = 0;
     for (const auto& r : *library()->getProperty ("records", {}).getArray())
         if (const auto sonic = r.getProperty ("sonic", {}); sonic.isObject())
-            if (sonic.getProperty ("envelope", {}).size() == ceditor::host::sonicEnvelopePoints)
+            if (sonic.getProperty ("envelope", {}).size() == conspire::host::sonicEnvelopePoints)
                 ++withEnvelope;
     check (withEnvelope == 3, "each record carries its own drawn envelope to the browser");
 
@@ -3734,9 +3734,9 @@ void testAuditioner()
 // would give you, and a chip you have already used never disappears from the list.
 void testRefusalCauses()
 {
-    using ceditor::host::RefusalCause;
-    using ceditor::host::refusalCause;
-    using ceditor::host::refusalCauseId;
+    using conspire::host::RefusalCause;
+    using conspire::host::refusalCause;
+    using conspire::host::refusalCauseId;
 
     // Every sentence that can reach `sonicRefusal`, copied from its producer. If one of these
     // fails, the producing string has moved and the browser's breakdown has quietly lost a row
@@ -3791,8 +3791,8 @@ void testRefusalCauses()
 
 void testMovedLibraryRelinks()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
 
     std::cout << "\na library that moved" << std::endl;
 
@@ -3863,10 +3863,10 @@ void testMovedLibraryRelinks()
 // a page cannot sort what it has not been sent.
 void testLibrarySort()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::LibraryQuery;
-    using ceditor::host::searchLibrary;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::LibraryQuery;
+    using conspire::host::searchLibrary;
 
     std::cout << "\nsorting the library" << std::endl;
 
@@ -3923,18 +3923,18 @@ void testLibrarySort()
     LibraryQuery stored;
     stored.sort = "tail";
     stored.sortDescending = true;
-    const auto back = ceditor::host::libraryQueryFromVar (ceditor::host::libraryQueryToVar (stored));
+    const auto back = conspire::host::libraryQueryFromVar (conspire::host::libraryQueryToVar (stored));
     check (back.sort == "tail" && back.sortDescending, "a saved search keeps its order");
 }
 
 void testDuplicateFold()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::LibraryQuery;
-    using ceditor::host::libraryDuplicates;
-    using ceditor::host::mergedDuplicateMetadata;
-    using ceditor::host::searchLibrary;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::LibraryQuery;
+    using conspire::host::libraryDuplicates;
+    using conspire::host::mergedDuplicateMetadata;
+    using conspire::host::searchLibrary;
 
     std::cout << "\nfolding a duplicate" << std::endl;
 
@@ -4040,9 +4040,9 @@ void testDuplicateFold()
 
 void testDuplicateFoldCommands()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::libraryDuplicates;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::libraryDuplicates;
 
     std::cout << "\nfolding a duplicate, over the bridge" << std::endl;
 
@@ -4178,10 +4178,10 @@ void testDuplicateFoldCommands()
 
 void testUsageCounters()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::LibraryQuery;
-    using ceditor::host::searchLibrary;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::LibraryQuery;
+    using conspire::host::searchLibrary;
 
     std::cout << "\nwhat you own versus what you play" << std::endl;
 
@@ -4254,10 +4254,10 @@ void testUsageCounters()
 
 void testHabitualProfile()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::habitualProfile;
-    using ceditor::host::unplayedLikeHabits;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::habitualProfile;
+    using conspire::host::unplayedLikeHabits;
 
     std::cout << "\nwhat you reach for, and what you have never opened" << std::endl;
 
@@ -4356,9 +4356,9 @@ void testHabitualProfile()
 
 void testRecordFamily()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::recordFamily;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::recordFamily;
 
     // A small dynasty: root -> a, b;  a -> a1.  Plus an unrelated record that must stay out.
     Library library;
@@ -4378,7 +4378,7 @@ void testRecordFamily()
     const auto a1Id   = add ("A1", aId);
     add ("Stranger", {});
 
-    const auto names = [] (const ceditor::host::RecordFamily& family)
+    const auto names = [] (const conspire::host::RecordFamily& family)
     {
         juce::StringArray out;
         for (const auto& node : family.nodes) out.add (node.name);
@@ -4467,9 +4467,9 @@ void testRecordFamily()
 
 void testRecordRecency()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::recordAddedWithin;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::recordAddedWithin;
 
     const juce::int64 now = 1'700'000'000'000LL;
     const juce::int64 day = 24LL * 60LL * 60LL * 1000LL;
@@ -4540,14 +4540,14 @@ void testLibraryBrowsing()
 {
     std::cout << "\nfacets, exclusion and counts that predict the click" << std::endl;
 
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
-    using ceditor::host::LibraryQuery;
-    using ceditor::host::LibraryVersion;
-    using ceditor::host::CapturedPart;
-    using ceditor::host::SmartCollection;
-    using ceditor::host::searchLibrary;
-    using ceditor::host::libraryFacets;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
+    using conspire::host::LibraryQuery;
+    using conspire::host::LibraryVersion;
+    using conspire::host::CapturedPart;
+    using conspire::host::SmartCollection;
+    using conspire::host::searchLibrary;
+    using conspire::host::libraryFacets;
 
     const auto make = [] (const juce::String& name, const juce::String& instrument,
                           const juce::String& category, const juce::StringArray& tags,
@@ -4640,7 +4640,7 @@ void testLibraryBrowsing()
            "text still searches name, instrument, manufacturer, category and tags, case-blind "
            "— Glass Cathedral is in because its CATEGORY is Pad");
 
-    const auto facetCount = [] (const juce::Array<ceditor::host::LibraryFacetValue>& values,
+    const auto facetCount = [] (const juce::Array<conspire::host::LibraryFacetValue>& values,
                                 const juce::String& value)
     {
         for (const auto& v : values) if (v.value == value) return v.count;
@@ -4700,7 +4700,7 @@ void testLibraryBrowsing()
            "and putting it again by id replaces rather than duplicates");
 
     // A RESCAN REFRESHES WHAT THE VENDOR SAYS AND NOTHING ELSE. §18.6.5 states this for
-    // favourites; everything CEditor puts on a record is the same kind of thing and used to go
+    // favourites; everything CONspire puts on a record is the same kind of thing and used to go
     // silently — an hour of listening, somebody's saves, and what a substitution is computed
     // from, all destroyed by loading a plug-in again. Found by a substitution that came back
     // empty on the second run of a test and not the first.
@@ -4757,7 +4757,7 @@ void testLibraryBrowsing()
     auto* legacy = new juce::DynamicObject();
     legacy->setProperty ("query", "pad");
     legacy->setProperty ("type", "preset");
-    const auto parsed = ceditor::host::libraryQueryFromVar (juce::var (legacy));
+    const auto parsed = conspire::host::libraryQueryFromVar (juce::var (legacy));
     check (parsed.text == "pad" && parsed.type == "preset",
            "the flat {query,type} payload reads as a LibraryQuery");
 }
@@ -4837,10 +4837,10 @@ void testFirstClickAndTheOnScreenKeyboard()
 
 struct FakeSurface
 {
-    struct Output final : ceditor::ctrl49::IControllerOutput
+    struct Output final : conspire::ctrl49::IControllerOutput
     {
         explicit Output (FakeSurface& ownerToUse) : owner (ownerToUse) {}
-        void sendSysEx (const ceditor::ctrl49::Bytes& frame) override
+        void sendSysEx (const conspire::ctrl49::Bytes& frame) override
         {
             const std::scoped_lock lock (owner.lock);
             owner.frames.push_back (frame);
@@ -4848,12 +4848,12 @@ struct FakeSurface
         FakeSurface& owner;
     };
 
-    std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> makeEndpoints()
+    std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> makeEndpoints()
     {
         running.store (true);
-        auto endpoints = std::make_unique<ceditor::ctrl49::Ctrl49SurfaceEndpoints>();
+        auto endpoints = std::make_unique<conspire::ctrl49::Ctrl49SurfaceEndpoints>();
         endpoints->output = std::make_unique<Output> (*this);
-        endpoints->dequeueInput = [this]() -> std::optional<ceditor::ctrl49::Bytes>
+        endpoints->dequeueInput = [this]() -> std::optional<conspire::ctrl49::Bytes>
         {
             const std::scoped_lock scoped (lock);
             if (input.empty()) return std::nullopt;
@@ -4874,7 +4874,7 @@ struct FakeSurface
         input.push_back ({ a, b, c });
     }
 
-    void feedFrame (ceditor::ctrl49::Bytes frame)
+    void feedFrame (conspire::ctrl49::Bytes frame)
     {
         const std::scoped_lock scoped (lock);
         input.push_back (std::move (frame));
@@ -4887,8 +4887,8 @@ struct FakeSurface
     }
 
     std::mutex lock;
-    std::vector<ceditor::ctrl49::Bytes> frames;
-    std::vector<ceditor::ctrl49::Bytes> input;
+    std::vector<conspire::ctrl49::Bytes> frames;
+    std::vector<conspire::ctrl49::Bytes> input;
     std::atomic<bool> running { false };
 };
 
@@ -4896,16 +4896,16 @@ void testCtrl49DiscoveryReasons()
 {
     std::cout << "\nthe CTRL49 says why it is not connected" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
-    using ceditor::ctrl49::Ctrl49DiscoveryProblem;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49DiscoveryProblem;
 
     const auto dir = freshDataDir ("surface-reasons");
     Harness h (dir);
     h.cmd ("getState");
 
     double fakeNow = 0.0;
-    std::function<std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints>()> behave =
-        []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    std::function<std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints>()> behave =
+        []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
 
     Ctrl49SurfaceBroker::Options options;
     options.discover = [&behave] { return behave(); };
@@ -4934,27 +4934,27 @@ void testCtrl49DiscoveryReasons()
              && status->getProperty ("searchReason", {}).toString() == "unplugged",
            "no keyboard at all reads as unplugged");
 
-    behave = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints>
+    behave = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints>
     { throw Ctrl49DiscoveryProblem ("noDriver", "Install the M-Audio CTRL49 driver"); };
     status = settle();
     check (status != nullptr && status->getProperty ("searchReason", {}).toString() == "noDriver"
              && status->getProperty ("detail", {}).toString().contains ("Install"),
            "a keyboard without its driver says so, with what to do");
 
-    behave = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints>
+    behave = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints>
     { throw Ctrl49DiscoveryProblem ("portBusy", "Close VIP or your DAW"); };
     status = settle();
     check (status != nullptr && status->getProperty ("searchReason", {}).toString() == "portBusy",
            "a port another program holds reads as busy, not as missing");
 
-    behave = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints>
+    behave = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints>
     { throw std::runtime_error ("something odd"); };
     status = settle();
     check (status != nullptr && status->getProperty ("searchReason", {}).toString() == "error"
              && status->getProperty ("detail", {}).toString() == "something odd",
            "anything else is still reported, with its own words");
 
-    behave = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    behave = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     status = settle();
     check (status != nullptr && status->getProperty ("searchReason", {}).toString() == "unplugged"
              && status->getProperty ("detail", {}).toString().isEmpty(),
@@ -4964,7 +4964,7 @@ void testCtrl49DiscoveryReasons()
 // Walk the same Page Right route a player takes. A shortcut-only starting page
 // disappears from the cycle after the first press.
 template <typename Tick>
-juce::Array<int> sequentialSurfacePages (Harness& h, ceditor::ctrl49::Ctrl49SurfaceBroker& broker, Tick tick)
+juce::Array<int> sequentialSurfacePages (Harness& h, conspire::ctrl49::Ctrl49SurfaceBroker& broker, Tick tick)
 {
     tick();
     const int start = broker.currentPage();
@@ -4985,12 +4985,12 @@ void testCtrl49AppScreen()
 {
     std::cout << "\nthe CTRL49 screen in the app: pages walked and painted with no keyboard" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-app-screen");
-    const auto programsBefore = ceditor::test::StubSynthProcessor::factoryPrograms;
-    const juce::ScopeGuard restorePrograms { [&] { ceditor::test::StubSynthProcessor::factoryPrograms = programsBefore; } };
-    ceditor::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.5f }, { "Bright", 0.9f } };
+    const auto programsBefore = conspire::test::StubSynthProcessor::factoryPrograms;
+    const juce::ScopeGuard restorePrograms { [&] { conspire::test::StubSynthProcessor::factoryPrograms = programsBefore; } };
+    conspire::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.5f }, { "Bright", 0.9f } };
     seedCatalog (dir);
     Harness h (dir);
     h.cmd ("getState");
@@ -5006,7 +5006,7 @@ void testCtrl49AppScreen()
 
     double fakeNow = 0.0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.discover = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     options.emit = [&h] (const juce::String& name, const juce::var& payload)
     {
         h.emits.entries.push_back ({ name, payload });
@@ -5158,7 +5158,7 @@ void testCtrl49AppScreen()
 
 void testCtrl49GraphicEQ()
 {
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
     Harness h (freshDataDir("graphic-fader-pickup"));
     FakeSurface keyboard;
     double now = 0;
@@ -5355,13 +5355,13 @@ void testCtrl49GraphicEQ()
 
 void testCtrl49GroupNavigation()
 {
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
     const auto dir = freshDataDir ("group-navigation");
     seedCatalog(dir);
     Harness h (dir);
     double now = 0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.discover = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     options.emit = [&h] (const juce::String& name, const juce::var& payload) { h.emits.entries.push_back ({name,payload}); };
     options.pageLua = { 't' };
     options.now = [&now] { return now; };
@@ -5397,8 +5397,8 @@ void testCtrl49GroupNavigation()
     const auto* mainScreen=h.emits.last("instrumentHostSurfaceScreen");
     check(kind()=="rack" && mainScreen && (int)mainScreen->getProperty("activeGroup",-1)==1,
           "pressing hardware Main publishes the Rack group for the desktop highlight");
-    ceditor::host::Performance restored;
-    check (ceditor::host::Performance::fromVar(h.service->getRackHost().getPerformance().toVar(),restored)
+    conspire::host::Performance restored;
+    check (conspire::host::Performance::fromVar(h.service->getRackHost().getPerformance().toVar(),restored)
         && restored.controllerNavigation[0].getProperty ("shortcut", -1) == juce::var(6), "rack round trip retains shortcut bank");
     h.cmd("getState");
     h.cmd("addPart");
@@ -5428,7 +5428,7 @@ void testCtrl49StagePages()
 {
     std::cout << "\nthe CTRL49's stage pages: SOUNDCHECK and LAYERS, asked for and then driven" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-stage-pages");
     seedCatalog (dir);
@@ -5442,7 +5442,7 @@ void testCtrl49StagePages()
 
     double fakeNow = 0.0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.discover = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     options.emit = [&h] (const juce::String& name, const juce::var& payload)
     {
         h.emits.entries.push_back ({ name, payload });
@@ -5860,8 +5860,8 @@ void testScreenLayoutOfAControlPage()
 void testCreatorRule()
 {
     std::cout << "\nThe creator: HoSTage itself, or a dev build with no manifest; nothing else" << std::endl;
-    using ceditor::host::isCreator;
-    using ceditor::host::readHostageManifestBeside;
+    using conspire::host::isCreator;
+    using conspire::host::readHostageManifestBeside;
     const auto dir = freshDataDir ("creator-rule");
     const auto with = [&dir] (const juce::String& name, const juce::String* json)
     {
@@ -5871,7 +5871,7 @@ void testCreatorRule()
             where.getChildFile ("hostage.json").replaceWithText (*json);
         return readHostageManifestBeside (where);
     };
-    const juce::String own (ceditor::host::hostageOwnAppId);
+    const juce::String own (conspire::host::hostageOwnAppId);
     const juce::String hostage = R"({"role":"editor","product":{"name":"HoSTage","appId":")" + own + R"("}})";
     const juce::String product = R"({"role":"editor","product":{"name":"Super Rack","appId":"8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"}})";
     const juce::String player = R"({"role":"player","product":{"name":"HoSTage","appId":")" + own + R"("}})";
@@ -5889,15 +5889,15 @@ void testCreatorRule()
     check (! isCreator (with ("no-id", &noId), false), "nor one whose manifest has no id");
     check (! isCreator (with ("bad-id", &badId), false), "nor one whose id is not a GUID (36 A's)");
     check (! isCreator (with ("empty", &empty), false), "nor one whose manifest is empty");
-    check (ceditor::host::isReservedProductId (own.toLowerCase())
-             && ! ceditor::host::isReservedProductId ("8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"),
+    check (conspire::host::isReservedProductId (own.toLowerCase())
+             && ! conspire::host::isReservedProductId ("8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"),
            "HoSTage's own id is reserved, in any case; another is not");
 }
 
 void testHostageManifest()
 {
     std::cout << "\nhostage.json: the role, the product, and the folder it puts the data in" << std::endl;
-    using namespace ceditor::host;
+    using namespace conspire::host;
 
     const auto parse = [] (const juce::String& json) { return parseHostageManifest (juce::JSON::parse (json)); };
     const auto root = freshDataDir ("manifest-root");
@@ -5948,7 +5948,7 @@ void testHostageManifest()
 }
 
 // The keyboard is claimed in one place, whatever folder each program's data is in: two
-// products, or a product and CEditor's tab, must not both drive one CTRL49.
+// products, or a product and CONspire's tab, must not both drive one CTRL49.
 void testHardwareClaimShared()
 {
     std::cout << "\none keyboard, one owner, across data folders" << std::endl;
@@ -6049,14 +6049,14 @@ void testLegacyDataOffer()
 // A show (HostShow.h): the rig and everything it points at, in one file. Saved in one HoSTage
 // and opened in another with an empty library, every song still has its rack — the thing a
 // bare rack file, which is what a built product shipped until now, cannot do.
-juce::File fakePlayerTemplate (const juce::String& name, ceditor::host::player::Template& out);
+juce::File fakePlayerTemplate (const juce::String& name, conspire::host::player::Template& out);
 
 /** A file that is not there, as an absolute path: an Inno Setup that is not installed. */
 juce::File noInnoSetup() { return freshDataDir ("no-inno-setup").getChildFile ("ISCC.exe"); }
 
 void testReliableSaveAndMidi()
 {
-    namespace host = ceditor::host;
+    namespace host = conspire::host;
     struct BusyWorker final : StubSynthProcessor, host::PluginWorkerBoundary
     {
         bool workerIsRunning() const noexcept override { return true; }
@@ -6196,7 +6196,7 @@ void testReliableSaveAndMidi()
 void testShows()
 {
     std::cout << "\na show: saved in one HoSTage, opened in another" << std::endl;
-    namespace show = ceditor::host::show;
+    namespace show = conspire::host::show;
 
     check (show::fileNameFor ("Friday: Paradiso") == "Friday Paradiso.hostageshow"
              && show::fileNameFor ("   ").isEmpty() && show::fileNameFor ("..").isEmpty()
@@ -6407,7 +6407,7 @@ void testShows()
 
     // What Build product ships: the show, with stage notes left out unless the project asks.
     {
-        ceditor::host::player::Template from;
+        conspire::host::player::Template from;
         fakePlayerTemplate ("show-product-template", from);
         const auto out = freshDataDir ("show-product-out");
         Harness h (editorDir, {}, [from] (InstrumentHostService::Options& o)
@@ -6494,7 +6494,7 @@ void testShowFindsVendorPresetsAlreadyHere()
 
 // A player is made by copying the HoSTage that is running (PlayerCreator.h): its programs, a
 // manifest that says "player" with an identity of its own, and the shows it is to play.
-juce::File fakePlayerTemplate (const juce::String& name, ceditor::host::player::Template& out)
+juce::File fakePlayerTemplate (const juce::String& name, conspire::host::player::Template& out)
 {
     const auto root = freshDataDir (name);
     const auto file = [] (const juce::File& f, const juce::String& text)
@@ -6504,8 +6504,8 @@ juce::File fakePlayerTemplate (const juce::String& name, ceditor::host::player::
         return f;
     };
     out.standalone = file (root.getChildFile ("Hostage.exe"), "program");
-    out.companions = { file (root.getChildFile ("CEditorPluginScanner.exe"), "scanner"),
-                       file (root.getChildFile ("CEditorPluginWorker.exe"), "worker") };
+    out.companions = { file (root.getChildFile ("HoSTagePluginScanner.exe"), "scanner"),
+                       file (root.getChildFile ("HoSTagePluginWorker.exe"), "worker") };
     out.vst3Bundle = root.getChildFile ("Hostage.vst3");
     file (out.vst3Bundle.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("Hostage.vst3"), "module");
     const auto resources = out.vst3Bundle.getChildFile ("Contents").getChildFile ("Resources");
@@ -6520,8 +6520,8 @@ juce::File fakePlayerTemplate (const juce::String& name, ceditor::host::player::
 void testPlayerCreator()
 {
     std::cout << "\nmaking a player: a folder copied from the HoSTage that is running" << std::endl;
-    namespace player = ceditor::host::player;
-    using ceditor::host::parseHostageManifest;
+    namespace player = conspire::host::player;
+    using conspire::host::parseHostageManifest;
 
     player::Template from;
     fakePlayerTemplate ("player-template", from);
@@ -6561,16 +6561,16 @@ void testPlayerCreator()
     const auto bundle = folder.getChildFile ("VST3").getChildFile ("Hostage.vst3");
     const auto resources = bundle.getChildFile ("Contents").getChildFile ("Resources");
     check (plan.folder == folder && standalone.getChildFile ("Friday Rig.exe").loadFileAsString() == "program"
-             && standalone.getChildFile ("CEditorPluginScanner.exe").existsAsFile()
-             && standalone.getChildFile ("CEditorPluginWorker.exe").existsAsFile(),
+             && standalone.getChildFile ("HoSTagePluginScanner.exe").existsAsFile()
+             && standalone.getChildFile ("HoSTagePluginWorker.exe").existsAsFile(),
            "the standalone is copied under the player's name, with its helpers beside it");
-    check (bundle.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("CEditorPluginWorker.exe").existsAsFile()
+    check (bundle.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("HoSTagePluginWorker.exe").existsAsFile()
              && resources.getChildFile ("moduleinfo.json").existsAsFile(),
            "the VST3 bundle is copied whole, with the helpers beside its module");
 
     for (const auto& where : { standalone, bundle.getChildFile ("Contents").getChildFile ("x86_64-win") })
     {
-        const auto manifest = ceditor::host::readHostageManifestBeside (where);
+        const auto manifest = conspire::host::readHostageManifestBeside (where);
         check (manifest.player && manifest.productName == "Friday: Rig" && manifest.appId == request.appId
                  && manifest.showFileName == "Gig.hostageshow",
                "each says it is a player, with its own name and identity, opening the first show: " + where.getFileName());
@@ -6618,7 +6618,7 @@ void testCreatePlayerCommand()
 {
     std::cout << "\nmaking a player from the Shows utility" << std::endl;
 
-    ceditor::host::player::Template from;
+    conspire::host::player::Template from;
     fakePlayerTemplate ("player-command-template", from);
     const auto destination = freshDataDir ("player-command-destination");
     const auto dir = freshDataDir ("player-command");
@@ -6672,7 +6672,7 @@ void testCreatePlayerCommand()
 void testPortableData()
 {
     std::cout << "\na portable player keeps its data beside it" << std::endl;
-    using namespace ceditor::host;
+    using namespace conspire::host;
 
     const auto root = freshDataDir ("portable-root");
     const auto stick = freshDataDir ("portable-stick").getChildFile ("Standalone");
@@ -6695,7 +6695,7 @@ void testPortableData()
     check (dataDirectoryFor (portable, blocked, root) == productDataDirectory (root, portable),
            "where it cannot write beside itself, it still starts, with its data on this computer");
 
-    namespace player = ceditor::host::player;
+    namespace player = conspire::host::player;
     player::Template from;
     fakePlayerTemplate ("portable-template", from);
     const auto show = freshDataDir ("portable-show").getChildFile ("Gig.hostageshow");
@@ -6719,8 +6719,8 @@ void testPortableData()
 void testProductBuilder()
 {
     std::cout << "\nbuilding a product: the programs, the show, and the installer's switches" << std::endl;
-    namespace player = ceditor::host::player;
-    namespace product = ceditor::host::product;
+    namespace player = conspire::host::player;
+    namespace product = conspire::host::product;
 
     player::Template from;
     fakePlayerTemplate ("product-template", from);
@@ -6731,7 +6731,7 @@ void testProductBuilder()
 
     product::Request request;
     request.project = product::Project::fromVar (juce::JSON::parse (
-        R"({"productName":" Super Rack! ","version":"1.2.0","publisher":"Tedjuh","appId":"8f3a6c2e-1b4d-4e5f-9a7b-0c1d2e3f4a5b"})"));
+        R"({"productName":" Super Rack! ","version":"1.2.0","publisher":"Modus Operandi","appId":"8f3a6c2e-1b4d-4e5f-9a7b-0c1d2e3f4a5b"})"));
     request.show = show;
     request.destination = destination;
     check (request.project.name == "Super Rack!" && request.project.appId == "8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"
@@ -6756,7 +6756,7 @@ void testProductBuilder()
     check (product::problemsWith ({}, request, false).joinIntoString (" ").contains ("no HoSTage standalone"),
            "nor one with nothing to build it from");
     auto asHostage = request;
-    asHostage.project.appId = juce::String (ceditor::host::hostageOwnAppId).toLowerCase();
+    asHostage.project.appId = juce::String (conspire::host::hostageOwnAppId).toLowerCase();
     check (product::problemsWith (from, asHostage, false).joinIntoString (" ").contains ("HoSTage's own"),
            "nor one with HoSTage's own installer identity, in any case: it would be a creator");
     check (! product::problemsWith (from, request, false).joinIntoString (" ").contains ("HoSTage's own"),
@@ -6769,12 +6769,12 @@ void testProductBuilder()
     const auto bundle = folder.getChildFile ("VST3").getChildFile ("Hostage.vst3");
     const auto resources = bundle.getChildFile ("Contents").getChildFile ("Resources");
     check (plan.folder == folder && standalone.getChildFile ("Super Rack!.exe").loadFileAsString() == "program"
-             && standalone.getChildFile ("CEditorPluginWorker.exe").existsAsFile()
-             && bundle.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("CEditorPluginScanner.exe").existsAsFile(),
+             && standalone.getChildFile ("HoSTagePluginWorker.exe").existsAsFile()
+             && bundle.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("HoSTagePluginScanner.exe").existsAsFile(),
            "in a folder named for the product and its version: the standalone under the product's name, both helpers");
     for (const auto& where : { standalone, bundle.getChildFile ("Contents").getChildFile ("x86_64-win") })
     {
-        const auto manifest = ceditor::host::readHostageManifestBeside (where);
+        const auto manifest = conspire::host::readHostageManifestBeside (where);
         check (! manifest.player && manifest.productName == "Super Rack!"
                  && manifest.appId == "8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"
                  && manifest.showFileName == "Super Rack!.hostageshow",
@@ -6793,7 +6793,7 @@ void testProductBuilder()
     // The switches are build-host-product.mjs's, in its order (hostProductBuild.test.js reads both).
     const auto args = product::isccArgs (from, request, folder, script);
     const juce::StringArray expected {
-        "/DMyAppName=Super Rack!", "/DMyAppVersion=1.2.0", "/DMyAppPublisher=Tedjuh",
+        "/DMyAppName=Super Rack!", "/DMyAppVersion=1.2.0", "/DMyAppPublisher=Modus Operandi",
         "/DMyAppId=8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B", "/DMySetupBase=SuperRack",
         "/DMySourceDir=" + folder.getFullPathName(), "/DMyOutputDir=" + folder.getFullPathName(),
         "/DIncludeStandalone=1", "/DIncludeVst3=1", "/DMyAppExeName=Super Rack!.exe",
@@ -6810,7 +6810,7 @@ void testBuildProductCommand()
 {
     std::cout << "\nBuild product in the creator: on a thread, with Inno Setup when it is there" << std::endl;
 
-    ceditor::host::player::Template from;
+    conspire::host::player::Template from;
     fakePlayerTemplate ("build-command-template", from);
     const auto dir = freshDataDir ("build-command");
     seedCatalog (dir);
@@ -6922,7 +6922,7 @@ void testBuildProductCommand()
                    { o.playerTemplate = from; });
         h.cmd ("getState");
         h.cmd ("buildHostProduct", { { "outputDirectory", freshDataDir ("build-command-nowhere").getFullPathName() } });
-        check (h.emits.lastError().contains ("built in CEditor")
+        check (h.emits.lastError().contains ("built in CONspire")
                  && ! (bool) creatorOf (h).getProperty ("available", true),
                "a HoSTage is not the creator: it makes players, and says where products are built");
     }
@@ -6934,7 +6934,7 @@ void testCreatorLicence()
 {
     std::cout << "\nthe Creator licence, when the build asks for one" << std::endl;
 
-    ceditor::host::player::Template from;
+    conspire::host::player::Template from;
     fakePlayerTemplate ("creator-licence-template", from);
     const auto dir = freshDataDir ("creator-licence");
     seedCatalog (dir);
@@ -6955,18 +6955,18 @@ void testCreatorLicence()
 
     licensing::LicenceDocument document;
     document.productId = "11111111-2222-3333-4444-555555555555";
-    document.licensee = "Studio Tedjuh";
+    document.licensee = "Studio Modus Operandi";
     document.edition = licensing::Edition::core;
     const auto licenceText = [&document] { return juce::JSON::toString (licensing::makeLicenceFile (document, testKeys().second)); };
     h.cmd ("installCreatorLicence", { { "text", licenceText() } });
     check (h.emits.lastError().contains ("not this product") && ! (bool) licence().getProperty ("licensed", true),
            "a genuine licence for a product is not a Creator licence");
 
-    document.productId = ceditor::host::product::creatorProductId;
+    document.productId = conspire::host::product::creatorProductId;
     h.emits.clear();
     h.cmd ("installCreatorLicence", { { "text", licenceText() } });
     check (h.emits.lastError().isEmpty() && (bool) licence().getProperty ("licensed", false)
-             && licence().getProperty ("licensee", {}).toString() == "Studio Tedjuh",
+             && licence().getProperty ("licensee", {}).toString() == "Studio Modus Operandi",
            "a Creator licence is installed");
     check (dir.getChildFile ("creator").getChildFile ("licence.celicence").existsAsFile()
              && dir.getChildFile ("licence.celicence").loadFileAsString() == tabLicence,
@@ -7042,7 +7042,7 @@ void testCtrl49Meters()
 {
     std::cout << "\nthe CTRL49's METERS page: every part's level and fader, turned from the encoders" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-meters");
     seedCatalog (dir);
@@ -7219,7 +7219,7 @@ void testCtrl49Live()
 {
     std::cout << "\nthe CTRL49's LIVE page: the keys as played, and the focused part's arp lane drawn from the encoders" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-live");
     seedCatalog (dir);
@@ -7269,7 +7269,7 @@ void testCtrl49Live()
     };
     const auto at = [] (const std::vector<int>& b, std::size_t i) { return i < b.size() ? b[i] : -1; };
     const auto& performance = h.service->getRackHost().getPerformance();
-    const auto focusedArp = [&performance]() -> const ceditor::perf::ArpSettings&
+    const auto focusedArp = [&performance]() -> const conspire::perf::ArpSettings&
     {
         for (const auto& part : performance.parts)
             if (part.partId == performance.focusedPartId)
@@ -7350,7 +7350,7 @@ void testCtrl49Live()
     check (arp.velocityPattern.size() == 16 && arp.velocityPattern[0] == 108 && arp.velocityPattern[1] == 100
              && arp.chancePattern.size() == 16 && arp.ratchetPattern.size() == 16,
            "E2 draws the lane: the first step four louder a detent, every row sixteen long");
-    check (arp.enabled && arp.mode == ceditor::perf::ArpSettings::Mode::up, "E8 turns the arp on, at its first mode");
+    check (arp.enabled && arp.mode == conspire::perf::ArpSettings::Mode::up, "E8 turns the arp on, at its first mode");
     check (arp.stepsPerBeat == 6, "E7 steps the rate");
     check (std::abs (arp.gate - 0.45f) < 1.0e-4f, "E6 the gate, a twentieth a detent");
     bytes = payload();
@@ -7446,7 +7446,7 @@ void testCtrl49Changes()
 {
     std::cout << "\nthe CTRL49's CHANGES page: the sound against its saves, heard and put back" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-changes");
     seedCatalog (dir);
@@ -7459,7 +7459,7 @@ void testCtrl49Changes()
 
     double fakeNow = 0.0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.discover = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     options.emit = [&h] (const juce::String& name, const juce::var& payload)
     {
         h.emits.entries.push_back ({ name, payload });
@@ -7569,7 +7569,7 @@ void testCtrl49Cue()
 {
     std::cout << "\nthe CTRL49's CUE page: the setlist read mid-show, and a song picked and gone to" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-cue");
     seedCatalog (dir);
@@ -7592,7 +7592,7 @@ void testCtrl49Cue()
 
     double fakeNow = 0.0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.discover = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     options.emit = [&h] (const juce::String& name, const juce::var& payload)
     {
         h.emits.entries.push_back ({ name, payload });
@@ -7715,9 +7715,9 @@ void testCtrl49Discover()
 {
     std::cout << "\nthe CTRL49's DISCOVER page: what you own and never opened, from the keys" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
 
     // A library with a taste in it: six dark, long sounds that get played, and four never opened
     // — two dark pads and a dark string near the habit, one bright lead far from it.
@@ -7764,7 +7764,7 @@ void testCtrl49Discover()
 
     double fakeNow = 0.0;
     Ctrl49SurfaceBroker::Options options;
-    options.discover = []() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
+    options.discover = []() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints> { return nullptr; };
     options.emit = [&h] (const juce::String& name, const juce::var& payload)
     {
         h.emits.entries.push_back ({ name, payload });
@@ -7918,7 +7918,7 @@ void testCtrl49Broker()
 {
     std::cout << "\nthe CTRL49 broker: the hardware path in the app, not in a demo" << std::endl;
 
-    using ceditor::ctrl49::Ctrl49SurfaceBroker;
+    using conspire::ctrl49::Ctrl49SurfaceBroker;
 
     const auto dir = freshDataDir ("surface-broker");
     seedCatalog (dir);
@@ -7931,7 +7931,7 @@ void testCtrl49Broker()
     bool devicePresent = true;
 
     Ctrl49SurfaceBroker::Options options;
-    options.discover = [&]() -> std::unique_ptr<ceditor::ctrl49::Ctrl49SurfaceEndpoints>
+    options.discover = [&]() -> std::unique_ptr<conspire::ctrl49::Ctrl49SurfaceEndpoints>
     {
         ++discoveries;
         return devicePresent ? fake.makeEndpoints() : nullptr;
@@ -8002,7 +8002,7 @@ void testCtrl49Broker()
 
     // The keyboard's replies: an OK passes unremarked, a refusal reaches the app by name.
     {
-        using ceditor::ctrl49::Bytes;
+        using conspire::ctrl49::Bytes;
         const Bytes okDraw { 0xF0, 0x00, 0x01, 0x05, 0x31, 0x08, 0x02, 0x3D, 0x00, 0x04, 0x0D, 0x02, 0x3B, 0x40, 0xF7 };
         fake.feedFrame (okDraw);
         broker.tick();
@@ -8046,11 +8046,11 @@ void testCtrl49Broker()
         // A surface with capabilities to browse on, and something in the library to browse.
         // The program list is global to the stub, so it is put back afterwards: a test that
         // leaves it changed decides what every later test sees.
-        ceditor::ctrl49::registerCtrl49Profile();
-        const auto programsBefore = ceditor::test::StubSynthProcessor::factoryPrograms;
+        conspire::ctrl49::registerCtrl49Profile();
+        const auto programsBefore = conspire::test::StubSynthProcessor::factoryPrograms;
         const juce::ScopeGuard restorePrograms { [&programsBefore]
-            { ceditor::test::StubSynthProcessor::factoryPrograms = programsBefore; } };
-        ceditor::test::StubSynthProcessor::factoryPrograms = {
+            { conspire::test::StubSynthProcessor::factoryPrograms = programsBefore; } };
+        conspire::test::StubSynthProcessor::factoryPrograms = {
             { "Init", 0.5f }, { "Bright", 0.9f }, { "Dark", 0.1f } };
 
         h.cmd ("addPart");
@@ -8115,7 +8115,7 @@ void testCtrl49Broker()
         //
         // A paint is a BURST of frames ending in a constant one, so the comparison is burst
         // against burst; the last frame alone is the same every time and says nothing.
-        std::vector<ceditor::ctrl49::Bytes> before, after;
+        std::vector<conspire::ctrl49::Bytes> before, after;
         {
             const std::scoped_lock scoped (fake.lock);
             before = fake.frames;
@@ -8133,9 +8133,9 @@ void testCtrl49Broker()
             after = fake.frames;
         }
 
-        const std::vector<ceditor::ctrl49::Bytes> painted (after.begin() + (long) before.size(),
+        const std::vector<conspire::ctrl49::Bytes> painted (after.begin() + (long) before.size(),
                                                            after.end());
-        const std::vector<ceditor::ctrl49::Bytes> previously (before.end() - (long) painted.size(),
+        const std::vector<conspire::ctrl49::Bytes> previously (before.end() - (long) painted.size(),
                                                               before.end());
         check (! painted.empty() && painted != previously, "and change when the cursor does");
 
@@ -8194,7 +8194,7 @@ void testCtrl49Broker()
         };
         const auto sentPadColour = [&fake] (int pad, int rgb)
         {
-            const auto frame = ceditor::ctrl49::buildPadRgb ((std::uint8_t) pad, (std::uint8_t) ((rgb >> 16) & 0xFF),
+            const auto frame = conspire::ctrl49::buildPadRgb ((std::uint8_t) pad, (std::uint8_t) ((rgb >> 16) & 0xFF),
                                                              (std::uint8_t) ((rgb >> 8) & 0xFF), (std::uint8_t) (rgb & 0xFF));
             const std::scoped_lock scoped (fake.lock);
             return std::find (fake.frames.begin(), fake.frames.end(), frame) != fake.frames.end();
@@ -8281,7 +8281,7 @@ void testCtrl49Broker()
         h.cmd ("setCommandSequence", { { "ownerKind", "switch" }, { "ownerId", there }, { "index", 1 }, { "steps", goTo (here) } });
         const auto lit = [&fake] (std::size_t from, int index, int level)
         {
-            const auto frame = ceditor::ctrl49::buildLedLevel ((std::uint8_t) (ceditor::ctrl49::kLedSwitchFirst + index - 1), (std::uint8_t) level);
+            const auto frame = conspire::ctrl49::buildLedLevel ((std::uint8_t) (conspire::ctrl49::kLedSwitchFirst + index - 1), (std::uint8_t) level);
             const std::scoped_lock scoped (fake.lock);
             return std::find (fake.frames.begin() + (long) std::min (from, fake.frames.size()), fake.frames.end(), frame) != fake.frames.end();
         };
@@ -8293,9 +8293,9 @@ void testCtrl49Broker()
         broker.tick();
         broker.tick();
         check (pageShown() == here, "the keys are on the page with the switches");
-        check (h.service->switchLight (here, 1) == ceditor::ctrl49::kSwitchLightHere
-                 && h.service->switchLight (here, 2) == ceditor::ctrl49::kSwitchLightSet
-                 && h.service->switchLight (here, 3) == ceditor::ctrl49::kSwitchLightNone,
+        check (h.service->switchLight (here, 1) == conspire::ctrl49::kSwitchLightHere
+                 && h.service->switchLight (here, 2) == conspire::ctrl49::kSwitchLightSet
+                 && h.service->switchLight (here, 3) == conspire::ctrl49::kSwitchLightNone,
                "a switch to this page is full, one to another page low, an empty one dark");
         check (lit (start, 1, 0x7F) && lit (start, 2, 0x18), "and the keyboard is sent those levels (S3 was dark already, so is not sent)");
 
@@ -8374,9 +8374,9 @@ void testCtrl49Broker()
     // as one Lua call, once; and the knob page it came from is sent whole when it comes back,
     // because the page on the keyboard switched kind on that call.
     {
-        using ceditor::ctrl49::Ctrl49Session;
-        using ceditor::ctrl49::buildLuaCall;
-        const auto framesFrom = [&fake] (std::size_t from, const ceditor::ctrl49::Bytes& frame)
+        using conspire::ctrl49::Ctrl49Session;
+        using conspire::ctrl49::buildLuaCall;
+        const auto framesFrom = [&fake] (std::size_t from, const conspire::ctrl49::Bytes& frame)
         {
             const std::scoped_lock scoped (fake.lock);
             return (int) std::count (fake.frames.begin() + (long) std::min (from, fake.frames.size()),
@@ -8389,7 +8389,7 @@ void testCtrl49Broker()
         };
         const auto shown = [&h] (const char* key)
         {
-            ceditor::ctrl49::Bytes bytes;
+            conspire::ctrl49::Bytes bytes;
             if (const auto* screen = h.emits.last ("instrumentHostSurfaceScreen"))
                 if (const auto* array = screen->getProperty (key, {}).getArray())
                     for (const auto& b : *array)
@@ -8419,7 +8419,7 @@ void testCtrl49Broker()
         fakeNow += 150.0;
         broker.tick();
         check (framesFrom (0, layersCall) == 1, "and a page that has not changed is not sent again");
-        check (framesFrom (beforeLayers, ceditor::ctrl49::buildPadRgb (1, 0, 0, 0)) == 1,
+        check (framesFrom (beforeLayers, conspire::ctrl49::buildPadRgb (1, 0, 0, 0)) == 1,
                "its pads go dark, because they do nothing there");
 
         const auto before = frameCount();
@@ -8432,7 +8432,7 @@ void testCtrl49Broker()
                  && framesFrom (before, buildLuaCall (Ctrl49Session::kTarget, "set_labels", labels)) == 1
                  && framesFrom (before, buildLuaCall (Ctrl49Session::kTarget, "set_values", values)) == 1,
                "the performance page is sent whole when the keys come back to it");
-        check (framesFrom (before, ceditor::ctrl49::buildPadRgb (1, 0xFF, 0xA5, 0x00)) == 1,
+        check (framesFrom (before, conspire::ctrl49::buildPadRgb (1, 0xFF, 0xA5, 0x00)) == 1,
                "and its pads are lit again for the clips");
 
         // DISCOVER over a library with no taste in it yet: nothing listed, so nothing for a pad to
@@ -8448,7 +8448,7 @@ void testCtrl49Broker()
         check (broker.currentPage() == broker.pages().discover && ! discover.empty() && discover[0] == 0
                  && framesFrom (beforeDiscover, buildLuaCall (Ctrl49Session::kTarget, "set_discover", discover)) == 1,
                "DISCOVER reaches the keyboard as one set_discover call, saying there is not enough to go on");
-        check (framesFrom (beforeDiscover, ceditor::ctrl49::buildPadRgb (1, 0, 0, 0)) == 1,
+        check (framesFrom (beforeDiscover, conspire::ctrl49::buildPadRgb (1, 0, 0, 0)) == 1,
                "and with nothing listed its pads are dark");
         h.cmd ("discoverOnSurface", { { "on", false } });
         broker.tick();
@@ -8512,7 +8512,7 @@ void testCtrl49Broker()
 void testSectionsMigration()
 {
     std::cout << "\nsongs own their sections" << std::endl;
-    using ceditor::host::Performance;
+    using conspire::host::Performance;
     Performance before;
     before.performanceId = "p1";
     before.setlist.items.add ({ "song-1", "Opener", "s1" });
@@ -8538,8 +8538,8 @@ void testStateFolders()
 {
     std::cout << "\npreset folders a plug-in reads as its own state" << std::endl;
 
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
 
     const auto dir = freshDataDir ("state-folders");
     seedCatalog (dir);
@@ -8648,16 +8648,16 @@ void testStateFolders()
             record.name = name; record.vendor = vendor; record.ceId = juce::String ("VST3-") + name;
             return record;
         };
-        const auto transfigure = ceditor::host::findPresetCandidate (plugin ("Transfigure", "Sugar Bytes"), dataRoots);
+        const auto transfigure = conspire::host::findPresetCandidate (plugin ("Transfigure", "Sugar Bytes"), dataRoots);
         check (transfigure.getProperty ("extension", {}).toString() == "sbtr" && (int) transfigure.getProperty ("files", 0) == 3
                  && transfigure.getProperty ("path", {}).toString().endsWith ("Transfigure"),
                "a plug-in's folder under its vendor's is found, with its format and how many files");
-        const auto tb = ceditor::host::findPresetCandidate (plugin ("TB-303", "Roland Cloud"), dataRoots);
+        const auto tb = conspire::host::findPresetCandidate (plugin ("TB-303", "Roland Cloud"), dataRoots);
         check (tb.getProperty ("extension", {}).toString() == "bin" && (int) tb.getProperty ("files", 0) == 2,
                "and one named after the plug-in at the top, counting only the commonest kind of file");
-        check (! ceditor::host::findPresetCandidate (plugin ("Spire", "Reveal Sound"), dataRoots).isObject(),
+        check (! conspire::host::findPresetCandidate (plugin ("Spire", "Reveal Sound"), dataRoots).isObject(),
                "formats read by name are not offered for a test load");
-        check (! ceditor::host::findPresetCandidate (plugin ("WORMHOLE", "Zynaptiq"), dataRoots).isObject(),
+        check (! conspire::host::findPresetCandidate (plugin ("WORMHOLE", "Zynaptiq"), dataRoots).isObject(),
                "and a plug-in with nothing on disk has no folder to offer");
     }
     dir.deleteRecursively();
@@ -9140,7 +9140,7 @@ void testControlPages()
 }
 
 // The Stage 2 parameter model: one registry per loaded instrument, addressed by the plug-in's
-// own parameter IDs, with the bidirectional path — CEditor writes through the host-safe API,
+// own parameter IDs, with the bidirectional path — CONspire writes through the host-safe API,
 // vendor-side edits arrive as coalesced deltas through drainParameterEvents. Two instances of
 // one class must stay distinct, and a stale address must refuse rather than hit index zero.
 // MIDI learn: arm a slot, move a control on the keyboard, and the controller is bound —
@@ -9151,7 +9151,7 @@ void testControlPages()
 void testSetlistSoundcheck()
 {
     std::cout << "\nSetlist soundcheck" << std::endl;
-    using namespace ceditor::host;
+    using namespace conspire::host;
     Performance rig;
     RackPart part; part.partId = "synth"; part.pluginCeId = "synth"; part.pluginName = "Synth";
     EffectSlot effect; effect.pluginCeId = "effect"; effect.pluginName = "Effect";
@@ -9161,8 +9161,8 @@ void testSetlistSoundcheck()
     ReturnChain chain; chain.returnId = "return"; chain.effects.add (effect); rig.returns.add (chain);
     RackPart hardware; hardware.partId = "hardware"; hardware.hardware = true;
     hardware.midiOutputId = "stage-port"; hardware.midiOutputName = "Stage keys"; rig.parts.add (hardware);
-    ceditor::perf::SetlistItem item; item.itemId = "song"; item.sceneId = "scene";
-    ceditor::perf::Scene scene; scene.sceneId = "scene"; rig.scenes.add (scene);
+    conspire::perf::SetlistItem item; item.itemId = "song"; item.sceneId = "scene";
+    conspire::perf::Scene scene; scene.sceneId = "scene"; rig.scenes.add (scene);
     int synthChecks = 0, effectChecks = 0;
     const auto unavailable = [&] (const juce::String& id) -> juce::String {
         if (id == "synth") ++synthChecks; else if (id == "effect") ++effectChecks;
@@ -9192,14 +9192,14 @@ void testSetlistSoundcheck()
     connections.set ("interface", "Keys", {"other", "Stage keys"});
     check (references().isEmpty(), "exact mapped ID wins even when the device names match");
 
-    ceditor::perf::ArrangementItem section;
+    conspire::perf::ArrangementItem section;
     section.sceneId = "section-scene"; item.sections.items.add (section);
     check (references().contains ("Scene is missing: section-scene"), "a missing scene in a later song section is reported");
     scene.sceneId = section.sceneId;
     scene.midiCues.add ({"offline", "Lighting"});
     scene.focusPartId = "absent";
     rig.scenes.add (scene);
-    ceditor::perf::BackingStem backing;
+    conspire::perf::BackingStem backing;
     backing.asset = "00000000000000000000000000000000.mid"; backing.name = "Guide";
     backing.trackNames.add ("Piano"); backing.trackParts.add ("lost-piano");
     item.backing.add (backing);
@@ -9231,8 +9231,8 @@ void testSetlistSoundcheck()
     const auto row = [&] { return state().getProperty ("entries", {})[0]; };
     const auto missingSong = h.emits.lastState()->getProperty ("performance", {}).getProperty ("setlist", {})
         .getProperty ("items", {})[1].getProperty ("itemId", {}).toString();
-    h.cmd ("setSetlistItem", {{"itemId", missingSong}, {"backing", ceditor::perf::backingStemsToVar (item.backing)},
-                             {"midiCues", ceditor::perf::midiCuesToVar (scene.midiCues)}});
+    h.cmd ("setSetlistItem", {{"itemId", missingSong}, {"backing", conspire::perf::backingStemsToVar (item.backing)},
+                             {"midiCues", conspire::perf::midiCuesToVar (scene.midiCues)}});
     const int before = h.instantiateCount;
     h.cmd ("checkSetlistSoundcheck");
     check (h.instantiateCount == before && state().getProperty ("currentItemId", {}).toString().isEmpty(),
@@ -9326,8 +9326,8 @@ void testSteppedControlsAndShownPage()
     move (100);
     check (near (stub->cutoff->get(), 0.75f), "and an absolute CC lands on a step (100/127 -> 0.75)");
     {
-        ceditor::host::Performance saved;
-        check (ceditor::host::Performance::fromVar (h.service->captureStateVar(), saved)
+        conspire::host::Performance saved;
+        check (conspire::host::Performance::fromVar (h.service->captureStateVar(), saved)
                  && saved.pages[0].slots[0].binding.steps == 5,
                "the step count survives a session round trip");
     }
@@ -9424,8 +9424,8 @@ void testPresetPages()
 
     {
         h.cmd ("setControlPagePreset", { { "pageId", forWarm }, { "partId", partId } });
-        ceditor::host::Performance saved;
-        check (ceditor::host::Performance::fromVar (h.service->captureStateVar(), saved)
+        conspire::host::Performance saved;
+        check (conspire::host::Performance::fromVar (h.service->captureStateVar(), saved)
                  && saved.pages[1].presetRecordId == warm && saved.pages[1].presetName == "Warm",
                "the tie survives a session round trip");
     }
@@ -9541,15 +9541,15 @@ void testMidiPickup()
     check (near (stub->cutoff->get(), 0.5f), "and 66 is two steps down");
     check ((int) slot().getProperty ("midiRelativeFormat", -1) == 2, "the format is part of the slot's state");
     {
-        ceditor::host::Performance withFormat;
-        check (ceditor::host::Performance::fromVar (h.service->captureStateVar(), withFormat)
+        conspire::host::Performance withFormat;
+        check (conspire::host::Performance::fromVar (h.service->captureStateVar(), withFormat)
                  && withFormat.pages[0].slots[0].midiRelativeFormat == 2,
                "and survives a session round trip");
     }
     h.cmd ("setControlSlotOptions", { { "pageId", pageId }, { "slotId", "s1" }, { "midiRelativeFormat", 0 } });
 
-    ceditor::host::Performance restored;
-    check (ceditor::host::Performance::fromVar (h.service->captureStateVar(), restored)
+    conspire::host::Performance restored;
+    check (conspire::host::Performance::fromVar (h.service->captureStateVar(), restored)
         && restored.pages[0].slots[0].midiPickup && restored.pages[0].slots[0].midiRelative,
         "both per-control options survive a session round trip");
     h.cmd ("setControlSlotOptions", { { "pageId", pageId }, { "slotId", "s1" }, { "midiRelative", false } });
@@ -9776,7 +9776,7 @@ void testPresetWalking()
     seedTwoSynthCatalog (dir);
     juce::String partId, brightId;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "Init", 0.50f }, { "Bright", 0.90f }, { "Dark", 0.10f } };
 
     {
@@ -9856,7 +9856,7 @@ void testPresetWalking()
     }
 
     // A second class's list lives beside the first: refreshing one never marks the other's.
-    ceditor::test::StubSynthProcessor::factoryPrograms = {
+    conspire::test::StubSynthProcessor::factoryPrograms = {
         { "PadA", 0.30f }, { "PadB", 0.70f } };
     {
         Harness h (dir);
@@ -9910,7 +9910,7 @@ void testPresetWalking()
                "and next resumes from it instead of starting over");
     }
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {};
+    conspire::test::StubSynthProcessor::factoryPrograms = {};
 }
 
 // Floating editor windows: several vendor GUIs at once. The docked pane's one-at-a-time
@@ -10957,7 +10957,7 @@ void testParameterModel()
         }
     };
     DupParamSynth duplicated;
-    const auto inventory = ceditor::host::describeParameters (duplicated);
+    const auto inventory = conspire::host::describeParameters (duplicated);
     check (! inventory.warnings.isEmpty(), "duplicate parameter IDs are warned about");
     juce::StringArray ids;
     for (const auto& d : inventory.descriptors)
@@ -11198,7 +11198,7 @@ void testMidiLfos()
             return outputs;
         };
         options.openMidiOutput = [&captured] (const juce::String& deviceId, juce::String& errorOut)
-            -> ceditor::host::MidiSendProcessor::Sink
+            -> conspire::host::MidiSendProcessor::Sink
         {
             if (deviceId != "lfo-port")
             {
@@ -11720,7 +11720,7 @@ void testHardwareParts()
             return outputs;
         };
         options.openMidiOutput = [&captured] (const juce::String& deviceId, juce::String& errorOut)
-            -> ceditor::host::MidiSendProcessor::Sink
+            -> conspire::host::MidiSendProcessor::Sink
         {
             if (deviceId != "an1x-port")
             {
@@ -11865,7 +11865,7 @@ void testHardwarePatchesInTheLibrary()
             return outputs;
         };
         options.openMidiOutput = [&captured] (const juce::String& deviceId, juce::String& errorOut)
-            -> ceditor::host::MidiSendProcessor::Sink
+            -> conspire::host::MidiSendProcessor::Sink
         {
             if (deviceId != "juno-port")
             {
@@ -12048,7 +12048,7 @@ void testPadsAndFaders()
     // Every page saved before this existed: slots with no kind and no index. They must read
     // back as encoders 0..N-1, and a fader slot among them must not shift the encoders.
     {
-        auto document = ceditor::host::Performance::create().toVar();
+        auto document = conspire::host::Performance::create().toVar();
         auto* page = new juce::DynamicObject();
         page->setProperty ("pageId", "legacy");
         page->setProperty ("name", "Old page");
@@ -12070,8 +12070,8 @@ void testPadsAndFaders()
         page->setProperty ("slots", slots);
         document.getDynamicObject()->setProperty ("pages", juce::Array<juce::var> { juce::var (page) });
 
-        ceditor::host::Performance parsed;
-        check (ceditor::host::Performance::fromVar (document, parsed) && parsed.pages.size() == 1
+        conspire::host::Performance parsed;
+        check (conspire::host::Performance::fromVar (document, parsed) && parsed.pages.size() == 1
                  && parsed.pages[0].slots.size() == 4,
                "a page written before slots had kinds still loads");
         const auto& loaded = parsed.pages[0].slots;
@@ -12484,7 +12484,7 @@ void testPadLayers()
 void testMackieSection()
 {
     std::cout << "\nthe Mackie section" << std::endl;
-    namespace mackie = ceditor::host::mackie;
+    namespace mackie = conspire::host::mackie;
 
     // The vocabulary, on its own.
     {
@@ -12856,12 +12856,12 @@ void testPatchCompare()
     // The pure function first.
     {
         const auto a = join ({ sysex ({ 0x41, 0x10, 0x01, 0x02, 0x03 }), sysex ({ 0x41, 0x20, 0x55 }) });
-        const auto same = ceditor::host::patchDiff::compare (a, a);
+        const auto same = conspire::host::patchDiff::compare (a, a);
         check (same.identical && same.totalDifferences == 0 && same.messagesA == 2 && same.bytesA == 12,
                "a patch against itself is identical, and the sizes are counted");
 
         const auto b = join ({ sysex ({ 0x41, 0x10, 0x01, 0x7f, 0x03 }), sysex ({ 0x41, 0x20, 0x55 }) });
-        const auto one = ceditor::host::patchDiff::compare (a, b);
+        const auto one = conspire::host::patchDiff::compare (a, b);
         check (! one.identical && one.totalDifferences == 1 && one.differences.size() == 1
                  && one.differences[0].message == 0 && one.differences[0].offset == 4
                  && one.differences[0].before == 0x02 && one.differences[0].after == 0x7f,
@@ -12869,7 +12869,7 @@ void testPatchCompare()
 
         // A missing second message is every one of its bytes, not a length note.
         const auto shorter = sysex ({ 0x41, 0x10, 0x01, 0x02, 0x03 });
-        const auto missing = ceditor::host::patchDiff::compare (a, shorter);
+        const auto missing = conspire::host::patchDiff::compare (a, shorter);
         check (! missing.identical && missing.messagesB == 1 && missing.totalDifferences == 5
                  && missing.differences[0].message == 1 && missing.differences[0].after == -1
                  && missing.differences[0].before == 0xf0,
@@ -12879,7 +12879,7 @@ void testPatchCompare()
         // second having changed: the tail F7 moves (one difference), a byte appears after it
         // (another), and message 1 is untouched.
         const auto longer = join ({ sysex ({ 0x41, 0x10, 0x01, 0x02, 0x03, 0x04 }), sysex ({ 0x41, 0x20, 0x55 }) });
-        const auto inserted = ceditor::host::patchDiff::compare (a, longer);
+        const auto inserted = conspire::host::patchDiff::compare (a, longer);
         check (inserted.totalDifferences == 2
                  && inserted.differences[0].message == 0 && inserted.differences[0].offset == 6
                  && inserted.differences[0].before == 0xf7 && inserted.differences[0].after == 0x04
@@ -12891,11 +12891,11 @@ void testPatchCompare()
         std::vector<juce::uint8> body (1000, 0x00), other (1000, 0x01);
         big = sysex (body);
         bigger = sysex (other);
-        const auto capped = ceditor::host::patchDiff::compare (big, bigger, 16);
+        const auto capped = conspire::host::patchDiff::compare (big, bigger, 16);
         check (capped.totalDifferences == 1000 && capped.differences.size() == 16 && capped.truncated,
                "the list is capped and says so, the count is not");
 
-        const auto json = ceditor::host::patchDiff::toVar (one);
+        const auto json = conspire::host::patchDiff::toVar (one);
         check ((bool) json.getProperty ("identical", true) == false
                  && json.getProperty ("differences", {}).size() == 1
                  && (int) json.getProperty ("differences", {})[0].getProperty ("offset", -1) == 4,
@@ -13074,7 +13074,7 @@ void testMidiModulesThroughTheGraph()
 // answers with, kept byte for byte, and sent home on the terms the owner chose.
 void testStandaloneContinuity()
 {
-    using namespace ceditor::host;
+    using namespace conspire::host;
     struct Device final : juce::AudioIODevice
     {
         explicit Device(juce::String name):juce::AudioIODevice(name,"Test") {}
@@ -13147,7 +13147,7 @@ void testStandaloneContinuity()
 
 void testLineCheck()
 {
-    using namespace ceditor::host;
+    using namespace conspire::host;
     LineCheck checkList;
     LineCheckRow input; input.kind="Input";input.name="Vocal";input.mapped=true;input.channel=2;input.width=2;
     LineCheckRow port;port.kind="MIDI";port.name="Bass";port.portId="duplex-1";port.portName="Juno";port.mapped=true;
@@ -13188,7 +13188,7 @@ void testLineCheck()
 void testInputSignalLearning()
 {
     {
-        ceditor::host::InputSignalProbe probe;
+        conspire::host::InputSignalProbe probe;
         std::array<bool,64> allowed {};
         allowed[1]=allowed[2]=true;
         probe.arm (allowed,1);
@@ -13218,7 +13218,7 @@ void testInputSignalLearning()
 void testHardwarePanelWindow()
 {
     const auto dir = freshDataDir ("hardware-panel-window");
-    const auto file = dir.getChildFile ("Keys.cepanel");
+    const auto file = dir.getChildFile ("Keys.conspire");
     file.replaceWithText (R"({"formatVersion":1,"name":"Keys","controls":[]})");
     juce::StringArray sent;
     juce::MidiMessage last;
@@ -13232,7 +13232,7 @@ void testHardwarePanelWindow()
             options.pickDocumentFile = [&] (bool,const auto&,const auto&,const auto&,auto done)
             { done (file.getFullPathName()); };
             options.listMidiOutputs = [] {juce::StringPairArray ports; ports.set ("one","First"); ports.set("two","Second"); return ports;};
-            options.openMidiOutput = [&] (const juce::String& id,juce::String&) -> ceditor::host::MidiSendProcessor::Sink
+            options.openMidiOutput = [&] (const juce::String& id,juce::String&) -> conspire::host::MidiSendProcessor::Sink
             { return [&,id] (const juce::MidiBuffer& messages) {sent.add(id); for (auto msg:messages) last=msg.getMessage();}; };
             options.panelWindow.open = [&] (const auto& part,const auto& output,const auto&,auto callback) {
                 check (part.panelName=="Keys" && output.identifier=="two","a panel opens with the hardware part's selected port");
@@ -13250,7 +13250,7 @@ void testHardwarePanelWindow()
         h.cmd("importHardwarePanel",{{"partId",partId}});
         check(h.service->getRackHost().getPerformance().findPart(partId)->panelName=="Keys","failed import retains the existing panel");
         file.deleteFile();
-        const auto profile=juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles").getChildFile("test/test-cc-synth.ceditor-device.json");
+        const auto profile=juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles").getChildFile("test/test-cc-synth.mo-device.json");
         file.replaceWithText(profile.loadFileAsString());
         h.cmd("importPanelProfile",{{"partId",partId}});
         h.cmd("generateControlPages",{{"partId",partId}});
@@ -13286,7 +13286,7 @@ void testHardwarePanelWindow()
 
 void testTabletRemote()
 {
-    ceditor::host::TabletRemote server;
+    conspire::host::TabletRemote server;
     check(server.url().isEmpty(),"a new tablet remote has no listener or join link");
     if(!server.open("127.0.0.1")) {check(false,"open loopback tablet remote");return;}
     auto url=server.url();
@@ -13317,15 +13317,15 @@ void testTabletRemote()
     check(request("/action",key,R"({"action":"deleteRack"})").contains("400 Bad Request"),"rack editing is outside the tablet gestures");
     check(request("/action",key,R"({"action":"next"})").contains("202 Accepted") && server.take().size()==1,
           "the tablet queues the next song on the service thread");
-    ceditor::host::BandFollower band;
+    conspire::host::BandFollower band;
     check(!band.start("http://192.168.1.1:10/#wrong"),"an invalid band link opens no connection");
     check(band.start(url),"a follower joins the leader using the session link");
     juce::var cue;
     for(int i=0;i<100 && !cue.isObject();++i){std::this_thread::sleep_for(std::chrono::milliseconds(10));cue=band.take();}
     check((bool)cue["connected"] && cue["song"].toString()=="Evening","band follower receives the actual leader cue");
-    ceditor::perf::SetlistItem first, second;
+    conspire::perf::SetlistItem first, second;
     first.itemId="a";second.itemId="b";first.name=second.name="Evening";
-    const juce::Array<ceditor::perf::SetlistItem> songs {first,second};
+    const juce::Array<conspire::perf::SetlistItem> songs {first,second};
     check(band.match(songs,"b","Evening")==1 && band.match(songs,"unknown","Evening")==-2,
           "cue identities resolve duplicate titles and ambiguous fallback holds the local song");
     band.stop();
@@ -13337,9 +13337,9 @@ void testDiscoveredHardware()
 {
     const auto catalog = freshDataDir ("identity-catalog");
     const auto profile = juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles")
-                        .getChildFile("test/test-sysex-synth.ceditor-device.json");
+                        .getChildFile("test/test-sysex-synth.mo-device.json");
     profile.copyFileTo(catalog.getChildFile(profile.getFileName()));
-    ceditor::host::HardwareDiscovery detector;
+    conspire::host::HardwareDiscovery detector;
     juce::StringPairArray ports;
     juce::Array<juce::MidiDeviceInfo> inputs;
     int requests=0;
@@ -13370,14 +13370,14 @@ void testHardwareReadback()
 {
     const auto dir = freshDataDir ("hardware-readback");
     const auto profile = juce::File(__FILE__).getParentDirectory().getSiblingFile("profiles")
-                             .getChildFile("test/test-sysex-synth.ceditor-device.json");
+                             .getChildFile("test/test-sysex-synth.mo-device.json");
     juce::MidiMessage sent;
     int sends = 0;
     Harness h (dir, {}, [&] (InstrumentHostService::Options& o)
     {
         o.midiInputEnabled = [] (const auto& id) {return id=="synth-in";};
         o.listMidiOutputs = [] {juce::StringPairArray ports; ports.set("synth-out","Keys"); return ports;};
-        o.openMidiOutput = [&] (const auto&,juce::String&) -> ceditor::host::MidiSendProcessor::Sink
+        o.openMidiOutput = [&] (const auto&,juce::String&) -> conspire::host::MidiSendProcessor::Sink
         {return [&] (const auto& buffer) {for(auto msg : buffer) { ++sends; sent=msg.getMessage(); }};};
         o.pickDocumentFile = [profile] (bool,const auto&,const auto&,const auto&,auto done) {done(profile.getFullPathName());};
     });
@@ -13400,7 +13400,7 @@ void testHardwareReadback()
     h.service->drainParameterEvents();
     check(std::abs((double)values().getProperty(key,-1)-64.0/127)<.001 && sends==sentBefore,
           "readback updates cutoff from the synth without echoing the setting to the port");
-    ceditor::host::TabletRemote leader;
+    conspire::host::TabletRemote leader;
     if(leader.open("127.0.0.1"))
     {
         h.cmd("setBandFollow",{{"link",leader.url()},{"standby",true}});
@@ -13425,7 +13425,7 @@ void testHardwarePortResolution()
     ports.set ("new-id","Live synth");
     Harness h (dir, {}, [&] (InstrumentHostService::Options& options) {
         options.listMidiOutputs = [&] { return ports; };
-        options.openMidiOutput = [&] (const juce::String& id, juce::String&) -> ceditor::host::MidiSendProcessor::Sink {
+        options.openMidiOutput = [&] (const juce::String& id, juce::String&) -> conspire::host::MidiSendProcessor::Sink {
             if (!ports.getAllKeys().contains(id)) return {};
             return [] (const juce::MidiBuffer&) {};
         };
@@ -13450,7 +13450,7 @@ void testHardwarePortResolution()
     check (state["midiConnection"].toString()=="Juno lead" && state["activeMidiOutputId"].toString()=="new-id",
            "Mapping a named hardware connection opens the chosen physical output");
     auto local=juce::parseXML(dir.getChildFile("midi-connections.xml"));
-    ceditor::host::InterfaceMidiMap mappings;
+    conspire::host::InterfaceMidiMap mappings;
     if (local) mappings.read(*local);
     auto saved=mappings.get("MIDI only","Juno lead");
     check (saved && saved->id=="new-id","The port assignment survives in local interface preferences");
@@ -13488,7 +13488,7 @@ void testHardwareTotalRecall()
             return outputs;
         };
         options.openMidiOutput = [&captured] (const juce::String& deviceId, juce::String& errorOut)
-            -> ceditor::host::MidiSendProcessor::Sink
+            -> conspire::host::MidiSendProcessor::Sink
         {
             if (deviceId != "juno-port")
             {
@@ -13527,7 +13527,7 @@ void testHardwareTotalRecall()
                                       { "midiOutChannel", 4 } });
 
         // Nothing is listening until a capture is armed — that is the whole point. A dump
-        // that arrives unasked is somebody else's traffic, and CEditor does not collect it.
+        // that arrives unasked is somebody else's traffic, and CONspire does not collect it.
         h.service->noteMidiActivity ("Juno", messageA);
         h.service->drainParameterEvents();
         h.emits.clear();
@@ -13688,7 +13688,7 @@ void testHardwarePatchHandshake()
             return outputs;
         };
         options.openMidiOutput = [&captured] (const juce::String&, juce::String&)
-            -> ceditor::host::MidiSendProcessor::Sink
+            -> conspire::host::MidiSendProcessor::Sink
         {
             return [&captured] (const juce::MidiBuffer& messages)
             {
@@ -13908,7 +13908,7 @@ void testHardwarePatchDumpRequest()
             return outputs;
         };
         options.openMidiOutput = [&sent] (const juce::String&, juce::String&)
-            -> ceditor::host::MidiSendProcessor::Sink
+            -> conspire::host::MidiSendProcessor::Sink
         {
             return [&sent] (const juce::MidiBuffer& messages)
             {
@@ -15515,7 +15515,7 @@ void testGeneratedProduct()
 
         // The evidence layer: a marker left behind by a previous run becomes a counted
         // incident. Not isolation — the data that would justify it (§18.9.8).
-        ceditor::host::ActiveHostingMarker marker (dir);
+        conspire::host::ActiveHostingMarker marker (dir);
         marker.markActive ("C:\\VST3\\Crashy.vst3", "Crashy");
         const auto incident = marker.consumePendingIncident();
         check (incident.modulePath.endsWith ("Crashy.vst3") && incident.count == 1,
@@ -15536,8 +15536,8 @@ void testGeneratedProduct()
 
     // -- controller families and formats are registrations, not rewrites -----------------------
     {
-        ceditor::ctrl49::registerCtrl49Profile();
-        auto& registry = ceditor::ctrl49::SurfaceProfileRegistry::instance();
+        conspire::ctrl49::registerCtrl49Profile();
+        auto& registry = conspire::ctrl49::SurfaceProfileRegistry::instance();
         check (registry.find ("akai-ctrl49") != nullptr, "the CTRL49 is a registered profile");
         check (registry.runConformance().isEmpty(),
                "which passes its conformance checks");
@@ -15551,11 +15551,11 @@ void testGeneratedProduct()
         // Registering twice replaces rather than duplicating: a driver reloading its profile
         // must not leave two.
         const auto before = registry.size();
-        ceditor::ctrl49::registerCtrl49Profile();
+        conspire::ctrl49::registerCtrl49Profile();
         check (registry.size() == before, "re-registering a profile replaces it");
 
         // A profile with no conformance is reported as unverified, never as passing.
-        ceditor::ctrl49::SurfaceProfile untested;
+        conspire::ctrl49::SurfaceProfile untested;
         untested.profileId = "test-unverified";
         untested.displayName = "Unverified";
         registry.registerProfile (untested);
@@ -15567,8 +15567,8 @@ void testGeneratedProduct()
 
     // -- the surface as a picture: a layout is data, and it has to agree with the counts ------
     {
-        ceditor::ctrl49::registerCtrl49Profile();
-        auto& registry = ceditor::ctrl49::SurfaceProfileRegistry::instance();
+        conspire::ctrl49::registerCtrl49Profile();
+        auto& registry = conspire::ctrl49::SurfaceProfileRegistry::instance();
         const auto* profile = registry.find ("akai-ctrl49");
 
         check (profile->displayName == "M-Audio CTRL49" && profile->vendor == "M-Audio",
@@ -15579,7 +15579,7 @@ void testGeneratedProduct()
         const auto& layout = profile->layout;
         check (! layout.isEmpty() && layout.aspect > 1.0f,
                "it carries a drawing of itself, in proportion");
-        check (ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (*profile).isEmpty(),
+        check (conspire::ctrl49::SurfaceProfileRegistry::checkLayout (*profile).isEmpty(),
                "which passes the structural checks");
 
         // The point of the whole exercise: the drawing shows the INSTRUMENT, the capabilities
@@ -15625,7 +15625,7 @@ void testGeneratedProduct()
         auto broken = *profile;
         broken.capabilities.encoders = 6;
         bool complained = false;
-        for (const auto& failure : ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (broken))
+        for (const auto& failure : conspire::ctrl49::SurfaceProfileRegistry::checkLayout (broken))
             complained = complained || failure.contains ("promises 6");
         check (complained, "a drawing that addresses more than the profile promises is refused");
 
@@ -15633,21 +15633,21 @@ void testGeneratedProduct()
         stacked.layout.controls.getReference (1).x = stacked.layout.controls.getReference (0).x;
         stacked.layout.controls.getReference (1).y = stacked.layout.controls.getReference (0).y;
         bool collided = false;
-        for (const auto& failure : ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (stacked))
+        for (const auto& failure : conspire::ctrl49::SurfaceProfileRegistry::checkLayout (stacked))
             collided = collided || failure.contains ("same place");
         check (collided, "two controls in the same place is a tracing error, and is caught");
 
         auto offBox = *profile;
         offBox.layout.controls.getReference (0).x = 0.98f;
         bool escaped = false;
-        for (const auto& failure : ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (offBox))
+        for (const auto& failure : conspire::ctrl49::SurfaceProfileRegistry::checkLayout (offBox))
             escaped = escaped || failure.contains ("off the box");
         check (escaped, "and a control that would draw outside the unit is a typo, not a feature");
 
         // No layout is legal: the UI then draws generically from the counts.
-        ceditor::ctrl49::SurfaceProfile plain;
+        conspire::ctrl49::SurfaceProfile plain;
         plain.profileId = "test-no-layout";
-        check (ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (plain).isEmpty(),
+        check (conspire::ctrl49::SurfaceProfileRegistry::checkLayout (plain).isEmpty(),
                "a profile without a drawing is not a broken profile");
     }
 }
@@ -15748,8 +15748,8 @@ void testCataloguePresetScopeAndEffects()
 
 void testVendorPresetLoadRoutes()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
     for (const auto& source : { "nksf", "fxp", "spire", "h2p" })
     {
         const auto dir = freshDataDir ("vendor-route-" + juce::String (source));
@@ -15806,8 +15806,8 @@ void testVendorPresetLoadRoutes()
 
 void testSavedLibraryAndLoadResults()
 {
-    using ceditor::host::Library;
-    using ceditor::host::LibraryRecord;
+    using conspire::host::Library;
+    using conspire::host::LibraryRecord;
     const auto dir = freshDataDir ("library-load-results");
     seedCatalog (dir);
     const auto file = dir.getChildFile ("Fixture.h2p");
@@ -15845,9 +15845,9 @@ void testSavedLibraryAndLoadResults()
            && result->getProperty ("phase", {}).toString() == "loaded",
            "a late result cannot overwrite feedback for the newer preset selection");
     const auto sounds = h.service->surfacePartPresets (h.firstPartId());
-    ceditor::ctrl49::PresetBrowser browser;
+    conspire::ctrl49::PresetBrowser browser;
     browser.open (sounds, second, {});
-    check (browser.path == ceditor::ctrl49::PresetBrowser::Path { "Categories", "Pads", "Synth" }
+    check (browser.path == conspire::ctrl49::PresetBrowser::Path { "Categories", "Pads", "Synth" }
            && browser.rows.at (browser.cursor).id == second, "H2P opens on the loaded sound's first category");
     browser.show ({});
     check (browser.size() == 4 && browser.rows[0].count == 2 && browser.rows[1].count == 1,
@@ -15865,7 +15865,7 @@ void testSavedLibraryAndLoadResults()
 
 void testBeatboxCapture()
 {
-    using namespace ceditor::host;
+    using namespace conspire::host;
     juce::AudioBuffer<float> hit (2, 4800);
     hit.clear();
     for (int i = 0; i < 1200; ++i) hit.setSample (1, i, .5f);
@@ -15971,7 +15971,7 @@ void testBeatboxCapture()
 void testSceneQueueLifecycle()
 {
     Harness h (freshDataDir ("scene-queue"));
-    auto& engine = const_cast<ceditor::perf::PerformanceEngine&> (h.service->getRackHost().getEngine());
+    auto& engine = const_cast<conspire::perf::PerformanceEngine&> (h.service->getRackHost().getEngine());
     const auto& rig = h.service->getRackHost().getPerformance();
     h.cmd ("addPattern"); h.cmd ("addClip", {{"patternId", rig.patterns[0].patternId}});
     h.cmd ("addScene", {{"name", "Empty"}});
@@ -15999,17 +15999,17 @@ void testSceneQueueLifecycle()
     h.cmd ("setSceneOptions", {{"sceneId", band}, {"launchQuantize", "bar"}});
     h.cmd ("launchScene", {{"sceneId", band}});
     advance (1);
-    engine.stopAllClips (ceditor::perf::Quantize::immediate);
+    engine.stopAllClips (conspire::perf::Quantize::immediate);
     state = advance (1);
     check (state["queuedSceneId"].toString().isEmpty(),
            "cancelling the last pending clip clears the service's queued scene");
     Harness busy (freshDataDir ("full-scene-queue"));
     busy.cmd ("getState");
     busy.cmd ("addScene");
-    auto& other = const_cast<ceditor::perf::PerformanceEngine&> (busy.service->getRackHost().getEngine());
+    auto& other = const_cast<conspire::perf::PerformanceEngine&> (busy.service->getRackHost().getEngine());
     other.prepare (48000, 256, 1); other.getTransport().start();
     other.processBlock (256, input);
-    for (int i = 0; i < 300; ++i) other.stopClip (0, ceditor::perf::Quantize::immediate);
+    for (int i = 0; i < 300; ++i) other.stopClip (0, conspire::perf::Quantize::immediate);
     busy.cmd ("launchScene", {{"sceneId", busy.service->getRackHost().getPerformance().scenes[0].sceneId}});
     busy.cmd ("getState");
     check ((*busy.emits.lastState())["performance"]["queuedSceneId"].toString().isEmpty(),
@@ -16019,7 +16019,7 @@ void testSceneQueueLifecycle()
 void testVariationCommands()
 {
     const auto dir = freshDataDir ("variation-commands");
-    seedLicence (dir, ceditor::licensing::Edition::pro);
+    seedLicence (dir, conspire::licensing::Edition::pro);
     Harness h (dir);
     h.cmd ("addPattern", {{"name", "Beat"}});
     const auto& rig = h.service->getRackHost().getPerformance();
@@ -16062,7 +16062,7 @@ void testVariationCommands()
 void testPrivatePatternLifetime()
 {
     Harness h (freshDataDir ("private-pattern-lifetime"));
-    auto& rig = const_cast<ceditor::host::Performance&> (h.service->getRackHost().getPerformance());
+    auto& rig = const_cast<conspire::host::Performance&> (h.service->getRackHost().getPerformance());
     h.cmd ("addPattern"); h.cmd ("addClip", {{"patternId", rig.patterns[0].patternId}});
     const auto layer = rig.clips[0].clipId;
     const auto pattern = rig.patterns[0].patternId;
@@ -16124,7 +16124,7 @@ void testBuildDrums()
     testKeepDrumEnergy();
     testVariationCommands();
     testBeatboxCapture();
-    using namespace ceditor;
+    using namespace conspire;
     practice::Score score;
     score.title="Loop";score.bars={{0,"1"},{3,"2"}};score.lastBarEnd=6;score.end=5;
     practice::Track track;
@@ -16275,7 +16275,7 @@ void testBuildDrums()
 
 void testPractice()
 {
-    using namespace ceditor::practice;
+    using namespace conspire::practice;
     const auto parseFixture = [] (const juce::String& xml)
     {
         Score parsed;
@@ -16679,8 +16679,8 @@ void testPageSwitches()
 
 void testFeedbackFinder()
 {
-    using ceditor::host::FeedbackFinder;
-    using ceditor::host::FeedbackTap;
+    using conspire::host::FeedbackFinder;
+    using conspire::host::FeedbackTap;
     {
         FeedbackTap tap;
         FeedbackFinder finder;
@@ -16807,7 +16807,7 @@ void testLiveInputPart()
 {
     for (int delay : { 7, 64, 1733 })
     {
-        ceditor::host::AudioLoopbackProbe probe;
+        conspire::host::AudioLoopbackProbe probe;
         probe.reset (48000);
         std::vector<float> cable ((size_t) delay);
         for (int i = 0; i < delay + 1024; ++i)
@@ -16817,7 +16817,7 @@ void testLiveInputPart()
         }
         check (probe.samples() == delay, "measures a polarity-reversed cable delayed by " + juce::String (delay) + " samples");
     }
-    ceditor::host::AudioLoopbackProbe silent;
+    conspire::host::AudioLoopbackProbe silent;
     silent.reset (44100);
     for (int i = 0; i < 70000; ++i)
     {
@@ -17038,7 +17038,7 @@ void testMidiBackingRoutes()
         options.pickDocumentFile = [&] (bool, const auto&, const auto&, const auto&, auto done)
             { done (file.getFullPathName()); };
         options.listMidiOutputs = [] { juce::StringPairArray ports; ports.set ("keys","Keys"); return ports; };
-        options.openMidiOutput = [&] (const auto&, auto&) -> ceditor::host::MidiSendProcessor::Sink
+        options.openMidiOutput = [&] (const auto&, auto&) -> conspire::host::MidiSendProcessor::Sink
         { return [&] (const juce::MidiBuffer& buffer) { for (const auto meta : buffer) hardware.push_back (meta.getMessage()); }; };
     });
     h.cmd ("getState");
@@ -17061,7 +17061,7 @@ void testMidiBackingRoutes()
     check (song.backing.size() == 1 && song.backing[0].trackNames.joinIntoString ("|") == "|Bass|Lead",
            "the MIDI picker identifies the playable tracks and skips the conductor track");
     if (song.backing.isEmpty()) return;
-    auto rows = ceditor::perf::backingStemsToVar (song.backing);
+    auto rows = conspire::perf::backingStemsToVar (song.backing);
     auto* row = rows[0].getDynamicObject();
     row->setProperty ("trackParts",juce::var (juce::StringArray { "", bass, lead }));
     row->setProperty ("start",0.02);
@@ -17098,8 +17098,8 @@ void testMidiBackingRoutes()
     render();
     check (countNotes (synth->received,60,false) == 3 && countNotes (hardware,72,false) == 3,
            "loop wrap and transport stop release each generated note");
-    ceditor::host::Performance restored;
-    check (ceditor::host::Performance::fromVar (rack.getPerformance().toVar(), restored)
+    conspire::host::Performance restored;
+    check (conspire::host::Performance::fromVar (rack.getPerformance().toVar(), restored)
              && restored.setlist.items[0].backing[0].trackParts[2] == lead,
            "track destinations survive serialization by rack part ID");
 }
@@ -17122,7 +17122,7 @@ void testSongBackingFiles()
         }
         original.replaceWithData (wav.getData(), wav.getDataSize());
     }
-    ceditor::host::player::Template from;
+    conspire::host::player::Template from;
     fakePlayerTemplate ("backing-player-template", from);
     Harness h (dir, {}, [&] (auto& options)
     {
@@ -17142,7 +17142,7 @@ void testSongBackingFiles()
     check (stems.size() == 1, "the native picker imports a stereo backing file into its song");
     if (stems.isEmpty()) return;
     original.deleteFile();
-    auto values = ceditor::perf::backingStemsToVar (stems);
+    auto values = conspire::perf::backingStemsToVar (stems);
     values[0].getDynamicObject()->setProperty ("start", 0.05);
     values[0].getDynamicObject()->setProperty ("end", 0.07);
     values[0].getDynamicObject()->setProperty ("loop", true);
@@ -17162,8 +17162,8 @@ void testSongBackingFiles()
                 && std::abs (audio.getSample (1, 128) + 0.125f) < 0.002f;
     }
     check (matched, "the copied stereo file plays the trimmed region across loop boundaries");
-    ceditor::host::Performance restored;
-    check (ceditor::host::Performance::fromVar (model.toVar(), restored)
+    conspire::host::Performance restored;
+    check (conspire::host::Performance::fromVar (model.toVar(), restored)
              && restored.setlist.items.getFirst().backing.getFirst().endSeconds == 0.07,
            "backing file references and trim survive rack serialization");
     h.cmd ("saveShow", { { "name","Backing Show" } });
@@ -17273,7 +17273,7 @@ void testShowOscCues()
         if (bytes < 1) return {};
         int bad = 0;
         juce::String why;
-        const auto messages = ceditor::osc::decodePacket (buffer, (size_t) bytes, bad, why);
+        const auto messages = conspire::osc::decodePacket (buffer, (size_t) bytes, bad, why);
         return ! bad && messages.size() == 1 ? messages.getFirst() : juce::var();
     };
     const auto first = receive(), second = receive();
@@ -17297,7 +17297,7 @@ void testShowMidiCues()
     Harness h (freshDataDir ("show-midi-cues"), {}, [&] (auto& options)
     {
         options.listMidiOutputs = [&] { return ports; };
-        options.openMidiOutput = [&] (const juce::String& id, juce::String&) -> ceditor::host::MidiSendProcessor::Sink
+        options.openMidiOutput = [&] (const juce::String& id, juce::String&) -> conspire::host::MidiSendProcessor::Sink
         {
             if (id != "lights-now") return {};
             return [&] (const juce::MidiBuffer& packet)
@@ -17316,8 +17316,8 @@ void testShowMidiCues()
     const auto cc = juce::JSON::parse (R"([{"kind":"cc","portId":"lights-now","portName":"Lights","channel":9,"number":17,"value":108}])");
     h.cmd ("setSceneOptions", { { "sceneId", scene }, { "midiCues", program } });
     h.cmd ("setSetlistItem", { { "itemId", song }, { "midiCues", cc } });
-    ceditor::host::Performance restored;
-    check (sent.empty() && ceditor::host::Performance::fromVar (model.toVar(), restored)
+    conspire::host::Performance restored;
+    check (sent.empty() && conspire::host::Performance::fromVar (model.toVar(), restored)
              && restored.scenes.getFirst().midiCues.size() == 1 && restored.setlist.items.getFirst().midiCues.size() == 1,
            "authoring and serializing song and scene cues sends nothing");
     auto invalid = program.clone();
@@ -17355,11 +17355,11 @@ void testShowMidiCues()
 
 void testLinkTransport()
 {
-    struct Peer final : ceditor::perf::LinkSession
+    struct Peer final : conspire::perf::LinkSession
     {
         double tempo = 120, beat = 0, lastAnchor = -1, requestedTempo = 0;
         int peers() const override { return 2; }
-        ceditor::perf::LinkBeat read (double, double anchor, double change, int) override
+        conspire::perf::LinkBeat read (double, double anchor, double change, int) override
         {
             lastAnchor = anchor;
             if (change > 0) tempo = requestedTempo = change;
@@ -17636,7 +17636,7 @@ void testSongRigFromSound()
 
 void testPluginSwapReview()
 {
-    using namespace ceditor::host;
+    using namespace conspire::host;
     ParameterInventory names;
     ParameterDescriptor from, candidate;
     from.name = "Resonance";
@@ -17924,7 +17924,7 @@ void testBuildEditHistory()
     h.cmd ("undoHostEdit");
     check (count() == playingCount && ! (bool) history()["canUndo"], "Stage Lock also guards the native undo command");
 
-    ceditor::host::HostEditHistory bounded;
+    conspire::host::HostEditHistory bounded;
     bounded.record ({ "first", "Mixer", "same", 100 });
     bounded.record ({ "second", "Mixer", "same", 200 });
     check (bounded.undo.size() == 1 && bounded.undo.front().state == "first", "coalescing retains the pre-gesture checkpoint");
@@ -18052,8 +18052,8 @@ void testLibraryAcrossInstances()
     seedCatalog (dir);
     juce::String id;
     {
-        ceditor::host::Library seed;
-        ceditor::host::LibraryRecord record;
+        conspire::host::Library seed;
+        conspire::host::LibraryRecord record;
         record.type = "preset";
         record.name = "Shared Pad";
         record.targetCeId = "VST3-good-synth";
@@ -18126,15 +18126,15 @@ void testLibrary()
         std::memcpy (good.data(), "VST3", 4);
         const char* cid = "abcdef0123456789ABCDEF0123456789";
         std::memcpy (good.data() + 8, cid, 32);
-        const auto header = ceditor::host::parseVstPresetHeader (good.data(), good.size());
+        const auto header = conspire::host::parseVstPresetHeader (good.data(), good.size());
         check (header.valid && header.classIdHex == "ABCDEF0123456789ABCDEF0123456789",
                "a preset header parses and the class id normalizes to uppercase");
 
         std::vector<std::uint8_t> bad = good;
         bad[0] = 'X';
-        check (! ceditor::host::parseVstPresetHeader (bad.data(), bad.size()).valid,
+        check (! conspire::host::parseVstPresetHeader (bad.data(), bad.size()).valid,
                "a wrong magic refuses");
-        check (! ceditor::host::parseVstPresetHeader (good.data(), 20).valid,
+        check (! conspire::host::parseVstPresetHeader (good.data(), 20).valid,
                "a truncated header refuses");
     }
 
@@ -18578,11 +18578,11 @@ void testAutoPagesAndSurfaceRuntime()
     // The generator, pure: groups chunk in first-appearance order; weak identities and
     // non-automatable/meta parameters stay off the pages.
     {
-        ceditor::host::ParameterInventory inventory;
+        conspire::host::ParameterInventory inventory;
         const auto add = [&inventory] (const char* id, const char* name, const char* group,
                                        bool automatable = true, bool meta = false)
         {
-            ceditor::host::ParameterDescriptor d;
+            conspire::host::ParameterDescriptor d;
             d.definitionId = id;
             d.index = inventory.descriptors.size();
             d.name = name;
@@ -18601,7 +18601,7 @@ void testAutoPagesAndSurfaceRuntime()
         add ("dup#7", "Dup", "Filter");                       // collision suffix
         add ("mix", "Mix", "");                               // ungrouped
 
-        const auto pages = ceditor::host::generateControlPages ("part-1", "class-1", "Big Synth",
+        const auto pages = conspire::host::generateControlPages ("part-1", "class-1", "Big Synth",
                                                                 inventory);
         check (pages.size() == 3, "ten grouped + one ungrouped candidate make three pages");
         check (pages[0].name == "Filter 1" && pages[1].name == "Filter 2",
@@ -19358,9 +19358,9 @@ void testCustomArtwork()
 //   Favourites.   The dozen you reach for on this synth every time, marked once and kept per
 //                 CLASS, so they are there on the next part, the next session, the next rig.
 //
-// The refusal that makes learn trustworthy: CEditor's own writes must never count as a touch.
+// The refusal that makes learn trustworthy: CONspire's own writes must never count as a touch.
 // They arrive as exactly the same change event, and a shortlist full of whatever you last
-// dragged in CEditor answers a question nobody asked.
+// dragged in CONspire answers a question nobody asked.
 void testParameterLearnAndFavourites()
 {
     std::cout << "\nfinding a parameter without naming it" << std::endl;
@@ -19465,7 +19465,7 @@ void testParameterLearnAndFavourites()
         check (touchedIds()[0] == "drive" && touchedIds().contains ("cutoff"),
                "newest first, with what came before it still there");
 
-        // The refusal. A write CEditor made is not something the user reached for — so the
+        // The refusal. A write CONspire made is not something the user reached for — so the
         // list must come back completely unchanged, not merely in the same order. (`wave` is
         // already on it, legitimately, from the learn above: asserting it is ABSENT would
         // pass for the wrong reason on a fresh list and fail here for the right one.)
@@ -19474,7 +19474,7 @@ void testParameterLearnAndFavourites()
         h.cmd ("setParameter", { { "partId", partId }, { "id", "wave" }, { "value", 0.5 } });
         h.service->drainParameterEvents();
         check (touchedIds() == before,
-               "a parameter CEditor itself wrote does not disturb the list at all");
+               "a parameter CONspire itself wrote does not disturb the list at all");
         check (touchedIds()[0] == "drive", "what the user last reached for is still first");
 
         // -- favourites -----------------------------------------------------------------------
@@ -19543,21 +19543,21 @@ void testParameterLearnAndFavourites()
 // last of those genuinely needs per-device work.
 //
 // So an unknown controller is not unsupported, it is undrawn, and the only missing fact is how
-// many of each control it has. The owner says, or CEditor counts while they sweep. Everything
+// many of each control it has. The owner says, or CONspire counts while they sweep. Everything
 // downstream — the drawing, assignment on it, live feedback, page generation — then works
 // exactly as it does for the CTRL49, because it all keys off the same indices.
 void testSurfaceByConnectedPort()
 {
     std::cout << "\nthe controller drawing is of what is plugged in" << std::endl;
 
-    ceditor::ctrl49::SurfaceProfile fake;
+    conspire::ctrl49::SurfaceProfile fake;
     fake.profileId = "test-fakekeys";
     fake.displayName = "FakeKeys 25";
     fake.vendor = "Test";
     fake.capabilities.encoders = 4;
-    fake.layout = ceditor::ctrl49::buildGenericLayout (fake.capabilities);
+    fake.layout = conspire::ctrl49::buildGenericLayout (fake.capabilities);
     fake.portNameHints = { "FakeKeys" };
-    ceditor::ctrl49::SurfaceProfileRegistry::instance().registerProfile (fake);
+    conspire::ctrl49::SurfaceProfileRegistry::instance().registerProfile (fake);
 
     Harness h (freshDataDir ("surface-by-port"));
     h.cmd ("getState");
@@ -19653,23 +19653,23 @@ void testUserDescribedSurface()
 
         // Nothing overlaps and nothing runs off the box — the same conformance an authored
         // layout has to pass, which is the only reason arbitrary counts are safe to accept.
-        ceditor::ctrl49::SurfaceProfile probe;
+        conspire::ctrl49::SurfaceProfile probe;
         probe.profileId = "probe";
         probe.capabilities.encoders = 8;
         probe.capabilities.faders = 4;
         probe.capabilities.pads = 16;
-        probe.layout = ceditor::ctrl49::buildGenericLayout (probe.capabilities);
-        check (ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (probe).isEmpty(),
+        probe.layout = conspire::ctrl49::buildGenericLayout (probe.capabilities);
+        check (conspire::ctrl49::SurfaceProfileRegistry::checkLayout (probe).isEmpty(),
                "the generated drawing passes the layout conformance check");
 
         // Absurd counts must not produce an unusable or overlapping picture either.
-        ceditor::ctrl49::SurfaceProfile big;
+        conspire::ctrl49::SurfaceProfile big;
         big.profileId = "big";
         big.capabilities.encoders = 64;
         big.capabilities.faders = 64;
         big.capabilities.pads = 64;
-        big.layout = ceditor::ctrl49::buildGenericLayout (big.capabilities);
-        check (ceditor::ctrl49::SurfaceProfileRegistry::checkLayout (big).isEmpty(),
+        big.layout = conspire::ctrl49::buildGenericLayout (big.capabilities);
+        check (conspire::ctrl49::SurfaceProfileRegistry::checkLayout (big).isEmpty(),
                "and so does one for a controller with sixty-four of everything");
 
         // Refusals.
@@ -19835,7 +19835,7 @@ void testHostProject()
 
         h.emits.clear();
         h.cmd ("buildHostProduct");
-        check (h.emits.lastError().contains ("built in CEditor"),
+        check (h.emits.lastError().contains ("built in CONspire"),
                "a HoSTage that is not the creator says where products are built");
     }
 
@@ -19855,7 +19855,7 @@ void testHostProject()
     }
 
     {
-        ceditor::host::player::Template from;
+        conspire::host::player::Template from;
         fakePlayerTemplate ("host-project-template", from);
         const auto out = freshDataDir ("host-project-out");
         Harness h (dir, {}, [from] (InstrumentHostService::Options& o)
@@ -20322,7 +20322,7 @@ void testAuditionerClosureOutlivesTheService()
 {
     std::cout << "\nthe auditioner's last word, delivered after the plug-in is gone" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.50f }, { "Bright", 0.90f } };
+    conspire::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.50f }, { "Bright", 0.90f } };
 
     const auto dir = freshDataDir ("audition-after-close");
     seedCatalog (dir);
@@ -20379,7 +20379,7 @@ void testClosingWhileTheAuditionerWaits()
 {
     std::cout << "\nclosing while the auditioner waits on the control thread" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.50f }, { "Bright", 0.90f } };
+    conspire::test::StubSynthProcessor::factoryPrograms = { { "Init", 0.50f }, { "Bright", 0.90f } };
 
     const auto dir = freshDataDir ("audition-close-while-waiting");
     seedCatalog (dir);
@@ -20464,7 +20464,7 @@ void testFailedPresetLoadKeepsThePart()
 {
     std::cout << "\na preset load that never commits leaves the part as it was" << std::endl;
 
-    ceditor::test::StubSynthProcessor::factoryPrograms = {};
+    conspire::test::StubSynthProcessor::factoryPrograms = {};
 
     const auto patchIn = [] (const juce::var& blob)
     {
@@ -20603,7 +20603,7 @@ int main (int argc, char* argv[])
 {
     if (argc != 2)
     {
-        std::cout << "usage: CEditorInstrumentHostServiceTests <path-to-CEditorScannerStub>" << std::endl;
+        std::cout << "usage: HoSTageInstrumentHostServiceTests <path-to-HoSTageScannerStub>" << std::endl;
         return 64;
     }
 

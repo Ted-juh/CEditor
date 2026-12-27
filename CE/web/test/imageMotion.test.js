@@ -85,7 +85,7 @@ test('the catalogue: four groups, 11 presets under Image after the Scroll area; 
   }
   const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Scroll area');
   assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 2).map((c) => c.component), ['Scroll area', 'Image']);
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Image.demo': 'look', 'Image.tilt': true, 'Image.drift': 'on', 'Image.zoom': 2 }).fields, { 'Image.demo': 'look', 'Image.tilt': true });
 });
 

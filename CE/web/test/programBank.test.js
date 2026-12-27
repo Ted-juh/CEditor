@@ -114,7 +114,7 @@ test('a baked bank survives a save and reopen', () => {
 });
 
 test('a panel with no bank writes no key at all', () => {
-  // Same "right or absent" rule as `name` and `cardPresets`: every committed .cepanel would
+  // Same "right or absent" rule as `name` and `cardPresets`: every committed .conspire would
   // otherwise grow a `"programBank": null`, and the reader would have to tell that from an empty
   // bank for no reason.
   const document = JSON.parse(serializePanel(createPanel('x')));

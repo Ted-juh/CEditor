@@ -33,7 +33,7 @@ SHA-256 and where to get it.
 | 1 | `read-pedal-cc.mjs` | A pedal's CC table from the PDF's word positions. The band form (`CC  NAME  MSB value range  MSB and LSB value range`): a row its number, a word the column its left edge is in (a band can overrun into the next column, `[85...`), a line without a number the row's whose number is on the cell's last line (the AUTO guides) or its first (the Motor Pedal), as the layout says. The Bigsby's (`Adjustment  Address  Range`): a row a line. |
 | 2 | `import-gamechanger.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the documents, where each is linked from, and the pages of each part; a pedal's form. |
-| 4 | `build-gamechanger-profile.mjs`, `build-pedal-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/gamechanger-*.ceditor-device.json`. |
+| 4 | `build-gamechanger-profile.mjs`, `build-pedal-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/gamechanger-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

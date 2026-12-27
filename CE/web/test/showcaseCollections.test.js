@@ -21,7 +21,7 @@ const named = (panel, name) => panel.controls.find((control) => control._childre
 test('the committed panels are what the scripts write: run export-showcases.mjs after changing one', () => {
   for (const key of NEW) {
     const names = COLLECTIONS[key].list.map(([id]) => collectionPanel(key, id).name);
-    assert.deepEqual(readdirSync(collectionDir(key)).filter((f) => f.endsWith('.cepanel')).sort(), names.map((name) => `${name}.cepanel`).sort(), key);
+    assert.deepEqual(readdirSync(collectionDir(key)).filter((f) => f.endsWith('.conspire')).sort(), names.map((name) => `${name}.conspire`).sort(), key);
     for (const [id] of COLLECTIONS[key].list) {
       const { path, text } = collectionFile(key, id);
       assert.equal(readFileSync(path, 'utf8'), text, `${path} is stale`);

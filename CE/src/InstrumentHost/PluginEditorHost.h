@@ -16,7 +16,7 @@
 // editor first. The caller owns the processors and must keep that order on every unload,
 // replacement and failure path.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class PluginEditorHost : public juce::Component
@@ -73,4 +73,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditorHost)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

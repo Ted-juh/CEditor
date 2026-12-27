@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 namespace
 {
@@ -219,7 +219,7 @@ private:
 // full state. Processor state is binary (a BLOB), a quarter smaller than the base64 the JSON held.
 // `rev` on every row and the tombstones are how one process finds what another one wrote.
 
-constexpr int applicationId = 0x43454c42;   // "CELB": a CEditor library. `PRAGMA application_id`.
+constexpr int applicationId = 0x43454c42;   // "CELB": a CONspire library. `PRAGMA application_id`.
 
 constexpr const char* schemaV1 = R"sql(
 CREATE TABLE meta (
@@ -629,7 +629,7 @@ juce::File quarantineDatabase (const juce::File& file)
 struct CreationLock
 {
     explicit CreationLock (const juce::File& databaseFile)
-        : lock ("CEditorLibraryCreate-" + juce::String::toHexString (lockKey (databaseFile).hashCode64()))
+        : lock ("HoSTageLibraryCreate-" + juce::String::toHexString (lockKey (databaseFile).hashCode64()))
     {
         held = lock.enter (10000);
     }
@@ -1065,7 +1065,7 @@ struct LibraryStore::Impl
         upgrade (version);
 
         connection.exec ("PRAGMA foreign_keys = ON");
-        // WAL is what lets another CEditor read while this one writes. It is a property of the
+        // WAL is what lets another CONspire read while this one writes. It is a property of the
         // file and is set by whoever opens it first; on a file system that cannot do WAL (a network
         // share) SQLite stays in its rollback journal, which is slower and still correct.
         connection.exec ("PRAGMA journal_mode = WAL");
@@ -1203,7 +1203,7 @@ LibraryStore::OpenReport LibraryStore::open (const juce::File& databaseFile, con
         const CreationLock creating (databaseFile);
         if (! creating.held)
         {
-            report.error = "another CEditor is creating the library and did not finish";
+            report.error = "another CONspire is creating the library and did not finish";
             return report;
         }
 
@@ -1484,4 +1484,4 @@ LibraryStore::SyncReport LibraryStore::run (Library& library, bool readOthers)
     return report;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

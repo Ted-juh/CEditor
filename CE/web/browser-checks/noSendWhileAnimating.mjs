@@ -58,7 +58,7 @@ try {
     Object.assign(clipping._children.Meter, { riseTime: 300, fallTime: 300, overshoot: 0.015 });
     for (const slug of ['clip-flash', 'clip-shake', 'red-wash', 'peak-flare', 'over-thrown']) wear(clipping, METER_PRESETS, slug);
     f.clip('Bound', 'Value', 0, { kind: 'value', easing: 'inOutSine', frames: [{ at: 0 }, { at: 0.5, value: 1 }, { at: 1 }] }, 1200, 0);
-    const panel = deserializePanel(serializePanel(f.scenes([{ name: 'Sweep', length: 1200, loop: true }])), '/tmp/guard.cepanel', null);
+    const panel = deserializePanel(serializePanel(f.scenes([{ name: 'Sweep', length: 1200, loop: true }])), '/tmp/guard.conspire', null);
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   }, { cc: CC });

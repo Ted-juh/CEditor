@@ -1,9 +1,9 @@
-# Your first working CEditor panel
+# Your first working CONspire panel
 
 This walkthrough covers creating a control, connecting it to MIDI, testing it, saving it and
 exporting a VST3. You can design and save a panel without connecting any hardware.
 
-To do much of this with CEditor pointing at each click, choose **Help → Tutorials → Your first
+To do much of this with CONspire pointing at each click, choose **Help → Tutorials → Your first
 button**, and for a synth of your own, **Connect your synth**.
 
 ## Create a panel and control
@@ -59,7 +59,7 @@ moving them does not send MIDI.
 Turn on **Preview** in the left rail, then move the knob. Open **MIDI** to inspect messages.
 The binding needs to be enabled, assigned, and routed to an available output, with Dry Run off.
 If the knob still does nothing, read Binding status and verify the instrument's MIDI channel
-and controller assignment. Seeing an outgoing message proves that CEditor produced it; check
+and controller assignment. Seeing an outgoing message proves that CONspire produced it; check
 that the instrument actually responds too.
 
 Turn Preview off to continue arranging and styling the panel. The Text, Effects and Screen
@@ -69,7 +69,7 @@ at the end of its tab strip. Colors, Gradient, Notepad, Viewer and Preview stay 
 
 ## Save, share and export
 
-Choose **File → Save** (Ctrl+S) to save an editable `.cepanel`. Reopen it to check the result.
+Choose **File → Save** (Ctrl+S) to save an editable `.conspire`. Reopen it to check the result.
 Use **File → Share Panel** when another person needs the panel with its supported referenced
 images, fonts and icons embedded. Missing assets are reported; resolve them before sharing or exporting.
 
@@ -77,7 +77,7 @@ Choose **Build → Export Plugin**. The Export properties show the action, ident
 build result. When copying an existing panel, choose whether this is an update of the same plugin
 or a new plugin with its own identity. A DAW uses this identity when reopening projects.
 
-The installed Windows exporter produces VST3, CLAP and LV2 under **Documents/CEditor/Exports**,
+The installed Windows exporter produces VST3, CLAP and LV2 under **Documents/CONspire/Exports**,
 including Lua/JavaScript support and prepared TypeScript. A CLAP arrives as a folder holding the
 `.clap` and its panel, and an LV2 as its `.lv2` bundle with the panel inside: copy the whole folder
 into your CLAP folder or LV2 path. Additional native/Python runtimes need the compiling exporter,

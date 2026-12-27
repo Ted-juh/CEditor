@@ -6,7 +6,7 @@
 #include "DeviceProfileService.h"
 #include "DeviceProfileServiceInternal.h"
 
-namespace ceditor::device
+namespace conspire::device
 {
 /**
  * Is this one of the System Real-Time bytes an instrument sends on its own, forever?

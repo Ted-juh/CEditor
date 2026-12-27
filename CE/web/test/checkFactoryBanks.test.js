@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { ADAPTERS, bankMessages, checkBank, pack8to7, payloadMessage, smfSysex, sysexMessages, valueProblem } from '../../../tools/profiles/check-factory-banks.mjs';
 import { localBuildDumpMessage } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 
-const profileOf = (id) => JSON.parse(readFileSync(new URL(`../../profiles/test/${id}.ceditor-device.json`, import.meta.url), 'utf8'));
+const profileOf = (id) => JSON.parse(readFileSync(new URL(`../../profiles/test/${id}.mo-device.json`, import.meta.url), 'utf8'));
 const blofeld = profileOf('waldorf-blofeld');
 const bytesOf = (hex) => Uint8Array.from(hex.split(' ').map((h) => parseInt(h, 16)));
 

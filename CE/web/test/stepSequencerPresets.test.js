@@ -59,7 +59,7 @@ test('all but Attention are settings of the StepSequencer section alone, each tu
 });
 
 test('a preset file keeps only the words and switches the Step Sequencer knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'StepSequencer.trigger': 'explode' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'StepSequencer.playheadStyle': 'line', 'StepSequencer.glide': 'yes' }).fields, { 'StepSequencer.playheadStyle': 'line' });
   assert.deepEqual(read({ 'StepSequencer.comet': true, 'StepSequencer.demo': false }).fields, { 'StepSequencer.comet': true, 'StepSequencer.demo': false });

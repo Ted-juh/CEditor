@@ -6,7 +6,7 @@
 // few thousand messages a second at most, so a plain mutex is enough; the cap keeps a flood from
 // growing memory while the window is busy, and says how much it dropped.
 //
-// Clock (F8) and Active Sensing (FE) are left out by default, as CEditor's own monitor does: a
+// Clock (F8) and Active Sensing (FE) are left out by default, as CONspire's own monitor does: a
 // synth that sends Active Sensing sends it three times a second for ever, and a clock 96 times a
 // beat. Each is a switch (setShowClock, setShowActiveSensing).
 

@@ -14,12 +14,16 @@ public:
     AppSettings()
     {
         juce::PropertiesFile::Options options;
-        options.applicationName     = ceditor::product::name;
+        options.applicationName     = conspire::product::name;
         options.filenameSuffix      = ".settings";
-        options.folderName          = "CEditor";
+#if JUCE_LINUX
+        options.folderName          = "~/.config/Modus Operandi/CONspire";
+#else
+        options.folderName          = "Modus Operandi/CONspire";
+#endif
         options.osxLibrarySubFolder = "Application Support";
 
-        propertiesFile = std::make_unique<ceditor::SharedPropertiesFile> (options);
+        propertiesFile = std::make_unique<conspire::SharedPropertiesFile> (options);
     }
 
     bool hasWindowBounds() const
@@ -168,5 +172,5 @@ public:
     }
 
 private:
-    std::unique_ptr<ceditor::SharedPropertiesFile> propertiesFile;
+    std::unique_ptr<conspire::SharedPropertiesFile> propertiesFile;
 };

@@ -9,7 +9,7 @@
 // docs/design/plugin-process-isolation.md; putting them in these messages would make the audio
 // callback allocate and inherit arbitrary pipe latency.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 inline constexpr juce::uint32 magic = 0x48535447; // "HSTG"
@@ -169,4 +169,4 @@ inline juce::var decodeJsonPayload (const Message& message, juce::String& error)
     return parsed;
 }
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

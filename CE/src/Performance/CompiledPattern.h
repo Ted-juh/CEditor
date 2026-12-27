@@ -26,7 +26,7 @@
 // 7-step lane against a 16-step lane is not a special case, it is two lanes with different
 // lengthPpq.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 enum class CompiledEventType : juce::uint8
@@ -208,4 +208,4 @@ inline bool eventPlaysOnLoop (const CompiledEvent& event, int loopIndex, int sal
     return (deterministicRoll (event.seed, loopIndex, salt) % 100u) < (juce::uint32) event.probability;
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

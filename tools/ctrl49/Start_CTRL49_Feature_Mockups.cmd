@@ -3,7 +3,7 @@ REM Double-click launcher for the HoSTage feature mockups (screen-lab\feature-mo
 REM of five pages each, in two sizes for the stress test - full, and slim (a smaller script, less
 REM data, fewer draw calls, less image memory, 10 redraws a second) - and a third of four pages. Needs a Ctrl49ScreenLab.exe with
 REM the preset mode, beside this file or built under build\native. Connect the CTRL49 and close VIP,
-REM your DAW and HoSTage / CEditor first (only one program can own the screen).
+REM your DAW and HoSTage / CONspire first (only one program can own the screen).
 
 setlocal
 set "HERE=%~dp0"

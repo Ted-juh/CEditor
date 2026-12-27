@@ -2,7 +2,7 @@
 #include "Transport.h"
 #include <functional>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 // Message positions use samples within the current audio block. The device sink schedules
 // them against its monotonic clock, including multiple pulses in a large block.

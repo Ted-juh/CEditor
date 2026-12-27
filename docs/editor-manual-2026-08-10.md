@@ -1,4 +1,4 @@
-# CEditor Manual — snapshot of 2026-08-10
+# CONspire Manual — snapshot of 2026-08-10
 
 > **Superseded.** The current manual is [editor-manual.md](editor-manual.md). This page is kept as a
 > dated record only.
@@ -24,7 +24,7 @@
 ---
 
 
-CEditor builds the control panel for a piece of hardware. You draw the knobs and switches, tell
+CONspire builds the control panel for a piece of hardware. You draw the knobs and switches, tell
 them which MIDI messages your synth listens for, and export the result as a plugin you can open in
 a DAW next to the track it is controlling.
 
@@ -47,7 +47,7 @@ descriptions.
 
 ## The four workspaces
 
-CEditor is four editors sharing one window. Which one you are in decides what the left palette
+CONspire is four editors sharing one window. Which one you are in decides what the left palette
 inserts and what the properties panel on the right edits.
 
 | Workspace | What it edits | How to open it |
@@ -86,7 +86,7 @@ the panel opens and what a reset returns it to.
 **5. Try it.** Preview mode runs the panel as a user meets it: controls respond, scripts run, and
 nothing you do changes the document. Leaving Preview puts everything back the way you left it.
 
-**6. Save it.** Ctrl+S writes a `.cepanel` — one JSON file holding the whole panel, including any
+**6. Save it.** Ctrl+S writes a `.conspire` — one JSON file holding the whole panel, including any
 images you imported. File → Open Recent brings back the last five.
 
 ---
@@ -143,7 +143,7 @@ collide, even with the same name — which is the failure that made Ctrlr panels
 Regenerate the GUID only if you want a genuinely separate plugin.
 
 **Formats.** VST3 and LV2 for hosts, Standalone for running without one. AU needs macOS, which
-CEditor does not build for yet; CLAP needs a wrapper JUCE does not ship. The Export tab shows the
+CONspire does not build for yet; CLAP needs a wrapper JUCE does not ship. The Export tab shows the
 identity reserved for both.
 
 **Two things to know before you share one.** Exports link JUCE under its free-tier licence and
@@ -447,7 +447,7 @@ _On 2 components: `Container`, `Group`._
 | **Mfr Code** | Exactly 4 characters, at least one uppercase (JUCE / AudioUnit requirement) |
 | **Plugin GUID** | Stable per-panel id behind the plugin FUID. Change it and hosts treat a rebuild as a different plugin. |
 | **Plugin Code** | Derived from the GUID — the VST3 plugin code (4 chars) |
-| **AU Subtype** | Derived from the GUID — the AudioUnit subtype (4 chars). Reserved: AudioUnit is a macOS format and CEditor is Windows-only, so no build here can produce one. |
+| **AU Subtype** | Derived from the GUID — the AudioUnit subtype (4 chars). Reserved: AudioUnit is a macOS format and CONspire is Windows-only, so no build here can produce one. |
 | **CLAP Id** | Derived reverse-DNS id for the CLAP format. Reserved: JUCE has no CLAP support, so producing one needs the clap-juce-extensions wrapper added to the build. |
 | **LV2 URI** | Derived from the GUID — the URI an LV2 host identifies this plugin by. A URN rather than a URL, because no domain is claimed on your behalf. |
 | **Modules** | Which parts of the scripting API this panel's scripts can reach. Auto follows the scripts — it is the right answer almost always. Manual pins an explicit list; anything left off logs a notice naming the module instead of acting. ce.core (set/get/log/on/run) is always on. |
@@ -1485,7 +1485,7 @@ _On 32 components: `Button`, `MomentaryButton`, `ToggleButton`, `RadioButtonGrou
 | **Adopt** | Allow this component to adopt compatible metadata from the parameter. |
 | **Dry Run** | Compile and monitor the transaction without sending to hardware. |
 | **Feedback** | Receive backend parameter updates for this binding. |
-| **Echo** | Ignore obvious echoes of messages sent by CEditor. |
+| **Echo** | Ignore obvious echoes of messages sent by CONspire. |
 
 ### States
 

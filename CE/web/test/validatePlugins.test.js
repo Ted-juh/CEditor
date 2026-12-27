@@ -21,7 +21,7 @@ test('each format goes to the validator that understands it', () => {
   assert.equal(validatorFor('A.vst3'), 'pluginval');
   assert.equal(validatorFor('/x/B.LV2'), 'pluginval');
   assert.equal(validatorFor('C.clap'), 'clap-validator');
-  assert.equal(validatorFor('D.cepanel'), null);
+  assert.equal(validatorFor('D.conspire'), null);
 });
 
 test('arguments', () => {
@@ -39,7 +39,7 @@ test('arguments', () => {
 
 test('an export folder is searched one level deep, hidden staging folders skipped', () => {
   const dir = scratch();
-  for (const name of ['B.vst3', 'A.clap', 'C.lv2', '.export-123', 'D.cepanel']) mkdirSync(path.join(dir, name));
+  for (const name of ['B.vst3', 'A.clap', 'C.lv2', '.export-123', 'D.conspire']) mkdirSync(path.join(dir, name));
   assert.deepEqual(findPlugins(dir).map((p) => path.basename(p)), ['A.clap', 'B.vst3', 'C.lv2']);
   assert.deepEqual(findPlugins(path.join(dir, 'missing')), []);
 });

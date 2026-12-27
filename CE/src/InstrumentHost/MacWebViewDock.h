@@ -18,7 +18,7 @@
 }
 @end
 
-namespace ceditor::host
+namespace conspire::host
 {
 inline NSView* findDockWebView (juce::Component& component)
 {

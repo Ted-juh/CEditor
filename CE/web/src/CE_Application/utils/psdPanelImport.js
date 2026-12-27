@@ -1,10 +1,10 @@
 /**
- * psdPanelImport.js — a panel drawn in Photoshop, turned into a CEditor panel.
+ * psdPanelImport.js — a panel drawn in Photoshop, turned into a CONspire panel.
  *
  * The same convention as the SVG importer (utils/svgPanelImport.js has the long version), read from
  * Photoshop's layers instead of SVG elements:
  *
- *   - One layer GROUP is named `components` (or `controls`, `placeholders`, `ceditor`). Each layer
+ *   - One layer GROUP is named `components` (or `controls`, `placeholders`, `conspire`). Each layer
  *     inside it, at any depth, is one control, placed on the layer's bounds — the box Photoshop keeps
  *     tight around the layer's pixels. The group may be hidden; designers usually hide it.
  *   - The layer's NAME says what it is (`knob-cutoff`, `slider volume`, `label-Filter`); the rest of

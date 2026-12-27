@@ -29,12 +29,12 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using namespace ceditor::licensing;
+using namespace conspire::licensing;
 
 juce::File freshDir (const juce::String& name)
 {
     auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                   .getChildFile ("ceditor-licensing-tests").getChildFile (name);
+                   .getChildFile ("conspire-licensing-tests").getChildFile (name);
     dir.deleteRecursively();
     dir.createDirectory();
     return dir;
@@ -392,7 +392,7 @@ void testStore()
     }
 
     juce::File::getSpecialLocation (juce::File::tempDirectory)
-        .getChildFile ("ceditor-licensing-tests").deleteRecursively();
+        .getChildFile ("conspire-licensing-tests").deleteRecursively();
 }
 } // namespace
 

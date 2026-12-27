@@ -149,7 +149,7 @@
     const files = [...(e.dataTransfer?.files ?? [])];
     const components = files.filter(mayBeComponentFile);
     if (!components.length) {
-      notify('Drop a component file (.ceditor-component.json) here to import it.', { kind: 'warn' });
+      notify('Drop a component file (.mo-component.json) here to import it.', { kind: 'warn' });
       return;
     }
     for (const file of components) importComponentFile(file);

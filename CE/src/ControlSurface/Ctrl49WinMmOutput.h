@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 class Ctrl49WinMmOutput : public IControllerOutput
@@ -48,6 +48,6 @@ private:
     void* handle_ = nullptr;  // HMIDIOUT
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49
 
 #endif // _WIN32

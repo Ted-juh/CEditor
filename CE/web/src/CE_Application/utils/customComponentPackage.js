@@ -7,9 +7,9 @@ import { numberOr } from './primitives.js';
 import { sanitizeControlName } from './controlNames.js';
 import { panelValueCounts, panelValueEntries } from './componentPanelValues.js';
 
-export const CUSTOM_COMPONENT_PACKAGE_FORMAT = 'ceditor-component';
+export const CUSTOM_COMPONENT_PACKAGE_FORMAT = 'mo-component';
 export const CUSTOM_COMPONENT_PACKAGE_VERSION = 1;
-export const CUSTOM_COMPONENT_LIBRARY_FORMAT = 'ceditor-component-library';
+export const CUSTOM_COMPONENT_LIBRARY_FORMAT = 'mo-component-library';
 export const CUSTOM_COMPONENT_LIBRARY_VERSION = 1;
 export const CUSTOM_COMPONENT_COMPATIBILITY_VERSION = 1;
 export const CUSTOM_COMPONENT_ASSET_WARNING_BYTES = 2 * 1024 * 1024;

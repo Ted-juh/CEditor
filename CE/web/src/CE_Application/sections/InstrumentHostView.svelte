@@ -4065,7 +4065,7 @@
   }
   @keyframes midi-learn-pulse { 50% { opacity: 0.45; } }
 
-  /* A wide vendor editor takes at most half of CEditor, leaving Hostage about 1024px on a
+  /* A wide vendor editor takes at most half of CONspire, leaving Hostage about 1024px on a
      common 2048px desktop. The catalogue tolerates the smaller share; rack cards do not —
      their identity, six actions and performance controls need the extra room. */
   @media (max-width: 1120px) {

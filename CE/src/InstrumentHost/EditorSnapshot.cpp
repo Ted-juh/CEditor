@@ -11,7 +11,7 @@
  #include <cstdlib>
 #endif
 
-namespace ceditor::host::editorSnapshot
+namespace conspire::host::editorSnapshot
 {
 
 bool isBlank (const juce::Image& image)
@@ -313,4 +313,4 @@ juce::Image capture (juce::Component& editor)
     return isBlank (snapshot) ? juce::Image() : snapshot;
 }
 
-} // namespace ceditor::host::editorSnapshot
+} // namespace conspire::host::editorSnapshot

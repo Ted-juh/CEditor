@@ -94,6 +94,6 @@ if ($HoSTageOnly) {
     Write-Host "HoSTage and its helpers: $repoRoot\build\hostage-windows\CEHostStandalone_artefacts\Release"
     return
 }
-Write-Host "Editor:  $repoRoot\build\native\CEditor_artefacts\$Configuration\CEditor.exe"
+Write-Host "Editor:  $repoRoot\build\native\CONspire_artefacts\$Configuration\CONspire.exe"
 Write-Host "Hostage: $repoRoot\build\native\CEHostStandalone_artefacts\$Configuration\Hostage.exe"
 Write-Host "Help > About in either should read build $sha."

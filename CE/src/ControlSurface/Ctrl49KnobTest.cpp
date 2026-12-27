@@ -1,9 +1,9 @@
 // CTRL49 filmstrip-knob beauty test — the on-hardware half of Phase 3. Uploads a
-// CEditor-generated arc-knob filmstrip (PNG) plus CEditor_Knob_Test.lua, then maps
+// CONspire-generated arc-knob filmstrip (PNG) plus CONspire_Knob_Test.lua, then maps
 // encoder 1 to the knob value: turning it sweeps the pre-rendered, anti-aliased arc on
 // the real 480x272 screen. Proves the filmstrip pipeline end to end on metal.
 //
-// Usage:  Ctrl49KnobTest <CEditor_Knob_Test.lua> <knob_strip.png>
+// Usage:  Ctrl49KnobTest <CONspire_Knob_Test.lua> <knob_strip.png>
 //
 // Windows-only. Single-owner named mutex; Ctrl+C exits cleanly.
 
@@ -26,7 +26,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 std::atomic<bool> g_quit { false };
 
@@ -80,7 +80,7 @@ int wmain (int argc, wchar_t** argv)
         return 2;
     }
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
         std::printf ("A CTRL49 bridge is already running.\n");

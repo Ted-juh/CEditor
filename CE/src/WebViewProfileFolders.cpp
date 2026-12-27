@@ -23,7 +23,7 @@
  #endif
 #endif
 
-namespace ceditor::webview
+namespace conspire::webview
 {
 
 juce::String profileFolderName (const ProfileFolderName& name)
@@ -157,7 +157,7 @@ int sweepProfileFolders (const juce::File& base, const SweepContext& context, ju
 bool sharedEnginePerProcess()
 {
     // On unless the environment opts out. "1", which testers set while it was off by default, is on.
-    const auto value = juce::SystemStats::getEnvironmentVariable ("CEDITOR_WEBVIEW2_SHARED", {}).trim().toLowerCase();
+    const auto value = juce::SystemStats::getEnvironmentVariable ("CONSPIRE_WEBVIEW2_SHARED", {}).trim().toLowerCase();
     return ! (value == "0" || value == "false" || value == "off" || value == "no");
 }
 
@@ -187,4 +187,4 @@ juce::File profileFolderForNewWebView (const juce::String& appFolderName)
     return base.getChildFile (profileFolderName ({ pid, currentProcessStart(), module, instance }));
 }
 
-} // namespace ceditor::webview
+} // namespace conspire::webview

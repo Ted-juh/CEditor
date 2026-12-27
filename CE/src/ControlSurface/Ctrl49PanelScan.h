@@ -2,7 +2,7 @@
 
 // Ctrl49PanelScan — the logic of the panel scan (docs/design/ctrl49-panel-scan.md): a plug-in's
 // sections, each control's place on its GUI, the overlay it gets, and the keyboard pages they
-// make. Pure std, header-only, tested off Windows by CEditorCtrl49PanelScanTests; the Windows
+// make. Pure std, header-only, tested off Windows by HoSTageCtrl49PanelScanTests; the Windows
 // tool (Ctrl49PanelScan.cpp) only loads the plug-in, takes the pictures and draws the results.
 
 #include <algorithm>
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace ceditor::ctrl49::panelscan
+namespace conspire::ctrl49::panelscan
 {
 
 // --- geometry --------------------------------------------------------------------------------
@@ -934,4 +934,4 @@ inline std::vector<std::uint8_t> encodePng (const Image& image)
     return out;
 }
 
-} // namespace ceditor::ctrl49::panelscan
+} // namespace conspire::ctrl49::panelscan

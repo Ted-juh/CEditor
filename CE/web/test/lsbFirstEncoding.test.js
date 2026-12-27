@@ -18,7 +18,7 @@ import {
 import { readText } from './support/readText.mjs';
 
 const profileNamed = (file) => JSON.parse(readText(fileURLToPath(new URL(`../../profiles/test/${file}`, import.meta.url))));
-const SYNTH = profileNamed('test-sysex-synth.ceditor-device.json');
+const SYNTH = profileNamed('test-sysex-synth.mo-device.json');
 const LSB = { id: 'x', encoding: { type: 'u14-lsb-msb' } };
 
 test('a 14-bit value is written least significant byte first, and read back', () => {
@@ -40,7 +40,7 @@ test('a dump keeps the value as its mapping\'s codec says, built and parsed alik
 });
 
 test('an NRPN still sends the MSB on CC 6 and the LSB on CC 38', () => {
-  const msbFirst = profileNamed('test-nrpn-synth.ceditor-device.json');
+  const msbFirst = profileNamed('test-nrpn-synth.mo-device.json');
   const lsbFirst = structuredClone(msbFirst);
   lsbFirst.parameters.find((p) => p.id === 'osc.pitch').encoding = { type: 'u14-lsb-msb' };
   const a = localCompileParameter(msbFirst, { parameterId: 'osc.pitch', value: 12345 });

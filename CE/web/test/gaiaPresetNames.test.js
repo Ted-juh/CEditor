@@ -8,7 +8,7 @@ import { scriptApiForTesting } from '../src/CE_Application/scripting/panelRuntim
 import { localCompilePresetRecall } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 import { panels } from '../src/CE_Application/stores/panels.js';
 
-const profile = JSON.parse(readFileSync(new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json', import.meta.url), 'utf8'));
+const profile = JSON.parse(readFileSync(new URL('../../profiles/test/roland-gaia-sh01.mo-device.json', import.meta.url), 'utf8'));
 const built = buildGaiaPanel();
 const source = built.scripts.find(s => s.id === 'gaia_preset_names').source;
 const identity = [240,126,19,6,2,65,65,2,0,0,0,0,0,0,247];

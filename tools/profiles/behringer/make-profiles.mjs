@@ -1,6 +1,6 @@
 // make-profiles.mjs — build every Behringer profile from its transcription and layout.
 //
-//   node tools/profiles/behringer/make-profiles.mjs              # write CE/profiles/test/<id>.ceditor-device.json
+//   node tools/profiles/behringer/make-profiles.mjs              # write CE/profiles/test/<id>.mo-device.json
 //   node tools/profiles/behringer/make-profiles.mjs --check      # fail if a committed profile is stale
 //   node tools/profiles/behringer/make-profiles.mjs ub-1-micro   # just one
 //
@@ -31,7 +31,7 @@ export async function build(name) {
   const profile = layout.build === 'nrpn' ? buildBehringerNrpnProfile(data, layout)
     : layout.build === 'nrpn-table' ? buildBehringerNrpnTableProfile(data, layout)
       : layout.tables ? buildBehringerDumpProfile(data, layout) : buildBehringerProfile(data, layout);
-  return { name, layout, data, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${layout.id}.ceditor-device.json`) };
+  return { name, layout, data, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${layout.id}.mo-device.json`) };
 }
 
 async function main() {

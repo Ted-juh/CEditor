@@ -12,7 +12,7 @@
 
 #pragma once
 
-namespace ceditor::scripting::colours::generated
+namespace conspire::scripting::colours::generated
 {
 
 /** COLOUR_FORMS: the forms a colour may be written in, in the words every refusal uses. */
@@ -606,4 +606,4 @@ inline constexpr SetNames kBuiltInSetNames[] = {
 /** MAX_ALIAS_DEPTH: how many references to references resolveToken follows before giving up. */
 inline constexpr int kMaxAliasDepth = 8;
 
-} // namespace ceditor::scripting::colours::generated
+} // namespace conspire::scripting::colours::generated

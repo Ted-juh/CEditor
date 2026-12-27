@@ -19,7 +19,7 @@
 // Native captures use the embedded HWND on Windows and the worker's X11 drawable on Linux.
 // JUCE-drawn editors can provide their own component snapshot on either platform.
 
-namespace ceditor::host::editorSnapshot
+namespace conspire::host::editorSnapshot
 {
 
 /** The largest edge a cached thumbnail is stored at. Big enough that a future larger tile
@@ -64,4 +64,4 @@ juce::Image captureX11Editor (juce::uint32 window);
 /** The editor's own pixels, or an empty image when the platform could not get them. */
 juce::Image capture (juce::Component& editor);
 
-} // namespace ceditor::host::editorSnapshot
+} // namespace conspire::host::editorSnapshot

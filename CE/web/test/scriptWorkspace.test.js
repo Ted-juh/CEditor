@@ -66,7 +66,7 @@ test('panel serialization preserves attached scripts', () => {
 
 test('a bound script editor saves its current scripts into the panel file', () => {
   const panel = createPanel('Bound Scripts');
-  panel.filePath = 'C:/tmp/bound.cepanel';
+  panel.filePath = 'C:/tmp/bound.conspire';
   const original = createScript({ id: 'bound-script', language: 'javascript', event: 'onPanelReady', source: 'function onPanelReady() {}' });
   panel.scripts = [original];
   panels.set([panel]);
@@ -87,7 +87,7 @@ test('a bound script editor saves its current scripts into the panel file', () =
   }
   assert.equal(emitted.length, 1);
   assert.equal(emitted[0].name, 'savePanel');
-  const reopened = deserializePanel(emitted[0].payload.data, 'C:/tmp/bound.cepanel');
+  const reopened = deserializePanel(emitted[0].payload.data, 'C:/tmp/bound.conspire');
   assert.equal(reopened.scripts[0].source, edited.source);
   applyPanelSavedPayload({ panelId: panel.id, filePath: panel.filePath, ok: true });
   assert.equal(get(scriptDocuments).find((entry) => entry.id === document.id)?.modified, false);
@@ -99,7 +99,7 @@ test('a bound script editor saves its current scripts into the panel file', () =
   } finally {
     globalThis.window = previousWindow;
   }
-  assert.deepEqual(deserializePanel(emitted.at(-1).payload.data, 'C:/tmp/bound.cepanel').scripts, [],
+  assert.deepEqual(deserializePanel(emitted.at(-1).payload.data, 'C:/tmp/bound.conspire').scripts, [],
     'deleting the last script persists rather than restoring the old embedded list');
 });
 
@@ -527,7 +527,7 @@ test('panel documents serialize portable project device session mappings', () =>
 
   const text = serializePanel(panel, { deviceSession: session });
   const raw = JSON.parse(text);
-  const restored = deserializePanel(text, 'C:/tmp/portable.ceditor', 'Portable Device Panel');
+  const restored = deserializePanel(text, 'C:/tmp/portable.conspire', 'Portable Device Panel');
 
   assert.equal(raw.deviceSession.schemaVersion, 1);
   assert.equal(raw.deviceSession.roleMappings.mainSynth.midiInput.name, 'Synth In');
@@ -608,7 +608,7 @@ test('loading a document drops retired command-graph scripts instead of stubbing
   // Pre-retirement documents carry `steps[]` and no source. Nothing can run them, so they must
   // not come back as empty handlers wearing their old names.
   const restored = deserializeScriptWorkspaceDocument({
-    kind: 'ceditor.scriptWorkspace',
+    kind: 'conspire.scriptWorkspace',
     name: 'Legacy Workspace',
     scripts: [
       { id: 'macroRouting', name: 'macroRouting', event: 'onValueChanged', steps: [{ id: 's', command: 'setValue', args: {} }] },

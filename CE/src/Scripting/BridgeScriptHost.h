@@ -18,7 +18,7 @@
 #include <map>
 #include <set>
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 
 // Hex text is read a token at a time, and a token is one byte: one or two hex digits, with or
@@ -948,4 +948,4 @@ private:
     bool   floodNoticeSent = false;
 };
 
-} // namespace ceditor::scripting
+} // namespace conspire::scripting

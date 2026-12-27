@@ -1,4 +1,4 @@
-// documentLayout.js — how a .cepanel is laid out as text: one line per control section.
+// documentLayout.js — how a .conspire is laid out as text: one line per control section.
 //
 // A document used to be JSON.stringify(doc, null, 2): one line per property, at any depth. That puts
 // a Knob's Core section on eleven lines and a custom component's slider drawing on a few hundred,

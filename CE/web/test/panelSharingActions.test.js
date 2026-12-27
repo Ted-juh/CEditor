@@ -51,7 +51,7 @@ test('sharing with no panel open is refused, not crashed', async () => {
 test("the author's file path never leaves the machine in a package", async () => {
   // C:/Users/<name>/... is the author's name and folder layout, in a file they are sending to a
   // stranger. It is also meaningless there, and deserializePanel takes the path from the caller.
-  addPanel(panelOnScreen({ filePath: 'C:/Users/ted/Documents/secret-project/gaia.cepanel' }));
+  addPanel(panelOnScreen({ filePath: 'C:/Users/ted/Documents/secret-project/gaia.conspire' }));
   const result = await sharePanelToFile();
   const json = JSON.stringify(result.envelope);
   assert.ok(!json.includes('C:/Users/ted'), 'the packaged document still carries the author path');
@@ -65,7 +65,7 @@ test('bound MIDI ports are not shipped either — they name hardware the recipie
   assert.ok(!JSON.stringify(result.envelope).includes('Roland GAIA 2'));
 });
 
-test('what is packaged is a .cepanel document, so opening one is the ordinary open path', async () => {
+test('what is packaged is a .conspire document, so opening one is the ordinary open path', async () => {
   addPanel(panelOnScreen());
   const { envelope } = await sharePanelToFile();
   assert.ok(Array.isArray(envelope.panel.controls), 'a package should carry a panel document');
@@ -75,7 +75,7 @@ test('what is packaged is a .cepanel document, so opening one is the ordinary op
 
 test('opening a package lands a panel in a tab with no file path', async () => {
   // The state that matters: it came out of somebody else's package, so Save must ask where to put
-  // it rather than writing a .cepanel next to a file the user did not create.
+  // it rather than writing a .conspire next to a file the user did not create.
   addPanel(panelOnScreen({ bg: '' }));
   const { envelope } = await sharePanelToFile();
   panels.set([]);
@@ -107,7 +107,7 @@ test('a malformed shared panel leaves the existing panel intact and explains the
   const existing = panelOnScreen();
   addPanel(existing);
   const opened = await openPackageText(JSON.stringify({
-    format: 'ceditor-panel', formatVersion: 1, panel: { controls: {} }, assets: {},
+    format: 'mo-panel', formatVersion: 1, panel: { controls: {} }, assets: {},
   }));
   assert.equal(opened, null);
   assert.equal(get(activePanel).id, existing.id);
@@ -159,7 +159,7 @@ test('an image on the panel travels, and comes back inline', async () => {
 
 test('the saved file name comes from the package, not the tab', async () => {
   const { envelope } = await packagePanelForSharing({ name: 'x', controls: [] }, { name: 'Shared: One' });
-  assert.equal(panelPackageFile(envelope).fileName, 'Shared_ One.cepanelpkg');
+  assert.equal(panelPackageFile(envelope).fileName, 'Shared_ One.conspirepkg');
 });
 
 test('an image inside a drawing two controls share travels too', async () => {
@@ -167,7 +167,7 @@ test('an image inside a drawing two controls share travels too', async () => {
   // packaging finds images by walking the controls: it has to see the drawing in each of them.
   const { deserializePanel } = await import('../src/CE_Application/stores/panelModel.js');
   const { readText } = await import('./support/readText.mjs');
-  const gaia = deserializePanel(readText(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url)), 'gaia.cepanel', null);
+  const gaia = deserializePanel(readText(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url)), 'gaia.conspire', null);
   const custom = (function find(controls) {
     for (const c of controls) {
       if (c._children.Core.controlType === 'CustomComponent' && Object.values(c._children.Parts?._children ?? {}).some((p) => p._children?.Background)) return c;

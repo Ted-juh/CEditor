@@ -128,7 +128,7 @@ await ev(() => window.__fly.hover(2));
 await settle();
 const payload = await ev(() => window.__fly.dragPayload('Slider'));
 check('an item carries the same drag payload the drawer does — one insert path, not two', () => {
-  assert.equal(payload.type, 'application/x-ceditor-insert');
+  assert.equal(payload.type, 'application/x-conspire-insert');
   assert.deepEqual(JSON.parse(payload.value), { kind: 'type', type: 'Slider' });
 });
 

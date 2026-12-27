@@ -22,7 +22,7 @@
 // life of the run, so re-floating a part puts its window back where it was. A scrollable,
 // independently resizable viewport keeps oversized fixed-size plug-in editors reachable.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class FloatingEditorWindows
@@ -63,4 +63,4 @@ private:
     std::map<juce::String, juce::Rectangle<int>> rememberedBounds;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

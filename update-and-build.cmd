@@ -3,10 +3,10 @@ REM ============================================================================
 REM  One command to get the latest code and build a fresh installer.
 REM   1. Pulls the latest commit on whatever branch you are on.
 REM   2. Builds the installer with a freshly rebuilt UI bundle (no stale UI).
-REM  After it finishes, check Help -> About CEditor (or the build stamp at the
+REM  After it finishes, check Help -> About CONspire (or the build stamp at the
 REM  top-right of the menu bar) to confirm the commit you are running.
 REM
-REM  Every run is also written to build-ceditor.log next to this script, and
+REM  Every run is also written to build-conspire.log next to this script, and
 REM  when the script was started by double-click the window pauses instead of
 REM  closing, so a failure can actually be read.
 REM ============================================================================
@@ -29,17 +29,17 @@ if errorlevel 1 (
 
 echo.
 echo Building installer with a fresh UI bundle...
-call "%~dp0build-ceditor.cmd" %*
+call "%~dp0build-conspire.cmd" %*
 set "EC=%errorlevel%"
 if not "%EC%"=="0" (
     echo.
     echo *** Build failed with exit code %EC%. ***
-    echo *** Full output is in: %~dp0build-ceditor.log ***
+    echo *** Full output is in: %~dp0build-conspire.log ***
     if "%INTERACTIVE%"=="1" pause
     exit /b %EC%
 )
 
 echo.
-echo Build finished. Full output is in: %~dp0build-ceditor.log
+echo Build finished. Full output is in: %~dp0build-conspire.log
 if "%INTERACTIVE%"=="1" pause
 exit /b 0

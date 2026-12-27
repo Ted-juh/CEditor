@@ -11,7 +11,7 @@
 // InstrumentHostService between them with audio enabled — the shell IS the Performance
 // Runtime, so it opens the default output device and every MIDI input the way the editor's
 // preview does, and persists its session per user under its own product directory (never
-// CEditor's: the generated product is self-contained, baseline product boundary).
+// CONspire's: the generated product is self-contained, baseline product boundary).
 //
 // MEMBER ORDER IS THE DESTRUCTION CONTRACT, same as WebViewHost documents: the pane is
 // declared last so it is destroyed first, which puts any hosted AudioProcessorEditor in the
@@ -20,9 +20,9 @@
 // callAsync check a SafePointer to this component, so a straggler after death is a no-op
 // rather than a crash.
 
-namespace ceditor::ctrl49 { class Ctrl49SurfaceBroker; }
+namespace conspire::ctrl49 { class Ctrl49SurfaceBroker; }
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class HostRuntimeShell final : public juce::Component,
@@ -61,4 +61,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HostRuntimeShell)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

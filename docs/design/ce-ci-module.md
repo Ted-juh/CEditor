@@ -270,7 +270,7 @@ function onPanelReady() {
 
 A MIDI-CI profile is an agreed way for a device to behave, such as a drawbar organ or a set of drum
 controllers, which it can turn on for the whole device or for one channel. (Not to be confused with
-CEditor's device profiles, the JSON files that describe a synth.)
+CONspire's device profiles, the JSON files that describe a synth.)
 
 ### `ce.ci.profiles(muid [, fn]) -> list`
 

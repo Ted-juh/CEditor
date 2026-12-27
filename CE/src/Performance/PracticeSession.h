@@ -5,7 +5,7 @@
 #include <set>
 #include <tuple>
 
-namespace ceditor::practice
+namespace conspire::practice
 {
 class Session
 {

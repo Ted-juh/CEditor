@@ -1,5 +1,5 @@
 // Pure, browser-safe conversion: a resolved DPD profile -> the C++ engine's legacy
-// .ceditor-device.json shape. Extracted from tools/emit-legacy.mjs so the in-app Designer can
+// .mo-device.json shape. Extracted from tools/emit-legacy.mjs so the in-app Designer can
 // produce an engine-loadable profile on save (no Node CLI); the CLI re-uses this for the generated
 // file. DEVICE-AGNOSTIC: manufacturer / family / identity / message recipes / CC controllers are all
 // derived from the resolved profile — no device is special-cased. Imports only browser-safe siblings.
@@ -29,7 +29,7 @@ export const EMIT_DEFAULTS = Object.freeze({
   request: { timeoutMs: 1000, retries: 0 },
   identity: { timeoutMs: 1000, retries: 0 },
   // The profile: untested until an instrument has answered, made on this machine.
-  profile: { minCEditorVersion: '0.9.0', status: 'experimental', trust: 'local' },
+  profile: { minVersion: '0.9.0', status: 'experimental', trust: 'local' },
 });
 
 const flat = (rid) => rid.replace(/^[^.]+\./, '');
@@ -453,7 +453,7 @@ export function buildLegacyProfile(resolved, { legacyId, name, embedDpdModel, lo
   const legacy = {
     schemaVersion: 1,
     profileVersion: resolved.version,
-    minCEditorVersion: EMIT_DEFAULTS.profile.minCEditorVersion,
+    minVersion: EMIT_DEFAULTS.profile.minVersion,
     id: legacyId ?? engineId ?? `${resolved.id}-dpd`,
     name: name ?? engineName ?? ((resolved.label ?? 'Device') + ' (from DPD)'),
     dpdSource: resolved.id,

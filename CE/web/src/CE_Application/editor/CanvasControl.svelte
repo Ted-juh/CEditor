@@ -1342,7 +1342,7 @@
   }
 
   function parseDeviceParameterDrag(event) {
-    const raw = event.dataTransfer?.getData('application/x-ceditor-device-parameter');
+    const raw = event.dataTransfer?.getData('application/x-conspire-device-parameter');
     if (!raw) return null;
 
     try {
@@ -1350,7 +1350,7 @@
       // Two kinds over one MIME type: a named profile parameter, or a raw CC described as the
       // 0-127 integer it is. Both carry `parameter`, so everything downstream that only asks about
       // compatibility — the accept check, the drag highlight — needs no branch.
-      const known = payload?.kind === 'ceditor.deviceParameter' || payload?.kind === 'ceditor.midiControl';
+      const known = payload?.kind === 'conspire.deviceParameter' || payload?.kind === 'conspire.midiControl';
       if (!known || !payload?.parameter?.id) return null;
       return payload;
     } catch {
@@ -1366,7 +1366,7 @@
 
   function handleDeviceParameterDragOver(event) {
     const types = Array.from(event.dataTransfer?.types ?? []);
-    if (!types.includes('application/x-ceditor-device-parameter')) return;
+    if (!types.includes('application/x-conspire-device-parameter')) return;
 
     if (editorInteractionEnabled && !panelLocked && !isEditorLocked && !!core?.id) {
       event.preventDefault();
@@ -1399,7 +1399,7 @@
     // A raw CC binds to the MESSAGE; there is no profile parameter to name, no metadata to adopt
     // and no required profile to record, because the whole point is that the profile does not
     // describe this controller.
-    const rawControl = payload.kind === 'ceditor.midiControl';
+    const rawControl = payload.kind === 'conspire.midiControl';
     const nextBinding = rawControl
       ? midiControlBindingFrom({
         message: payload.message,

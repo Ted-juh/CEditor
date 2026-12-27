@@ -3,7 +3,7 @@
 #include <array>
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // The audio callback samples a short stereo window ten times per second. The reader does
 // the frequency and dynamics calculations. Neither side can hold up the audio callback.

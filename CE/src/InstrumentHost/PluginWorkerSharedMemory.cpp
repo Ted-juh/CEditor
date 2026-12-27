@@ -17,7 +17,7 @@
  #include <unistd.h>
 #endif
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 SharedMemoryNames SharedMemoryNames::createUnique()
@@ -541,4 +541,4 @@ WaitResult SharedDataPlaneMapping::waitForOutput (int timeoutMs) const noexcept
 #endif
 }
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

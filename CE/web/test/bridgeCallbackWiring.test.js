@@ -4,7 +4,7 @@
 // struct, and without the override that would dispatch it. That is a compile error, and it sat on
 // main for six days:
 //
-//   * CEDITOR_SCRIPTING defaults to OFF, and package-installer.ps1 does not turn it on, so no
+//   * CONSPIRE_SCRIPTING defaults to OFF, and package-installer.ps1 does not turn it on, so no
 //     local build or installer ever compiled the block
 //   * CI turns it ON, but CI could not get past CMake configure at all (JUCE/bin was gitignored),
 //     so it never reached the compiler either
@@ -62,7 +62,7 @@ test('every callback PluginProcessor assigns is declared on Callbacks', () => {
   assert.deepEqual(missing, [],
     `PluginProcessor assigns cb.${missing.join(', cb.')} but Callbacks does not declare `
     + `${missing.length === 1 ? 'it' : 'them'}. This is a hard compile error under `
-    + 'CEDITOR_SCRIPTING=ON, which only CI builds — it will not show up locally.');
+    + 'CONSPIRE_SCRIPTING=ON, which only CI builds — it will not show up locally.');
 });
 
 test('every declared callback is dispatched by an override', () => {

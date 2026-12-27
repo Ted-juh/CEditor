@@ -67,7 +67,7 @@ test('both sides fall back to ask on anything they do not recognise', () => {
 });
 
 test('the exported document carries the setting to the plugin', () => {
-  // The plugin reads exportSettings off the baked .cepanel — if serialization dropped it, the
+  // The plugin reads exportSettings off the baked .conspire — if serialization dropped it, the
   // author's choice would silently become the default in every exported plugin.
   const panel = createPanel('x');
   panel.exportSettings = { ...panel.exportSettings, restoreHardware: 'never' };

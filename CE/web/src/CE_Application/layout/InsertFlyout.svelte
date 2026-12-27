@@ -106,13 +106,13 @@
   function dragType(item, event) {
     if (!hasActivePanel) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('application/x-ceditor-insert', JSON.stringify({ kind: 'type', type: item.type, ...(item.preset ? { preset: item.preset } : {}) }));
+    event.dataTransfer.setData('application/x-conspire-insert', JSON.stringify({ kind: 'type', type: item.type, ...(item.preset ? { preset: item.preset } : {}) }));
   }
 
   function dragPackage(entry, event) {
     if (!hasActivePanel || !entry?.id) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('application/x-ceditor-insert', JSON.stringify({ kind: 'package', id: entry.id }));
+    event.dataTransfer.setData('application/x-conspire-insert', JSON.stringify({ kind: 'package', id: entry.id }));
   }
 
   function keydown(event) {
