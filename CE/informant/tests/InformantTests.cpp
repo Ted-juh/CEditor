@@ -334,6 +334,87 @@ static void aMessageTakenForOneOutputNeverReachesTheNext()
     CHECK (sentTo == std::vector<std::string> ({ "B:11" }));
 }
 
+static void aSendFromThePageNeverWaitsForTheDriver()
+{
+    // A Stash patch over a 5-pin cable takes seconds; the window must not wait. send() returns at
+    // once, the answer comes by pageSendDone, a refusal is said, a message still queued when the
+    // output changes is answered as not sent, and a page that sends too much is told to wait.
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::condition_variable cv;
+    bool release = false, blocked = false;
+    std::vector<std::string> answers;
+
+    MidiOutputs outputs ({}, [&] (std::string error)
+    {
+        std::lock_guard g (m);
+        answers.push_back (error);
+        cv.notify_all();
+    });
+    outputs.openForTests ([&] (std::span<const uint8_t> b)
+    {
+        std::unique_lock g (m);
+        blocked = true;
+        cv.notify_all();
+        cv.wait (g, [&] { return release; });
+        return b[1] == 0x7F ? std::string ("refused") : std::string();
+    });
+
+    const std::vector<uint8_t> patch (100 * 1024, 0x10), refused { 0xF0, 0x7F, 0xF7 };
+    auto started = std::chrono::steady_clock::now();
+    CHECK (outputs.send (patch).empty());
+    CHECK (outputs.send (refused).empty());
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
+    }
+    CHECK (std::chrono::steady_clock::now() - started < 1s);
+
+    // Too much waiting: refused at once, with words for the page.
+    const std::vector<uint8_t> huge (MidiOutputs::pageQueueBytes, 0x10);
+    CHECK (outputs.send (huge) == MidiOutputs::describeStillSending());
+
+    {
+        std::lock_guard g (m);
+        release = true;
+    }
+    cv.notify_all();
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (answers.size() == 2 && answers[0].empty()
+               && answers[1] == "The output did not take the message: refused");
+    }
+
+    // Queued, then the output goes before it is sent: answered, and not sent anywhere.
+    {
+        std::lock_guard g (m);
+        release = false;
+        blocked = false;
+        answers.clear();
+    }
+    CHECK (outputs.send (patch).empty());
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
+    }
+    CHECK (outputs.send (patch).empty());   // waits behind the first
+    std::thread change ([&] { outputs.choose (std::nullopt); });
+    std::this_thread::sleep_for (50ms);
+    {
+        std::lock_guard g (m);
+        release = true;
+    }
+    cv.notify_all();
+    change.join();
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (answers.size() == 2 && answers[0].empty()
+               && answers[1] == "The output changed before the message went, so it was not sent.");
+    }
+}
+
 static void thruPassesMessagesOnInOrder()
 {
     using namespace std::chrono_literals;
@@ -682,6 +763,7 @@ int main()
     thruNeverWaitsForASlowOutput();
     thruPassesMessagesOnInOrder();
     aMessageTakenForOneOutputNeverReachesTheNext();
+    aSendFromThePageNeverWaitsForTheDriver();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);
     return failures == 0 ? 0 : 1;

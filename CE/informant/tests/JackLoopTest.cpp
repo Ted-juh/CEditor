@@ -237,6 +237,10 @@ int main()
         other->send_message (0x90, 0x31, 0x02);
         auto both = collect (queue, 2, 3s);
         CHECK (both.size() == 2);
+        if (both.size() != 2)
+            for (auto& m : both)
+                std::printf ("  both: from port %d (Test Synth %d, Other Synth %d), %zu bytes, note %d\n",
+                             m.portId, synth->id, second->id, m.totalBytes, m.bytes.size() > 1 ? m.bytes[1] : -1);
         for (auto& m : both)
             CHECK (m.portId == (m.bytes[1] == 0x30 ? synth->id : second->id));
 
@@ -325,6 +329,14 @@ int main()
             sender->send_message (std::vector<unsigned char> { 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 });
             auto through = heardWithin (2, 3s);
             CHECK (through.size() == 2);
+            if (through.size() != 2)
+            {
+                const auto c = outputs.thruCounts();
+                std::printf ("  thru: %zu arrived; sent %llu, failed %llu, dropped %llu; input id %d\n", through.size(),
+                             (unsigned long long) c.sent, (unsigned long long) c.failed, (unsigned long long) c.dropped, from->id);
+                for (auto& b : through)
+                    std::printf ("  thru: %zu bytes, first %02X\n", b.size(), b.empty() ? 0 : b[0]);
+            }
             if (through.size() == 2)
             {
                 CHECK (through[0] == std::vector<uint8_t> ({ 0xB0, 0x07, 0x64 }));

@@ -91,7 +91,17 @@ public:
         // listing it, or new before it can be opened.
         // The output first: every input sends what it receives on to it (MIDI thru), from its MIDI
         // thread, for as long as the input lives, so the output is made before and goes after.
-        outputs = std::make_unique<MidiOutputs> ([this] { portsReported(); });
+        // A message from the page is sent by the output's own thread; how it went comes back here.
+        outputs = std::make_unique<MidiOutputs> ([this] { portsReported(); }, [this] (std::string error)
+        {
+            choc::messageloop::postMessage ([this, error]
+            {
+                if (closing)
+                    return;
+                sendError = error;
+                sendState();
+            });
+        });
         inputs = std::make_unique<MidiInputs> (queue, [this] { portsReported(); },
                                                [o = outputs.get()] (int id, std::span<const uint8_t> bytes) { o->forward (id, bytes); });
         inputs->setWanted (settings.openInputs);
@@ -378,7 +388,8 @@ private:
           setOutput { displayName, portName, deviceName, handle } picks it; { none: true } picks none.
           setThru   { displayName, portName, deviceName, on } marks an input for thru, or unmarks it.
           Both answer the state, with `warning` beside it when an input passed on has the output's name.
-          send      { bytes: [...] } sends one message; answers { ok: true } or { error }. */
+          send      { bytes: [...] } queues one message; answers { ok: true }, or { error } if it cannot
+                    go. If the output then does not take it, the state's sendError says so. */
     std::optional<choc::value::Value> handleOutput (const std::string& command, const choc::value::ValueView& argument)
     {
         if (command == "setOutput")
@@ -416,7 +427,8 @@ private:
                 error = outputs->send (bytes);
             if (! error.empty())
                 return choc::json::create ("error", error);
-            return choc::json::create ("ok", true);
+            sendError.clear();
+            return choc::json::create ("ok", true);   // on its way; the state says if it did not go
         }
 
         return std::nullopt;
@@ -475,7 +487,8 @@ private:
                                    "outputs", outputList,
                                    "thruSent", static_cast<int64_t> (counts.sent),
                                    "thruFailed", static_cast<int64_t> (counts.failed),
-                                   "thruDropped", static_cast<int64_t> (counts.dropped));
+                                   "thruDropped", static_cast<int64_t> (counts.dropped),
+                                   "sendError", sendError);
     }
 
     void sendState()
@@ -523,6 +536,7 @@ private:
     fs::path dataFolder, webRootOnDisk;
     Settings settings;
     std::string settingsProblem, saveProblem;
+    std::string sendError;   // why the last message from the page did not go out
     MessageQueue queue;
     PageDelivery delivery { queue };
     std::unique_ptr<MidiOutputs> outputs;   // before the inputs, which send on to it

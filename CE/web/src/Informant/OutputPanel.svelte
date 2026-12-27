@@ -62,6 +62,9 @@
   {#if programState?.thruFailed}
     <p class="status error">{programState.thruFailed} passed on but not taken by the output</p>
   {/if}
+  {#if programState?.sendError}
+    <p class="status error" role="alert">{programState.sendError}</p>
+  {/if}
   {#if programState?.thruDropped}
     <p class="status error">{programState.thruDropped} not passed on: they came faster than the output took them</p>
   {/if}

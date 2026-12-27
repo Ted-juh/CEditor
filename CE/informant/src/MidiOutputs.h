@@ -6,7 +6,9 @@
 //   - thru: what arrives on the inputs the person marked is sent on to the output as it arrives, on
 //     the MIDI thread, so INFOrmant can sit between a DAW and a synth (a virtual cable such as
 //     loopMIDI in, the synth out);
-//   - send(): one message from the page, a SysEx patch from the Stash for instance.
+//   - send(): one message from the page, a SysEx patch from the Stash for instance. It is queued
+//     with thru and sent by the same thread, so the window never waits for a driver (a 100 KB
+//     SysEx takes half a minute over a 5-pin cable), and the answer comes back by `pageSendDone`.
 // Both send whole messages, one at a time, so a message is never interleaved with another.
 //
 // Thru never calls the MIDI system from the input's callback. WinMM calls that callback from its
@@ -17,8 +19,7 @@
 // is still queued for the old one, so nothing meant for one synth reaches the next.
 //
 // The MIDI system ("API") is the inputs' one (MidiInputs::currentApiName); changing it closes the
-// output and reopens it on the new system. Every method but send() and forward() runs on the
-// message thread.
+// output and reopens it on the new system. Every method but forward() runs on the message thread.
 
 #pragma once
 
@@ -57,7 +58,9 @@ struct OutputState
 class MidiOutputs
 {
 public:
-    explicit MidiOutputs (std::function<void()> portsChanged);
+    /** `pageSendDone` is called on the sender thread when a message from send() has gone, with why
+        it did not, or an empty string. */
+    explicit MidiOutputs (std::function<void()> portsChanged, std::function<void (std::string)> pageSendDone = {});
     ~MidiOutputs();
 
     /** Uses this MIDI system, closing the output and reopening it there. Returns why it cannot be
@@ -78,8 +81,13 @@ public:
     void setThruInputs (std::set<int> inputIds);
     std::set<int> getThruInputs() const;
 
-    /** One message to the output. Any thread. Returns why it was not sent, or an empty string. */
+    /** Queues one message for the output. Returns at once: why it cannot be sent, or an empty string
+        when it is on its way (pageSendDone says how it went). */
     std::string send (std::span<const uint8_t>);
+
+    /** At most this many bytes from the page wait to go out; more is refused until they have. */
+    static constexpr std::size_t pageQueueBytes = 4 << 20;
+    static std::string describeStillSending();
 
     /** Called with each incoming message, on the MIDI thread: sent on if its input is marked. */
     void forward (int inputId, std::span<const uint8_t>);
@@ -114,6 +122,7 @@ private:
     void runSender();
 
     std::function<void()> portsChanged;
+    std::function<void (std::string)> pageSendDone;
     std::unique_ptr<libremidi::observer> observer;
     std::string apiName, problem;
     std::optional<PortName> chosen;
@@ -126,9 +135,10 @@ private:
     // into the MIDI system, because the inputs' callbacks take it.
     mutable std::mutex queueLock;
     std::condition_variable queueChanged;
-    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; };
+    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; };
     std::deque<Queued> queue;
-    std::size_t queuedBytes = 0;
+    std::size_t queuedBytes = 0;  // passed on by thru
+    std::size_t pageBytes = 0;    // sent by the page
     std::set<int> thruIds;
     Counts counts;
     uint64_t generation = 0;      // one more each time the output changes; older messages are dropped

@@ -41,8 +41,13 @@ static std::string errorText (const stdx::error& e)
     return { message.data(), message.size() };
 }
 
-MidiOutputs::MidiOutputs (std::function<void()> changed)
-    : portsChanged (std::move (changed))
+static std::string describeChangedBeforeSent()
+{
+    return "The output changed before the message went, so it was not sent.";
+}
+
+MidiOutputs::MidiOutputs (std::function<void()> changed, std::function<void (std::string)> sendDone)
+    : portsChanged (std::move (changed)), pageSendDone (std::move (sendDone))
 {
     sender = std::thread ([this] { runSender(); });
 }
@@ -70,9 +75,17 @@ void MidiOutputs::runSender()
 
         auto next = std::move (queue.front());
         queue.pop_front();
-        queuedBytes -= next.bytes.size();
+        (next.fromPage ? pageBytes : queuedBytes) -= next.bytes.size();
         if (next.generation != generation)
+        {
+            if (next.fromPage && pageSendDone)
+            {
+                guard.unlock();
+                pageSendDone (describeChangedBeforeSent());
+                guard.lock();
+            }
             continue;   // queued for an output that has since changed
+        }
         guard.unlock();
 
         if (pauseAfterTake)
@@ -93,6 +106,16 @@ void MidiOutputs::runSender()
             }
             if (stillMeant)
                 error = sendNow (next.bytes);
+            else
+                error = describeChangedBeforeSent();
+        }
+
+        if (next.fromPage)
+        {
+            if (pageSendDone)
+                pageSendDone (error.empty() ? error : "The output did not take the message: " + error);
+            guard.lock();
+            continue;
         }
 
         guard.lock();
@@ -139,6 +162,11 @@ std::string MidiOutputs::describeNothingChosen()
 std::string MidiOutputs::describeNotOpen (const std::string& label)
 {
     return "The output \"" + label + "\" is not open now. It opens by itself when it is there again.";
+}
+
+std::string MidiOutputs::describeStillSending()
+{
+    return "The output is still sending what came before. Try again when it has gone.";
 }
 
 std::string MidiOutputs::describeHeld (const std::string& label)
@@ -260,7 +288,9 @@ void MidiOutputs::close()
         std::lock_guard guard (queueLock);
         ++generation;
         outputOpen = false;
-        queue.clear();
+        // A page message still queued is answered by the sender, which drops it as stale; the
+        // queue is not cleared here so that it is answered.
+        std::erase_if (queue, [] (const Queued& q) { return ! q.fromPage; });
         queuedBytes = 0;
     }
     // Waits for a message the sender is in the middle of, then closes.
@@ -386,14 +416,17 @@ std::string MidiOutputs::send (std::span<const uint8_t> bytes)
 {
     if (bytes.empty())
         return "There is nothing to send.";
-    std::string error;
     {
-        std::lock_guard sending (outLock);
-        if (! sink && (! out || ! out->is_port_open()))
+        std::lock_guard guard (queueLock);
+        if (! outputOpen)
             return chosen ? describeNotOpen (MidiInputs::labelFor (*chosen)) : describeNothingChosen();
-        error = sendNow (bytes);
+        if (pageBytes + bytes.size() > pageQueueBytes)
+            return describeStillSending();
+        queue.push_back ({ generation, std::vector<uint8_t> (bytes.begin(), bytes.end()), true });
+        pageBytes += bytes.size();
     }
-    return error.empty() ? std::string() : "The output did not take the message: " + error;
+    queueChanged.notify_one();
+    return {};
 }
 
 void MidiOutputs::forward (int inputId, std::span<const uint8_t> bytes)
