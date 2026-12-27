@@ -35,7 +35,6 @@
   import {
     EMPTY_LISTEN, VERDICT, controllerLabel, judge, listenTo, verifiedParameter, verifyList, verifyProgress,
   } from '../../utils/manualVerify.js';
-  import { activePanel, updatePanel } from '../../stores/panels.js';
   import { CONFIDENCE } from '../../utils/captureInference.js';
   import {
     ADDRESS, OUTCOME, harvestIntoModel, harvestSummary, harvestable, manualAtOffset, markWritten, stillWritten,
@@ -46,18 +45,19 @@
     requestTrials, roundTrip, roundTripParameters, packingProof, keepPacking,
   } from '../../utils/formatCheck.js';
   import { resolveParams } from '../../generated/dpd/resolve.mjs';
+  import { PRODUCT_NAME } from '../../product.js';
 
   // `dumps` are the profile's own (utils/captureDumpSource.js dumpSources), and `requestDump(id)` gets
   // one of them from the synth: the payload, or null when nothing whole arrived. The Designer
   // supplies both; `deviceDumps` says a dump can be had at all (a port to ask on).
   // `merged` is the profile with its family's shapes; `sendRequest(hex)` puts a message on the device
   // role's port and says false when it could not; `deviceId` is the role's own, when it sets one.
-  let { model, merged = null, profileId = '', role = null, deviceChannel = 1, deviceId = null, requestDump = null, sendRequest = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
+  let { host, model, merged = null, profileId = '', role = null, deviceChannel = 1, deviceId = null, requestDump = null, sendRequest = null, deviceTransmits = false, deviceDumps = false, dumps = [] } = $props();
 
   // SAVE AND RESUME (S5), and the panel document is where a session lives — beside `deviceSession`,
   // so it survives whatever the panel survives and travels between machines with the file.
   //
-  // Adopted once per panel rather than on every change to `$activePanel`: the panel object is
+  // Adopted once per panel rather than on every change to `host.captureSource`: the panel object is
   // rewritten every time this screen writes back, and re-adopting from it would fight whatever the
   // author is doing right now.
   let session = $state(null);
@@ -74,7 +74,7 @@
   let sessionDump = $derived(session?.dumpId ? (dumps.find((d) => d.id === session.dumpId) ?? null) : null);
 
   $effect(() => {
-    const panel = $activePanel;
+    const panel = host.captureSource;
     if (!panel || adoptedFrom === panel.id) return;
     adoptedFrom = panel.id;
     const stored = normalizeCaptureSession(panel.captureSession);
@@ -85,11 +85,9 @@
   /** Write the session back to the panel. Stamped here so the state machine stays pure. */
   function persist(next) {
     session = next;
-    const panel = $activePanel;
+    const panel = host.captureSource;
     if (!panel) return;
-    updatePanel(panel.id, {
-      captureSession: next ? touchCaptureSession(next, new Date().toISOString()) : null,
-    });
+    host.saveCaptureSession(panel.id, next ? touchCaptureSession(next, new Date().toISOString()) : null);
   }
 
   /**
@@ -583,7 +581,7 @@
             controller for it: the synth will say which.{/if}
           {#if checking.page}<span class="vmeta">(page {checking.page})</span>{/if}</p>
         {#if !bridged}
-          <p class="note warn"><TriangleAlert size={11} /> Nothing arrives here outside the app. In CEditor, map the
+          <p class="note warn"><TriangleAlert size={11} /> Nothing arrives here outside the app. In {PRODUCT_NAME}, map the
             synth's MIDI input under its device role, and what it sends shows here.</p>
         {/if}
         <div class="row">
@@ -668,7 +666,7 @@
         <p class="vmeta">The value is put back afterwards. The patch's parameters are listed before the synth's own settings.</p>
       {/if}
       {#if !bridged && !sendRequest}
-        <p class="note warn"><TriangleAlert size={11} /> Nothing is sent or heard outside the app. In CEditor, map the
+        <p class="note warn"><TriangleAlert size={11} /> Nothing is sent or heard outside the app. In {PRODUCT_NAME}, map the
           synth's MIDI ports under its device role.</p>
       {/if}
       {#if formatNote}<p class="note warn fmt-note"><TriangleAlert size={11} /> {formatNote}</p>{/if}

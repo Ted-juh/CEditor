@@ -29,6 +29,7 @@ import { partFrame } from '../utils/customDesignSurfaceGeometry.js';
 import { numberOr } from '../utils/primitives.js';
 import { layerNameOf, normalizeObject, normalizeScene3d, scene3dKey, starterKnob } from '../utils/scene3dModel.js';
 import { createScene3dPart, isScene3dPart, mergeScene3d, SEPARATOR } from '../utils/scene3dMerge.js';
+import { PRODUCT_NAME } from '../product.js';
 
 /** What the designer shows of each 3D part's render, by `${controlId}:${part}`: { status, milliseconds, layers, message }. */
 export const scene3dRenders = writable({});
@@ -370,9 +371,9 @@ export function describeModel(report, fileName) {
   const parts = ['turns', 'stays', 'lamp'].filter((motion) => groups.has(motion)).map((motion) => `${list(groups.get(motion))} (${MOTION_WORDS[motion]})`);
   const lines = [`A 3D part of ${report.objects.length} object${report.objects.length === 1 ? '' : 's'} from ${fileName}: ${parts.join('; ')}.`];
   if (report.panel.length) lines.push(`${list(report.panel)}, the surface it stands on, is the panel the control is placed on.`);
-  if (report.unnamed.length) lines.push(`${list(report.unnamed)} ${report.unnamed.length === 1 ? 'has' : 'have'} no name CEditor reads, and stay${report.unnamed.length === 1 ? 's' : ''} put; rename ${report.unnamed.length === 1 ? 'it' : 'them'} in the 3D tab.`);
+  if (report.unnamed.length) lines.push(`${list(report.unnamed)} ${report.unnamed.length === 1 ? 'has' : 'have'} no name ${PRODUCT_NAME} reads, and stay${report.unnamed.length === 1 ? 's' : ''} put; rename ${report.unnamed.length === 1 ? 'it' : 'them'} in the 3D tab.`);
   if (report.textures) lines.push('Its textures are not drawn: each object takes its material\'s colour.');
-  lines.push('The file\'s camera and lights are not used: CEditor looks straight down and lights with the set\'s lamp.');
+  lines.push(`The file's camera and lights are not used: ${PRODUCT_NAME} looks straight down and lights with the set's lamp.`);
   return lines;
 }
 

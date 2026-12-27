@@ -612,8 +612,8 @@ export const WRITTEN = {
   animateReverse: { code: 'ce.anim.reverse("Cutoff.value")   -- run back the way it came' },
   animateFinish: { code: 'ce.anim.finish("Cutoff.value")   -- jump to the destination now' },
   animatePlay: {
-    lua: `-- "flash" is a keyframe animation on the lamp, made in the Animation tab\nce.anim.play("Lamp", "flash")\n-- one name is a scene from the Animation Designer\nce.anim.play("Intro", { done = function(completed) log("intro", completed) end })`,
-    js: `// "flash" is a keyframe animation on the lamp, made in the Animation tab\nce.anim.play("Lamp", "flash");\n// one name is a scene from the Animation Designer\nce.anim.play("Intro", { done: (completed) => log("intro", completed) });`,
+    lua: `-- "flash" is a keyframe animation on the lamp, made in the Animation tab\nce.anim.play("Lamp", "flash")\n-- one name is a scene from Diversion (animations)\nce.anim.play("Intro", { done = function(completed) log("intro", completed) end })`,
+    js: `// "flash" is a keyframe animation on the lamp, made in the Animation tab\nce.anim.play("Lamp", "flash");\n// one name is a scene from Diversion (animations)\nce.anim.play("Intro", { done: (completed) => log("intro", completed) });`,
   },
   animateSeek: {
     lua: `-- the Cover scene follows a knob: the script is its clock\nfunction onValueChange(value) ce.anim.seek("Cover", value / 127) end`,

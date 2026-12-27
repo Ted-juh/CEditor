@@ -36,6 +36,7 @@
     PANEL_EVENTS,
     DEVICE_EVENTS,
   } from '../scripting/panelApi.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   // controls = the live panel's component tree (for the path picker).
   // initialScripts = the panel's existing scripts (empty for a fresh panel; the debug route
@@ -995,7 +996,7 @@
     style="display:none" onchange={importScriptFile} />
   <div class="titlebar">
     <div class="dots"><span></span><span></span><span></span></div>
-    <div class="brand">CEditor</div>
+    <div class="brand">{PRODUCT_NAME}</div>
     <div class="crumb">Behavior Designer · <b>{panelName}</b></div>
   </div>
 

@@ -90,14 +90,14 @@ test('Device and Scripts are one button each, with the details in the tooltip', 
     { kind: 'deviceParameter', port: 'value', deviceRole: 'synth', parameterId: 'filter.cutoff', parameterType: 'int' },
   ] } });
   assert.match(text(html), /Device filter\.cutoff/);
-  assert.match(html, /title="[^"]*filter\.cutoff[^"]*\. Click for the binding, Properties and DPD\."/);
+  assert.match(html, /title="[^"]*filter\.cutoff[^"]*\. Click for the binding, Properties and Interrogator \(device profiles\)\."/);
   assert.doesNotMatch(html, /\.\. Click/, 'one full stop where a warning ends in one');
   // The address line and the two jumps are in the panel the button opens.
   const device = src('layout/DeviceInsight.svelte');
   const details = device.slice(device.indexOf('{#if detailsOpen'), device.indexOf('{/if}\n\n    {#if pickerOpen}'));
   assert.match(details, /class="dev-addr"/);
   assert.match(details, />Properties</);
-  assert.match(details, />DPD</);
+  assert.match(details, />Interrogator \(device profiles\)</);
   // Escape closes the list or the panel, and stops there, as the designer's menus do.
   assert.match(device, /event\.key !== 'Escape'[\s\S]*?event\.stopPropagation\(\)/);
 });

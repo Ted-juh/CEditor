@@ -79,7 +79,7 @@
     {/if}
   </div>
   {#if !target}
-    <p class="empty">Select a layer in the Component Designer to draw it as a rendered object: a turned body or a block, lit by the set's lamp, as a knob's plate, a fader cap, a key or a meter's housing can be on the panel.</p>
+    <p class="empty">Select a layer in Forger (components) to draw it as a rendered object: a turned body or a block, lit by the set's lamp, as a knob's plate, a fader cap, a key or a meter's housing can be on the panel.</p>
   {:else}
     <div class="property-grid render-grid">
       <PropertyCell label="Look" span={2} hint="Flat: drawn from its fill, stroke and effects. Rendered: drawn as a lit object from the fields below, lit by the set's lamp; its fill colour is its body's.">

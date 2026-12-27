@@ -85,7 +85,7 @@ export function readScene(value, { panel = null, verb = 'ce.anim.play' } = {}) {
     meaning,
     problem: {
       severity: 'error',
-      message: `${verb}: this panel has no scene called "${value}". ${scenes.length ? `Its scenes: ${meaning.choices.join(', ')}.` : 'Make one in the Animation Designer.'}${didYouMean(value, meaning.choices)}`,
+      message: `${verb}: this panel has no scene called "${value}". ${scenes.length ? `Its scenes: ${meaning.choices.join(', ')}.` : 'Make one in Diversion (animations).'}${didYouMean(value, meaning.choices)}`,
     },
   };
 }

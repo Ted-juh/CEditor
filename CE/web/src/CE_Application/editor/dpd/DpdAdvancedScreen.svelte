@@ -69,7 +69,7 @@
 
 <div class="advsec">
   <div class="advhead">
-    <span class="advh">New-DPD source (JSON)</span>
+    <span class="advh">Profile source (JSON)</span>
     <div class="advspacer"></div>
     <button class="btn sm" onclick={() => validateSource()}>Validate</button>
     <button class="btn sm" onclick={reloadSource}>Reload model</button>

@@ -178,7 +178,7 @@ test('a .ceanim file round-trips, and anything else is refused with a reason', (
   assert.equal(presetFileName(preset), 'Hover set lift glow.ceanim', 'what a file system refuses is taken out');
   assert.match(readPresetFile('not json').error, /not JSON/);
   assert.match(readPresetFile('{"format":"something-else"}').error, /not an animation preset/);
-  assert.match(readPresetFile(JSON.stringify({ ...preset, version: 99 })).error, /newer CEditor/);
+  assert.match(readPresetFile(JSON.stringify({ ...preset, version: 99 })).error, /saved by a newer version/);
   assert.match(readPresetFile(JSON.stringify({ ...preset, animations: { x: { kind: 'hologram' } } })).error, /nothing in it/);
   assert.match(readPresetFile('x'.repeat(1024 * 1024 + 1)).error, /too large/);
 });

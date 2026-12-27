@@ -169,7 +169,7 @@ the context; the hint supplies the detail.
 bar — which are Title Case menu commands: `Bring to Front`, `New Custom
 Component`, `Import Device Profile`.
 
-A proper name keeps its capitals wherever it appears: `Open Component Designer`,
+A proper name keeps its capitals wherever it appears: `Open Forger (components)`,
 `Back to Notepad`, `Edit in Publish`, `Build VST3`, `Download PNG`.
 
 **3. One ellipsis, spelt one way.**

@@ -210,7 +210,9 @@ check('the button is as the steps made it', () => assert.deepEqual(made, { label
 await click('[data-tour="menu-Help"]');
 await page.locator('.dropdown-item', { hasText: 'Tutorials' }).first().click();
 await page.locator('.dropdown.submenu .dropdown-item', { hasText: 'A tour of the dock' }).first().click();
-await waitTitle('A panel to look at').catch(() => {});
+// The button tutorial left a panel and dock open. Both introductory steps
+// advance on their own. Wait for the first tool before looking for Next.
+await waitTitle('How things look');
 /** The dock tool the ring is round, if it is round one. */
 const ringedTool = () => page.evaluate(() => {
   const ring = document.querySelector('.tutorial-ring')?.getBoundingClientRect();
@@ -226,19 +228,23 @@ const ringedTool = () => page.evaluate(() => {
 const opened = [];
 const titles = [];
 const said = new Set();
+const tools = DOCK_STAGES.flatMap((stage) => stage.tools);
 for (let turn = 0; turn < 80; turn++) {
   const now = await state();
   if (!now.open) break;
   if (titles.at(-1) !== now.title) titles.push(now.title);
-  said.add(now.hint);
   await page.waitForTimeout(250);
   const tool = await ringedTool();
   const active = await page.evaluate(() => document.querySelector('[data-tour^="dock-tab-"][aria-selected="true"]')?.dataset.tour.slice(9) ?? '');
   if (tool && tool !== active) {
     await click(`[data-tour="dock-tab-${tool}"]`);
     opened.push(tool);
+    // The overlay polls for the active tab. Its hint can change between
+    // sampling state and reading the next ring, especially during lazy loads.
+    const { says } = tools.find((entry) => entry.id === tool);
+    const hint = page.locator('.tutorial-bubble .tb-hint').filter({ hasText: says });
+    said.add(await hint.innerText({ timeout: 15000 }));
     if (tool === 'routes') await shot('tutorial-dock-midi-stage');
-    await page.waitForTimeout(250);
   } else if (await page.locator('.tutorial-bubble .tb-btn.primary').count()) {
     await click('.tutorial-bubble .tb-btn.primary');
     await page.waitForTimeout(300);
@@ -252,7 +258,6 @@ check('the dock tour goes through its stages and ends', () => {
     ['How things look', 'Laying out the panel', 'Special controls', 'MIDI and the synth', 'Checking your work', 'Two at once']);
 });
 check('every tool of the dock was rung, opened, and said what it is for', () => {
-  const tools = DOCK_STAGES.flatMap((stage) => stage.tools);
   assert.equal(tools.length, 22);
   const words = [...said].join(' ');
   assert.deepEqual(tools.filter((t) => !words.includes(t.says)).map((t) => t.id), []);
@@ -448,7 +453,8 @@ for (let turn = 0; turn < 8 && !(await ringedOn('[data-tour="scripts-open"]')); 
 await waitRing('[data-tour="scripts-open"]');
 await click('[data-tour="scripts-open"]');
 await waitTitle('A script that answers a knob');
-await waitRing('[data-tour="script-new-runtime"]');
+// The first visit loads the script workspace on demand.
+await waitRing('[data-tour="script-new-runtime"]', 15000);
 await click('[data-tour="script-new-runtime"]');
 await waitTitle('Attach it to the knob');
 await waitRing('[data-tour="script-target"]');

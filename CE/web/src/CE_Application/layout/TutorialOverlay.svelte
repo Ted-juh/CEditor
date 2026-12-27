@@ -14,6 +14,7 @@
     backStep, leaveTutorial, markTutorialOffered, nextStep, observeTutorial, shouldOfferTutorial, startTutorial, tutorial, tutorialById, tutorialContext,
   } from '../stores/tutorial.js';
   import { currentHint, insideAny, padRect, placeBubble, stepCount, stepDone } from '../utils/tutorialModel.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   const CHECK_MS = 200;
   const DONE_PAUSE_MS = 450;
@@ -170,7 +171,7 @@
 {:else if offer}
   <div class="tutorial-layer">
     <div class="tutorial-bubble offer" role="dialog" aria-label="Tutorial" style="right:24px;bottom:40px;">
-      <div class="tb-title">New to CEditor?</div>
+      <div class="tb-title">New to {PRODUCT_NAME}?</div>
       <p class="tb-text">Make your first button in about five minutes: a toggle that sends MIDI, tried in Preview and saved. It works on a panel of its own.</p>
       <p class="tb-text faint">You can start it later from Help → Tutorials.</p>
       <div class="tb-actions">

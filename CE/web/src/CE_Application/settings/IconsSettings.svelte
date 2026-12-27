@@ -42,6 +42,7 @@
   import('../generated/googleIconNames.js')
     .then((module) => { googleNames = module.GOOGLE_ICON_NAMES; })
     .catch(() => { googleNamesFailed = true; });
+  import { PRODUCT_NAME } from '../product.js';
 
   let googleQuery = $state('');
   let googleStyle = $state('outlined');
@@ -223,7 +224,7 @@
     <div class="card-head">
       <h2>Add Google Icons</h2>
       <p>
-        Google's free icon set, Material Symbols. Pick icons here and CEditor fetches them from Google
+        Google's free icon set, Material Symbols. Pick icons here and {PRODUCT_NAME} fetches them from Google
         and keeps them, so the internet is needed only now. To browse them all, visit
         {GOOGLE_ICONS_PAGE.replace('https://', '')}.
       </p>

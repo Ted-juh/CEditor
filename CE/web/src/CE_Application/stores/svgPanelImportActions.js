@@ -36,6 +36,7 @@ import {
   planSvgPanelReimport,
   reimportIsEmpty,
 } from '../utils/svgPanelReimport.js';
+import { PRODUCT_NAME } from '../product.js';
 
 const READ_TIMEOUT_MS = 15000;
 const REQUEST_PREFIX = 'svgpanel_';
@@ -136,7 +137,7 @@ export function embedArtworkFonts(panelId, svgText) {
       cinfo(`[svg import] carried in the artwork: ${embedded.join(', ')}`);
     }
     if (missing.length) {
-      cwarn(`[svg import] The artwork's text uses ${missing.join(', ')}, which CEditor cannot supply, so it draws in a fallback font. `
+      cwarn(`[svg import] The artwork's text uses ${missing.join(', ')}, which ${PRODUCT_NAME} cannot supply, so it draws in a fallback font. `
         + 'Import the font (Settings → Fonts) and re-import, or convert the text to outlines in the drawing program.');
       notify(`Text in the artwork uses ${missing.join(', ')}, which is not available — it will draw in a fallback font. See the Console.`, { kind: 'warn', duration: 0 });
     }
