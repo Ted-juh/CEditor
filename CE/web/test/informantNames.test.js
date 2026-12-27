@@ -156,3 +156,37 @@ test("a profile's own parameter on CC 100 is named, not taken for an RPN selecto
   const said = heard(createNamer(loaded), sent(loaded, 'vca.vcaDecFine', 0));
   assert.equal(said?.parameterId, 'vca.vcaDecFine');
 });
+
+// Found by Codex's sweep of every NRPN profile (#113 review): an NRPN selection must not take
+// controllers that are not its data. Each line is three bytes of decimal CC: controller and value.
+const cc = (pairs) => pairs.trim().split(/\s+/).map((pair) => {
+  const [controller, value] = pair.split(':').map(Number);
+  return [0xb0, controller, value];
+});
+const said = (namer, messages) => messages.map((m) => namer.name(m, 'a')).map((r) => (r?.plumbing ? 'plumbing' : r?.parameterId ?? r?.name ?? null));
+
+test('CC 38 after a 7-bit NRPN is a controller of its own, not the fine half', () => {
+  // The Peak's recipe nrpn0101 is 7-bit, and the Peak has a parameter on CC 38.
+  assert.deepEqual(said(createNamer(load('novation-peak')), cc('99:1 98:1 38:64')).at(-1), 'oscillators.oscillator2Modenv2Pitch');
+  assert.deepEqual(said(createNamer(load('novation-summit')), cc('99:1 98:1 38:64')).at(-1), 'oscillators.oscillator2Modenv2Pitch');
+  assert.deepEqual(said(createNamer(load('erica-lxr-02')), cc('99:1 98:1 38:64')).at(-1), 'voice1.filterFrequency');
+});
+
+test('CC 121 clears the selection and is still read as a controller', () => {
+  assert.deepEqual(said(createNamer(load('erica-lxr-02')), cc('99:1 98:1 121:48')).at(-1), 'voice6.lfoFreq');
+});
+
+test("low bits held for one selection do not land on the next value after a reset", () => {
+  // minilogue xd: the low bits (CC 63) sent, then Reset All Controllers, then the same NRPN with
+  // only its Data Entry. 10 << 3 is 80; with the stale 7 kept it read 87.
+  const namer = createNamer(load('korg-minilogue-xd'));
+  const result = cc('99:0 98:20 63:7 121:0 99:0 98:20 6:10').map((m) => namer.name(m, 'a')).at(-1);
+  assert.equal(result.parameterId, 'multiEngine.shapeNoise');
+  assert.equal(result.value, '80');
+});
+
+test('an NRPN the profile does not have leaves its CCs to the index', () => {
+  // After an unknown selection, a Data Entry is that NRPN's; any other controller is still itself.
+  const namer = createNamer(load('novation-peak'));
+  assert.deepEqual(said(namer, cc('99:90 98:90 6:1 38:64')).slice(2), ['NRPN 90:90', 'oscillators.oscillator2Modenv2Pitch']);
+});
