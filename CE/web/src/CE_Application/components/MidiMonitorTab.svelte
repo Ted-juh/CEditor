@@ -18,6 +18,8 @@
   import { onDestroy } from 'svelte';
   import { latestMidiPreview, midiMonitorEvents, refreshDeviceProfiles } from '../stores/deviceProfiles.js';
   import { clearMidiMonitorEvents, isJuceAvailable } from '../bridge/bridge.js';
+  import { createMonitorRows } from '../../shared/midiMonitorList.js';
+  import { createMonitorNamer } from '../stores/monitorNames.js';
   import {
     MONITOR_DIRECTIONS,
     createMonitorEventReconciler,
@@ -43,7 +45,18 @@
   let viewportHeight = $state(300);
 
   const reconcileEvents = createMonitorEventReconciler();
-  let live = $derived(reconcileEvents($midiMonitorEvents ?? []));
+  // Each message is named once, as it first appears and in the order it arrived (plan step 8.3):
+  // the engine pushes its whole 500-event log every time, and an NRPN is read across several of
+  // them, so reading the log again would read it wrong. So every push is read as it comes, paused
+  // or not, through a subscription of the component's own: a $derived is lazy, and while paused
+  // nothing reads it, so the pushes in between were never named (an NRPN's selectors lost, and a
+  // name taken from the mapping at Resume rather than at arrival). Pause freezes what is shown.
+  const namer = createMonitorNamer();
+  let nameRows = createMonitorRows(namer.nameOf);
+  let live = $state.raw([]);   // replaced whole on each push; rows are not edited in place
+  const stopReading = midiMonitorEvents.subscribe((events) => {
+    live = nameRows(reconcileEvents(events ?? []));
+  });
   // Only while it is the LAST thing that happened: once a send succeeds the store carries a
   // transaction instead, and a stale banner would accuse a panel that is now working.
   let notSent = $derived($latestMidiPreview?.ok === false ? String($latestMidiPreview.error ?? '') : '');
@@ -65,6 +78,8 @@
   // back. The engine owns the log, so it has to do the forgetting; the local clear stays for the
   // instant feedback, and for dev mode in a plain browser where there is no engine to ask.
   function clear() {
+    namer.forget();
+    nameRows = createMonitorRows(namer.nameOf);
     clearMidiMonitorEvents();
     midiMonitorEvents.set([]);
     frozen = [];
@@ -86,7 +101,10 @@
     }
   }
 
-  onDestroy(() => { if (copyStatusTimer) clearTimeout(copyStatusTimer); });
+  onDestroy(() => {
+    stopReading();
+    if (copyStatusTimer) clearTimeout(copyStatusTimer);
+  });
 </script>
 
 <div class="midi-monitor">
@@ -171,6 +189,7 @@
         <span class="device">{event.deviceRole || ''}</span>
         <span class="type">{event.messageType || ''}</span>
         <span class="semantic">{event.semantic || ''}</span>
+        <span class="parameter">{event.parameter || ''}</span>
         <span class="hex">{event.hex || ''}</span>
         <span class="status">{event.status || ''}</span>
       </div>
@@ -295,7 +314,7 @@
     display: grid;
     /* Status is given room rather than squeezed: a failure explains itself there — "Not sent:
        unresolved profile for <device>" — and truncating it hides the one line worth reading. */
-    grid-template-columns: 88px 16px 140px 48px minmax(110px, 1fr) minmax(90px, 1fr) minmax(150px, 1.3fr);
+    grid-template-columns: 88px 16px 140px 48px minmax(100px, 0.9fr) minmax(150px, 1.3fr) minmax(90px, 0.9fr) minmax(140px, 1.2fr);
     gap: 8px;
     padding: 3px 10px;
     border-bottom: 1px solid #1F1F1F;
@@ -312,6 +331,7 @@
   .device { color: #9A9A9A; overflow: hidden; text-overflow: ellipsis; }
   .type { color: #6E6E6E; }
   .semantic { color: #E8E8E8; overflow: hidden; text-overflow: ellipsis; }
+  .parameter { color: #9FC8E8; overflow: hidden; text-overflow: ellipsis; }
   .hex { color: #C8A46B; overflow: hidden; text-overflow: ellipsis; }
   .status { color: #7A7A7A; overflow: hidden; text-overflow: ellipsis; }
 

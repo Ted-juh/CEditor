@@ -86,6 +86,7 @@ export function monitorEventLine(event) {
     text(event?.deviceRole),
     text(event?.messageType),
     text(event?.semantic),
+    text(event?.parameter),
     text(event?.hex),
     text(event?.status),
   ].filter(Boolean).join('  ');
