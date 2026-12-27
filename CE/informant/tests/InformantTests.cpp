@@ -1,16 +1,23 @@
 // InformantTests.cpp — INFOrmant's unit tests: the message queue, its JSON, the settings file,
-// the words shown when a port cannot be opened, and MidiInputs where no MIDI system works.
+// the words shown when a port cannot be opened, and MidiInputs and MidiOutputs where no MIDI
+// system works.
 // No framework: each check prints what it expected, and the program returns the failure count.
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
+#include "MidiOutputs.h"
 #include "PageDelivery.h"
 #include "PortSelection.h"
 #include "Settings.h"
 
 #include <choc/text/choc_JSON.h>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
+#include <mutex>
+#include <thread>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -151,6 +158,289 @@ static void settingsSurviveARoundTrip()
     CHECK (back.showClock);
     CHECK (! back.showActiveSensing);
     CHECK (back.windowWidth == 1200 && back.windowHeight == 700);
+}
+
+static void theOutputAndThruSurviveARoundTrip()
+{
+    Settings s;
+    s.hasOutput = true;
+    s.output = { "Synthé Out", "Synthé:out 20:0", "Synthé" };
+    s.thruInputs = { { "loopMIDI Port", "loopMIDI Port", "" } };
+    auto back = settingsFromJSON (settingsToJSON (s));
+    CHECK (back.hasOutput && back.output == s.output);
+    CHECK (back.thruInputs.size() == 1 && back.thruInputs[0] == s.thruInputs[0]);
+
+    // No output chosen: none comes back, and an older file without these keys reads as before.
+    auto none = settingsFromJSON (settingsToJSON (Settings()));
+    CHECK (! none.hasOutput && none.thruInputs.empty());
+    auto old = settingsFromJSON (R"({"api":"alsa_seq","openInputs":[]})");
+    CHECK (! old.hasOutput && old.thruInputs.empty());
+}
+
+static void midiOutputsNeverThrowWhateverTheSystem()
+{
+    // As for the inputs: no MIDI system may be here. Sending with nothing chosen, or with a chosen
+    // output that is not here, says why in plain words; thru with no output does nothing.
+    MidiOutputs outputs ({});
+    const std::vector<uint8_t> note { 0x90, 0x3C, 0x64 };
+    CHECK (outputs.send (note) == MidiOutputs::describeNothingChosen());
+    CHECK (! outputs.send ({}).empty());
+
+    MessageQueue q;
+    MidiInputs inputs (q, {});
+    for (auto& api : inputs.availableApis())
+    {
+        outputs.setApi (api.name);
+        PortName absent { "INFOrmant test output that is not here", "nowhere:0" };
+        CHECK (outputs.choose (absent).empty());
+        CHECK (outputs.getChosen() == absent);
+        bool listed = false;
+        for (auto& o : outputs.ports())
+            if (o.displayName == absent.displayName)
+                listed = o.chosen && ! o.present && ! o.open;
+        CHECK (listed);
+        CHECK (outputs.send (note) == MidiOutputs::describeNotOpen (absent.displayName));
+
+        outputs.setThruInputs ({ 1 });
+        outputs.forward (1, note);
+        CHECK (outputs.thruCounts().sent == 0 && outputs.thruCounts().failed == 0);
+
+        CHECK (outputs.choose (std::nullopt).empty());
+        CHECK (! outputs.getChosen());
+    }
+}
+
+static void thruNeverWaitsForASlowOutput()
+{
+    // The output hangs on the first message, as a driver might (WinMM's midiOutLongMsg waits for a
+    // long SysEx to go out). The input's callback must not wait with it; a full queue drops and
+    // counts; picking another output drops what was queued for this one, and nothing of it is sent.
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::condition_variable cv;
+    bool release = false;
+    std::vector<std::vector<uint8_t>> sunk;
+    std::atomic<bool> blocked { false };
+
+    MidiOutputs outputs ({});
+    outputs.openForTests ([&] (std::span<const uint8_t> b)
+    {
+        std::unique_lock g (m);
+        sunk.emplace_back (b.begin(), b.end());
+        blocked = true;
+        cv.wait (g, [&] { return release; });
+        return std::string();
+    });
+    outputs.setThruInputs ({ 1 });
+
+    const std::vector<uint8_t> first { 0x90, 0x3C, 0x64 }, later { 0x80, 0x3C, 0x00 };
+    outputs.forward (2, first);   // not marked for thru: nothing
+    outputs.forward (1, first);
+    for (int i = 0; i < 200 && ! blocked; ++i)
+        std::this_thread::sleep_for (5ms);
+    CHECK (blocked.load());
+
+    // From another thread, as an input's callback: it returns at once, however many arrive.
+    auto started = std::chrono::steady_clock::now();
+    std::thread input ([&]
+    {
+        for (std::size_t i = 0; i < MidiOutputs::queueMessages + 10; ++i)
+            outputs.forward (1, later);
+    });
+    input.join();
+    CHECK (std::chrono::steady_clock::now() - started < 2s);
+    CHECK (outputs.thruCounts().dropped == 10);
+
+    // The person picks no output while the driver is stuck: it waits for the message in flight,
+    // then nothing queued for the old output is sent.
+    std::thread change ([&] { outputs.choose (std::nullopt); });
+    std::this_thread::sleep_for (50ms);
+    {
+        std::lock_guard g (m);
+        release = true;
+    }
+    cv.notify_all();
+    change.join();
+    std::this_thread::sleep_for (100ms);
+    {
+        std::lock_guard g (m);
+        CHECK (sunk.size() == 1 && sunk[0] == first);
+    }
+    outputs.forward (1, later);   // no output: dropped quietly, not counted as full
+    CHECK (outputs.thruCounts().dropped == 10);
+    CHECK (outputs.send (later) == MidiOutputs::describeNothingChosen());
+}
+
+static void aMessageTakenForOneOutputNeverReachesTheNext()
+{
+    // Codex's case: the sender has taken a SysEx for output A off the queue and is held up before
+    // it takes the output; meanwhile the person picks output B. When the sender goes on, the SysEx
+    // must not go to B. Only what was passed on after the change does.
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::condition_variable cv;
+    bool paused = false, resume = false;
+    std::vector<std::string> sentTo;
+
+    MidiOutputs outputs ({});
+    int pauses = 0;
+    outputs.pauseAfterTakeForTests ([&]
+    {
+        if (pauses++ != 0)
+            return;
+        std::unique_lock g (m);
+        paused = true;
+        cv.notify_all();
+        cv.wait (g, [&] { return resume; });
+    });
+    auto sinkNamed = [&] (std::string name)
+    {
+        return [&, name] (std::span<const uint8_t> b)
+        {
+            std::lock_guard g (m);
+            sentTo.push_back (name + ":" + std::to_string (b[1]));
+            return std::string();
+        };
+    };
+
+    outputs.openForTests (sinkNamed ("A"));
+    outputs.setThruInputs ({ 1 });
+    const std::vector<uint8_t> forA { 0xF0, 0x0A, 0xF7 }, marker { 0x90, 0x0B, 0x40 };
+    outputs.forward (1, forA);
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return paused; }));
+    }
+
+    outputs.openForTests (sinkNamed ("B"));   // the output changes while the sender is held up
+    outputs.forward (1, marker);
+    {
+        std::lock_guard g (m);
+        resume = true;
+    }
+    cv.notify_all();
+
+    for (int i = 0; i < 200; ++i)
+    {
+        {
+            std::lock_guard g (m);
+            if (! sentTo.empty())
+                break;
+        }
+        std::this_thread::sleep_for (5ms);
+    }
+    std::this_thread::sleep_for (50ms);
+    std::lock_guard g (m);
+    CHECK (sentTo == std::vector<std::string> ({ "B:11" }));
+}
+
+static void aSendFromThePageNeverWaitsForTheDriver()
+{
+    // A Stash patch over a 5-pin cable takes seconds; the window must not wait. send() returns at
+    // once, the answer comes by pageSendDone, a refusal is said, a message still queued when the
+    // output changes is answered as not sent, and a page that sends too much is told to wait.
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::condition_variable cv;
+    bool release = false, blocked = false;
+    std::vector<std::string> answers;
+
+    MidiOutputs outputs ({}, [&] (std::string error)
+    {
+        std::lock_guard g (m);
+        answers.push_back (error);
+        cv.notify_all();
+    });
+    outputs.openForTests ([&] (std::span<const uint8_t> b)
+    {
+        std::unique_lock g (m);
+        blocked = true;
+        cv.notify_all();
+        cv.wait (g, [&] { return release; });
+        return b[1] == 0x7F ? std::string ("refused") : std::string();
+    });
+
+    const std::vector<uint8_t> patch (100 * 1024, 0x10), refused { 0xF0, 0x7F, 0xF7 };
+    auto started = std::chrono::steady_clock::now();
+    CHECK (outputs.send (patch).empty());
+    CHECK (outputs.send (refused).empty());
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
+    }
+    CHECK (std::chrono::steady_clock::now() - started < 1s);
+
+    // Too much waiting: refused at once, with words for the page.
+    const std::vector<uint8_t> huge (MidiOutputs::pageQueueBytes, 0x10);
+    CHECK (outputs.send (huge) == MidiOutputs::describeStillSending());
+
+    {
+        std::lock_guard g (m);
+        release = true;
+    }
+    cv.notify_all();
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (answers.size() == 2 && answers[0].empty()
+               && answers[1] == "The output did not take the message: refused");
+    }
+
+    // Queued, then the output goes before it is sent: answered, and not sent anywhere.
+    {
+        std::lock_guard g (m);
+        release = false;
+        blocked = false;
+        answers.clear();
+    }
+    CHECK (outputs.send (patch).empty());
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
+    }
+    CHECK (outputs.send (patch).empty());   // waits behind the first
+    std::thread change ([&] { outputs.choose (std::nullopt); });
+    std::this_thread::sleep_for (50ms);
+    {
+        std::lock_guard g (m);
+        release = true;
+    }
+    cv.notify_all();
+    change.join();
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (answers.size() == 2 && answers[0].empty()
+               && answers[1] == "The output changed before the message went, so it was not sent.");
+    }
+}
+
+static void thruPassesMessagesOnInOrder()
+{
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::vector<uint8_t> seen;
+    MidiOutputs outputs ({});
+    outputs.openForTests ([&] (std::span<const uint8_t> b)
+    {
+        std::lock_guard g (m);
+        seen.push_back (b[1]);
+        return b[1] == 99 ? std::string ("refused") : std::string();
+    });
+    outputs.setThruInputs ({ 3 });
+    for (uint8_t n = 0; n < 100; ++n)
+    {
+        const std::vector<uint8_t> note { 0x90, n, 0x40 };
+        outputs.forward (3, note);
+    }
+    for (int i = 0; i < 200 && outputs.thruCounts().sent + outputs.thruCounts().failed < 100; ++i)
+        std::this_thread::sleep_for (5ms);
+    CHECK (outputs.thruCounts().sent == 99 && outputs.thruCounts().failed == 1);
+    std::lock_guard g (m);
+    bool inOrder = seen.size() == 100;
+    for (std::size_t i = 0; inOrder && i < seen.size(); ++i)
+        inOrder = seen[i] == i;
+    CHECK (inOrder);
 }
 
 static void settingsRefuseAWindowNoOneCouldUse()
@@ -455,6 +745,7 @@ int main()
     batchJSONIsWhatThePageReads();
     queueTimesGoForward();
     settingsSurviveARoundTrip();
+    theOutputAndThruSurviveARoundTrip();
     settingsRefuseAWindowNoOneCouldUse();
     profilesFollowThePort();
     settingsAreWrittenAndReadBack();
@@ -468,6 +759,11 @@ int main()
     everyPortHasAHandleOfItsOwn();
     aTickedInputThatDidNotOpenIsTriedAgainOnEveryLook();
     midiInputsNeverThrowWhateverTheSystem();
+    midiOutputsNeverThrowWhateverTheSystem();
+    thruNeverWaitsForASlowOutput();
+    thruPassesMessagesOnInOrder();
+    aMessageTakenForOneOutputNeverReachesTheNext();
+    aSendFromThePageNeverWaitsForTheDriver();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);
     return failures == 0 ? 0 : 1;

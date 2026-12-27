@@ -44,8 +44,8 @@ static std::string errorText (const stdx::error& e)
     return { message.data(), message.size() };
 }
 
-MidiInputs::MidiInputs (MessageQueue& q, std::function<void()> changed)
-    : queue (q), portsChanged (std::move (changed))
+MidiInputs::MidiInputs (MessageQueue& q, std::function<void()> changed, Forward f)
+    : queue (q), portsChanged (std::move (changed)), forward (std::move (f))
 {
 }
 
@@ -230,9 +230,12 @@ std::string MidiInputs::openPort (const LivePort& port)
     entry->identity = identityOf (port.name);
 
     libremidi::input_configuration config;
-    config.on_message = [&q = queue, id = entry->id] (libremidi::message&& m)
+    config.on_message = [&q = queue, &f = forward, id = entry->id] (libremidi::message&& m)
     {
-        q.push (id, std::span<const uint8_t> (m.bytes.data(), m.bytes.size()));
+        const std::span<const uint8_t> bytes (m.bytes.data(), m.bytes.size());
+        q.push (id, bytes);
+        if (f)
+            f (id, bytes);
     };
     config.on_error = [this] (std::string_view text, const libremidi::source_location&)
     {

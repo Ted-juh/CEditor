@@ -7,6 +7,7 @@
 
 #include "MessageQueue.h"
 #include "MidiInputs.h"
+#include "MidiOutputs.h"
 #include "PageDelivery.h"
 #include "Settings.h"
 #include "WebResources.h"
@@ -17,6 +18,7 @@
 #include <choc/gui/choc_WebView.h>
 #include <choc/text/choc_JSON.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +26,8 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <set>
+#include <span>
 #include <sstream>
 #include <string>
 
@@ -85,20 +89,24 @@ public:
         // The observer calls this on a MIDI thread. Several changes at once make one update, and
         // a second one follows a moment later: a MIDI system can report a port gone while still
         // listing it, or new before it can be opened.
-        inputs = std::make_unique<MidiInputs> (queue, [this]
+        // The output first: every input sends what it receives on to it (MIDI thru), from its MIDI
+        // thread, for as long as the input lives, so the output is made before and goes after.
+        // A message from the page is sent by the output's own thread; how it went comes back here.
+        outputs = std::make_unique<MidiOutputs> ([this] { portsReported(); }, [this] (std::string error)
         {
-            log ("the MIDI system reports a change of ports");
-            if (portUpdatePending.exchange (true))
-                return;
-            choc::messageloop::postMessage ([this]
+            choc::messageloop::postMessage ([this, error]
             {
-                portUpdatePending = false;
-                portsChangedNow();
-                choc::messageloop::setTimeout (MidiInputs::settleMillis, [this] { portsChangedNow(); });
+                if (closing)
+                    return;
+                sendError = error;
+                sendState();
             });
         });
+        inputs = std::make_unique<MidiInputs> (queue, [this] { portsReported(); },
+                                               [o = outputs.get()] (int id, std::span<const uint8_t> bytes) { o->forward (id, bytes); });
         inputs->setWanted (settings.openInputs);
         inputs->setApi (settings.api);
+        startOutputs();
 
         window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { 80, 80, settings.windowWidth, settings.windowHeight });
         window->setWindowTitle ("INFOrmant (MIDI monitor)");
@@ -160,7 +168,8 @@ public:
     {
         closing = true;
         batchTimer.clear();
-        inputs.reset();
+        inputs.reset();     // first: its MIDI threads send on to the output
+        outputs.reset();
         webview.reset();
         window.reset();
     }
@@ -174,11 +183,69 @@ private:
             std::fprintf (stderr, "[INFOrmant] %s\n", text.c_str());
     }
 
+    /** The observers call this on a MIDI thread. */
+    void portsReported()
+    {
+        log ("the MIDI system reports a change of ports");
+        if (portUpdatePending.exchange (true))
+            return;
+        choc::messageloop::postMessage ([this]
+        {
+            portUpdatePending = false;
+            portsChangedNow();
+            choc::messageloop::setTimeout (MidiInputs::settleMillis, [this] { portsChangedNow(); });
+        });
+    }
+
+    /** The output, on the inputs' MIDI system, as the settings say. */
+    void startOutputs()
+    {
+        outputs->setApi (inputs->currentApiName());
+        if (settings.hasOutput)
+            outputs->choose (settings.output);
+        syncThru();
+    }
+
+    /** Thru follows the inputs: the ids of the open ones marked for thru. An input's id changes
+        when it is opened again, so this runs after anything that opens or closes one. */
+    void syncThru()
+    {
+        std::set<int> ids;
+        for (auto& p : inputs->ports())
+            if (p.open && isThru ({ p.displayName, p.portName, p.deviceName }))
+                ids.insert (p.id);
+        outputs->setThruInputs (std::move (ids));
+    }
+
+    /** A warning, not a refusal, when an input passed on has the output's name: that may be one
+        cable round to itself (a loopMIDI port), which loops for ever, or a synth's own in and out,
+        which is what most people want. The names alone cannot tell, so INFOrmant says so. */
+    std::string loopWarning() const
+    {
+        const auto output = outputs->getChosen();
+        if (! output)
+            return {};
+        for (auto& t : settings.thruInputs)
+            if ((! t.displayName.empty() && t.displayName == output->displayName)
+                 || (! t.portName.empty() && t.portName == output->portName))
+                return "\"" + MidiInputs::labelFor (t) + "\" is passed on to an output with the same name. If that is "
+                       "one cable going back into itself, MIDI will go round in a loop: untick Thru if the list starts to run away.";
+        return {};
+    }
+
+    bool isThru (const PortName& port) const
+    {
+        return std::any_of (settings.thruInputs.begin(), settings.thruInputs.end(),
+                            [&] (auto& t) { return identityOf (t) == identityOf (port); });
+    }
+
     void portsChangedNow()
     {
         if (closing)
             return;
         inputs->reconcile();
+        outputs->reconcile();
+        syncThru();
         for (auto& p : inputs->ports())
             log ("  " + p.label + " (" + p.portName + "): " + (p.present ? "present" : "absent")
                  + (p.wanted ? ", ticked" : "") + (p.open ? ", open" : "") + (p.error.empty() ? "" : ", " + p.error));
@@ -251,6 +318,7 @@ private:
             }
             auto error = inputs->setPortWanted (port, argument["open"].getWithDefault<bool> (false),
                                                 argument["handle"].getWithDefault<std::string> ({}));
+            syncThru();
             saveSoon();
             auto result = state();
             result.addMember ("error", error);
@@ -260,6 +328,7 @@ private:
         if (command == "setApi")
         {
             inputs->setApi (argument.getWithDefault<std::string> ({}));
+            startOutputs();
             saveSoon();
             return state();
         }
@@ -277,10 +346,92 @@ private:
         if (command == "refresh")
         {
             inputs->reconcile();
+            outputs->reconcile();
+            syncThru();
             return state();
         }
 
+        if (auto answer = handleOutput (command, argument))
+            return *answer;
+
         return choc::json::create ("error", "Unknown command: " + command);
+    }
+
+    static PortName portNameFrom (const choc::value::ValueView& v)
+    {
+        return { v["displayName"].getWithDefault<std::string> ({}), v["portName"].getWithDefault<std::string> ({}),
+                 v["deviceName"].getWithDefault<std::string> ({}) };
+    }
+
+    static std::vector<uint8_t> bytesFrom (const choc::value::ValueView& v, std::string& error)
+    {
+        std::vector<uint8_t> bytes;
+        if (! v.isArray())
+        {
+            error = "Expected the bytes of a message.";
+            return {};
+        }
+        for (uint32_t i = 0; i < v.size(); ++i)
+        {
+            const auto b = v[i].getWithDefault<int64_t> (-1);
+            if (b < 0 || b > 255)
+            {
+                error = "A message is bytes from 0 to 255.";
+                return {};
+            }
+            bytes.push_back (static_cast<uint8_t> (b));
+        }
+        return bytes;
+    }
+
+    /** The output's commands (MidiOutputs.h):
+          setOutput { displayName, portName, deviceName, handle } picks it; { none: true } picks none.
+          setThru   { displayName, portName, deviceName, on } marks an input for thru, or unmarks it.
+          Both answer the state, with `warning` beside it when an input passed on has the output's name.
+          send      { bytes: [...] } queues one message; answers { ok: true }, or { error } if it cannot
+                    go. If the output then does not take it, the state's sendError says so. */
+    std::optional<choc::value::Value> handleOutput (const std::string& command, const choc::value::ValueView& argument)
+    {
+        if (command == "setOutput")
+        {
+            std::optional<PortName> port;
+            if (! argument["none"].getWithDefault<bool> (false))
+                port = portNameFrom (argument);
+            auto error = outputs->choose (port, argument["handle"].getWithDefault<std::string> ({}));
+            saveSoon();
+            auto result = state();
+            result.addMember ("error", error);
+            result.addMember ("warning", loopWarning());
+            return result;
+        }
+
+        if (command == "setThru")
+        {
+            const auto port = portNameFrom (argument);
+            std::erase_if (settings.thruInputs, [&] (auto& t) { return identityOf (t) == identityOf (port); });
+            if (argument["on"].getWithDefault<bool> (false))
+                settings.thruInputs.push_back (port);
+            syncThru();
+            saveSoon();
+            auto result = state();
+            if (argument["on"].getWithDefault<bool> (false))
+                result.addMember ("warning", loopWarning());
+            return result;
+        }
+
+        if (command == "send")
+        {
+            std::string error;
+            auto bytes = bytesFrom (argument["bytes"], error);
+            if (error.empty())
+                error = outputs->send (bytes);
+            if (! error.empty())
+                return choc::json::create ("error", error);
+            sendError.clear();
+            return choc::json::create ("ok", true);   // on its way; the state says if it did not go
+        }
+
+        return std::nullopt;
     }
 
     choc::value::Value state()
@@ -301,11 +452,25 @@ private:
                                              "wanted", p.wanted,
                                              "open", p.open,
                                              "id", p.id,
-                                             "error", p.error);
+                                             "error", p.error,
+                                             "thru", isThru ({ p.displayName, p.portName, p.deviceName }));
             auto file = profileFor (settings, { p.displayName, p.portName, p.deviceName });
             if (! file.empty()) entry.addMember ("profile", choc::json::create ("fileName", file));
             ports.addArrayElement (entry);
         }
+
+        auto outputList = choc::value::createEmptyArray();
+        for (auto& o : outputs->ports())
+            outputList.addArrayElement (choc::json::create ("displayName", o.displayName,
+                                                            "label", o.label,
+                                                            "portName", o.portName,
+                                                            "deviceName", o.deviceName,
+                                                            "handle", o.handle,
+                                                            "present", o.present,
+                                                            "chosen", o.chosen,
+                                                            "open", o.open,
+                                                            "error", o.error));
+        const auto counts = outputs->thruCounts();
 
         return choc::json::create ("program", std::string ("INFOrmant"),
                                    "version", std::string (INFORMANT_VERSION),
@@ -318,7 +483,12 @@ private:
                                    "dataFolder", pathToUTF8 (dataFolder),
                                    "showClock", queue.getShowClock(),
                                    "showActiveSensing", queue.getShowActiveSensing(),
-                                   "ports", ports);
+                                   "ports", ports,
+                                   "outputs", outputList,
+                                   "thruSent", static_cast<int64_t> (counts.sent),
+                                   "thruFailed", static_cast<int64_t> (counts.failed),
+                                   "thruDropped", static_cast<int64_t> (counts.dropped),
+                                   "sendError", sendError);
     }
 
     void sendState()
@@ -340,6 +510,8 @@ private:
     {
         settings.api = inputs->currentApiName();
         settings.openInputs = inputs->getWanted();
+        settings.hasOutput = outputs->getChosen().has_value();
+        settings.output = outputs->getChosen().value_or (PortName {});
         settings.showClock = queue.getShowClock();
         settings.showActiveSensing = queue.getShowActiveSensing();
         saveProblem = saveSettings (dataFolder, settings);
@@ -364,8 +536,10 @@ private:
     fs::path dataFolder, webRootOnDisk;
     Settings settings;
     std::string settingsProblem, saveProblem;
+    std::string sendError;   // why the last message from the page did not go out
     MessageQueue queue;
     PageDelivery delivery { queue };
+    std::unique_ptr<MidiOutputs> outputs;   // before the inputs, which send on to it
     std::unique_ptr<MidiInputs> inputs;
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<choc::ui::WebView> webview;

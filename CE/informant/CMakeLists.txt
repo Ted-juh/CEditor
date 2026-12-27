@@ -21,7 +21,6 @@ set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 set (CMAKE_CXX_EXTENSIONS OFF)
 
-option (INFORMANT_JACK "Also offer JACK MIDI (links libjack; the end-to-end test uses it)" OFF)
 option (INFORMANT_TESTS "Build INFOrmant's tests" ON)
 set (INFORMANT_WEB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../web/dist-informant" CACHE PATH
      "The built page: CE/web/dist-informant, from `npm run build:informant`")
@@ -46,17 +45,8 @@ set (LIBREMIDI_NO_WINMIDI ON CACHE BOOL "" FORCE)
 set (LIBREMIDI_DOWNLOAD_CPPWINRT OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_EXAMPLES OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_TESTS OFF CACHE BOOL "" FORCE)
-if (INFORMANT_JACK)
-    set (LIBREMIDI_NO_JACK OFF CACHE BOOL "" FORCE)
-else()
-    set (LIBREMIDI_NO_JACK ON CACHE BOOL "" FORCE)
-endif()
+set (LIBREMIDI_NO_JACK ON CACHE BOOL "" FORCE)
 add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
-
-get_target_property (libremidiDefinitions libremidi INTERFACE_COMPILE_DEFINITIONS)
-if (INFORMANT_JACK AND NOT "LIBREMIDI_JACK" IN_LIST libremidiDefinitions)
-    message (FATAL_ERROR "INFORMANT_JACK is ON, but libremidi found no JACK. On Debian or Ubuntu: apt-get install libjack-jackd2-dev")
-endif()
 
 # ---------------------------------------------------------------------------------------------
 # The window and the web view: choc, header-only.
@@ -95,6 +85,7 @@ add_custom_command (
 # Everything but main(), so the tests use the same code.
 add_library (informant_core STATIC
     src/MidiInputs.cpp
+    src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
 target_link_libraries (informant_core PUBLIC libremidi informant_choc)
@@ -128,13 +119,4 @@ if (INFORMANT_TESTS)
                       "-DPROGRAM=$<TARGET_FILE:INFOrmant>"
                       "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
-
-    if (INFORMANT_JACK)
-        # MIDI through a real MIDI system: a dummy JACK server, a port that sends, INFOrmant's
-        # MidiInputs and MessageQueue receiving. Needs jackd on PATH; skipped (return code 77) without.
-        add_executable (INFOrmantJackLoop tests/JackLoopTest.cpp)
-        target_link_libraries (INFOrmantJackLoop PRIVATE informant_core)
-        add_test (NAME INFOrmantJackLoop COMMAND INFOrmantJackLoop)
-        set_tests_properties (INFOrmantJackLoop PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
-    endif()
 endif()

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   appendBatch, describeMidi, filterRows, formatTime, noteName, parseHex, ROW_LIMIT,
 } from '../src/Informant/midiDescribe.js';
-import { portKey, tickMessage } from '../src/Informant/ports.js';
+import { chosenOutput, outputStatus, portKey, testNote, tickMessage } from '../src/Informant/ports.js';
 import { readInformantLicences } from '../vite.informant.config.js';
 import { EMBEDDED_PAGES } from '../scripts/embed-web.mjs';
 
@@ -201,4 +201,32 @@ test('"Look again" asks the program to reconcile, which retries ticked inputs th
   assert.match(page, /onclick=\{refresh\}>Look again</);
   const program = readFileSync(path.join(web, '..', 'informant', 'src', 'Main.cpp'), 'utf8');
   assert.match(program, /if \(command == "refresh"\)\s*\{\s*inputs->reconcile\(\);/);
+});
+
+test('the output picker says whether the output is open, waited for, or why not', () => {
+  assert.equal(chosenOutput({ outputs: [{ handle: 'a', chosen: false }, { handle: 'b', chosen: true }] }).handle, 'b');
+  assert.equal(chosenOutput({ outputs: [] }), null);
+  assert.equal(chosenOutput(null), null);
+  assert.equal(outputStatus(null).ok, false);
+  assert.match(outputStatus(null).text, /Nothing is sent/);
+  assert.deepEqual(outputStatus({ open: true, present: true }), { text: 'open', ok: true });
+  assert.equal(outputStatus({ open: false, present: false }).text, 'not connected; opens when it is');
+  const busy = 'Another program is using it.';
+  assert.deepEqual(outputStatus({ open: false, present: true, error: busy }), { text: busy, ok: false, error: true });
+  assert.deepEqual(testNote, { on: [0x90, 60, 100], off: [0x80, 60, 0] });
+});
+
+test('the page asks the program for the output, thru and send by the names Main.cpp answers to', () => {
+  const panel = readFileSync(path.join(pageFolder, 'OutputPanel.svelte'), 'utf8');
+  const page = readFileSync(path.join(pageFolder, 'Informant.svelte'), 'utf8');
+  const program = readFileSync(path.join(web, '..', 'informant', 'src', 'Main.cpp'), 'utf8');
+  for (const command of ['setOutput', 'send']) {
+    assert.match(panel, new RegExp(`call\\('${command}'`));
+    assert.match(program, new RegExp(`command == "${command}"`));
+  }
+  assert.match(page, /call\('setThru'/);
+  assert.match(program, /command == "setThru"/);
+  assert.match(program, /addMember \("warning", loopWarning\(\)\)/);
+  for (const field of ['"outputs"', '"thru"', '"thruSent"', '"thruFailed"', '"thruDropped"', '"sendError"', '"chosen"'])
+    assert.ok(program.includes(field), `the program's state carries ${field}`);
 });

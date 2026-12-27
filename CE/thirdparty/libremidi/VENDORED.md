@@ -24,8 +24,7 @@ are upstream. Left out: `tests/` (34 MB), `examples/`, `book/`, `bindings/`. No 
   are not needed.
 - `LIBREMIDI_NO_UDEV=ON`: no libudev.
 - `LIBREMIDI_NO_PIPEWIRE=ON`.
-- JACK is on only with `INFORMANT_JACK=ON`. libremidi then links `libjack` itself, which a PC without
-  JACK does not have. The end-to-end test uses it, with a dummy JACK server.
+- `LIBREMIDI_NO_JACK=ON`: INFOrmant does not offer JACK (its README says why).
 - `LIBREMIDI_NO_WINUWP=ON`, `LIBREMIDI_NO_WINMIDI=ON`, `LIBREMIDI_DOWNLOAD_CPPWINRT=OFF`: on Windows,
   INFOrmant uses WinMM only. libremidi offers Windows MIDI Services as a MIDI 2.0 (UMP) interface,
   and building it downloads Microsoft's cppwinrt and MIDI 2 NuGet packages while CMake configures.

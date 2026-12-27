@@ -6,6 +6,7 @@
   import { createNamer, loadProfile } from '../shared/profileNames.js';
   import { atFollowEdge, monitorCopyText, monitorRange } from '../shared/midiMonitorList.js';
   import About from './About.svelte';
+  import OutputPanel from './OutputPanel.svelte';
 
   let state = $state(null);
   let rows = $state.raw([]);
@@ -66,6 +67,22 @@
       lastError = e.message;
     }
   }
+
+  // Thru: this input's messages go on to the output as they arrive (MidiOutputs.h).
+  async function toggleThru(port) {
+    lastError = '';
+    try {
+      const answer = await call('setThru', {
+        displayName: port.displayName, portName: port.portName, deviceName: port.deviceName ?? '', on: !port.thru,
+      });
+      state = answer;
+      lastError = answer?.warning ?? '';
+    } catch (e) {
+      lastError = e.message;
+    }
+  }
+
+  const hasOutput = $derived((state?.outputs ?? []).some((o) => o.chosen));
 
   async function changeApi(event) {
     lastError = '';
@@ -287,6 +304,12 @@
               <input type="checkbox" checked={port.wanted} onchange={() => togglePort(port)} />
               <span class="name" title={port.portName}>{port.label || port.displayName}</span>
             </label>
+            {#if hasOutput && (port.open || port.thru)}
+              <label class="thru" title="Pass what arrives on this input on to the output">
+                <input type="checkbox" checked={port.thru} onchange={() => toggleThru(port)} />
+                Thru
+              </label>
+            {/if}
             {#if port.open}
               <span class="status ok">listening</span>
             {:else if port.wanted && !port.present}
@@ -322,6 +345,9 @@
       <button class="link" onclick={refresh}>Look again</button>
       {#if state?.systemNote}
         <p class="quiet note" data-testid="system-note">{state.systemNote}</p>
+      {/if}
+      {#if state}
+        <OutputPanel programState={state} onstate={(next) => (state = next)} onerror={(text) => (lastError = text)} />
       {/if}
     </aside>
 
@@ -396,6 +422,7 @@
   li { padding: 6px 0; border-bottom: 1px solid #25272d; }
   li label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
   li.absent .name { color: #8b8f98; font-style: italic; }
+  li label.thru { margin: 2px 0 0 24px; font-size: 12px; color: #c4c4cc; gap: 6px; }
   .status { display: block; margin-left: 24px; font-size: 11px; color: #9ca3af; }
   .status.ok { color: #6ee7a7; }
   .port-error { margin: 4px 0 0 24px; font-size: 12px; color: #fca5a5; }

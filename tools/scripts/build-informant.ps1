@@ -6,8 +6,7 @@
 #   3. build:       build\informant\INFOrmant.exe, one file with the page built in
 #   4. test:        ctest, INFOrmant's unit tests and the check that it holds no JUCE
 #
-# The JACK end-to-end test is Linux only. On Windows the MIDI itself is checked by hand: README.md
-# in CE\informant lists what to try.
+# The MIDI itself, with a synth, is checked by hand: README.md in CE\informant lists what to try.
 
 param(
     [ValidateSet('Release', 'Debug')]

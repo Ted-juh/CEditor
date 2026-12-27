@@ -1,7 +1,6 @@
 // MidiInputs.h — the MIDI input ports, on libremidi.
 //
-// One MIDI system ("API") at a time: WinMM on Windows, ALSA on Linux (JACK too when built with
-// INFORMANT_JACK), CoreMIDI on macOS. Changing it closes every port.
+// One MIDI system ("API") at a time: WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Changing it closes every port.
 //
 // The person chooses ports by ticking them; INFOrmant remembers the ticked ones ("wanted") and
 // opens each whenever it is present, so a synth switched off and on again comes back by itself.
@@ -20,6 +19,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <span>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -51,7 +51,10 @@ struct PortState
 class MidiInputs
 {
 public:
-    MidiInputs (MessageQueue&, std::function<void()> portsChanged);
+    /** Every message received goes to the queue for the page, and then to `forward` if there is one
+        (MIDI thru: MidiOutputs::forward). Both are called on a MIDI thread. */
+    using Forward = std::function<void (int inputId, std::span<const uint8_t>)>;
+    MidiInputs (MessageQueue&, std::function<void()> portsChanged, Forward forward = {});
 
     /** How long after a change the app reconciles a second time (Main.cpp). */
     static constexpr int settleMillis = 500;
@@ -112,6 +115,7 @@ private:
 
     MessageQueue& queue;
     std::function<void()> portsChanged;
+    Forward forward;   // set once, before any port opens
     std::unique_ptr<libremidi::observer> observer;
     int apiValue = 0;
     std::string problem;
