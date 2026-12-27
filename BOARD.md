@@ -31,7 +31,7 @@ working, ready for review, merged.
 | - | GAIA overlay cleanup | codex | Claude approved, no measured production speedup | `codex/overlay-store`, #121 ready | Michael merge gate |
 | - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, #122 ready | Michael merge gate |
 | - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, #123 ready | After #122, Michael merge gate |
-| - | Full timing pass | codex | 109/115 on #118 + #119, all five revised checks pass together with three workers. Sixth covered by #106. Full 4× running, components queued | `codex/check-timing-3`, draft #120 | three workers, then 4× with one worker |
+| - | Full timing pass | codex | 109/115 on #118 + #119, all five revised checks pass together with three workers. Sixth covered by #106. Seven focused 4× passes including Pixel. Full 4× running, components queued | `codex/check-timing-3`, draft #120 | three workers, then 4× with one worker |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | ready #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
