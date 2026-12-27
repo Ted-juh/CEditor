@@ -23,12 +23,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { installPageClock, sampleOnClock, sampleUntil } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
-await page.clock.install();
+await installPageClock(page);
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Step Sequencer/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -99,28 +100,6 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
   snap();
 }), { sels: ids.map(where), ms, every });
 /**
- * Sampled every frame for `ms`, and for as long again, up to four times more, until `seen(runs)`: a page
- * drawing a frame a step shows in `ms` only part of what a quiet one does.
- */
-async function sampleUntil(ids, ms, seen, read = sample) {
-  const runs = await read(ids, ms, 16);
-  for (let more = 0; more < 4 && !seen(runs); more += 1) (await read(ids, ms, 16)).forEach((run, i) => runs[i].push(...run));
-  return runs;
-}
-async function sampleOnClock(ids, duration, seen = () => true) {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  try {
-    const read = async (controls, ms, interval) => {
-      const recording = sample(controls, ms, interval);
-      await page.clock.runFor(ms + 16);
-      return recording;
-    };
-    return await sampleUntil(ids, duration, seen, read);
-  } finally {
-    await page.clock.resume();
-  }
-}
-/**
  * Whether a run walked `cycle` (the steps in the order they come, round and round), a step every `per`
  * ms. The step drawn is read off the clock, so a page that draws nothing for longer than a step leaves
  * one out (2 4 5: 8x CPU throttling, 2026-12-19). One may be left out only there, where the time since the
@@ -186,8 +165,8 @@ try {
     await kit.settle(300);
     // A 112 BPM step lasts only 134 ms. Draw every frame on one clock,
     // including extra windows if Random has not visited ten cells yet.
-    const walk = await sampleOnClock([ids.Run, ids.RunPingPong, ids.RunRandom], 3000,
-      (runs) => runs.every((run) => steps(run).size >= 10));
+    const walk = await sampleOnClock(page, sample, [ids.Run, ids.RunPingPong, ids.RunRandom], 3000,
+      { seen: (runs) => runs.every((run) => steps(run).size >= 10) });
     await shot('seq-1-demo');
     const quiet = await page.evaluate(() => window.__backendEvents.filter((e) => e.name === 'triggerRawMidiAction').length);
     check('Demo: each walks by itself in Preview', () => {
@@ -228,7 +207,7 @@ try {
     const fading = (samples) => samples.filter((s) => s.comet.length >= 2);
     // The 84 ms glide can pass between real frames. Draw every frame at
     // the panel's original tempo so a jumping head cannot pass as a glide.
-    const run = await sampleOnClock([ids.Line, ids.Glide, ids.Comet, ids.Ring], 2000, (runs) => fading(runs[2]).length > 10);
+    const run = await sampleOnClock(page, sample, [ids.Line, ids.Glide, ids.Comet, ids.Ring], 2000, { seen: (runs) => fading(runs[2]).length > 10 });
     await shot('seq-2-playhead');
     check('Playhead: a line marks the step, and rings outline its cells, one a row', () => {
       assert.ok(run[0].every((s) => s.head?.tag === 'line'), JSON.stringify(run[0][3]));
@@ -253,7 +232,7 @@ try {
     ids = await open('Trigger');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sampleUntil([ids.Flash, ids.Pop, ids.Ripple, ids.Decay, ids.RowLight], 2500,
+    const run = await sampleUntil(sample, [ids.Flash, ids.Pop, ids.Ripple, ids.Decay, ids.RowLight], 2500,
       (runs) => comesAndGoes(runs[0], 'flashAt') && comesAndGoes(runs[1], 'popAt') && runs[3].some((s) => s.flash > 0));
     await shot('seq-3-trigger');
     check('Trigger: lit cells flash and pop as their step plays, and decay over the gate', () => {
@@ -278,7 +257,7 @@ try {
     await kit.settle(400);
     // A busy frame can skip the glow at the start of the cycle. Step through
     // the same 3500 ms once, with the grid and sampler on the same clock.
-    const run = await sampleOnClock([ids.BeatFlash, ids.Downbeat, ids.CycleSweep, ids.VelocityHeight], 3500);
+    const run = await sampleOnClock(page, sample, [ids.BeatFlash, ids.Downbeat, ids.CycleSweep, ids.VelocityHeight], 3500);
     await shot('seq-4-grid');
     check('Grid: beat lines flash as they are reached; step one is marked and glows as it comes round', () => {
       assert.ok(run[0].some((s) => s.beatFlash > 0) && run[0].some((s) => s.beatFlash === 0));

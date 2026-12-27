@@ -128,6 +128,13 @@ them, sliderShowcase's Together (followers ending at 1 rather than at the leader
 product bug: a scene following a value by spring was stepped once a frame, and diverged at frames
 over about 59 ms. `utils/sceneClock.js` now takes a long frame in steps of 16 ms.
 
+For short animations use `playFrames.mjs`. Call `installPageClock(page)` once after boot.
+Finish any `pointerGestures.mjs` flicks or double-clicks **before** installing it (see Meter).
+Even after resume, Playwright overrides input timestamps across the browser context.
+Use `sampleFromMount` for the first Preview frame, `sampleDemo` for a running Demo and
+`sampleOnClock` to arm a sampler before an optional action. These helpers pause page time
+during setup, advance it through the recording and resume it even on failure.
+
 **The checks that drive the editor share one warm dev server a worker** (on 5500 + n, which
 `runAll.mjs` starts and hands them as `CE_BEHAVIOUR_URL`). Each of the 59 that boot through
 `behaviourKit.mjs` used to start a server of its own and compile the editor afresh, about 20 s

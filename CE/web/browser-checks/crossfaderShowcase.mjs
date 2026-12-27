@@ -19,6 +19,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { installPageClock, sampleOnClock } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
@@ -182,24 +183,11 @@ try {
   }
 
   if (want('handle')) {
-    await page.clock.install();
+    await installPageClock(page);
     ids = await open('Handle');
     await kit.preview(true);
     await kit.settle(400);
-    // A slow frame can miss the tick or the shudder at the end of a spring.
-    // Start recording before release so the spring cannot finish between calls.
-    async function sampleHandle(controls, ms, act = () => {}) {
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-      try {
-        const recording = sample(controls, ms, 16);
-        await act();
-        await page.clock.runFor(ms + 16);
-        return await recording;
-      } finally {
-        await page.clock.resume();
-      }
-    }
-    const run = await sampleHandle([ids.DetentSnap, ids.ScratchTrail], 5600);
+    const run = await sampleOnClock(page, sample, [ids.DetentSnap, ids.ScratchTrail], 5600);
     check('Handle: a tick of light as it passes the centre; ghosts where it just was', () => {
       const glow = run[0].map((s) => s.snap);
       assert.ok(glow.some((v) => v > 0.3), `the tick appears: ${glow.join(' ')}`);
@@ -217,7 +205,7 @@ try {
       assert.ok(down[0].every((s) => !s.held && s.lift === ''), down[0][0].lift);
     });
     await drag(ids.Settle, 0.5, 0.9, { release: false });
-    const settling = await sampleHandle([ids.Settle], 1200, () => page.mouse.up());
+    const settling = await sampleOnClock(page, sample, [ids.Settle], 1200, { act: () => page.mouse.up() });
     const rest = settling[0].filter((s) => Math.abs(s.v - 0.5) < 0.004);
     await shot('crossfader-2-handle');
     check('Handle: let go, it springs back to the centre and shudders as it arrives', () => {

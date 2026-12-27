@@ -1,3 +1,5 @@
+import { requireRealClock } from './playFrames.mjs';
+
 // pointerGestures.mjs — a flick that is a flick, and a double-click that is one, however slowly its events
 // reach the page.
 //
@@ -17,6 +19,7 @@
  * Points are the page's CSS pixels, as page.mouse takes them.
  */
 export async function flick(page, [x0, y0], [x1, y1], { steps = 4, stepMs = 25 } = {}) {
+  requireRealClock(page);
   const cdp = await page.context().newCDPSession(page);
   try {
     const base = await page.evaluate(() => (performance.timeOrigin + performance.now()) / 1000);
@@ -41,6 +44,7 @@ export async function flick(page, [x0, y0], [x1, y1], { steps = 4, stepMs = 25 }
  * more than 350 ms apart (meterShowcase on CI, 2026-12-10), and were two clicks.
  */
 export async function doubleClick(page, [x, y], { gapMs = 90 } = {}) {
+  requireRealClock(page);
   const cdp = await page.context().newCDPSession(page);
   try {
     const base = await page.evaluate(() => (performance.timeOrigin + performance.now()) / 1000);

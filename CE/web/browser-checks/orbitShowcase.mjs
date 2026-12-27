@@ -20,12 +20,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
-import { attentionRun, sampleDemo } from './playFrames.mjs';
+import { installPageClock, attentionRun, sampleDemo, sampleOnClock } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
-await page.clock.install();
+await installPageClock(page);
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Orbit/', import.meta.url);
@@ -52,20 +52,6 @@ const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 const onCanvas = (id) => `.panel-surface:not(.preview-surface) [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named orbit draws. */
-/**
- * `sample` every 16 ms of the page's own clock, paused and stepped, so every frame of `ms` is drawn and read
- * however slow the page runs. The orbit moves by the page's clock, so what is read is what a fast page draws.
- */
-async function sampleOnClock(ids, ms) {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  try {
-    const recording = sample(ids, ms, 16);
-    await page.clock.runFor(ms + 16);
-    return await recording;
-  } finally {
-    await page.clock.resume();
-  }
-}
 const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
@@ -148,7 +134,7 @@ try {
     // falls away over 15% of it (hubPulseAt). A 25 ms timer a busy page ran late read it after most of the
     // rise, and even every frame of a page at 4x CPU, 100 ms apart, saw no more than 8.73 (2026-12-27).
     // Paused and stepped 16 ms at a time, every frame of the 4 s is drawn, however slow the page.
-    const run = await sampleOnClock([ids.PathArc, ids.LapFlash, ids.HubPulse, ids.EdgeTicks], 4000);
+    const run = await sampleOnClock(page, sample, [ids.PathArc, ids.LapFlash, ids.HubPulse, ids.EdgeTicks], 4000);
     await shot('orbit-2-paths');
     check('Paths: each ring lit for a stretch behind its satellite', () => assert.ok(run[0].every((s) => s.arcs === 3)));
     check('Paths: a ring flashes as its satellite comes round, and not between', () => assert.ok(run[1].some((s) => s.laps) && run[1].some((s) => !s.laps)));
@@ -169,7 +155,7 @@ try {
     await kit.settle(300);
     // On the page's clock too: at 4x CPU a frame came 100 ms apart, and the meters were seen at 20 or fewer
     // heights in 4 s (2026-12-27).
-    const run = await sampleOnClock([ids.Meters, ids.PeakSpark, ids.Shadow, ids.Scope], 4000);
+    const run = await sampleOnClock(page, sample, [ids.Meters, ids.PeakSpark, ids.Shadow, ids.Scope], 4000);
     await shot('orbit-3-output');
     check('Output: a meter for each satellite, moving with what it sends', () => assert.ok(run[0].every((s) => s.meters.length === 3) && distinct(run[0], 'meters') > 20));
     check('Output: a spark at the top of a swing, and gone', () => assert.ok(run[1].some((s) => s.sparks) && run[1].some((s) => !s.sparks)));

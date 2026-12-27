@@ -20,13 +20,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sampleDemo, sampleFromMount } from './playFrames.mjs';
+import { installPageClock, sampleDemo, sampleFromMount } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
-await page.clock.install();
+await installPageClock(page);
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Drum Pads/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };

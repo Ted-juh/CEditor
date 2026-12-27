@@ -32,6 +32,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './behaviourKit.mjs';
+import { installPageClock } from './playFrames.mjs';
 import { doubleClick, flick } from './pointerGestures.mjs';
 
 const kit = await boot({ width: 2600, height: 1400 });
@@ -461,6 +462,7 @@ try {
   // Last: it pauses the page's clock, which stays the page's from then on, and a flick's events are stamped
   // from the page's clock (pointerGestures.mjs). Ahead of the real one, a busy page's Gestures were stamped
   // as they came, and a flick read as slow (4x CPU, 2026-12-27).
+  await installPageClock(page);
   ids = await open('Attention');
   // Every value the ring draws, from before the panel opens, with the page's clock paused and stepped a
   // frame at a time from Node. Read every 60 ms from after it opened, a busy page had swept to full and

@@ -1,16 +1,13 @@
 // With Playwright's clock installed, arm a frame sampler before the action. Time
 // spent delivering input or mounting Preview must not consume the animation.
 export async function playFrames(page, startFrames, ids, ms, act = () => {}) {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  try {
+  return withPausedClock(page, async () => {
     await startFrames(ids, ms);
     await act();
     // Include the first frame at or beyond the requested duration.
     await page.clock.runFor(ms + 16);
     return await page.evaluate(() => window.__frames);
-  } finally {
-    await page.clock.resume();
-  }
+  });
 }
 
 // Capture the mount itself, then every frame. Stop on elapsed page time even
@@ -148,8 +145,7 @@ export async function attentionRun(page, kit, ids, sample) {
 // first drawing pass. Advance both the Demo and the timer reading its values.
 export async function sampleDemo(kit, sample, ids, ms, interval = 40) {
   const { page } = kit;
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  try {
+  return withPausedClock(page, async () => {
     await kit.preview(true);
     await page.clock.runFor(300);
     await kit.forgetSent();
@@ -157,22 +153,65 @@ export async function sampleDemo(kit, sample, ids, ms, interval = 40) {
     // The timer resolves on its first tick at or beyond ms.
     await page.clock.runFor(Math.ceil(ms / interval) * interval);
     return await recording;
+  });
+}
+
+// Record from the first Preview frame. Starting the sampler before mounting
+// preserves the cold pads and the first stroke of a curve on a busy page.
+export function sampleFromMount(kit, sample, ids, ms) {
+  return sampleOnClock(kit.page, sample, ids, ms, { act: () => kit.preview(true) });
+}
+
+// Playwright installs the clock for the whole context. Even after resume,
+// Event.timeStamp still uses that clock instead of the CDP input timestamps.
+const clocked = new WeakSet();
+
+export async function installPageClock(page) {
+  const context = page.context();
+  if (clocked.has(context)) throw new Error('Page clock already installed');
+  await page.clock.install();
+  clocked.add(context);
+}
+
+export function requireRealClock(page) {
+  if (clocked.has(page.context())) {
+    throw new Error('Run pointer gestures before installPageClock, even if the clock has resumed');
+  }
+}
+
+async function withPausedClock(page, record) {
+  if (!clocked.has(page.context())) throw new Error('Call installPageClock before sampling');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    return await record();
   } finally {
     await page.clock.resume();
   }
 }
 
-// Record from the first Preview frame. Starting the sampler before mounting
-// preserves the cold pads and the first stroke of a curve on a busy page.
-export async function sampleFromMount(kit, sample, ids, ms) {
-  const { page } = kit;
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  try {
-    const recording = sample(ids, ms, 16);
-    await kit.preview(true);
-    await page.clock.runFor(ms + 16);
-    return await recording;
-  } finally {
-    await page.clock.resume();
+// Arm the sampler before the action. A longer observation must not repeat it.
+export function sampleOnClock(page, sample, ids, ms, { act, seen } = {}) {
+  return withPausedClock(page, async () => {
+    const read = async (controls, duration, interval) => {
+      const recording = sample(controls, duration, interval);
+      if (act) {
+        await act();
+        act = undefined;
+      }
+      await page.clock.runFor(duration + 16);
+      return recording;
+    };
+    return sampleUntil(read, ids, ms, seen);
+  });
+}
+
+// Read one window unless the check explicitly asks to wait for an event.
+// Keep the original bound of five windows for sparse events.
+export async function sampleUntil(read, ids, ms, seen) {
+  const runs = await read(ids, ms, 16);
+  for (let more = 0; more < 4 && seen && !seen(runs); more += 1) {
+    const next = await read(ids, ms, 16);
+    next.forEach((run, i) => runs[i].push(...run));
   }
+  return runs;
 }

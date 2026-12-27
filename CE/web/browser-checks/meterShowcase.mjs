@@ -40,7 +40,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { playFrames, opacityRun } from './playFrames.mjs';
+import { installPageClock, playFrames, opacityRun } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 import { doubleClick } from './pointerGestures.mjs';
 
@@ -123,10 +123,21 @@ const transport = (run) => page.evaluate(async (run) => {
 
 try {
   await kit.fresh();
-  await page.clock.install();
 
   // --- Needle --------------------------------------------------------------------------------------
   let ids = await open('Needle');
+  // CDP double-click timing needs real event timestamps, even between recordings.
+  await kit.preview(true);
+  await kit.settle(300);
+  const dropAt = await centre(ids.DropOut);
+  await startFrames([ids.DropOut], 1300);
+  await doubleClick(page, dropAt);
+  await page.mouse.move(5, 5);
+  const drop = groupOf(await frames(1300), 0);
+  check('Needle: a double-click drops Drop out and it climbs back', () => assert.ok(looks(drop) > 6, `${looks(drop)} needles`));
+  await kit.preview(false);
+
+  await installPageClock(page);
   const opening = await playFrames(page, startFrames, [ids.SelfTest, ids.WakeUp], 2600, () => kit.preview(true));
   const selfTest = groupOf(opening, 0);
   const wakeUp = groupOf(opening, 1);
@@ -154,12 +165,6 @@ try {
     assert.ok(tapBack, `back on the level: ${tap.at(-1).indicator?.match(/rotate\([^)]*\)/)?.[0]} at the end, ${tapRest.match(/rotate\([^)]*\)/)?.[0]} before`);
   });
   await kit.settle(300);
-  const dropAt = await centre(ids.DropOut);
-  const drop = groupOf(await playFrames(page, startFrames, [ids.DropOut], 1300, async () => {
-    await doubleClick(page, dropAt);
-    await page.mouse.move(5, 5);
-  }), 0);
-  check('Needle: a double-click drops Drop out and it climbs back', () => assert.ok(looks(drop) > 6, `${looks(drop)} needles`));
   await startFrames([ids.Shiver], 1200);
   const shiver = groupOf(await frames(1200), 0);
   check('Needle: Shiver never settles', () => assert.ok(looks(shiver) > 6, `${looks(shiver)} needles`));
