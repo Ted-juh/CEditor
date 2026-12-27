@@ -1,30 +1,25 @@
 // helpDocs.test.js — the documentation bundle, and finding things in it.
 //
-// TWO JOBS. The first is freshness, the same contract `scriptingManual.test.js` has: the bundle is
-// a generated file, so the only thing that stops it silently describing last month's manual is a
-// test that regenerates it and compares. The cost of a baked artefact is staleness, and this is
-// what is paid for it.
-//
-// The second is the search, because a help browser's real failure is not a crash — it is a reader
-// searching for "sysex", getting nothing, and concluding the program cannot do it.
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { HELP_DOCS, HELP_GAPS, HELP_SECTIONS, helpDocById } from '../src/CE_Application/generated/helpDocs.js';
 import { headingIndex, searchHelp } from '../src/CE_Application/utils/helpSearch.js';
-import { HELP_DOCUMENTS, OUT, buildHelpBundle, renderModule } from '../scripts/generate-help-bundle.mjs';
+import { HELP_DOCUMENTS, buildHelpBundle } from '../scripts/generate-help-bundle.mjs';
 
-// --- freshness ---------------------------------------------------------------------------------
+test('the generator reads each source in order and normalizes Windows line endings', () => {
+  const bundle = buildHelpBundle(file => `# Title\r\n\r\nOpening for ${file}\r\n`);
+  assert.deepEqual(bundle.map(doc => doc.source), HELP_DOCUMENTS.map(doc => doc.file));
+  for (const doc of bundle) {
+    assert.equal(doc.text, `# Title\n\nOpening for ${doc.source}\n`);
+    assert.equal(doc.opening, `Opening for ${doc.source}`);
+  }
+});
 
-test('the committed bundle matches what the generator produces', () => {
-  // Fails when a shipped document changed and `npm run docs:help` was not run. That is the whole
-  // reason a generated file is acceptable here.
-  const expected = renderModule(buildHelpBundle());
-  const actual = readFileSync(OUT, 'utf8');
-  assert.equal(actual, expected,
-    'src/CE_Application/generated/helpDocs.js is stale — run `npm run docs:help`');
+test('the generated module exports the current documents and sections', () => {
+  const docs = buildHelpBundle();
+  assert.deepEqual(HELP_DOCS, docs);
+  assert.deepEqual(HELP_SECTIONS, [...new Set(docs.map(doc => doc.section))]);
 });
 
 test('every document named in the generator is in the bundle, with its text', () => {

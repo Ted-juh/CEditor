@@ -1,5 +1,6 @@
 /build/
 /tools/verification/probe-synth/build/
+/CE/web/src/CE_Application/generated/helpDocs.js
 /CE/web/dist/
 /CE/web/dist-embed/
 /CE/web/dist-scenery/
