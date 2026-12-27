@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "cm/PortName.h"
+
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -19,13 +21,7 @@
 namespace informant
 {
 
-struct PortName
-{
-    bool operator== (const PortName&) const = default;
-    std::string displayName;    // what the person sees
-    std::string portName;       // what the MIDI system calls it
-    std::string deviceName;     // the client that owns it (ALSA, CoreMIDI); empty where there is none (WinMM)
-};
+using cm::PortName; // CE/core/midi
 
 struct PortProfile
 {

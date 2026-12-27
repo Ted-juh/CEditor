@@ -3,7 +3,7 @@
 // (its error, else what it said), never in the observer's; and a system that cannot start is told by
 // the first error it gave, not the last. What the observer says later is still a note (systemNote).
 
-#include "MidiSystem.h"
+#include "cm/MidiSystem.h"
 
 #include <libremidi/libremidi.hpp>
 
@@ -11,7 +11,7 @@
 #include <mutex>
 #include <variant>
 
-namespace informant
+namespace cm
 {
 
 namespace
@@ -254,4 +254,4 @@ MidiSystem::Factory MidiSystem::libremidi()
     };
 }
 
-} // namespace informant
+} // namespace cm
