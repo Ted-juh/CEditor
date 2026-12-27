@@ -1940,5 +1940,13 @@
     "recall": {
       "kind": "bankPc"
     }
-  }
+  },
+  "tests": [
+    {
+      "name": "Filter Cutoff 64: MIDI Implementation Example 1, sent to device 7F (the example uses 10; the checksum covers address and data only)",
+      "parameter": "filter.cutoff",
+      "value": 64,
+      "expectedHex": "F0 41 7F 00 00 41 12 10 00 01 0C 40 23 F7"
+    }
+  ]
 }

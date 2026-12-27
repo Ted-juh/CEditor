@@ -24,5 +24,15 @@
     }
   },
   "provenance": { "source": "official", "verifiedRoundTrip": true, "verifiedOnHardware": null, "confirmations": 0, "contributors": [], "note": "Standard MIDI Control Change assignments (MIDI spec) — universal CC layer, no device SysEx." },
-  "completeness": "partial"
+  "completeness": "partial",
+  "engine": {
+    "tests": [
+      {
+        "name": "Modulation 64 on channel 1 (MIDI 1.0: Control Change Bn, controller 1)",
+        "parameter": "modulation",
+        "value": 64,
+        "expectedHex": "B0 01 40"
+      }
+    ]
+  }
 }

@@ -458,5 +458,13 @@
       "controller": 93,
       "value": "$encodedValue"
     }
+  ],
+  "tests": [
+    {
+      "name": "Modulation 64 on channel 1 (MIDI 1.0: Control Change Bn, controller 1)",
+      "parameter": "modulation",
+      "value": 64,
+      "expectedHex": "B0 01 40"
+    }
   ]
 }
