@@ -6,6 +6,15 @@ Merged into `conspire` on 2026-12-27, at Michael's request, by Claude: #120, #12
 
 Also merged by Claude at Michael's request: #136 and #140 (conspire 6d0e0692).
 
-Waiting: nothing.
+Waiting, all approved, all independent of each other (any order):
+
+1. [#141 · Remove old CEditor and HoSTage traces, only after verified copies](https://github.com/Ted-juh/CEditor/pull/141)
+2. [#142 · Rename check: the clean-repository rehearsal reads old names](https://github.com/Ted-juh/CEditor/pull/142)
+3. [#143 · Moog note lamp, browser check](https://github.com/Ted-juh/CEditor/pull/143)
+4. [#144 · Choice, browser check](https://github.com/Ted-juh/CEditor/pull/144)
+5. [#145 · Meter Attention, browser check](https://github.com/Ted-juh/CEditor/pull/145)
+6. [#147 · Step Sequencer glide, browser check](https://github.com/Ted-juh/CEditor/pull/147)
+
+Pending review: #146 (test vectors for three profiles).
 
 Update your local `conspire` (`git checkout conspire && git pull`). See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC.
