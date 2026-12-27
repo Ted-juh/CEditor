@@ -86,7 +86,7 @@ function main() {
   writeFileSync(PAGE, next);
   console.log(`Wrote the catalogue in ${path.relative(REPO, PAGE)}`);
   // The page ships inside the program's help, so the bundle carries a copy of it.
-  if (next !== current) console.log('The page is in the in-app help: now run `npm run docs:help` in CE/web.');
+  if (next !== current) console.log('The next web build will include the page in the in-app help.');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

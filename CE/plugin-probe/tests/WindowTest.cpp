@@ -1,4 +1,4 @@
-// GTK host for the actual embedded view. Requires an X11 display.
+// GTK host for the actual embedded view. Requires DISPLAY: an X11 server or XWayland.
 #include <clap/clap.h>
 #include <gtk/gtkx.h>
 #include <webkit2/webkit2.h>
@@ -55,6 +55,7 @@ struct Panel
     const clap_plugin_params_t* params;
     GtkWidget* parent = nullptr;
     WebKitWebView* view = nullptr;
+    bool created = false;
 
     explicit Panel (const clap_plugin_factory_t* factory)
     {
@@ -68,6 +69,12 @@ struct Panel
 
     ~Panel() { p->destroy (p); }
 
+    void create()
+    {
+        CHECK (gui->create (p, CLAP_WINDOW_API_X11, false) && h.registered);
+        created = true;
+    }
+
     void attach()
     {
         auto* old = parent;
@@ -78,7 +85,7 @@ struct Panel
         clap_window_t window {};
         window.api = CLAP_WINDOW_API_X11;
         window.x11 = gtk_socket_get_id (GTK_SOCKET (socket));
-        if (!old) CHECK (gui->create (p, window.api, false) && h.registered);
+        if (!created) create();
         CHECK (gui->set_parent (p, &window) && gui->show (p));
         if (old) gtk_widget_destroy (old);
         view = nullptr;
@@ -196,6 +203,7 @@ struct Panel
     {
         CHECK (gui->hide (p));
         gui->destroy (p);
+        created = false;
         CHECK (!h.registered);
         gtk_widget_destroy (parent);
         parent = nullptr;
@@ -206,11 +214,15 @@ struct Panel
 int main()
 {
     if (!std::getenv ("DISPLAY")) return 77;
-    CHECK (gtk_init_check (nullptr, nullptr));
     CHECK (clap_entry.init ("Panel Probe.clap"));
     auto* factory = static_cast<const clap_plugin_factory_t*> (clap_entry.get_factory (CLAP_PLUGIN_FACTORY_ID));
     {
         Panel a (factory), b (factory);
+        // Start like a DAW without GTK of its own: the first editor starts GTK, and must pick
+        // X11 by itself, even in a Wayland session. The host's GTK then shares that display.
+        a.create();
+        CHECK (gtk_init_check (nullptr, nullptr));
+        CHECK (GDK_IS_X11_DISPLAY (gdk_display_get_default()));
         a.attach();
         b.attach();
         a.checkThread();

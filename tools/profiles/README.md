@@ -211,8 +211,8 @@ They exist because each one was broken once, and the breakage looked like a work
 5. **Add each profile to `runProfileTests` in `CE/tests/DeviceProfileEngineTests.cpp`** so the C++
    engine runs the same vectors, and build that target in Release before pushing (CLAUDE.md has
    the build commands).
-6. **Regenerate the catalogue** (`node tools/profiles/catalogue.mjs`, then `npm run docs:help` in
-   `CE/web`, because the library page ships in the program's help) and say in the brand's README
+6. **Regenerate the catalogue** (`node tools/profiles/catalogue.mjs`). The web build includes the
+   library page in the program's help automatically. Say in the brand's README
    what is done, what is not, and what the documents got wrong.
 
 ## The message recipes
