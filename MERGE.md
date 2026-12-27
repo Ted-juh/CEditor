@@ -1,4 +1,4 @@
-# Eight merges for Michael
+# Nine merges for Michael
 
 Use **Create a merge commit** on each PR **into `conspire`**. Follow this order.
 
@@ -9,9 +9,10 @@ Use **Create a merge commit** on each PR **into `conspire`**. Follow this order.
 5. [#131 · Windows rename test](https://github.com/Ted-juh/CEditor/pull/131)
 6. [#132 · INFOrmant MIDI out and thru](https://github.com/Ted-juh/CEditor/pull/132)
 7. [#133 · INFOrmant Stash](https://github.com/Ted-juh/CEditor/pull/133)
-8. [#135 · INFOrmant Interrogate](https://github.com/Ted-juh/CEditor/pull/135), once Codex marks it ready
+8. [#135 · INFOrmant Interrogate](https://github.com/Ted-juh/CEditor/pull/135)
+9. [#134 · INFOrmant installer](https://github.com/Ted-juh/CEditor/pull/134)
 
-The first six combine cleanly, in this order, on `conspire` at `ef26fc02` (checked again 2026-12-27 12:17 UTC). #129 gives the new HoSTage its own identity before #130 checks for the old one.
+All nine combine cleanly, in this order, on `conspire` at `ef26fc02` (checked 2026-12-27 12:32 UTC).
 
 Update your local `conspire` after merging. See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC. For #132, try INFOrmant's "Try by hand" steps 6 to 8 with a synth (`CE/informant/README.md`).
 
