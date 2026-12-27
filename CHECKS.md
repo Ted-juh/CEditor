@@ -106,3 +106,9 @@ On Windows, from the repository root, run `node --test --test-name-pattern="move
 ## #133 · INFOrmant Stash
 
 Build with `build-informant.cmd`. Save a complete SysEx over 1,024 bytes and check the .syx file against the source. Try the same name twice and check the original survived. Reopen INFOrmant. With #132 installed, choose an isolated test output connected to a MIDI monitor, leave thru off and check Send reproduces the whole message. Use a disposable patch to check Delete and Cancel. Linux tests used a simulated output.
+
+On Windows, verify the duplicate save fails without overwriting the original and that Stash refuses `com1`.
+
+## #135 · INFOrmant Interrogate
+
+Leave MIDI thru off. Choose the synth output and open its return input. Use “Who is there?” and verify the identity reply, then disconnect the return and check the two-second timeout. With a profile that explicitly supports a current patch request, reconnect the return, ask for the current patch and check the incoming SysEx. No bank or numbered program request should be sent.
