@@ -356,16 +356,23 @@ try {
   {
     const ids = await open('Animated Synths', 'Moog Subsequent 37');
     const still = await anims(ids.Pulse1);
+    const dark = await paint(ids.Gate);
+    // Wait for the lamp to light and then finish fading back to its original colour.
+    const waitForLamp = (lit) => page.waitForFunction(({ id, dark, lit }) => {
+      const lamp = document.querySelector(`.panel-surface .canvas-control[data-control-id="${id}"] .control-content`);
+      return lamp && (getComputedStyle(lamp).backgroundColor !== dark) === lit;
+    }, { id: ids.Gate, dark, lit });
     await midiIn('90 30 64');
-    await kit.settle(250);
+    await waitForLamp(true);
     const sent = await anims(ids.Pulse1);
     const lamp = await paint(ids.Gate);
     await midiIn('80 30 40');
-    await kit.settle(600);
+    await waitForLamp(false);
     const out = await paint(ids.Gate);
     check('Subsequent 37: a note sends the pulse down the path, and the note lamp is lit only while it is held', () => {
       assert.ok(!still?.length, `nothing before a note: ${JSON.stringify(still)}`);
       assert.ok(sent?.some((a) => a.state === 'running'), `the pulse runs: ${JSON.stringify(sent)}`);
+      assert.equal(out, dark);
       assert.notEqual(lamp, out, `${lamp} then ${out}`);
     });
   }
