@@ -49,7 +49,7 @@
 #endif
 
 [Setup]
-#if MyAppId == "65AA2836-54F6-4465-A9E1-C2DB912EED34"
+#if MyAppId == "6CD338E9-0864-4072-894C-B4AC9BEAE5DF"
 SetupIconFile=hostage.ico
 #endif
 AppId={{{#MyAppId}}
