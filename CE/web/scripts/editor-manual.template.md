@@ -29,7 +29,7 @@ Scripting has its own manual: see the [scripting manual](scripting-manual.md).
 10. [Custom components](#10-custom-components)
 11. [Saving and sharing](#11-saving-and-sharing)
 12. [Exporting a plugin](#12-exporting-a-plugin)
-13. [HoSTage, the instrument host](#13-hostage-the-instrument-host)
+13. [HoSTage is a program of its own](#13-hostage-is-a-program-of-its-own)
 14. [Settings](#14-settings)
 15. [Known limits](#15-known-limits)
 
@@ -83,7 +83,7 @@ The CEditor window has these parts:
   you point at them. The panel stays where it is when the bar gets taller: the canvas takes the room
   from the space above the panel, or scrolls by it when the panel is bigger than the canvas.
 - **The tabs**, in the menu bar's row after **Help**. Every open document has a tab: panels,
-  device profiles, custom components, script workspaces, the Settings page and the HoSTage host.
+  device profiles, custom components, script workspaces and the Settings page.
   **+ New** and **Open** at the right end of the row start or open documents.
 - **The canvas** in the middle, where you build the panel. Rulers run along the top and left edge.
 - **The component tree** to the right of the canvas: every control on the panel as a list, with
@@ -107,8 +107,8 @@ than 920 pixels the tree, the dock and the properties panel are hidden to make r
 ### Documents and workspaces
 
 Each kind of document opens in its own tab. A panel tab shows the canvas with everything around
-it. Device profiles, custom components, script workspaces, the CTRL49 screen builder and HoSTage
-each take over the whole window while their tab is in front: the context bar, tree, dock and
+it. Device profiles, custom components, script workspaces and the CTRL49 screen builder each take
+over the whole window while their tab is in front: the context bar, tree, dock and
 properties panel step aside (the custom component workspace keeps the properties panel).
 
 Click a tab to switch to it, or use **Ctrl+Tab**, **Ctrl+Shift+Tab** and **Ctrl+1** to **Ctrl+9**.
@@ -128,8 +128,8 @@ Device Profile**.
 prototype for putting knob pages for a hardware synth on the screen of an M-Audio CTRL49 keyboard.
 **Save** (Ctrl+S) and **Save As…** write the screen as a `.assignment.json` file, which is also the file
 CEditor's CTRL49 bridge loads; **File → Open CTRL49 Screen...** opens one again. It cannot send pages to
-the keyboard itself. To put your own pages on a CTRL49, use the control pages in HoSTage
-([chapter 13](#13-hostage-the-instrument-host)).
+the keyboard itself. To put your own pages on a CTRL49, use the control pages in HoSTage, which is
+a program of its own ([chapter 13](#13-hostage-is-a-program-of-its-own)).
 
 ### The dock
 
@@ -3697,26 +3697,14 @@ Preview, without the editor around it.
   and finish the edit.
   This is on Windows, where the plugin's window would otherwise take every key.
 
-## 13. HoSTage, the instrument host
+## 13. HoSTage is a program of its own
 
-HoSTage is a plugin host for playing live, built into CEditor. HoSTage has its own manual — the
-[HoSTage manual](hostage-manual.md), also in **Help** — which explains all of it. In short:
+HoSTage, the plugin host for playing live, used to be a tab in CEditor. It is now a separate
+program, with its own installer and its own manual: the [HoSTage manual](hostage-manual.md), also
+in **Help**. A panel or device profile you make in CEditor opens in HoSTage from its file.
 
-- You build a **rack** of parts, each holding a VST3 instrument or an external hardware synth, with
-  its own key range, MIDI effects, audio effects and mixer channel, and play the whole rack from a
-  keyboard. Splits and layers are part of it.
-- Around the rack sit a **sound library** with instant auditioning; **performance tools** — patterns,
-  a clip launcher, a looper, a modulation matrix and microtuning; **songs and setlists**; and a
-  large-type **Stage** screen with a lock against accidental changes.
-- **Control pages** put the parameters you want on the knobs, faders and pads of any MIDI controller,
-  eight to a page. On an **M-Audio CTRL49**, each control page is shown on the keyboard's colour
-  screen, with the name and value of every knob — that is how you build screens for the CTRL49. See
-  the HoSTage manual's chapters on controllers and on the CTRL49.
-
-Open it with **File → Hostage...**; it opens in a tab of its own. It saves the rack by itself after
-every change.
-
-> **Not finished yet:** loading plugins into HoSTage and driving the CTRL49 work on Windows only.
+HoSTage also builds products now (**Build product**), and drives the CTRL49 keyboard live. CEditor
+no longer does either.
 
 ## 14. Settings
 
@@ -3752,8 +3740,7 @@ computer's address.
 
 CEditor is a beta. Things to know before you rely on it:
 
-- **Windows first.** The release is built and tested for Windows. Loading plugins in HoSTage and the
-  CTRL49 keyboard work only there.
+- **Windows first.** The release is built and tested for Windows.
 - **Untested on real hardware.** The MIDI has been checked in software, not yet against real synths.
 - **Unsigned.** There is no code-signing certificate yet, so Windows SmartScreen warns about the
   installer and about every plugin you export. Choose **More info → Run anyway**.
@@ -3812,7 +3799,6 @@ CEditor is a beta. Things to know before you rely on it:
 | **Open Shared Panel...** | | Opens a `.cepanelpkg`. |
 | **Export Picture...** | | Saves a PNG of the panel, the selection, or a filmstrip of the selected control, at 1× to 4×. See [Pictures of the design](#pictures-of-the-design). |
 | **Close Tab** | Ctrl+W | Closes the tab in front, asking first if it has unsaved changes. |
-| **Hostage...** | | Opens HoSTage, the instrument host. |
 | **Settings...** | Ctrl+, | Opens the Settings page. |
 | **Close Program** | Alt+F4 | Quits CEditor, asking first when something has unsaved changes; see [Quitting](#quitting). |
 

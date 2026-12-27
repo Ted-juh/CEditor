@@ -3,8 +3,6 @@
 #include "DocumentationWindow.h"
 #include "AppSettings.h"
 
-#include "InstrumentHost/PluginCatalog.h"
-#include "PngResourceValidation.h"
 
 #include <cstring>
 #include <functional>
@@ -228,46 +226,11 @@ std::optional<juce::WebBrowserComponent::Resource> makeMissingFrontendPage()
 )", "text/html; charset=utf-8");
 }
 
-// Plug-in artwork the catalogue has decided is serveable, addressed by token.
-//
-// The path never leaves the native side: PluginSnapshotRegistry holds token -> file, and this
-// serves a token or nothing. So the WebView cannot ask for a file the catalogue did not put
-// there, which is the whole point of routing artwork through a registry rather than letting
-// the frontend fetch an absolute path.
-//
-// The service publishes the URL absolute, at the provider root, so this route is reached from a
-// dev build's Vite-served page too (a relative one went to Vite and the tiles showed initials).
-constexpr const char* snapshotRoutePrefix = "/plugin-snapshot/";
-
-std::optional<juce::WebBrowserComponent::Resource> providePluginSnapshot (const juce::String& path)
-{
-    // The service spells the provider root out (it is built without the web module too).
-    jassert (ceditor::host::PluginSnapshotRegistry::routeUrl ({})
-             == juce::WebBrowserComponent::getResourceProviderRoot() + "plugin-snapshot/");
-
-    const auto token = path.fromFirstOccurrenceOf (snapshotRoutePrefix, false, false);
-    const auto file = ceditor::host::PluginSnapshotRegistry::instance().resolve (token);
-
-    if (token.isEmpty() || ! file.existsAsFile() || ! file.hasFileExtension ("png"))
-        return std::nullopt;
-
-    juce::MemoryBlock data;
-    if (! file.loadFileAsData (data)
-        || ! ceditor::isSafePngResource (data.getData(), data.getSize()))
-        return std::nullopt;
-
-    // Never infer this MIME type from vendor input. The route is image-only even if a file is
-    // swapped after publication, so HTML or SVG cannot join the editor page's privileged origin.
-    return makeResource (data.getData(), data.getSize(), "image/png");
-}
-
 std::optional<juce::WebBrowserComponent::Resource> provideFrontendResource (const juce::String& rawPath)
 {
     auto distFolder = getFrontendDistFolder();
     auto path = normaliseRequestPath (rawPath);
 
-    if (path.startsWith (snapshotRoutePrefix))
-        return providePluginSnapshot (path);
 
     if (! distFolder.getChildFile ("index.html").existsAsFile())
         return path == "/" ? makeMissingFrontendPage() : std::nullopt;
@@ -415,16 +378,6 @@ WebViewHost::WebViewHost (AppSettings* settings)
 {
     bridge.setAppSettings (settings);
 
-    // The instrument host's native editor pane: a reserved region beside the WebView, never
-    // overlapping it. Hidden until an editor opens; the split in resized() follows.
-    addChildComponent (editorPane);
-    editorPane.onLayoutChanged = [this] { resized(); };
-    editorPane.onCloseRequested = [this] (const juce::String& targetId)
-    {
-        bridge.requestInstrumentEditorClose (targetId);
-    };
-    bridge.setEditorPane (&editorPane);
-
    #if CEDITOR_DEV_MODE
     trimDevWebView2Caches (getDevWebView2ProfileFolder());
    #endif
@@ -511,15 +464,6 @@ void WebViewHost::showStatusMessage (const juce::String& title, const juce::Stri
 void WebViewHost::resized()
 {
     auto area = getLocalBounds();
-
-    if (editorPane.isVisible())
-    {
-        // The editor's own width, clamped so a huge vendor UI cannot squeeze the WebView out
-        // of existence — anything wider scrolls inside the pane's viewport.
-        const auto paneWidth = juce::jlimit (280, juce::jmax (280, area.getWidth() / 2),
-                                             editorPane.preferredWidth());
-        editorPane.setBounds (area.removeFromRight (paneWidth));
-    }
 
     if (webView != nullptr)
         webView->setBounds (area);

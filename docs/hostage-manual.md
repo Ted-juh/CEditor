@@ -48,8 +48,8 @@ Every plugin runs in a process of its own, so a plugin that crashes takes only i
 
 ## 2. Getting around
 
-Open HoSTage with **File → Hostage...** in CEditor. It opens in a tab of its own and takes over the
-whole window. Close the tab when you are done; that also hands the CTRL49 back (see
+HoSTage is a program of its own: start it from the Start menu, or from wherever you installed it.
+It used to be a tab in CEditor, and is not any more. Closing HoSTage hands the CTRL49 back (see
 [chapter 10](#10-the-ctrl49-and-its-screen)).
 
 **Build and Stage.** The header has a **Build** / **Stage** switch. **Build** is for setting things up.
@@ -71,8 +71,8 @@ and **Controller**, each described in its own chapter below. The **Utilities** o
 right: **Shows**, **Library**, **Audio & MIDI**, **Project**, **Product**, **Health** and **Edition**
 ([chapter 12](#12-utilities)).
 
-**Editor and player.** HoSTage has two roles. The **editor** — the HoSTage in CEditor — makes
-everything, including control pages and CTRL49 screens. A **player** plays a finished show. In a
+**Editor and player.** HoSTage has two roles. The **editor** — HoSTage itself, as you installed it —
+makes everything, including control pages and CTRL49 screens. A **player** plays a finished show. In a
 player you can still add and replace instruments and effects, browse and load sounds, mix, edit
 songs and setlists, and switch between [shows](#shows). Stage Lock restricts those, as it always
 does. What a player does not have:
@@ -897,10 +897,10 @@ beside the rack rather than in the drawer.
 ### Project
 
 **Build product** turns your rack into a product of its own: a standalone program and a VST3
-plugin under your product's name, and an installer for them. Products are built in CEditor's
-HoSTage tab; a HoSTage program has no Project utility, because it makes [players](#make-a-player)
-instead. CEditor has everything it needs for the build. Only the installer needs one more thing,
-Inno Setup (below).
+plugin under your product's name, and an installer for them. Products are built in HoSTage itself,
+the program you installed; a product or a player has no Project utility, because it makes
+[players](#make-a-player) instead. HoSTage has everything it needs for the build. Only the installer
+needs one more thing, Inno Setup (below).
 
 1. Fill in the **Product name**, the **Version** (numbers with dots, such as `1.0.0`) and the
    **Publisher**. A name or publisher cannot contain `"`, `{` or `}`.
@@ -992,10 +992,10 @@ the current edition includes.
 
 ## 14. Where HoSTage keeps its data
 
-**In CEditor**, HoSTage keeps its data in `%APPDATA%\CEditor\instrument-host\` on Windows
-(`~/.config/CEditor/instrument-host/` on Linux). That covers the rack, the plugin catalogue, the
-scan folders, the sound library and its previews, and the logs. The CTRL49's connection log is
-`%APPDATA%\CEditor\ctrl49-trace.log`.
+**HoSTage itself** is packaged as a product, and keeps its data the way every product does (below).
+That covers the rack, the plugin catalogue, the scan folders, the sound library and its previews,
+and the logs. While HoSTage was a tab in CEditor it kept them in `%APPDATA%\CEditor\instrument-host\`
+(`~/.config/CEditor/instrument-host/` on Linux); HoSTage does not read that folder.
 
 **A product made with Build product** has a folder of its own:
 `%APPDATA%\CEditorInstrumentHost\products\<id>\` (`~/.config/CEditorInstrumentHost/products/<id>/` on
@@ -1004,8 +1004,8 @@ renaming a product keeps its rig. A file in the folder, `product.json`, names th
 Product utility shows the folder under **This machine**. Two products on one computer keep
 separate rigs, plugin lists, sound libraries and licences. On Windows the standalone product writes its CTRL49 connection report, `ctrl49-trace.log`, in that same product folder.
 
-**The Creator licence** is kept in `creator\` inside CEditor's HoSTage folder, apart from the
-HoSTage tab's own licence.
+**The Creator licence** is kept in `creator\` inside HoSTage's own data folder, apart from its
+other licence.
 
 **A player made for a USB stick** keeps everything in a `Data` folder beside its program instead,
 so it travels with it. The claim on the CTRL49 stays on each computer.
@@ -1025,8 +1025,8 @@ at the top right of the workspace (its **×** folds it to a chip that opens it a
 HoSTage asks because nothing records which product the shared data belonged to. An upgraded
 product wants its rig back; a new product installed beside an old one must not take that one's.
 
-**One keyboard, one owner.** Every HoSTage on the computer — in CEditor, a product, or a product
-inside a DAW — claims the CTRL49 in the same place. Whichever takes it first keeps it until it lets
+**One keyboard, one owner.** Every HoSTage on the computer — HoSTage itself, a product, or a
+product inside a DAW — claims the CTRL49 in the same place. Whichever takes it first keeps it until it lets
 go, and the others leave it alone.
 
 ## 15. Known limits

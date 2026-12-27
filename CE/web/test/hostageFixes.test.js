@@ -84,9 +84,10 @@ test('a Screen Builder tab closes from its ×, and asks before throwing changes 
 test('Build product says what it needs before it is pressed', () => {
   const view = source('sections/InstrumentHostView.svelte');
   const note = view.match(/data-testid="host-build-needs">([\s\S]*?)<\/p>/)?.[1] ?? '';
-  // Since step 5 an installed CEditor builds products itself: no Node.js, no source checkout.
-  assert.doesNotMatch(note, /Node\.js|cannot build a product yet/);
-  assert.match(note, /no HoSTage programs to build from/, 'with nothing to copy, it says so');
+  // An installed HoSTage builds products itself (Modus Operandi step 6; before it, CEditor did):
+  // no Node.js, no source checkout.
+  assert.doesNotMatch(note, /Node\.js|cannot build a product yet|CEditor/);
+  assert.match(note, /This HoSTage has no programs to build from/, 'with nothing to copy, it says so');
   assert.match(note, /Inno Setup 6 was not found, so a build is the folder\s+without an installer/,
     'and without Inno Setup, that the installer is the part it skips');
 });

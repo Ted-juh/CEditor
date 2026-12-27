@@ -5857,6 +5857,43 @@ void testScreenLayoutOfAControlPage()
 
 // Each built product keeps its own data (HostageManifest.h): the folder is named by the
 // product's appId from hostage.json, which also becomes a path — so only a real GUID gets in.
+void testCreatorRule()
+{
+    std::cout << "\nThe creator: HoSTage itself, or a dev build with no manifest; nothing else" << std::endl;
+    using ceditor::host::isCreator;
+    using ceditor::host::readHostageManifestBeside;
+    const auto dir = freshDataDir ("creator-rule");
+    const auto with = [&dir] (const juce::String& name, const juce::String* json)
+    {
+        const auto where = dir.getChildFile (name);
+        where.createDirectory();
+        if (json != nullptr)
+            where.getChildFile ("hostage.json").replaceWithText (*json);
+        return readHostageManifestBeside (where);
+    };
+    const juce::String own (ceditor::host::hostageOwnAppId);
+    const juce::String hostage = R"({"role":"editor","product":{"name":"HoSTage","appId":")" + own + R"("}})";
+    const juce::String product = R"({"role":"editor","product":{"name":"Super Rack","appId":"8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"}})";
+    const juce::String player = R"({"role":"player","product":{"name":"HoSTage","appId":")" + own + R"("}})";
+    const juce::String broken = "{ this is not json";
+    const juce::String noId = R"({"role":"editor","product":{"name":"Old"}})";
+    const juce::String badId = R"({"role":"editor","product":{"name":"Bad","appId":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}})";
+    const juce::String empty = "{}";
+
+    check (isCreator (with ("none", nullptr), false), "a dev build, with no manifest at all, is the creator");
+    check (isCreator (with ("hostage", &hostage), false), "and so is the HoSTage that ships, with its own id");
+    check (! isCreator (with ("hostage-vst3", &hostage), true), "but not as a VST3");
+    check (! isCreator (with ("product", &product), false), "a product built with it is not");
+    check (! isCreator (with ("player", &player), false), "nor a player, even with HoSTage's id");
+    check (! isCreator (with ("broken", &broken), false), "nor a program whose manifest cannot be read");
+    check (! isCreator (with ("no-id", &noId), false), "nor one whose manifest has no id");
+    check (! isCreator (with ("bad-id", &badId), false), "nor one whose id is not a GUID (36 A's)");
+    check (! isCreator (with ("empty", &empty), false), "nor one whose manifest is empty");
+    check (ceditor::host::isReservedProductId (own.toLowerCase())
+             && ! ceditor::host::isReservedProductId ("8F3A6C2E-1B4D-4E5F-9A7B-0C1D2E3F4A5B"),
+           "HoSTage's own id is reserved, in any case; another is not");
+}
+
 void testHostageManifest()
 {
     std::cout << "\nhostage.json: the role, the product, and the folder it puts the data in" << std::endl;
@@ -6718,6 +6755,12 @@ void testProductBuilder()
            "a product without the scanner and the worker is not built: it would install and do nothing");
     check (product::problemsWith ({}, request, false).joinIntoString (" ").contains ("no HoSTage standalone"),
            "nor one with nothing to build it from");
+    auto asHostage = request;
+    asHostage.project.appId = juce::String (ceditor::host::hostageOwnAppId).toLowerCase();
+    check (product::problemsWith (from, asHostage, false).joinIntoString (" ").contains ("HoSTage's own"),
+           "nor one with HoSTage's own installer identity, in any case: it would be a creator");
+    check (! product::problemsWith (from, request, false).joinIntoString (" ").contains ("HoSTage's own"),
+           "while an id of its own is fine");
 
     const auto plan = product::plan (from, request);
     check (plan.problems.isEmpty() && player::execute (plan).wasOk(), "it is built");
@@ -6761,34 +6804,6 @@ void testProductBuilder()
     const auto vst3Args = product::isccArgs (from, vst3Only, folder, script);
     check (vst3Args.contains ("/DIncludeStandalone=0") && ! vst3Args.joinIntoString (" ").contains ("MyAppExeName"),
            "and only the parts that were built");
-
-    // What an installed CEditor builds from: templates/hostage beside it (package-installer.ps1),
-    // and the scanner and worker CEditor installs beside itself.
-   #if JUCE_WINDOWS
-    const juce::String exe (".exe");
-   #else
-    const juce::String exe;
-   #endif
-    const auto installed = freshDataDir ("installed-ceditor");
-    const auto hostage = installed.getChildFile ("templates").getChildFile ("hostage");
-    const auto make = [] (const juce::File& f) { f.getParentDirectory().createDirectory(); f.replaceWithText ("x"); return f; };
-    make (installed.getChildFile ("CEditorPluginScanner" + exe));
-    make (installed.getChildFile ("CEditorPluginWorker" + exe));
-    check (! player::findInstalledTemplate (hostage, installed).hasStandalone()
-             && player::findInstalledTemplate (hostage, installed).companions.isEmpty(),
-           "without templates/hostage there is nothing to build from, and no helpers are offered for nothing");
-    make (hostage.getChildFile ("Standalone").getChildFile ("Hostage" + exe));
-    make (hostage.getChildFile ("VST3").getChildFile ("Hostage.vst3").getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("Hostage.vst3"));
-    auto found = player::findInstalledTemplate (hostage, installed);
-    check (found.standalone == hostage.getChildFile ("Standalone").getChildFile ("Hostage" + exe)
-             && found.vst3Bundle == hostage.getChildFile ("VST3").getChildFile ("Hostage.vst3")
-             && found.companions.size() == 2 && found.companions[0].getParentDirectory() == installed,
-           "the installed template is found, with CEditor's own scanner and worker beside it");
-    make (hostage.getChildFile ("Standalone").getChildFile ("CEditorPluginScanner" + exe));
-    found = player::findInstalledTemplate (hostage, installed);
-    check (found.standalone.getFileNameWithoutExtension() == "Hostage"
-             && found.companions[0].getParentDirectory() == hostage.getChildFile ("Standalone"),
-           "a helper the template brings is preferred, and is never taken for the program");
 }
 
 void testBuildProductCommand()
@@ -12529,9 +12544,11 @@ void testMackieSection()
        #else
         static constexpr const char* mackiePort = "CTRL49 Mackie/HUI";
        #endif
-        const auto send = [&h] (const juce::MidiMessage& message, const char* port = mackiePort)
+        // No default of mackiePort: a default argument may not name a local variable, and GCC
+        // refuses one even when it is static constexpr (the Mac's Clang accepted it).
+        const auto send = [&h] (const juce::MidiMessage& message, const char* port = nullptr)
         {
-            h.service->noteMidiActivity (port, message);
+            h.service->noteMidiActivity (port != nullptr ? port : mackiePort, message);
             h.service->drainParameterEvents();
         };
         const auto fader = [&send] (int channel, float position)
@@ -20642,6 +20659,7 @@ int main (int argc, char* argv[])
     testPlayerRole();
     testTryAsPlayer();
     testHostageManifest();
+    testCreatorRule();
     testHardwareClaimShared();
     testLegacyDataOffer();
     testReliableSaveAndMidi();
