@@ -7,6 +7,12 @@
 #include <cstdio>
 #include <fstream>
 
+#if defined(_WIN32)
+ #include <fcntl.h>
+ #include <io.h>
+ #include <sys/stat.h>
+#endif
+
 namespace informant
 {
 namespace fs = std::filesystem;
@@ -94,7 +100,19 @@ std::optional<choc::value::Value> handleStash (const std::string& command,
             fs::create_directories (folder);
             // Exclusive creation also protects an existing file with a different case on Windows.
            #if defined(_WIN32)
-            auto* stream = _wfopen (file.c_str(), L"wbx");
+            // MinGW's MSVCRT can ignore the "x" in "wbx" and truncate an existing patch.
+            const int fd = _wopen (file.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY,
+                                   _S_IREAD | _S_IWRITE);
+            std::FILE* stream = nullptr;
+            if (fd >= 0)
+            {
+                stream = _fdopen (fd, "wb");
+                if (stream == nullptr)
+                {
+                    _close (fd);
+                    fs::remove (file);
+                }
+            }
            #else
             auto* stream = std::fopen (file.c_str(), "wbx");
            #endif
