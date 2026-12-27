@@ -77,3 +77,12 @@ visits Capture and Save. No hardware is needed.
    the tab has no active panel.
 4. Return to the original panel and select Capture in the split view. Check for the
    “Resumed from this panel” notice and the learned Drive control.
+
+## #129: HoSTage's own installer id (Windows, when you package HoSTage)
+
+Neither Claude nor Codex can build an Inno Setup installer. When you next package HoSTage:
+1. With the old HoSTage (from CEditor) still installed, run the new installer: it should stop and say to
+   uninstall the old one first. A silent install (`/SILENT`) should stop too.
+2. Uninstall the old one, run it again: it installs to `C:\Program Files\Modus Operandi\HoSTage`, with
+   a Start menu entry under "Modus Operandi".
+3. Build a product with Build product: it still installs to its own name's folder, and does not stop.
