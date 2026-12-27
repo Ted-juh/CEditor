@@ -91,18 +91,29 @@ try {
     assert.ok(unfolded.ticks > 20);
   });
 
-  const flight = () => page.evaluate((sel) => {
-    const piece = document.querySelector(`${sel} [data-tick]`).closest('[data-word-piece]');
-    const [animation] = piece?.getAnimations() ?? [];
-    const [first] = animation?.effect.getKeyframes() ?? [];
-    return { count: piece?.getAnimations().length ?? 0, way: !animation ? 'none' : first?.opacity === '0' ? 'back' : 'away', sideways: piece?.style.getPropertyValue('--ce-fly-out-x') || piece?.style.getPropertyValue('--ce-fly-x') };
-  }, inPreview(ids.FlyAway));
   const [fx, fy] = await centre(ids.FlyAway);
+  // Both flights can finish while the click and two timed reads cross the browser boundary.
+  // Arm the sampler before clicking and record the first frame of each leg, in order.
+  const flights = await page.evaluateHandle((sel) => {
+    const run = {};
+    const sample = () => {
+      const piece = document.querySelector(`${sel} [data-tick]`).closest('[data-word-piece]');
+      const animations = piece?.getAnimations() ?? [];
+      if (animations.length) {
+        const [first] = animations[0].effect.getKeyframes();
+        const way = first?.opacity === '0' ? 'back' : 'away';
+        const sideways = piece.style.getPropertyValue('--ce-fly-out-x') || piece.style.getPropertyValue('--ce-fly-x');
+        if (way === 'away' || run.away) run[way] ??= { count: animations.length, way, sideways };
+      }
+      if (!run.back) requestAnimationFrame(sample);
+    };
+    sample();
+    return run;
+  }, inPreview(ids.FlyAway));
   await doubleClick(page, [fx, fy]);
-  await page.waitForTimeout(150);
-  const leaving = await flight();
-  await page.waitForTimeout(800);
-  const returning = await flight();
+  await page.waitForFunction((run) => run.back, flights);
+  const { away: leaving, back: returning } = await flights.jsonValue();
+  await flights.dispose();
   check('Ticks: Fly away flies the ticks off the track on a double-click, then back, one flight at a time', () => {
     assert.deepEqual([leaving.count, leaving.way], [1, 'away']);
     assert.equal(leaving.sideways, '40px', 'off to the side, 40 px');

@@ -133,18 +133,19 @@ try {
     });
 
     // --- Power and Backlight -----------------------------------------------------------------------
-    // Warm up lifts its dark over a second, so its run needs a frame drawn inside that second, and
-    // Preview's first frames are busy: with others beside it this machine drew none there, 0.85 and then
-    // 0.00 (2026-12-10). So Preview is opened again, up to three times, until one is drawn there.
+    // A character lasts 45 ms. Under load a single frame can span several characters.
+    // Drive every frame of the opening in page time, then return to real time for the panel.
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1000);
     let power;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (attempt) { await kit.preview(false); await kit.settle(400); }
+    try {
       const opening = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.CrtOn, ids.BootSplash], 3400, 16);
       await kit.preview(true);
+      await page.clock.runFor(3416);
       power = await opening;
-      const warming = power[2];
-      if (warming.some((s) => s.t - warming[0].t > 300 && s.t - warming[0].t < 700)) break;
-      console.log(`  ..  Power: no frame drawn in Warm up's second (${warming.slice(0, 4).map((s) => s.t - warming[0].t).join(' ')} ms); Preview opened again`);
+    } finally {
+      await page.clock.resume();
     }
     await shot('px-power');
     check('Power: Self-test lights every dot a moment, then the screen', () => {

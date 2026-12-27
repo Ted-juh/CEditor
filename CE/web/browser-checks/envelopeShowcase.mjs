@@ -56,9 +56,10 @@ async function open(name, { envelopes = {} } = {}) {
 const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named envelope draws. */
-const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => new Promise((resolve) => {
+const sample = (ids, ms, every = 30, fromLine = false) => page.evaluate(({ sels, ms, every, fromLine }) => new Promise((resolve, reject) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
+  let start = fromLine ? null : t0;
   const snap = () => {
     sels.forEach((sel, i) => {
       const el = document.querySelector(sel);
@@ -104,12 +105,15 @@ const sample = (ids, ms, every = 30) => page.evaluate(({ sels, ms, every }) => n
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
     // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
-    if (performance.now() - t0 >= ms) resolve(out);
+    // Opening Preview can consume the sampling window. Start it at the first drawn curve.
+    if (start === null && out[0].at(-1)?.line) start = performance.now();
+    if (start === null && performance.now() - t0 >= 10000) return reject(new Error('Draw On never appeared'));
+    if (start !== null && performance.now() - start >= ms) resolve(out);
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
   snap();
-}), { sels: ids.map(inPreview), ms, every });
+}), { sels: ids.map(inPreview), ms, every, fromLine });
 /** Where a node of an envelope is on the page. */
 const nodeAt = (id, index) => page.evaluate(({ sel, index }) => {
   const r = document.querySelector(`${sel} svg.envelope .env-node[data-env-node="${index}"]`).getBoundingClientRect();
@@ -229,7 +233,7 @@ try {
   if (want('shape')) {
     // --- Shape: as the panel opens, then as the script reshapes ------------------------------------
     ids = await open('Shape');
-    const opening = sample([ids.DrawOn, ids.PointsIn], 1600, 16);
+    const opening = sample([ids.DrawOn, ids.PointsIn], 1600, 16, true);
     await kit.preview(true);
     const open_ = await opening;
     check('Shape: the curve is drawn on, the fill coming up under it', () => {
