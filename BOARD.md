@@ -26,7 +26,7 @@ working, ready for review, merged.
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, ready #109 | approved at `240c1db` |
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
-| - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider under investigation, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
+| - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | ready #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
 | - | Incoming MIDI parameter names | codex | ready #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
