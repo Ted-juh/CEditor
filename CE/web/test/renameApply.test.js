@@ -135,11 +135,13 @@ test('no decision reaches a protected hit, the real decisions file included', ()
 });
 
 test('moves are checked before anything is written', () => {
-  const dir = repoWith({ 'CEditor/data.cepanel': '{}\n', 'a/X.cepanel': '{}\n', 'a/x.cepanel': '{}\n', 'b/Y.cepanel': '{}\n', 'b/Y.conspire': '{}\n' });
+  // Only the destinations differ by case. Both sources must coexist on Windows.
+  const dir = repoWith({ 'CEditor/data.cepanel': '{}\n', 'a/first.cepanel': '{}\n', 'a/second.cepanel': '{}\n', 'b/Y.cepanel': '{}\n', 'b/Y.conspire': '{}\n' });
   try {
-    const problems = preflight(dir, [{ from: 'a/X.cepanel', to: 'a/X.conspire' }, { from: 'a/x.cepanel', to: 'a/x.conspire' },
+    const problems = preflight(dir, [{ from: 'a/first.cepanel', to: 'a/X.conspire' }, { from: 'a/second.cepanel', to: 'a/x.conspire' },
                                      { from: 'b/Y.cepanel', to: 'b/Y.conspire' }]);
     assert.equal(problems.length, 2, problems.join('\n'));
+    assert.ok(problems.some(problem => problem.includes('would both become a/x.conspire')));
     assert.throws(() => apply(dir, { edits: [{ file: 'CEditor/data.cepanel', hits: [] }],
                                      moves: [{ from: 'b/Y.cepanel', to: 'b/Y.conspire' }] }, {}, { write: true }), /REFUSED before any change/);
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString(), '', 'nothing changed');
