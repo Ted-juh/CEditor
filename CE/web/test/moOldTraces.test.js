@@ -26,7 +26,7 @@ function fixture(t, platform = 'linux') {
     env, registry: () => [] };
   const scan = extra => inventory({ ...context, ...extra });
   const copy = (from, to = 'copies') => {
-    convertCopies(path(from), path(to), () => {});
+    convertCopies(path(from), path(to), () => {}, context);
     return path(to);
   };
   return { path, put, scan, context, copy };
@@ -130,6 +130,7 @@ test('both output formats show paths, sizes and incomplete checks', t => {
   assert.deepEqual(JSON.parse(formatReport(result, true)), result);
   const text = formatReport(result);
   assert.ok(text.includes(path('home/.config/CEditor')));
+  assert.match(text, /^Preview/);
   assert.match(text, /4 bytes/);
   assert.match(text, /Warning: Cannot inspect root/);
 });
@@ -208,16 +209,15 @@ test('Windows accepts only a matching old machine Inno entry and preserves the r
   put('programs/HoSTage/unins000.dat');
   put('roaming/CEditor/example');
   for (const name of ['CONspire', 'HoSTage', 'INFOrmant']) put('roaming/Modus Operandi/' + name + '/example');
-  const dest = copy('programs/HoSTage');
   const data = copy('roaming/CEditor', 'saved');
   for (const rows of [[entry, { id: current }], [{ ...entry, command: entry.command + ' /other' }],
     [{ ...entry, id: current }], [{ ...entry, key: 'HKCU:\\other' }]]) {
     assert.equal(scan({ registry: () => rows }).actions.some(a => a.exe), false);
   }
-  assert.throws(() => removeTraces(context, [dest, data], () => { throw Error('cancelled'); }), /cancelled/);
+  assert.throws(() => removeTraces(context, [data], () => { throw Error('cancelled'); }), /cancelled/);
   assert.ok(existsSync(path('roaming/CEditor/example')));
   const calls = [];
-  removeTraces(context, [dest, data], (file, args) => calls.push([file, args]));
+  removeTraces(context, [data], (file, args) => calls.push([file, args]));
   assert.deepEqual(calls, [[exe, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']]]);
   for (const name of ['CONspire', 'HoSTage', 'INFOrmant'])
     assert.ok(existsSync(path('roaming/Modus Operandi/' + name + '/example')));
@@ -230,4 +230,49 @@ test('the new product ID blocks removal even in the legacy data tree', t => {
   const folder = copy(dir);
   assert.throws(() => removeTraces(context, [folder]), /Protected product/);
   assert.ok(existsSync(path(dir + '/hostage.json')));
+});
+
+test('only the three old temporary browser caches need no copy on Windows', t => {
+  const { context, put, path } = fixture(t, 'win32');
+  for (const name of ['CEditor', 'CEditorPlayer', 'CEHost', 'HoSTage']) put('temp/' + name + '_WebView2/cache');
+  assert.equal(removeTraces(context).length, 3);
+  for (const name of ['CEditor', 'CEditorPlayer', 'CEHost']) assert.ok(!existsSync(path('temp/' + name + '_WebView2')));
+  assert.ok(existsSync(path('temp/HoSTage_WebView2/cache')));
+});
+
+test('skip only downloaded tools and Windows browser data at the old data root', t => {
+  for (const platform of ['win32', 'linux']) {
+    const { context, put, path } = fixture(t, platform);
+    const root = platform === 'win32' ? 'roaming/CEditor' : 'home/.config/CEditor';
+    const skipped = [];
+    for (const file of ['toolchains/jdk/aux', 'WebView2/cache', 'project/toolchains/data', 'project/WebView2/file'])
+      put(root + '/' + file);
+    convertCopies(path(root), path('saved'), line => {
+      const row = JSON.parse(line);
+      if (row.skipped) skipped.push(row.skipped);
+    }, context);
+    assert.deepEqual(skipped.sort(), platform === 'win32' ? ['WebView2', 'toolchains'] : ['toolchains']);
+    assert.ok(!existsSync(path('saved/toolchains')));
+    assert.equal(existsSync(path('saved/WebView2/cache')), platform === 'linux');
+    assert.ok(existsSync(path('saved/project/toolchains/data')));
+    assert.ok(existsSync(path('saved/project/WebView2/file')));
+    removeTraces(context, [path('saved')]);
+    assert.ok(!existsSync(path(root)));
+  }
+});
+
+test('even unbacked trees reject links and protected products before removing anything', t => {
+  for (const dir of ['temp/CEHost_WebView2', 'roaming/CEditor/toolchains', 'roaming/CEditor/WebView2']) {
+    for (const link of [false, true]) {
+      const { context, put, path, copy } = fixture(t, 'win32');
+      put('roaming/CEditor/settings');
+      put(dir + '/cache');
+      const saved = copy('roaming/CEditor');
+      if (link) symlinkSync(path('roaming'), path(dir + '/link'), 'junction');
+      else put(dir + '/CONspire.exe');
+      assert.throws(() => removeTraces(context, [saved]), /link|Protected|Incomplete inventory/i);
+      assert.ok(existsSync(path('roaming/CEditor/settings')));
+      assert.ok(existsSync(path(dir + '/cache')));
+    }
+  }
 });

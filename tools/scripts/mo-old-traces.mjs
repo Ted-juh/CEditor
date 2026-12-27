@@ -1,9 +1,9 @@
 // Preview by default. Close all old programs and run before installing their replacements.
-// For each removal source, run mo-convert-copies.mjs SOURCE NEW_FOLDER first.
+// For each user data folder, run mo-convert-copies.mjs SOURCE NEW_FOLDER first.
 // To apply, append --remove --copies NEW_FOLDER (repeat --copies for multiple sources).
 // Paths refer to the last CEditor tree at 60d5fdf.
 // node tools/scripts/mo-old-traces.mjs [--json] [--root DIR ...]
-import { digest, receipt, rename } from './mo-convert-copies.mjs';
+import { excludedDirectories, digest, receipt, rename } from './mo-convert-copies.mjs';
 import { unlinkSync, rmdirSync, realpathSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
@@ -98,7 +98,7 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
   const data = join(config, 'CEditor');
   add(data, 'CEditor data', 'Old settings and exports folder');
   add(join(config, 'CEditorInstrumentHost'), 'HoSTage data', 'Old host and products folder');
-  add(join(data, 'toolchains'), 'CEditor toolchains', 'Included in CEditor data');
+  add(join(data, 'toolchains'), 'CEditor toolchains', 'Removed with CEditor data without copying');
   function schedule(source, action, extra = {}) {
     if (stat(source)?.isDirectory() && items.has(source))
       actions.set(source, { source, action, ...extra });
@@ -106,10 +106,10 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
   schedule(data, 'remove copied files');
   schedule(join(config, 'CEditorInstrumentHost'), 'remove copied files');
   if (windows) {
-    add(join(data, 'WebView2'), 'Browser data', 'Included in CEditor data');
+    add(join(data, 'WebView2'), 'Browser data', 'Removed with CEditor data without copying');
     for (const name of ['CEditor_WebView2', 'CEditorPlayer_WebView2', 'CEHost_WebView2']) {
       add(join(temp, name), 'Browser data', name);
-      schedule(join(temp, name), 'remove copied files');
+      schedule(join(temp, name), 'remove browser cache', { noCopy: true });
     }
   }
 
@@ -159,7 +159,7 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
             && /^unins\d{3}\.exe$/i.test(basename(exe)) && stat(exe)?.isFile()
             && stat(exe.slice(0, -4) + '.dat')?.isFile()
             && (row.id === host ? idOf(read(join(source, 'hostage.json'), true)) === host : stat(join(source, 'CEditor.exe'))?.isFile()))
-          schedule(source, 'run Inno uninstaller', { exe });
+          schedule(source, 'run Inno uninstaller', { exe, noCopy: true });
       }
     }
     const menus = [config, env.ProgramData].filter(Boolean).map(base => join(base, 'Microsoft/Windows/Start Menu/Programs'));
@@ -282,7 +282,7 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
 }
 
 // No path from a report is a deletion target. Walk the live tree without following
-// links and require an exact match for every file, including the converted bytes.
+// links and require an exact match for every user file, including the converted bytes.
 function checked(path) {
   if (!isAbsolute(path)) throw new Error('Expected an absolute path: ' + path);
   for (let p = path; dirname(p) !== p; p = dirname(p))
@@ -290,23 +290,31 @@ function checked(path) {
   return lstatSync(path);
 }
 
-function verify(source, destination) {
-  const files = [], dirs = [];
+function readCopies(source, destination) {
   const report = join(destination, receipt);
   if (!checked(report).isFile()) throw new Error('Missing converter report: ' + report);
   const data = JSON.parse(readFileSync(report, 'utf8'));
   if (data.version !== 1 || data.source !== realpathSync(source) || data.destination !== realpathSync(destination)
-      || !Array.isArray(data.copies) || !data.copies.length)
+      || !Array.isArray(data.copies))
     throw new Error('Missing or mismatched converter report for ' + source);
-  const entries = new Map(data.copies.map(row => [row.from, row]));
+  return data.copies;
+}
+
+function verify({ source, noCopy }, destination, context) {
+  const files = [], dirs = [];
+  const copies = noCopy ? [] : readCopies(source, destination);
+  const entries = new Map(copies.map(row => [row.from, row]));
+  const excluded = excludedDirectories(source, context);
   const targets = new Set();
-  function visit(path) {
+  function visit(path, disposable) {
     const info = checked(path);
     if (/(^|[\\/])(Modus Operandi|CONspire|INFOrmant|HoSTage)([\\/]|$)/i.test(
       basename(source).toLowerCase() === 'hostage' ? join(dirname(source), relative(source, path)) : path))
       throw new Error('Protected location: ' + path);
     if (info.isDirectory()) {
-      for (const name of readdirSync(path)) visit(join(path, name));
+      // Even an excluded tree must pass the link and protected-product checks.
+      if (dirname(path) === source && excluded.some(name => !relative(join(source, name), path))) disposable = true;
+      for (const name of readdirSync(path)) visit(join(path, name), disposable);
       dirs.push(path);
       return;
     }
@@ -316,6 +324,10 @@ function verify(source, destination) {
     if (/^(?:CONspire|INFOrmant)\.exe$/i.test(basename(path)) ||
         (basename(path).toLowerCase() === 'hostage.json' && idOf(JSON.parse(readFileSync(path, 'utf8'))) !== host))
       throw new Error('Protected product: ' + path);
+    if (disposable) {
+      files.push(path);
+      return;
+    }
     if (!row || row.to !== rename(key) || row.to === receipt || targets.has(row.to))
       throw new Error('Uncovered or invalid file: ' + path);
     const copy = join(destination, row.to);
@@ -324,13 +336,12 @@ function verify(source, destination) {
     targets.add(row.to);
     files.push(path);
   }
-  visit(source);
-  if (files.length !== data.copies.length) throw new Error('Source list changed: ' + source);
+  visit(source, noCopy);
+  if (targets.size !== copies.length) throw new Error('Source list changed: ' + source);
   return { files, dirs };
 }
 
 export function removeTraces(context, copies = [], run = execFileSync) {
-  if (!copies.length) throw new Error('Supply --copies DIR for each source first');
   const { actions, warnings } = inventory(context);
   if (warnings.length) throw new Error('Incomplete inventory: ' + warnings.join('; '));
   if (!actions.length) throw new Error('No confirmed removal targets');
@@ -344,27 +355,28 @@ export function removeTraces(context, copies = [], run = execFileSync) {
       throw new Error('Unexpected or duplicate converter report: ' + report);
     folders.set(source, destination);
   }
-  for (const { source } of actions) {
+  for (const item of actions) {
+    const { source } = item;
     const dest = folders.get(source);
-    if (!dest) throw new Error('Missing converter report for ' + source);
+    if (!dest && !item.noCopy) throw new Error('Missing converter report, supply --copies for ' + source);
     for (const { source: other } of actions) {
-      if ([dest, ...(source === other ? [] : [source])].some(path => {
+      if ([dest, source === other ? null : source].filter(Boolean).some(path => {
         const rel = relative(other, path);
         return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep);
       })) throw new Error('Overlapping sources or copies: ' + other);
     }
-    verify(source, dest);
+    verify(item, dest, context);
   }
   // Stop before deleting user data if the program's own uninstall fails.
   for (const item of actions.filter(a => a.exe || a.version)) {
-    verify(item.source, folders.get(item.source));
+    verify(item, folders.get(item.source), context);
     if (run === execFileSync && (context.platform !== process.platform || (context.system && context.system !== '/')))
       throw new Error('A simulated system needs a simulated uninstaller');
     if (item.exe) run(item.exe, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { stdio: 'inherit' });
     else run('/usr/bin/dpkg', ['--remove', 'hostage'], { stdio: 'inherit' });
   }
   for (const item of actions.filter(a => !a.exe && !a.version)) {
-    const { files, dirs } = verify(item.source, folders.get(item.source));
+    const { files, dirs } = verify(item, folders.get(item.source), context);
     for (const file of files) unlinkSync(file);
     for (const dir of dirs) rmdirSync(dir);
   }
@@ -377,7 +389,7 @@ export function options(args) {
 
 export function formatReport(report, json = false) {
   if (json) return JSON.stringify(report, null, 2);
-  const lines = ['Read-only inventory. Nothing was changed. Folder sizes include their contents.'];
+  const lines = ['Preview. Nothing was changed. Folder sizes include their contents.'];
   for (const { path, what, bytes, evidence, action } of report.items) {
     const size = bytes === null ? '' : ' (' + bytes.toLocaleString('en-US') + ' bytes)';
     lines.push(action + ' — ' + what + ' — ' + path + size, '  ' + evidence);
