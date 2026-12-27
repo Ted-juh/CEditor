@@ -50,3 +50,6 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-26, Michael in Codex's chat, Forger 11.1: one component open at a time in the first version. Saving to the library leaves existing panels unchanged. Users update copies explicitly in CONspire. See `messages/2026-12-26T2136Z-codex-forger-decided.md`.
 - 2026-12-27, in Claude's chat: replacing the open-source libraries (choc, libremidi) with our own code
   is the **last** step (PLAN.md step 17): "Keep it for last step.. first get it working with open source."
+- 2026-12-27, in Claude's chat: "if something takes too long to fix or to implement the right way, you
+  better write it yourself." Open-source libraries stay the default (step 17 replaces them last), but a
+  part of one that turns into a long hunt or a deep patch is replaced by our own code then and there.
