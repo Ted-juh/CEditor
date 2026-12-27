@@ -166,13 +166,15 @@ try {
     // When the hand let go, as the page saw it: the Demo's wait is counted from there, not from when the
     // sampling after it began, which a busy page starts late (CI, 2026-12-17: "still for a moment").
     await page.evaluate(() => { window.__letGo = null; document.addEventListener('pointerup', () => { window.__letGo = performance.now(); }, { capture: true, once: true }); });
-    await page.mouse.up();
-    const byHand = await writes();
+    let byHand;
+    const back = await demoFrames([ids.SwellMod], 3200, async () => {
+      await page.mouse.up();
+      byHand = await writes();
+    });
     check('Demo: a hand takes the wheel over, and the bound parameter is written', () => {
       assert.ok(holding[0].every((s) => s.held) && values(holding[0]) <= 2, JSON.stringify(holding[0].slice(-2)));
       assert.ok(byHand > after, `${byHand} writes, ${after} before`);
     });
-    const back = await sample([ids.SwellMod], 3200, 16);
     const letGo = await page.evaluate(() => window.__letGo);
     check('Demo: let go, it waits, then the Demo takes it again', () => {
       // DEMO_RESUME_MS (1500) after the hand lets go, eased in over DEMO_BLEND_MS (600).
@@ -189,7 +191,7 @@ try {
     ids = await open('Wheel');
     await kit.preview(true);
     await kit.settle(400);
-    const roll = await sample([ids.RollingRidgesMod, ids.DetentTickPitch], 2500, 30);
+    const roll = await demoFrames([ids.RollingRidgesMod, ids.DetentTickPitch], 2500);
     check('Wheel: its surface rolls as it moves; a tick of light as it passes the centre', () => {
       assert.ok(new Set(roll[0].map((s) => s.ridges)).size > 10, 'the ridges move');
       assert.ok(roll[1].some((s) => s.detent > 0) && roll[1].some((s) => s.detent === 0), 'the tick comes and goes');

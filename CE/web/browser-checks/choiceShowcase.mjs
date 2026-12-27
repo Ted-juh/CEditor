@@ -30,7 +30,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { playFrames } from './playFrames.mjs';
+import { opacityRun } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const kit = await boot({ width: 2200, height: 1200 });
@@ -70,38 +70,6 @@ async function watch(id, measure, ms, step = 25) {
   for (let t = 0; t < ms; t += step) { out.push(measure(await box(id))); await page.waitForTimeout(step); }
   return out;
 }
-// The first frame after mounting can already be well into the fade. Capture
-// the element as it appears, then every frame through the return to full opacity.
-async function opacityRun(id, threshold, act) {
-  const run = await page.evaluateHandle(({ sel, threshold }) => {
-    const values = [];
-    const mounting = new MutationObserver(start);
-    function start() {
-      const el = document.querySelector(sel);
-      if (!el) return;
-      mounting.disconnect();
-      let dimmed = false;
-      const sample = () => {
-        const opacity = Number(getComputedStyle(el).opacity);
-        values.push(opacity);
-        if (opacity < threshold) dimmed = true;
-        if (!dimmed || opacity <= 0.95) requestAnimationFrame(sample);
-      };
-      sample();
-    }
-    mounting.observe(document.body, { childList: true, subtree: true });
-    start();
-    return values;
-  }, { sel: inPreview(id), threshold });
-  try {
-    await act();
-    await page.waitForFunction(({ run, threshold }) => Math.min(...run) < threshold && run.at(-1) > 0.95, { run, threshold });
-    return await run.jsonValue();
-  } finally {
-    await run.dispose();
-  }
-}
-
 async function trustScripts() {
   const button = page.getByRole('button', { name: 'Enable scripts for this session' });
   if (await button.count()) { await button.first().click(); await kit.settle(600); }
@@ -187,7 +155,7 @@ try {
   });
 
   const blinkAt = await optionAt(ids.Blink, 'opt_3');
-  const blink = await opacityRun(ids.Blink, 0.6, () => page.mouse.click(...blinkAt));
+  const blink = await opacityRun(page, inPreview(ids.Blink), 0.6, () => page.mouse.click(...blinkAt));
   check('Choosing: Blink dims at a new choice and comes back', () => {
     assert.ok(Math.min(...blink) < 0.6, `${blink.map((o) => o.toFixed(2)).join(' ')}`);
     assert.ok(blink.at(-1) > 0.95, fmt(blink));
@@ -202,7 +170,7 @@ try {
 
   // --- Attention ---------------------------------------------------------------------------------
   ids = await open('Attention');
-  const popIn = await opacityRun(ids.PopIn, 0.4, () => kit.preview(true));
+  const popIn = await opacityRun(page, inPreview(ids.PopIn), 0.4, () => kit.preview(true));
   check('Attention: Pop in is hidden as the panel opens, then grows in', () => {
     assert.ok(popIn.length > 0 && Math.min(...popIn) < 0.4, `${popIn.map((o) => o.toFixed(2)).join(' ')}`);
     assert.ok(popIn.at(-1) > 0.95);
@@ -235,7 +203,6 @@ try {
   });
 
   // --- Thumb -------------------------------------------------------------------------------------
-  await page.clock.install();
   ids = await open('Thumb');
   await kit.preview(true);
   await kit.settle(1200);
@@ -243,9 +210,36 @@ try {
   for (const [name, key] of [['Slide', 'opt_4'], ['UnderlineGlide', 'opt_4'], ['DotHop', 'opt_4'], ['LampRun', 'opt_6']]) {
     const [rest] = await now([ids[name]]);
     const target = option(rest, key);
-    const run = groupOf(await playFrames(page, startFrames, [ids[name]], 900,
-      () => page.mouse.click(target.x, target.y)), 0);
-    const centres = run.map((f) => (f.thumb.left + f.thumb.right) / 2);
+    // The thumb travels on CSS transitions, independent of the JS clock.
+    // Capture the actual transitions as the edges change, before a slow first
+    // paint can already put the thumb inside the destination option.
+    const travel = await page.evaluateHandle(sel => {
+      const thumb = document.querySelector(sel + ' [data-choice-thumb]');
+      const centres = [];
+      const observer = new MutationObserver(async () => {
+        const edges = thumb.getAnimations().filter(a => a instanceof CSSTransition);
+        if (!edges.length) return;
+        observer.disconnect();
+        const end = Math.max(...edges.map(a => a.effect.getComputedTiming().endTime));
+        for (const edge of edges) edge.pause();
+        for (let ms = 0; ms < end; ms += 16) {
+          for (const edge of edges) edge.currentTime = ms;
+          const box = thumb.getBoundingClientRect();
+          centres.push((box.left + box.right) / 2);
+        }
+        for (const edge of edges) { edge.currentTime = 0; edge.play(); }
+        await Promise.all(edges.map(edge => edge.finished));
+        const box = thumb.getBoundingClientRect();
+        centres.push((box.left + box.right) / 2);
+        centres.done = true;
+      });
+      observer.observe(thumb, { attributes: true, attributeFilter: ['style'] });
+      return centres;
+    }, inPreview(ids[name]));
+    await page.mouse.click(target.x, target.y);
+    await page.waitForFunction(run => run.done, travel);
+    const centres = await travel.jsonValue();
+    await travel.dispose();
     const from = (rest.thumb.left + rest.thumb.right) / 2;
     const [start, end] = [target.x - target.width / 2, target.x + target.width / 2];
     check(`Thumb: ${name}'s thumb travels across to the option chosen, through those between`, () => {

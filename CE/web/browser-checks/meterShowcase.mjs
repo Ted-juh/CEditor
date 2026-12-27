@@ -40,7 +40,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { playFrames } from './playFrames.mjs';
+import { playFrames, opacityRun } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 import { doubleClick } from './pointerGestures.mjs';
 
@@ -132,10 +132,11 @@ try {
   });
   await kit.settle(400);
   const tapRest = (await now([ids.TapSweep]))[0].indicator;
-  await startFrames([ids.TapSweep], 1100);
-  await page.mouse.click(...(await centre(ids.TapSweep)));
-  await page.mouse.move(5, 5);
-  const tap = groupOf(await frames(1100), 0);
+  const tapAt = await centre(ids.TapSweep);
+  const tap = groupOf(await playFrames(page, startFrames, [ids.TapSweep], 1100, async () => {
+    await page.mouse.click(...tapAt);
+    await page.mouse.move(5, 5);
+  }), 0);
   // Back where it was, waited for rather than read off the recording's last frame: the recording's
   // 1100 ms start before the click, and a click that landed late on a busy runner left the 900 ms
   // sweep a few degrees short when it ended (CI, 2026-12-17). A needle that never returns still fails.
@@ -149,10 +150,10 @@ try {
   });
   await kit.settle(300);
   const dropAt = await centre(ids.DropOut);
-  await startFrames([ids.DropOut], 1300);
-  await doubleClick(page, dropAt);
-  await page.mouse.move(5, 5);
-  const drop = groupOf(await frames(1300), 0);
+  const drop = groupOf(await playFrames(page, startFrames, [ids.DropOut], 1300, async () => {
+    await doubleClick(page, dropAt);
+    await page.mouse.move(5, 5);
+  }), 0);
   check('Needle: a double-click drops Drop out and it climbs back', () => assert.ok(looks(drop) > 6, `${looks(drop)} needles`));
   await startFrames([ids.Shiver], 1200);
   const shiver = groupOf(await frames(1200), 0);
@@ -163,9 +164,9 @@ try {
 
   // --- Attention -----------------------------------------------------------------------------------
   ids = await open('Attention');
-  const attention = await playFrames(page, startFrames, [ids.PopIn, ids.Pulse], 1800, () => kit.preview(true));
-  const popIn = groupOf(attention, 0).map((g) => g.opacity);
-  const pulse = groupOf(attention, 1).map((g) => g.width);
+  const popIn = await opacityRun(page, inPreview(ids.PopIn), 0.4, () => kit.preview(true));
+  await startFrames([ids.Pulse], 1800);
+  const pulse = groupOf(await frames(1800), 0).map(g => g.width);
   check('Attention: Pop in is hidden as the panel opens, then grows in; Pulse swells and settles', () => {
     assert.ok(Math.min(...popIn) < 0.4 && popIn.at(-1) > 0.95, fmt(popIn));
     assert.ok(Math.max(...pulse) / Math.min(...pulse) > 1.02, `${Math.min(...pulse)} to ${Math.max(...pulse)}`);
