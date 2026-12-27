@@ -75,10 +75,24 @@ void MidiOutputs::runSender()
             continue;   // queued for an output that has since changed
         guard.unlock();
 
+        if (pauseAfterTake)
+            pauseAfterTake();
+
         std::string error;
         {
             std::lock_guard sending (outLock);
-            error = sendNow (next.bytes);
+            // The output may have changed between taking the message and taking the output: look
+            // again now that it cannot. Every change goes through close(), which moves the
+            // generation on before it touches the output, so an unchanged generation means this is
+            // still the output the message was queued for. (outLock, then queueLock: close() and
+            // install() never hold one while taking the other.)
+            bool stillMeant;
+            {
+                std::lock_guard look (queueLock);
+                stillMeant = next.generation == generation && outputOpen;
+            }
+            if (stillMeant)
+                error = sendNow (next.bytes);
         }
 
         guard.lock();

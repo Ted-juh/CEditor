@@ -271,6 +271,69 @@ static void thruNeverWaitsForASlowOutput()
     CHECK (outputs.send (later) == MidiOutputs::describeNothingChosen());
 }
 
+static void aMessageTakenForOneOutputNeverReachesTheNext()
+{
+    // Codex's case: the sender has taken a SysEx for output A off the queue and is held up before
+    // it takes the output; meanwhile the person picks output B. When the sender goes on, the SysEx
+    // must not go to B. Only what was passed on after the change does.
+    using namespace std::chrono_literals;
+    std::mutex m;
+    std::condition_variable cv;
+    bool paused = false, resume = false;
+    std::vector<std::string> sentTo;
+
+    MidiOutputs outputs ({});
+    int pauses = 0;
+    outputs.pauseAfterTakeForTests ([&]
+    {
+        if (pauses++ != 0)
+            return;
+        std::unique_lock g (m);
+        paused = true;
+        cv.notify_all();
+        cv.wait (g, [&] { return resume; });
+    });
+    auto sinkNamed = [&] (std::string name)
+    {
+        return [&, name] (std::span<const uint8_t> b)
+        {
+            std::lock_guard g (m);
+            sentTo.push_back (name + ":" + std::to_string (b[1]));
+            return std::string();
+        };
+    };
+
+    outputs.openForTests (sinkNamed ("A"));
+    outputs.setThruInputs ({ 1 });
+    const std::vector<uint8_t> forA { 0xF0, 0x0A, 0xF7 }, marker { 0x90, 0x0B, 0x40 };
+    outputs.forward (1, forA);
+    {
+        std::unique_lock g (m);
+        CHECK (cv.wait_for (g, 2s, [&] { return paused; }));
+    }
+
+    outputs.openForTests (sinkNamed ("B"));   // the output changes while the sender is held up
+    outputs.forward (1, marker);
+    {
+        std::lock_guard g (m);
+        resume = true;
+    }
+    cv.notify_all();
+
+    for (int i = 0; i < 200; ++i)
+    {
+        {
+            std::lock_guard g (m);
+            if (! sentTo.empty())
+                break;
+        }
+        std::this_thread::sleep_for (5ms);
+    }
+    std::this_thread::sleep_for (50ms);
+    std::lock_guard g (m);
+    CHECK (sentTo == std::vector<std::string> ({ "B:11" }));
+}
+
 static void thruPassesMessagesOnInOrder()
 {
     using namespace std::chrono_literals;
@@ -618,6 +681,7 @@ int main()
     midiOutputsNeverThrowWhateverTheSystem();
     thruNeverWaitsForASlowOutput();
     thruPassesMessagesOnInOrder();
+    aMessageTakenForOneOutputNeverReachesTheNext();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);
     return failures == 0 ? 0 : 1;

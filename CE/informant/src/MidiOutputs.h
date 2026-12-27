@@ -97,6 +97,10 @@ public:
     using Sink = std::function<std::string (std::span<const uint8_t>)>;
     void openForTests (Sink sink);
 
+    /** For the tests: called on the sender thread between taking a message off the queue and
+        taking the output to send it, the moment an output can change under it. */
+    void pauseAfterTakeForTests (std::function<void()> pause)   { pauseAfterTake = std::move (pause); }
+
     static std::string describeNothingChosen();
     static std::string describeNotOpen (const std::string& label);
     static std::string describeHeld (const std::string& label);
@@ -135,6 +139,8 @@ private:
     mutable std::mutex outLock;
     std::unique_ptr<libremidi::midi_out> out;
     Sink sink;                    // set instead of `out` by openForTests
+
+    std::function<void()> pauseAfterTake;   // set before anything is forwarded
 
     std::thread sender;           // last: started once everything above exists, joined first
 };
