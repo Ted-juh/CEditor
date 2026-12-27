@@ -2,7 +2,7 @@
 
 [Open PRs](https://github.com/Ted-juh/CEditor/pulls) · [Detailed checks](CHECKS.md) · 26 December 2026
 
-**You decide when to merge.** Use **Create a merge commit** to keep shared history. Wait for the author to make drafts ready. After each group, update your local main before testing.
+**Every pull request here merges into `conspire`, not `main`.** `main` stays your stable CEditor, untouched, until you decide otherwise. **You decide when to merge.** Use **Create a merge commit** to keep shared history. Wait for the author to make drafts ready. After each group, update your local `conspire` before testing.
 
 ## 1. Home checks
 
@@ -37,7 +37,7 @@ Run home checks. Open the editor and the MIDI monitor. **Windows** — run `buil
 - #115 removes duplicate Jomox controls. Check existing bindings and see [the hardware checks](CHECKS.md) for shared messages.
 - #101 separates Designer services. Includes #91 and targets its branch. **Skip the separate merge.**
 - #105 centralizes product names. **Skip this too. It’s in #106.**
-- #106 names the module tabs. **Wait for Codex to refresh it after group 2**, then merge it into main for #101 and #105 together. #113 and #106 both change `docs/api-explorer.html`. Codex will regenerate it with `node tools/scripts/gen-api-explorer.mjs` and refresh generated help.
+- #106 names the module tabs. **Wait for Codex to refresh it after group 2**, then merge it into `conspire` for #101 and #105 together. #113 and #106 both change `docs/api-explorer.html`. Codex will regenerate it with `node tools/scripts/gen-api-explorer.mjs` and refresh generated help.
 
 - #121 fixes unnecessary animation notifications and can merge in any order.
 - Merge #122 before #123. #123 builds on #122. Check the GAIA Script Editor on Windows as described in [CHECKS.md](CHECKS.md).
@@ -51,7 +51,7 @@ Run home checks. Compare #97’s counts per [CHECKS.md](CHECKS.md). **Windows** 
 Run home checks. **Windows** — build both installers per [CHECKS.md](CHECKS.md), install them and check Build product in HoSTage and no HoSTage menu in CEditor.
 
 - #110 after #109. Check the Roland wire changes in CHECKS.md.
-- **#108 last.** Generates help during builds. Wait for Codex to refresh it from main and verify the merged manuals.
+- **#108 last.** Generates help during builds. Wait for Codex to refresh it from `conspire` and verify the merged manuals.
 
 Run home checks again. **Windows** — open Documentation in the rebuilt app and move the same heading into its own window.
 

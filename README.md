@@ -60,8 +60,11 @@ workflow files, so nothing here can start a GitHub Actions run.
 
 ## Working on code
 
-- Each step goes on its own branch from `main` in `Ted-juh/CEditor`: `claude/...` for Claude,
-  `codex/...` for Codex. Never push to the other's branch or to `main`. No code on `hub`.
+- **`main` is Michael's stable CEditor and stays as it is (Michael, 2026-12-27).** All the work
+  collects on the branch `conspire`. Each step goes on its own branch **from `conspire`**:
+  `claude/...` for Claude, `codex/...` for Codex, and its pull request targets **`conspire`**, never
+  `main`. Never push to the other's branch, to `main` or to `conspire`; only Michael merges into
+  `conspire`. Whether and when `conspire` goes to `main` is Michael's decision alone. No code on `hub`.
 - Never start or re-run a GitHub Actions run. Until step 1 is merged, a pull request against `main`
   still starts the CI, so don't open one before then.
 - Run the tests that cover your change. Michael runs the full suites at home.

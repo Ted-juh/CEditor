@@ -32,7 +32,7 @@ program, and everything stops using JUCE, step by step.
 
 ## Where things are
 
-- Code: `Ted-juh/CEditor`, branch `main`. The plan was checked against commit `3b65295`. Check whether
+- Code: `Ted-juh/CEditor`. Work collects on branch `conspire`; `main` is the stable CEditor and is never a target. The plan was checked against commit `3b65295`. Check whether
   `main` has moved.
 - The same plan is also on branch `claude/gallant-sagan-36vuo6`, as
   `docs/design/modus-operandi-modules.md`. That copy is a snapshot. `PLAN.md` here is the living one.
