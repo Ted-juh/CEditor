@@ -107,6 +107,19 @@ async function sampleUntil(ids, ms, seen, read = sample) {
   for (let more = 0; more < 4 && !seen(runs); more += 1) (await read(ids, ms, 16)).forEach((run, i) => runs[i].push(...run));
   return runs;
 }
+async function sampleOnClock(ids, duration, seen) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    const read = async (controls, ms, interval) => {
+      const recording = sample(controls, ms, interval);
+      await page.clock.runFor(ms + 16);
+      return recording;
+    };
+    return await sampleUntil(ids, duration, seen, read);
+  } finally {
+    await page.clock.resume();
+  }
+}
 /**
  * Whether a run walked `cycle` (the steps in the order they come, round and round), a step every `per`
  * ms. The step drawn is read off the clock, so a page that draws nothing for longer than a step leaves
@@ -173,19 +186,8 @@ try {
     await kit.settle(300);
     // A 112 BPM step lasts only 134 ms. Draw every frame on one clock,
     // including extra windows if Random has not visited ten cells yet.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    let walk;
-    try {
-      const read = async (controls, ms, interval) => {
-        const recording = sample(controls, ms, interval);
-        await page.clock.runFor(ms + 16);
-        return recording;
-      };
-      walk = await sampleUntil([ids.Run, ids.RunPingPong, ids.RunRandom], 3000,
-        (runs) => runs.every((run) => steps(run).size >= 10), read);
-    } finally {
-      await page.clock.resume();
-    }
+    const walk = await sampleOnClock([ids.Run, ids.RunPingPong, ids.RunRandom], 3000,
+      (runs) => runs.every((run) => steps(run).size >= 10));
     await shot('seq-1-demo');
     const quiet = await page.evaluate(() => window.__backendEvents.filter((e) => e.name === 'triggerRawMidiAction').length);
     check('Demo: each walks by itself in Preview', () => {
@@ -224,14 +226,9 @@ try {
       return heads.filter((h) => { const cols = (h.x - heads[0].x) / h.w; return Math.abs(cols - Math.round(cols)) > 0.02; }).length;
     };
     const fading = (samples) => samples.filter((s) => s.comet.length >= 2);
-    const run = await sampleUntil([ids.Line, ids.Glide, ids.Comet, ids.Ring], 2000, (runs) => fading(runs[2]).length > 10);
-    // At the panel's tempo a glide lasts 84 ms, and a page drawing slower than that (8x CPU throttling)
-    // never draws one: there the walk is slowed, for the longest glide there is (GLIDE_MS, 140 ms).
-    const slowed = !between(run[1]);
-    if (slowed) {
-      await kit.set(ids.Glide, { 'StepSequencer.bpm': 40 });
-      [run[1]] = await sampleUntil([ids.Glide], 2000, ([samples]) => between(samples) > 0);
-    }
+    // The 84 ms glide can pass between real frames. Draw every frame at
+    // the panel's original tempo so a jumping head cannot pass as a glide.
+    const run = await sampleOnClock([ids.Line, ids.Glide, ids.Comet, ids.Ring], 2000, (runs) => fading(runs[2]).length > 10);
     await shot('seq-2-playhead');
     check('Playhead: a line marks the step, and rings outline its cells, one a row', () => {
       assert.ok(run[0].every((s) => s.head?.tag === 'line'), JSON.stringify(run[0][3]));
@@ -243,9 +240,9 @@ try {
       // in. A busy page draws fewer, and shows hardly more places than steps: there it has to have been
       // seen between two columns, where a head that jumps never is.
       const perStep = run[1].length / Math.max(1, run[1].filter((s, i, a) => i > 0 && s.step !== a[i - 1].step).length);
-      const busy = slowed || perStep < 3;
+      const busy = perStep < 3;
       const off = between(run[1]);
-      if (busy) console.log(`  ..  Glide: ${perStep.toFixed(1)} frames a step${slowed ? ' at 40 BPM' : ''}; held to being seen between columns (${off} times)`);
+      if (busy) console.log(`  ..  Glide: ${perStep.toFixed(1)} frames a step; held to being seen between columns (${off} times)`);
       assert.ok(off > 0 && (busy || xs.size > steps(run[1]).size * 1.5), `${xs.size} places for ${steps(run[1]).size} steps, ${off} between columns, ${perStep.toFixed(1)} frames a step`);
       const tail = fading(run[2]);
       assert.ok(tail.length > 10 && tail.some((s) => Math.max(...s.comet) > 2 * Math.min(...s.comet)), JSON.stringify(run[2][5]?.comet));
