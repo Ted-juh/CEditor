@@ -112,3 +112,5 @@ On Windows, verify the duplicate save fails without overwriting the original and
 ## #135 · INFOrmant Interrogate
 
 Leave MIDI thru off. Choose the synth output and open its return input. Use “Who is there?” and verify the identity reply, then disconnect the return and check the two-second timeout. With a profile that explicitly supports a current patch request, reconnect the return, ask for the current patch and check the incoming SysEx. No bank or numbered program request should be sent.
+
+For #135 with a DeepMind set to device ID 3 and a profile default of 0, check that a single reply shows “device ID 3, from its reply” and the request is `F0 00 20 32 20 03 03 F7`. After a new scan with no reply or two replies on that input, verify the displayed ID returns to 0. Also check a Korg minilogue xd on hardware to confirm its identity ID works for its current program request.
