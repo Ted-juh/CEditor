@@ -128,3 +128,8 @@ JACK is gone from INFOrmant (2026-12-27), and the container has no sound hardwar
 2. Unplug the USB cable: the input says it is waiting. Plug it back in: it reopens by itself, no click.
 3. Choose the synth as the output and press **Send a test note**: it plays middle C.
 4. Mark the input for thru, with a second program (a DAW, or `aseqdump -p "INFOrmant Out"`) on the output: what you play arrives there.
+
+
+## #141 · Preview old traces on each PC
+
+Before installing replacements, close the old programs. Run `node tools/scripts/mo-old-traces.mjs` **without `--remove` first** on each PC and read every item. Keep independent backups. For each confirmed source directory, run `node tools/scripts/mo-convert-copies.mjs SOURCE NEW_FOLDER` into a separate new folder outside the sources. Inspect the copies. Old conversions without a .mo-conversion.json report need a fresh run. Only when ready, repeat the preview command with `--remove` and one `--copies NEW_FOLDER` per source. Review-only items stay untouched. Uninstallers can make irreversible changes.
