@@ -46,3 +46,5 @@ working, ready for review, merged.
 | 12 | Exported plugins without JUCE | | free | | Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
+| 15 | A clean repository (proposed) | checklist: codex | proposed | PLAN.md step 15 | after the merges settle |
+| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | proposed | PLAN.md step 16 | list only until Michael asks |

@@ -674,6 +674,36 @@ See 7.4. The plugin worker keeps JUCE in this step.
 - A large preset library goes through the auditioner as it does today (`CLAUDE.md` describes the
   Surge XT run).
 
+### Step 15 (proposed): a clean repository for the new programs
+
+Michael's decision (2026-12-27): `Ted-juh/CEditor` becomes private later, and CONspire, its modules and
+HoSTage move to a new repository of their own, without CEditor's history or the dated design records.
+
+1. A checklist first, changing nothing: what goes across (code, tests, tools, vendored libraries with
+   their `VENDORED.md`, current docs), what stays (history, `docs/design/`, the old installers), and
+   what breaks when it moves (the update check's address, release downloads, links in the docs, the
+   design-record pointers in code comments).
+2. The design-record pointers: either drop them or rewrite them to a short "why" in the comment itself.
+   Michael chooses.
+3. The owner makes the repository and its name. Then one import commit from `conspire`, and the
+   checklist's links fixed.
+4. Licence and notices carried across unchanged (section 10).
+
+**Done when:** the new repository builds and its tests pass from a fresh clone, and nothing in it names
+the old repository except where on purpose.
+
+### Step 16 (proposed): a clean start on the owner's PCs
+
+Michael's goal (2026-12-27): no trace of CEditor or the old HoSTage on his Windows and Linux PCs, then
+fresh installs of CONspire, HoSTage and INFOrmant.
+
+1. A script that lists every old trace (data folders, settings, installed programs and their
+   uninstallers, exported plug-ins, shortcuts, file associations, menu entries, downloaded toolchains),
+   with where each name comes from in the old code. It removes nothing.
+2. Removal only when asked, only after the converter (#96) has copied what he keeps, and through each
+   program's own uninstaller. It never touches the new programs' folders.
+3. The copies are the test material for the fresh installs.
+
 ## 10. Licences
 
 - Everything is under AGPLv3 today because of JUCE (`docs/license-decision.md`). That stays so until the
