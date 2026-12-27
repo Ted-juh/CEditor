@@ -185,7 +185,7 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
       install(app);
       const version = read(join(system, 'var/lib/dpkg/status'))?.split(/\n\n/).find(block =>
         /^Package: hostage$/m.test(block) && /^Status: install ok installed$/m.test(block))?.match(/^Version: (.+)$/m)?.[1];
-      if (version) schedule(app, 'uninstall Debian package', { version });
+      if (version) schedule(app, 'uninstall Debian package', { version, noCopy: true });
       for (const name of ['usr/bin/hostage', 'usr/share/applications/hostage.desktop', 'usr/share/icons/hicolor/scalable/apps/hostage.svg'])
         add(join(system, name), 'HoSTage package file', 'Old package ' + (version || '(version unknown)'));
     }

@@ -185,12 +185,11 @@ test('reject links, a forged destination and a replacement nested in old data', 
 });
 
 test('only the old Debian package uses dpkg, never a new manifest with the same package name', t => {
-  const { context, put, scan, path, copy } = fixture(t);
+  const { context, put, scan, path } = fixture(t);
   put('var/lib/dpkg/status', 'Package: hostage\nStatus: install ok installed\nVersion: 1\n');
   put('usr/lib/hostage/hostage.json', manifest(old));
-  const dest = copy('usr/lib/hostage');
   const calls = [];
-  removeTraces(context, [dest], (exe, args) => calls.push([exe, args]));
+  removeTraces(context, [], (exe, args) => calls.push([exe, args]));
   assert.deepEqual(calls, [['/usr/bin/dpkg', ['--remove', 'hostage']]]);
   assert.ok(existsSync(path('usr/lib/hostage/hostage.json')));
   put('usr/lib/hostage/hostage.json', manifest(current));
