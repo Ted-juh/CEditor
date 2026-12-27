@@ -13,7 +13,23 @@ JUCE's (Modus Operandi plan, step 3). Vendored rather than fetched so the build 
 | Licence | BSD 2-clause for libremidi's own code; MIT for the parts that came from RtMidi; BSD 2-clause for the parts that came from ModernMidi. All three texts are in `LICENSE.md`. |
 
 Kept: `CMakeLists.txt`, `cmake/`, `include/`, `src/`, `LICENSE.md`, `AUTHORS`, `README.md`, as they
-are upstream. Left out: `tests/` (34 MB), `examples/`, `book/`, `bindings/`. No local patches.
+are upstream. Left out: `tests/` (34 MB), `examples/`, `book/`, `bindings/`.
+
+## Local patch: closing a JACK port while JACK's cycle runs
+
+One local change, marked `LOCAL PATCH` in `include/libremidi/backends/jack/helpers.hpp`,
+`jack/midi_in.hpp`, `jack/midi_out.hpp`, `jack_ump/midi_in.hpp` and `jack_ump/midi_out.hpp`.
+
+In v5.4.3, closing a JACK port can crash in libjack's own thread: the process callback checks the
+port and then `process()` reads it again, and `close_port()` can clear it in between; and its wait
+for the running cycle (`semaphore_pair_lock`) does not wait, because every earlier cycle has already
+released the semaphore it waits on. INFOrmant's JACK end-to-end test crashed this way, about one
+run in thirty, as its ports closed. The patch reads the port once in each `process()`, and marks the
+cycle (`in_cycle`) before the callback reads the port, so that `do_close_port()` waits for a cycle
+that may still use it before unregistering it. Upstream's main line fixed the same thing after
+v5.4.3 (`process(jack_port_t* port, ...)`, and a `port_state` with `in_cycle`). Drop this patch when
+updating to a release that has that fix. Only the JACK back-end is touched, and INFOrmant uses JACK
+only when built with `INFORMANT_JACK=ON`.
 
 ## How INFOrmant builds it
 

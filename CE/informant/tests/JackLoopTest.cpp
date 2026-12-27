@@ -153,7 +153,26 @@ int main()
     CHECK (synth.has_value() && synth->open && synth->id > 0);
     const int id = synth ? synth->id : 0;
 
-    std::this_thread::sleep_for (200ms);   // JACK connects on its next cycles
+    // A JACK connection made a moment ago may not carry a message yet: one sent before it does is
+    // lost, and how long that takes depends on the machine's load (a fixed 200 ms pause failed one
+    // run in about twelve with every core busy). So rather than wait a fixed time, send a controller
+    // (CC 127) until one arrives from the port, then let any stragglers in and drop them.
+    auto inputCarries = [&] (libremidi::midi_out& from, int portId)
+    {
+        for (int i = 0; i < 100; ++i)
+        {
+            from.send_message (0xB0, 0x7F, 0x00);
+            for (auto& m : collect (queue, 1, 100ms))
+                if (m.portId == portId)
+                {
+                    collect (queue, 1000, 300ms);
+                    return true;
+                }
+        }
+        return false;
+    };
+
+    CHECK (inputCarries (*sender, id));
     sender->send_message (0x90, 0x3C, 0x64);
     sender->send_message (0xB0, 0x4A, 0x40);
     sender->send_message (std::vector<unsigned char> { 0xF0, 0x41, 0x10, 0x42, 0x12, 0xF7 });
@@ -177,25 +196,6 @@ int main()
     inputs.setPortWanted (synthName, false);
     sender->send_message (0x90, 0x40, 0x64);
     CHECK (collect (queue, 1, 500ms).empty());
-
-    // A JACK connection made a moment ago may not carry a message yet: one sent before it does is
-    // lost, and how long that takes depends on the machine's load (a fixed 200 ms pause failed one
-    // run in about twelve with every core busy). So rather than wait a fixed time, send a controller
-    // (CC 127) until one arrives from the port, then let any stragglers in and drop them.
-    auto inputCarries = [&] (libremidi::midi_out& from, int portId)
-    {
-        for (int i = 0; i < 100; ++i)
-        {
-            from.send_message (0xB0, 0x7F, 0x00);
-            for (auto& m : collect (queue, 1, 100ms))
-                if (m.portId == portId)
-                {
-                    collect (queue, 1000, 300ms);
-                    return true;
-                }
-        }
-        return false;
-    };
 
     // Ticked again, then the synth goes away and comes back: it is reopened without a click.
     // This does what the app does: reconcile the moment the observer says something changed
@@ -259,7 +259,10 @@ int main()
         synth = find (inputs.ports(), "Test Synth");
         CHECK (second && second->open && synth && synth->open && second->id != synth->id);
 
+        // Both, after the graph changed: Other Synth's connection is new, and Test Synth's was seen
+        // to drop a message sent just after another port was opened (Codex, 1 run in 4).
         CHECK (inputCarries (*other, second->id));
+        CHECK (inputCarries (*sender, synth->id));
         sender->send_message (0x90, 0x30, 0x01);
         other->send_message (0x90, 0x31, 0x02);
         auto both = collect (queue, 2, 3s);

@@ -87,7 +87,11 @@ public:
         .absolute_is_monotonic = true,
         .has_samples = true,
     };
-    void* buff = jack_port_get_buffer(this->port, nframes);
+    // LOCAL PATCH: read the port once; it may be cleared by close_port at any moment.
+    jack_port_t* const port = this->port;
+    if (port == nullptr)
+      return 0;
+    void* buff = jack_port_get_buffer(port, nframes);
 
     // Timing
     jack_nframes_t current_frames{};

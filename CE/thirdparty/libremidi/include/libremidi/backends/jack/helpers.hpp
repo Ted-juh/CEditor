@@ -5,9 +5,11 @@
 #include <libremidi/detail/semaphore.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <thread>
 
 NAMESPACE_LIBREMIDI
 {
@@ -115,6 +117,12 @@ struct jack_helpers : jack_client
 
   semaphore_pair_lock thread_lock;
 
+  // LOCAL PATCH (INFOrmant, see CE/thirdparty/libremidi/VENDORED.md): true while the process
+  // callback runs. Set before the callback reads the port, so do_close_port can wait for a cycle
+  // that read the port before it was cleared; thread_lock alone does not wait (its semaphore is
+  // already released by every earlier cycle). Upstream's own fix (after v5.4.3) does the same.
+  std::atomic<bool> in_cycle{false};
+
   jack_helpers()
   {
     static std::atomic_int64_t instance{};
@@ -164,15 +172,13 @@ struct jack_helpers : jack_client
 
         jack_set_process_callback(this->client, +[](jack_nframes_t nf, void* ctx) -> int {
           auto& self = *static_cast<Self*>(ctx);
-          jack_port_t* port = self.port;
-
-          // Is port created?
-          if (port == nullptr)
-            return 0;
-
-          self.process(nf);
+          // LOCAL PATCH: mark the cycle first; process() reads the port once and checks it.
+          self.in_cycle.store(true);
+          if (self.port != nullptr)
+            self.process(nf);
 
           self.thread_lock.check_client_released();
+          self.in_cycle.store(false);
           return 0;
         }, &self);
         jack_activate(this->client);
@@ -236,6 +242,11 @@ struct jack_helpers : jack_client
 
     // 2. Signal through the semaphore and wait for the signal return
     this->thread_lock.prepare_release_client();
+
+    // LOCAL PATCH: wait for a cycle that may have read the port before it was cleared.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    while (this->in_cycle.load() && std::chrono::steady_clock::now() < deadline)
+      std::this_thread::sleep_for(std::chrono::microseconds(100));
 
     // 3. Now we are sure that the client is not going to use the port anymore
     int err = jack_port_unregister(this->client, port_ptr);
