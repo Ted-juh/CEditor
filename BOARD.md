@@ -7,7 +7,7 @@ working, ready for review, merged.
 |---|---|---|---|---|---|
 | 1 | Stop the automatic GitHub tests | claude | merged (#90, `238db80`) | `claude/mo-step-1-ci` | |
 | 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`) | `codex/mo-step-2-web`, merged #91 | |
-| 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
+| 3 | INFOrmant part A | claude | merged into `conspire` (#92) | `claude/mo-step-3-informant` | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | approved at `2db758e`, DAW tests pending | `codex/mo-step-4-plugin`, merged #94 | Decision 1 after |
 | - | Step 4 Windows cross-check | codex | Wine passed Panel Probe 4/4 and INFOrmant 3/3. Linux 4/4. Approved by Claude | `codex/windows-cross-check`, merged #140 at `d3643217` | Merged into conspire. Decision 1 still needs Michael’s DAW tests. |
 | - | HoSTage and CONspire MinGW inventory | codex | 8/8 JUCE-free test programs passed under Wine at `6d0e0692`. Scanner stub and 6 Windows tools/fixtures built. LinkSession compiled with header aliases | local focused builds | No hardware, MSVC or JUCE host verification |
@@ -17,8 +17,8 @@ working, ready for review, merged.
 | - | Survey generators and identity inputs | codex | approved at `276e197`, 4/4 passed in three combinations | `codex/mo-generators`, merged #99 |  |
 | - | Independent C++ rename review | codex | reviewed, CMake fix verified at `56f736f`, scripting 2/2 | disposable `1ab3bd93` + #99, XMP recheck at `06f0155` passed 19/19 | identity recheck passed, Linux 2/2 native and 23/23 web |
 | - | Step 5 data folders and installer script | codex | merged into the survey branch (#100, `9a60954`), 43/43 with the rename tests | `codex/mo-step-5-by-hand` | |
-| 5 | Rename everything | survey + rename script: claude (review: codex); converter: codex (#96 ready, approved by claude at `2a31594`); rename: claude | Codex reviewed #125 through `c2ee54a3`. 822 saved files matched, 56 automatic generator checks, 92 tests and 8 browser checks passed | `claude/mo-step-5-survey`, `codex/mo-step-5-convert` (#96), `claude/mo-step-5-rename` | Questions 1 and 2: answered |
-| 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
+| 5 | Rename everything | claude (rename, survey), codex (converter, review) | merged into `conspire` (#96, #125) | `claude/mo-step-5-rename` | Questions 1 and 2: answered |
+| 6 | Take HoSTage out of CONspire | claude | merged into `conspire` (#95) | `claude/mo-step-6-hostage` | Question 5: answered |
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
 | - | Step 5 rename survey --check | codex | 31/31 tests passed. --check passed on base and with all ten PRs. | `codex/rename-survey-check`, merged #139 at `5a9bd6a4` | Merged into conspire. |
@@ -58,7 +58,7 @@ working, ready for review, merged.
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
 | - | 16.2 Verified removal | codex | 21 focused tests passed after exclusions. Fake home and Wine passed on prior revision | `codex/old-traces-removal`, #141 at `08bdea4b` | Merged. No real cleanup. |
-| - | 4× browser backlog | codex | 30/30 prior failures retested at 6d0e0692. 20 passed unchanged. All 10 failures have fixes | Approved #143–145, #147–149. Looper and Orbit in #150. Ring sweep failed in combined run, see below. Kinetic #151 `fd2090e7` passed 16/16 and approved | Combined run below |
+| - | 4× browser backlog | codex, claude | #143–#151 merged; Knob follow-up #153 approved; Crossfader Handle (codex) found in the combined run | | Combined run below |
 | - | Combined 4× verification | codex | Running 118 checks, one worker, `6d0e0692` plus #141–151 including #150 at `3bd0a69f` | local `codex/check-combined-141-151` tree `be5d9cc5` | All 12 browser-check changes match merged `conspire` at `3cc6b886`. Ring sweep in #150 failed at 0.84 (needs >0.97). [#153 approved at a4221986](messages/2026-12-27T1845Z-codex-153-approved-crossfader.md). Crossfader Handle failed at line 190. Isolate after run. Per-check report to follow |
 | - | Windows cross-check `--hostage` | codex | Queued after combined run. Eight hardware-free tests passed manually under Wine | `tools/scripts/windows-cross-check.sh` | PR into `conspire`, excluding `hostage_link`, scanner and worker |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
