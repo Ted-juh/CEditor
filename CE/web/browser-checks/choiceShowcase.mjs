@@ -79,7 +79,7 @@ async function trustScripts() {
  * motion), its label's width, its pieces and its ink. Sampled in the page a frame at a time from
  * `startFrames` till `ms` later; `frames` hands them back.
  */
-const startFrames = (ids, ms, { onPress, onMount, groupOnly, chosenKey } = {}) => page.evaluate(({ sels, ms, onPress, onMount, groupOnly, chosenKey }) => {
+const startFrames = (ids, ms, { onPress, onMount, sceneTimeline, chosenKey } = {}) => page.evaluate(({ sels, ms, onPress, onMount, sceneTimeline, chosenKey }) => {
   window.__frames = [];
   let t0 = performance.now();
   const snap = (sel) => {
@@ -88,7 +88,7 @@ const startFrames = (ids, ms, { onPress, onMount, groupOnly, chosenKey } = {}) =
     const r = el.getBoundingClientRect();
     // Together needs just the group's own box and opacity. Reading every
     // option's style and geometry on every frame can hide an entire pulse.
-    if (groupOnly) return { width: r.width, opacity: Number(getComputedStyle(el).opacity) };
+    if (sceneTimeline) return { width: r.width, opacity: Number(getComputedStyle(el).opacity) };
     const thumb = el.querySelector('[data-choice-thumb]')?.getBoundingClientRect();
     const options = [...el.querySelectorAll('[data-choice-key]')].map((o) => {
       const or = o.getBoundingClientRect();
@@ -112,6 +112,14 @@ const startFrames = (ids, ms, { onPress, onMount, groupOnly, chosenKey } = {}) =
     t0 = performance.now();
     requestAnimationFrame(sample);
   };
+  const sampleTimeline = (animations) => {
+    for (const animation of animations) animation.pause();
+    for (let t = 0; t <= ms; t += 20) {
+      for (const animation of animations) animation.currentTime = t;
+      window.__frames.push({ t, groups: sels.map(snap) });
+    }
+    for (const animation of animations) animation.finish();
+  };
   if (chosenKey) {
     // A single slow frame can outlast Pop or Press In. Catch the chosen
     // option's CSS animation at creation and measure its actual geometry
@@ -122,24 +130,26 @@ const startFrames = (ids, ms, { onPress, onMount, groupOnly, chosenKey } = {}) =
       const animations = chosen?.getAnimations({ subtree: true }).filter(a => a.animationName?.startsWith('ce-kf-'));
       if (!animations?.length) return;
       observer.disconnect();
-      for (const animation of animations) animation.pause();
-      for (let t = 0; t <= ms; t += 20) {
-        for (const animation of animations) animation.currentTime = t;
-        window.__frames.push({ t, groups: sels.map(snap) });
-      }
-      for (const animation of animations) animation.finish();
+      sampleTimeline(animations);
     });
     observer.observe(group, { attributes: true, childList: true, subtree: true });
-  } else if (onPress) window.addEventListener('pointerdown', begin, { once: true, capture: true });
-  else if (onMount) {
-    const mounting = new MutationObserver(() => {
-      if (!sels.every(sel => document.querySelector(sel))) return;
-      mounting.disconnect();
-      begin();
+  } else if (sceneTimeline || onMount) {
+    // A slow frame can span a whole pulse. Catch the scene at creation
+    // and step all groups together, preserving each clip's own delay.
+    // Appear animates the individual options and letters inside each group.
+    const animations = sel => document.querySelector(sel)?.getAnimations({ subtree: !!onMount }) ?? [];
+    const existing = new Set(sels.flatMap(animations));
+    const scene = new MutationObserver(() => {
+      const tracks = sels.map(sel => animations(sel)
+        .filter(a => !existing.has(a) && (a.animationName?.startsWith('ce-kf-') || (onMount && a.animationName?.startsWith('ce-tx-')))));
+      if (tracks.some(group => !group?.length)) return;
+      scene.disconnect();
+      sampleTimeline(tracks.flat());
     });
-    mounting.observe(document.body, { childList: true, subtree: true });
-  } else begin();
-}, { sels: ids.map(inPreview), ms, onPress, onMount, groupOnly, chosenKey });
+    scene.observe(document.body, { attributes: true, childList: true, subtree: true });
+  } else if (onPress) window.addEventListener('pointerdown', begin, { once: true, capture: true });
+  else begin();
+}, { sels: ids.map(inPreview), ms, onPress, onMount, sceneTimeline, chosenKey });
 const completedFrames = async ms => {
   await page.waitForFunction(ms => window.__frames.at(-1)?.t >= ms, ms, { timeout: 10000 });
   return page.evaluate(() => window.__frames);
@@ -367,9 +377,9 @@ try {
 
   // --- Appear ------------------------------------------------------------------------------------
   ids = await open('Appear');
-  await startFrames([ids.Cascade, ids.FanOut, ids.DropIn, ids.TypewriterLabels], 2400);
+  await startFrames([ids.Cascade, ids.FanOut, ids.DropIn, ids.TypewriterLabels], 2400, { onMount: true });
   await kit.preview(true);
-  const appear = await frames(2400);
+  const appear = await completedFrames(2400);
   /** The frame at which each option is first at least half there. */
   const arrivals = (run) => run[0].options.map((o) => run.find((f) => option(f, o.key)?.opacity > 0.5)?.t ?? Infinity);
   const ascending = (list) => list.every((t, k) => k === 0 || t >= list[k - 1]);
@@ -456,7 +466,7 @@ try {
   // --- Together ----------------------------------------------------------------------------------
   ids = await open('Together');
   const lane = (key) => [1, 2, 3, 4, 5].map((k) => ids[`${key}${k}`]);
-  await startFrames(lane('CascadeIn'), 2000, { onMount: true, groupOnly: true });
+  await startFrames(lane('CascadeIn'), 2000, { sceneTimeline: true });
   await kit.preview(true);
   const cascadeIn = await completedFrames(2000);
   check('Together: Cascade in brings each group in after the last as the panel opens', () => {
@@ -495,7 +505,7 @@ try {
     };
     requestAnimationFrame(look);
   }), `${inPreview(ids.Ripple1)} [data-choice-key="opt_2"]`);
-  await startFrames(lane('Ripple'), 2000, { onPress: true, groupOnly: true });
+  await startFrames(lane('Ripple'), 2000, { sceneTimeline: true });
   await page.mouse.click(...target);
   await page.mouse.move(5, 5);
   const ripple = await completedFrames(2000);
