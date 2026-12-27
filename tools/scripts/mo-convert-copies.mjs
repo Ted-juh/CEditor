@@ -2,8 +2,10 @@
 // node tools/scripts/mo-convert-copies.mjs <source-folder> <new-destination-folder>
 // Use an existing parent and a fresh destination outside the source. Install CE/web
 // dependencies first (npm ci there) for ZIP packages. Run on your own files only.
-// Each JSON line reports one copy. Review unrecognised entries before using it.
+// Each JSON line reports one copy or excluded directory. Review unrecognised entries before using it.
 // On error, leave the incomplete output aside and retry with a new destination.
+import { createHash } from 'node:crypto';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -24,7 +26,7 @@ const references = /^(?:file|filename|path|src|source|panel|profile|device|compo
 const marker = /CEditor|ceditor|Tedjuh|Tdjh|\.cepanel|\.ceanim/;
 const reserved = /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i;
 
-function rename(name) {
+export function rename(name) {
   for (const [from, to] of suffixes)
     if (name.endsWith(from)) return name.slice(0, -from.length) + to;
   return name;
@@ -145,21 +147,36 @@ function convertFile(name, bytes, insideZip = false) {
   return { data, report };
 }
 
-function plan(source, relative = '', output = []) {
+// Only the application's own data root has disposable downloads and browser data.
+export function excludedDirectories(source, { platform, env, home }) {
+  const windows = platform === 'win32';
+  const config = windows ? env.APPDATA || path.join(home, 'AppData/Roaming') : env.XDG_CONFIG_HOME || path.join(home, '.config');
+  if (path.relative(path.join(config, 'CEditor'), source)) return [];
+  return windows ? ['toolchains', 'WebView2'] : ['toolchains'];
+}
+
+function plan(source, excluded, log, relative = '', output = []) {
   const seen = new Set();
   for (const entry of fs.readdirSync(path.join(source, relative), { withFileTypes: true })) {
     const from = path.join(relative, entry.name);
+    if (!relative && entry.isDirectory() && excluded.some(name => !path.relative(path.join(source, name), path.join(source, entry.name)))) {
+      log(JSON.stringify({ skipped: from, reason: 'Downloaded tools or browser data' }));
+      continue;
+    }
     const to = entry.isDirectory() ? from : rename(from);
     checkPart(path.basename(to));
     claim(seen, to);
     if (!entry.isDirectory() && !entry.isFile()) throw new Error(`Unsupported link or special file: ${from}`);
     output.push({ from, to, directory: entry.isDirectory() });
-    if (entry.isDirectory()) plan(source, from, output);
+    if (entry.isDirectory()) plan(source, excluded, log, from, output);
   }
   return output;
 }
 
-export function convertCopies(source, destination, log = console.log) {
+export const receipt = '.mo-conversion.json';
+export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+export function convertCopies(source, destination, log = console.log, context = { platform: process.platform, env: process.env, home: os.homedir() }) {
   const src = fs.realpathSync(source);
   if (!destination) throw new Error('Destination must be a new folder');
   const dest = path.resolve(destination);
@@ -170,15 +187,19 @@ export function convertCopies(source, destination, log = console.log) {
     throw new Error('Destination must be outside the source folder');
   checkPart(path.basename(target));
   if (fs.existsSync(target)) throw new Error('Destination must be a new folder');
-  const items = plan(src);
+  const items = plan(src, excludedDirectories(src, context), log);
+  if (items.some(item => item.to.toLowerCase() === receipt)) throw new Error('Reserved converter report name');
+  const copies = [];
   fs.mkdirSync(target);
   let files = 0, renamed = 0, edited = 0, review = 0;
   for (const { from, to, directory } of items) {
     const out = path.join(target, to);
     if (directory) { fs.mkdirSync(out); continue; }
     try {
-      const { data, report } = convertFile(from, fs.readFileSync(path.join(src, from)));
+      const original = fs.readFileSync(path.join(src, from));
+      const { data, report } = convertFile(from, original);
       fs.writeFileSync(out, data, { flag: 'wx' });
+      copies.push({ from, to, original: digest(original), copy: digest(data) });
       log(JSON.stringify(report));
       ++files;
       if (from !== to) ++renamed;
@@ -189,6 +210,8 @@ export function convertCopies(source, destination, log = console.log) {
       throw new Error(`${from}: ${error.message}. Destination incomplete. Originals unchanged.`);
     }
   }
+  // Write last. An incomplete run cannot authorize removal.
+  fs.writeFileSync(path.join(target, receipt), JSON.stringify({ version: 1, source: src, destination: target, copies }, null, 2), { flag: 'wx' });
   return { files, renamed, edited, review };
 }
 
