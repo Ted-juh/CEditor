@@ -18,11 +18,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sampleDemo } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Kinetic/', import.meta.url);
@@ -135,9 +137,7 @@ try {
 
   if (want('ball')) {
     ids = await open('Ball');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.Squash, ids.Heat, ids.Ghosts, ids.Arrow], 4000, 25);
+    const run = await sampleDemo(kit, sample, [ids.Squash, ids.Heat, ids.Ghosts, ids.Arrow], 4000, 25);
     await shot('kinetic-2-ball');
     check('Ball: squashed and stretched, its shape changing as it flies and hits', () => assert.ok(run[0].every((s) => s.squash) && distinct(run[0], 'squash') > 20));
     check('Ball: a heat glow round it, larger the faster', () => assert.ok(run[1].every((s) => s.heat.length === 1) && distinct(run[1], 'heat') > 5));
@@ -147,9 +147,7 @@ try {
 
   if (want('walls')) {
     ids = await open('Walls');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.WallFlash, ids.ImpactRing, ids.BounceCount], 6000, 25);
+    const run = await sampleDemo(kit, sample, [ids.WallFlash, ids.ImpactRing, ids.BounceCount], 6000, 25);
     await shot('kinetic-3-walls');
     check('Walls: the wall it hits flashes, and not between', () => assert.ok(run[0].some((s) => s.wall) && run[0].some((s) => !s.wall)));
     check('Walls: a ring from the impact, and gone', () => assert.ok(run[1].some((s) => s.rings) && run[1].some((s) => !s.rings)));
@@ -161,9 +159,7 @@ try {
 
   if (want('output')) {
     ids = await open('Output');
-    await kit.preview(true);
-    await kit.settle(300);
-    const run = await sample([ids.Crosshair, ids.SpeedMeter, ids.GateLamp], 6000, 25);
+    const run = await sampleDemo(kit, sample, [ids.Crosshair, ids.SpeedMeter, ids.GateLamp], 6000, 25);
     await shot('kinetic-4-output');
     check('Output: lines from the ball to the edges where x and y are read', () => assert.ok(run[0].every((s) => s.cross === 2)));
     check('Output: a meter of how fast it goes', () => assert.ok(run[1].every((s) => s.speed.length === 1) && distinct(run[1], 'speed') > 3));
