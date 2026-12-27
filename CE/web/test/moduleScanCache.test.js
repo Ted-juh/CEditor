@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modulesUsedBy, registerExtension, unregisterExtension, clearExtensions } from '../src/CE_Application/scripting/panelApi.js';
+import { memberModule, memberPath, modulesUsedBy, registerExtension, unregisterExtension, clearExtensions } from '../src/CE_Application/scripting/panelApi.js';
 
 test('module scans follow source changes and callers cannot corrupt cached results', () => {
   const source = 'ce.midi.sendCC(1, 74, 80)';
@@ -30,4 +30,23 @@ test('installing, replacing, removing and clearing extensions invalidate module 
     clearExtensions();
     assert.deepEqual(modulesUsedBy(source), []);
   } finally { clearExtensions(); }
+});
+
+test('member paths share a read-only lookup until extensions change', () => {
+  const id = 'ce.ext.lookup';
+  const member = 'lookupExtensionVerb';
+  const before = memberModule();
+  assert.equal(memberPath(member), member);
+  try {
+    registerExtension({ id, members: [{ id: member, name: 'verb' }] });
+    const installed = memberModule();
+    assert.equal(memberPath(member), id + '.verb');
+    assert.notEqual(installed, before);
+    assert.equal(memberModule(), installed);
+    assert.ok(Object.isFrozen(installed));
+    assert.ok(Object.isFrozen(installed[member]));
+    unregisterExtension(id);
+    assert.equal(memberPath(member), member);
+    assert.equal(memberModule()[member], undefined);
+  } finally { unregisterExtension(id); }
 });

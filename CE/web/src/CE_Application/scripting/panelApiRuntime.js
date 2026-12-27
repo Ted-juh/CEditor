@@ -261,15 +261,22 @@ export function memberMapFor(moduleId) {
   return moduleMemberMap(moduleId);
 }
 
-/** MEMBER_MODULE including installed extensions. */
+let cachedMemberModule = null;
+
+/** Read-only member lookup shared until the installed extensions change. */
 export function memberModule() {
-  const out = { ...MEMBER_MODULE };
+  if (cachedMemberModule) return cachedMemberModule;
+  const out = {};
+  for (const [id, entry] of Object.entries(MEMBER_MODULE)) {
+    out[id] = Object.freeze({ ...entry });
+  }
   for (const ext of EXTENSIONS.values()) {
     for (const [shortName, memberId] of Object.entries(memberMapFor(ext.id))) {
-      out[memberId] = { module: ext.id, name: shortName };
+      out[memberId] = Object.freeze({ module: ext.id, name: shortName });
     }
   }
-  return out;
+  cachedMemberModule = Object.freeze(out);
+  return cachedMemberModule;
 }
 
 /** Every member descriptor an extension contributes, shaped like a built-in one. */
@@ -377,6 +384,7 @@ const MODULE_SCAN_CACHE_CHARS = 2_000_000;
 let sourceModuleCacheChars = 0;
 
 function invalidateModuleScan() {
+  cachedMemberModule = null;
   moduleScanMatchers = null;
   sourceModuleCache.clear();
   sourceModuleCacheChars = 0;
