@@ -60,5 +60,6 @@ working, ready for review, merged.
 | - | 16.2 Verified removal | codex | 21 focused tests passed after exclusions. Fake home and Wine passed on prior revision | `codex/old-traces-removal`, #141 at `08bdea4b` | Claude approved. No real cleanup. |
 | - | 4× browser backlog | codex | 30/30 prior failures retested at 6d0e0692. 20 passed unchanged. All 10 failures have fixes | Approved #143–145, #147–149. Looper and Orbit in #150. Kinetic #151 `fd2090e7` passed 16/16 and approved | Combined run below |
 | - | Combined 4× verification | codex | Running 118 checks, one worker, `6d0e0692` plus #141–151 including #150 at `3bd0a69f` | local `codex/check-combined-141-151` tree `be5d9cc5` | Per-check report to follow |
+| - | Windows cross-check `--hostage` | codex | Queued after combined run. Eight hardware-free tests passed manually under Wine | `tools/scripts/windows-cross-check.sh` | PR into `conspire`, excluding `hostage_link`, scanner and worker |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
 | 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |
