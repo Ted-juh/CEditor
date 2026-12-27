@@ -1,6 +1,6 @@
 # One Windows test session
 
-Michael, start after the [nine merges](MERGE.md) into `conspire`. **Steps 3 and 4 decide [Decision 1](DECISION-1.md).** Keep the same commit throughout. Mark a blocked check as untested and continue with independent steps.
+Michael, start after the [ten merges](MERGE.md) into `conspire`. **Steps 3 and 4 decide [Decision 1](DECISION-1.md).** Keep the same commit throughout. Mark a blocked check as untested and continue with independent steps.
 
 ## 1. Update and run home checks
 
