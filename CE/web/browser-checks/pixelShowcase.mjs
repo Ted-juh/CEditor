@@ -101,7 +101,6 @@ const sample = (ids, ms, every = 30, { glowFor = null, until = null, maxMs = ms 
         powerDim: layer('data-px-power-dim') ? opacity(layer('data-px-power-dim')) : -1,
         idle: layer('data-px-idle-dim')?.dataset.pxIdleDim ?? '',
         idleDim: opacity(layer('data-px-idle-dim')),
-        flash: opacity(layer('data-px-flash')),
         arriving: el.querySelector('[data-px-arriving]')?.dataset.pxArriving === '1',
         screen: fx ? Number(getComputedStyle(fx).opacity) : 1,
         rollY: roll ? new DOMMatrix(getComputedStyle(roll).transform).m42 : null,
@@ -177,16 +176,27 @@ try {
     });
     // SAVE pressed: the SAVED page comes up, and the backlight flashes.
     const save = await centre(ids.Save);
-    const messaging = sample([ids.FlashOnMessage], 1000, 16);
+    // The CSS animation runs independently of the page clock. A busy frame
+    // can skip a peak, so read the triggered animation across its own duration.
+    const flash = page.locator(inPreview(ids.FlashOnMessage) + ' [data-px-flash]');
+    assert.equal(await flash.count(), 0);
     await page.mouse.click(save[0], save[1]);
-    const message = await messaging;
+    const flashes = await flash.evaluate(el => {
+      const animation = el.getAnimations()[0];
+      if (!animation || animation.playState === 'paused') throw new Error('SAVE did not start the flash');
+      const duration = animation.effect.getComputedTiming().activeDuration;
+      animation.pause();
+      return Array.from({ length: 41 }, (_, i) => {
+        animation.currentTime = duration * i / 40;
+        return Number(getComputedStyle(el).opacity);
+      });
+    }, undefined, { timeout: 5000 });
     check('Backlight: SAVE brings the SAVED page up, and the backlight flashes twice as it comes', () => {
-      const flashes = message[0].map((s) => s.flash);
       assert.ok(Math.max(...flashes) > 0.6, `flash ${Math.max(...flashes).toFixed(2)}`);
       const peaks = flashes.filter((v, i) => i > 0 && i < flashes.length - 1 && v > 0.5 && v >= flashes[i - 1] && v >= flashes[i + 1]).length;
       assert.ok(peaks >= 2, `${peaks} pulses: ${flashes.filter(Boolean).map((v) => v.toFixed(2)).join(' ')}`);
     });
-    await page.waitForTimeout(Math.max(0, 10600 - 3400 - 1000));
+    await page.waitForTimeout(Math.max(0, 10600 - 3400));
     const idle = await sample([ids.DimWhenIdle], 1200, 100);
     await shot('px-backlight');
     check('Backlight: with nothing new for ten seconds, the screen dims to 30%', () => {
@@ -201,6 +211,9 @@ try {
     const woken = await sample([ids.DimWhenIdle], 900, 60);
     check('Backlight: a turn of Level wakes it', () => assert.ok(woken[0].at(-1).idle === '0' && woken[0].at(-1).idleDim < 0.05, woken[0].map((s) => s.idleDim.toFixed(2)).join(' ')));
   }
+
+  // Install before the scripted panels open, including when run alone.
+  if (want('change') || want('elements') || want('attention')) await page.clock.install();
 
   if (want('change')) {
     // --- Change ------------------------------------------------------------------------------------
@@ -232,52 +245,34 @@ try {
     await page.waitForTimeout(400);
     const [cx, cy] = await centre(ids.TypeOverKnob);
     const at = (deg) => [cx + 14 * Math.sin(deg * Math.PI / 180), cy - 14 * Math.cos(deg * Math.PI / 180)];
-    // A turn is a run of changes each closer than 180 ms to the last, and a page that went longer than
-    // that without a move of the hand, or without running, has let the value settle mid-turn, which the
-    // screen rightly plays: on a busy runner it did (CI, 2026-12-10), as lcdShowcase's did before. So a
-    // turn the machine broke is turned again, back the other way, up to four times, and the checks are
-    // of the first it did not break.
-    const turnOnce = async (way) => {
-      await page.evaluate(() => { window.__ceMoves = []; window.__ceMoveRec = () => window.__ceMoves.push(performance.now()); window.addEventListener('pointermove', window.__ceMoveRec, true); });
-      // Watched long enough to see it settle however long the turn takes: forty moves are 1.2 s on an
-      // idle machine and nearer two on a busy one, and 2.2 s from the start then ended mid-retype; at 4x
-      // CPU throttling the turn took most of a fixed four seconds. So until 2.5 s after the hand lets go.
+    // Keep the hand moving within the 180 ms quiet interval, independent of
+    // how long the host takes to dispatch the next pointer event.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let turned, downAt, upAt;
+    try {
       await page.evaluate(() => { window.__ceLetGo = null; });
       const watching = sample([ids.TypeOver], 1000, 16, { until: ['__ceLetGo', 2500], maxMs: 15000 });
-      await page.mouse.move(...at(-60 * way));
+      await page.mouse.move(...at(-60));
       await page.mouse.down();
-      const downAt = await page.evaluate(() => performance.now());
-      for (let k = 1; k <= 40; k += 1) { await page.mouse.move(...at(way * (-60 + k * 3))); await page.waitForTimeout(16); }
+      downAt = await page.evaluate(() => performance.now());
+      for (let k = 1; k <= 40; k += 1) {
+        await page.mouse.move(...at(-60 + k * 3));
+        await page.clock.runFor(32);
+      }
       await page.mouse.up();
-      const upAt = await page.evaluate(() => { window.__ceLetGo = performance.now(); return window.__ceLetGo; });
-      const run = (await watching)[0];
-      // And then until the retype has played out: on a busy page the turn alone can take most of the
-      // four seconds, and the sample ended mid-retype (4x CPU throttling).
-      const settled = await page.waitForFunction((sel) => !document.querySelector(sel)?.querySelector('canvas.lcd-graphic')?.dataset.pxFx, inPreview(ids.TypeOver), { timeout: 4000 }).then(() => true, () => false);
-      const moves = await page.evaluate(() => { window.removeEventListener('pointermove', window.__ceMoveRec, true); return window.__ceMoves; });
-      const times = (list) => list.filter((x) => x >= downAt && x <= upAt);
-      const gap = (list) => list.slice(1).reduce((most, x, i) => Math.max(most, x - list[i]), 0);
-      // From when the value had been still QUIET_MS (180 ms), the screen is right to play: the first
-      // such moment in the turn, by the hand's moves or by the page's own frames (as lcdShowcase).
-      const settles = (list) => list.slice(1).map((x, i) => (x - list[i] >= 180 ? list[i] + 180 : Infinity));
-      const quietAt = Math.min(Infinity, ...settles(times(moves)), ...settles(times(run.map((s) => s.at))));
-      const late = run.filter((s) => s.at > downAt + 500 && s.at < upAt);
-      return { run, downAt, upAt, settled, late, turning: late.filter((s) => s.at < quietAt - 20), still: Math.round(Math.max(gap(times(moves)), gap(times(run.map((s) => s.at))))) };
-    };
-    // If every turn is broken by a page that stood still past QUIET_MS (CI, 2026-12-14: 143 ms between
-    // samples and the retype already playing; 4x CPU throttling, four in a row), the one kept is the one
-    // with most of its turn before the break, and "nothing while it turns" is held up to the break.
-    let turn;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const turned = await turnOnce(attempt % 2 ? -1 : 1);
-      if (!turn || turned.turning.length > turn.turning.length) turn = turned;
-      if (turned.still < 120) { turn = turned; break; }
+      upAt = await page.evaluate(() => window.__ceLetGo = performance.now());
+      await page.clock.runFor(2516);
+      [turned] = await watching;
+    } finally {
+      await page.clock.resume();
     }
-    const { run: turned, upAt, still, settled, turning } = turn;
+    const turning = turned.filter(s => s.at > downAt + 500 && s.at < upAt);
+    const settled = await page.waitForFunction(sel => !document.querySelector(sel)?.querySelector('canvas.lcd-graphic')?.dataset.pxFx,
+      inPreview(ids.TypeOver), { timeout: 4000 }).then(() => true, () => false);
     check('Type over: a value turned by hand plays nothing while it turns, then once as it settles', () => {
       const after = turned.filter((s) => s.at >= upAt);
       assert.ok(distinct(turned.filter((s) => s.at < upAt), 'lit') > 3, 'the value moved');
-      assert.ok(turning.length >= 3 && turning.every((s) => !s.fx.length), `nothing while it turns (the page still for ${still} ms at most; ${turning.length} frames before it): ${turning.map((s) => s.fx.join('')).join(' ')}`);
+      assert.ok(turning.length >= 3 && turning.every((s) => !s.fx.length), `nothing while it turns (${turning.length} frames): ${turning.map((s) => s.fx.join('')).join(' ')}`);
       assert.ok(after.some((s) => s.fx.includes('change:type')), 'then once');
       assert.ok(settled, 'and settles');
     });
@@ -338,8 +333,19 @@ try {
       watch(peak, ['data-px-lit', 'data-px-sig'], 'peak');
       watch(knob, ['aria-valuenow'], 'knob');
     }, { bar: inPreview(ids.SmoothBars), peak: inPreview(ids.PeakHold), knob: inPreview(ids.SmoothBarsKnob) });
-    const elements = await sample(elementNames.map((n) => ids[n]), 5000, 30);
-    const easeLog = await page.evaluate(() => window.__pxEase);
+    // A delayed repaint can skip the whole fall of a peak. Step through
+    // the panel's timers and frames together, keeping the five-second window.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let elements, easeLog;
+    try {
+      await page.evaluate(() => { window.__pxEase.length = 0; });
+      const sampling = sample(elementNames.map((n) => ids[n]), 5000, 30);
+      await page.clock.runFor(5040);
+      elements = await sampling;
+      easeLog = await page.evaluate(() => window.__pxEase);
+    } finally {
+      await page.clock.resume();
+    }
     await shot('px-elements');
     check('Every element: a long line scrolls; everything blinks', () => {
       assert.ok(distinct(elements[0], 'lit') > 6, `marquee: ${distinct(elements[0], 'lit')} frames`);
@@ -422,7 +428,17 @@ try {
     ids = await open('Screens');
     await kit.preview(true);
     const screenNames = ['Wave', 'Scanner', 'Rain', 'Starfield', 'Spinner', 'Plasma', 'ColourPlasma'];
-    const screens = await sample(screenNames.map((n) => ids[n]), 1500, 40);
+    // The screen layers redraw on a 100 ms interval. Run the same 1.5 seconds
+    // of page time even if drawing all seven screens takes longer.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let screens;
+    try {
+      const sampling = sample(screenNames.map((n) => ids[n]), 1500, 40);
+      await page.clock.runFor(1520);
+      screens = await sampling;
+    } finally {
+      await page.clock.resume();
+    }
     await shot('px-screens');
     check('Screens: each display\'s own layer moves', () => {
       screens.forEach((run, i) => assert.ok(distinct(run, 'sig') > 3, `${screenNames[i]}: ${distinct(run, 'sig')} frames`));

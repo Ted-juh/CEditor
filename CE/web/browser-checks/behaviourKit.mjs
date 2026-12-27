@@ -91,6 +91,7 @@ export async function boot({ width = 1700, height = 1000, controlSet = '' } = {}
   });
 
   const kit = new Kit(page, failures, controlSet);
+  kit.cpuThrottle = throttle > 1 ? throttle : 1;
   kit.close = async () => {
     if (record) {
       // One line a script: whether any function in it ran (the first is the module's own body,

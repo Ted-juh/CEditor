@@ -207,7 +207,12 @@ try {
     await kit.settle(250);
     const lifted = await sample([ids.LiftMod], 200, 40);
     await page.mouse.up();
-    await kit.settle(300);
+    // The release may land between slow frames. Start the stability check
+    // once the renderer has drawn the unheld wheel at its resting scale.
+    await page.waitForFunction(sel => {
+      const body = document.querySelector(sel + ' .wheel-body');
+      return body && body.dataset.wheelHeld !== '1' && !body.getAttribute('transform');
+    }, inPreview(ids.LiftMod), { timeout: 3000 });
     const down = await sample([ids.LiftMod], 100, 40);
     await shot('wheel-2-wheel');
     check('Wheel: it lifts while held, and settles back when let go', () => {
@@ -261,7 +266,7 @@ try {
     ids = await open('Trace');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.BendArcPitch, ids.EchoMod, ids.TicksPitch], 2500, 30);
+    const run = await demoFrames([ids.BendArcPitch, ids.EchoMod, ids.TicksPitch], 2500);
     await shot('wheel-5-trace');
     check('Trace: an arc from rest; echoes where it was; the nearest tick lit, and moving', () => {
       assert.ok(run[0].some((s) => s.arc));

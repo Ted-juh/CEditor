@@ -79,7 +79,7 @@ async function trustScripts() {
  * motion), its label's width, its pieces and its ink. Sampled in the page a frame at a time from
  * `startFrames` till `ms` later; `frames` hands them back.
  */
-const startFrames = (ids, ms, { onPress, onMount, groupOnly } = {}) => page.evaluate(({ sels, ms, onPress, onMount, groupOnly }) => {
+const startFrames = (ids, ms, { onPress, onMount, groupOnly, chosenKey } = {}) => page.evaluate(({ sels, ms, onPress, onMount, groupOnly, chosenKey }) => {
   window.__frames = [];
   let t0 = performance.now();
   const snap = (sel) => {
@@ -112,7 +112,25 @@ const startFrames = (ids, ms, { onPress, onMount, groupOnly } = {}) => page.eval
     t0 = performance.now();
     requestAnimationFrame(sample);
   };
-  if (onPress) window.addEventListener('pointerdown', begin, { once: true, capture: true });
+  if (chosenKey) {
+    // A single slow frame can outlast Pop or Press In. Catch the chosen
+    // option's CSS animation at creation and measure its actual geometry
+    // along the timeline, including the options that must stay still.
+    const group = document.querySelector(sels[0]);
+    const observer = new MutationObserver(() => {
+      const chosen = group.querySelector(`[data-choice-key="${chosenKey}"]`);
+      const animations = chosen?.getAnimations({ subtree: true }).filter(a => a.animationName?.startsWith('ce-kf-'));
+      if (!animations?.length) return;
+      observer.disconnect();
+      for (const animation of animations) animation.pause();
+      for (let t = 0; t <= ms; t += 20) {
+        for (const animation of animations) animation.currentTime = t;
+        window.__frames.push({ t, groups: sels.map(snap) });
+      }
+      for (const animation of animations) animation.finish();
+    });
+    observer.observe(group, { attributes: true, childList: true, subtree: true });
+  } else if (onPress) window.addEventListener('pointerdown', begin, { once: true, capture: true });
   else if (onMount) {
     const mounting = new MutationObserver(() => {
       if (!sels.every(sel => document.querySelector(sel))) return;
@@ -121,7 +139,7 @@ const startFrames = (ids, ms, { onPress, onMount, groupOnly } = {}) => page.eval
     });
     mounting.observe(document.body, { childList: true, subtree: true });
   } else begin();
-}, { sels: ids.map(inPreview), ms, onPress, onMount, groupOnly });
+}, { sels: ids.map(inPreview), ms, onPress, onMount, groupOnly, chosenKey });
 const completedFrames = async ms => {
   await page.waitForFunction(ms => window.__frames.at(-1)?.t >= ms, ms, { timeout: 10000 });
   return page.evaluate(() => window.__frames);
@@ -309,7 +327,8 @@ try {
   await page.mouse.move(5, 5);
   const chosenRun = async (name, key, ms = 500) => {
     const [rest] = await now([ids[name]]);
-    await startFrames([ids[name]], ms, { onPress: true });
+    const scale = name === 'Pop' || name === 'PressIn';
+    await startFrames([ids[name]], ms, scale ? { chosenKey: key } : { onPress: true });
     await page.mouse.click(option(rest, key).x, option(rest, key).y);
     await page.mouse.move(5, 5);
     const run = groupOf(await completedFrames(ms), 0);

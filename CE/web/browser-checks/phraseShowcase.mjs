@@ -20,10 +20,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { sampleDemo } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Phrase/', import.meta.url);
@@ -106,10 +108,7 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && run.every((s) => s.demo === '' && s.step === -1 && !s.hand));
     });
     await kit.wire();
-    await kit.preview(true);
-    await kit.settle(300);
-    await kit.forgetSent();
-    const run = await sample([ids.Compose, ids.Transpose], 7000, 40);
+    const run = await sampleDemo(kit, sample, [ids.Compose, ids.Transpose], 7000);
     await shot('phrase-1-demo');
     const sent = await kit.sent();
     check('Demo: a melody painted cell by cell by a hand of its own, then played; heads of their own on stopped phrases', () => {

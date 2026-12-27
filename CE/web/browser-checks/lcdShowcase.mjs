@@ -225,13 +225,20 @@ try {
   });
   // SAVE pressed: the SAVED page comes up, and the backlight flashes.
   const saveAt = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, inPreview(ids.Save));
-  // The click waits for the sample to begin: sent at once, on a busy page it was handled first, the
-  // sample began on the first flash already lit, and saw one pulse of two (4x CPU throttling).
-  const begun = await page.evaluate(() => window.__ceSamples ?? 0);
-  const messaging = sample([ids.FlashOnMessage], 1400, 20);
-  await page.waitForFunction((n) => (window.__ceSamples ?? 0) > n, begun);
-  await page.mouse.click(saveAt[0], saveAt[1]);
-  const message = await messaging;
+  // A delayed frame can skip the first peak even when the sample starts
+  // before SAVE. Advance every frame from the click through both pulses.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  let message;
+  try {
+    const begun = await page.evaluate(() => window.__ceSamples ?? 0);
+    const messaging = sample([ids.FlashOnMessage], 1400, 20);
+    await page.waitForFunction((n) => (window.__ceSamples ?? 0) > n, begun);
+    await page.mouse.click(saveAt[0], saveAt[1]);
+    await page.clock.runFor(1416);
+    message = await messaging;
+  } finally {
+    await page.clock.resume();
+  }
   // And the screen that dims has had nothing new since the panel opened.
   await page.waitForTimeout(Math.max(0, 8200 - 1400 - 3000));
   check('Backlight: SAVE brings the SAVED page up, and the backlight flashes twice as it comes', () => {

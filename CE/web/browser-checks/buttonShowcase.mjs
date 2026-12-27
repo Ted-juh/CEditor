@@ -327,8 +327,28 @@ try {
   });
 
   const ripple = await Promise.all([1, 4].map((k) => box(ids[`Ripple${k}`])));
+  // Arm before pressing. A round trip for each width can miss the short
+  // compression of the fourth key even when the ripple reaches it.
+  const pulse = await page.evaluateHandle(sel => {
+    const key = document.querySelector(sel);
+    const widths = [];
+    // The scene starts on click. Key four starts 270 ms later and plays
+    // for 360 ms. Include the end of the clip and the return to rest.
+    window.addEventListener('click', () => {
+      const start = performance.now();
+      const frame = () => {
+        widths.push(key.getBoundingClientRect().width);
+        if (performance.now() - start < 900) requestAnimationFrame(frame);
+        else widths.done = true;
+      };
+      requestAnimationFrame(frame);
+    }, { once: true, capture: true });
+    return widths;
+  }, inPreview(ids.Ripple4));
   await page.mouse.click(ripple[0].x, ripple[0].y);
-  const fourth = await watch(ids.Ripple4, (b) => b.width, 600, 20);
+  await page.waitForFunction(widths => widths.done, pulse, { timeout: 5000 });
+  const fourth = await pulse.jsonValue();
+  await pulse.dispose();
   check('Together: a click on the first Ripple key runs a press along the row', () => {
     assert.ok(Math.min(...fourth) < 0.93 * ripple[1].width, `${fourth.map((w) => w.toFixed(0)).join(' ')}`);
     assert.ok(Math.abs(fourth.at(-1) - ripple[1].width) < 0.5, 'and it settles');

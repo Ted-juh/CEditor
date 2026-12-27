@@ -28,6 +28,7 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2000, height: 1300 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Envelope/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -56,11 +57,10 @@ async function open(name, { envelopes = {} } = {}) {
 const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
 
 /** Every `every` ms for `ms`, what each named envelope draws. */
-const sample = (ids, ms, every = 30, fromLine = false) => page.evaluate(({ sels, ms, every, fromLine }) => new Promise((resolve, reject) => {
+const sample = (ids, ms, every = 30, opening = false) => page.evaluate(({ sels, ms, every, opening }) => new Promise((resolve, reject) => {
   const out = sels.map(() => []);
   const t0 = performance.now();
-  let start = fromLine ? null : t0;
-  const snap = () => {
+  const read = () => {
     sels.forEach((sel, i) => {
       const el = document.querySelector(sel);
       const svg = el?.querySelector('svg.envelope');
@@ -103,17 +103,33 @@ const sample = (ids, ms, every = 30, fromLine = false) => page.evaluate(({ sels,
         moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && !String(a.animationName ?? '').startsWith('env-')).map((a) => a.animationName),
       });
     });
-    // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
-    // timer late, and a flash drawn between two late samples was not seen (CI, 2026-12-17).
-    // Opening Preview can consume the sampling window. Start it at the first drawn curve.
-    if (start === null && out[0].at(-1)?.line) start = performance.now();
-    if (start === null && performance.now() - t0 >= 10000) return reject(new Error('Draw On never appeared'));
-    if (start !== null && performance.now() - start >= ms) resolve(out);
+  };
+  const snap = () => {
+    if (opening) {
+      const parts = sels.map(sel => [...document.querySelectorAll(sel + ' svg.envelope :is(.env-draw, .env-fill-in, .env-pop)')]);
+      if (!parts.every(group => group.length)) {
+        if (performance.now() - t0 >= 10000) return reject(new Error('Opening animations never appeared'));
+        return requestAnimationFrame(snap);
+      }
+      const animations = parts.flat().flatMap(part => part.getAnimations());
+      if (!animations.length || animations.some(a => a.playState === 'paused')) {
+        return reject(new Error('Opening animations did not start'));
+      }
+      for (const animation of animations) animation.pause();
+      for (let t = 0; t <= ms; t += every) {
+        for (const animation of animations) animation.currentTime = t;
+        read();
+      }
+      for (const animation of animations) animation.finish();
+      return resolve(out);
+    }
+    read();
+    if (performance.now() - t0 >= ms) resolve(out);
     else if (every <= 20) requestAnimationFrame(snap);
     else setTimeout(snap, every);
   };
   snap();
-}), { sels: ids.map(inPreview), ms, every, fromLine });
+}), { sels: ids.map(inPreview), ms, every, opening });
 /** Where a node of an envelope is on the page. */
 const nodeAt = (id, index) => page.evaluate(({ sel, index }) => {
   const r = document.querySelector(`${sel} svg.envelope .env-node[data-env-node="${index}"]`).getBoundingClientRect();
@@ -166,12 +182,23 @@ try {
       return { x: r.x + r.width * 0.31, y: r.y + r.height * 0.85 };
     }, inPreview(ids.Keys));
     await page.mouse.move(key.x, key.y);
-    await page.mouse.down();
-    const holding = await sample([ids.RunOnNotes], 1500, 25);
-    await shot('env-2-key-held');
-    const releasing = sample([ids.RunOnNotes], 1700, 25);
-    await page.mouse.up();
-    const released = await releasing;
+    // Deliver the key events with the clock paused so the first attack and
+    // release frames cannot elapse while the driver waits for the mouse.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let holding, released;
+    try {
+      await page.mouse.down();
+      const pressing = sample([ids.RunOnNotes], 1500, 25);
+      await page.clock.runFor(1500);
+      holding = await pressing;
+      await shot('env-2-key-held');
+      await page.mouse.up();
+      const releasing = sample([ids.RunOnNotes], 1700, 25);
+      await page.clock.runFor(1700);
+      released = await releasing;
+    } finally {
+      await page.clock.resume();
+    }
     check('Play: a key held runs Run on notes to its sustain and holds it there', () => {
       const s = stages(holding[0]);
       assert.ok(s.has('attack') && holding[0].at(-1).holding && holding[0].at(-1).stage === 'sustain', JSON.stringify({ s: [...s], last: holding[0].at(-1) }));
@@ -233,9 +260,10 @@ try {
   if (want('shape')) {
     // --- Shape: as the panel opens, then as the script reshapes ------------------------------------
     ids = await open('Shape');
-    const opening = sample([ids.DrawOn, ids.PointsIn], 1600, 16, true);
     await kit.preview(true);
-    const open_ = await opening;
+    // These CSS animations start two frames after mount. Read them on their
+    // shared timeline so a delayed repaint cannot hide the entire fill or pop.
+    const open_ = await sample([ids.DrawOn, ids.PointsIn], 1600, 16, true);
     check('Shape: the curve is drawn on, the fill coming up under it', () => {
       const run = open_[0].filter((s) => s.line);
       assert.ok(run.some((s) => s.dash > 0.9) && run.some((s) => s.dash > 0.05 && s.dash < 0.9) && run.at(-1).dash < 0.01, run.map((s) => s.dash.toFixed(2)).join(' '));
@@ -246,7 +274,17 @@ try {
       // Some sample where the first is in and the last is not yet.
       assert.ok(run.some((s) => s.pops[0] > 0.9 && s.pops.at(-1) < 0.5) && run.at(-1).pops.every((a) => Math.abs(a - 1) < 0.01), JSON.stringify(run.map((s) => s.pops.map((a) => a.toFixed(1)).join(','))));
     });
-    const shaping = await sample([ids.Morph, ids.Ghost], 4200, 20);
+    // Morph and Ghost use the script clock. Step through each frame between
+    // the script's shape changes so a slow repaint cannot skip the easing.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let shaping;
+    try {
+      const watching = sample([ids.Morph, ids.Ghost], 4200, 20);
+      await page.clock.runFor(4216);
+      shaping = await watching;
+    } finally {
+      await page.clock.resume();
+    }
     await shot('env-5-shape');
     check('Shape: Morph eases into its new shape', () => {
       const ps = shaping[0].map((s) => s.morph).filter((m) => m !== null);

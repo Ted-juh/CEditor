@@ -28,6 +28,7 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const PANELS = new URL('../../panels/Components/Step Sequencer/', import.meta.url);
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -101,9 +102,9 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
  * Sampled every frame for `ms`, and for as long again, up to four times more, until `seen(runs)`: a page
  * drawing a frame a step shows in `ms` only part of what a quiet one does.
  */
-async function sampleUntil(ids, ms, seen) {
-  const runs = await sample(ids, ms, 16);
-  for (let more = 0; more < 4 && !seen(runs); more += 1) (await sample(ids, ms, 16)).forEach((run, i) => runs[i].push(...run));
+async function sampleUntil(ids, ms, seen, read = sample) {
+  const runs = await read(ids, ms, 16);
+  for (let more = 0; more < 4 && !seen(runs); more += 1) (await read(ids, ms, 16)).forEach((run, i) => runs[i].push(...run));
   return runs;
 }
 /**
@@ -170,7 +171,21 @@ try {
     });
     await kit.preview(true);
     await kit.settle(300);
-    const walk = await sampleUntil([ids.Run, ids.RunPingPong, ids.RunRandom], 3000, (runs) => runs.every((run) => steps(run).size >= 10));
+    // A 112 BPM step lasts only 134 ms. Draw every frame on one clock,
+    // including extra windows if Random has not visited ten cells yet.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let walk;
+    try {
+      const read = async (controls, ms, interval) => {
+        const recording = sample(controls, ms, interval);
+        await page.clock.runFor(ms + 16);
+        return recording;
+      };
+      walk = await sampleUntil([ids.Run, ids.RunPingPong, ids.RunRandom], 3000,
+        (runs) => runs.every((run) => steps(run).size >= 10), read);
+    } finally {
+      await page.clock.resume();
+    }
     await shot('seq-1-demo');
     const quiet = await page.evaluate(() => window.__backendEvents.filter((e) => e.name === 'triggerRawMidiAction').length);
     check('Demo: each walks by itself in Preview', () => {

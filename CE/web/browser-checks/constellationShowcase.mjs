@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boot } from './behaviourKit.mjs';
+import { attentionRun } from './playFrames.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
@@ -75,7 +76,6 @@ const sample = (ids, ms, every = 30, where = inPreview) => page.evaluate(({ sels
         bars: all('.csm-bar').map((r) => Math.round(num(r, 'width'))),
         pulses: all('.csm-link-pulse').map((c) => Math.round(num(c, 'cx'))),
         hand: all('.csm-hand').length,
-        moving: el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName),
       });
     });
     // Asked for every frame (20 ms or less), on each frame the page draws: a busy page runs a short
@@ -180,10 +180,11 @@ try {
 
   if (want('attention')) {
     ids = await open('Attention');
-    await kit.preview(true);
-    const attention = await sample([ids.Pulse, ids.Breathe, ids.LookHere], 5200, 100);
+    const { attention, missing, still } = await attentionRun(page, kit, ids, sample);
     check('Attention: Pulse and Breathe move the whole map; Look here when its script plays it', () => {
-      for (const run of attention) assert.ok(run.some((s) => s.moving.length), JSON.stringify(run.at(-1).moving));
+      assert.deepEqual(missing, [], 'controls without an Attention animation start');
+      assert.deepEqual(still, [], 'controls without a visible Attention effect');
+      assert.ok(attention.every(run => run.length > 0));
       assert.ok(attention.every((run) => run.every((s) => s.demo === '')));
     });
   }
