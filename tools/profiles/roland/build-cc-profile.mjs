@@ -1,5 +1,5 @@
 // build-cc-profile.mjs — a Control Change list (charts/<name>.json) and a layout (cc-synths/<name>.mjs)
-// -> a CEditor device profile.
+// -> a CONspire device profile.
 //
 // What the manual says, and nothing it does not:
 //
@@ -166,7 +166,7 @@ export function buildCcProfile(chart, synth) {
   return {
     schemaVersion: 1,
     profileVersion: synth.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: synth.id,
     name: synth.name,
     manufacturer: 'Roland',

@@ -3,7 +3,7 @@
 
 #include "SnapshotStore.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -276,4 +276,4 @@ void measurePresets (const AnalysisJob& job,
     }
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

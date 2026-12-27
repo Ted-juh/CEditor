@@ -1,5 +1,5 @@
 // build-yamaha-profile.mjs — a Yamaha transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What the data list says, and nothing it does not:
 //
@@ -773,7 +773,7 @@ export function buildYamahaProfile(data, layout) {
   const profile = {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Yamaha',

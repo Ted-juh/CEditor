@@ -283,5 +283,5 @@ test('the fold never moves anything, on the real panel', () => {
 
 // Kept at the bottom so the test above reads as the assertion it is.
 function readPanel() {
-  return readText(fileURLToPath(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url)));
+  return readText(fileURLToPath(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url)));
 }

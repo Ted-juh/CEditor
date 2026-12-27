@@ -1,4 +1,4 @@
-// quitGuard.js — what is unsaved when CEditor is asked to quit, and the person's answer.
+// quitGuard.js — what is unsaved when CONspire is asked to quit, and the person's answer.
 //
 // The close button, Alt+F4 and File → Close Program used to quit at once. Now the program asks the
 // page first (QuitGate.h): 'quitRequested' arrives here, the page answers "asking" straight away,
@@ -123,7 +123,7 @@ function handleQuitRequest() {
   quitPrompt.set({ documents, saving: false, note: '' });
 }
 
-/** Cancel: CEditor stays open. */
+/** Cancel: CONspire stays open. */
 export function stayOpen() {
   quitPrompt.set(null);
   answerQuit('stay');

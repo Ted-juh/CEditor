@@ -133,7 +133,7 @@ private:
     juce::WebBrowserComponent* browser = nullptr;
     // Quitting asks the page first ("quitRequested" / "quitAnswer", QuitGate.h). After `browser`,
     // which it reads.
-    ceditor::QuitGate quitGate {
+    conspire::QuitGate quitGate {
         [this]
         {
             if (browser == nullptr) return false;
@@ -146,12 +146,12 @@ private:
     bool perfDebugEnabled = false;
 
     AppSettings* appSettings = nullptr;
-    ceditor::NativeFileAccess fileAccess;
+    conspire::NativeFileAccess fileAccess;
     std::unique_ptr<juce::FileChooser> fileChooser;
     // ce.file: the files and folders the person chose for a panel's scripts (ScriptFiles.h), asked
     // for with a chooser of its own so a script's dialog never replaces the editor's.
     std::shared_ptr<std::unique_ptr<juce::FileChooser>> scriptFileChooser = std::make_shared<std::unique_ptr<juce::FileChooser>>();
-    ceditor::ScriptFiles scriptFiles { ceditor::scriptFileDialog (scriptFileChooser) };
+    conspire::ScriptFiles scriptFiles { conspire::scriptFileDialog (scriptFileChooser) };
     // Active/last in-app VST3 build, held as its Timer base so this header needn't see the concrete
     // VstBuildJob (it lives in the handlers .cpp). Timer has a virtual destructor, so deleting
     // through the base correctly tears down the real job. Busy-state is read via isTimerRunning().
@@ -163,5 +163,5 @@ private:
     // Timer base for the same reason as the two above (MessageThreadStallWatch lives in the
     // handlers .cpp); null whenever perf logging is off, which is the normal case.
     std::unique_ptr<juce::Timer> stallWatch;
-    ceditor::device::DeviceProfileService deviceProfileService;
+    conspire::device::DeviceProfileService deviceProfileService;
 };

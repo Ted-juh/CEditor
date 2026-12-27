@@ -145,7 +145,7 @@ test('a part on a channel of its own moves its own controls, on the channels the
   // The JP-08 sends its Upper part on `channel` and its Lower part on `lowerChannel`, and both use
   // CC 74 for cutoff. Only the role's variables say which channel is which part, so this is where
   // they have to reach the index: moved to 5 and 6, a Lower knob on channel 6 is the Lower cutoff.
-  const source = readText(fileURLToPath(new URL('../../profiles/test/roland-jp-08.ceditor-device.json', import.meta.url)));
+  const source = readText(fileURLToPath(new URL('../../profiles/test/roland-jp-08.mo-device.json', import.meta.url)));
   clearInboundIndexCache();
   deviceRuntimeState.set({});
   deviceRoleMappings.set({ primary: { role: 'primary', profileId: 'roland-jp-08', variables: { channel: 5, lowerChannel: 6 } } });

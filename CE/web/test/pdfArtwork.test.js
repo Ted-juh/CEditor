@@ -35,7 +35,7 @@ test('each top-level Illustrator layer is a group named after it; one switched o
   assert.deepEqual(result.layers, [{ name: 'skirt', visible: true }, { name: 'lamp on', visible: false }]);
   const groups = elements(result.svg.replace(/<g\b([^>]*)>/g, '<g$1/>'), 'g').map((g) => g.attributes);
   assert.deepEqual(groups.map((g) => [g.id, g['data-name'], g.display ?? '']), [['skirt', 'skirt', ''], ['lamp on', 'lamp on', 'none']]);
-  assert.equal(groups[1]['data-ceditor-hidden'], 'true');
+  assert.equal(groups[1]['data-conspire-hidden'], 'true');
   assert.match(result.svg, /^<svg [^>]*width="200" height="100" viewBox="0 0 200 100"/);
 });
 

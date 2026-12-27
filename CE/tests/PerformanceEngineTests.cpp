@@ -42,7 +42,7 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using namespace ceditor::perf;
+using namespace conspire::perf;
 
 constexpr double sampleRate = 48000.0;
 constexpr int blockSize = 256;
@@ -5143,8 +5143,8 @@ void testHeldNoteBoundaries()
     check (output.getNumEvents() == 1 && firstMessage (output).isNoteOff()
            && firstMessage (output).getNoteNumber() == 79, "removing the first insert releases the final output pitch");
 
-    ceditor::host::PartMidiFilterCore filter;
-    ceditor::host::PartMidiRules rules;
+    conspire::host::PartMidiFilterCore filter;
+    conspire::host::PartMidiRules rules;
     rules.transpose = 12;
     filter.setRules (rules);
     input.addEvent (press (60), 0);
@@ -5157,7 +5157,7 @@ void testHeldNoteBoundaries()
     check (firstMessage (output).isAftertouch() && firstMessage (output).getNoteNumber() == 72,
            "poly pressure follows the sounding voice across a transpose edit");
 
-    ceditor::host::RecentPlay recent;
+    conspire::host::RecentPlay recent;
     recent.add (1, press (60));
     recent.add (1.1, press (60));
     recent.add (1.2, Msg::noteOff (1,60));

@@ -18,7 +18,7 @@
 //
 // juce_core only, so the matrix runs anywhere — including in a test, which is the point.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct PlatformRow
@@ -61,4 +61,4 @@ PlatformReport checkPlatformSupport (const juce::File& dataDirectory);
 juce::Array<PlatformRow> readWindowsReadiness();
 #endif
 
-} // namespace ceditor::host
+} // namespace conspire::host

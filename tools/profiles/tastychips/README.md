@@ -32,7 +32,7 @@ get it.
 | 1 | `../twisted/read-twisted-page.mjs` | A web manual's tables, each under the heading above it; the ST-4's header is its first row. |
 | 2 | `import-tastychips.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, its pages, the section labels, the rows that are the other model's; the GR-1's form. |
-| 4 | `build-tastychips-profile.mjs`, `build-gr1-profile.mjs`, `build-page-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/tasty-chips-*.ceditor-device.json`. |
+| 4 | `build-tastychips-profile.mjs`, `build-gr1-profile.mjs`, `build-page-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/tasty-chips-*.mo-device.json`. |
 
 Both manuals break the table over the same pages and read the same, which the tests check: the page
 breaks were also worked through by hand (row 35's curve `see Rate` / `divisions table)`, CHORUS /

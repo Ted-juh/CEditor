@@ -430,7 +430,7 @@ test('the File menu import: a profile for the engine, a panel bound to it, and t
   assert.match(lua.content, /getModulatorByName/, 'the code itself');
 
   // Saved and opened again: the same controls, nested as they were.
-  const back = deserializePanel(serializePanel(panel), '/x/ts1.cepanel');
+  const back = deserializePanel(serializePanel(panel), '/x/ts1.conspire');
   assert.equal(back.controls.length, panel.controls.length);
 
   deviceProfiles.update((list) => [...list, { id: result.profileId, name: 'first import' }]);

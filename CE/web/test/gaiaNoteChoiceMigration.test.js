@@ -9,11 +9,11 @@ import { repairGaiaNoteChoices } from '../src/CE_Application/utils/gaiaNoteChoic
 import { readPanelDocument } from '../src/CE_Application/utils/panelFormat.js';
 
 test('opening a legacy GAIA panel repairs all six note tables and preserves the rest of every control', () => {
-  const source = readFileSync(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8');
   // Read as opening reads it (the drawings the file writes once and the defaults its list entries
   // leave out go back in first), but without the repair deserializePanel makes after.
   const before = flatControls(readPanelDocument(source).doc.controls.map(expandControl));
-  const panel = deserializePanel(source, 'gaia.cepanel', 'gaia');
+  const panel = deserializePanel(source, 'gaia.conspire', 'gaia');
   const after = flatControls(panel.controls);
   assert.equal(after.length, before.length);
   let repaired = 0;

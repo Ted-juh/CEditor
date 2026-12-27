@@ -39,7 +39,7 @@ index acbd3701..19d00d00 100644
 +
 +    if (! experimentHeadless && juce::WebBrowserComponent::areOptionsSupported (webViewOptions))
      {
-         webView = std::make_unique<ceditor::TrustedWebBrowser> (webViewOptions);
+         webView = std::make_unique<conspire::TrustedWebBrowser> (webViewOptions);
          addAndMakeVisible (*webView);
 diff --git a/CE/src/InstrumentHost/InstrumentHostService.cpp b/CE/src/InstrumentHost/InstrumentHostService.cpp
 index 19904bc2..f070bf56 100644

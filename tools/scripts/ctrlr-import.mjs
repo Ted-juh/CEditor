@@ -1,6 +1,6 @@
 // ctrlr-import.mjs — read a Ctrlr panel, harvest a device profile, rebuild the panel.
 //
-//   node tools/scripts/ctrlr-import.mjs <file> [--profile out.json] [--panel out.cepanel] [--verify] [--no-lua]
+//   node tools/scripts/ctrlr-import.mjs <file> [--profile out.json] [--panel out.conspire] [--verify] [--no-lua]
 //   node tools/scripts/ctrlr-import.mjs --corpus <directory> [--verify] [--no-lua]
 //
 // <file> is anything the editor's File > New > From Ctrlr Panel… opens: a `.panel` (XML), a
@@ -31,7 +31,7 @@
 // NOTHING IS BUNDLED AND NOTHING IS FETCHED HERE. This converts files the user already has.
 // Redistributing other people's panels is their decision, not the program's.
 //
-// LICENSING, since it always comes up: Ctrlr is GPLv3 and CEditor is AGPL-3.0 — compatible, and in
+// LICENSING, since it always comes up: Ctrlr is GPLv3 and CONspire is AGPL-3.0 — compatible, and in
 // the permissive direction. File formats are not copyrightable and this reimplements a reader
 // rather than lifting code. A user-run converter distributes nothing.
 
@@ -179,7 +179,7 @@ async function learnLua(read, harvest, file) {
 }
 
 /**
- * Build a `.cepanel` from a reconstruction plan, with the builder the editor's File menu uses
+ * Build a `.conspire` from a reconstruction plan, with the builder the editor's File menu uses
  * (ctrlrImport/buildPanel.js), so the command line and the app make the same panel from one file.
  */
 async function buildPanel(plan, options) {
@@ -334,7 +334,7 @@ async function main() {
   if (args.corpus) return reportCorpus(args.corpus, args);
 
   if (!args.file) {
-    console.error('usage: ctrlr-import.mjs <file> [--profile out.json] [--panel out.cepanel] [--verify] [--no-lua]');
+    console.error('usage: ctrlr-import.mjs <file> [--profile out.json] [--panel out.conspire] [--verify] [--no-lua]');
     console.error('       ctrlr-import.mjs --corpus <directory> [--verify] [--no-lua]');
     return 2;
   }

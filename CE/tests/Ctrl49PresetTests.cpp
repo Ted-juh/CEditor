@@ -8,7 +8,7 @@
 
 namespace
 {
-using ceditor::ctrl49::Bytes;
+using conspire::ctrl49::Bytes;
 int failures = 0;
 
 void check (bool cond, const std::string& label)
@@ -20,7 +20,7 @@ void check (bool cond, const std::string& label)
 
 int main()
 {
-    using namespace ceditor::ctrl49;
+    using namespace conspire::ctrl49;
 
     std::cout << "Ctrl49 preset test\n------------------\n";
 

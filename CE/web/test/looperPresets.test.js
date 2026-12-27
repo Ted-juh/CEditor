@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Looper section, none of it a take
 });
 
 test('a preset file keeps only the words and switches the looper knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Looper.demo': 'scribble' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Looper.demo': 'draw', 'Looper.readout': 'yes' }).fields, { 'Looper.demo': 'draw' });
   assert.equal(read({ 'Looper.lanes': [] }), null, 'its takes are not a preset\'s to set');

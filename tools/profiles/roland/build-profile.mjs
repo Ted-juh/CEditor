@@ -12,7 +12,7 @@
 //             address space make up the edit buffer, what to call them, the identity reply, the
 //             bank table, and the manual's own example messages to check ourselves against.
 //
-// Output: the `.ceditor-device.json` the engine loads from CE/profiles/test/.
+// Output: the `.mo-device.json` the engine loads from CE/profiles/test/.
 
 import { flat } from './parse-address-map.mjs';
 import { interpretRow } from './interpret.mjs';
@@ -428,7 +428,7 @@ export function buildProfile(map, synth) {
   return {
     schemaVersion: 1,
     profileVersion: synth.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: synth.id,
     name: synth.name,
     manufacturer: 'Roland',

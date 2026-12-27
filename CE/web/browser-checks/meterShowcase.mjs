@@ -52,7 +52,7 @@ const PANELS = new URL('../../panels/Components/Meter/', import.meta.url);
 /** Open a showcase panel as File > Open does; its controls' ids by name. Preview off. */
 async function open(name) {
   await kit.preview(false);
-  const path = new URL(`Meter ${name}.cepanel`, PANELS);
+  const path = new URL(`Meter ${name}.conspire`, PANELS);
   const text = readFileSync(path, 'utf8');
   const ids = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');
@@ -475,7 +475,7 @@ try {
     });
     meter('Shine', 310, { shine: words('shine', { type: 'always' }, 'legend', 'shimmer', 'in', { split: 'letter', order: 'forward', stagger: 90, duration: 500, colour: 'FFFF2D2D', ...forever }) });
     meter('Spin', 600, { spin: words('spin', { type: 'always' }, 'legend', 'reel', 'in', { split: 'letter', order: 'forward', stagger: 60, duration: 700, ...forever }) });
-    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/meter-word-colour.cepanel', null);
+    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/meter-word-colour.conspire', null);
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   });
@@ -536,7 +536,7 @@ try {
     shineKey._children.Animations = { _type: 'Animations', enabled: true, _children: {
       shine: words('shine', { type: 'always' }, 'legend', 'shimmer', 'in', { split: 'letter', order: 'forward', stagger: 90, duration: 500, colour: 'FFFF2D2D', iterations: 'infinite' }),
     } };
-    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/key-words.cepanel', null);
+    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/key-words.conspire', null);
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   });
@@ -596,7 +596,7 @@ try {
     wear('Column', 440, 30, 50, 240, { segments: 10, orientation: 'vertical' }, 'cascade');
     wear('Arc', 540, 40, 200, 200, { segments: 16, orientation: 'arc' }, 'cascade');
     wear('Twinkle', 40, 140, 360, 40, { segments: 12, orientation: 'horizontal' }, 'sparkle');
-    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/plain-lamps.cepanel', null);
+    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/plain-lamps.conspire', null);
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   });
@@ -645,7 +645,7 @@ try {
     };
     meter('Jumps', 40, 'self-test');
     meter('Lazy', 380, 'lazy', 'self-test');
-    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/needle-ballistics.cepanel', null);
+    const panel = deserializePanel(serializePanel(f.scenes([])), '/tmp/needle-ballistics.conspire', null);
     addPanel(panel);
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   });

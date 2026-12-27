@@ -1,7 +1,7 @@
 #pragma once
 #include "../Performance/PatternModel.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 struct ModuleField
 {

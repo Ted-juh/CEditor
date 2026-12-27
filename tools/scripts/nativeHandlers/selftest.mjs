@@ -2,7 +2,7 @@
 // languages: how it runs in the editor preview, how it ships in the plugin, and a LIVE result. The
 // three compile-at-export languages (C++/C#/Java) are actually built + dispatched here via their
 // verifiers when the toolchain is present; the always-shipped engines (Lua/JS/TS/Python) are covered
-// by the web test suite. Also (re)generates the exportable selftest.cepanel.
+// by the web test suite. Also (re)generates the exportable selftest.conspire.
 //
 // Run:  node tools/scripts/nativeHandlers/selftest.mjs          (full: builds the native modules)
 //       node tools/scripts/nativeHandlers/selftest.mjs --quick  (toolchain detection only, no builds)
@@ -36,7 +36,7 @@ const rows = [
   ['java',       'javaPreview',      'GraalVM native-image module',         null],
 ];
 
-console.log('\nCEditor scripting self-test\n' + '='.repeat(92));
+console.log('\nCONspire scripting self-test\n' + '='.repeat(92));
 console.log(['LANGUAGE'.padEnd(11), 'EDITOR PREVIEW'.padEnd(19), 'SHIPPED PLUGIN (window-closed)'.padEnd(34), 'LIVE RESULT'].join(''));
 console.log('-'.repeat(92));
 
@@ -58,5 +58,5 @@ try {
   const out = execFileSync(process.execPath, [path.join(HERE, 'make-selftest-panel.mjs')], { encoding: 'utf8' });
   console.log('\n' + out.trim().split('\n')[0]);
 } catch { /* non-fatal */ }
-console.log('Export selftest.cepanel, route the plugin MIDI out to a monitor, load it — each working');
+console.log('Export selftest.conspire, route the plugin MIDI out to a monitor, load it — each working');
 console.log('language sends a unique CC (lua 20 · js 21 · ts 22 · python 23 · cpp 24 · csharp 25 · java 26).');

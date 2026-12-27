@@ -11,7 +11,7 @@
  #include <arpa/inet.h>
 #endif
 
-namespace ceditor::osc
+namespace conspire::osc
 {
 
 namespace
@@ -501,4 +501,4 @@ void OscService::timerCallback()
     }
 }
 
-} // namespace ceditor::osc
+} // namespace conspire::osc

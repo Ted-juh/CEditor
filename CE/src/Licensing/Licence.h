@@ -34,7 +34,7 @@
 // juce_core for the document, juce_cryptography for the two primitives. Runs anywhere, which
 // is why the tests can sign and verify on the build machine.
 
-namespace ceditor::licensing
+namespace conspire::licensing
 {
 
 /** The ladder from §26.2, in the order it climbs. Values are stable strings on disk — an
@@ -141,4 +141,4 @@ LicenceStatus verifyLicenceFile (const juce::var& licenceFile,
                                  const juce::String& expectedProductId,
                                  juce::Time now);
 
-} // namespace ceditor::licensing
+} // namespace conspire::licensing

@@ -71,7 +71,7 @@ test('Ink and Demo are settings of the Label section, the Marquee turning the wo
 });
 
 test('a preset file keeps the label\'s own words and switches, and no other wrapping than none', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Label.demo': 'words', 'Label.marker': true, 'Label.caret': 'yes', 'Label.demo2': 'x' }).fields, { 'Label.demo': 'words', 'Label.marker': true });
   assert.deepEqual(read({ 'Text.Multiline.wrapMode': 'word', 'Label.marquee': true }).fields, { 'Label.marquee': true });
 });

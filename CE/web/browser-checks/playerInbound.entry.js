@@ -22,7 +22,7 @@ import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { profileSources } from '../src/CE_Application/stores/deviceProfileStores.js';
 import { panelPreviewSessions } from '../src/CE_Application/stores/interactionPreview.js';
 import { scriptTrace } from '../src/CE_Application/stores/scriptConsole.js';
-import gaiaProfile from '../../profiles/test/roland-gaia-sh01.ceditor-device.json';
+import gaiaProfile from '../../profiles/test/roland-gaia-sh01.mo-device.json';
 
 const listeners = new Map();
 const sent = [];

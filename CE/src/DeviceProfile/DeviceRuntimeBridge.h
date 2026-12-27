@@ -4,7 +4,7 @@
 
 #include <functional>
 
-namespace ceditor::device
+namespace conspire::device
 {
 class DeviceProfileService;
 

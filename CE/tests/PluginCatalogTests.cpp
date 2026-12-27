@@ -28,17 +28,17 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using ceditor::host::PluginCatalog;
-using ceditor::host::PluginClassRecord;
-using ceditor::host::ModuleScanResult;
-using ceditor::host::PluginSnapshotRegistry;
-using ceditor::host::validatedVst3Snapshot;
-using ceditor::host::isSafeVst3SnapshotRelativePath;
+using conspire::host::PluginCatalog;
+using conspire::host::PluginClassRecord;
+using conspire::host::ModuleScanResult;
+using conspire::host::PluginSnapshotRegistry;
+using conspire::host::validatedVst3Snapshot;
+using conspire::host::isSafeVst3SnapshotRelativePath;
 
 juce::File makeTempDir (const juce::String& name)
 {
     auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                   .getChildFile ("ceditor-catalog-tests")
+                   .getChildFile ("conspire-catalog-tests")
                    .getChildFile (name);
     dir.deleteRecursively();
     dir.createDirectory();
@@ -476,15 +476,15 @@ void testPublishedSnapshotBytesArePngOnly()
     std::uint8_t header[24] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
                               0, 0, 0, 13, 'I', 'H', 'D', 'R',
                               0, 0, 4, 0, 0, 0, 3, 0 };
-    check (ceditor::isSafePngResource (header, sizeof (header)),
+    check (conspire::isSafePngResource (header, sizeof (header)),
            "a normal PNG signature and IHDR are accepted");
 
     const char html[] = "<html><script>alert(1)</script></html>";
-    check (! ceditor::isSafePngResource (html, sizeof (html)),
+    check (! conspire::isSafePngResource (html, sizeof (html)),
            "HTML renamed to .png is rejected");
 
     header[16] = 0x7f; header[17] = 0xff; header[18] = 0xff; header[19] = 0xff;
-    check (! ceditor::isSafePngResource (header, sizeof (header)),
+    check (! conspire::isSafePngResource (header, sizeof (header)),
            "an implausible image dimension is rejected before browser decoding");
 }
 

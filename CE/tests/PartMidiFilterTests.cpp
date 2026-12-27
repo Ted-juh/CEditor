@@ -22,8 +22,8 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using ceditor::host::PartMidiFilterCore;
-using ceditor::host::PartMidiRules;
+using conspire::host::PartMidiFilterCore;
+using conspire::host::PartMidiRules;
 
 std::vector<juce::MidiMessage> run (PartMidiFilterCore& core,
                                     const std::vector<juce::MidiMessage>& in)

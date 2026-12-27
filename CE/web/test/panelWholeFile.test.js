@@ -24,8 +24,8 @@ function* everyControl(controls) {
 // A document with its embedded values (and the placeholders standing for them) set aside.
 const withoutData = (value) => JSON.parse(JSON.stringify(value, (key, v) => (typeof v === 'string'
   && ((v.startsWith('data:') && v.length > 160) || (v.startsWith('‹') && v.includes('shortened here'))) ? '(embedded)' : v)));
-const PANELS = ['CE/panels/Roland GAIA SH-01.cepanel', 'CE/panels/Yamaha AN1x.cepanel',
-  ...['01-components', '03-states', '06-roland-gaia', '07-packages', '08-export', '09-custom-stress'].map((n) => `CE/qa/QA-${n}.cepanel`)];
+const PANELS = ['CE/panels/Roland GAIA SH-01.conspire', 'CE/panels/Yamaha AN1x.conspire',
+  ...['01-components', '03-states', '06-roland-gaia', '07-packages', '08-export', '09-custom-stress'].map((n) => `CE/qa/QA-${n}.conspire`)];
 
 test('the whole file is the saved document, and every control is at the lines that are it', () => {
   for (const rel of PANELS) {
@@ -51,7 +51,7 @@ test('the whole file is the saved document, and every control is at the lines th
 });
 
 test('a line is in the innermost control holding it, else its section, else the panel settings', () => {
-  const whole = wholeFileText(serializePanel(open('CE/panels/Roland GAIA SH-01.cepanel')));
+  const whole = wholeFileText(serializePanel(open('CE/panels/Roland GAIA SH-01.conspire')));
   const tone1 = whole.controls.get('tone1');
   const cutoff = whole.controls.get('gaia_tone1_filter_cutoff_342');
   assert.ok(tone1.start < cutoff.start && cutoff.end < tone1.end, 'the cutoff is inside tone1');
@@ -63,7 +63,7 @@ test('a line is in the innermost control holding it, else its section, else the 
   assert.deepEqual({ name: scripts.name, count: scripts.count }, { name: 'Scripts', count: 232 });
   assert.deepEqual(wholeFileItemAt(whole, scripts.start + 1), { kind: 'section', key: 'scripts', name: 'Scripts' });
   const drawings = whole.sections.find((s) => s.key === 'drawings');
-  assert.equal(drawings.count, Object.keys(JSON.parse(serializePanel(open('CE/panels/Roland GAIA SH-01.cepanel'))).drawings).length,
+  assert.equal(drawings.count, Object.keys(JSON.parse(serializePanel(open('CE/panels/Roland GAIA SH-01.conspire'))).drawings).length,
     'a map of drawings counts its entries');
   const settings = whole.sections.find((s) => s.key === 'exportSettings');
   assert.deepEqual(wholeFileItemAt(whole, settings.start + 1), { kind: 'panel' }, 'a setting with a section of its own is a panel setting');

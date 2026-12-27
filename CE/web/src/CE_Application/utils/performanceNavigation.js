@@ -21,7 +21,7 @@ export const PERFORMANCE_GROUPS = [
 
 export const DEFAULT_PERFORMANCE_TOOL = 'setlist';
 
-const STORAGE_KEY = 'ceditor.instrumentHost.performanceNavigation.v2';
+const STORAGE_KEY = 'conspire.instrumentHost.performanceNavigation.v2';
 export const performanceGroupFor = (tool) =>
   PERFORMANCE_GROUPS.find(group => group.tools.some(item => item.id === tool)) ?? PERFORMANCE_GROUPS[0];
 

@@ -4,7 +4,7 @@ import { panels, resolvedActivePanelId, selectedComponentIds, updatePanel } from
 /**
  * Ruler guides, backed by the PANEL DOCUMENT (panel.guides). Because they
  * live on the panel they are undoable (history snapshots the panel), saved
- * into .cepanel files, and restored by session persistence — the old
+ * into .conspire files, and restored by session persistence — the old
  * session-only store lost every guide on reload and every deletion was
  * unrecoverable.
  *

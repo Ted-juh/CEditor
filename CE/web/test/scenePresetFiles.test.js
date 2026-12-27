@@ -42,8 +42,8 @@ test('a scene preset is a .cescene file: it reads back as it was written, and an
   assert.equal(TYPED_DOCUMENT_SUFFIX.scenePreset, '.cescene');
   assert.equal(typedDocumentFileName('scenePreset', 'Wake up / slow'), 'Wake up slow.cescene');
   assert.match(readScenePresetFile('{ not json').error, /not JSON/);
-  assert.match(readScenePresetFile('{"format":"ceditor.animationPreset"}').error, /not a scene preset/);
-  assert.match(readScenePresetFile(JSON.stringify({ ...preset, version: 99 })).error, /newer CEditor/);
+  assert.match(readScenePresetFile('{"format":"conspire.animationPreset"}').error, /not a scene preset/);
+  assert.match(readScenePresetFile(JSON.stringify({ ...preset, version: 99 })).error, /newer CONspire/);
   assert.match(readScenePresetFile(JSON.stringify({ ...preset, clips: [] })).error, /nothing in it/);
   assert.match(readScenePresetFile('x'.repeat(3 * 1024 * 1024)).error, /too large/);
 });

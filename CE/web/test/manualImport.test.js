@@ -375,7 +375,7 @@ function chartPdf(rows) {
 }
 
 test('the answer key: charts printed from the repository\'s CC profiles read back as they were printed', async (t) => {
-  const files = readdirSync(PROFILES).filter((f) => f.endsWith('.ceditor-device.json')).sort();
+  const files = readdirSync(PROFILES).filter((f) => f.endsWith('.mo-device.json')).sort();
   let printed = 0;
   let found = 0;
   const wrong = [];
@@ -463,7 +463,7 @@ function addressTables(profile) {
 }
 
 test('the address answer key: the Roland profiles\' address maps, printed as their manuals print them, read back', (t) => {
-  const files = readdirSync(PROFILES).filter((f) => /^roland-.*\.ceditor-device\.json$/.test(f)).sort().filter((_, i) => i % 4 === 0);
+  const files = readdirSync(PROFILES).filter((f) => /^roland-.*\.mo-device\.json$/.test(f)).sort().filter((_, i) => i % 4 === 0);
   let printed = 0;
   let exact = 0;
   const wrong = [];

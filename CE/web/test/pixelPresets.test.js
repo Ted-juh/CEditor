@@ -53,7 +53,7 @@ test('all but Attention are settings, of the Pixel section alone; the page fade 
 });
 
 test('a preset file keeps only words, ranges and switches the Pixel Display knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Pixel.changeEffect': 'explode' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Pixel.afterglowMs': 90000 }).fields, { 'Pixel.afterglowMs': 3000 });
   assert.deepEqual(read({ 'Pixel.idleDim': 6000 }).fields, { 'Pixel.idleDim': 600 });

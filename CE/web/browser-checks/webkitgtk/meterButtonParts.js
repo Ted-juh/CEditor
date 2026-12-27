@@ -45,8 +45,8 @@
       await wait(settle);
       return idsOf(panel);
     };
-    const open = (key, settle) => show(deserializePanel(window.__PANELS[key], `/tmp/${key}.cepanel`, null), settle);
-    const built = (maker, settle) => show(deserializePanel(serializePanel(maker.scenes([])), '/tmp/built.cepanel', null), settle);
+    const open = (key, settle) => show(deserializePanel(window.__PANELS[key], `/tmp/${key}.conspire`, null), settle);
+    const built = (maker, settle) => show(deserializePanel(serializePanel(maker.scenes([])), '/tmp/built.conspire', null), settle);
     const inPreview = (id) => `.preview-surface [data-control-id="${id}"]`;
     const q = (id, sel) => [...document.querySelectorAll(`${inPreview(id)} ${sel}`)];
     const delays = (id) => q(id, '[data-lamp]')

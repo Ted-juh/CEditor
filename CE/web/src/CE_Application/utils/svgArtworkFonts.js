@@ -97,7 +97,7 @@ function base64(bytes) {
 const cssString = (text) => `"${String(text).replace(/["\\]/g, '\\$&')}"`;
 
 /**
- * The SVG with a <style> of @font-face rules for every family its text uses that CEditor can
+ * The SVG with a <style> of @font-face rules for every family its text uses that CONspire can
  * resolve. `{ svg, embedded: [family], missing: [family] }`; the SVG is unchanged when nothing needed
  * embedding. Each face is declared under every name in its font-family list, so the artwork's own
  * rule matches it whichever name comes first.

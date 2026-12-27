@@ -34,7 +34,7 @@
 #include <string>
 #include <thread>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 class Ctrl49PrivateInput
@@ -86,6 +86,6 @@ private:
     std::string failure_;
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49
 
 #endif // _WIN32

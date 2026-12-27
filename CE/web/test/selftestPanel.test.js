@@ -1,6 +1,6 @@
 // selftestPanel.test.js — the native-handler self-test panel is generated, so it has to stay generated.
 //
-// WHAT THIS FIXTURE IS FOR. `selftest.cepanel` carries one `onPanelReady` handler in every scripting
+// WHAT THIS FIXTURE IS FOR. `selftest.conspire` carries one `onPanelReady` handler in every scripting
 // language, each sending a unique CC (20 lua … 26 java). Export it, route the plugin's MIDI out to a
 // monitor, load it, and the CCs that arrive are exactly which language runtimes work in the shipped
 // plugin. It is the first thing anybody reaches for when checking the export against real hardware.
@@ -26,7 +26,7 @@ import {
 
 test('the committed self-test panel matches the generator', () => {
   assertSameText(readText(SELFTEST_PATH), serializeSelftestPanel(),
-    'tools/scripts/nativeHandlers/selftest.cepanel is stale — run: node tools/scripts/nativeHandlers/make-selftest-panel.mjs',
+    'tools/scripts/nativeHandlers/selftest.conspire is stale — run: node tools/scripts/nativeHandlers/make-selftest-panel.mjs',
     { actual: 'committed', expected: 'the generator' });
 });
 

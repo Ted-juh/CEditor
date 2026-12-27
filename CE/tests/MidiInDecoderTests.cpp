@@ -27,14 +27,14 @@ bool same (const juce::var& a, const juce::var& b)
 
 int main (int argc, char** argv)
 {
-    if (argc < 2) { std::cerr << "usage: CEditorMidiInDecoderTests <midiInCases.json>\n"; return 2; }
+    if (argc < 2) { std::cerr << "usage: CONspireMidiInDecoderTests <midiInCases.json>\n"; return 2; }
     const auto table = juce::JSON::parse (juce::File (argv[1]).loadFileAsString());
     int failures = 0;
     for (const auto& c : *table.getProperty ("cases", {}).getArray())
     {
-        ceditor::scripting::MidiInDecoder d;
+        conspire::scripting::MidiInDecoder d;
         juce::Array<juce::var> events;
-        const auto keep = [&events] (const std::vector<ceditor::scripting::MidiInDecoder::Event>& list)
+        const auto keep = [&events] (const std::vector<conspire::scripting::MidiInDecoder::Event>& list)
         {
             for (const auto& e : list)
             {

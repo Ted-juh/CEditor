@@ -125,7 +125,7 @@ test('JSON export round-trips through import with a fresh bank id', () => {
   reset();
   const { bankId } = captureScanToLibrary('probe', SCAN, { label: 'Exported' });
   const payload = exportLibraryBankJson('probe', bankId);
-  assert.equal(payload.kind, 'ceditor-preset-bank');
+  assert.equal(payload.kind, 'mo-preset-bank');
 
   const imported = importLibraryBankJson('probe', structuredClone(payload));
   assert.equal(imported.ok, true);

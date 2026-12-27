@@ -967,7 +967,7 @@ try {
   // ---- bit fields and dump offsets ---------------------------------------------------------------
   // The GAIA's test profile chosen for the main synth, as the device stores hold a choice; put back
   // as it was afterwards.
-  const gaiaText = readFileSync(new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json', import.meta.url), 'utf8');
+  const gaiaText = readFileSync(new URL('../../profiles/test/roland-gaia-sh01.mo-device.json', import.meta.url), 'utf8');
   await page.evaluate(async (text) => {
     const st = await import('/src/CE_Application/stores/deviceProfileStores.js');
     const get = (s) => { let v; s.subscribe((x) => { v = x; })(); return v; };

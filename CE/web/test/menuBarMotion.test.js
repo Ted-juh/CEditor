@@ -95,7 +95,7 @@ test('the catalogue: three groups, 9 presets under Menu Bar after the Group and 
   }
   assert.deepEqual(COMPONENT_PRESETS.slice(-3, -1).map((c) => c.component), ['Group and Container', 'Menu Bar']);
   assert.equal(presetComponentOf(bar()), 'Menu Bar');
-  const cleaned = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const cleaned = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(cleaned({ 'MenuBar.demo': 'tour', 'MenuBar.titleFlash': true, 'MenuBar.indicator': 1, 'MenuBar.rows': [] }).fields,
     { 'MenuBar.demo': 'tour', 'MenuBar.titleFlash': true }, 'never the rows themselves');
   assert.deepEqual(cleaned({ 'MenuBar.demo': 'spin', 'MenuBar.titleFlash': true }).fields, { 'MenuBar.titleFlash': true }, 'an unknown Demo is dropped');

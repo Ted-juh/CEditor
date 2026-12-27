@@ -4,7 +4,7 @@
 // is: an input, output or property with no default value, range or list of choices. Those are for
 // its author, who polishes them in Publish › Contract; they do not stop an import or change how the
 // component works, and the person importing can do nothing about them. The rest do concern that
-// person: a package made by a newer CEditor, a font that is not installed, a link to nothing, an
+// person: a package made by a newer CONspire, a font that is not installed, a link to nothing, an
 // image with no picture. Package & Library listed all of them under every import (the SH-201 Knob
 // eleven, six of them shown and no word of the rest), and the ones that matter were lost among them.
 

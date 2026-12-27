@@ -15,7 +15,7 @@ and other instruments. Those pictures were not evidence that the same shapes exi
 
 The integrated catalogue keeps all thirty sets and presents twelve starting points in
 **Panel → Background → Control set → Browse 12 starter designs**. The gallery draws actual
-CEditor controls. **Open editable starter** opens an ordinary panel, with gradients, parts,
+CONspire controls. **Open editable starter** opens an ordinary panel, with gradients, parts,
 corners, text and effects materialized into the properties the inspector edits.
 
 | Starter | Distinguishing design |
@@ -85,7 +85,7 @@ set, with a fixed panel identity and control numbering so that it changes only w
 does.
 Run `npm run test:all`, `npm run test:browser`, and `node browser-checks/controlSetStarters.mjs`
 (with `CHROMIUM_PATH` set). Build Windows with `tools/scripts/build-native.ps1 -Configuration Release`.
-Use CMake's `CEditor` install component to update the installed executable and web bundle together.
+Use CMake's `CONspire` install component to update the installed executable and web bundle together.
 
 The pre-integration local GAIA state was preserved before regenerating the repository example.
 The old example's exports still referred to the removed top page selector. The regenerated one

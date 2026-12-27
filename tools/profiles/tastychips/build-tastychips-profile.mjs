@@ -1,5 +1,5 @@
 // build-tastychips-profile.mjs — a GR manual's transcription (tables/<name>.json) and its layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the manual:
 //   - a row numbered 0 - 127 is that control change; one above 127 ("NRPN-only (> 127)") that NRPN
@@ -143,7 +143,7 @@ export function buildTastyChipsProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Tasty Chips',

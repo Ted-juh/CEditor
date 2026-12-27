@@ -27,7 +27,7 @@ test('recovered panels cannot collide with the next newly opened panel', async (
   assert.equal(recovered.name, 'Recovered work');
   assert.equal(recovered.panelGuid, 'keep-this-guid', 'plugin identity is document state and must survive');
   assert.equal(recovered.modified, true);
-  // Recovered work is a document: with no set in it, it is on the base set, as a .cepanel is,
+  // Recovered work is a document: with no set in it, it is on the base set, as a .conspire is,
   // not on the set a new panel starts on.
   assert.deepEqual(recovered.controlSet, { id: DEFAULT_CONTROL_SET_ID });
   const next = addPanel();

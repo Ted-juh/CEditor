@@ -8,7 +8,7 @@
 
 #include <algorithm>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 Ctrl49SurfaceBroker::Ctrl49SurfaceBroker (host::InstrumentHostService& serviceToDrive,
@@ -3655,4 +3655,4 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     }
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

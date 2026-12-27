@@ -121,7 +121,7 @@ exported parameter is permanent once a saved session references it.
 | `Kinetic` | `gravity`, `restitution`, `friction` — all three, the non-arbitrary answer to "picking one would be arbitrary". |
 | `Looper` | **Nothing**, and the deferral was right to suspect it. `phase` is output; loop length is a structural edit, because every recorded gesture is stored against the loop it was drawn in. |
 | `Phrase` | `transpose`, `swing`, `gate`, `rate` — the Arp's four over a different pattern source. `steps` declines (variable cardinality); `velocity` declines because it moves only the cells that carry none. |
-| `Transport` | `swing` exports, `bpm` does not. A Transport following the host takes tempo FROM the DAW, so a host parameter writing tempo INTO it is the DAW arguing with itself, and which side wins depends on a setting the automation lane cannot see. `swing` is CEditor's own and behaves identically on either source. |
+| `Transport` | `swing` exports, `bpm` does not. A Transport following the host takes tempo FROM the DAW, so a host parameter writing tempo INTO it is the DAW arguing with itself, and which side wins depends on a setting the automation lane cannot see. `swing` is CONspire's own and behaves identically on either source. |
 | `Setlist` | `index`, with a **fixed 0..127** range rather than the scene count. A range tracking the scene list would change meaning the moment somebody added a song; 0..127 is the answer MIDI program change already gives, and the component clamps. |
 
 **What the ruling uncovered.** The `exportValues` door led nowhere. `valueOverride` is where a
@@ -175,7 +175,7 @@ existing chips would have looked like progress and connected two unrelated subsy
 *(Was "no panel package format", then "the format is built, the button is not". Both halves now
 exist: File → Share Panel... and File → Open Shared Panel....)*
 
-A bare `.cepanel` holds ABSOLUTE PATHS to its images, so sending one to somebody else sends a panel
+A bare `.conspire` holds ABSOLUTE PATHS to its images, so sending one to somebody else sends a panel
 with no pictures. It looks perfect on the author's disk, which is exactly why it survived: the
 failure only exists on the second computer, and the author is the one person who never sees it.
 
@@ -187,7 +187,7 @@ Three layers, kept apart on purpose:
 | `stores/panelSharing.js` | the assets | supplies `readAsset`/`writeAsset` out of `fileCache` |
 | `stores/panelSharingActions.js` | the commands | dialogs, file IO, landing the result in a tab |
 
-A `ceditor-panel` envelope embeds every asset, content-addressed so one image used forty times is
+A `mo-panel` envelope embeds every asset, content-addressed so one image used forty times is
 stored once, deliberately the same envelope shape as the custom-component package so version
 refusal and a reader's expectations are already established.
 
@@ -261,18 +261,18 @@ turned off and LV2 off unless turned on, as the compiling exporter reads them, a
 choices are retained. An LV2's identity lives in its bundle's `.ttl` files as well as in the binary,
 so the exporter does not copy the template's: it puts the panel beside the copied binary and runs
 `juce_lv2_helper`, which has the plug-in write them again with the panel's URI and parameters. A
-template `.lv2` copied without its panel reports the template's own URI (`urn:ceditor:default`), not
+template `.lv2` copied without its panel reports the template's own URI (`urn:conspire:default`), not
 nothing as a CLAP does, because the template build generates its own manifests from the bare binary.
 
 A template VST3 carries two vendor strings. The class entry's (name, vendor, version) is filled
 from the panel at load by the sidecar hook, like the CLAP's descriptor. The factory's is baked in
-when the template is built (`Tedjuh`), and a JUCE-based host shows that one — CEditor's own scanner
-read `Tedjuh-inc` off a template until the build default was aligned. A panel that sets its own
+when the template is built (`Modus Operandi`), and a JUCE-based host shows that one — CONspire's own scanner
+read `Modus Operandi` off a template until the build default was aligned. A panel that sets its own
 vendor in Export settings therefore shows it in a compiled export, in a template CLAP, and in the
 class entry of a template VST3, but a host that reads the factory vendor shows the template's. The
 identity a host keys on is unaffected.
 
-A CLAP is exported as a folder — `<Name>/<Name>.clap` beside its `panel.cepanel` and device profiles
+A CLAP is exported as a folder — `<Name>/<Name>.clap` beside its `panel.conspire` and device profiles
 — because the CLAP folder is shared by every CLAP a user has and the panel must sit beside the
 module. Install the whole folder into the CLAP folder; hosts search it recursively. A `.clap` copied
 out on its own reports no plugins rather than an identity it does not have.
@@ -350,7 +350,7 @@ Windows webview (`IPlug/Extras/WebView/IPlugWebView_win.cpp`) is what the page h
 
 ## A field typed into on the panel's screen does not change in the Player
 
-Found 2026-10-22, while checking the DAW key forwarding. In the CEditor Player, and so in an exported
+Found 2026-10-22, while checking the DAW key forwarding. In the CONspire Player, and so in an exported
 plug-in, a click on an editable field of an LCD or pixel display puts it in edit and the keys go to
 it, but what is typed never appears: the field goes on showing what it held. It is the same with the
 key forwarding off, so the keys are not the problem.
@@ -372,13 +372,13 @@ while they move, but their writes do not reach the Player's document either.
 
 ## ~~The GAIA panel's scripts, run window-closed in the plug-in~~ — CLOSED
 
-*(Logged 2026-09-30 as panel-script behaviour; both turned out to be defects in CEditor, fixed the
+*(Logged 2026-09-30 as panel-script behaviour; both turned out to be defects in CONspire, fixed the
 same day. `exportDocument.test.js` and `PlayerScriptIntegrationTests` pin them.)*
 
 Seen in the player log while pluginval ran the GAIA panel as a plug-in:
 
 - **14,000 refused writes** to `recall_*.text.fill.colour` and `recall_*.core.tooltip`. Not the
-  scripts: the plug-in had been built from the saved `.cepanel`, which stores each control as a
+  scripts: the plug-in had been built from the saved `.conspire`, which stores each control as a
   difference from its defaults, and those two properties were at their defaults, so the plug-in
   had no such paths. The command-line exporter had the same flaw, and worse: it derived the host
   parameter list from the sparse controls, 5 parameters instead of 60 on QA-08. A saved document is
@@ -486,8 +486,8 @@ something the program does with every profile, which the larger library makes ea
   was tried and gets about half the Digitone's and Digitakt's rows, some wrongly; the README says more.
 - **An NRPN that is several parameters is not followed inbound.** ASM's Hydrasynth gives one NRPN
   to several parameters, the data MSB choosing which (`when VV=01H ,set OSC2 Mode`; the
-  arpeggiator's eleven settings on 39H 03H). CEditor sends each correctly, but an incoming NRPN is
-  matched by its number alone, so when the instrument sends one of them CEditor cannot tell which.
+  arpeggiator's eleven settings on 39H 03H). CONspire sends each correctly, but an incoming NRPN is
+  matched by its number alone, so when the instrument sends one of them CONspire cannot tell which.
   Closing it means the inbound index keyed by NRPN and data MSB for recipes that declare it.
 - **The Hydrasynth specification gives two pairs of parameters one message.** ENV5 is printed on
   LFO1's NRPN (3FH 04H), and its Loop and Legato on the same data MSB as LFO1's Smooth and Steps

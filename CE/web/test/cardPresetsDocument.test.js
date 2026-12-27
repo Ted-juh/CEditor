@@ -1,7 +1,7 @@
 // cardPresetsDocument.test.js — card presets travel with the panel (finding E3, second clause).
 //
 // Presets lived only in localStorage, which made them a property of the machine rather than of
-// the design. Share a .cepanel and it arrived without the presets its layout was built from: the
+// the design. Share a .conspire and it arrived without the presets its layout was built from: the
 // reader saw a preset picker holding their own presets and none of the author's, and any
 // instruction of the form "reapply the Knob Chrome preset" could not be followed at all.
 //
@@ -57,7 +57,7 @@ test('a preset saved into a panel survives a save/open round trip', () => {
   reset();
   const preset = addCardPreset({ domain: 'component:text', name: 'Caption', patches: { 'Text.content': 'hi' } });
 
-  const reopened = deserializePanel(serializePanel(get(panels)[0]), 'C:/x/shared.cepanel', 'shared');
+  const reopened = deserializePanel(serializePanel(get(panels)[0]), 'C:/x/shared.conspire', 'shared');
   const carried = reopened.cardPresets.find((p) => p.id === preset.id);
   assert.ok(carried, 'the preset did not survive the file');
   assert.equal(carried.name, 'Caption');
@@ -143,6 +143,6 @@ test('a document written before presets travelled, or written badly, opens clean
   assert.deepEqual(normalizeCardPresets([null, 'x', { name: 'no id' }, { id: '' }]), []);
   assert.deepEqual(normalizeCardPresets([{ id: 'a' }, { id: 'a' }, { id: 'b' }]).map((p) => p.id), ['a', 'b']);
 
-  const legacy = deserializePanel(JSON.stringify({ name: 'Old', controls: [] }), 'C:/x/old.cepanel', 'old');
+  const legacy = deserializePanel(JSON.stringify({ name: 'Old', controls: [] }), 'C:/x/old.conspire', 'old');
   assert.deepEqual(legacy.cardPresets, [], 'a panel from before this existed must open with an empty list, not undefined');
 });

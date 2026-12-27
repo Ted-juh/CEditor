@@ -225,8 +225,8 @@ export function chipList(state, { index = null, parameterById = {}, variables = 
  * until it commits: both carry a `parameter` that getBindingCompatibility can read, so the accept
  * check and the drag highlight are the same code for both.
  *
- *   ceditor.deviceParameter — a named parameter from the profile.
- *   ceditor.midiControl     — a raw CC, described as the 0-127 integer it is.
+ *   conspire.deviceParameter — a named parameter from the profile.
+ *   conspire.midiControl     — a raw CC, described as the 0-127 integer it is.
  *
  * Null only for the things that genuinely cannot be bound: aftertouch, velocity and poly pressure
  * have no binding kind at all, so a chip for one stays inert rather than starting a drag the
@@ -239,7 +239,7 @@ export function chipDragPayload(chip, deviceRole) {
     // The message it moved as rides along: a script's sendCC, dropped on, takes the CC the profile
     // names, which a binding, taking the parameter, does not read.
     const midi = message ? { message, controller: chip.controller ?? null, channel: chip.channel ?? null, ...(chip.numbered ?? {}) } : null;
-    return { kind: 'ceditor.deviceParameter', parameter: chip.parameter, deviceRole: role, ...(midi ? { midi } : {}) };
+    return { kind: 'conspire.deviceParameter', parameter: chip.parameter, deviceRole: role, ...(midi ? { midi } : {}) };
   }
   if (!message) return null;
   if (message === 'cc' && !Number.isFinite(Number(chip?.controller))) return null;
@@ -250,7 +250,7 @@ export function chipDragPayload(chip, deviceRole) {
     ...(chip?.numbered ?? {}),
   };
   return {
-    kind: 'ceditor.midiControl',
+    kind: 'conspire.midiControl',
     ...descriptor,
     // The channel it moved on, which a script's sendCC writes (the Values tab's Learn); a binding
     // takes its channel from the device's port and does not read it.

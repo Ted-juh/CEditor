@@ -1,5 +1,5 @@
 // build-moog-profile.mjs — a Moog transcription (tables/<name>.json) and a layout (synths/<name>.mjs)
-// -> a CEditor device profile.
+// -> a CONspire device profile.
 //
 // What the manuals say, and nothing they do not:
 //
@@ -375,7 +375,7 @@ export function buildMoogProfile(data, layout) {
   const profile = {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Moog',

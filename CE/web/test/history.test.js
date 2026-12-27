@@ -252,12 +252,12 @@ test('undo takes away a panel field the earlier state did not have: the first sc
   initHistory(); addPanel(createPanel('Undo')); flushHistory();
   const id = get(panels)[0].id;
   assert.equal('animationScenes' in get(panels)[0], false, 'a new panel has none');
-  updatePanel(id, { animationScenes: [{ id: 'sc_1' }], filePath: '/tmp/kept.cepanel' });
+  updatePanel(id, { animationScenes: [{ id: 'sc_1' }], filePath: '/tmp/kept.conspire' });
   flushHistory();
   undo();
   const after = get(panels)[0];
   assert.equal('animationScenes' in after, false, 'gone again, not left behind');
-  assert.equal(after.filePath, '/tmp/kept.cepanel', 'where the document lives is not history\'s to take back');
+  assert.equal(after.filePath, '/tmp/kept.conspire', 'where the document lives is not history\'s to take back');
   redo();
   assert.deepEqual(get(panels)[0].animationScenes, [{ id: 'sc_1' }]);
 });

@@ -21,7 +21,7 @@ const ROOT = join(HERE, '../dist-scenery');
 const OUT_DIR = process.env.CONTROL_SET_SHOT_DIR ?? '';
 const SCALE = Number(process.env.CONTROL_SET_SHOT_SCALE ?? 2) || 2;
 const SETS = (process.env.CONTROL_SET_SHOT_SETS ?? 'graphite,ivory,tolex,machined').split(',').map((s) => s.trim()).filter(Boolean);
-// A set file (the contents of a .ceditor-controlset.json, or any set object) rendered instead of
+// A set file (the contents of a .mo-controlset.json, or any set object) rendered instead of
 // the built-ins — the way to look at a set before it is one.
 const SET_FILE = process.env.CONTROL_SET_SHOT_FILE ?? '';
 const TYPES = {

@@ -89,7 +89,7 @@ let pendingManualOpenTimer = null;
 let panelDataRequestCounter = 0;
 const pendingPanelDataRequests = new Map();
 let panelDataListenerRegistered = false;
-const DPD_SPLIT_SIZE_STORAGE_KEY = 'ceditor.dpdSplitSizes.v1';
+const DPD_SPLIT_SIZE_STORAGE_KEY = 'conspire.dpdSplitSizes.v1';
 
 function readDesignerSplitSizes() {
   if (typeof localStorage === 'undefined') return {};
@@ -198,7 +198,7 @@ function panelWithBoundScripts(panel) {
   const authored = Array.isArray(document.scripts) ? document.scripts : [];
   const embedded = Array.isArray(panel.scripts) ? panel.scripts : [];
   // A dirty editor wins, including an intentional deletion of every script.
-  // An old empty workspace must not erase scripts loaded from a .cepanel.
+  // An old empty workspace must not erase scripts loaded from a .conspire.
   if (document.modified) return { ...panel, scripts: authored };
   // Rescue panel-bound scripts authored before the editor mirrored them into panel documents.
   if (!embedded.length && authored.length) return { ...panel, scripts: authored };
@@ -215,9 +215,9 @@ export function serializePanelDocument(panel) {
 /**
  * The document handed to the exporter, which is not the same document we save.
  *
- * A saved .cepanel stores each control as a diff against its type's defaults and is expanded again
+ * A saved .conspire stores each control as a diff against its type's defaults and is expanded again
  * by deserializePanel. The exported plugin never runs that code: Player/PanelValueModel.h parses
- * the .cepanel in C++ and reads Core, Behavior and Scripts directly off controls[]. A field that
+ * the .conspire in C++ and reads Core, Behavior and Scripts directly off controls[]. A field that
  * was elided is simply absent to it. So the build payload is written in full — all but authored
  * parts, which that C++ never reads and the player page expands as it loads them.
  */
@@ -226,7 +226,7 @@ export function serializePanelForExport(panel) {
   // settings, not which preset set them.
   return serializePanel(withoutSettingsLinks(panelWithBoundScripts(panel)), {
     deviceSession: getProjectDeviceSessionSnapshot(),
-    // An in-progress capture is saved in the .cepanel and has no business in a plugin binary: the
+    // An in-progress capture is saved in the .conspire and has no business in a plugin binary: the
     // player's C++ reads Core, Behavior and Scripts and has never heard of a capture session, so
     // carrying one would compile tens of KB of somebody's SysEx dumps into the build for nothing.
     captureSession: null,
@@ -348,7 +348,7 @@ async function restoreUnsavedSessionFromSnapshot() {
         ...fresh,
         ...panelData,
         // The panel's own set, never the new-panel default: a snapshot from before sets is a
-        // document on the base set, as a .cepanel without the key is (panelModel deserializePanel).
+        // document on the base set, as a .conspire without the key is (panelModel deserializePanel).
         controlSet: normalizeControlSet(panelData.controlSet),
         controlSets: Array.isArray(panelData.controlSets) ? panelData.controlSets : [],
         // Session IDs key tabs and must come from this run's allocator. Keeping a saved ID can
@@ -1199,7 +1199,7 @@ export function saveActiveEditorDocument({ saveAs = false } = {}) {
 
 // --- In-app VST3 build (Build menu → "Build VST3") -------------------------------------------
 // Drives the same exporter the CLI uses (tools/scripts/export-panel-vst3.mjs) from inside the
-// editor: C++ writes the serialized panel to a temp .cepanel, runs npm build + cmake, and streams
+// editor: C++ writes the serialized panel to a temp .conspire, runs npm build + cmake, and streams
 // the log back. Output is surfaced in the global console (ConsolePanel).
 let buildListenersReady = false;
 let buildInFlight = false;
@@ -1244,7 +1244,7 @@ export function buildActivePanelVst3({ identityChoice = null } = {}) {
   ensureBuildListeners();
 
   // The identity fork (export plan D1). The collision that matters is not two panels picking the
-  // same random GUID — it is a .cepanel being COPIED: export the copy and it takes over the
+  // same random GUID — it is a .conspire being COPIED: export the copy and it takes over the
   // original plugin's identity, silently replacing it in every project that loaded it. `ask` is
   // returned only for that case, so the ordinary re-export still runs without a question.
   const decision = identityFor(panel);
@@ -1291,7 +1291,7 @@ export function buildActivePanelVst3({ identityChoice = null } = {}) {
     format: 'VST3',
   });
   cinfo(`[vst3] Preparing "${productName}" for export…`);
-  // Serialize with the GUID merged in so the temp .cepanel carries it too (harmless if unused).
+  // Serialize with the GUID merged in so the temp .conspire carries it too (harmless if unused).
   preparePanelForExport(serializePanelForExport({ ...panel, panelGuid: guid }))
     .then((document) => bridgeBuildVst3(String(panel.id), document, guid, productName))
     .catch((error) => {
@@ -1497,7 +1497,7 @@ export function initPanelBridge() {
       deserializeTimer('failed');
       // The loader says which field is wrong (utils/panelFormat.js): a hand-edited or generated file
       // is fixable in a minute when the message names the path, and not at all when it does not.
-      const reason = panelOpenReport().error ?? 'the file is corrupted or is not a valid .cepanel document';
+      const reason = panelOpenReport().error ?? 'the file is corrupted or is not a valid .conspire document';
       notify(`Cannot open "${label}": ${reason}.`, { kind: 'error', duration: 0 });
       return;
     }

@@ -53,7 +53,7 @@ test('all but Attention are one setting of the Crossfader section, each showing 
 });
 
 test('a preset file keeps only the words and switches the fader knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Crossfader.demo': 'scratch' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Crossfader.readout': 'percent', 'Crossfader.lift': 1 }).fields, { 'Crossfader.readout': 'percent' });
   assert.equal(read({ 'Crossfader.mix': 0.2 }), null, 'where it is is not a preset\'s to set');

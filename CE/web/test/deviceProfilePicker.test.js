@@ -27,7 +27,7 @@ import DeviceProfileTrigger from '../src/CE_Application/components/DeviceProfile
 import { readText } from './support/readText.mjs';
 
 const DIR = fileURLToPath(new URL('../../profiles/test/', import.meta.url));
-const PROFILES = readdirSync(DIR).filter((f) => f.endsWith('.ceditor-device.json')).map((f) => JSON.parse(readFileSync(DIR + f, 'utf8')));
+const PROFILES = readdirSync(DIR).filter((f) => f.endsWith('.mo-device.json')).map((f) => JSON.parse(readFileSync(DIR + f, 'utf8')));
 const SUMMARIES = PROFILES.map(summaryFromProfile);
 const ENTRIES = catalogEntries(SUMMARIES);
 const byId = (id) => ENTRIES.find((e) => e.id === id);

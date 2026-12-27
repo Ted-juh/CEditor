@@ -9,7 +9,7 @@
 import { cleanClip, cleanTrigger, cleanClock } from './sceneFormat.js';
 import { PRODUCT_NAME } from '../product.js';
 
-export const SCENE_PRESET_FORMAT = 'ceditor.scenePreset';
+export const SCENE_PRESET_FORMAT = 'conspire.scenePreset';
 export const SCENE_PRESET_VERSION = 1;
 const LIMITS = { name: 60, slots: 64, clips: 400, bytes: 2 * 1024 * 1024 };
 

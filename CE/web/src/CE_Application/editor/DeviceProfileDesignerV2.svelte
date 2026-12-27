@@ -329,7 +329,7 @@
 </script>
 
 <div class="dpd-app" bind:this={rootEl}>
-  <!-- Plain header — this is a tab inside CEditor, not an app of its own.
+  <!-- Plain header — this is a tab inside CONspire, not an app of its own.
        (The mockup's fake macOS traffic lights + wordmark shipped here once.) -->
   <div class="titlebar">
     <div class="crumb">Interrogator (device profiles) · <b>{model?.label ?? profileId ?? 'No profile'}</b></div>

@@ -9,8 +9,8 @@
 #include "Scripting/BridgeScriptHost.h"
 #include <iostream>
 
-using namespace ceditor;
-using namespace ceditor::scripting;
+using namespace conspire;
+using namespace conspire::scripting;
 
 namespace
 {
@@ -22,7 +22,7 @@ void check (bool ok, const juce::String& name)
 }
 
 // A panel mirroring the Stage-6 test export: one control + a panel-scope onValueChanged JS script
-// that logs and sends a distinctive CC 80 (the exact source shipped in gaia-scripted-test.cepanel).
+// that logs and sends a distinctive CC 80 (the exact source shipped in gaia-scripted-test.conspire).
 const char* kPanel = R"JSON({
   "name": "WC",
   "scripting": { "enabled": true, "runInPreview": true, "runOnExport": true },

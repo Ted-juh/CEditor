@@ -15,7 +15,7 @@
  #include <dbghelp.h>
 #endif
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 #if JUCE_WINDOWS
@@ -194,4 +194,4 @@ void PluginWorkerCrashReporter::reinstall() noexcept
 #endif
 }
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

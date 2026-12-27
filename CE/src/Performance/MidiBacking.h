@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 struct MidiBackingFile
 {

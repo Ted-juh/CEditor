@@ -40,7 +40,7 @@ test('the catalogues: four groups in order, 13 presets each, under Number and Ra
 });
 
 test('a preset file keeps the spinner\'s own words and switches', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Spinner.demo': 'wander', 'Spinner.oldValue': true, 'Spinner.rangeBar': 'yes', 'Spinner.demo2': 'x' }).fields, { 'Spinner.demo': 'wander', 'Spinner.oldValue': true });
 });
 

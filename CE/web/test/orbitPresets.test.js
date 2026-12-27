@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Orbit section, none of it a satel
 });
 
 test('a preset file keeps only the words and switches the orbit knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Orbit.demo': 'spin' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Orbit.demo': 'drag', 'Orbit.links': 'yes' }).fields, { 'Orbit.demo': 'drag' });
   assert.equal(read({ 'Orbit.rate': 1 }), null, 'its speed is not a preset\'s to set');

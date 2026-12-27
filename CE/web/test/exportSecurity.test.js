@@ -15,14 +15,14 @@ test('reserved and ambiguous names cannot select an export directory', () => {
 });
 
 test('template export refuses dot paths before deletion and still exports ordinary CLAP panels', async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ceditor-security-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'conspire-security-'));
   const templates = path.join(base, 'templates');
   const out = path.join(base, 'exports');
   const sentinel = path.join(base, 'keep.txt');
   fs.mkdirSync(templates); fs.mkdirSync(out);
   fs.writeFileSync(sentinel, 'keep');
   fs.writeFileSync(path.join(templates, 'Template.clap'), 'inert test template');
-  const file = path.join(base, 'panel.cepanel');
+  const file = path.join(base, 'panel.conspire');
   const args = { panelFile: file, guid: 'security-guid', templatesDir: templates, outDir: out,
     formats: [TEMPLATE_FORMATS.find(f => f.id === 'clap')], log() {} };
   for (const name of ['.', '..', 'Good Panel']) {
@@ -50,7 +50,7 @@ test('template export refuses dot paths before deletion and still exports ordina
   fs.writeFileSync(clapMarker, 'obsolete');
   await exportFromTemplate(args);
   assert.equal(fs.existsSync(clapMarker), false);
-  assert.equal(fs.readdirSync(out).some(name => name.startsWith('.ceditor-export-')), false);
+  assert.equal(fs.readdirSync(out).some(name => name.startsWith('.conspire-export-')), false);
   // All cleanup targets are checked against this test's known temporary root.
   assertExportChild(os.tmpdir(), base);
   fs.rmSync(base, { recursive: true, force: true });
@@ -66,7 +66,7 @@ test('CMake receives literal argument values with no shell, and generated-code h
     runCmake(args);
     assert.equal(seen[0], 'cmake'); assert.deepEqual(seen[1], args); assert.equal(seen[2].shell, false);
   } finally { childProcess.execFileSync = original; syncBuiltinESMExports(); }
-  const good = { productName: 'Bass & Drums', vendor: 'Tedjuh', version: '1.0.0', manufacturerCode: 'Tdjh' };
+  const good = { productName: 'Bass & Drums', vendor: 'Modus Operandi', version: '1.0.0', manufacturerCode: 'MdOp' };
   validateBuildIdentity(good);
   for (const vendor of ['x" & echo marker', 'x${value}', 'x;set(X ON)', 'x\nnewline'])
     assert.throws(() => validateBuildIdentity({ ...good, vendor }));

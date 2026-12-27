@@ -1,4 +1,4 @@
-// from-legacy-core.mjs — an engine profile (.ceditor-device.json) -> a DPD model, the inverse of
+// from-legacy-core.mjs — an engine profile (.mo-device.json) -> a DPD model, the inverse of
 // emit-legacy-core.mjs, and the gate that proves it by emitting the model again. Browser-safe: the
 // Device Profile Designer converts a generated profile when it opens one, and
 // tools/from-legacy.mjs runs the gate over every profile.

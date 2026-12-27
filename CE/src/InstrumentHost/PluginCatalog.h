@@ -41,7 +41,7 @@
 // be determined the module is treated as supported — silence is not evidence, and hiding a
 // working plug-in because a header was unfamiliar is the worse failure.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 /** Where the WebView is allowed to read plug-in artwork from.
@@ -86,7 +86,7 @@ private:
 
 struct PluginClassRecord
 {
-    juce::String ceId;             // stable CEditor identity: the JUCE plugin identifier string
+    juce::String ceId;             // stable CONspire identity: the JUCE plugin identifier string
     juce::String name;
     juce::String vendor;
     juce::String version;
@@ -220,4 +220,4 @@ private:
     SaveFailure saveFailure = SaveFailure::none;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

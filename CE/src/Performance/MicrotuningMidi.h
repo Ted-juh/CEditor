@@ -4,7 +4,7 @@
 #include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 /** Universal Real-Time SysEx, Single Note Tuning Change (08 02), tuning program 0 by
@@ -48,4 +48,4 @@ inline juce::Array<juce::MidiMessage> mtsSingleNoteTuningMessages (const Microtu
     return messages;
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

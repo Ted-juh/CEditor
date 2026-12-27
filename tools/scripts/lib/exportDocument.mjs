@@ -1,4 +1,4 @@
-// exportDocument.mjs — any .cepanel made into the export payload a plug-in is built from.
+// exportDocument.mjs — any .conspire made into the export payload a plug-in is built from.
 //
 // The payload is the export form (exportFormDocument in CE/web/src/CE_Application/stores/
 // panelModel.js): controls written as a diff against their types, as a saved document's are, with
@@ -10,10 +10,10 @@
 // preparation (preparePanelForExport). Anything that bakes a saved file directly did not, and twice
 // that produced a plug-in that looked fine and was not:
 //
-//   - `export-panel-vst3.mjs <saved.cepanel>` derived the host parameter list from the sparse
+//   - `export-panel-vst3.mjs <saved.conspire>` derived the host parameter list from the sparse
 //     controls, which rebake-export-params.mjs already warned "quietly bakes a shorter parameter
 //     list than the panel actually has";
-//   - a plug-in built with -DCE_VST_PANEL_PATH=<saved.cepanel> lacked every default-valued field.
+//   - a plug-in built with -DCE_VST_PANEL_PATH=<saved.conspire> lacked every default-valued field.
 //     Found by pluginval: the GAIA panel's window-closed scripts wrote text colours and tooltips to
 //     paths that were not there, about 14,000 refused writes per run. A saved file is sparse and
 //     carries no defaults, so the C++ has nothing to rebuild them from.
@@ -61,7 +61,7 @@ export async function exportFormFor(doc, filePath = null) {
   }
   // Carried as they were: the editor's export keeps the panel's identity and its baked settings.
   // The name too: the editor's loader names a panel after its FILE, as it does when you open one,
-  // and the product name falls back to the panel's name — so "Validation" saved as panel.cepanel
+  // and the product name falls back to the panel's name — so "Validation" saved as panel.conspire
   // exported as panel.vst3.
   if (doc.panelGuid) payload.panelGuid = doc.panelGuid;
   if (doc.name) payload.name = doc.name;

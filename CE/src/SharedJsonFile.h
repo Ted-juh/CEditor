@@ -5,7 +5,7 @@
 #include <functional>
 #include <mutex>
 
-namespace ceditor
+namespace conspire
 {
 
 /** Reads, mutates and atomically replaces one shared JSON object under process-wide locks.
@@ -21,7 +21,7 @@ inline bool updateSharedJsonObject (const juce::File& file,
     path = path.toLowerCase();
    #endif
     juce::InterProcessLock lock (
-        "CEditorJson-" + juce::String::toHexString (path.hashCode64()));
+        "CONspireJson-" + juce::String::toHexString (path.hashCode64()));
     if (! lock.enter (1000))
         return false;
 
@@ -43,4 +43,4 @@ inline bool updateSharedJsonObject (const juce::File& file,
     return writeTextAtomically (file, juce::JSON::toString (root));
 }
 
-} // namespace ceditor
+} // namespace conspire

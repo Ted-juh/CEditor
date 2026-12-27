@@ -24,7 +24,7 @@
 // target is remembered as (targetId, parameterId) with the class captured beside it, and a
 // target that no longer resolves is SHOWN unresolved rather than silently retargeted.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 enum class LaneType
@@ -896,4 +896,4 @@ void midiFxFromVar (const juce::var& stored, MidiFxSettings& out);
 juce::var transportSettingsToVar (const TransportSettings& settings);
 void transportSettingsFromVar (const juce::var& stored, TransportSettings& out);
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

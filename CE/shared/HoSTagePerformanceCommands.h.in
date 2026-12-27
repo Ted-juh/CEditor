@@ -1,6 +1,6 @@
 #pragma once
 #include <juce_core/juce_core.h>
-namespace ceditor::host
+namespace conspire::host
 {
 inline const juce::var& performanceCommands()
 {

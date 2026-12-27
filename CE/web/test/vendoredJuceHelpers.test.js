@@ -51,7 +51,7 @@ test('the vendored JUCE helpers are not excluded by .gitignore', () => {
 test('the blanket *.exe rule still applies everywhere else', () => {
   // The exception must be a scalpel. Dropping `*.exe` altogether would start
   // tracking every build artifact in the tree.
-  assert.equal(isIgnored('CE/build/CEditor.exe'), true,
+  assert.equal(isIgnored('CE/build/CONspire.exe'), true,
     '*.exe is no longer ignored outside JUCE/bin — build artifacts will start showing up in '
     + 'git status and, eventually, in commits');
 });

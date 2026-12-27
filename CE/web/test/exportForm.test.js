@@ -22,9 +22,9 @@ import { ENTRY_BASELINES, restoreEntries } from '../src/CE_Application/stores/do
 import { deepClone } from '../src/CE_Application/utils/deepClone.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const PANELS = ['CE/panels/Roland GAIA SH-01.cepanel', 'CE/panels/Yamaha AN1x.cepanel', 'CE/panels/Roland SH-201.cepanel',
-  'CE/panels/Roland SH-201 (hardware look).cepanel',
-  ...['01-components', '03-states', '07-packages', '08-export', '09-custom-stress'].map((n) => `CE/qa/QA-${n}.cepanel`)];
+const PANELS = ['CE/panels/Roland GAIA SH-01.conspire', 'CE/panels/Yamaha AN1x.conspire', 'CE/panels/Roland SH-201.conspire',
+  'CE/panels/Roland SH-201 (hardware look).conspire',
+  ...['01-components', '03-states', '07-packages', '08-export', '09-custom-stress'].map((n) => `CE/qa/QA-${n}.conspire`)];
 
 const open = (rel) => deserializePanel(readText(path.join(REPO, rel)), rel, null);
 const complete = (panel) => JSON.parse(serializePanelForExport(panel));
@@ -185,7 +185,7 @@ test('made from the complete form, the diff is the one the panel itself gives', 
 });
 
 test('an item the author deleted stays deleted through the payload', () => {
-  const panel = open('CE/qa/QA-03-states.cepanel');
+  const panel = open('CE/qa/QA-03-states.conspire');
   // Deleted in a copy, as the editor's drafts are: loaded controls share their defaults, frozen.
   panel.controls = deepClone(panel.controls);
   const target = [...everyControl(panel.controls)].find((c) => Object.keys(c._children.States?._children ?? {}).length > 1);
@@ -199,7 +199,7 @@ test('an item the author deleted stays deleted through the payload', () => {
 });
 
 test('the payload is the saved size, not the complete one', () => {
-  const panel = open('CE/panels/Roland GAIA SH-01.cepanel');
+  const panel = open('CE/panels/Roland GAIA SH-01.conspire');
   const whole = JSON.stringify(complete(panel)).length;
   const doc = exportFormDocument(complete(panel));
   const payload = JSON.stringify(doc).length;
@@ -221,7 +221,7 @@ test('the payload is the saved size, not the complete one', () => {
 test('the player page reads the payload\'s entries as it reads them whole, and a payload from before', () => {
   // A payload written before payloads carried baselines has its entries whole and no `entries`; the
   // page (and the C++) read both to the same panel.
-  for (const rel of ['CE/panels/Yamaha AN1x.cepanel', 'CE/qa/QA-08-export.cepanel']) {
+  for (const rel of ['CE/panels/Yamaha AN1x.conspire', 'CE/qa/QA-08-export.conspire']) {
     const payload = exportFormDocument(complete(open(rel)));
     const { entries, ...rest } = payload.controlDefaults;
     const before = { ...payload, controls: payload.controls.map((c) => restoreEntries(c, entries)), controlDefaults: rest };
@@ -236,7 +236,7 @@ test('the player page loads the payload as the editor has the panel, deleted ite
   // expanding it, gave it back: GAIA's gaia_tab_295 had both of a custom component's default value
   // channels deleted, the editor showed none, the plug-in's C++ read none, and the page with the
   // window open had both again. The payload's diff says `_removed`, and the page keeps them gone.
-  const rel = 'CE/panels/Roland GAIA SH-01.cepanel';
+  const rel = 'CE/panels/Roland GAIA SH-01.conspire';
   const panel = open(rel);
   const whole = complete(panel);
   const page = (doc) => deserializePanel(JSON.stringify(doc), rel, null);
@@ -253,8 +253,8 @@ test('the player page loads the payload as the editor has the panel, deleted ite
 });
 
 test('a document already in the export form is left as it is, and anything but the complete form refused', () => {
-  const payload = exportFormDocument(complete(open('CE/qa/QA-08-export.cepanel')));
+  const payload = exportFormDocument(complete(open('CE/qa/QA-08-export.conspire')));
   assert.equal(exportFormDocument(payload), payload);
-  assert.throws(() => exportFormDocument(JSON.parse(readText(path.join(REPO, 'CE/qa/QA-08-export.cepanel')))),
+  assert.throws(() => exportFormDocument(JSON.parse(readText(path.join(REPO, 'CE/qa/QA-08-export.conspire')))),
     /complete document/, 'a saved document is a diff already, and converting it again would be nonsense');
 });

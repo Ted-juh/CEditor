@@ -1,4 +1,4 @@
-// A control set as a FILE — `<name>.ceditor-controlset.json`.
+// A control set as a FILE — `<name>.mo-controlset.json`.
 //
 // The same envelope idea as a custom-component package (utils/customComponentPackage.js): a
 // format id and version so a reader can refuse what it does not understand, metadata a person
@@ -9,7 +9,7 @@
 import { normalizeControlSetDefinition } from './controlSets.js';
 import { deepClone } from '../utils/deepClone.js';
 
-export const CONTROL_SET_PACKAGE_FORMAT = 'ceditor-controlset';
+export const CONTROL_SET_PACKAGE_FORMAT = 'mo-controlset';
 // 2: a family value can go with another property (models/familyConditions.js), as the plate sets'
 // lettering goes with the plate. A version-1 reader would take such a value for the value itself
 // and draw an object as a colour, so it is told the file is newer and refuses it instead.
@@ -45,7 +45,7 @@ export function fingerprintControlSet(set) {
 }
 
 export function controlSetFileName(set) {
-  return `${slugify(set?.name ?? set?.id)}.ceditor-controlset.json`;
+  return `${slugify(set?.name ?? set?.id)}.mo-controlset.json`;
 }
 
 /**

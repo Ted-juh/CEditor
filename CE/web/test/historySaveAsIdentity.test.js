@@ -24,7 +24,7 @@ const xOf = (panelId) => panelOf(panelId).controls[0]._children.Transform.x;
 
 function openFromFile(tag) {
   const panel = createPanel(`Original-${tag}`);
-  panel.filePath = `/docs/${tag}-A.cepanel`;
+  panel.filePath = `/docs/${tag}-A.conspire`;
   panel.controls = [createControl('Knob', { Core: { id: `${tag}_k` }, Transform: { x: 10, y: 5 } })];
   addPanel(panel);
   const live = get(panels).find((p) => p.name === `Original-${tag}`);
@@ -48,20 +48,20 @@ test('Save As then undo keeps the new file and name, and takes back the edit', a
   await apart();
   flushHistory();
 
-  applyPanelSavedPayload({ panelId: String(id), filePath: '/docs/saveas-B.cepanel', name: 'Variant B', ok: true });
+  applyPanelSavedPayload({ panelId: String(id), filePath: '/docs/saveas-B.conspire', name: 'Variant B', ok: true });
   await apart();
   flushHistory();
-  assert.equal(panelOf(id).filePath, '/docs/saveas-B.cepanel');
+  assert.equal(panelOf(id).filePath, '/docs/saveas-B.conspire');
 
   undo();
   const after = panelOf(id);
-  assert.equal(after.filePath, '/docs/saveas-B.cepanel', 'undo pointed the tab back at the original file');
+  assert.equal(after.filePath, '/docs/saveas-B.conspire', 'undo pointed the tab back at the original file');
   assert.equal(after.name, 'Variant B', 'undo renamed the tab back to the original file');
   assert.equal(xOf(id), 10, 'undo did not take back the content edit');
 
   redo();
   assert.equal(xOf(id), 50);
-  assert.equal(panelOf(id).filePath, '/docs/saveas-B.cepanel');
+  assert.equal(panelOf(id).filePath, '/docs/saveas-B.conspire');
 });
 
 test('a rename typed into the panel is still undoable', async () => {
@@ -72,5 +72,5 @@ test('a rename typed into the panel is still undoable', async () => {
   flushHistory();
   undo();
   assert.equal(panelOf(id).name, 'Original-rename');
-  assert.equal(panelOf(id).filePath, '/docs/rename-A.cepanel');
+  assert.equal(panelOf(id).filePath, '/docs/rename-A.conspire');
 });

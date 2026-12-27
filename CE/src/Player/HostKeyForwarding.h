@@ -32,7 +32,7 @@
  #include <windows.h>
 #endif
 
-namespace ceditor::player::hostkeys
+namespace conspire::player::hostkeys
 {
 // The Windows key messages, by value, so the translation needs no windows.h.
 constexpr unsigned wmKeyDown    = 0x0100;
@@ -124,4 +124,4 @@ inline bool postToParentWindow (HWND window, const KeyEvent& key)
     return PostMessageW (parent, message.message, (WPARAM) message.wParam, (LPARAM) message.lParam) != FALSE;
 }
 #endif
-} // namespace ceditor::player::hostkeys
+} // namespace conspire::player::hostkeys

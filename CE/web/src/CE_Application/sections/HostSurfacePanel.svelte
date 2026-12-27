@@ -129,7 +129,7 @@
   // --- what each control currently does ------------------------------------------------
   //
   // The drawing was a picture and nothing more: it showed which knobs exist and which ones
-  // CEditor can reach, and left you to work out what any of them DO from a list of eight text
+  // CONspire can reach, and left you to work out what any of them DO from a list of eight text
   // rows somewhere else. That is the list the picture was drawn to replace.
   //
   // The join is one number. A control page has eight slots; the profile gives its encoders
@@ -275,7 +275,7 @@
   function title(control) {
     const what = kindLabel[control.kind] ?? control.kind;
     const named = control.label ? `${what} ${control.label}` : what;
-    if (control.index < 0) return `${named} — on the keyboard, but CEditor does not map it`;
+    if (control.index < 0) return `${named} — on the keyboard, but HoSTage does not map it`;
     const layers = layersOf(control);
     const onLayer = layers.count > 1 ? ` (layer ${layers.active + 1} of ${layers.count})` : '';
 
@@ -288,7 +288,7 @@
              + '\nClick to inspect, or drop a parameter here to reassign it.';
     if (addressable(control))
       return `${named}${onLayer} — unassigned. Click to inspect, or drag a parameter onto it.`;
-    return `${named} — CEditor addresses this as ${control.kind} ${control.index}`;
+    return `${named} — HoSTage addresses this as ${control.kind} ${control.index}`;
   }
 
   // --- what the controls look like ------------------------------------------------------
@@ -538,7 +538,7 @@
     {/if}
     {#if !player}
       <button type="button" class="ghost" data-testid="surface-describe"
-              title="Any controller works — CEditor just needs to know what is on yours"
+              title="Any controller works — HoSTage just needs to know what is on yours"
               onclick={() => (describing = !describing)}>{layout.userSurface ? 'Edit controller' : 'Describe controller'}</button>
     {/if}
     <div class="page-picker">
@@ -675,7 +675,7 @@
       {#if player}
         No drawing for this controller. Its pages and MIDI learn work without one.
       {:else}
-        No drawing yet — CEditor has no built-in profile for what is connected. Pages and MIDI
+        No drawing yet — HoSTage has no built-in profile for what is connected. Pages and MIDI
         learn already work; press <strong>Describe controller</strong> and the picture follows.
       {/if}
     </div>
@@ -1278,7 +1278,7 @@
     font-size: 10px;
     overflow: hidden;
     cursor: default;
-    /* No light at all on a control CEditor cannot reach: it is on the box and not ours. */
+    /* No light at all on a control CONspire cannot reach: it is on the box and not ours. */
     --led: transparent;
   }
   /* Mapped controls carry a light; the rest are visibly on the box and visibly not ours. */
@@ -1336,7 +1336,7 @@
   /* Pad: translucent silicone over an RGB LED, the way the real ones are built — the whole
      pad glows in its colour, dimly at rest and at full brightness when it is ON. The colour
      is the pad's state, the same --led every other face uses, so the key under the drawing
-     reads for pads as it does for knobs. A pad CEditor cannot reach stays unlit. */
+     reads for pads as it does for knobs. A pad CONspire cannot reach stays unlit. */
   .ctl.pad .body {
     inset: 3%; border-radius: 9%;
     background:

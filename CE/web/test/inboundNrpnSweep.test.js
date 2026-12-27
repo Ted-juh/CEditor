@@ -14,7 +14,7 @@ test('ordinary CC bindings survive an NRPN selection in every NRPN/RPN profile',
   let profiles = 0;
   let checked = 0;
   const messages = Array.from({ length: 128 * 128 }, (_, i) => `B0 ${byte(i >> 7)} ${byte(i & 127)}`);
-  for (const file of readdirSync(folder).filter(name => name.endsWith('.ceditor-device.json'))) {
+  for (const file of readdirSync(folder).filter(name => name.endsWith('.mo-device.json'))) {
     const profile = load(file);
     const nrpn = buildNrpnTable(profile);
     if (!nrpn.size) continue;
@@ -35,7 +35,7 @@ test('ordinary CC bindings survive an NRPN selection in every NRPN/RPN profile',
   assert.ok(profiles > 0 && checked > 0);
 });
 
-const xd = load('korg-minilogue-xd.ceditor-device.json');
+const xd = load('korg-minilogue-xd.mo-device.json');
 const indexed = { index: buildInboundIndex(xd), nrpn: buildNrpnTable(xd) };
 function receive(...messages) {
   const reader = createNrpnReader(indexed.nrpn);

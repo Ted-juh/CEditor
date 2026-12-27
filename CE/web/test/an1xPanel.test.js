@@ -23,11 +23,11 @@ import { assertSameText, readText } from './support/readText.mjs';
 import { buildAn1xPanel, serializeAn1xPanel } from '../../../tools/scripts/an1x-panel/make-an1x-panel.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const PANEL = path.join(REPO, 'CE/panels/Yamaha AN1x.cepanel');
+const PANEL = path.join(REPO, 'CE/panels/Yamaha AN1x.conspire');
 
 test('the committed panel matches the generator', () => {
   assertSameText(readText(PANEL), serializeAn1xPanel(),
-    'CE/panels/Yamaha AN1x.cepanel is stale — run: node tools/scripts/an1x-panel/make-an1x-panel.mjs',
+    'CE/panels/Yamaha AN1x.conspire is stale — run: node tools/scripts/an1x-panel/make-an1x-panel.mjs',
     { actual: 'committed', expected: 'the generator' });
 });
 

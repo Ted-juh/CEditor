@@ -92,7 +92,7 @@ std::optional<juce::WebBrowserComponent::Resource> providePlayerResource (const 
 
     // Primary: the embedded web bundle. Vite emits unique asset basenames, so a basename
     // lookup is unambiguous. This is host-path-independent — it paints inside any DAW.
-    if (auto bytes = ceditor::embeddedWebFile (basename))
+    if (auto bytes = conspire::embeddedWebFile (basename))
         return juce::WebBrowserComponent::Resource { std::move (*bytes), mimeFor (mimeFile) };
 
     // Fallback: filesystem dist (dev / build tree) if the bundle wasn't embedded.
@@ -106,10 +106,10 @@ std::optional<juce::WebBrowserComponent::Resource> providePlayerResource (const 
     return std::nullopt;
 }
 
-class PlayerWebBrowserComponent final : public ceditor::TrustedWebBrowser
+class PlayerWebBrowserComponent final : public conspire::TrustedWebBrowser
 {
 public:
-    using ceditor::TrustedWebBrowser::TrustedWebBrowser;
+    using conspire::TrustedWebBrowser::TrustedWebBrowser;
     std::function<void (const juce::String&)> onNetworkError;
 
     bool pageLoadHadNetworkError (const juce::String& errorInfo) override
@@ -120,11 +120,11 @@ public:
 };
 }
 
-PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfileService* externalService, const juce::var& document)
+PlayerHost::PlayerHost (juce::File panelFileToLoad, conspire::device::DeviceProfileService* externalService, const juce::var& document)
     : panelFile (std::move (panelFileToLoad)),
       // The standalone player's own service: the profiles its panel names, as the plug-in's.
       ownedService (externalService != nullptr ? nullptr
-                                               : std::make_unique<ceditor::device::DeviceProfileService> (
+                                               : std::make_unique<conspire::device::DeviceProfileService> (
                                                      juce::JSON::parse (panelFile.loadFileAsString()))),
       service (externalService != nullptr ? *externalService : *ownedService)
 {
@@ -146,9 +146,9 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
     // Never a fixed WebView2 user-data folder: one a second process also used (a plug-in loaded
     // while a standalone ran) failed to create its WebView -> blank panel. The folder is this
     // process's and this binary's, shared by its copies so they share one engine, or one per
-    // window with CEDITOR_WEBVIEW2_SHARED=0; the folders processes that have gone left behind are
+    // window with CONSPIRE_WEBVIEW2_SHARED=0; the folders processes that have gone left behind are
     // swept (WebViewProfileFolders.h).
-    auto userDataFolder = ceditor::webview::profileFolderForNewWebView ("CEditorPlayer_WebView2");
+    auto userDataFolder = conspire::webview::profileFolderForNewWebView ("CONspirePlayer_WebView2");
 
     auto webview2Options = juce::WebBrowserComponent::Options::WinWebView2()
         .withBackgroundColour (juce::Colour (0xFF1E1E1E))
@@ -168,9 +168,9 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
 
     // ce.osc asks the user before the network is used. The plug-in's processor sets this for itself,
     // since it asks with the window shut too; the standalone player asks here.
-    if (service.askAboutNetwork == nullptr) service.askAboutNetwork = ceditor::osc::askAboutNetworkWithDialog;
+    if (service.askAboutNetwork == nullptr) service.askAboutNetwork = conspire::osc::askAboutNetworkWithDialog;
     // Shared device-runtime surface (Phase B1), reporting to this player's WebView.
-    options = ceditor::device::withDeviceRuntimeEvents (
+    options = conspire::device::withDeviceRuntimeEvents (
         std::move (options), service,
         [safe = juce::Component::SafePointer<PlayerHost> (this)] (const juce::String& eventName, const juce::var& payload)
         { if (safe != nullptr) safe->emitToWebView (eventName, payload); });
@@ -258,7 +258,7 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
         forwardKeyToHost (payload);
     });
 
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     options = options.withResourceProvider ([] (const juce::String& path) { return providePlayerResource (path); },
                                             juce::String ("http://localhost:5173"));
    #else
@@ -268,7 +268,7 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
     if (! juce::WebBrowserComponent::areOptionsSupported (options))
     {
         showStatusMessage ("WebView2 Runtime Unavailable",
-                           juce::String (ceditor::product::player) + " could not start the Microsoft Edge WebView2 engine.");
+                           juce::String (conspire::product::player) + " could not start the Microsoft Edge WebView2 engine.");
         setSize (800, 480);
         return;
     }
@@ -282,7 +282,7 @@ PlayerHost::PlayerHost (juce::File panelFileToLoad, ceditor::device::DeviceProfi
     webView = std::move (browser);
     addAndMakeVisible (*webView);
 
-   #if CEDITOR_DEV_MODE
+   #if CONSPIRE_DEV_MODE
     webView->goToURL ("http://localhost:5173/player.html");
    #else
     webView->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
@@ -336,10 +336,10 @@ void PlayerHost::forwardKeyToHost (const juce::var& payload)
    #if JUCE_WINDOWS
     if (! keysGoToHost())
         return;
-    const auto key = ceditor::player::hostkeys::keyEventFromPage (payload);
+    const auto key = conspire::player::hostkeys::keyEventFromPage (payload);
     auto* peer = key ? getPeer() : nullptr;
     if (peer != nullptr)
-        ceditor::player::hostkeys::postToParentWindow (static_cast<HWND> (peer->getNativeHandle()), *key);
+        conspire::player::hostkeys::postToParentWindow (static_cast<HWND> (peer->getNativeHandle()), *key);
    #else
     juce::ignoreUnused (payload);
    #endif

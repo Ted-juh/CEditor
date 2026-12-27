@@ -29,7 +29,7 @@
 // only forgets — for a destination that is being destroyed (part replacement/removal), where
 // emitting offs would address an instrument that never played the notes.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class PartMidiFilterCore
@@ -209,4 +209,4 @@ private:
     std::atomic<bool> clearRequested { false };
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

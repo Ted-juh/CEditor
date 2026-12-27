@@ -1,6 +1,6 @@
-# CEditor
+# CONspire
 
-**CEditor** (originally *Ctrlr Editor*) builds editors for hardware synthesisers — and the editors
+**CONspire** (originally *Ctrlr Editor*) builds editors for hardware synthesisers — and the editors
 it builds are instruments in their own right.
 
 Point it at a device, lay out a panel, and every knob is bound to a real synth parameter with the
@@ -68,7 +68,7 @@ not in a folder of its own.
 ```bash
 # 1. Clone the repository
 git clone https://github.com/Ted-juh/CEditor.git
-cd CEditor
+cd CONspire
 
 # 2. Install the Svelte/Vite frontend dependencies
 cd CE/web
@@ -94,7 +94,7 @@ From PowerShell at the repository root, run:
 This builds the production web UI, then the Release standalone and its two plug-in
 helpers with MSVC and Ninja. The program is in
 `build/hostage-windows/CEHostStandalone_artefacts/Release/HoSTage.exe`.
-Keep `CEditorPluginScanner.exe` and `CEditorPluginWorker.exe` beside it.
+Keep `HoSTagePluginScanner.exe` and `HoSTagePluginWorker.exe` beside it.
 
 To stage the official Windows installer inputs after that build, run from the repository root:
 
@@ -141,7 +141,7 @@ cmake --preset native
 cmake --build --preset native-debug
 
 # Run
-./build/native/CEditor_artefacts/Debug/CEditor.exe
+./build/native/CONspire_artefacts/Debug/CONspire.exe
 ```
 
 The JUCE application opens a window that loads the Svelte UI from the Vite dev server. You can also open `http://localhost:5173` directly in your browser for UI-only development (runs with mock data, no C++ backend).
@@ -159,7 +159,7 @@ The JUCE application opens a window that loads the Svelte UI from the Vite dev s
 ### Project Folder Overview
 
 ```
-CEditor/
+CONspire/
   JUCE/                      JUCE 8.0.7 (pre-installed, do not modify)
   CE/
     thirdparty/
@@ -207,7 +207,7 @@ CEditor/
 
 ## License
 
-CEditor is licensed under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)).
+CONspire is licensed under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)).
 AGPLv3 was chosen to match JUCE 8's free-tier license — the app and exported panels link JUCE, so
 distributing them requires AGPL compliance unless a commercial JUCE license is purchased
 (background in [docs/license-decision.md](docs/license-decision.md)).

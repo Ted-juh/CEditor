@@ -16,7 +16,7 @@ if not exist "%EXE%" (
     exit /b 1
 )
 
-"%EXE%" "%HERE%CEditor_Knob_Test.lua" "%HERE%knob_strip.png"
+"%EXE%" "%HERE%CONspire_Knob_Test.lua" "%HERE%knob_strip.png"
 
 echo.
 echo (exit code %ERRORLEVEL%)

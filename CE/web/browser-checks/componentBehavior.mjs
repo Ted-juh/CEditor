@@ -12,20 +12,20 @@ import { createInterface } from 'node:readline';
 import { slotEnv, workerCount } from './parallelSlots.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const out = process.env.CEDITOR_BEHAVIOR_OUT ?? fileURLToPath(new URL('../../../work/component-behavior/', import.meta.url));
+const out = process.env.CONSPIRE_BEHAVIOR_OUT ?? fileURLToPath(new URL('../../../work/component-behavior/', import.meta.url));
 await mkdir(out, { recursive: true });
 
 // It splits itself. Run whole, it starts as many copies of itself as parallelSlots.mjs has workers,
-// copy i of n running cases i, i + n, i + 2n... (CEDITOR_BEHAVIOR_SHARD="i/n"), each with its own
+// copy i of n running cases i, i + n, i + 2n... (CONSPIRE_BEHAVIOR_SHARD="i/n"), each with its own
 // dev-server port, Vite cache and output folder (worker-i), and puts their results back in case
-// order in results.json. One at a time, the 96 cases then took seventeen minutes. CEDITOR_BEHAVIOR_CASE
+// order in results.json. One at a time, the 96 cases then took seventeen minutes. CONSPIRE_BEHAVIOR_CASE
 // runs in one process, since a few named cases are not worth several browsers.
-const shard = /^(\d+)\/(\d+)$/.exec(process.env.CEDITOR_BEHAVIOR_SHARD ?? '');
-if (!shard && !process.env.CEDITOR_BEHAVIOR_CASE && workerCount() > 1) process.exit(await runShards(workerCount()));
+const shard = /^(\d+)\/(\d+)$/.exec(process.env.CONSPIRE_BEHAVIOR_SHARD ?? '');
+if (!shard && !process.env.CONSPIRE_BEHAVIOR_CASE && workerCount() > 1) process.exit(await runShards(workerCount()));
 
 async function runShards(n) {
   const started = Date.now();
-  console.log(`${n} workers, each running every ${n}th case (CEDITOR_TEST_JOBS=1 for one at a time)`);
+  console.log(`${n} workers, each running every ${n}th case (CONSPIRE_TEST_JOBS=1 for one at a time)`);
   const codes = await Promise.all(Array.from({ length: n }, (_, i) => new Promise((resolve) => {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
       cwd: process.cwd(),
@@ -33,8 +33,8 @@ async function runShards(n) {
       env: {
         ...process.env,
         ...slotEnv(i, { base: 5400, cacheName: 'behavior' }),
-        CEDITOR_BEHAVIOR_SHARD: `${i}/${n}`,
-        CEDITOR_BEHAVIOR_OUT: join(out, `worker-${i}`) + sep,
+        CONSPIRE_BEHAVIOR_SHARD: `${i}/${n}`,
+        CONSPIRE_BEHAVIOR_OUT: join(out, `worker-${i}`) + sep,
       },
     });
     // Whole lines, so two workers' output never shares one.
@@ -71,16 +71,16 @@ async function runShards(n) {
 }
 
 // No port here: Vite reads 0 as "the configured one", so this asked for 5173 all along, and the port
-// is the config's (CEDITOR_DEV_PORT, which a worker of the split run sets, else 5173).
+// is the config's (CONSPIRE_DEV_PORT, which a worker of the split run sets, else 5173).
 const server = await createServer({ root, configFile: join(root, 'vite.config.js'), server: { host: '127.0.0.1' } });
 await server.listen();
 const browser = await chromium.launch(chromiumLaunchOptions({ channel: 'msedge' }));
 const page = await browser.newPage({ viewport: { width: 1680, height: 1050 } });
 page.setDefaultTimeout(6000);
 const errors = [], results = [];
-// CEDITOR_BEHAVIOR_CASE runs only the cases whose names contain it; several, separated by "|",
+// CONSPIRE_BEHAVIOR_CASE runs only the cases whose names contain it; several, separated by "|",
 // run each one's. CI runs every case (the component-behavior job in .github/workflows/ci.yml).
-const onlyCases = String(process.env.CEDITOR_BEHAVIOR_CASE ?? '').split('|').map(n => n.trim()).filter(Boolean);
+const onlyCases = String(process.env.CONSPIRE_BEHAVIOR_CASE ?? '').split('|').map(n => n.trim()).filter(Boolean);
 const matchedCases = new Set();
 page.on('pageerror', e => errors.push(String(e)));
 const settle = () => page.waitForTimeout(120);
@@ -115,7 +115,7 @@ async function fixture(type, sections = {}, children = [], siblings = []) {
       for(const [key,value] of Object.entries(spec.sections ?? {})) Object.assign(sibling._children[key] ??= {},value);
       p.controls.push(sibling);
     }
-    stores.addPanel(deserializePanel(serializePanel(p), 'Behavior.cepanel'));
+    stores.addPanel(deserializePanel(serializePanel(p), 'Behavior.conspire'));
     stores.selectedComponentIds.set(new Set([c._children.Core.id]));
     return c._children.Core.id;
   }, {type,sections,children,siblings});
@@ -138,7 +138,7 @@ async function reopen(id, beforeInsert) {
     const {serializePanel} = await import('/src/CE_Application/stores/panelModel.js');
     return serializePanel(get(activePanel));
   });
-  await writeFile(join(out, `${id}.cepanel`), text);
+  await writeFile(join(out, `${id}.conspire`), text);
   // A fresh browser document discards all in-memory runtime/renderer state. It is a page load, not
   // a step in the UI, so it gets the first load's allowance rather than the 6 s default: a busy
   // machine took a reload past 6 s in a case that passes otherwise.
@@ -147,7 +147,7 @@ async function reopen(id, beforeInsert) {
   await page.evaluate(async ({text,id}) => {
     const {deserializePanel} = await import('/src/CE_Application/stores/panelModel.js');
     const {addPanel,selectedComponentIds} = await import('/src/CE_Application/stores/panels.js');
-    addPanel(deserializePanel(text,'Reopened.cepanel')); selectedComponentIds.set(new Set([id]));
+    addPanel(deserializePanel(text,'Reopened.conspire')); selectedComponentIds.set(new Set([id]));
   },{text,id});
   await settle();
 }
@@ -884,9 +884,30 @@ try {
     const rows=Array.from({length:40},(_,i)=>({id:String(i),internalValue:String(i),displayText:`Row ${i}`,enabled:true}));
     const id=await fixture('Listbox',{Value:{rows},Listbox:{dragScroll:true,scrollMode:'smooth',momentum:true,rowHeight:24}});
     const offset=()=>node(id).locator('.listbox-scroll').evaluate(e=>-parseFloat(e.style.transform.match(/translateY\(([^p]+)/)[1]));
-    await props.getByTitle('Enter Preview',{exact:true}).click();const b=await node(id).boundingBox();await page.mouse.move(b.x+120,b.y+135);await page.mouse.down();await page.mouse.move(b.x+120,b.y+50,{steps:6});const atRelease=await offset();await page.mouse.up();await page.waitForTimeout(180);
-    assert.ok(await offset()>atRelease+20,'momentum must continue moving content after a flick is released');
-    await page.mouse.down();const grabbed=await offset();await page.waitForTimeout(220);assert.ok(Math.abs(await offset()-grabbed)<1,'a new grab stops inertia');await page.mouse.up();
+    await props.getByTitle('Enter Preview',{exact:true}).click();
+    const b = await node(id).boundingBox();
+    await page.mouse.move(b.x + 120, b.y + 135);
+    // Momentum uses performance.now() and requires release within 100 ms of
+    // the last move. Keep the offset read from consuming that interval.
+    await pauseClock();
+    try {
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step += 1) {
+        await page.clock.runFor(16);
+        await page.mouse.move(b.x + 120, b.y + 135 - 85 * step / 6);
+      }
+      const atRelease = await offset();
+      await page.mouse.up();
+      await page.clock.runFor(180);
+      assert.ok(await offset() > atRelease + 20, 'momentum must continue moving content after a flick is released');
+      await page.mouse.down();
+      const grabbed = await offset();
+      await page.clock.runFor(220);
+      assert.ok(Math.abs(await offset() - grabbed) < 1, 'a new grab stops inertia');
+      await page.mouse.up();
+    } finally {
+      await page.clock.resume();
+    }
   });
   await check('Listbox search field accepts ordinary keyboard editing without selecting rows',async()=>{
     const rows=['Alpha','Beta','Betamax'].map((displayText,i)=>({id:String(i),internalValue:displayText,displayText,enabled:true}));
@@ -1586,4 +1607,4 @@ try {
 }
 if(results.some(r=>r.status==='fail')) process.exitCode=1;
 // A case name that matches nothing (mistyped, or a case renamed) would otherwise pass having run nothing.
-for(const n of onlyCases.filter(n=>!matchedCases.has(n))){console.error(`FAIL no case matches CEDITOR_BEHAVIOR_CASE "${n}"`);process.exitCode=1;}
+for(const n of onlyCases.filter(n=>!matchedCases.has(n))){console.error(`FAIL no case matches CONSPIRE_BEHAVIOR_CASE "${n}"`);process.exitCode=1;}

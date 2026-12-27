@@ -19,7 +19,7 @@ import { resolveModel } from '../../dpd/resolve.mjs';
 import { assembleDump, parseDump, dumpRoundTrip } from '../../dpd/dumps.mjs';
 import { bitsliceEncode, bitsliceDecode } from '../../dpd/codecs.mjs';
 
-const legacyOf = (id) => JSON.parse(readFileSync(new URL(`../../profiles/test/${id}.ceditor-device.json`, import.meta.url), 'utf8'));
+const legacyOf = (id) => JSON.parse(readFileSync(new URL(`../../profiles/test/${id}.mo-device.json`, import.meta.url), 'utf8'));
 const handMade = handMadeIds();
 
 test('every generated profile converts to a DPD model that validates and emits it back', async () => {

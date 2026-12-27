@@ -200,7 +200,7 @@ const builtIn = (id, name, slot, clips, trigger = { type: 'panelOpen' }, length 
 });
 
 /**
- * The presets every CEditor has: the record's own example, its counterpart for words, and a wiggle
+ * The presets every CONspire has: the record's own example, its counterpart for words, and a wiggle
  * that runs along a row of knobs over and over (the Components showcase's Together panel). Each is
  * one slot and starts with the panel, so it repeats over every control that fits.
  */

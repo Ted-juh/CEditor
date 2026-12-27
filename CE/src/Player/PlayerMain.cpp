@@ -35,16 +35,16 @@ public:
     }
 };
 
-class CEditorPlayerApplication : public juce::JUCEApplication
+class CONspirePlayerApplication : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override    { return ceditor::product::player; }
+    const juce::String getApplicationName() override    { return conspire::product::player; }
     const juce::String getApplicationVersion() override { return "0.1.0"; }
     bool moreThanOneInstanceAllowed() override           { return true; }
 
     void initialise (const juce::String&) override
     {
-        // Optional first argument: a panel document (.cepanel / JSON) to load.
+        // Optional first argument: a panel document (.conspire / JSON) to load.
         juce::File panelFile;
         auto args = juce::JUCEApplication::getCommandLineParameterArray();
         if (! args.isEmpty())
@@ -55,7 +55,7 @@ public:
             panelFile = candidate;
         }
 
-        mainWindow = std::make_unique<PlayerWindow> (ceditor::product::player, panelFile);
+        mainWindow = std::make_unique<PlayerWindow> (conspire::product::player, panelFile);
     }
 
     void shutdown() override { mainWindow = nullptr; }
@@ -65,4 +65,4 @@ private:
     std::unique_ptr<PlayerWindow> mainWindow;
 };
 
-START_JUCE_APPLICATION (CEditorPlayerApplication)
+START_JUCE_APPLICATION (CONspirePlayerApplication)

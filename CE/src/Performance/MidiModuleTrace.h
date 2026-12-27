@@ -2,7 +2,7 @@
 #include <array>
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 // A two-second look at the MIDI actually arriving at and leaving the selected module.
 // Access is serialised by MidiInsertRack's existing lock. The audio path only writes fixed storage.

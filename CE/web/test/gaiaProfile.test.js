@@ -23,9 +23,9 @@ import { assertSameText, readText } from './support/readText.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { addressFor, buildProfile } from '../../../tools/scripts/qa/roland-gaia/make-gaia-profile.mjs';
+import { addressFor, addressForUserPatch, buildProfile, rq1Hex } from '../../../tools/scripts/qa/roland-gaia/make-gaia-profile.mjs';
 import {
-  localCompileParameter, localCompilePresetRecall, localParseDumpMessage,
+  localCompileDeviceRequest, localCompileIdentityRequest, localCompileParameter, localCompilePresetRecall, localParseDumpMessage,
 } from '../src/CE_Application/stores/deviceProfileLocalEngine.js';
 import {
   BLOCK_SIZES, BLOCKS, PATCH_ARPEGGIO_COMMON, PATCH_COMMON, PATCH_DELAY, PATCH_DISTORTION,
@@ -75,10 +75,22 @@ test('the profile reproduces the manual\'s DT1 example, byte for byte', () => {
   assert.equal(vector.expectedHex, MANUAL_EXAMPLE_1);
 });
 
-test('the profile reproduces the manual\'s RQ1 example, byte for byte', () => {
-  const vector = profile.tests.find((t) => t.kind === 'rq1');
-  assert.ok(vector, 'the golden vector for the manual\'s RQ1 example is missing');
-  assert.equal(vector.expectedHex, MANUAL_EXAMPLE_2);
+test('the generator reproduces the manual\'s RQ1 example, byte for byte', () => {
+  assert.equal(rq1Hex(profile.variables.deviceId, addressForUserPatch(1, BLOCKS.reverb), BLOCK_SIZES.reverb), MANUAL_EXAMPLE_2);
+});
+
+test('the universal identity vector uses all call even when the patch uses device 17', () => {
+  const vector = profile.tests.find((t) => t.kind === 'identityRequest');
+  assert.equal(vector.expectedHex, 'F0 7E 7F 06 01 F7');
+  assert.equal(localCompileIdentityRequest(profile).transaction.hex, vector.expectedHex);
+});
+
+test('the reverb test in the profile compiles through the engine as a request', () => {
+  const vector = profile.tests.find((t) => t.kind === 'request' && t.request === 'requestReverb');
+  assert.ok(vector);
+  const result = localCompileDeviceRequest(profile, vector);
+  assert.ok(result.ok, result.error);
+  assert.equal(result.transaction.hex, vector.expectedHex);
 });
 
 test('block sizes are the manual\'s, not ones we computed', () => {
@@ -193,7 +205,7 @@ test('the three tones carry the same parameter count, and it matches the address
 test('every address the demo profile used still resolves, at the same address', () => {
   // The demo is a fixture with golden vectors of its own. Renaming its parameters is fine; moving
   // one of its addresses would mean the transcription disagrees with something already verified.
-  const demo = JSON.parse(readFileSync(path.join(REPO, 'CE/profiles/test/roland-gaia.ceditor-device.json'), 'utf8'));
+  const demo = JSON.parse(readFileSync(path.join(REPO, 'CE/profiles/test/roland-gaia.mo-device.json'), 'utf8'));
   const generated = new Set(profile.parameters.map((p) => p.address).filter(Boolean));
 
   for (const parameter of demo.parameters) {
@@ -456,9 +468,9 @@ test('no patch names are invented for the factory banks', () => {
 });
 
 test('the committed profile matches the generator', () => {
-  const committed = readText(path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json'));
+  const committed = readText(path.join(REPO, 'CE/profiles/test/roland-gaia-sh01.mo-device.json'));
   assertSameText(committed, `${JSON.stringify(profile, null, 2)}\n`,
-    'CE/profiles/test/roland-gaia-sh01.ceditor-device.json is stale — run: node tools/scripts/qa/roland-gaia/make-gaia-profile.mjs',
+    'CE/profiles/test/roland-gaia-sh01.mo-device.json is stale — run: node tools/scripts/qa/roland-gaia/make-gaia-profile.mjs',
     { actual: 'committed', expected: 'the generator' });
 });
 
@@ -476,7 +488,7 @@ test('the address map itself is well formed', () => {
 });
 
 test('the DPD GAIA reproduces Example 1 at the manual’s device address', () => {
-  const dpd = JSON.parse(readText(path.join(REPO, 'CE/profiles/test/roland-gaia-dpd.ceditor-device.json')));
+  const dpd = JSON.parse(readText(path.join(REPO, 'CE/profiles/test/roland-gaia-dpd.mo-device.json')));
   // The DPD inherits Roland's 7F. Example 1 addresses 10, so use it only for this dry run.
   const addressed = { ...dpd, variables: { ...dpd.variables, deviceId: 0x10 } };
   const result = localCompileParameter(addressed, { parameterId: 'osc.wave', value: 'supersaw' });

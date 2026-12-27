@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Transport section, none of it the
 });
 
 test('a preset file keeps only the words and switches the transport knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Transport.demo': 'jog' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Transport.demo': 'run', 'Transport.pendulum': 'yes' }).fields, { 'Transport.demo': 'run' });
   assert.equal(read({ 'Transport.bpm': 140 }), null, 'its tempo is not a preset\'s to set');

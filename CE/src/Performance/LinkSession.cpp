@@ -1,7 +1,7 @@
 #include "LinkSession.h"
 #include <ableton/Link.hpp>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 namespace
 {

@@ -23,7 +23,7 @@ Neither guide gives a controller for the sound's knobs, a dump or System Exclusi
 | 1 | `read-vermona.mjs` | The guide's table, from `pdftotext -layout`: the Mono Lancet's sentence saying what values mean and its `Function  CC#  Description  Factory Setting` rows, a name and description going on below; the Kick Lancet's `MIDI control command #84` and a value a line under it, its description going on below. |
 | 2 | `import-vermona.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the guide, where it is linked from, which form it is read as. |
-| 4 | `build-vermona-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/vermona-*.ceditor-device.json`. |
+| 4 | `build-vermona-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/vermona-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

@@ -22,7 +22,7 @@
 #include <mutex>
 #include <sstream>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -254,13 +254,13 @@ std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::Fil
     return endpoints;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49
 
 #elif ! JUCE_LINUX && ! JUCE_MAC
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 std::unique_ptr<Ctrl49SurfaceEndpoints> discoverCtrl49Endpoints (const juce::File&) { return nullptr; }
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49
 
 #endif // _WIN32

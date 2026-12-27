@@ -32,15 +32,15 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using ceditor::host::AnalysisFinding;
-using ceditor::host::AnalysisJob;
-using ceditor::host::AnalysisPreset;
-using ceditor::host::SonicAnalysisWorker;
+using conspire::host::AnalysisFinding;
+using conspire::host::AnalysisJob;
+using conspire::host::AnalysisPreset;
+using conspire::host::SonicAnalysisWorker;
 
 juce::File testRoot()
 {
     return juce::File::getSpecialLocation (juce::File::tempDirectory)
-               .getChildFile ("ceditor-audition-tests");
+               .getChildFile ("conspire-audition-tests");
 }
 
 /** A job whose presets are named by the caller — the stub picks its behaviour out of the name,
@@ -306,7 +306,7 @@ void testTheJobSurvivesTheRoundTrip()
     job.presets[0].stateBlobBase64 = "YWJjZGVm";
 
     AnalysisJob back;
-    check (ceditor::host::analysisJobFromXml (ceditor::host::analysisJobToXml (job), back),
+    check (conspire::host::analysisJobFromXml (conspire::host::analysisJobToXml (job), back),
            "it parses back");
     check (back.presets.size() == 2 && back.presets[0].stateBlobBase64 == "YWJjZGVm",
            "with the captured state intact");
@@ -319,12 +319,12 @@ void testTheJobSurvivesTheRoundTrip()
            "and the probe is exactly the probe that was asked for");
     check (back.spec.settleMinBlocks == 5 && back.spec.settleWallMs == 7.5,
            "the worker uses the requested preset settling time");
-    check (!ceditor::host::analysisJobFromXml ("<AUDITIONJOB blockSize='0'/>", back),
+    check (!conspire::host::analysisJobFromXml ("<AUDITIONJOB blockSize='0'/>", back),
            "a non-advancing render block is refused");
-    ceditor::host::analysisJobFromXml (ceditor::host::analysisJobToXml (job), back);
+    conspire::host::analysisJobFromXml (conspire::host::analysisJobToXml (job), back);
     check (back.snapshotDirectory == job.snapshotDirectory, "and the snapshots go where they were to go");
 
-    check (! ceditor::host::analysisJobFromXml ("<SCANRESULT/>", back),
+    check (! conspire::host::analysisJobFromXml ("<SCANRESULT/>", back),
            "and something that is not a job is refused rather than half-read");
 }
 
@@ -334,7 +334,7 @@ int main (int argc, char* argv[])
 {
     if (argc < 2)
     {
-        std::cerr << "usage: CEditorSonicAnalysisWorkerTests <path-to-stub-worker>" << std::endl;
+        std::cerr << "usage: HoSTageSonicAnalysisWorkerTests <path-to-stub-worker>" << std::endl;
         return 64;
     }
 

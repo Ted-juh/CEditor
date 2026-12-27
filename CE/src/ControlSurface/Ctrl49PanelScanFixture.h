@@ -7,7 +7,7 @@
 #include <array>
 #include <cstdint>
 
-namespace ceditor::ctrl49::panelscan::fixture
+namespace conspire::ctrl49::panelscan::fixture
 {
 
 constexpr int kEditorWidth = 640, kEditorHeight = 400;
@@ -68,4 +68,4 @@ inline constexpr std::array<ExpectedSection, 4> kExpectedSections { {
     { "Osc", 3 }, { "Filter", 4 }, { "Amp", 1 }, { "Amp / Env", 2 },
 } };
 
-} // namespace ceditor::ctrl49::panelscan::fixture
+} // namespace conspire::ctrl49::panelscan::fixture

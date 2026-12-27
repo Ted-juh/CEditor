@@ -8,7 +8,7 @@
 // and any number of parts can subscribe to it; compatible hardware and plug-ins therefore
 // hear the exact same pitches rather than each carrying a private, drifting copy.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 struct Microtuning
@@ -172,4 +172,4 @@ inline double tunedMidiPitch (const Microtuning& tuning, int midiNote) noexcept
     return (double) tuning.referenceMidiNote + referenceOffset + centsFromReference / 100.0;
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

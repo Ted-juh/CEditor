@@ -6,7 +6,7 @@
 #include <mutex>
 #include <optional>
 
-namespace ceditor
+namespace conspire
 {
 
 /** Transactional access to a PropertiesFile shared by several app/plugin instances.
@@ -88,11 +88,11 @@ private:
         path = path.toLowerCase();
        #endif
         return juce::InterProcessLock (
-            "CEditorProperties-" + juce::String::toHexString (path.hashCode64()));
+            "CONspireProperties-" + juce::String::toHexString (path.hashCode64()));
     }
 
     juce::PropertiesFile::Options options;
     juce::File file;
 };
 
-} // namespace ceditor
+} // namespace conspire

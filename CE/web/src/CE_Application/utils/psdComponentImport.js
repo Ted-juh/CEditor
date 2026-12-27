@@ -472,7 +472,7 @@ export function planPsdComponentImport(bytes, { fileName = '', geometry = null }
   // has its edge mixed for the panel under it as light mixes (utils/linearEdges.js).
   const linearEdges = linearEdgeNames(psd.imageResources?.xmpMetadata);
   // The light on a colour layer and its gloss ("<name> lighting", "<name> gloss"), which the Blender
-  // add-on writes beside its colour layers, in linear light, for CEditor to work the part out again in
+  // add-on writes beside its colour layers, in linear light, for CONspire to work the part out again in
   // another colour (utils/pictureRecolour.js). Not parts: they go with the picture they are for.
   const lights = new Map();
   for (const record of records) {

@@ -16,7 +16,7 @@ const page = await browser.newPage({ viewport: { width: 1640, height: 1340 } });
 const errors = [];
 page.on('pageerror', error => errors.push(String(error)));
 try {
-  await page.route('**/gaia-panel.json', async route => route.fulfill({ contentType: 'application/json', body: await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8') }));
+  await page.route('**/gaia-panel.json', async route => route.fulfill({ contentType: 'application/json', body: await readFile(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8') }));
   await page.goto(`${server.resolvedUrls.local[0]}gaiaPages.html`);
   await page.waitForFunction(() => window.__gaia, null, { timeout: 120000 });
   await page.evaluate(() => window.__gaia.installFeedbackTestBackend());

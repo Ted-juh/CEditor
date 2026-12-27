@@ -55,7 +55,7 @@
 // reconnect — on any machine. The one thing tests cannot prove is the cable; that is what
 // the owner's keyboard is for.
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 /** Why the keyboard is not connected, when discovery can tell. The discover hook throws this
@@ -97,7 +97,7 @@ public:
         /** Status events for the UI ("instrumentHostSurface"). May be null. */
         std::function<void (const juce::String&, const juce::var&)> emit;
 
-        /** The display page and its assets. The app passes the embedded CEditor_MultiKnob
+        /** The display page and its assets. The app passes the embedded CONspire_MultiKnob
             page and knob filmstrip; tests pass a few bytes. */
         Bytes pageLua;
         std::vector<Ctrl49Session::PngAsset> pngAssets;
@@ -343,4 +343,4 @@ private:
     std::array<int, 8> paintedPads { -1, -1, -1, -1, -1, -1, -1, -1 };
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

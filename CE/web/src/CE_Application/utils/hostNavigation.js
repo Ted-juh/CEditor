@@ -8,7 +8,7 @@
 export const HOST_WORKSPACES = Object.freeze(['rack', 'sounds', 'performance', 'practice', 'mixer', 'layers', 'controller']);
 export const HOST_UTILITIES = Object.freeze(['shows', 'library', 'devices', 'appearance', 'project', 'product', 'health', 'licence']);
 
-const STORAGE_KEY = 'ceditor.instrumentHost.navigation.v1';
+const STORAGE_KEY = 'conspire.instrumentHost.navigation.v1';
 
 export function normaliseHostNavigation(value = {}) {
   return {

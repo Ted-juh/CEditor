@@ -3,7 +3,7 @@
 #include <map>
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Used under the ingress lock, before merging hardware inputs into one MIDI stream.
 class MidiInputHolds

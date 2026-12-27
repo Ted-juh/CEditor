@@ -9,7 +9,7 @@
 #include "Osc/OscService.h"
 #include <iostream>
 
-using namespace ceditor::osc;
+using namespace conspire::osc;
 
 namespace
 {

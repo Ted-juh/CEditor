@@ -2,7 +2,7 @@
 ;
 ; One template for every Host Project: tools/scripts/build-host-product.mjs stages the built
 ; targets and compiles this with /D switches carrying the project's manifest. Every define is
-; #ifndef-guarded (the CEditor.iss convention) so the template also compiles by hand with
+; #ifndef-guarded (the CONspire.iss convention) so the template also compiles by hand with
 ; defaults, which is how you debug it without the pipeline in the way.
 ;
 ; The AppId comes from the manifest and NOWHERE else. It is minted once per project and pinned;

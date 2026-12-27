@@ -38,7 +38,7 @@
 // sequencer, arpeggiators and hardware display agreeing about where bar three is whether the
 // clock came from inside, from a cable, or from Cubase.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 /** Launch quantization: when a clip, scene or pattern change is allowed to take effect. */
@@ -608,4 +608,4 @@ private:
     std::atomic<juce::int64> clockSampleCounter { 0 };
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

@@ -28,7 +28,7 @@
  * The arrows on a clicked knob still turn it.
  *
  * Only where it does something: PlayerHost tells the page in window.__CE_PLAYER_SESSION__.hostKeys,
- * which it sets for a plug-in on Windows. Elsewhere (the CEditor Player app, Linux, where a host
+ * which it sets for a plug-in on Windows. Elsewhere (the CONspire Player app, Linux, where a host
  * already gets the keys the view leaves, the editor) the page keeps every key, as it always did.
  */
 import { isTextEntryTarget } from './textEntry.js';

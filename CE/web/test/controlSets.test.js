@@ -370,15 +370,15 @@ test('a panel on the default set writes no controlSet key; any other set writes 
 
 test('the choice survives a round trip, including a set this build does not know', () => {
   const panel = { ...createPanel('Sets'), controlSet: { id: 'ember' } };
-  const reopened = deserializePanel(serializePanel(panel), 'sets.cepanel', 'Sets');
+  const reopened = deserializePanel(serializePanel(panel), 'sets.conspire', 'Sets');
   assert.deepEqual(reopened.controlSet, { id: 'ember' });
 
-  const foreign = deserializePanel(JSON.stringify({ controls: [], controlSet: 'brass' }), 'x.cepanel', 'X');
+  const foreign = deserializePanel(JSON.stringify({ controls: [], controlSet: 'brass' }), 'x.conspire', 'X');
   assert.deepEqual(foreign.controlSet, { id: 'brass' }, 'a string form is accepted and kept');
   assert.equal(controlSetForPanel(foreign), BASE_CONTROL_SET, 'and renders with the base set');
   assert.deepEqual(JSON.parse(serializePanel(foreign)).controlSet, { id: 'brass' }, 'and is written back as it came');
 
-  const old = deserializePanel(JSON.stringify({ controls: [] }), 'old.cepanel', 'Old');
+  const old = deserializePanel(JSON.stringify({ controls: [] }), 'old.conspire', 'Old');
   assert.deepEqual(old.controlSet, { id: DEFAULT_CONTROL_SET_ID }, 'a document from before sets is on the default');
 });
 

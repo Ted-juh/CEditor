@@ -21,7 +21,7 @@
 // Pure juce_core: a profile is data plus two render callbacks, so the registry is testable
 // without a device attached, which is the only way any of this can be verified off Windows.
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 /** What a surface can physically do. A page compiler consults this instead of assuming: a
@@ -43,7 +43,7 @@ struct SurfaceCapabilities
     Positions are normalised 0..1 against the unit's own bounding box, so the drawing scales to
     whatever space it is given and no pixel size is ever baked in.
 
-    `index` is the load-bearing field. A surface has controls CEditor cannot map — faders that
+    `index` is the load-bearing field. A surface has controls CONspire cannot map — faders that
     speak a protocol we do not, buttons the firmware keeps for itself — and drawing them is
     still right, because the picture is of the instrument in front of you, not of the subset we
     happen to drive. -1 means exactly that: drawn, labelled, and honestly inert. Anything else
@@ -93,13 +93,13 @@ struct SurfaceRenderers
 
     THE POINT, because it is easy to miss: control was never the thing a profile unlocked. MIDI
     learn binds whatever controller moves, from any device, and always has — so every keyboard
-    on earth could already drive CEditor's slots. What an authored profile adds is a picture, a
+    on earth could already drive CONspire's slots. What an authored profile adds is a picture, a
     page size, and the device's own screen and LEDs. Only the last of those genuinely needs
     per-device work, and most controllers have nothing to talk to anyway.
 
-    So a controller CEditor has never heard of does not need somebody to author it. It needs
+    So a controller CONspire has never heard of does not need somebody to author it. It needs
     counts — eight knobs, nine faders, sixteen pads — and those the owner can simply say, or
-    CEditor can count while they sweep everything they want to use. This builds the rest.
+    CONspire can count while they sweep everything they want to use. This builds the rest.
 
     The result is deliberately schematic and does not pretend to be a photograph of anything.
     It is a map of what you have and what each one currently does, which is the job. Controls
@@ -161,4 +161,4 @@ private:
 /** Registers the CTRL49 profile. Called once at startup; safe to call twice. */
 void registerCtrl49Profile();
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

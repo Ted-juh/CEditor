@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-// UpdateCheck.h — "is there a newer CEditor than this one?", decided without a network.
+// UpdateCheck.h — "is there a newer CONspire than this one?", decided without a network.
 //
 // THE GAP: there is no in-app update check at all, so the release notes have had to say "watch the
 // repository" — which nobody does. The whole feature is one HTTP GET and a version comparison, and

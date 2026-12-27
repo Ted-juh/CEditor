@@ -1,5 +1,5 @@
 // build-black-profile.mjs — a Black Corporation transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the chart:
 //   - a row is its controller, a control change; its name is the chart's less the control's kind
@@ -113,7 +113,7 @@ export function buildBlackProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Black Corporation',

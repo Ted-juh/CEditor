@@ -9,7 +9,7 @@
 //   Ctrl49RackDemo <multiknob.lua> <knob_strip.png> [--data <dir>]
 //
 // Shares the per-user data directory with an unbranded standalone by default
-// (CEditorInstrumentHost), so whatever was scanned and saved there is what plays here; a built
+// (Modus Operandi/HoSTage), so whatever was scanned and saved there is what plays here; a built
 // product keeps its own under products/<appId>, which --data can point at.
 // With no control pages saved, it auto-generates pages for the focused part's instrument.
 // Page Left/Right and the mode buttons switch pages; encoders and the data dial nudge;
@@ -37,7 +37,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 std::atomic<bool> g_quit { false };
 
@@ -81,15 +81,15 @@ int wmain (int argc, wchar_t** argv)
     // all live on it, and this console thread IS it once initialised.
     juce::ScopedJuceInitialiser_GUI juceInit;
 
-    juce::File dataDir = ceditor::host::hostDataRoot();
+    juce::File dataDir = conspire::host::hostDataRoot();
     for (int i = 3; i + 1 < argc; ++i)
         if (std::wstring (argv[i]) == L"--data")
             dataDir = juce::File (juce::String (argv[i + 1]));
 
-    ceditor::host::InstrumentHostService::Options options;
+    conspire::host::InstrumentHostService::Options options;
     options.dataDirectory = dataDir;
-    options.hardwareClaimDirectory = ceditor::host::hostDataRoot();   // one keyboard, one owner
-    options.workerExecutable = findWorkerForDemo ("CEditorPluginScanner.exe");
+    options.hardwareClaimDirectory = conspire::host::hostDataRoot();   // one keyboard, one owner
+    options.workerExecutable = findWorkerForDemo ("HoSTagePluginScanner.exe");
     options.enableAudio = true;
     options.emit = [] (const juce::String& eventName, const juce::var& payload)
     {
@@ -98,14 +98,14 @@ int wmain (int argc, wchar_t** argv)
         else if (eventName == "instrumentHostScanProgress")
             logLine ("[scan] " + payload.getProperty ("line", {}).toString().toStdString());
     };
-    const auto liveWorker = findWorkerForDemo ("CEditorPluginWorker.exe");
+    const auto liveWorker = findWorkerForDemo ("HoSTagePluginWorker.exe");
     options.livePluginIsolationAvailable = liveWorker.existsAsFile();
-    options.instantiate = ceditor::host::makeIsolatedPluginInstantiator (
+    options.instantiate = conspire::host::makeIsolatedPluginInstantiator (
         liveWorker, dataDir.getChildFile ("worker-staging"));
 
-    options.applyVstPreset = ceditor::host::applyVstPresetFile;
+    options.applyVstPreset = conspire::host::applyVstPresetFile;
 
-    ceditor::host::InstrumentHostService service (std::move (options));
+    conspire::host::InstrumentHostService service (std::move (options));
 
     // Boot the saved session (catalogue, rack, instruments, audio).
     {
@@ -126,7 +126,7 @@ int wmain (int argc, wchar_t** argv)
     if (performance.pages.isEmpty())
     {
         logLine ("No control pages and nothing to generate them from — load an instrument in "
-                 "CEditor (or the standalone) first; this demo shares its session.");
+                 "CONspire (or the standalone) first; this demo shares its session.");
         return 3;
     }
 
@@ -196,7 +196,7 @@ int wmain (int argc, wchar_t** argv)
 
                     if (action->encoderMoved && action->encoderSlot >= 0)
                     {
-                        using SurfaceEncoder = ceditor::host::InstrumentHostService::SurfaceEncoder;
+                        using SurfaceEncoder = conspire::host::InstrumentHostService::SurfaceEncoder;
                         static const SurfaceEncoder encoders[] =
                         {
                             SurfaceEncoder::tempo,

@@ -1,5 +1,5 @@
 // build-radikal-profile.mjs — the Delta CEP manual's MIDI controller table (tables/<name>.json) and
-// its layout (synths/<name>.mjs) -> a CEditor device profile.
+// its layout (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the table:
 //   - a row is its controller on the channel variable, its range the `Bereich` printed, its default
@@ -87,7 +87,7 @@ export function buildRadikalProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Radikal Technologies',

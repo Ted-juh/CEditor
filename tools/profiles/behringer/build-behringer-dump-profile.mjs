@@ -1,5 +1,5 @@
 // build-behringer-dump-profile.mjs — a Behringer manual's controller, NRPN and preset byte tables (the
-// Wave's) and a layout -> a CEditor device profile that writes each parameter and reads the sound
+// Wave's) and a layout -> a CONspire device profile that writes each parameter and reads the sound
 // back.
 //
 // What it takes as settled:
@@ -180,7 +180,7 @@ export function buildBehringerDumpProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Behringer',

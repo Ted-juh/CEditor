@@ -289,7 +289,7 @@ test('the reserved key is not a name the model uses', () => {
 /* ------------------------------------------------------------------ compatibility */
 
 test('a panel saved by the old code still opens, and shrinks when saved again', () => {
-  // Every .cepanel in existence stores its controls in full. They have to keep working, and they
+  // Every .conspire in existence stores its controls in full. They have to keep working, and they
   // should get the benefit without anyone converting anything.
   const knob = createControl('Knob', { Core: { id: 'legacy' } });
   knob._children.Parts._children.labelUnit._children.Text.content = 'Hz';
@@ -319,7 +319,7 @@ test('save, load, save is byte-stable', () => {
 });
 
 test('the export payload is written in full, because C++ reads it', () => {
-  // The exported plugin never runs deserializePanel: Player/PanelValueModel.h parses the .cepanel
+  // The exported plugin never runs deserializePanel: Player/PanelValueModel.h parses the .conspire
   // and reads Core, Behavior and Scripts straight off controls[]. A field elided out of the
   // authoring document is simply absent to it, so the build payload opts out of eliding.
   const panel = createPanel('export');

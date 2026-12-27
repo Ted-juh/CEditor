@@ -171,7 +171,7 @@ export function compare(device, profile) {
 }
 
 export function loadProfiles(dir = PROFILES) {
-  return readdirSync(dir).filter((f) => f.endsWith('.ceditor-device.json')).map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8')));
+  return readdirSync(dir).filter((f) => f.endsWith('.mo-device.json')).map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8')));
 }
 
 function main() {

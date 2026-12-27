@@ -15,7 +15,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   await page.route('**/gaia-panel.json', async route => {
-    const document = JSON.parse(await readFile(process.env.GAIA_PANEL_PATH || new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8'));
+    const document = JSON.parse(await readFile(process.env.GAIA_PANEL_PATH || new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8'));
     // Authored row IDs can duplicate independently of semantic values. Keep a
     // regression for that rendering crash after the GAIA note migration runs.
     function duplicateDBeamIds(controls) {

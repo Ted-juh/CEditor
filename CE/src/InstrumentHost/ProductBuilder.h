@@ -5,7 +5,7 @@
 
 #include <juce_core/juce_core.h>
 
-// ProductBuilder — Build product in the creator, with nothing but CEditor installed
+// ProductBuilder — Build product in the creator, with nothing but CONspire installed
 // (docs/design/hostage-creator-editor-player.md, step 5).
 //
 // A product is what a player is (PlayerCreator.h) with the editor's manifest and the Host
@@ -15,7 +15,7 @@
 // the folder, which runs where it is, and the build says the installer is what it skipped.
 //
 //   <destination>/<Product> <version>/
-//       Standalone/<Product>[.exe]       CEditorPluginScanner, CEditorPluginWorker,
+//       Standalone/<Product>[.exe]       HoSTagePluginScanner, HoSTagePluginWorker,
 //                                        hostage.json, shows/<Product>.hostageshow
 //       VST3/<bundle>.vst3/…             as a player's
 //       Read me.txt
@@ -28,11 +28,11 @@
 //
 // juce_core only, so a plain test plans and builds a product from a fake installation.
 
-namespace ceditor::host::product
+namespace conspire::host::product
 {
 
-/** What a Creator licence is issued for: CEditor as the creator, not any product it builds.
-    `CEditorLicenceTool issue --product 6DA0CC3A-E1E5-465F-9013-91FC7E3CCC27 …` makes one. Fixed
+/** What a Creator licence is issued for: CONspire as the creator, not any product it builds.
+    `HoSTageLicenceTool issue --product 6DA0CC3A-E1E5-465F-9013-91FC7E3CCC27 …` makes one. Fixed
     for good: a changed id is every Creator licence already sold no longer verifying. */
 inline constexpr const char* creatorProductId = "6DA0CC3A-E1E5-465F-9013-91FC7E3CCC27";
 
@@ -169,10 +169,10 @@ inline juce::StringArray problemsWith (const player::Template& from, const Reque
     // A product finds its instruments with the scanner and plays them in the worker; one without
     // them would install and then do nothing, which is worse than not building.
     const auto helpers = player::helperNames (from);
-    if ((project.standalone || project.vst3) && ! helpers.contains ("CEditorPluginScanner"))
-        problems.add ("The plug-in scanner (CEditorPluginScanner) is missing, and every product needs it.");
-    if ((project.standalone || project.vst3) && ! helpers.contains ("CEditorPluginWorker"))
-        problems.add ("The live plug-in worker (CEditorPluginWorker) is missing, and every product needs it.");
+    if ((project.standalone || project.vst3) && ! helpers.contains ("HoSTagePluginScanner"))
+        problems.add ("The plug-in scanner (HoSTagePluginScanner) is missing, and every product needs it.");
+    if ((project.standalone || project.vst3) && ! helpers.contains ("HoSTagePluginWorker"))
+        problems.add ("The live plug-in worker (HoSTagePluginWorker) is missing, and every product needs it.");
     if (withDestination && ! request.show.existsAsFile())
         problems.add ("The show to build into the product was not written.");
     if (withDestination && ! request.destination.isDirectory())
@@ -254,4 +254,4 @@ inline juce::File findInnoCompiler()
     return {};
 }
 
-} // namespace ceditor::host::product
+} // namespace conspire::host::product

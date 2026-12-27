@@ -129,11 +129,11 @@ export function gradientField(content, box) {
 }
 
 /**
- * Photoshop's gradient as the fill's own gradient, which CEditor draws (utils/gradientCSS.js) over a
- * shape `box` wide and high: its ramp sampled into stops (CEditor joins stops by straight lines, so
- * Photoshop's midpoints, Smoothness and interpolation come through), placed on CEditor's axis where
+ * Photoshop's gradient as the fill's own gradient, which CONspire draws (utils/gradientCSS.js) over a
+ * shape `box` wide and high: its ramp sampled into stops (CONspire joins stops by straight lines, so
+ * Photoshop's midpoints, Smoothness and interpolation come through), placed on CONspire's axis where
  * Photoshop's lie. Linear and Reflected on a linear gradient, Radial on a radial one, Angle on a conic
- * one; null for a Diamond, which CEditor has no gradient for (the importer draws it as a picture).
+ * one; null for a Diamond, which CONspire has no gradient for (the importer draws it as a picture).
  */
 export function psdGradient(content, box = { width: 100, height: 100 }) {
   const colours = content?.colorStops ?? [];

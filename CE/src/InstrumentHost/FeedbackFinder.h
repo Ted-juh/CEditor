@@ -2,7 +2,7 @@
 #include "FeedbackTap.h"
 #include <juce_dsp/juce_dsp.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 class FeedbackFinder
 {

@@ -1,4 +1,4 @@
-// documentShape.js — what a .cepanel writes down, versus what the editor holds in memory.
+// documentShape.js — what a .conspire writes down, versus what the editor holds in memory.
 //
 // createControl() materializes every section a component type declares, at its defaults. That is
 // the right in-memory model: everything that reads a control — the property editors, the state
@@ -699,7 +699,7 @@ export function exportDefaultsFor(controls) {
  * of real properties are optional and absent until something sets them: on the committed panels
  * this finds thousands (a label's `Text.Font.bold`, a control's `Core.description`, a component's
  * `Designer` section, a MIDI CC binding's `channel`). The format keeps every key, so a newer
- * CEditor's additions survive an older one. So this decides nothing; the panel file view warns only
+ * CONspire's additions survive an older one. So this decides nothing; the panel file view warns only
  * about a key an edit ADDS that is here and that no other control in the panel uses either, which
  * is what a misspelling looks like (stores/panelFileText.js).
  *

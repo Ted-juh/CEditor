@@ -33,7 +33,7 @@ juce::String base64 (const juce::String& text) { return juce::Base64::toBase64 (
 int main()
 {
     const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
-        .getNonexistentChildFile ("ceditor-script-files", {}, false);
+        .getNonexistentChildFile ("conspire-script-files", {}, false);
     if (! root.createDirectory()) return 1;
     const auto bank = root.getChildFile ("Bank A.syx");
     bank.replaceWithText ("ABC");
@@ -42,10 +42,10 @@ int main()
 
     // The person's answer to the next dialog, and what the dialog was asked.
     juce::Array<juce::File> nextAnswer;
-    ceditor::ScriptFiles::DialogRequest asked;
-    ceditor::ScriptFiles::DialogDone held;
+    conspire::ScriptFiles::DialogRequest asked;
+    conspire::ScriptFiles::DialogDone held;
     bool hold = false;
-    ceditor::ScriptFiles files ([&] (const ceditor::ScriptFiles::DialogRequest& r, ceditor::ScriptFiles::DialogDone done)
+    conspire::ScriptFiles files ([&] (const conspire::ScriptFiles::DialogRequest& r, conspire::ScriptFiles::DialogDone done)
     {
         asked = r;
         if (hold) { held = done; return; }
@@ -115,7 +115,7 @@ int main()
            && ! root.getChildFile ("Chosen.exe").exists(), "save writes the type asked for, whatever extension was typed");
     check ((bool) saved.getProperty ("canWrite", false), "a saved file may be written again");
 
-    juce::MemoryBlock big ((size_t) ceditor::ScriptFiles::maxBytes + 1, true);
+    juce::MemoryBlock big ((size_t) conspire::ScriptFiles::maxBytes + 1, true);
     files.handle (request ({ { "op", "write" }, { "id", saved.getProperty ("id", "") }, { "data", juce::Base64::toBase64 (big.getData(), big.getSize()) } }), reply);
     check (! ok() && error().contains ("8 MB"), "more than 8 MB is refused");
 

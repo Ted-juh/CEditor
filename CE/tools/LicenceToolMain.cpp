@@ -1,4 +1,4 @@
-// CEditorLicenceTool — the vendor's side of §19's Trust block.
+// HoSTageLicenceTool — the vendor's side of §19's Trust block.
 //
 // A licensing system with no way to issue a licence is not a licensing system, so this is the
 // other half: generate a key pair, sign a licence, sign the sunset unlock, and verify what came
@@ -27,7 +27,7 @@
 
 namespace
 {
-using namespace ceditor::licensing;
+using namespace conspire::licensing;
 
 juce::String argValue (const juce::StringArray& args, const juce::String& name,
                        const juce::String& fallback = {})
@@ -44,7 +44,7 @@ bool hasArg (const juce::StringArray& args, const juce::String& name)
 int usage()
 {
     std::cout <<
-R"(CEditorLicenceTool — issue and verify offline licences.
+R"(HoSTageLicenceTool — issue and verify offline licences.
 
   keypair  --out <directory> [--bits 2048]
              Writes public.key and private.key. Keep the private key OUT of the repository

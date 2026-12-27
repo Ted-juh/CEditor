@@ -5,7 +5,7 @@
  #include "ClapWorkerHost.h"
 #endif
 
-namespace ceditor::host
+namespace conspire::host
 {
 inline void initialiseWorkerFormats (juce::AudioPluginFormatManager& manager,
                                      const juce::XmlElement& description)

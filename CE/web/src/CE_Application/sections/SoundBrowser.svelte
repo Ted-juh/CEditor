@@ -51,7 +51,7 @@
   } = $props();
 
   const page = untrack(() => layout === 'page');
-  const preferencesKey = `ceditor.instrumentHost.soundsView.${page ? 'page' : 'dock'}.v2`;
+  const preferencesKey = `conspire.instrumentHost.soundsView.${page ? 'page' : 'dock'}.v2`;
   const preferences = readStoredJson(preferencesKey, {}) ?? {};
   let detailsOpen = $state(untrack(() => page || (showDetails ?? preferences.details === true)));
   let comfortable = $state(preferences.comfortable === true);

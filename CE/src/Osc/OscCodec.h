@@ -26,7 +26,7 @@
  * A message is a var { address, args, types[, time] }; `types` keeps the tags as sent, so a script can
  * tell 1 from 1.0. Pure: no socket, no thread, so the tests drive it with captured packets.
  */
-namespace ceditor::osc
+namespace conspire::osc
 {
 
 /** Bytes are big-endian on the wire. */
@@ -358,4 +358,4 @@ inline bool addressMatches (const juce::String& pattern, const juce::String& add
     return true;
 }
 
-} // namespace ceditor::osc
+} // namespace conspire::osc

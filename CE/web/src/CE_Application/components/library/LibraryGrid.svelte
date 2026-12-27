@@ -10,7 +10,7 @@
    * free to drift, and a preview that disagrees with the canvas is worse than no preview.
    *
    * Cards are draggable with the payload `EditorCanvas` already reads
-   * (`application/x-ceditor-insert`, `{kind:'package', id}`), so drag-to-place works here for the
+   * (`application/x-conspire-insert`, `{kind:'package', id}`), so drag-to-place works here for the
    * same reason it works from the Insert panel — no new drop path.
    *
    * Each card used to add "panel shows 14 of 22 parts" when Package & Library's schematic left
@@ -34,7 +34,7 @@
   function dragStart(row, event) {
     if (!canPlace || !row?.id) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('application/x-ceditor-insert', JSON.stringify({ kind: 'package', id: row.id }));
+    event.dataTransfer.setData('application/x-conspire-insert', JSON.stringify({ kind: 'package', id: row.id }));
   }
 </script>
 

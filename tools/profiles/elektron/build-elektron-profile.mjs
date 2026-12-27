@@ -1,5 +1,5 @@
 // build-elektron-profile.mjs — an Elektron transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the appendix's own columns:
 //   - every row with a CC MSB is a parameter on that controller, and one with a CC LSB as well is a
@@ -162,7 +162,7 @@ export function buildElektronProfile(data, layout) {
   const clashes = [...byMessage].filter(([, ps]) => ps.length > 1).map(([k, ps]) => `${k.split(' ').slice(1).join(' ').replace(/^cc /, 'CC ').replace(/^nrpn /, 'NRPN ')} on the ${k.split(' ')[0].slice(1)} variable's channel: ${ps.map((x) => `${x.group} ${x.name}`).join(', ')}`);
   if (corrected.length) notes.push(`Rows the appendix prints wrongly, given by the layout: ${corrected.join(', ')}.`);
   if (shared.length) notes.push(`Printed twice on the same controller and channel, laid out once: ${shared.join(', ')}.`);
-  if (clashes.length) notes.push(`The appendix gives one controller to more than one parameter; each is sent as printed, but when the instrument sends it CEditor follows neither: ${clashes.join('; ')}.`);
+  if (clashes.length) notes.push(`The appendix gives one controller to more than one parameter; each is sent as printed, but when the instrument sends it CONspire follows neither: ${clashes.join('; ')}.`);
   for (const [why, list] of skipped) notes.push(`Left out, ${why}: ${list.join(', ')}.`);
 
   const variables = { channel: 1, ...(layout.variables ?? {}) };
@@ -189,7 +189,7 @@ export function buildElektronProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Elektron',

@@ -5,7 +5,7 @@
 // scrolling and sends the visible window.
 //
 // Usage:
-//   Ctrl49PresetTest <presetbank.json> <CEditor_PresetList.lua> [synth-port-override]
+//   Ctrl49PresetTest <presetbank.json> <CONspire_PresetList.lua> [synth-port-override]
 //
 // Windows-only. Single-owner named mutex; Ctrl+C exits cleanly.
 
@@ -30,7 +30,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 constexpr int kVisibleRows = 6;
 
@@ -108,7 +108,7 @@ int wmain (int argc, wchar_t** argv)
 
     const std::wstring synthPortName = argc >= 4 ? argv[3] : wideOf (bank.portName);
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     { std::printf ("A CTRL49 bridge is already running.\n"); if (mutex) CloseHandle (mutex); return 1; }
     SetConsoleCtrlHandler (consoleHandler, TRUE);

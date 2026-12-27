@@ -1,7 +1,7 @@
 // componentExport.js — the Export window for a custom component, and the export itself.
 //
 // Export is the one way out: to the component library (Insert › Saved packages, the dock's Library
-// and the icon rail list it on every panel) and/or to a file (`<name>-<version>.ceditor-component
+// and the icon rail list it on every panel) and/or to a file (`<name>-<version>.mo-component
 // .json`, the library's own package format). It works for a component on a panel and for one open on
 // its own (File › New Custom Component, or opened from the library), which had no way to be saved.
 
@@ -114,7 +114,7 @@ export function exportWholeLibrary(entries = get(customComponentLibrary)) {
   const list = Array.isArray(entries) ? entries : [];
   if (!list.length) return '';
   const bundle = createCustomComponentLibraryEnvelope(list);
-  const fileName = `ceditor-component-library-${new Date().toISOString().slice(0, 10)}.json`;
+  const fileName = `conspire-component-library-${new Date().toISOString().slice(0, 10)}.json`;
   downloadText(JSON.stringify(bundle, null, 2), fileName);
   return fileName;
 }

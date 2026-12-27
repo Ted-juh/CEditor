@@ -20,7 +20,7 @@ function panel() {
     id: 'p', name: 'P', controls: [knob, title],
     animationScenes: [{ id: 'sc_intro', name: 'Intro', trigger: { type: 'panelOpen' }, length: 1000, loop: false, clips: [] }],
     animationPresets: [{
-      format: 'ceditor-animation-preset', id: 'ap_1', name: 'Echo press', revision: 1, size: 'effect',
+      format: 'mo-animation-preset', id: 'ap_1', name: 'Echo press', revision: 1, size: 'effect',
       animations: { echo: { _type: 'Animation', name: 'echo', kind: 'keyframes', duration: 400, frames: [{ at: 0, scale: 1 }, { at: 1, scale: 1.1 }], targets: [{ path: 'Transform' }] } },
     }],
   };

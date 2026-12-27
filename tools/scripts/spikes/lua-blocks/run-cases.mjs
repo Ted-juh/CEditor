@@ -1,6 +1,6 @@
 import { luaToBlocks, blocksToLua, sameMeaning, countRaw } from './roundtrip.mjs';
 
-// Realistic CEditor panel scripts, written against the real ce.* API surface.
+// Realistic CONspire panel scripts, written against the real ce.* API surface.
 const CASES = {
   'onValueChanged — the commonest script there is': `
 function onValueChanged(e)

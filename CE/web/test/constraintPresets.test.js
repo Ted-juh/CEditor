@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Constraint section, none of it th
 });
 
 test('a preset file keeps only the words and switches the cell knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Constraint.demo': 'shake' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Constraint.demo': 'drag', 'Constraint.ghosts': 'yes' }).fields, { 'Constraint.demo': 'drag' });
   assert.equal(read({ 'Constraint.mode': 'order' }), null, 'the rule is not a preset\'s to set');

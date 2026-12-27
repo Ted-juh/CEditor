@@ -3,7 +3,7 @@
 //
 // The promises: a preset saved from a control is carried by the panel and the animations it came from
 // follow it; applied elsewhere it is linked; Apply to preset reaches every follower but what each
-// overrode, in one undo step; a panel that carries presets you lack offers them; a .ceanim file comes
+// overrode, in one undo step; a panel that carries presets you lack offers them; a .mo-anim file comes
 // in; and the panel's copy survives a save and an open.
 
 import test from 'node:test';
@@ -154,7 +154,7 @@ test('a panel that carries presets you lack offers them, and adds them only when
   assert.equal(get(animationPresetLibrary)[0].name, 'From a friend');
 });
 
-test('a .ceanim file comes into your library, once per version', () => {
+test('a .mo-anim file comes into your library, once per version', () => {
   const { a } = setUp();
   const { preset } = saveAnimationPreset(a, ['lift'], { name: 'Soft lift', where: 'panel' });
   const text = presetFileText(preset);
@@ -187,7 +187,7 @@ test('the panel\'s presets survive a save and an open; a panel with none writes 
   const text = serializePanel(panel());
   const saved = JSON.parse(text);
   assert.equal(saved.animationPresets[0].id, preset.id);
-  const opened = deserializePanel(text, '/tmp/presets.cepanel', 'Presets');
+  const opened = deserializePanel(text, '/tmp/presets.conspire', 'Presets');
   assert.equal(opened.animationPresets[0].animations.lift.duration, 140);
   const lift = opened.controls.find((entry) => entry._children.Core.id === a)._children.Animations._children.lift;
   assert.equal(presetLink(lift).id, preset.id, 'and the animation still follows it');

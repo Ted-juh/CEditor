@@ -5,7 +5,7 @@
 #include <map>
 #include <vector>
 
-namespace ceditor::device
+namespace conspire::device
 {
 /**
  * A synth that is not there: what a device a profile describes would answer, so a panel can be

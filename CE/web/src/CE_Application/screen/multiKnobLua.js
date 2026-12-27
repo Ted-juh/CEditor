@@ -1,5 +1,5 @@
 // The CTRL49 multi-knob display page, embedded as a string so the editor preview runs the
-// exact same Lua that ships to the keyboard. Mirror of tools/ctrl49/CEditor_MultiKnob.lua
+// exact same Lua that ships to the keyboard. Mirror of tools/ctrl49/CONspire_MultiKnob.lua
 // (keep the two in sync). Contract: PNG filmstrip = object id 0x0200; set_labels/set_values
 // as documented in the .lua header.
 
@@ -16,7 +16,7 @@ local DIM    = 0xFF5A6B82
 local DARK   = 0xFF596273
 
 local initialized = false
-local title = "CEDITOR"
+local title = "CONSPIRE"
 local active = 0
 local labels = { "", "", "", "", "", "", "", "" }
 local values = { 0, 0, 0, 0, 0, 0, 0, 0 }

@@ -8,7 +8,7 @@
 #include <memory>
 #include <cstring>
 
-namespace ceditor::host
+namespace conspire::host
 {
 namespace
 {

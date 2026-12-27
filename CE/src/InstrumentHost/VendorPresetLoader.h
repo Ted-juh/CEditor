@@ -4,7 +4,7 @@
 #include "SpirePresetState.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 inline bool applyVendorComponentState (juce::AudioPluginInstance& instrument, const juce::MemoryBlock& component)
 {

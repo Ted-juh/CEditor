@@ -8,7 +8,7 @@
  * never discard anything without saying so:
  *
  *   - A control is MOVED only when its placeholder moved in the artwork. The panel remembers where each
- *     placeholder was (`panel.artworkImport`), so a control nudged in CEditor while the artwork stayed
+ *     placeholder was (`panel.artworkImport`), so a control nudged in CONspire while the artwork stayed
  *     put keeps the nudge. When both moved, the artwork wins and the report names the control.
  *   - A new placeholder becomes a new control.
  *   - A control whose placeholder is gone is KEPT, with its bindings, and reported. Deleting is the

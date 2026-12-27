@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <chrono>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -403,4 +403,4 @@ void Ctrl49Session::setActivePadBank (int bank)
                                    index == bank ? kLedOn : kLedOff));
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

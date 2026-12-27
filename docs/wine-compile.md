@@ -1,6 +1,6 @@
-# Building and running CEditor / Hostage on Linux (with Wine for the one thing that needs it)
+# Building and running CONspire / Hostage on Linux (with Wine for the one thing that needs it)
 
-**Status: done, not theorised.** On 2026-09-08 the full `CEditor` app was configured, compiled,
+**Status: done, not theorised.** On 2026-09-08 the full `CONspire` app was configured, compiled,
 linked and run on a plain Ubuntu 24.04 container with no Windows anywhere near it. It opened
 Hostage, scanned three VST3 instruments through the real out-of-process scanner, ingested 3,600
 factory programs into the library (through a temporary in-process loader used for the
@@ -25,14 +25,14 @@ in this tree to build a native one from. `juceaide` is a small console tool — 
 same `.exe` name is enough, because `JUCEConfig.cmake` hardcodes the suffix and nothing checks
 what is behind it.
 
-Wine is **not** used to run CEditor itself, and that path is closed for two independent reasons:
+Wine is **not** used to run CONspire itself, and that path is closed for two independent reasons:
 
-1. There is no `CEditor.exe` to run: producing one needs MSVC, and MinGW is refused by JUCE at
+1. There is no `CONspire.exe` to run: producing one needs MSVC, and MinGW is refused by JUCE at
    `juce_TargetPlatform.h:113` (`#error "MinGW is not supported."`).
 2. Even given one, the UI is WebView2 (`JUCE_USE_WIN_WEBVIEW2=1`), which Wine does not implement.
    You would get a window with a hole in it.
 
-Neither matters, because CEditor is a JUCE application and JUCE runs the same UI in WebKitGTK on
+Neither matters, because CONspire is a JUCE application and JUCE runs the same UI in WebKitGTK on
 Linux. The bridge between the Svelte page and the C++ host is JUCE's own `window.__JUCE__`
 integration, which JUCE implements on every backend. Nothing in the page knows or cares which
 webview it is in. So the answer is not "emulate Windows", it is "build the Linux app", and the
@@ -87,12 +87,12 @@ next launch without touching C++.
 ### 4. Configure and build
 
 ```bash
-cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCEDITOR_BUILD_APP=ON \
-      -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF -DCEDITOR_SCANNER_WORKER=ON \
-      -DCEDITOR_JUCE_HELPER_DIR=/tmp/juce-wine \
+cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSPIRE_BUILD_APP=ON \
+      -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF -DHOSTAGE_SCANNER_WORKER=ON \
+      -DCONSPIRE_JUCE_HELPER_DIR=/tmp/juce-wine \
       -DCMAKE_CXX_FLAGS="$(pkg-config --cflags gtk+-3.0 webkit2gtk-4.1) -DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1"
-cmake --build build/app --target CEditor CEditorPluginScanner
-ln -sfn "$PWD/build/app/CEditorPluginScanner" build/app/CEditor_artefacts/Release/
+cmake --build build/app --target CONspire HoSTagePluginScanner
+ln -sfn "$PWD/build/app/HoSTagePluginScanner" build/app/CONspire_artefacts/Release/
 ```
 
 Cold, that is about twelve minutes. Three things on the configure line are load-bearing:
@@ -100,10 +100,10 @@ Cold, that is about twelve minutes. Three things on the configure line are load-
 | Flag | Why |
 | --- | --- |
 | `-DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1` | `juce_core` on Linux references libcurl and the app target does not link it; loading the symbols at run time is JUCE's own answer. Without it the link fails with 45 `undefined reference to curl_*`. |
-| `-DCEDITOR_SCANNER_WORKER=ON` | The option defaults to the `CEDITOR_BUILD_APP` default, which is OFF off Windows. Without the worker beside the binary every scan reports "scanner worker not found". The symlink puts it where the app looks first. |
+| `-DHOSTAGE_SCANNER_WORKER=ON` | The option defaults to the `CONSPIRE_BUILD_APP` default, which is OFF off Windows. Without the worker beside the binary every scan reports "scanner worker not found". The symlink puts it where the app looks first. |
 | `pkg-config --cflags gtk+-3.0 webkit2gtk-4.1` | JUCE's Linux webview compiles against the GTK and WebKit headers. |
 
-The expected result is a **native Linux executable**, `build/app/CEditor_artefacts/Release/CEditor`,
+The expected result is a **native Linux executable**, `build/app/CONspire_artefacts/Release/CONspire`,
 about 18 MB. If instead the link ends in `cannot find -ldwmapi`, your tree predates `fba4f19`;
 that commit links `dwmapi` on Windows only, because the calls that use it were already behind
 `JUCE_WINDOWS` and the link line was not.
@@ -116,7 +116,7 @@ WebKit not to look for a GPU:
 ```bash
 Xvfb :99 -screen 0 1920x1080x24 &
 DISPLAY=:99 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
-  build/app/CEditor_artefacts/Release/CEditor &
+  build/app/CONspire_artefacts/Release/CONspire &
 ```
 
 **The window is white for 60 to 90 seconds.** Under software rendering the first paint of the
@@ -124,7 +124,7 @@ page takes that long. It is not a failure; a screenshot at ten seconds proves no
 
 ```bash
 DISPLAY=:99 scrot shot.png                       # photograph it
-DISPLAY=:99 xdotool search --onlyvisible --name CEditor   # the window id; xdotool drives clicks
+DISPLAY=:99 xdotool search --onlyvisible --name CONspire   # the window id; xdotool drives clicks
 ```
 
 `File → Hostage…` opens the host. The header reads *"No audio device"* and a red banner says
@@ -138,8 +138,8 @@ The default Windows VST3 roots do not exist here and `~/.vst3` is not searched, 
 path before the first run (the file is read when the service starts):
 
 ```bash
-mkdir -p ~/.config/CEditor/instrument-host
-echo '{"paths":["/absolute/dir/containing/vst3s"]}' > ~/.config/CEditor/instrument-host/scan-paths.json
+mkdir -p ~/.config/"Modus Operandi/CONspire"/instrument-host
+echo '{"paths":["/absolute/dir/containing/vst3s"]}' > ~/.config/"Modus Operandi/CONspire"/instrument-host/scan-paths.json
 ```
 
 Then `Library → Scan plug-ins` in the app. Vendor `.vstpreset` files are read from
@@ -155,7 +155,7 @@ the proxy even where GitHub's web pages are blocked.
 
 **Runs — the real thing, not a mock:**
 - The whole UI in WebKitGTK, driven by the real C++ host over JUCE's bridge.
-- The out-of-process VST3 scanner (`CEditorPluginScanner`), catalogue, fingerprints, quarantine.
+- The out-of-process VST3 scanner (`HoSTagePluginScanner`), catalogue, fingerprints, quarantine.
 - `.vstpreset` scanning, the library, versions, facets, the map, "sounds like", the substitute
   memory.
 - The child-process auditioner with its crash isolation: eighteen Surge patches crashed the
@@ -204,7 +204,7 @@ disputes, and to run the commands in [The recipe](#the-recipe) before answering.
   that holds one file named `wineserver`. `mkdir -p /run/user/$(id -u) && chmod 700
   /run/user/$(id -u)`, delete the prefix, run again.
 - **Curl.** 45 `undefined reference to curl_*` at the link → the lazy-symbols flag above.
-- **"scanner worker not found"** on every scan → `-DCEDITOR_SCANNER_WORKER=ON` and the symlink.
+- **"scanner worker not found"** on every scan → `-DHOSTAGE_SCANNER_WORKER=ON` and the symlink.
 - **White window** → wait ninety seconds. Then check with `ps` that `WebKitWebProcess` and a
   `--juce-gtkwebkitfork-child` process exist; if they do, it is painting, slowly.
 - **The page stops reacting to events after a library with non-ASCII names loads** → your JUCE
@@ -221,7 +221,7 @@ disputes, and to run the commands in [The recipe](#the-recipe) before answering.
 - **A plug-in that reads a data folder at construction has no programs if the folder came later** →
   the instance keeps its empty list; loading the same class onto the same part applies in place
   and does not re-instantiate. Restart.
-- **`pgrep -f CEditorPluginScanner` from a script whose command line contains that string** →
+- **`pgrep -f HoSTagePluginScanner` from a script whose command line contains that string** →
   matches itself, forever. Anchor on the executable path.
 
 ---
@@ -232,7 +232,7 @@ The run on 2026-09-08, all on the Linux binary under Xvfb:
 
 | Step | Result |
 | --- | --- |
-| Link | `CEditor` 17.9 MB, `CEditorPluginScanner` 12.6 MB, zero errors |
+| Link | `CONspire` 17.9 MB, `HoSTagePluginScanner` 12.6 MB, zero errors |
 | First paint | ~70 s under software rendering |
 | Scan | Probe Synth, Dexed 1.0.1, Surge XT 1.4.0 catalogued through the real worker, `failureCount: 0` |
 | Load | each onto a rack part through a temporary in-process loader, since removed (see above) |
@@ -242,7 +242,7 @@ The run on 2026-09-08, all on the Linux binary under Xvfb:
 | Snapshots | 3,505 FLAC files, 88 MB |
 | Map | 3,600 of 3,600 shown; brightest *Slowboat/FX/FM FX 1* at 14.3 kHz, costliest *Kinsey Dulcet/Keys/70s Sci-Fi String Ensemble* at 16% of a core |
 
-Every number above came out of `~/.config/CEditor/instrument-host/library.json` on that
+Every number above came out of `~/.config/Modus Operandi/CONspire/instrument-host/library.json` on that
 machine, not out of a test stub.
 
 ### The second run, 2026-10-01
@@ -254,12 +254,12 @@ went wrong (see the last row).
 
 | Step | Result |
 | --- | --- |
-| Link | `CEditor` 19.9 MB and `CEditorPluginScanner`, zero errors, incremental from a tree configured on 2026-09-30 |
+| Link | `CONspire` 19.9 MB and `HoSTagePluginScanner`, zero errors, incremental from a tree configured on 2026-09-30 |
 | First paint | within the 95 s waited; `WebKitWebProcess` and the `--juce-gtkwebkitfork-child` present, build stamp of the head commit in the title bar |
 | Hostage | opened from File → Hostage…; header *No audio device*, banner *Audio device: no channels* — the native service, not the browser mock |
 | Scan | Library → Scan plug-ins over one directory: *1 candidates: 1 scanned, 0 unchanged, 0 quarantined, 0 wrong architecture, 0 failed* |
 | What it scanned | `Roland GAIA SH-01.vst3` as written that morning by the compiler-free template exporter — a second host, loading the template export through the real out-of-process worker |
-| Catalogue | `plugin-catalog.json`: fingerprint `56b726ab3de8867b`, `failureCount: 0`, class *Roland GAIA SH-01* by *Tedjuh* (the first run of this read *Tedjuh-inc*, which is what led to `3b574a4`) |
+| Catalogue | `plugin-catalog.json`: fingerprint `56b726ab3de8867b`, `failureCount: 0`, class *Roland GAIA SH-01* by *Modus Operandi* (the first run of this read *Modus Operandi*, which is what led to `3b574a4`) |
 | Library | `library.db` with its WAL beside it — the SQLite store of `046fa85`, created by the real service on first start |
 | The bite | `pkill -f "Xvfb :99"` matched the shell that ran it and killed that instead; Xvfb never started. The last row of [Things that will bite you](#things-that-will-bite-you-all-of-them-did), met again. Start Xvfb with `setsid` and check with `pgrep -x Xvfb`. |
 

@@ -34,17 +34,17 @@ test.afterEach(() => { delete globalThis.localStorage; resetStoredQuotaState(); 
 test('remembering a panel puts it at the front, newest first', async () => {
   const { get } = await import('svelte/store');
   const store = await freshStore();
-  store.rememberRecentFile({ kind: 'panel', path: 'C:/Panels/One.cepanel', name: 'One' });
-  store.rememberRecentFile({ kind: 'panel', path: 'C:/Panels/Two.cepanel', name: 'Two' });
+  store.rememberRecentFile({ kind: 'panel', path: 'C:/Panels/One.conspire', name: 'One' });
+  store.rememberRecentFile({ kind: 'panel', path: 'C:/Panels/Two.conspire', name: 'Two' });
   assert.deepEqual(get(store.recentFiles).map((e) => e.name), ['Two', 'One']);
 });
 
 test('re-opening a file moves it back to the front instead of adding a second row', async () => {
   const { get } = await import('svelte/store');
   const store = await freshStore();
-  store.rememberRecentFile({ kind: 'panel', path: 'C:/A.cepanel', name: 'A' });
-  store.rememberRecentFile({ kind: 'panel', path: 'C:/B.cepanel', name: 'B' });
-  store.rememberRecentFile({ kind: 'panel', path: 'C:/A.cepanel', name: 'A' });
+  store.rememberRecentFile({ kind: 'panel', path: 'C:/A.conspire', name: 'A' });
+  store.rememberRecentFile({ kind: 'panel', path: 'C:/B.conspire', name: 'B' });
+  store.rememberRecentFile({ kind: 'panel', path: 'C:/A.conspire', name: 'A' });
   assert.deepEqual(get(store.recentFiles).map((e) => e.name), ['A', 'B']);
 });
 
@@ -53,12 +53,12 @@ test('the same file spelled differently is still the same file', async () => {
   const store = await freshStore();
   // Exactly the drift that happens in the app: the save handler echoes the native spelling, the
   // session-restore path list has been round-tripped through forward slashes and lower case.
-  store.rememberRecentFile({ kind: 'panel', path: 'C:\\Panels\\Kit.cepanel', name: 'Kit' });
-  store.rememberRecentFile({ kind: 'panel', path: 'c:/panels/kit.cepanel', name: 'Kit' });
+  store.rememberRecentFile({ kind: 'panel', path: 'C:\\Panels\\Kit.conspire', name: 'Kit' });
+  store.rememberRecentFile({ kind: 'panel', path: 'c:/panels/kit.conspire', name: 'Kit' });
   const list = get(store.recentFiles);
   assert.equal(list.length, 1);
   // The display keeps whatever arrived last, so the list reflects the most recent truth.
-  assert.equal(list[0].path, 'c:/panels/kit.cepanel');
+  assert.equal(list[0].path, 'c:/panels/kit.conspire');
 });
 
 test('two kinds sharing one identifier are two entries', async () => {
@@ -74,7 +74,7 @@ test('one busy kind cannot evict every other kind', async () => {
   const store = await freshStore();
   store.rememberRecentFile({ kind: 'script', path: '/s/only.cescript', name: 'Only Script' });
   for (let i = 0; i < store.MAX_RECENT_FILES + 5; i += 1) {
-    store.rememberRecentFile({ kind: 'panel', path: `/p/${i}.cepanel`, name: `P${i}` });
+    store.rememberRecentFile({ kind: 'panel', path: `/p/${i}.conspire`, name: `P${i}` });
   }
   const list = get(store.recentFiles);
   assert.equal(list.filter((e) => e.kind === 'panel').length, store.MAX_RECENT_PER_KIND);
@@ -107,7 +107,7 @@ test('the list survives a restart, and reloads deduplicated and capped', async (
   const map = fakeStorage();
   resetStoredQuotaState();
   const first = await import(`../src/CE_Application/stores/recentFiles.js?t=${Math.random()}`);
-  first.rememberRecentFile({ kind: 'panel', path: '/p/Kit.cepanel', name: 'Kit' });
+  first.rememberRecentFile({ kind: 'panel', path: '/p/Kit.conspire', name: 'Kit' });
   first.rememberRecentFile({ kind: 'script', path: '/s/Boot.cescript', name: 'Boot' });
 
   const raw = map.get(first.RECENT_FILES_STORAGE_KEY);
@@ -152,8 +152,8 @@ test('grouping keeps a fixed kind order and never emits an empty group', async (
 
 test('the menu label is the basename, whichever slash the platform used', async () => {
   const store = await freshStore();
-  assert.equal(store.recentFileLabel({ path: 'C:\\Panels\\Kit.cepanel' }), 'Kit.cepanel');
-  assert.equal(store.recentFileLabel({ path: '/home/u/Kit.cepanel' }), 'Kit.cepanel');
+  assert.equal(store.recentFileLabel({ path: 'C:\\Panels\\Kit.conspire' }), 'Kit.conspire');
+  assert.equal(store.recentFileLabel({ path: '/home/u/Kit.conspire' }), 'Kit.conspire');
   assert.equal(store.recentFileLabel({ name: 'Named', path: '/x/other' }), 'Named');
   assert.equal(store.recentFileLabel({ id: 'pkg-7' }), 'pkg-7');
 });

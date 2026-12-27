@@ -50,7 +50,7 @@ try {
   async function choose(row, profile) {
     await row.locator('input[type=file]').setInputFiles({
       name: 'keys.json', mimeType: 'application/json',
-      buffer: await readFile(path(`../../profiles/test/${profile}.ceditor-device.json`)),
+      buffer: await readFile(path(`../../profiles/test/${profile}.mo-device.json`)),
     });
   }
   await choose(a, 'korg-minilogue-xd');

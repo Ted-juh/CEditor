@@ -9,7 +9,7 @@
  * In production, serves from the ResourceProvider.
  */
 class AppSettings;
-namespace ceditor { class DocumentationWindow; }
+namespace conspire { class DocumentationWindow; }
 
 class WebViewHost : public juce::Component
 {
@@ -38,5 +38,5 @@ private:
     std::unique_ptr<juce::WebBrowserComponent> webView;
     std::unique_ptr<juce::Label> statusLabel;
     // After the webView, so it goes first: its browser shares the editor's WebView2 profile.
-    std::unique_ptr<ceditor::DocumentationWindow> documentationWindow;
+    std::unique_ptr<conspire::DocumentationWindow> documentationWindow;
 };

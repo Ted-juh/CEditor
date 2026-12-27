@@ -128,7 +128,7 @@ export function retakeBaselines(session) {
  * S5's save/resume, and the panel document is where it lives — beside `deviceSession`, so a session
  * survives whatever the panel survives and moves between machines with the file.
  *
- * DEFENSIVE, because this reads a document. A .cepanel can be hand-edited, written by an older
+ * DEFENSIVE, because this reads a document. A .conspire can be hand-edited, written by an older
  * build, or produced by a converter, and everything downstream indexes into `baselines` and
  * `observations` as arrays of byte arrays. One string where an array belongs and the diff engine
  * produces confident nonsense, which is the failure this whole subsystem is written around.

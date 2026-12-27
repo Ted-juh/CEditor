@@ -8,7 +8,7 @@
 // its editor once normal loading is finished, and the guard can terminate a worker after an audio
 // failure. Keeping this interface header-only avoids coupling rack tests to the concrete proxy.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 struct PluginWorkerBoundary
@@ -35,4 +35,4 @@ struct PluginWorkerBoundary
     virtual bool refreshProgramList() { return true; }
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

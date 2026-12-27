@@ -325,9 +325,9 @@ test('the panel file is parsed once per process, for every instance of the panel
   // in a project. It was parsed three times: for the host parameters, the policy and bank, and the
   // window-closed script model. Then once per instance, which each kept: 14 MB parsed and 9.5 MB of
   // rebuilt controls for GAIA, again for every instance. Now one parse, shared by all of them.
-  assert.match(PROCESSOR, /PanelValueModel::sharedForFile \(ceditorPlayerPanelFile\(\)\)/);
+  assert.match(PROCESSOR, /PanelValueModel::sharedForFile \(conspirePlayerPanelFile\(\)\)/);
   // The build without scripting parses it itself, keeps nothing and so has nothing to share.
-  const parses = PROCESSOR.match(/JSON::parse \(ceditorPlayerPanelFile\(\)\.loadFileAsString\(\)\)/g) ?? [];
+  const parses = PROCESSOR.match(/JSON::parse \(conspirePlayerPanelFile\(\)\.loadFileAsString\(\)\)/g) ?? [];
   assert.ok(parses.length <= 1, `the panel file is parsed in ${parses.length} places`);
   assert.ok(!/loadFromJson/.test(PROCESSOR), 'the script model reads the file again instead of taking the parsed document');
   assert.match(PROCESSOR, /panelParams \(ce::parseExportParameters \(panel->doc\)\)/);

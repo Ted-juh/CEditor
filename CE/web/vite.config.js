@@ -27,15 +27,15 @@ function buildStamp() {
 }
 
 // The product version, read from the one place that already decides it: CMakeLists' project().
-// package-installer.ps1 greps the same line to name CEditor-Setup-<version>.exe, so the number in
+// package-installer.ps1 greps the same line to name CONspire-Setup-<version>.exe, so the number in
 // the status bar and the number on the installer cannot drift.
 //
-// They had. The status bar carried a hardcoded "CEditor v0.1.0" while the installer said 0.2.0 —
+// They had. The status bar carried a hardcoded "CONspire v0.1.0" while the installer said 0.2.0 —
 // a string nobody remembers to edit, disagreeing with the artifact users actually download.
 function projectVersion() {
   try {
     const cmake = readFileSync(fileURLToPath(new URL('../../CMakeLists.txt', import.meta.url)), 'utf8');
-    return cmake.match(/project\s*\(\s*CEditor\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)/)?.[1] ?? '0.0.0';
+    return cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)/)?.[1] ?? '0.0.0';
   } catch {
     return '0.0.0';
   }
@@ -48,13 +48,13 @@ function projectVersion() {
 //
 // `enforce: 'pre'` is required, not stylistic: plain plugins run AFTER vite:resolve, so without it
 // the builtin is externalized (and the warning printed) before this ever sees the id.
-// A worker of the browser tests run side by side has a dev-server port of its own (CEDITOR_DEV_PORT,
+// A worker of the browser tests run side by side has a dev-server port of its own (CONSPIRE_DEV_PORT,
 // browser-checks/parallelSlots.mjs). Twenty-odd harnesses pass `port: 0` for "any port", which Vite
 // reads as "the configured one", and their inline 0 outranks this file's port: every one of them asked
 // for 5173, and two at once failed with "Port 5173 is already in use". A `config` hook sees the file
 // and the inline config merged, so a harness that names no port of its own gets the worker's here.
 function workerPort() {
-  const port = Number(process.env.CEDITOR_DEV_PORT);
+  const port = Number(process.env.CONSPIRE_DEV_PORT);
   return {
     name: 'ce-worker-port',
     config(config) {
@@ -205,9 +205,9 @@ export default defineConfig(({ command }) => ({
   worker: { format: 'es' },
   // A worker of the browser tests run side by side gets a dependency cache and a port of its own
   // (browser-checks/parallelSlots.mjs says why). Unset, they are Vite's cache and 5173.
-  ...(process.env.CEDITOR_VITE_CACHE_DIR ? { cacheDir: process.env.CEDITOR_VITE_CACHE_DIR } : {}),
+  ...(process.env.CONSPIRE_VITE_CACHE_DIR ? { cacheDir: process.env.CONSPIRE_VITE_CACHE_DIR } : {}),
   server: {
-    port: Number(process.env.CEDITOR_DEV_PORT) || 5173,
+    port: Number(process.env.CONSPIRE_DEV_PORT) || 5173,
     strictPort: true,
     // The CTRL49 screen preview (ctrl49.html) runs the display page the app embeds, from where
     // the app embeds it, so the preview and the keyboard can never be running different files.

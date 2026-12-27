@@ -5,7 +5,7 @@
 // folders, file types and the export identities' hashes are not here: they are part of what files
 // and folders are called, which the rename tools change on purpose.
 
-export const PRODUCT_NAME = 'CEditor';                  // the program
-export const PLAYER_NAME = 'CEditor Player';            // the stand-alone player
-export const COMPANY_NAME = 'Tedjuh';                   // the vendor an exported plug-in names
-export const DEFAULT_PLUGIN_NAME = 'CEditor Panel';     // a plug-in whose panel has no name
+export const PRODUCT_NAME = 'CONspire';                  // the program
+export const PLAYER_NAME = 'CONspire Player';            // the stand-alone player
+export const COMPANY_NAME = 'Modus Operandi';                   // the vendor an exported plug-in names
+export const DEFAULT_PLUGIN_NAME = 'CONspire Panel';     // a plug-in whose panel has no name

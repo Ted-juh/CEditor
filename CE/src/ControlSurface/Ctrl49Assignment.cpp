@@ -1,6 +1,6 @@
 #include "Ctrl49Assignment.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 bool Assignment::fromJson (const juce::String& json, const juce::File& baseDir,
@@ -142,4 +142,4 @@ juce::StringArray Assignment::distinctProfilePaths (const juce::File& baseDir) c
     return paths;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

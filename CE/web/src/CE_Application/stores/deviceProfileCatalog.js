@@ -55,7 +55,7 @@ function createBlankProfileSource(id, name) {
     manufacturer: '',
     family: '',
     profileVersion: '0.1.0',
-    minCEditorVersion: '0.1.0',
+    minVersion: '0.1.0',
     status: 'draft',
     trust: 'local',
     coverage: {

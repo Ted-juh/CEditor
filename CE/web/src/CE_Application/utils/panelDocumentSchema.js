@@ -1,5 +1,5 @@
 /**
- * panelDocumentSchema.js — the shape a .cepanel document must have to be opened.
+ * panelDocumentSchema.js — the shape a .conspire document must have to be opened.
  *
  * A JSON Schema (draft-07), compiled ahead of time by scripts/generate-panel-validator.mjs into
  * generated/panelDocumentValidator.js, which utils/panelFormat.js runs on every document the editor
@@ -17,7 +17,7 @@
  * WHAT IT IS NOT. A description of every control type's fields. Sections are stored as a diff
  * against their type's defaults (stores/documentShape.js), there are fifty-odd control types, and
  * most fields are tolerated with a default when missing. So this is deliberately permissive:
- * unknown keys are allowed everywhere (a newer CEditor's additions must not make a document
+ * unknown keys are allowed everywhere (a newer CONspire's additions must not make a document
  * unopenable in an older one — the version check in panelFormat.js says so instead), and a key is
  * typed only where a wrong type is known to break a reader. Tighten it field by field as a field
  * earns it, with a committed panel in the tests that shows the shape.
@@ -141,7 +141,7 @@ const carriedIcon = {
 
 export const PANEL_DOCUMENT_SCHEMA = {
   $schema: 'http://json-schema.org/draft-07/schema#',
-  $id: 'https://ceditor.local/schemas/cepanel.json',
+  $id: 'https://conspire.local/schemas/conspire.json',
   title: `${PRODUCT_NAME} panel document`,
   type: 'object',
   properties: {

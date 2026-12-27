@@ -5,7 +5,7 @@
 #include <functional>
 #include <optional>
 
-namespace ceditor::webview
+namespace conspire::webview
 {
 
 /*  A WebView2 profile folder for a webview about to be made, and an end to the ones left behind.
@@ -41,7 +41,7 @@ juce::File profileFolderForNewWebView (const juce::String& appFolderName);
     Every webview a plug-in binary makes in one process now gets the same folder,
     p<pid>-<start>-<module>-0, and the copies of a panel in one DAW share an engine. A second binary
     (another panel, or the same panel as CLAP beside VST3) still gets its own, and so does every other
-    process: the standalone, a sandboxed host's plug-in process. CEDITOR_WEBVIEW2_SHARED=0 (or false,
+    process: the standalone, a sandboxed host's plug-in process. CONSPIRE_WEBVIEW2_SHARED=0 (or false,
     off, no) in the environment gives every webview a folder of its own again.
 
     It was off by default until October 2026, because a shared folder is what once blanked a second
@@ -86,4 +86,4 @@ bool isAbandoned (const juce::String& folderName, juce::Time created, const Swee
     many it removed entirely. */
 int sweepProfileFolders (const juce::File& base, const SweepContext&, juce::RelativeTime budget);
 
-} // namespace ceditor::webview
+} // namespace conspire::webview

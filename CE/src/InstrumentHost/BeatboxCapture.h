@@ -1,7 +1,7 @@
 #pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // A bounded single-producer queue of transient descriptions. No microphone recording is retained.
 class BeatboxCapture

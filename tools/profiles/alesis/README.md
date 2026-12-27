@@ -22,7 +22,7 @@ the file's name, SHA-256 and where to get it.
 | 1 | `read-a6-chart.mjs` | The chart, as `pdftotext -layout` prints it: one row a line (`Index  Name  Parent  Child  NRPN  Default  Range`), the range `a to b`, `any`, `Depends on effect config` or nothing; `(not used)` indices; the page footers taken out. And a block of the opcodes' section, as printed. |
 | 2 | `import-alesis.mjs` | Writes `tables/<name>.json`: the chart's rows, and the MIDI Editing, Mode Select, Device Inquiry and Program Dump blocks. **This is what is committed.** |
 | 3 | `synths/a6.mjs` | The layout: the document and the blocks to keep. |
-| 4 | `build-alesis-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/alesis-a6-andromeda.ceditor-device.json`. |
+| 4 | `build-alesis-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/alesis-a6-andromeda.mo-device.json`. |
 
 ## What the builder takes as settled
 

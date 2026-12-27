@@ -29,7 +29,7 @@ const PANELS = new URL('../../panels/Components/Slider/', import.meta.url);
 /** Open a showcase panel as File > Open does; its controls' ids by name. Preview off. */
 async function open(name) {
   await kit.preview(false);
-  const path = new URL(`Slider ${name}.cepanel`, PANELS);
+  const path = new URL(`Slider ${name}.conspire`, PANELS);
   const text = readFileSync(path, 'utf8');
   const ids = await page.evaluate(async ({ text, path }) => {
     const { deserializePanel } = await window.__ceImport('/src/CE_Application/stores/panelModel.js');

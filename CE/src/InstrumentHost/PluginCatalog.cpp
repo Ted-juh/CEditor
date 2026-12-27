@@ -4,7 +4,7 @@
 
 #include <mutex>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -418,7 +418,7 @@ bool PluginCatalog::saveTo (const juce::File& file)
     lockPath = lockPath.toLowerCase();
    #endif
     juce::InterProcessLock processLock (
-        "CEditorPluginCatalog-" + juce::String::toHexString (lockPath.hashCode64()));
+        "HoSTagePluginCatalog-" + juce::String::toHexString (lockPath.hashCode64()));
     if (! processLock.enter (1000))
     {
         saveFailure = SaveFailure::lockUnavailable;
@@ -466,7 +466,7 @@ bool PluginCatalog::saveTo (const juce::File& file)
     }
 
     const auto text = catalogText (merged);
-    if (! ceditor::writeTextAtomically (file, text))
+    if (! conspire::writeTextAtomically (file, text))
     {
         saveFailure = SaveFailure::writeFailed;
         return false;
@@ -725,4 +725,4 @@ juce::String PluginCatalog::hostArchitecture()
    #endif
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

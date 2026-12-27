@@ -20,7 +20,7 @@
 
 namespace
 {
-using namespace ceditor::host::plugin_worker;
+using namespace conspire::host::plugin_worker;
 
 juce::var parameterValues (float gain)
 {

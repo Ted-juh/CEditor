@@ -1,5 +1,5 @@
 // build-gamechanger-profile.mjs — a Motor Synth's transcription (tables/<name>.json) and its layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the documents:
 //   - a row of the NRPN map is its NRPN (MSB the address / 128, LSB the rest), the value 14 bits on
@@ -155,7 +155,7 @@ export function buildGamechangerProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Gamechanger Audio',

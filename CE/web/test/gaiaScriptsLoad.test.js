@@ -37,8 +37,8 @@ import { deviceRoleMappings } from '../src/CE_Application/stores/deviceProfiles.
 import { profileSources } from '../src/CE_Application/stores/deviceProfileStores.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const GAIA = 'CE/panels/Roland GAIA SH-01.cepanel';
-const GAIA_PROFILE = 'CE/profiles/test/roland-gaia-sh01.ceditor-device.json';
+const GAIA = 'CE/panels/Roland GAIA SH-01.conspire';
+const GAIA_PROFILE = 'CE/profiles/test/roland-gaia-sh01.mo-device.json';
 
 test('all of the GAIA panel\'s scripts load, each in its own sandbox', async () => {
   const panel = { ...deserializePanel(readText(path.join(REPO, GAIA)), GAIA, null), id: 'gaia' };

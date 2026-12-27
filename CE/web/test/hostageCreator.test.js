@@ -4,7 +4,7 @@
 // The host builds a product itself (ProductBuilder.h; testProductBuilder, testBuildProductCommand
 // and testCreatorLicence in CE/tests/InstrumentHostServiceTests.cpp). This file holds the page to
 // what the host reports, the creator's installer to the developer's (build-host-product.mjs: the
-// same switches, in the same order, for the same script), and CEditor and its own installer to the
+// same switches, in the same order, for the same script), and CONspire and its own installer to the
 // parts that let it build with nothing else installed.
 
 import test from 'node:test';
@@ -144,10 +144,10 @@ test('the Creator licence is a licence for one fixed id, and a build asks for it
   assert.ok(repo('docs', 'design', 'hostage-creator-editor-player.md').includes(id), 'as the design note does, for the owner');
 
   const cmake = repo('CMakeLists.txt');
-  assert.match(cmake, /set\(CEDITOR_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH/, 'no key unless one is given');
-  assert.match(cmake, /target_compile_definitions\(CEHostStandalone PRIVATE CEDITOR_CREATOR_PUBLIC_KEY=/);
-  assert.match(cmake, /message\(FATAL_ERROR "CEDITOR_CREATOR_PUBLIC_KEY_FILE names/,
+  assert.match(cmake, /set\(HOSTAGE_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH/, 'no key unless one is given');
+  assert.match(cmake, /target_compile_definitions\(CEHostStandalone PRIVATE HOSTAGE_CREATOR_PUBLIC_KEY=/);
+  assert.match(cmake, /message\(FATAL_ERROR "HOSTAGE_CREATOR_PUBLIC_KEY_FILE names/,
     'a key asked for and not there stops the configure, rather than shipping the check open');
   assert.match(repo('CE', 'src', 'InstrumentHost', 'HostRuntimeShared.h'),
-    /#if defined \(CEDITOR_CREATOR_PUBLIC_KEY\)\s*\/\/[^\n]*\n[^\n]*\n\s*options\.creatorPublicKey = CEDITOR_CREATOR_PUBLIC_KEY;/);
+    /#if defined \(HOSTAGE_CREATOR_PUBLIC_KEY\)\s*\/\/[^\n]*\n[^\n]*\n\s*options\.creatorPublicKey = HOSTAGE_CREATOR_PUBLIC_KEY;/);
 });

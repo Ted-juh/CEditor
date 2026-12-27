@@ -22,7 +22,7 @@
 #include <thread>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 struct Ctrl49SessionOptions
@@ -149,4 +149,4 @@ private:
     std::thread keepaliveThread_;
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

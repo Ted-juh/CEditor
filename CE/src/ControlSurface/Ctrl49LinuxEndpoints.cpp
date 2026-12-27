@@ -4,7 +4,7 @@
 #include <alsa/asoundlib.h>
 #include <fstream>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 namespace
 {

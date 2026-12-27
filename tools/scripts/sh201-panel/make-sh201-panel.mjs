@@ -25,14 +25,14 @@
 //     TONES for why not a State.
 //   - No scripts.
 //
-// THE FIRST VERSION ONLY. After it, the .cepanel file is the source and is edited in CEditor; this
+// THE FIRST VERSION ONLY. After it, the .conspire file is the source and is edited in CONspire; this
 // generator is kept as the record of how the draft was made and to rebuild it while the draft is
 // still being shaped. It covers the two tones, what they share — the patch's settings, the
 // arpeggiator and the effects — and the system settings.
 //
-// The library file goes beside the panel. The library lives inside CEditor rather than in the
+// The library file goes beside the panel. The library lives inside CONspire rather than in the
 // panel: a copy keeps its whole design and works anywhere, but on a machine without the package its
-// Source card says "Not in this library". A .cepanel opened from this folder has nothing else to
+// Source card says "Not in this library". A .conspire opened from this folder has nothing else to
 // find it by, so importing the library file (in the Component Designer: Publish › Package & Library
 // › Import) restores the link; a panel passed on with File → Share Panel carries its packages and
 // needs no file beside it.
@@ -61,7 +61,7 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
-const PROFILE = path.join(REPO, 'CE/profiles/test/roland-sh-201.ceditor-device.json');
+const PROFILE = path.join(REPO, 'CE/profiles/test/roland-sh-201.mo-device.json');
 
 /** The device name every binding carries — a name a person would give the instrument. */
 export const DEVICE_NAME = 'Roland SH-201';
@@ -253,7 +253,7 @@ function buildPackages(versions) {
     // between runs. A placed copy gets an id of its own either way.
     control._children.Core.id = `sh201_component_${key}`;
     const envelope = createCustomComponentExportEnvelope(control, {
-      name: spec.name, version, author: 'CEditor', description: spec.description,
+      name: spec.name, version, author: 'CONspire', description: spec.description,
       category: 'Roland SH-201', license: 'AGPL-3.0', tags: ['sh-201', 'roland', key],
     });
     envelope.exportedAt = STAMP;
@@ -438,7 +438,7 @@ const LOOKS = {
     systemRows: SYSTEM_ROWS,
     skin: SKIN,
     versions: {},
-    panelOut: 'CE/panels/Roland SH-201.cepanel',
+    panelOut: 'CE/panels/Roland SH-201.conspire',
     libraryOut: 'CE/panels/Roland SH-201 components.json',
     panelGuid: '6d1f3a52-0b7e-4c9a-a8f1-2e5b7c4d9a10',
     scriptId: 'roland_sh201',
@@ -459,7 +459,7 @@ const LOOKS = {
     systemRows: SYSTEM_ROWS,
     skin: HARDWARE_SKIN,
     versions: { knob: '1.1.0' },
-    panelOut: 'CE/panels/Roland SH-201 (hardware look).cepanel',
+    panelOut: 'CE/panels/Roland SH-201 (hardware look).conspire',
     libraryOut: 'CE/panels/Roland SH-201 (hardware look) components.json',
     panelGuid: '9b4e7c21-5d3a-4f88-b0c6-1a2f6e8d3c55',
     scriptId: 'roland_sh201_hardware',
@@ -622,7 +622,7 @@ Left out on purpose: the twelve Patch Name characters one by one (the name box s
 
 const tutorial = (knobs) => `Tutorial 1 — from this look to the SH-201's own
 
-The answer is beside this file: Roland SH-201 (hardware look).cepanel, with its own library file. Open it in a second tab to compare as you go. Save this one under a new name first (File → Save As), so the draft stays as it is.
+The answer is beside this file: Roland SH-201 (hardware look).conspire, with its own library file. Open it in a second tab to compare as you go. Save this one under a new name first (File → Save As), so the draft stays as it is.
 
 You need a photo of the instrument. Use your own: a photo from Roland or from the web is not ours to put in a panel.
 
@@ -652,7 +652,7 @@ What stays: the LED switches are already the instrument's red lamps, the faders 
 
 const hardwareAbout = (bound) => `Roland SH-201 — the Upper and Lower tones, the arpeggiator and the effects, in the instrument's own look.
 
-This is the answer to Tutorial 1 in Roland SH-201.cepanel's notepad: the same ${bound} bound controls, bindings and library components, repainted and arranged as the SH-201 is.
+This is the answer to Tutorial 1 in Roland SH-201.conspire's notepad: the same ${bound} bound controls, bindings and library components, repainted and arranged as the SH-201 is.
 
 - The silver signal path — OSC 1, OSC 2, MIX/MOD, FILTER, AMP — and the black modulation row: PITCH ENV, LFO 1, LFO 2, FILTER ENV, AMP ENV, with EFFECTS and PERFORMANCE on the black body. Both tones, Upper above Lower, each on its plate.
 - PATCH, under both: the patch's settings and CONTROLLERS, ARPEGGIO, DELAY, REVERB and the PATTERN grid, on black. READ PATTERN and SEND PATTERN on the grid move the user arpeggio to and from the synth.

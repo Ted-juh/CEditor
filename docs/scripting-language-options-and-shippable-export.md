@@ -1,7 +1,7 @@
 # Scripting-language options + shippable export — design
 
 How to (a) let users **choose which scripting languages** they install (so unused toolchains aren't
-bloat), and (b) make **export work from an installed CEditor**, not only from a source checkout.
+bloat), and (b) make **export work from an installed CONspire**, not only from a source checkout.
 
 These two are intertwined: language selection only matters once the installed app can export at all.
 
@@ -15,8 +15,8 @@ These two are intertwined: language selection only matters once the installed ap
   *compile* toolchain at export — the exporter just copies the runtime in.
 - **C++ / C# / Java** are compiled at export into native handler modules, each needing a toolchain
   (verified, hosted-runtime model — see `CE/src/Scripting/native-handlers-design.md`).
-- The **installed app cannot export**. The installer (`tools/installer/CEditor.iss`) stages only
-  `CEditor.exe` + a prebuilt `web/dist`. Export (`tools/scripts/export-panel-vst3.mjs`) runs from a
+- The **installed app cannot export**. The installer (`tools/installer/CONspire.iss`) stages only
+  `CONspire.exe` + a prebuilt `web/dist`. Export (`tools/scripts/export-panel-vst3.mjs`) runs from a
   **source checkout**: it does a `vite build` of the web bundle **and** a CMake build of the native
   player. None of that is in the install tree.
 
@@ -83,7 +83,7 @@ Filename: "{app}\tools\toolchains\provision.cmd"; Parameters: "jdk"; Components:
 Ship a lean installer. The **first time a user exports a panel that uses C#/Java/Python**, the app
 detects the missing toolchain and offers to fetch it:
 
-> *"This panel uses C# handlers. CEditor needs the .NET toolchain (~230 MB, one-time). Install now?"*
+> *"This panel uses C# handlers. CONspire needs the .NET toolchain (~230 MB, one-time). Install now?"*
 > `[Install]` `[Skip C# this export]`
 
 The exporter already emits the exact missing-toolchain hint (e.g. *"dotnet SDK not found — run:
@@ -130,7 +130,7 @@ mistake is more useful than the answer.
   `const` in the VST3 wrapper). A single template binary would report the **same FUID for every panel**,
   so a DAW would treat all exported panels as one plugin and **break session loading**.
 - **The per-panel build is already incremental.** Panel **data** is already runtime-loaded — the
-  player reads the `.cepanel` from a path at load (`CEDITOR_PLAYER_PANEL_PATH`) and the web UI is embedded
+  player reads the `.conspire` from a path at load (`CONSPIRE_PLAYER_PANEL_PATH`) and the web UI is embedded
   once. Only a handful of identity-dependent translation units change per panel (`[51/52] Linking`).
 - **The avoidable cost was the web bundle.** **Done:** the exporter skips the Vite build when
   `CE/web/dist` is newer than the web sources.
@@ -143,8 +143,8 @@ win two paragraphs later, without noticing it contradicted the conclusion above 
 
 **Done, and it removes the compiler entirely.** `getInterfaceId()` in JUCE's VST3 wrapper now
 consults a runtime identity first (a four-line patch, `JUCE/VENDORED.md`), and
-`CEDITOR_TEMPLATE_PLAYER=ON` builds a panel-agnostic player that reads both its identity and its
-panel from the single `.cepanel` beside it. Exporting becomes a file copy:
+`CONSPIRE_TEMPLATE_PLAYER=ON` builds a panel-agnostic player that reads both its identity and its
+panel from the single `.conspire` beside it. Exporting becomes a file copy:
 `tools/scripts/export-panel-template.mjs`.
 
 The ids it reports are **byte-identical** to the ones the relinking path produced, which is the part
@@ -170,7 +170,7 @@ Still true, and not fixed by any of this:
   was never validated. JUCE `#error`s on `__MINGW32__` and `WebView2LoaderStatic.lib` is MSVC-mangled
   — see `tools/toolchains/README.md`. Where a compiler IS wanted, it is MSVC (Build Tools suffice).
 - **Standalone / CLAP templating.** A *standalone* app has no FUID contract, so a single prebuilt
-  standalone binary + a sidecar `.cepanel` + identity **is** viable — a compiler-free path for users who
+  standalone binary + a sidecar `.conspire` + identity **is** viable — a compiler-free path for users who
 - **Sidecar FUID via a custom VST3 factory.** The VST3 class id is whatever the module's factory reports;
   JUCE hard-codes it, but a patched factory could read it from a sidecar at module load. This removes the
   per-panel link for VST3 too — but it means maintaining a fork of JUCE's VST3 client wrapper (fragile;
@@ -206,7 +206,7 @@ To export from `{app}`, the installer has to ship the export pipeline, not just 
   dependency; the residual (e.g. `typescript`) should be vendored into a small `tools/` `node_modules`
   staged with the app, **not** the full `CE/web/node_modules`.
 - The prebuilt **template player binaries** (3a) per format.
-- Point the app at the installed tools: `findExporter()` resolves from `CEDITOR_SOURCE_ROOT` or cwd —
+- Point the app at the installed tools: `findExporter()` resolves from `CONSPIRE_SOURCE_ROOT` or cwd —
   add `{app}` (the exe dir) to the search so the installed layout works.
 - **Node.js**: the app already requires `node.exe` on PATH (it errors clearly if absent). Keep that as a
   documented prerequisite, or bundle a portable Node in the install (≈30 MB) so users are truly
@@ -254,7 +254,7 @@ same `provision.mjs`. Either way, only **C#** (~230 MB) and **Java** (~195 MB) a
 | 1 | **On-demand provisioning** | ✅ `tools/toolchains/languages.mjs` (lang→toolchain map, status, preflight, ensure/remove) + the exporter installs only the toolchains a panel's languages need, when missing (`autoProvisionToolchains` opt-out). Node-side verified (status/preflight + freshness checks run). |
 | 1/3 | **Skip the panel-independent Vite build** | ✅ exporter rebuilds `dist` only when web sources changed (`webBundleFresh`); `forceWebBuild`/`CE_FORCE_WEB=1` overrides. Verified fresh↔stale flips. |
 | 2 | **In-app Scripting Toolchains panel** | ✅ Settings → Scripting Toolchains (Installed / Install / Remove per language). C++ bridge (`toolchainStatus`/`provisionToolchains`/`removeToolchains` via a `ToolchainJob` mirroring `VstBuildJob`) + `bridge.js` wrappers + `ToolchainsSettings.svelte`. Web bundle builds clean; C++ compiles with the app. |
-| 3 | **Template player** | VST3 verified on Windows on 13 September 2026: distinct names/IDs, automation, state restore and window-closed Lua/JS/TS MIDI output in CEditor's isolated native host. CLAP/LV2 templates are skipped with a build-log warning because their wrappers still use build-time identities; old panels still export VST3. Third-party DAW acceptance remains open. |
+| 3 | **Template player** | VST3 verified on Windows on 13 September 2026: distinct names/IDs, automation, state restore and window-closed Lua/JS/TS MIDI output in CONspire's isolated native host. CLAP/LV2 templates are skipped with a build-log warning because their wrappers still use build-time identities; old panels still export VST3. Third-party DAW acceptance remains open. |
 | 4 | **Installer staging** | Local Windows packaging/staged startup and actual in-app export passed. Scripting is enabled in both builds; Node, identity helpers and the VST3 manifest helper are staged. The installed pipeline is preferred over a checkout and exports into the user's Documents. Actual installer upgrade acceptance remains open. |
 
 **Current runtime boundary:** installed VST3 templates include Lua/JavaScript; TypeScript is prepared

@@ -1,4 +1,4 @@
-// panelFormat.test.js — the .cepanel format version, its migrations, and the schema check on open.
+// panelFormat.test.js — the .conspire format version, its migrations, and the schema check on open.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -21,7 +21,7 @@ function committedPanels() {
       if (['node_modules', '.git', 'build', 'export-out'].includes(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.cepanel')) found.push(full);
+      else if (entry.name.endsWith('.conspire')) found.push(full);
     }
   };
   walk(REPO);
@@ -96,12 +96,12 @@ test('steps run in order, each from the version it is registered under', () => {
   assert.deepEqual(fromTwo.applied, [2]);
 });
 
-test('a document from a newer CEditor opens, with a warning, untouched', () => {
+test('a document from a newer CONspire opens, with a warning, untouched', () => {
   const input = { formatVersion: PANEL_FORMAT_VERSION + 1, controls: [], somethingNew: { x: 1 } };
   const result = migratePanelDocument(input);
   assert.equal(result.doc, input);
   assert.equal(result.warnings.length, 1);
-  assert.match(result.warnings[0], /newer CEditor/);
+  assert.match(result.warnings[0], /newer CONspire/);
 });
 
 test('broken documents are refused with the path of what is wrong', () => {

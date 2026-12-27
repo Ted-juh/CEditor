@@ -117,8 +117,8 @@ test('the button tutorial: ten steps, each done by what the person did', () => {
   assert.equal(stepDone(step('try'), ctx({ previewOn: true, session: { checked: false } })), false);
   assert.equal(stepDone(step('try'), ctx({ previewOn: true, session: { checked: true } })), true);
   // Saved: a file, and nothing changed since.
-  assert.equal(stepDone(step('save'), ctx({ panel: { filePath: 'C:/a.cepanel', modified: true } })), false);
-  assert.equal(stepDone(step('save'), ctx({ panel: { filePath: 'C:/a.cepanel', modified: false } })), true);
+  assert.equal(stepDone(step('save'), ctx({ panel: { filePath: 'C:/a.conspire', modified: true } })), false);
+  assert.equal(stepDone(step('save'), ctx({ panel: { filePath: 'C:/a.conspire', modified: false } })), true);
   // The MIDI step and the last one go on by a button.
   assert.deepEqual([step('monitor').manual, step('export').manual], ['Next', 'Finish']);
   assert.equal([labelText, fillColour, onColour, ccBinding].every((fn) => fn(null) !== undefined), true);

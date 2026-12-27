@@ -1,6 +1,6 @@
 {
-  "name": "CEditor Export",
-  "id": "ceditor-export",
+  "name": "CONspire Export",
+  "id": "conspire-export",
   "api": "1.0.0",
   "main": "code.js",
   "ui": "ui.html",

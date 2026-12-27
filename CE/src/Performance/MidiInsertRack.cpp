@@ -1,6 +1,6 @@
 #include "MidiInsertRack.h"
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 namespace
@@ -428,9 +428,9 @@ int MidiInsertRack::arpPatternStep(const juce::String& slotId) const noexcept
     return -1;
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 std::array<std::uint64_t, 2> MidiInsertRack::arpNotes(const juce::String& slotId) const noexcept
@@ -442,4 +442,4 @@ std::array<std::uint64_t, 2> MidiInsertRack::arpNotes(const juce::String& slotId
     return {};
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

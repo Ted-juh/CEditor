@@ -103,7 +103,7 @@ try {
   await production.waitForSelector('.statusbar-area', { timeout: 20000 });
   const fixture = await page.evaluate(() => window.__securityCheck.fixture());
   await production.evaluate(data => window.__securityDeliver('panelOpened', {
-    filePath: 'C:/security-test/fixture.cepanel', name: 'Production security check', data,
+    filePath: 'C:/security-test/fixture.conspire', name: 'Production security check', data,
   }), fixture);
   await production.getByRole('button', { name: 'Enable scripts for this session' }).click()
     .catch(async error => { console.error('PRODUCTION BODY:', (await production.locator('body').innerText()).slice(-4000)); throw error; });

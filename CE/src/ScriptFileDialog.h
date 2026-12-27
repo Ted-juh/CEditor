@@ -6,7 +6,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "ScriptFiles.h"
 
-namespace ceditor
+namespace conspire
 {
 /** A ScriptFiles::Dialog over a chooser `holder` keeps alive while it is open. */
 inline ScriptFiles::Dialog scriptFileDialog (std::shared_ptr<std::unique_ptr<juce::FileChooser>> holder)

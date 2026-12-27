@@ -1,6 +1,6 @@
 // componentImport.js — File › Import Component…, and a component file dropped on the window.
 //
-// A component file (`*.ceditor-component.json`, or a library file holding several) could only be
+// A component file (`*.mo-component.json`, or a library file holding several) could only be
 // brought in from Publish › Package & Library: a "paste package or library JSON" box and a File
 // button, inside the Component Designer of some other component. Nothing in the File menu took one,
 // and a file dropped on the window was not looked at. Now either goes into the component library,

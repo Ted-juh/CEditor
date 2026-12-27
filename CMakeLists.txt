@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(CEditor VERSION 0.2.0)
+project(CONspire VERSION 0.2.0)
 if(APPLE)
     enable_language(OBJC OBJCXX)
 endif()
@@ -62,26 +62,26 @@ if(MINGW)
         "    Remove-Item -Recurse -Force build/native\n"
         "then EITHER open 'x64 Native Tools Command Prompt for VS 2022' (or run\n"
         "Launch-VsDevShell.ps1 -Arch amd64) and re-run the configure there, so cl.exe is found:\n"
-        "    cmake --preset native -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF\n"
+        "    cmake --preset native -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF\n"
         "OR stay in a plain shell and let CMake find MSVC itself:\n"
-        "    cmake -S . -B build/native -G \"Visual Studio 17 2022\" -A x64 -DCEDITOR_SCRIPTING=ON -DCEDITOR_DEV_MODE=OFF")
+        "    cmake -S . -B build/native -G \"Visual Studio 17 2022\" -A x64 -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF")
 endif()
 
 # Register the test executables below with CTest so `ctest --test-dir <build> -C <config>` (and CI)
 # discovers and runs them all; each exe returns non-zero on failure.
 enable_testing()
-option(CEDITOR_DEV_MODE "Load the frontend from the Vite dev server" ON)
+option(CONSPIRE_DEV_MODE "Load the frontend from the Vite dev server" ON)
 
 # The GUI app, the standalone player and the VST default to Windows-only, but the reason is
 # narrower than it looks and it is worth knowing exactly where the wall is, because "it needs
 # Windows" was used for a long time to avoid checking anything at all off it.
 #
 # What is actually Windows-only is the LINK, and one library of it: `dwmapi`. Everything else
-# builds here. All thirty translation units of the CEditor target compile on Linux — Main.cpp
+# builds here. All thirty translation units of the CONspire target compile on Linux — Main.cpp
 # included — with the real app defines (JUCE_WEB_BROWSER=1, JUCE_USE_WIN_WEBVIEW2=1), and even
 # WebView2LoaderStatic.lib goes through the linker without complaint. juceaide is not a wall
 # either: the vendored .exe runs under Wine and bakes BinaryData correctly, which is what
-# CEDITOR_JUCE_HELPER_DIR below is for. See CLAUDE.md, "Local verification", for the recipe.
+# CONSPIRE_JUCE_HELPER_DIR below is for. See CLAUDE.md, "Local verification", for the recipe.
 #
 # So the honest split is:
 #   compiles anywhere   — every CE/src file, every JUCE module, the generated binary data
@@ -92,13 +92,13 @@ option(CEDITOR_DEV_MODE "Load the frontend from the Vite dev server" ON)
 # clean Linux compile is a strong check and not a substitute for the CI run.
 #
 # The TESTS need none of it, so they are always configured and the app is not.
-# `cmake -B build -DCEDITOR_BUILD_APP=ON` turns the app on wherever you are.
+# `cmake -B build -DCONSPIRE_BUILD_APP=ON` turns the app on wherever you are.
 if(WIN32)
-    set(CEDITOR_BUILD_APP_DEFAULT ON)
+    set(CONSPIRE_BUILD_APP_DEFAULT ON)
 else()
-    set(CEDITOR_BUILD_APP_DEFAULT OFF)
+    set(CONSPIRE_BUILD_APP_DEFAULT OFF)
 endif()
-option(CEDITOR_BUILD_APP "Build the GUI app, the standalone player and the VST (dwmapi is linked on Windows only; builds anywhere with a JUCE-supported webview)" ${CEDITOR_BUILD_APP_DEFAULT})
+option(CONSPIRE_BUILD_APP "Build the GUI app, the standalone player and the VST (dwmapi is linked on Windows only; builds anywhere with a JUCE-supported webview)" ${CONSPIRE_BUILD_APP_DEFAULT})
 
 # A worker minidump is only actionable when its exact linker PDB still exists. Release normally
 # omits debug information, so preserve optimized symbols for crash-contained helper processes in a
@@ -136,16 +136,16 @@ endfunction()
 # source), so the fix is always to copy them in from a JUCE 8.0.7 install.
 set(JUCE_VENDORED_BIN "${CMAKE_SOURCE_DIR}/JUCE/bin/JUCE-8.0.7")
 set(JUCE_REQUIRED_HELPERS juceaide juce_lv2_helper juce_vst3_helper)
-set(CEDITOR_JUCE_HELPER_SUFFIX ".exe")
+set(CONSPIRE_JUCE_HELPER_SUFFIX ".exe")
 if(APPLE)
     # The Mac standalone preview needs juceaide, not the Windows format helpers.
     # Other product/export targets are not part of this preview's build presets.
     set(JUCE_REQUIRED_HELPERS juceaide)
-    set(CEDITOR_JUCE_HELPER_SUFFIX "")
+    set(CONSPIRE_JUCE_HELPER_SUFFIX "")
 endif()
 
 # Where to find the helpers, overridable so the vendored .exe files are not the only answer:
-#   -DCEDITOR_JUCE_HELPER_DIR=/path/to/dir
+#   -DCONSPIRE_JUCE_HELPER_DIR=/path/to/dir
 # holding `juceaide.exe`, `juce_lv2_helper.exe`, `juce_vst3_helper.exe`. Those names keep the
 # .exe suffix whatever the platform, because JUCEConfig.cmake hardcodes it (JUCE/lib/cmake/
 # JUCE-8.0.7/JUCEConfig.cmake:71) — but nothing requires them to BE Windows binaries. A shell
@@ -156,13 +156,13 @@ endif()
 # genuine native helpers in would satisfy the check and then fail at build time on a path that
 # does not exist, and the vendored .exe files failed the check while being perfectly usable.
 # One name, checked and imported in the same place, is the fix.
-set(CEDITOR_JUCE_HELPER_DIR "${JUCE_VENDORED_BIN}" CACHE PATH
+set(CONSPIRE_JUCE_HELPER_DIR "${JUCE_VENDORED_BIN}" CACHE PATH
     "Directory holding juceaide.exe and the plugin format helpers (may be Wine wrappers)")
 
 set(JUCE_MISSING_HELPERS "")
 foreach(helper IN LISTS JUCE_REQUIRED_HELPERS)
-    if(NOT EXISTS "${CEDITOR_JUCE_HELPER_DIR}/${helper}${CEDITOR_JUCE_HELPER_SUFFIX}")
-        list(APPEND JUCE_MISSING_HELPERS "  ${CEDITOR_JUCE_HELPER_DIR}/${helper}${CEDITOR_JUCE_HELPER_SUFFIX}")
+    if(NOT EXISTS "${CONSPIRE_JUCE_HELPER_DIR}/${helper}${CONSPIRE_JUCE_HELPER_SUFFIX}")
+        list(APPEND JUCE_MISSING_HELPERS "  ${CONSPIRE_JUCE_HELPER_DIR}/${helper}${CONSPIRE_JUCE_HELPER_SUFFIX}")
     endif()
 endforeach()
 
@@ -175,10 +175,10 @@ endforeach()
 # vendored helpers are .exe. That was a guard written for one failure standing
 # in front of a build that has nothing to do with it. The 13 test executables
 # compile and pass on Linux; they had simply never been run.
-if(APPLE AND JUCE_MISSING_HELPERS AND CEDITOR_BUILD_APP)
+if(APPLE AND JUCE_MISSING_HELPERS AND CONSPIRE_BUILD_APP)
     message(FATAL_ERROR "Build native JUCE tools with bash tools/macos/bootstrap-tools.sh, then use a hostage-macos preset. See docs/hostage-macos.md.")
 endif()
-if(JUCE_MISSING_HELPERS AND CEDITOR_BUILD_APP)
+if(JUCE_MISSING_HELPERS AND CONSPIRE_BUILD_APP)
     string(REPLACE ";" "\n" JUCE_MISSING_HELPERS_TEXT "${JUCE_MISSING_HELPERS}")
     message(FATAL_ERROR
         "The vendored JUCE 8.0.7 install is missing its helper executables:\n"
@@ -190,7 +190,7 @@ if(JUCE_MISSING_HELPERS AND CEDITOR_BUILD_APP)
         "there too) and commit them. .gitignore has an exception for this "
         "directory; without it the blanket *.exe rule drops them again.\n\n"
         "Off Windows you do not need native ones: point "
-        "-DCEDITOR_JUCE_HELPER_DIR at a directory of wrappers that exec them "
+        "-DCONSPIRE_JUCE_HELPER_DIR at a directory of wrappers that exec them "
         "under Wine. See CLAUDE.md, \"Local verification\".")
 endif()
 
@@ -198,17 +198,17 @@ list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/JUCE/lib/cmake/JUCE-8.0.7")
 find_package(JUCE CONFIG REQUIRED)
 
 # JUCEConfig.cmake hardcodes each helper's IMPORTED_LOCATION to the vendored path, so honouring
-# CEDITOR_JUCE_HELPER_DIR means re-pointing the imported targets after the fact. Only when it has
+# CONSPIRE_JUCE_HELPER_DIR means re-pointing the imported targets after the fact. Only when it has
 # been moved: the default path is what find_package already set, and rewriting it to the same
 # value would be noise.
-if(NOT CEDITOR_JUCE_HELPER_DIR STREQUAL JUCE_VENDORED_BIN)
+if(NOT CONSPIRE_JUCE_HELPER_DIR STREQUAL JUCE_VENDORED_BIN)
     foreach(helper IN LISTS JUCE_REQUIRED_HELPERS)
         if(TARGET juce::${helper})
             set_target_properties(juce::${helper} PROPERTIES
-                IMPORTED_LOCATION "${CEDITOR_JUCE_HELPER_DIR}/${helper}${CEDITOR_JUCE_HELPER_SUFFIX}")
+                IMPORTED_LOCATION "${CONSPIRE_JUCE_HELPER_DIR}/${helper}${CONSPIRE_JUCE_HELPER_SUFFIX}")
         endif()
     endforeach()
-    message(STATUS "CEditor: JUCE helpers from ${CEDITOR_JUCE_HELPER_DIR}")
+    message(STATUS "CONspire: JUCE helpers from ${CONSPIRE_JUCE_HELPER_DIR}")
 endif()
 
 # --- choc: the player's script-MIDI output queue ------------------------------------------------
@@ -243,9 +243,9 @@ set_target_properties(ce_sqlite PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(ce_sqlite PUBLIC Threads::Threads)
 
 # ------------------------------------------------------------------ the app, the player, the VST
-# Everything from here to the tests needs WebView2 and a native juceaide. See CEDITOR_BUILD_APP.
+# Everything from here to the tests needs WebView2 and a native juceaide. See CONSPIRE_BUILD_APP.
 
-# HoSTage uses three CTRL49 assets. CEditor and its bridge also use device-specific defaults.
+# HoSTage uses three CTRL49 assets. CONspire and its bridge also use device-specific defaults.
 set(HOSTAGE_CTRL49_INPUTS
     "${CMAKE_SOURCE_DIR}/tools/ctrl49/Hostage_MultiKnob.lua"
     "${CMAKE_SOURCE_DIR}/tools/ctrl49/knob_strip.png"
@@ -270,24 +270,24 @@ add_custom_command(
         -P ${CMAKE_SOURCE_DIR}/tools/ctrl49/embed_assets.cmake
     DEPENDS
         "${CMAKE_SOURCE_DIR}/tools/ctrl49/embed_assets.cmake"
-        "${CMAKE_SOURCE_DIR}/tools/ctrl49/CEditor_MultiKnob.lua"
-        "${CMAKE_SOURCE_DIR}/tools/ctrl49/CEditor_Bridge.lua"
-        "${CMAKE_SOURCE_DIR}/tools/ctrl49/CEditor_PresetList.lua"
+        "${CMAKE_SOURCE_DIR}/tools/ctrl49/CONspire_MultiKnob.lua"
+        "${CMAKE_SOURCE_DIR}/tools/ctrl49/CONspire_Bridge.lua"
+        "${CMAKE_SOURCE_DIR}/tools/ctrl49/CONspire_PresetList.lua"
         ${HOSTAGE_CTRL49_INPUTS}
         "${CMAKE_SOURCE_DIR}/tools/ctrl49/bridge-default.assignment.json"
         "${CMAKE_SOURCE_DIR}/tools/ctrl49/gaia-patches.presetbank.json"
-        "${CMAKE_SOURCE_DIR}/CE/profiles/test/roland-gaia.ceditor-device.json"
+        "${CMAKE_SOURCE_DIR}/CE/profiles/test/roland-gaia.mo-device.json"
     COMMENT "Embedding CTRL49 bridge assets"
 )
 
-if(CEDITOR_BUILD_APP)
+if(CONSPIRE_BUILD_APP)
     # --- WebView2 SDK (from NuGet package in CE/thirdparty/) ---
     set(WEBVIEW2_DIR "${CE_ROOT}/thirdparty/webview2/build/native")
     set(WEBVIEW2_INCLUDE "${WEBVIEW2_DIR}/include")
     set(WEBVIEW2_LIB_DIR "${WEBVIEW2_DIR}/x64")
 
     # --- Binary resources (icon etc.) ---
-    juce_add_binary_data(CEditorData
+    juce_add_binary_data(CONspireData
         HEADER_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/BinaryData"
         SOURCES
             "${CE_ROOT}/include/MainApplication/logo.png"
@@ -316,19 +316,19 @@ if(CEDITOR_BUILD_APP)
     )
 
     # --- Standalone GUI app ---
-    juce_add_gui_app(CEditor
+    juce_add_gui_app(CONspire
         # Off Windows the editor's page runs in the system web view (WebKitGTK on Linux), and JUCE
         # only adds that module's compile and link flags when asked. HoSTage has asked since its
         # Linux port; without it juce_gui_extra stops at <gtk/gtk.h>.
         NEEDS_WEB_BROWSER TRUE
         NEEDS_CURL TRUE
-        PRODUCT_NAME "CEditor"
-        COMPANY_NAME "Tedjuh-inc"
+        PRODUCT_NAME "CONspire"
+        COMPANY_NAME "Modus Operandi"
         ICON_BIG   "${CE_ROOT}/include/MainApplication/logo.png"
         ICON_SMALL "${CE_ROOT}/include/MainApplication/logo.png"
     )
 
-    target_sources(CEditor PRIVATE
+    target_sources(CONspire PRIVATE
         "${CE_ROOT}/src/Player/PlayerHost.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
         "${CE_ROOT}/src/Main.cpp"
@@ -354,17 +354,17 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/Licensing/LicenceStore.cpp"
     )
 
-    target_compile_definitions(CEditor PRIVATE
-        CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+    target_compile_definitions(CONspire PRIVATE
+        CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
         JUCE_WEB_BROWSER=1
         JUCE_USE_WIN_WEBVIEW2=1
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         # Dev mode: load from Vite dev server (http://localhost:5173)
         # Set to 0 for production builds that serve files from the installed bundle
-        CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
+        CONSPIRE_DEV_MODE=$<IF:$<BOOL:${CONSPIRE_DEV_MODE}>,1,0>
     )
 
-    target_include_directories(CEditor PRIVATE
+    target_include_directories(CONspire PRIVATE
         "${WEBVIEW2_INCLUDE}"
         # CE/src on the include path, like every other target here. It was missing, and it went
         # unnoticed for as long as it did because the .cpp files at the ROOT of CE/src resolve
@@ -377,7 +377,7 @@ if(CEDITOR_BUILD_APP)
         "${CMAKE_BINARY_DIR}/BinaryData"
     )
 
-    target_link_libraries(CEditor PRIVATE PlayerWebData
+    target_link_libraries(CONspire PRIVATE PlayerWebData
         juce::juce_core
         juce::juce_cryptography
         juce::juce_audio_basics
@@ -393,16 +393,16 @@ if(CEDITOR_BUILD_APP)
         # JUCE_WINDOWS. Linking it unconditionally was the one line that stopped the app linking
         # on Linux, where JUCE runs the same UI in WebKitGTK. Gate the link the way the calls are.
         $<$<PLATFORM_ID:Windows>:dwmapi>
-        CEditorData
+        CONspireData
     )
 
     # --- Standalone player (Phase B4): runs an exported panel, no editor ---
-    juce_add_gui_app(CEditorPlayer
-        PRODUCT_NAME "CEditor Player"
-        COMPANY_NAME "Tedjuh-inc"
+    juce_add_gui_app(CONspirePlayer
+        PRODUCT_NAME "CONspire Player"
+        COMPANY_NAME "Modus Operandi"
     )
 
-    target_sources(CEditorPlayer PRIVATE
+    target_sources(CONspirePlayer PRIVATE
         "${CE_ROOT}/src/Player/PlayerMain.cpp"
         "${CE_ROOT}/src/Player/PlayerHost.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
@@ -421,21 +421,21 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/DeviceProfile/DeviceRuntimeBridge.cpp"
     )
 
-    target_compile_definitions(CEditorPlayer PRIVATE
-        CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+    target_compile_definitions(CONspirePlayer PRIVATE
+        CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
         JUCE_WEB_BROWSER=1
         JUCE_USE_WIN_WEBVIEW2=1
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
-        CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
+        CONSPIRE_DEV_MODE=$<IF:$<BOOL:${CONSPIRE_DEV_MODE}>,1,0>
     )
 
-    target_include_directories(CEditorPlayer PRIVATE
+    target_include_directories(CONspirePlayer PRIVATE
         "${WEBVIEW2_INCLUDE}"
         "${CE_ROOT}/src"
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_link_libraries(CEditorPlayer PRIVATE
+    target_link_libraries(CONspirePlayer PRIVATE
         juce::juce_core
         juce::juce_audio_basics
         juce::juce_audio_devices
@@ -453,15 +453,15 @@ if(CEDITOR_BUILD_APP)
     # --- Player as a plugin (Phase C/D): VST3 wrapping the same PlayerHost runtime ---
     # Phase D parameterizes the per-panel identity + panel via cache vars so the generator can
     # stamp out unique-per-panel binaries (the Ctrlr fix: distinct PLUGIN_CODE/name -> distinct FUID).
-    set(CE_VST_PRODUCT_NAME "CEditor Player VST" CACHE STRING "Per-panel plugin product name")
+    set(CE_VST_PRODUCT_NAME "CONspire Player VST" CACHE STRING "Per-panel plugin product name")
     set(CE_VST_PLUGIN_CODE  "Cep1"               CACHE STRING "Per-panel 4-char plugin code")
-    # "Tedjuh", not "Tedjuh-inc": this default is what a template player bakes in as its VST3 vendor
+    # "Modus Operandi", not "Modus Operandi": this default is what a template player bakes in as its VST3 vendor
     # string, and it must agree with the fallback the exporters use when a panel names no vendor
     # (panelIdentityInputs.js, PanelIdentitySidecar.h), or the same panel's compiled VST3, template
     # VST3 and CLAP report three different vendors. The app's and host's own COMPANY_NAME are
     # separate products and stay as they are.
-    set(CE_VST_COMPANY_NAME "Tedjuh"             CACHE STRING "Plugin vendor / company name")
-    set(CE_VST_MFR_CODE     "Tdjh"               CACHE STRING "4-char plugin manufacturer code")
+    set(CE_VST_COMPANY_NAME "Modus Operandi"             CACHE STRING "Plugin vendor / company name")
+    set(CE_VST_MFR_CODE     "MdOp"               CACHE STRING "4-char plugin manufacturer code")
     set(CE_VST_VERSION      "1.0.0"              CACHE STRING "Plugin version string")
     # Empty by default: the export pipeline always passes the real panel via -DCE_VST_PANEL_PATH.
     # A plugin built without it loads no panel (blank player) — worth saying so, because a manual
@@ -483,7 +483,7 @@ if(CEDITOR_BUILD_APP)
     # was a product limitation rather than a preference.
     #
     # A template build drops that. The binary takes both its identity and its panel from the single
-    # .cepanel sitting beside it, so exporting becomes "copy a prebuilt (and signable, once)
+    # .conspire sitting beside it, so exporting becomes "copy a prebuilt (and signable, once)
     # binary, write the panel next to it" with no compiler anywhere. The ids it reports are
     # byte-identical to the ones the relinking path produced -- CE/tests/PanelIdentitySidecarTests
     # asserts that against JUCE's own convertJucePluginId -- so a session saved against a
@@ -492,15 +492,15 @@ if(CEDITOR_BUILD_APP)
     # It needs a one-line patch in vendored JUCE (JUCE/VENDORED.md; guarded by the define below and
     # pinned by CE/web/test/vendoredJucePatches.test.js). OFF by default: the per-panel build is
     # still what a developer wants, and it is the path with the mileage on it.
-    option(CEDITOR_TEMPLATE_PLAYER "Build a panel-agnostic player that reads its identity and panel from a .cepanel beside the binary" OFF)
+    option(CONSPIRE_TEMPLATE_PLAYER "Build a panel-agnostic player that reads its identity and panel from a .conspire beside the binary" OFF)
     if (CE_VST_PANEL_PATH STREQUAL "")
-        if (CEDITOR_TEMPLATE_PLAYER)
-            message(STATUS "CEditorPlayerVST: TEMPLATE build -- identity and panel come from the .cepanel beside the binary.")
+        if (CONSPIRE_TEMPLATE_PLAYER)
+            message(STATUS "CONspirePlayerVST: TEMPLATE build -- identity and panel come from the .conspire beside the binary.")
         elseif (CE_VST_GENERIC_PLAYER)
-            message(STATUS "CEditorPlayerVST: generic player build, no panel baked in (as intended).")
+            message(STATUS "CONspirePlayerVST: generic player build, no panel baked in (as intended).")
         else()
-            message(WARNING "CE_VST_PANEL_PATH is not set — CEditorPlayerVST will build but load no panel. "
-                            "Pass -DCE_VST_PANEL_PATH=<your.cepanel> for a usable plugin (the export pipeline does this automatically).")
+            message(WARNING "CE_VST_PANEL_PATH is not set — CONspirePlayerVST will build but load no panel. "
+                            "Pass -DCE_VST_PANEL_PATH=<your.conspire> for a usable plugin (the export pipeline does this automatically).")
         endif()
     endif()
 
@@ -510,17 +510,17 @@ if(CEDITOR_BUILD_APP)
     # up the day a Mac port exists (auSubtype is already derived per panel, waiting).
     #
     # The LV2 URI is per-panel like the CLAP id: a freeform string, kept unique by the guid hash.
-    option(CEDITOR_LV2 "Also build the player plugin as LV2" ON)
-    set(CE_LV2_URI "urn:ceditor:default" CACHE STRING "Per-panel LV2 URI (the export pipeline passes the real one)")
+    option(CONSPIRE_LV2 "Also build the player plugin as LV2" ON)
+    set(CE_LV2_URI "urn:conspire:default" CACHE STRING "Per-panel LV2 URI (the export pipeline passes the real one)")
     set(CE_PLUGIN_FORMATS VST3 Standalone)
-    if (CEDITOR_LV2)
+    if (CONSPIRE_LV2)
         list(APPEND CE_PLUGIN_FORMATS LV2)
     endif()
     if (APPLE)
         list(APPEND CE_PLUGIN_FORMATS AU)
     endif()
 
-    juce_add_plugin(CEditorPlayerVST
+    juce_add_plugin(CONspirePlayerVST
         PRODUCT_NAME "${CE_VST_PRODUCT_NAME}"
         COMPANY_NAME "${CE_VST_COMPANY_NAME}"
         PLUGIN_MANUFACTURER_CODE "${CE_VST_MFR_CODE}"
@@ -535,7 +535,7 @@ if(CEDITOR_BUILD_APP)
         COPY_PLUGIN_AFTER_BUILD FALSE
     )
 
-    target_sources(CEditorPlayerVST PRIVATE
+    target_sources(CONspirePlayerVST PRIVATE
         "${CE_ROOT}/src/Player/PluginProcessor.cpp"
         "${CE_ROOT}/src/Player/PlayerHost.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
@@ -555,16 +555,16 @@ if(CEDITOR_BUILD_APP)
         "${CE_ROOT}/src/DeviceProfile/DeviceRuntimeBridge.cpp"
     )
 
-    target_compile_definitions(CEditorPlayerVST PUBLIC
+    target_compile_definitions(CONspirePlayerVST PUBLIC
         JUCE_WEB_BROWSER=1
         JUCE_USE_WIN_WEBVIEW2=1
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_VST3_EMULATE_MIDI_CC_WITH_PARAMETERS=0
-        CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
-        CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
-        CEDITOR_PLAYER_PANEL_PATH="${CE_VST_PANEL_PATH}"
-        CEDITOR_SIDECAR_IDENTITY=$<IF:$<BOOL:${CEDITOR_TEMPLATE_PLAYER}>,1,0>
+        CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+        CONSPIRE_DEV_MODE=$<IF:$<BOOL:${CONSPIRE_DEV_MODE}>,1,0>
+        CONSPIRE_PLAYER_PANEL_PATH="${CE_VST_PANEL_PATH}"
+        CEDITOR_SIDECAR_IDENTITY=$<IF:$<BOOL:${CONSPIRE_TEMPLATE_PLAYER}>,1,0>
         # The standalone is ours (Player/PlayerStandaloneApp.cpp): JUCE's keeps one settings file per
         # product name, so every copy of a panel open at once, and every panel sharing a name, read
         # and overwrote one plug-in state. PUBLIC, because the Standalone wrapper target compiles the
@@ -577,17 +577,17 @@ if(CEDITOR_BUILD_APP)
     # reaches the translation unit that compiles juce_audio_plugin_client_VST3.cpp -- which is
     # exactly the file that needs Export/Vst3SidecarIdentity.h. The compile definitions above are
     # PUBLIC for the same reason.
-    target_include_directories(CEditorPlayerVST PRIVATE
+    target_include_directories(CONspirePlayerVST PRIVATE
         "${WEBVIEW2_INCLUDE}"
         "${CMAKE_BINARY_DIR}/PlayerWebData"
     )
 
-    target_include_directories(CEditorPlayerVST PUBLIC
+    target_include_directories(CONspirePlayerVST PUBLIC
         "${CE_ROOT}/src"
     )
-    target_link_libraries(CEditorPlayerVST PUBLIC ce_choc)
+    target_link_libraries(CONspirePlayerVST PUBLIC ce_choc)
 
-    target_link_libraries(CEditorPlayerVST PRIVATE
+    target_link_libraries(CONspirePlayerVST PRIVATE
         juce::juce_audio_utils
         juce::juce_audio_devices
         juce::juce_core
@@ -605,20 +605,20 @@ if(CEDITOR_BUILD_APP)
 
     # --- CLAP format (via vendored clap-juce-extensions, CE/thirdparty/clap-juce-extensions) --------
     # JUCE has no native CLAP support, so the .clap comes from the free-audio wrapper: it creates a
-    # CEditorPlayerVST_CLAP target reusing the same PlayerHost/plugin code. The CLAP id is a
+    # CONspirePlayerVST_CLAP target reusing the same PlayerHost/plugin code. The CLAP id is a
     # freeform reverse-DNS string, so per-panel uniqueness needs no 4-char-code hashing — the
     # export pipeline passes "com.<vendor>.<panel>.<guid-hash>" straight through CE_CLAP_ID.
     #
-    # INSIDE the CEDITOR_BUILD_APP guard, deliberately. clap_juce_extensions_plugin() attaches
-    # itself to the CEditorPlayerVST target, which only exists in this block — off Windows there is
+    # INSIDE the CONSPIRE_BUILD_APP guard, deliberately. clap_juce_extensions_plugin() attaches
+    # itself to the CONspirePlayerVST target, which only exists in this block — off Windows there is
     # no plugin to attach to, and add_subdirectory() would pull the wrapper's own CMake into a
     # configure that has no use for it. This is the same trap the guard was added for.
-    option(CEDITOR_CLAP "Build the player plugin as a CLAP alongside VST3/Standalone" ON)
-    set(CE_CLAP_ID "com.tedjuh.ceditor.default" CACHE STRING "Per-panel CLAP id (the export pipeline passes the real one)")
+    option(CONSPIRE_CLAP "Build the player plugin as a CLAP alongside VST3/Standalone" ON)
+    set(CE_CLAP_ID "com.modus-operandi.conspire.default" CACHE STRING "Per-panel CLAP id (the export pipeline passes the real one)")
 
-    if (CEDITOR_CLAP)
+    if (CONSPIRE_CLAP)
         add_subdirectory(CE/thirdparty/clap-juce-extensions clap-juce-extensions EXCLUDE_FROM_ALL)
-        clap_juce_extensions_plugin(TARGET CEditorPlayerVST
+        clap_juce_extensions_plugin(TARGET CONspirePlayerVST
             CLAP_ID "${CE_CLAP_ID}"
             # A MIDI controller surface, not an audio processor: "utility" is the honest category
             # and "external" marks it as controlling outboard gear (both from the CLAP taxonomy).
@@ -627,7 +627,7 @@ if(CEDITOR_BUILD_APP)
             # one that matches what the plug-in is to a host: it passes audio through untouched,
             # and the VST3 build already declares itself Fx (VST3_CATEGORIES above).
             CLAP_FEATURES audio-effect utility external)
-        message(STATUS "CEditor: CLAP format ENABLED (target CEditorPlayerVST_CLAP, id ${CE_CLAP_ID}).")
+        message(STATUS "CONspire: CLAP format ENABLED (target CONspirePlayerVST_CLAP, id ${CE_CLAP_ID}).")
     endif()
 
     # --- The generated Hostage product ---------------------------------------------------------
@@ -638,7 +638,7 @@ if(CEDITOR_BUILD_APP)
     # reach (CE/web/scripts/embed-web.mjs), so the runtime page ships without any packaging change.
     #
     # Identity is stamped from cache variables because the Host Project build reuses these targets
-    # per product: same shape, whatever name/code the project chose (the CEditorPlayerVST
+    # per product: same shape, whatever name/code the project chose (the CONspirePlayerVST
     # pattern, applied to the host).
     # Keep the internal targets and plug-in codes stable: DAW projects, build scripts and the
     # product assembler already know CEHostStandalone / CEHostVST3. Only the produced product
@@ -650,9 +650,9 @@ if(CEDITOR_BUILD_APP)
         set(CE_HOST_PRODUCT_NAME "Hostage" CACHE STRING "Generated host product name" FORCE)
     endif()
     set(CE_HOST_PRODUCT_VERSION "0.1.0"              CACHE STRING "Generated host product version")
-    set(CE_HOST_COMPANY_NAME    "Tedjuh-inc"         CACHE STRING "Generated host vendor / company name")
-    set(CE_HOST_MFR_CODE        "Tdjh"               CACHE STRING "Generated host 4-char manufacturer code")
-    set(CE_HOST_PLUGIN_CODE     "CehR"               CACHE STRING "Generated host 4-char plugin code")
+    set(CE_HOST_COMPANY_NAME    "Modus Operandi"         CACHE STRING "Generated host vendor / company name")
+    set(CE_HOST_MFR_CODE        "MdOp"               CACHE STRING "Generated host 4-char manufacturer code")
+    set(CE_HOST_PLUGIN_CODE     "HstG"               CACHE STRING "Generated host 4-char plugin code")
 
     set(CE_HOST_PRODUCT_MANIFEST "" CACHE FILEPATH "Optional Host Project manifest supplying the host product identity")
     if(CE_HOST_PRODUCT_MANIFEST)
@@ -747,7 +747,7 @@ if(CEDITOR_BUILD_APP)
     set(CE_HOST_MAC_OPTIONS)
     if(APPLE)
         list(APPEND CE_HOST_MAC_OPTIONS
-            BUNDLE_ID "com.tedjuh.hostage"
+            BUNDLE_ID "com.modus-operandi.hostage"
             MICROPHONE_PERMISSION_ENABLED TRUE
             MICROPHONE_PERMISSION_TEXT "HoSTage uses audio input for hardware instrument returns."
             HARDENED_RUNTIME_ENABLED TRUE)
@@ -826,9 +826,9 @@ if(CEDITOR_BUILD_APP)
         add_custom_command(TARGET CEHostStandalone POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory "${catalog}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CE_ROOT}/profiles/test/${profile}.ceditor-device.json" "${catalog}/${profile}.ceditor-device.json"
+                "${CE_ROOT}/profiles/test/${profile}.mo-device.json" "${catalog}/${profile}.mo-device.json"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CE_ROOT}/panels/${panel}.cepanel" "${catalog}/${profile}.cepanel"
+                "${CE_ROOT}/panels/${panel}.conspire" "${catalog}/${profile}.conspire"
             VERBATIM)
     endfunction()
     stage_hostage_instrument(roland-sh-201 "Roland SH-201")
@@ -840,33 +840,33 @@ if(CEDITOR_BUILD_APP)
         $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2=1>
         $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>
         JUCE_PLUGINHOST_VST3=1
-        CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
+        CONSPIRE_DEV_MODE=$<IF:$<BOOL:${CONSPIRE_DEV_MODE}>,1,0>
         CEHOST_PRODUCT_NAME="${CE_HOST_PRODUCT_NAME}"
         CEHOST_PRODUCT_VERSION="${CE_HOST_PRODUCT_VERSION}"
         # Where a dev build finds tools/installer/HostProductTemplate.iss for Build product.
-        CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+        CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
     )
 
     # The Creator licence (docs/design/hostage-creator-editor-player.md, step 5). Build product
     # moved from the editor's Hostage tab to the plain HoSTage standalone (Modus Operandi step 6),
     # and the key with it. The public half
-    # of the key Creator licences are signed with — the public.key that `CEditorLicenceTool
+    # of the key Creator licences are signed with — the public.key that `HoSTageLicenceTool
     # keypair` writes — compiled into the creator. Unset, Build product asks for no licence,
     # which is every build until the owner decides to sell one. Set and unreadable, the configure
     # stops: a build asked to require a licence must not quietly ship without the check.
-    set(CEDITOR_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH
+    set(HOSTAGE_CREATOR_PUBLIC_KEY_FILE "" CACHE FILEPATH
         "public.key the Creator licences are verified against; empty = Build product needs no licence")
-    if (CEDITOR_CREATOR_PUBLIC_KEY_FILE)
-        if (NOT EXISTS "${CEDITOR_CREATOR_PUBLIC_KEY_FILE}")
-            message(FATAL_ERROR "CEDITOR_CREATOR_PUBLIC_KEY_FILE names ${CEDITOR_CREATOR_PUBLIC_KEY_FILE}, which is not there.")
+    if (HOSTAGE_CREATOR_PUBLIC_KEY_FILE)
+        if (NOT EXISTS "${HOSTAGE_CREATOR_PUBLIC_KEY_FILE}")
+            message(FATAL_ERROR "HOSTAGE_CREATOR_PUBLIC_KEY_FILE names ${HOSTAGE_CREATOR_PUBLIC_KEY_FILE}, which is not there.")
         endif()
-        file(READ "${CEDITOR_CREATOR_PUBLIC_KEY_FILE}" CE_CREATOR_PUBLIC_KEY)
+        file(READ "${HOSTAGE_CREATOR_PUBLIC_KEY_FILE}" CE_CREATOR_PUBLIC_KEY)
         string(STRIP "${CE_CREATOR_PUBLIC_KEY}" CE_CREATOR_PUBLIC_KEY)
         if (NOT CE_CREATOR_PUBLIC_KEY MATCHES "^[0-9a-fA-F]+,[0-9a-fA-F]+$")
-            message(FATAL_ERROR "${CEDITOR_CREATOR_PUBLIC_KEY_FILE} is not a key CEditorLicenceTool wrote (hex,hex).")
+            message(FATAL_ERROR "${HOSTAGE_CREATOR_PUBLIC_KEY_FILE} is not a key HoSTageLicenceTool wrote (hex,hex).")
         endif()
-        target_compile_definitions(CEHostStandalone PRIVATE CEDITOR_CREATOR_PUBLIC_KEY="${CE_CREATOR_PUBLIC_KEY}")
-        message(STATUS "HoSTage: Build product needs a Creator licence (key from ${CEDITOR_CREATOR_PUBLIC_KEY_FILE}).")
+        target_compile_definitions(CEHostStandalone PRIVATE HOSTAGE_CREATOR_PUBLIC_KEY="${CE_CREATOR_PUBLIC_KEY}")
+        message(STATUS "HoSTage: Build product needs a Creator licence (key from ${HOSTAGE_CREATOR_PUBLIC_KEY_FILE}).")
     endif()
 
 
@@ -926,7 +926,7 @@ if(CEDITOR_BUILD_APP)
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_PLUGINHOST_VST3=1
         JUCE_VST3_CAN_REPLACE_VST2=0
-        CEDITOR_DEV_MODE=$<IF:$<BOOL:${CEDITOR_DEV_MODE}>,1,0>
+        CONSPIRE_DEV_MODE=$<IF:$<BOOL:${CONSPIRE_DEV_MODE}>,1,0>
     )
 
     target_include_directories(CEHostVST3 PRIVATE
@@ -966,7 +966,7 @@ endif()
 # WHAT A juce_core TEST NEEDS OFF. On Linux juce_core pulls <curl/curl.h> and the browser module
 # wants webkit2gtk; a console test wants neither, and requiring the dev packages for them would put
 # a system dependency in front of `ctest` for no reason. juce_audio_devices does genuinely need
-# ALSA headers (libasound2-dev), and only CEditorDeviceProfileTests links it.
+# ALSA headers (libasound2-dev), and only CONspireDeviceProfileTests links it.
 #
 # Applied to every test target through a helper rather than repeated per target, so a test added
 # next year does not rediscover this one platform at a time.
@@ -987,7 +987,7 @@ function(ce_configure_test target)
 endfunction()
 
 
-add_executable(CEditorDeviceProfileTests
+add_executable(CONspireDeviceProfileTests
     "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
     "${CE_ROOT}/src/DeviceProfile/DeviceProfileService.cpp"
     "${CE_ROOT}/src/DeviceProfile/DeviceProfileServiceMidiIO.cpp"
@@ -1003,39 +1003,39 @@ add_executable(CEditorDeviceProfileTests
     "${CE_ROOT}/tests/DeviceProfileEngineTests.cpp"
 )
 
-target_compile_definitions(CEditorDeviceProfileTests PRIVATE
-    CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+target_compile_definitions(CONspireDeviceProfileTests PRIVATE
+    CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
 )
 
-target_include_directories(CEditorDeviceProfileTests PRIVATE
+target_include_directories(CONspireDeviceProfileTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorDeviceProfileTests PRIVATE
+target_link_libraries(CONspireDeviceProfileTests PRIVATE
     juce::juce_core
     juce::juce_audio_basics
     juce::juce_audio_devices
     juce::juce_midi_ci
 )
 
-add_test(NAME DeviceProfileEngine COMMAND CEditorDeviceProfileTests)
-ce_configure_test(CEditorDeviceProfileTests)
+add_test(NAME DeviceProfileEngine COMMAND CONspireDeviceProfileTests)
+ce_configure_test(CONspireDeviceProfileTests)
 
 # --- Export pipeline: compile-per-panel identity (Phase D1) ---
-add_executable(CEditorExportIdentityTests
+add_executable(CONspireExportIdentityTests
     "${CE_ROOT}/tests/PanelExportIdentityTests.cpp"
 )
 
-target_include_directories(CEditorExportIdentityTests PRIVATE
+target_include_directories(CONspireExportIdentityTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorExportIdentityTests PRIVATE
+target_link_libraries(CONspireExportIdentityTests PRIVATE
     juce::juce_core
 )
 
-add_test(NAME PanelExportIdentity COMMAND CEditorExportIdentityTests)
-ce_configure_test(CEditorExportIdentityTests)
+add_test(NAME PanelExportIdentity COMMAND CONspireExportIdentityTests)
+ce_configure_test(CONspireExportIdentityTests)
 
 # --- Export pipeline: compiler-free identity (the template player) ---
 #
@@ -1043,296 +1043,296 @@ ce_configure_test(CEditorExportIdentityTests)
 # juce_audio_processors rather than juce_core alone, because the assertion that matters is against
 # JUCE's OWN VST3ClientExtensions::convertJucePluginId -- comparing our runtime derivation to a
 # reimplementation of it here would prove only that two copies of our arithmetic agree.
-add_executable(CEditorIdentitySidecarTests
+add_executable(CONspireIdentitySidecarTests
     "${CE_ROOT}/tests/PanelIdentitySidecarTests.cpp"
 )
 
-target_compile_features(CEditorIdentitySidecarTests PRIVATE cxx_std_23)
+target_compile_features(CONspireIdentitySidecarTests PRIVATE cxx_std_23)
 
-target_include_directories(CEditorIdentitySidecarTests PRIVATE
+target_include_directories(CONspireIdentitySidecarTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorIdentitySidecarTests PRIVATE
+target_link_libraries(CONspireIdentitySidecarTests PRIVATE
     juce::juce_audio_processors
 )
 
-add_test(NAME PanelIdentitySidecar COMMAND CEditorIdentitySidecarTests)
-ce_configure_test(CEditorIdentitySidecarTests)
+add_test(NAME PanelIdentitySidecar COMMAND CONspireIdentitySidecarTests)
+ce_configure_test(CONspireIdentitySidecarTests)
 
 # --- Window-closed script runtime (M2): C++ panel value model (full mirror) ---
 # Pure juce_core; verifies PanelValueModel.h resolves get/set paths identically to the WebView JS
-# runtime. Build + run: cmake --build build/native --target CEditorPanelValueTests && run the exe.
-add_executable(CEditorPanelValueTests
+# runtime. Build + run: cmake --build build/native --target CONspirePanelValueTests && run the exe.
+add_executable(CONspirePanelValueTests
     "${CE_ROOT}/tests/PanelValueModelTests.cpp"
 )
 
-target_compile_features(CEditorPanelValueTests PRIVATE cxx_std_23)
+target_compile_features(CONspirePanelValueTests PRIVATE cxx_std_23)
 
-target_include_directories(CEditorPanelValueTests PRIVATE
+target_include_directories(CONspirePanelValueTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorPanelValueTests PRIVATE
+target_link_libraries(CONspirePanelValueTests PRIVATE
     juce::juce_core
 )
 
-add_test(NAME PanelValueModel COMMAND CEditorPanelValueTests)
-ce_configure_test(CEditorPanelValueTests)
+add_test(NAME PanelValueModel COMMAND CONspirePanelValueTests)
+ce_configure_test(CONspirePanelValueTests)
 
-add_executable(CEditorHostMidiInputTests "${CE_ROOT}/tests/HostMidiInputQueueTests.cpp")
-target_include_directories(CEditorHostMidiInputTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorHostMidiInputTests PRIVATE juce::juce_core)
-add_test(NAME HostMidiInputQueue COMMAND CEditorHostMidiInputTests)
-ce_configure_test(CEditorHostMidiInputTests)
+add_executable(HoSTageHostMidiInputTests "${CE_ROOT}/tests/HostMidiInputQueueTests.cpp")
+target_include_directories(HoSTageHostMidiInputTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageHostMidiInputTests PRIVATE juce::juce_core)
+add_test(NAME HostMidiInputQueue COMMAND HoSTageHostMidiInputTests)
+ce_configure_test(HoSTageHostMidiInputTests)
 
 # The output direction: what the panel sends, drained in processBlock without a lock or an
 # allocation. Reached otherwise only through PluginProcessor.h, which needs WebView2.
-add_executable(CEditorScriptMidiOutTests "${CE_ROOT}/tests/ScriptMidiOutQueueTests.cpp")
-target_include_directories(CEditorScriptMidiOutTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorScriptMidiOutTests PRIVATE juce::juce_core juce::juce_audio_basics ce_choc)
-add_test(NAME ScriptMidiOutQueue COMMAND CEditorScriptMidiOutTests)
-ce_configure_test(CEditorScriptMidiOutTests)
+add_executable(CONspireScriptMidiOutTests "${CE_ROOT}/tests/ScriptMidiOutQueueTests.cpp")
+target_include_directories(CONspireScriptMidiOutTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireScriptMidiOutTests PRIVATE juce::juce_core juce::juce_audio_basics ce_choc)
+add_test(NAME ScriptMidiOutQueue COMMAND CONspireScriptMidiOutTests)
+ce_configure_test(CONspireScriptMidiOutTests)
 
 # The exported plugin's automation list. Also the only thing that COMPILES PanelParameters.h — it is
 # reachable otherwise only through PluginProcessor.h, which needs WebView2 and cannot build off
 # Windows, so a typo in it would surface nowhere but a Windows plugin build.
-add_executable(CEditorPanelParametersTests
+add_executable(CONspirePanelParametersTests
     "${CE_ROOT}/tests/PanelParametersTests.cpp"
 )
 
-target_include_directories(CEditorPanelParametersTests PRIVATE
+target_include_directories(CONspirePanelParametersTests PRIVATE
     "${CE_ROOT}/src"
 )
 
 # juce_audio_processors, because that is what PanelParameters.h includes — AudioProcessorValueTreeState
 # lives there and buildParameterLayout returns one. It drags in graphics and gui_basics; a console
 # test never opens a window, but the symbols have to resolve.
-target_link_libraries(CEditorPanelParametersTests PRIVATE
+target_link_libraries(CONspirePanelParametersTests PRIVATE
     juce::juce_core
     juce::juce_audio_processors
 )
 
-add_test(NAME PanelParameters COMMAND CEditorPanelParametersTests)
-ce_configure_test(CEditorPanelParametersTests)
+add_test(NAME PanelParameters COMMAND CONspirePanelParametersTests)
+ce_configure_test(CONspirePanelParametersTests)
 
 # --- Total Recall S2: when a restored patch may be pushed at the hardware ---
 # All ordering and timing, which is the class of rule that is easy to get subtly wrong and
 # impossible to test through PluginProcessor.h — that file needs WebView2 and does not build off
 # Windows. RestorePolicy.h is a pure function of the situation for exactly that reason, so every
 # ordering the plan warns about is driven here on any machine. juce_core only.
-add_executable(CEditorRestorePolicyTests
+add_executable(CONspireRestorePolicyTests
     "${CE_ROOT}/tests/RestorePolicyTests.cpp"
 )
 
-target_include_directories(CEditorRestorePolicyTests PRIVATE
+target_include_directories(CONspireRestorePolicyTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorRestorePolicyTests PRIVATE
+target_link_libraries(CONspireRestorePolicyTests PRIVATE
     juce::juce_core
 )
 
-add_test(NAME RestorePolicy COMMAND CEditorRestorePolicyTests)
-ce_configure_test(CEditorRestorePolicyTests)
+add_test(NAME RestorePolicy COMMAND CONspireRestorePolicyTests)
+ce_configure_test(CONspireRestorePolicyTests)
 
 # --- Total Recall S4: the exported plugin's program list ---
 # Same reasoning as RestorePolicy above — the rules are a pure function of the baked document so
 # they can be driven off Windows, and the failures they guard (a host caching getNumPrograms, asking
 # for names it was never promised, refusing a plugin that claims zero programs) show up in no build.
-add_executable(CEditorProgramBankTests
+add_executable(HoSTageProgramBankTests
     "${CE_ROOT}/tests/ProgramBankTests.cpp"
 )
 
-target_include_directories(CEditorProgramBankTests PRIVATE
+target_include_directories(HoSTageProgramBankTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorProgramBankTests PRIVATE
+target_link_libraries(HoSTageProgramBankTests PRIVATE
     juce::juce_core
 )
 
-add_test(NAME ProgramBank COMMAND CEditorProgramBankTests)
-ce_configure_test(CEditorProgramBankTests)
+add_test(NAME ProgramBank COMMAND HoSTageProgramBankTests)
+ce_configure_test(HoSTageProgramBankTests)
 
-# --- Update check: is there a newer CEditor than this one? ---
+# --- Update check: is there a newer CONspire than this one? ---
 # The feature is one HTTP GET and a version comparison. The GET needs Windows and a network; the
 # comparison is the half that can be wrong in a way nobody notices — a build that quietly believes
 # it is up to date — so it is a pure function with its own test.
-add_executable(CEditorUpdateCheckTests
+add_executable(CONspireUpdateCheckTests
     "${CE_ROOT}/tests/UpdateCheckTests.cpp"
 )
 
-target_include_directories(CEditorUpdateCheckTests PRIVATE
+target_include_directories(CONspireUpdateCheckTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorUpdateCheckTests PRIVATE
+target_link_libraries(CONspireUpdateCheckTests PRIVATE
     juce::juce_core
 )
 
-add_test(NAME UpdateCheck COMMAND CEditorUpdateCheckTests)
-ce_configure_test(CEditorUpdateCheckTests)
+add_test(NAME UpdateCheck COMMAND CONspireUpdateCheckTests)
+ce_configure_test(CONspireUpdateCheckTests)
 
 # --- Asking the page before quitting ---
 # Closing the window used to quit at once, unsaved work and all. QuitGate.h asks the page and waits
 # for its answer — but never forever, or a hung page would make the window impossible to close.
 # Both halves of that are logic over two injected functions, so they are tested here.
-add_executable(CEditorQuitGateTests
+add_executable(CONspireQuitGateTests
     "${CE_ROOT}/tests/QuitGateTests.cpp"
 )
 
-target_include_directories(CEditorQuitGateTests PRIVATE
+target_include_directories(CONspireQuitGateTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-target_link_libraries(CEditorQuitGateTests PRIVATE
+target_link_libraries(CONspireQuitGateTests PRIVATE
     juce::juce_core
 )
 
-add_test(NAME QuitGate COMMAND CEditorQuitGateTests)
-ce_configure_test(CEditorQuitGateTests)
+add_test(NAME QuitGate COMMAND CONspireQuitGateTests)
+ce_configure_test(CONspireQuitGateTests)
 
 # --- An exported plug-in's unused keys, handed to the DAW ---
 # The key message is a pure function of the key and runs anywhere; posting it is the Windows half,
 # driven there with real windows in the shape a DAW gives a plug-in (HostKeyForwarding.h). It is
 # reached otherwise only through PlayerHost.cpp, which needs a webview.
-add_executable(CEditorHostKeyForwardingTests "${CE_ROOT}/tests/HostKeyForwardingTests.cpp")
-target_include_directories(CEditorHostKeyForwardingTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorHostKeyForwardingTests PRIVATE juce::juce_core)
+add_executable(HoSTageHostKeyForwardingTests "${CE_ROOT}/tests/HostKeyForwardingTests.cpp")
+target_include_directories(HoSTageHostKeyForwardingTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageHostKeyForwardingTests PRIVATE juce::juce_core)
 if(WIN32)
-    target_link_libraries(CEditorHostKeyForwardingTests PRIVATE user32)
+    target_link_libraries(HoSTageHostKeyForwardingTests PRIVATE user32)
 endif()
-add_test(NAME HostKeyForwarding COMMAND CEditorHostKeyForwardingTests)
-ce_configure_test(CEditorHostKeyForwardingTests)
+add_test(NAME HostKeyForwarding COMMAND HoSTageHostKeyForwardingTests)
+ce_configure_test(HoSTageHostKeyForwardingTests)
 
 # The WebView2 profile folders a player or host webview gets, and the sweep of the ones processes
 # that have gone left in temp (WebViewProfileFolders.h). Plain juce_core: the folders are files and
 # the sweep never makes a webview, so it runs anywhere.
-add_executable(CEditorWebViewProfileFolderTests
+add_executable(CONspireWebViewProfileFolderTests
     "${CE_ROOT}/tests/WebViewProfileFolderTests.cpp"
     "${CE_ROOT}/src/WebViewProfileFolders.cpp"
 )
-target_include_directories(CEditorWebViewProfileFolderTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorWebViewProfileFolderTests PRIVATE juce::juce_core)
-add_test(NAME WebViewProfileFolders COMMAND CEditorWebViewProfileFolderTests)
-ce_configure_test(CEditorWebViewProfileFolderTests)
+target_include_directories(CONspireWebViewProfileFolderTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireWebViewProfileFolderTests PRIVATE juce::juce_core)
+add_test(NAME WebViewProfileFolders COMMAND CONspireWebViewProfileFolderTests)
+ce_configure_test(CONspireWebViewProfileFolderTests)
 
-add_executable(CEditorNativeFileAccessTests "${CE_ROOT}/tests/NativeFileAccessTests.cpp")
-target_include_directories(CEditorNativeFileAccessTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorNativeFileAccessTests PRIVATE juce::juce_core)
-add_test(NAME NativeFileAccess COMMAND CEditorNativeFileAccessTests)
-ce_configure_test(CEditorNativeFileAccessTests)
+add_executable(CONspireNativeFileAccessTests "${CE_ROOT}/tests/NativeFileAccessTests.cpp")
+target_include_directories(CONspireNativeFileAccessTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireNativeFileAccessTests PRIVATE juce::juce_core)
+add_test(NAME NativeFileAccess COMMAND CONspireNativeFileAccessTests)
+ce_configure_test(CONspireNativeFileAccessTests)
 
 # ce.file's native side (ScriptFiles.h): a file only after a dialog, ids that cannot be made up,
 # only the listed types, writing only where the person agreed. The dialog is a function in the test,
 # so it is plain juce_core and needs no window.
-add_executable(CEditorScriptFilesTests "${CE_ROOT}/tests/ScriptFilesTests.cpp")
-target_include_directories(CEditorScriptFilesTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorScriptFilesTests PRIVATE juce::juce_core)
-add_test(NAME ScriptFiles COMMAND CEditorScriptFilesTests)
-ce_configure_test(CEditorScriptFilesTests)
+add_executable(CONspireScriptFilesTests "${CE_ROOT}/tests/ScriptFilesTests.cpp")
+target_include_directories(CONspireScriptFilesTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireScriptFilesTests PRIVATE juce::juce_core)
+add_test(NAME ScriptFiles COMMAND CONspireScriptFilesTests)
+ce_configure_test(CONspireScriptFilesTests)
 
 # The MIDI a device sends, decoded for the plug-in's window-shut scripts (Scripting/MidiInDecoder.h),
 # against the table the panel view's midiInDecoder.js is held to as well.
-add_executable(CEditorMidiInDecoderTests "${CE_ROOT}/tests/MidiInDecoderTests.cpp")
-target_include_directories(CEditorMidiInDecoderTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorMidiInDecoderTests PRIVATE juce::juce_core)
-add_test(NAME MidiInDecoder COMMAND CEditorMidiInDecoderTests "${CE_ROOT}/tests/fixtures/midiInCases.json")
-ce_configure_test(CEditorMidiInDecoderTests)
+add_executable(CONspireMidiInDecoderTests "${CE_ROOT}/tests/MidiInDecoderTests.cpp")
+target_include_directories(CONspireMidiInDecoderTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireMidiInDecoderTests PRIVATE juce::juce_core)
+add_test(NAME MidiInDecoder COMMAND CONspireMidiInDecoderTests "${CE_ROOT}/tests/fixtures/midiInCases.json")
+ce_configure_test(CONspireMidiInDecoderTests)
 
 # ce.osc's reading and writing of OSC (Osc/OscCodec.h), against the packets in the OSC 1.0
 # specification and the types Max, Pure Data and DAWs send, and its transport (Osc/OscService.cpp)
 # over this computer's own loopback.
-add_executable(CEditorOscTests "${CE_ROOT}/tests/OscTests.cpp" "${CE_ROOT}/src/Osc/OscService.cpp")
-target_include_directories(CEditorOscTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorOscTests PRIVATE juce::juce_core juce::juce_events)
-add_test(NAME Osc COMMAND CEditorOscTests)
-ce_configure_test(CEditorOscTests)
+add_executable(CONspireOscTests "${CE_ROOT}/tests/OscTests.cpp" "${CE_ROOT}/src/Osc/OscService.cpp")
+target_include_directories(CONspireOscTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireOscTests PRIVATE juce::juce_core juce::juce_events)
+add_test(NAME Osc COMMAND CONspireOscTests)
+ce_configure_test(CONspireOscTests)
 
 # --- CTRL49 control surface (Phase 1): vendor SysEx protocol library ---
 # Pure std, no I/O; golden bytes from the external CTRL49 reverse-engineering handoff.
 # Design record: docs/design/screen-builder-design.md.
-add_executable(CEditorCtrl49ProtocolTests
+add_executable(HoSTageCtrl49ProtocolTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
     "${CE_ROOT}/tests/Ctrl49ProtocolTests.cpp"
 )
 
-target_compile_features(CEditorCtrl49ProtocolTests PRIVATE cxx_std_23)
+target_compile_features(HoSTageCtrl49ProtocolTests PRIVATE cxx_std_23)
 
-target_include_directories(CEditorCtrl49ProtocolTests PRIVATE
+target_include_directories(HoSTageCtrl49ProtocolTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-add_test(NAME Ctrl49Protocol COMMAND CEditorCtrl49ProtocolTests)
-ce_configure_test(CEditorCtrl49ProtocolTests)
+add_test(NAME Ctrl49Protocol COMMAND HoSTageCtrl49ProtocolTests)
+ce_configure_test(HoSTageCtrl49ProtocolTests)
 
 # CTRL49 reducer + session-sequence tests. The reducer cases are the PowerShell unified
 # demo's C# self-test ported one-for-one. Still hardware-free (no WinMM / KSPROPERTY).
-add_executable(CEditorCtrl49ReducerTests
+add_executable(HoSTageCtrl49ReducerTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49Reducer.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49Session.cpp"
     "${CE_ROOT}/tests/Ctrl49ReducerTests.cpp"
 )
 
-target_compile_features(CEditorCtrl49ReducerTests PRIVATE cxx_std_23)
+target_compile_features(HoSTageCtrl49ReducerTests PRIVATE cxx_std_23)
 
-target_include_directories(CEditorCtrl49ReducerTests PRIVATE
+target_include_directories(HoSTageCtrl49ReducerTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-add_test(NAME Ctrl49Reducer COMMAND CEditorCtrl49ReducerTests)
-ce_configure_test(CEditorCtrl49ReducerTests)
+add_test(NAME Ctrl49Reducer COMMAND HoSTageCtrl49ReducerTests)
+ce_configure_test(HoSTageCtrl49ReducerTests)
 
 # CTRL49 screen lab payloads (Ctrl49ScreenLab.h) and its preset loader (Ctrl49ScreenLabPreset.h):
 # what the lab tool sends its pages, and how it loads a design, checked where no keyboard is
 # needed. Header-only, pure std.
-add_executable(CEditorCtrl49ScreenLabTests
+add_executable(HoSTageCtrl49ScreenLabTests
     "${CE_ROOT}/tests/Ctrl49ScreenLabTests.cpp"
 )
 
-target_compile_features(CEditorCtrl49ScreenLabTests PRIVATE cxx_std_23)
+target_compile_features(HoSTageCtrl49ScreenLabTests PRIVATE cxx_std_23)
 
-target_include_directories(CEditorCtrl49ScreenLabTests PRIVATE
+target_include_directories(HoSTageCtrl49ScreenLabTests PRIVATE
     "${CE_ROOT}/src"
 )
 
 # The preset loader's test reads every committed design in the screen lab.
-target_compile_definitions(CEditorCtrl49ScreenLabTests PRIVATE
+target_compile_definitions(HoSTageCtrl49ScreenLabTests PRIVATE
     CTRL49_LAB_DIR="${CMAKE_SOURCE_DIR}/tools/ctrl49/screen-lab"
 )
 
-add_test(NAME Ctrl49ScreenLab COMMAND CEditorCtrl49ScreenLabTests)
-ce_configure_test(CEditorCtrl49ScreenLabTests)
+add_test(NAME Ctrl49ScreenLab COMMAND HoSTageCtrl49ScreenLabTests)
+ce_configure_test(HoSTageCtrl49ScreenLabTests)
 
 # CTRL49 panel scan (Ctrl49PanelScan.h): a plug-in's sections, each control's place on its GUI,
 # overlays and keyboard pages, checked where no plug-in and no window are needed. Pure std; the
 # Windows tool itself runs its own self-test over a test plug-in (`Ctrl49PanelScan selftest`).
-add_executable(CEditorCtrl49PanelScanTests
+add_executable(HoSTageCtrl49PanelScanTests
     "${CE_ROOT}/tests/Ctrl49PanelScanTests.cpp"
 )
 
-target_include_directories(CEditorCtrl49PanelScanTests PRIVATE
+target_include_directories(HoSTageCtrl49PanelScanTests PRIVATE
     "${CE_ROOT}/src"
 )
 
-add_test(NAME Ctrl49PanelScan COMMAND CEditorCtrl49PanelScanTests)
-ce_configure_test(CEditorCtrl49PanelScanTests)
+add_test(NAME Ctrl49PanelScan COMMAND HoSTageCtrl49PanelScanTests)
+ce_configure_test(HoSTageCtrl49PanelScanTests)
 
 # CTRL49 stage pages (Ctrl49StagePages.h): the SOUNDCHECK and LAYERS payloads, byte for byte the
 # ones ctrl49Payloads.js builds for the app's screen card. Pure std.
-add_executable(CEditorCtrl49StagePagesTests
+add_executable(HoSTageCtrl49StagePagesTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49StagePages.cpp"
     "${CE_ROOT}/tests/Ctrl49StagePagesTests.cpp"
 )
-target_include_directories(CEditorCtrl49StagePagesTests PRIVATE "${CE_ROOT}/src")
-add_test(NAME Ctrl49StagePages COMMAND CEditorCtrl49StagePagesTests)
-ce_configure_test(CEditorCtrl49StagePagesTests)
+target_include_directories(HoSTageCtrl49StagePagesTests PRIVATE "${CE_ROOT}/src")
+add_test(NAME Ctrl49StagePages COMMAND HoSTageCtrl49StagePagesTests)
+ce_configure_test(HoSTageCtrl49StagePagesTests)
 
 # CTRL49 rack surface display payloads + the reducer's normalized control events (Stage 3).
 # Pure std like the protocol tests; the payload shapes follow contracts proven on hardware.
-add_executable(CEditorCtrl49RackDisplayTests
+add_executable(HoSTageCtrl49RackDisplayTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49Reducer.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49RackDisplay.cpp"
@@ -1343,83 +1343,83 @@ add_executable(CEditorCtrl49RackDisplayTests
     "${CE_ROOT}/src/ControlSurface/SurfaceBrowse.cpp"
     "${CE_ROOT}/tests/Ctrl49RackDisplayTests.cpp"
 )
-target_compile_features(CEditorCtrl49RackDisplayTests PRIVATE cxx_std_23)
-target_include_directories(CEditorCtrl49RackDisplayTests PRIVATE "${CE_ROOT}/src")
-add_test(NAME Ctrl49RackDisplay COMMAND CEditorCtrl49RackDisplayTests)
-ce_configure_test(CEditorCtrl49RackDisplayTests)
+target_compile_features(HoSTageCtrl49RackDisplayTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageCtrl49RackDisplayTests PRIVATE "${CE_ROOT}/src")
+add_test(NAME Ctrl49RackDisplay COMMAND HoSTageCtrl49RackDisplayTests)
+ce_configure_test(HoSTageCtrl49RackDisplayTests)
 
 # CTRL49 preset selection primitive: Bank Select + Program Change bytes + browser index math.
-add_executable(CEditorCtrl49PresetTests
+add_executable(HoSTageCtrl49PresetTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
     "${CE_ROOT}/tests/Ctrl49PresetTests.cpp"
 )
-target_compile_features(CEditorCtrl49PresetTests PRIVATE cxx_std_23)
-target_include_directories(CEditorCtrl49PresetTests PRIVATE "${CE_ROOT}/src")
-add_test(NAME Ctrl49Preset COMMAND CEditorCtrl49PresetTests)
-ce_configure_test(CEditorCtrl49PresetTests)
+target_compile_features(HoSTageCtrl49PresetTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageCtrl49PresetTests PRIVATE "${CE_ROOT}/src")
+add_test(NAME Ctrl49Preset COMMAND HoSTageCtrl49PresetTests)
+ce_configure_test(HoSTageCtrl49PresetTests)
 
 # CTRL49 Phase-4 seam: device-profile intent compiler turns an encoder value into the
 # exact synth bytes. Loads the shipped GAIA SH-01 profile; no hardware.
-add_executable(CEditorCtrl49SynthCompileTests
+add_executable(HoSTageCtrl49SynthCompileTests
     "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
     "${CE_ROOT}/tests/Ctrl49SynthCompileTests.cpp"
 )
-target_compile_features(CEditorCtrl49SynthCompileTests PRIVATE cxx_std_23)
-target_compile_definitions(CEditorCtrl49SynthCompileTests PRIVATE
-    CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+target_compile_features(HoSTageCtrl49SynthCompileTests PRIVATE cxx_std_23)
+target_compile_definitions(HoSTageCtrl49SynthCompileTests PRIVATE
+    CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
 )
-target_include_directories(CEditorCtrl49SynthCompileTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorCtrl49SynthCompileTests PRIVATE juce::juce_core)
-add_test(NAME Ctrl49SynthCompile COMMAND CEditorCtrl49SynthCompileTests)
-ce_configure_test(CEditorCtrl49SynthCompileTests)
+target_include_directories(HoSTageCtrl49SynthCompileTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageCtrl49SynthCompileTests PRIVATE juce::juce_core)
+add_test(NAME Ctrl49SynthCompile COMMAND HoSTageCtrl49SynthCompileTests)
+ce_configure_test(HoSTageCtrl49SynthCompileTests)
 
 # CTRL49 Phase-5 assignment model: loads the shipped GAIA assignment and verifies every
 # bound parameter on every page compiles through the named profile. No hardware.
-add_executable(CEditorCtrl49AssignmentTests
+add_executable(HoSTageCtrl49AssignmentTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Assignment.cpp"
     "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
     "${CE_ROOT}/tests/Ctrl49AssignmentTests.cpp"
 )
-target_compile_features(CEditorCtrl49AssignmentTests PRIVATE cxx_std_23)
-target_compile_definitions(CEditorCtrl49AssignmentTests PRIVATE
-    CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+target_compile_features(HoSTageCtrl49AssignmentTests PRIVATE cxx_std_23)
+target_compile_definitions(HoSTageCtrl49AssignmentTests PRIVATE
+    CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
 )
-target_include_directories(CEditorCtrl49AssignmentTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorCtrl49AssignmentTests PRIVATE juce::juce_core)
-add_test(NAME Ctrl49Assignment COMMAND CEditorCtrl49AssignmentTests)
-ce_configure_test(CEditorCtrl49AssignmentTests)
+target_include_directories(HoSTageCtrl49AssignmentTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageCtrl49AssignmentTests PRIVATE juce::juce_core)
+add_test(NAME Ctrl49Assignment COMMAND HoSTageCtrl49AssignmentTests)
+ce_configure_test(HoSTageCtrl49AssignmentTests)
 
 # CTRL49 Phase-7 multi-synth: one assignment, pages targeting different synths; each page's
 # params compile through its own profile to the right per-device bytes. No hardware.
-add_executable(CEditorCtrl49MultiSynthTests
+add_executable(HoSTageCtrl49MultiSynthTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Assignment.cpp"
     "${CE_ROOT}/src/DeviceProfile/DeviceProfileEngine.cpp"
     "${CE_ROOT}/tests/Ctrl49MultiSynthTests.cpp"
 )
-target_compile_features(CEditorCtrl49MultiSynthTests PRIVATE cxx_std_23)
-target_compile_definitions(CEditorCtrl49MultiSynthTests PRIVATE
-    CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+target_compile_features(HoSTageCtrl49MultiSynthTests PRIVATE cxx_std_23)
+target_compile_definitions(HoSTageCtrl49MultiSynthTests PRIVATE
+    CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
 )
-target_include_directories(CEditorCtrl49MultiSynthTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorCtrl49MultiSynthTests PRIVATE juce::juce_core)
-add_test(NAME Ctrl49MultiSynth COMMAND CEditorCtrl49MultiSynthTests)
-ce_configure_test(CEditorCtrl49MultiSynthTests)
+target_include_directories(HoSTageCtrl49MultiSynthTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageCtrl49MultiSynthTests PRIVATE juce::juce_core)
+add_test(NAME Ctrl49MultiSynth COMMAND HoSTageCtrl49MultiSynthTests)
+ce_configure_test(HoSTageCtrl49MultiSynthTests)
 
 # CTRL49 preset bank: loads the sample bank, verifies patch -> Bank Select + Program Change
 # bytes across banks. No hardware.
-add_executable(CEditorCtrl49PresetBankTests
+add_executable(HoSTageCtrl49PresetBankTests
     "${CE_ROOT}/src/ControlSurface/Ctrl49Protocol.cpp"
     "${CE_ROOT}/src/ControlSurface/Ctrl49PresetBank.cpp"
     "${CE_ROOT}/tests/Ctrl49PresetBankTests.cpp"
 )
-target_compile_features(CEditorCtrl49PresetBankTests PRIVATE cxx_std_23)
-target_compile_definitions(CEditorCtrl49PresetBankTests PRIVATE
-    CEDITOR_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+target_compile_features(HoSTageCtrl49PresetBankTests PRIVATE cxx_std_23)
+target_compile_definitions(HoSTageCtrl49PresetBankTests PRIVATE
+    CONSPIRE_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
 )
-target_include_directories(CEditorCtrl49PresetBankTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorCtrl49PresetBankTests PRIVATE juce::juce_core)
-add_test(NAME Ctrl49PresetBank COMMAND CEditorCtrl49PresetBankTests)
-ce_configure_test(CEditorCtrl49PresetBankTests)
+target_include_directories(HoSTageCtrl49PresetBankTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageCtrl49PresetBankTests PRIVATE juce::juce_core)
+add_test(NAME Ctrl49PresetBank COMMAND HoSTageCtrl49PresetBankTests)
+ce_configure_test(HoSTageCtrl49PresetBankTests)
 
 # CTRL49 bare bridge demonstrator (Phase 2 end state). Windows-only transports; the
 # executable itself compiles everywhere (guarded), but the WinMM/KSPROPERTY backends are
@@ -1644,185 +1644,185 @@ endif()
 # provable on any machine with no real VST3 and no juce_audio_processors. Only the worker
 # executable below ever loads a third-party module, and never in the editor's process.
 
-add_executable(CEditorPluginCatalogTests
+add_executable(HoSTagePluginCatalogTests
     "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
     "${CE_ROOT}/tests/PluginCatalogTests.cpp"
 )
-target_compile_features(CEditorPluginCatalogTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPluginCatalogTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPluginCatalogTests PRIVATE juce::juce_core)
-add_test(NAME PluginCatalog COMMAND CEditorPluginCatalogTests)
-ce_configure_test(CEditorPluginCatalogTests)
+target_compile_features(HoSTagePluginCatalogTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePluginCatalogTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePluginCatalogTests PRIVATE juce::juce_core)
+add_test(NAME PluginCatalog COMMAND HoSTagePluginCatalogTests)
+ce_configure_test(HoSTagePluginCatalogTests)
 
-add_executable(CEditorSharedPropertiesTests
+add_executable(CONspireSharedPropertiesTests
     "${CE_ROOT}/tests/SharedPropertiesFileTests.cpp"
 )
-target_compile_features(CEditorSharedPropertiesTests PRIVATE cxx_std_23)
-target_include_directories(CEditorSharedPropertiesTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorSharedPropertiesTests PRIVATE juce::juce_data_structures)
-add_test(NAME SharedProperties COMMAND CEditorSharedPropertiesTests)
-ce_configure_test(CEditorSharedPropertiesTests)
+target_compile_features(CONspireSharedPropertiesTests PRIVATE cxx_std_23)
+target_include_directories(CONspireSharedPropertiesTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(CONspireSharedPropertiesTests PRIVATE juce::juce_data_structures)
+add_test(NAME SharedProperties COMMAND CONspireSharedPropertiesTests)
+ce_configure_test(CONspireSharedPropertiesTests)
 
-add_executable(CEditorVendorPresetTests
+add_executable(HoSTageVendorPresetTests
     "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
     "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     "${CE_ROOT}/tests/VendorPresetTests.cpp"
 )
-target_compile_features(CEditorVendorPresetTests PRIVATE cxx_std_23)
-target_include_directories(CEditorVendorPresetTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorVendorPresetTests PRIVATE juce::juce_core juce::juce_cryptography)
-add_test(NAME VendorPresets COMMAND CEditorVendorPresetTests)
-ce_configure_test(CEditorVendorPresetTests)
+target_compile_features(HoSTageVendorPresetTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageVendorPresetTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageVendorPresetTests PRIVATE juce::juce_core juce::juce_cryptography)
+add_test(NAME VendorPresets COMMAND HoSTageVendorPresetTests)
+ce_configure_test(HoSTageVendorPresetTests)
 
 # The library's read/write contract (§18.6.5). Separate from the vendor tests above because it
 # proves rules about FAILURE rather than about any format: a library that could not be read is
 # never written over by the empty library that failing to read it produced, and a change is never
-# lost to another CEditor process. Covers the JSON form and LibraryStore (SQLite): juce_core and
+# lost to another CONspire process. Covers the JSON form and LibraryStore (SQLite): juce_core and
 # ce_sqlite are the whole surface.
-add_executable(CEditorLibraryPersistenceTests
+add_executable(HoSTageLibraryPersistenceTests
     "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     "${CE_ROOT}/src/InstrumentHost/LibraryStore.cpp"
     "${CE_ROOT}/tests/LibraryPersistenceTests.cpp"
 )
-target_compile_features(CEditorLibraryPersistenceTests PRIVATE cxx_std_23)
-target_include_directories(CEditorLibraryPersistenceTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorLibraryPersistenceTests PRIVATE ce_sqlite juce::juce_core)
-add_test(NAME LibraryPersistence COMMAND CEditorLibraryPersistenceTests)
-ce_configure_test(CEditorLibraryPersistenceTests)
+target_compile_features(HoSTageLibraryPersistenceTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageLibraryPersistenceTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageLibraryPersistenceTests PRIVATE ce_sqlite juce::juce_core)
+add_test(NAME LibraryPersistence COMMAND HoSTageLibraryPersistenceTests)
+ce_configure_test(HoSTageLibraryPersistenceTests)
 
 # What the library costs to keep at the size it is designed for (12,000 presets): import, open, a
 # favourite click, an audition, a capture, searches, two instances. A measurement, not a test — no
 # add_test, and EXCLUDE_FROM_ALL so neither CI nor a plain build pays for it. See the source's header.
-add_executable(CEditorLibraryBench EXCLUDE_FROM_ALL
+add_executable(HoSTageLibraryBench EXCLUDE_FROM_ALL
     "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     "${CE_ROOT}/src/InstrumentHost/LibraryStore.cpp"
     "${CE_ROOT}/tests/LibraryBench.cpp"
 )
-target_include_directories(CEditorLibraryBench PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorLibraryBench PRIVATE ce_sqlite juce::juce_core)
-ce_configure_test(CEditorLibraryBench)
+target_include_directories(HoSTageLibraryBench PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageLibraryBench PRIVATE ce_sqlite juce::juce_core)
+ce_configure_test(HoSTageLibraryBench)
 
 # The licence document, its signature and the edition table (§19 "Trust", §20, §26.2, §27).
 # juce_cryptography is the only module beyond juce_core: RSAKey and SHA256, the two primitives
 # an offline signature check needs. No network, and nothing to link that could introduce one.
-add_executable(CEditorLicensingTests
+add_executable(HoSTageLicensingTests
     "${CE_ROOT}/src/Licensing/Licence.cpp"
     "${CE_ROOT}/src/Licensing/Entitlements.cpp"
     "${CE_ROOT}/src/Licensing/LicenceStore.cpp"
     "${CE_ROOT}/tests/LicensingTests.cpp"
 )
-target_compile_features(CEditorLicensingTests PRIVATE cxx_std_23)
-target_include_directories(CEditorLicensingTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorLicensingTests PRIVATE juce::juce_core juce::juce_cryptography)
-add_test(NAME Licensing COMMAND CEditorLicensingTests)
-ce_configure_test(CEditorLicensingTests)
+target_compile_features(HoSTageLicensingTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageLicensingTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageLicensingTests PRIVATE juce::juce_core juce::juce_cryptography)
+add_test(NAME Licensing COMMAND HoSTageLicensingTests)
+ce_configure_test(HoSTageLicensingTests)
 
 # The vendor's side of the licence system: generate a key pair, sign a licence, sign the sunset
 # unlock, verify what came out. A licensing system with no way to issue a licence is not one.
 # Not installed and not shipped — this is an operator tool, built on demand.
-add_executable(CEditorLicenceTool EXCLUDE_FROM_ALL
+add_executable(HoSTageLicenceTool EXCLUDE_FROM_ALL
     "${CE_ROOT}/src/Licensing/Licence.cpp"
     "${CE_ROOT}/tools/LicenceToolMain.cpp"
 )
-target_compile_features(CEditorLicenceTool PRIVATE cxx_std_23)
-target_include_directories(CEditorLicenceTool PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorLicenceTool PRIVATE juce::juce_core juce::juce_cryptography)
-ce_configure_test(CEditorLicenceTool)
+target_compile_features(HoSTageLicenceTool PRIVATE cxx_std_23)
+target_include_directories(HoSTageLicenceTool PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageLicenceTool PRIVATE juce::juce_core juce::juce_cryptography)
+ce_configure_test(HoSTageLicenceTool)
 
 # The stub is deliberately JUCE-free (pure std): it stands in for the worker in tests, and a
 # stub that could itself drag in module dependencies would defeat the point of having one.
-add_executable(CEditorScannerStub
+add_executable(HoSTageScannerStub
     "${CE_ROOT}/tests/ScannerStubMain.cpp"
 )
-target_compile_features(CEditorScannerStub PRIVATE cxx_std_23)
+target_compile_features(HoSTageScannerStub PRIVATE cxx_std_23)
 
-add_executable(CEditorPluginScannerCoordinatorTests
+add_executable(HoSTagePluginScannerCoordinatorTests
     "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
     "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"
     "${CE_ROOT}/tests/PluginScannerCoordinatorTests.cpp"
 )
-target_compile_features(CEditorPluginScannerCoordinatorTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPluginScannerCoordinatorTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPluginScannerCoordinatorTests PRIVATE juce::juce_core)
+target_compile_features(HoSTagePluginScannerCoordinatorTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePluginScannerCoordinatorTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePluginScannerCoordinatorTests PRIVATE juce::juce_core)
 add_test(NAME PluginScannerCoordinator
-         COMMAND CEditorPluginScannerCoordinatorTests $<TARGET_FILE:CEditorScannerStub>)
-ce_configure_test(CEditorPluginScannerCoordinatorTests)
+         COMMAND HoSTagePluginScannerCoordinatorTests $<TARGET_FILE:HoSTageScannerStub>)
+ce_configure_test(HoSTagePluginScannerCoordinatorTests)
 
 # Live plug-in isolation, slice 1: the versioned worker control protocol. This is a pure
 # juce_core test and deliberately does not claim the processor proxy/data plane is complete.
-add_executable(CEditorPluginWorkerProtocolTests
+add_executable(HoSTagePluginWorkerProtocolTests
     "${CE_ROOT}/tests/PluginWorkerProtocolTests.cpp"
 )
-target_compile_features(CEditorPluginWorkerProtocolTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPluginWorkerProtocolTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPluginWorkerProtocolTests PRIVATE juce::juce_core)
-add_test(NAME PluginWorkerProtocol COMMAND CEditorPluginWorkerProtocolTests)
-ce_configure_test(CEditorPluginWorkerProtocolTests)
+target_compile_features(HoSTagePluginWorkerProtocolTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePluginWorkerProtocolTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePluginWorkerProtocolTests PRIVATE juce::juce_core)
+add_test(NAME PluginWorkerProtocol COMMAND HoSTagePluginWorkerProtocolTests)
+ce_configure_test(HoSTagePluginWorkerProtocolTests)
 
 # Live plug-in isolation, slice 2: the fixed double-buffer layout and MIDI codec. This remains
 # process-free, so malformed blocks and sequence fencing can be proved without a VST or worker.
-add_executable(CEditorPluginWorkerDataPlaneTests
+add_executable(HoSTagePluginWorkerDataPlaneTests
     "${CE_ROOT}/tests/PluginWorkerDataPlaneTests.cpp"
 )
-target_compile_features(CEditorPluginWorkerDataPlaneTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPluginWorkerDataPlaneTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPluginWorkerDataPlaneTests PRIVATE
+target_compile_features(HoSTagePluginWorkerDataPlaneTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePluginWorkerDataPlaneTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePluginWorkerDataPlaneTests PRIVATE
     juce::juce_core
     juce::juce_audio_basics
 )
-add_test(NAME PluginWorkerDataPlane COMMAND CEditorPluginWorkerDataPlaneTests)
-ce_configure_test(CEditorPluginWorkerDataPlaneTests)
+add_test(NAME PluginWorkerDataPlane COMMAND HoSTagePluginWorkerDataPlaneTests)
+ce_configure_test(HoSTagePluginWorkerDataPlaneTests)
 
 # The architecture reader is independent of JUCE and can be checked cheaply on Windows.
-add_executable(CEditorMachOArchitecturesTests "${CE_ROOT}/tests/MachOArchitecturesTests.cpp")
-target_compile_features(CEditorMachOArchitecturesTests PRIVATE cxx_std_20)
-target_include_directories(CEditorMachOArchitecturesTests PRIVATE "${CE_ROOT}/src")
-add_test(NAME MachOArchitectures COMMAND CEditorMachOArchitecturesTests)
+add_executable(CONspireMachOArchitecturesTests "${CE_ROOT}/tests/MachOArchitecturesTests.cpp")
+target_compile_features(CONspireMachOArchitecturesTests PRIVATE cxx_std_20)
+target_include_directories(CONspireMachOArchitecturesTests PRIVATE "${CE_ROOT}/src")
+add_test(NAME MachOArchitectures COMMAND CONspireMachOArchitecturesTests)
 
 if(APPLE)
-    add_executable(CEditorPluginWorkerMacTransportTests
+    add_executable(HoSTagePluginWorkerMacTransportTests
         "${CE_ROOT}/tests/PluginWorkerMacTransportTests.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp")
-    target_compile_features(CEditorPluginWorkerMacTransportTests PRIVATE cxx_std_23)
-    target_include_directories(CEditorPluginWorkerMacTransportTests PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorPluginWorkerMacTransportTests PRIVATE juce::juce_core juce::juce_audio_basics)
-    ce_configure_test(CEditorPluginWorkerMacTransportTests)
-    add_test(NAME PluginWorkerMacTransport COMMAND CEditorPluginWorkerMacTransportTests)
+    target_compile_features(HoSTagePluginWorkerMacTransportTests PRIVATE cxx_std_23)
+    target_include_directories(HoSTagePluginWorkerMacTransportTests PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(HoSTagePluginWorkerMacTransportTests PRIVATE juce::juce_core juce::juce_audio_basics)
+    ce_configure_test(HoSTagePluginWorkerMacTransportTests)
+    add_test(NAME PluginWorkerMacTransport COMMAND HoSTagePluginWorkerMacTransportTests)
     set_tests_properties(PluginWorkerMacTransport PROPERTIES TIMEOUT 30)
 endif()
 
 # Live plug-in isolation, slice 3: proxy-side one-block pipelining and bounded failure policy.
-add_executable(CEditorPluginWorkerBlockBridgeTests
+add_executable(HoSTagePluginWorkerBlockBridgeTests
     "${CE_ROOT}/tests/PluginWorkerBlockBridgeTests.cpp"
 )
-target_compile_features(CEditorPluginWorkerBlockBridgeTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPluginWorkerBlockBridgeTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPluginWorkerBlockBridgeTests PRIVATE
+target_compile_features(HoSTagePluginWorkerBlockBridgeTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePluginWorkerBlockBridgeTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePluginWorkerBlockBridgeTests PRIVATE
     juce::juce_core
     juce::juce_audio_basics
 )
-add_test(NAME PluginWorkerBlockBridge COMMAND CEditorPluginWorkerBlockBridgeTests)
-ce_configure_test(CEditorPluginWorkerBlockBridgeTests)
+add_test(NAME PluginWorkerBlockBridge COMMAND HoSTagePluginWorkerBlockBridgeTests)
+ce_configure_test(HoSTagePluginWorkerBlockBridgeTests)
 
 if (WIN32)
     # End-to-end process boundary: the stub can process, exit or hang on demand. The test drives
     # the same IsolatedPluginProxy shipped by the product and proves the host process survives.
-    add_executable(CEditorPluginWorkerCrashStub
+    add_executable(HoSTagePluginWorkerCrashStub
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerCrashReporter.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
         "${CE_ROOT}/tests/PluginWorkerCrashStubMain.cpp"
     )
-    target_compile_features(CEditorPluginWorkerCrashStub PRIVATE cxx_std_23)
-    target_include_directories(CEditorPluginWorkerCrashStub PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorPluginWorkerCrashStub PRIVATE
+    target_compile_features(HoSTagePluginWorkerCrashStub PRIVATE cxx_std_23)
+    target_include_directories(HoSTagePluginWorkerCrashStub PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(HoSTagePluginWorkerCrashStub PRIVATE
         juce::juce_core
         juce::juce_audio_basics
         juce::juce_audio_processors
         $<$<PLATFORM_ID:Windows>:dbghelp>
     )
-    ce_configure_test(CEditorPluginWorkerCrashStub)
+    ce_configure_test(HoSTagePluginWorkerCrashStub)
 
-    add_executable(CEditorPluginWorkerIsolationTests
+    add_executable(HoSTagePluginWorkerIsolationTests
         "${CE_ROOT}/src/Performance/PatternModel.cpp"
         "${CE_ROOT}/src/Performance/PatternCompiler.cpp"
         "${CE_ROOT}/src/Performance/PerformanceEngine.cpp"
@@ -1833,12 +1833,12 @@ if (WIN32)
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
         "${CE_ROOT}/tests/PluginWorkerIsolationTests.cpp"
     )
-    target_compile_features(CEditorPluginWorkerIsolationTests PRIVATE cxx_std_23)
-    target_compile_definitions(CEditorPluginWorkerIsolationTests PRIVATE
+    target_compile_features(HoSTagePluginWorkerIsolationTests PRIVATE cxx_std_23)
+    target_compile_definitions(HoSTagePluginWorkerIsolationTests PRIVATE
         JUCE_MODAL_LOOPS_PERMITTED=1
     )
-    target_include_directories(CEditorPluginWorkerIsolationTests PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorPluginWorkerIsolationTests PRIVATE
+    target_include_directories(HoSTagePluginWorkerIsolationTests PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(HoSTagePluginWorkerIsolationTests PRIVATE
         juce::juce_core
         juce::juce_cryptography
         juce::juce_audio_processors
@@ -1846,9 +1846,9 @@ if (WIN32)
         juce::juce_gui_basics
     )
     add_test(NAME PluginWorkerIsolation
-             COMMAND CEditorPluginWorkerIsolationTests $<TARGET_FILE:CEditorPluginWorkerCrashStub>)
+             COMMAND HoSTagePluginWorkerIsolationTests $<TARGET_FILE:HoSTagePluginWorkerCrashStub>)
     set_tests_properties(PluginWorkerIsolation PROPERTIES TIMEOUT 60)
-    ce_configure_test(CEditorPluginWorkerIsolationTests)
+    ce_configure_test(HoSTagePluginWorkerIsolationTests)
 endif()
 
 # The rack: document model, per-part MIDI gate, and the live graph host. Split by dependency
@@ -1856,51 +1856,51 @@ endif()
 # the filter core is juce_core + juce_audio_basics (all the ordering rules, no X11 anywhere),
 # and only the host tests — which drive the REAL AudioProcessorGraph with stub instruments —
 # need juce_audio_processors, with the same Linux X11/ALSA dev-package story as
-# CEditorPanelParametersTests.
-add_executable(CEditorRackModelTests
+# CONspirePanelParametersTests.
+add_executable(HoSTageRackModelTests
     "${CE_ROOT}/src/Performance/PatternModel.cpp"
     "${CE_ROOT}/src/InstrumentHost/RackModel.cpp"
     "${CE_ROOT}/tests/RackModelTests.cpp"
 )
-target_compile_features(CEditorRackModelTests PRIVATE cxx_std_23)
-target_include_directories(CEditorRackModelTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorRackModelTests PRIVATE juce::juce_core)
-add_test(NAME RackModel COMMAND CEditorRackModelTests)
-ce_configure_test(CEditorRackModelTests)
+target_compile_features(HoSTageRackModelTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageRackModelTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageRackModelTests PRIVATE juce::juce_core)
+add_test(NAME RackModel COMMAND HoSTageRackModelTests)
+ce_configure_test(HoSTageRackModelTests)
 
-add_executable(CEditorPartMidiFilterTests
+add_executable(HoSTagePartMidiFilterTests
     "${CE_ROOT}/tests/PartMidiFilterTests.cpp"
 )
-target_compile_features(CEditorPartMidiFilterTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPartMidiFilterTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPartMidiFilterTests PRIVATE
+target_compile_features(HoSTagePartMidiFilterTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePartMidiFilterTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePartMidiFilterTests PRIVATE
     juce::juce_core
     juce::juce_audio_basics
 )
-add_test(NAME PartMidiFilter COMMAND CEditorPartMidiFilterTests)
-ce_configure_test(CEditorPartMidiFilterTests)
+add_test(NAME PartMidiFilter COMMAND HoSTagePartMidiFilterTests)
+ce_configure_test(HoSTagePartMidiFilterTests)
 
 # The Stage 6 performance system: one transport, one compiled event model, one scheduler —
 # plus the arpeggiator and MIDI FX that are modes over it rather than clocks of their own.
 # juce_audio_basics is the whole dependency, so the timing arithmetic that decides where beat
 # three lands is provable on any machine rather than only on a Windows audio device.
-add_executable(CEditorPerformanceEngineTests
+add_executable(HoSTagePerformanceEngineTests
     "${CE_ROOT}/src/Performance/PatternModel.cpp"
     "${CE_ROOT}/src/Performance/PatternCompiler.cpp"
     "${CE_ROOT}/src/Performance/PerformanceEngine.cpp"
     "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
     "${CE_ROOT}/tests/PerformanceEngineTests.cpp"
 )
-target_compile_features(CEditorPerformanceEngineTests PRIVATE cxx_std_23)
-target_include_directories(CEditorPerformanceEngineTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorPerformanceEngineTests PRIVATE
+target_compile_features(HoSTagePerformanceEngineTests PRIVATE cxx_std_23)
+target_include_directories(HoSTagePerformanceEngineTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTagePerformanceEngineTests PRIVATE
     juce::juce_core
     juce::juce_audio_basics
 )
-add_test(NAME PerformanceEngine COMMAND CEditorPerformanceEngineTests)
-ce_configure_test(CEditorPerformanceEngineTests)
+add_test(NAME PerformanceEngine COMMAND HoSTagePerformanceEngineTests)
+ce_configure_test(HoSTagePerformanceEngineTests)
 
-add_executable(CEditorRackHostTests
+add_executable(HoSTageRackHostTests
     "${CE_ROOT}/src/Performance/PatternModel.cpp"
     "${CE_ROOT}/src/Performance/PatternCompiler.cpp"
     "${CE_ROOT}/src/Performance/PerformanceEngine.cpp"
@@ -1909,20 +1909,20 @@ add_executable(CEditorRackHostTests
     "${CE_ROOT}/src/Performance/MidiInsertRack.cpp"
     "${CE_ROOT}/tests/RackHostTests.cpp"
 )
-target_compile_features(CEditorRackHostTests PRIVATE cxx_std_23)
-target_include_directories(CEditorRackHostTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorRackHostTests PRIVATE
+target_compile_features(HoSTageRackHostTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageRackHostTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageRackHostTests PRIVATE
     juce::juce_audio_formats
     juce::juce_core
     juce::juce_audio_processors
 )
-add_test(NAME RackHost COMMAND CEditorRackHostTests)
-ce_configure_test(CEditorRackHostTests)
+add_test(NAME RackHost COMMAND HoSTageRackHostTests)
+ce_configure_test(HoSTageRackHostTests)
 
 # The service: the whole "instrumentHost" bridge command surface, kept out of the handlers
 # file so it is provable here — command dispatch, session persistence, the load transaction
 # and scan orchestration, driven with the stub instantiator and the stub scanner worker.
-add_executable(CEditorInstrumentHostServiceTests
+add_executable(HoSTageInstrumentHostServiceTests
     "${CE_ROOT}/src/Performance/PatternModel.cpp"
     "${CE_ROOT}/src/Performance/PatternCompiler.cpp"
     "${CE_ROOT}/src/Performance/PerformanceEngine.cpp"
@@ -1965,10 +1965,10 @@ add_executable(CEditorInstrumentHostServiceTests
     "${CE_ROOT}/src/ControlSurface/SurfaceBrowse.cpp"
     "${CE_ROOT}/tests/InstrumentHostServiceTests.cpp"
 )
-target_compile_definitions(CEditorInstrumentHostServiceTests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
-target_compile_features(CEditorInstrumentHostServiceTests PRIVATE cxx_std_23)
-target_include_directories(CEditorInstrumentHostServiceTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorInstrumentHostServiceTests PRIVATE ce_sqlite
+target_compile_definitions(HoSTageInstrumentHostServiceTests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
+target_compile_features(HoSTageInstrumentHostServiceTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageInstrumentHostServiceTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageInstrumentHostServiceTests PRIVATE ce_sqlite
     juce::juce_core
     juce::juce_cryptography
     juce::juce_audio_utils   # AudioProcessorPlayer for the service's preview audio engine
@@ -1980,14 +1980,14 @@ target_link_libraries(CEditorInstrumentHostServiceTests PRIVATE ce_sqlite
     $<$<PLATFORM_ID:Windows>:winmm>
 )
 add_test(NAME InstrumentHostService
-         COMMAND CEditorInstrumentHostServiceTests $<TARGET_FILE:CEditorScannerStub>)
-ce_configure_test(CEditorInstrumentHostServiceTests)
+         COMMAND HoSTageInstrumentHostServiceTests $<TARGET_FILE:HoSTageScannerStub>)
+ce_configure_test(HoSTageInstrumentHostServiceTests)
 
 # The out-of-process auditioner's protocol and its recovery (Sound Browser Stage B2). Runs
 # against the same stub worker the scan coordinator uses, so a plug-in that dies on one preset,
 # hangs, never loads or prints its own noise are all reproducible on a machine with no VST3 at
 # all. What a REAL plug-in sounds like is Gate S's question, not this one's.
-add_executable(CEditorSonicAnalysisWorkerTests
+add_executable(HoSTageSonicAnalysisWorkerTests
     "${CE_ROOT}/src/InstrumentHost/SonicAnalysisWorker.cpp"
     "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
     "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
@@ -1995,9 +1995,9 @@ add_executable(CEditorSonicAnalysisWorkerTests
     "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     "${CE_ROOT}/tests/SonicAnalysisWorkerTests.cpp"
 )
-target_compile_features(CEditorSonicAnalysisWorkerTests PRIVATE cxx_std_23)
-target_include_directories(CEditorSonicAnalysisWorkerTests PRIVATE "${CE_ROOT}/src")
-target_link_libraries(CEditorSonicAnalysisWorkerTests PRIVATE
+target_compile_features(HoSTageSonicAnalysisWorkerTests PRIVATE cxx_std_23)
+target_include_directories(HoSTageSonicAnalysisWorkerTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(HoSTageSonicAnalysisWorkerTests PRIVATE
     juce::juce_core
     juce::juce_cryptography
     juce::juce_audio_processors
@@ -2005,8 +2005,8 @@ target_link_libraries(CEditorSonicAnalysisWorkerTests PRIVATE
     juce::juce_dsp
 )
 add_test(NAME SonicAnalysisWorker
-         COMMAND CEditorSonicAnalysisWorkerTests $<TARGET_FILE:CEditorScannerStub>)
-ce_configure_test(CEditorSonicAnalysisWorkerTests)
+         COMMAND HoSTageSonicAnalysisWorkerTests $<TARGET_FILE:HoSTageScannerStub>)
+ce_configure_test(HoSTageSonicAnalysisWorkerTests)
 
 # Characterise the existing JSON reader and writer without touching saved documents.
 add_executable(MoValueCorpusTests "${CE_ROOT}/tests/MoValueCorpusTests.cpp")
@@ -2020,9 +2020,9 @@ set_tests_properties(MoValueCorpus PROPERTIES WORKING_DIRECTORY "${CE_ROOT}")
 # means nothing. It is the gate somebody runs by hand — see docs/verify-end-to-end.md — and it
 # is the only thing that can say whether the auditioner's numbers describe the sound or the
 # probe. Needs VST3 hosting, so it carries the same defines the scanner worker does.
-option(CEDITOR_REAL_PLUGIN_CHECK "Build the Sound Browser's real-VST3 verification gate" OFF)
-if (CEDITOR_REAL_PLUGIN_CHECK)
-    add_executable(CEditorRealPluginCheck
+option(HOSTAGE_REAL_PLUGIN_CHECK "Build the Sound Browser's real-VST3 verification gate" OFF)
+if (HOSTAGE_REAL_PLUGIN_CHECK)
+    add_executable(HoSTageRealPluginCheck
         "${CE_ROOT}/src/Performance/PatternModel.cpp"
         "${CE_ROOT}/src/Performance/PatternCompiler.cpp"
         "${CE_ROOT}/src/Performance/PerformanceEngine.cpp"
@@ -2065,8 +2065,8 @@ if (CEDITOR_REAL_PLUGIN_CHECK)
         "${CE_ROOT}/src/InstrumentHost/LibraryStore.cpp"
         "${CE_ROOT}/tests/RealPluginCheck.cpp"
     )
-    target_compile_features(CEditorRealPluginCheck PRIVATE cxx_std_23)
-    target_compile_definitions(CEditorRealPluginCheck PRIVATE
+    target_compile_features(HoSTageRealPluginCheck PRIVATE cxx_std_23)
+    target_compile_definitions(HoSTageRealPluginCheck PRIVATE
         JUCE_PLUGINHOST_VST3=1
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
@@ -2075,8 +2075,8 @@ if (CEDITOR_REAL_PLUGIN_CHECK)
         # the loop itself, which is what runDispatchLoopUntil needs.
         JUCE_MODAL_LOOPS_PERMITTED=1
     )
-    target_include_directories(CEditorRealPluginCheck PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorRealPluginCheck PRIVATE ce_sqlite
+    target_include_directories(HoSTageRealPluginCheck PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(HoSTageRealPluginCheck PRIVATE ce_sqlite
         juce::juce_core
         juce::juce_cryptography
         juce::juce_audio_utils
@@ -2088,16 +2088,16 @@ endif()
 # A DAW, as far as the player's webview can tell: several copies of an exported player plug-in in
 # one process, every editor opened, closed and reopened, and a second process beside them, each
 # panel checked to have come up (tests/WebViewEngineProbe.cpp says how). It is what the shared
-# WebView2 engine switch (CEDITOR_WEBVIEW2_SHARED, docs/webview2-profiles.md) is tried with. Not a
+# WebView2 engine switch (CONSPIRE_WEBVIEW2_SHARED, docs/webview2-profiles.md) is tried with. Not a
 # ctest, for the reason the check above is not: it needs an exported plug-in, and a desktop.
-option(CEDITOR_WEBVIEW_ENGINE_PROBE "Build the webview engine probe (player copies in one process)" OFF)
-if (CEDITOR_WEBVIEW_ENGINE_PROBE)
-    add_executable(CEditorWebViewEngineProbe
+option(CONSPIRE_WEBVIEW_ENGINE_PROBE "Build the webview engine probe (player copies in one process)" OFF)
+if (CONSPIRE_WEBVIEW_ENGINE_PROBE)
+    add_executable(CONspireWebViewEngineProbe
         "${CE_ROOT}/tests/WebViewEngineProbe.cpp"
         "${CE_ROOT}/src/WebViewProfileFolders.cpp"
     )
-    target_compile_features(CEditorWebViewEngineProbe PRIVATE cxx_std_23)
-    target_compile_definitions(CEditorWebViewEngineProbe PRIVATE
+    target_compile_features(CONspireWebViewEngineProbe PRIVATE cxx_std_23)
+    target_compile_definitions(CONspireWebViewEngineProbe PRIVATE
         JUCE_PLUGINHOST_VST3=1
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
@@ -2105,8 +2105,8 @@ if (CEDITOR_WEBVIEW_ENGINE_PROBE)
         # A console program turning the message loop itself, as the check above does.
         JUCE_MODAL_LOOPS_PERMITTED=1
     )
-    target_include_directories(CEditorWebViewEngineProbe PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorWebViewEngineProbe PRIVATE
+    target_include_directories(CONspireWebViewEngineProbe PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(CONspireWebViewEngineProbe PRIVATE
         juce::juce_audio_processors
         juce::juce_gui_basics
         $<$<PLATFORM_ID:Windows>:psapi>
@@ -2114,59 +2114,59 @@ if (CEDITOR_WEBVIEW_ENGINE_PROBE)
     )
 endif()
 
-# The worker. Deliberately OUTSIDE the CEDITOR_BUILD_APP block: it needs none of what that
+# The worker. Deliberately OUTSIDE the CONSPIRE_BUILD_APP block: it needs none of what that
 # block exists to gate (no WebView2, no juceaide, no BinaryData) — juce_audio_processors with
 # VST3 hosting is its whole dependency, and that compiles on Linux too, given the same X11/ALSA
-# dev packages CEditorPanelParametersTests already needs. Default follows the app because the
-# worker ships beside it; -DCEDITOR_SCANNER_WORKER=ON builds it anywhere for verification.
-option(CEDITOR_SCANNER_WORKER "Build the out-of-process VST3 scanner helper (CEditorPluginScanner)" ${CEDITOR_BUILD_APP_DEFAULT})
-if (CEDITOR_SCANNER_WORKER)
+# dev packages CONspirePanelParametersTests already needs. Default follows the app because the
+# worker ships beside it; -DHOSTAGE_SCANNER_WORKER=ON builds it anywhere for verification.
+option(HOSTAGE_SCANNER_WORKER "Build the out-of-process VST3 scanner helper (HoSTagePluginScanner)" ${CONSPIRE_BUILD_APP_DEFAULT})
+if (HOSTAGE_SCANNER_WORKER)
     # It is the audition worker as well now (Stage B2): the same argument that keeps a module's
     # SCAN out of the editor keeps its presets' PLAYBACK out of it, and one helper beside the
     # app is one thing to ship, sign and find.
-    add_executable(CEditorPluginScanner
+    add_executable(HoSTagePluginScanner
         "${CE_ROOT}/src/InstrumentHost/ScannerWorkerMain.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicAnalysisJob.cpp"
         "${CE_ROOT}/src/InstrumentHost/SonicProbe.cpp"
         "${CE_ROOT}/src/InstrumentHost/SnapshotStore.cpp"
         "${CE_ROOT}/src/InstrumentHost/Library.cpp"
     )
-    target_compile_features(CEditorPluginScanner PRIVATE cxx_std_23)
+    target_compile_features(HoSTagePluginScanner PRIVATE cxx_std_23)
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        target_sources(CEditorPluginScanner PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
-        target_include_directories(CEditorPluginScanner PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
+        target_sources(HoSTagePluginScanner PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
+        target_include_directories(HoSTagePluginScanner PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
     endif()
-    target_compile_definitions(CEditorPluginScanner PRIVATE
+    target_compile_definitions(HoSTagePluginScanner PRIVATE
         JUCE_PLUGINHOST_VST3=1
         $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STANDALONE_APPLICATION=1
     )
-    target_include_directories(CEditorPluginScanner PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorPluginScanner PRIVATE
+    target_include_directories(HoSTagePluginScanner PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(HoSTagePluginScanner PRIVATE
         juce::juce_audio_processors
         juce::juce_audio_formats   # the snapshot it keeps is a FLAC
         juce::juce_dsp             # the spectrum it measures is an FFT
         juce::juce_cryptography)   # library.cpp fingerprints
-    message(STATUS "CEditor: VST3 scanner worker ENABLED (CEditorPluginScanner).")
+    message(STATUS "CONspire: VST3 scanner worker ENABLED (HoSTagePluginScanner).")
 endif()
 
 # The persistent live worker uses platform shared memory and wake endpoints. Unlike the scanner
 # it owns one prepared processor and stays alive for audio. The macOS path awaits native testing.
-option(CEDITOR_PLUGIN_WORKER "Build the crash-isolated live VST3 worker (CEditorPluginWorker)" ${CEDITOR_BUILD_APP_DEFAULT})
-if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-    add_executable(CEditorPluginWorker
+option(HOSTAGE_PLUGIN_WORKER "Build the crash-isolated live VST3 worker (HoSTagePluginWorker)" ${CONSPIRE_BUILD_APP_DEFAULT})
+if (HOSTAGE_PLUGIN_WORKER AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    add_executable(HoSTagePluginWorker
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerMain.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerCrashReporter.cpp"
         "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
     )
-    target_compile_features(CEditorPluginWorker PRIVATE cxx_std_23)
+    target_compile_features(HoSTagePluginWorker PRIVATE cxx_std_23)
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        target_sources(CEditorPluginWorker PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
-        target_include_directories(CEditorPluginWorker PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
+        target_sources(HoSTagePluginWorker PRIVATE "${CE_ROOT}/src/InstrumentHost/ClapWorkerHost.cpp")
+        target_include_directories(HoSTagePluginWorker PRIVATE "${CE_ROOT}/thirdparty/clap-juce-extensions/clap-libs/clap/include")
     endif()
-    target_compile_definitions(CEditorPluginWorker PRIVATE
+    target_compile_definitions(HoSTagePluginWorker PRIVATE
         JUCE_PLUGINHOST_VST3=1
         $<$<PLATFORM_ID:Linux>:JUCE_PLUGINHOST_LV2=1>
         JUCE_WEB_BROWSER=0
@@ -2174,41 +2174,41 @@ if (CEDITOR_PLUGIN_WORKER AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Lin
         JUCE_STANDALONE_APPLICATION=1
         JUCE_MODAL_LOOPS_PERMITTED=1
     )
-    target_include_directories(CEditorPluginWorker PRIVATE "${CE_ROOT}/src")
-    target_link_libraries(CEditorPluginWorker PRIVATE
+    target_include_directories(HoSTagePluginWorker PRIVATE "${CE_ROOT}/src")
+    target_link_libraries(HoSTagePluginWorker PRIVATE
         juce::juce_audio_processors
         juce::juce_gui_basics
         $<$<PLATFORM_ID:Windows>:dbghelp>
     )
-    ce_enable_private_release_symbols(CEditorPluginWorker)
-    foreach(host_target CEditor CEHostStandalone CEHostVST3 CEHostVST3_VST3 Ctrl49RackDemo)
+    ce_enable_private_release_symbols(HoSTagePluginWorker)
+    foreach(host_target CONspire CEHostStandalone CEHostVST3 CEHostVST3_VST3 Ctrl49RackDemo)
         if (TARGET ${host_target})
-            add_dependencies(${host_target} CEditorPluginWorker)
+            add_dependencies(${host_target} HoSTagePluginWorker)
             add_custom_command(TARGET ${host_target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "$<TARGET_FILE:CEditorPluginWorker>"
-                    "$<TARGET_FILE_DIR:${host_target}>/$<TARGET_FILE_NAME:CEditorPluginWorker>"
+                    "$<TARGET_FILE:HoSTagePluginWorker>"
+                    "$<TARGET_FILE_DIR:${host_target}>/$<TARGET_FILE_NAME:HoSTagePluginWorker>"
                 COMMENT "Staging the live plug-in worker beside ${host_target}"
             )
         endif()
     endforeach()
-    message(STATUS "CEditor: live VST3 worker ENABLED (CEditorPluginWorker).")
-elseif (CEDITOR_PLUGIN_WORKER)
-    message(STATUS "CEditor: live VST3 worker is unavailable on this platform.")
+    message(STATUS "CONspire: live VST3 worker ENABLED (HoSTagePluginWorker).")
+elseif (HOSTAGE_PLUGIN_WORKER)
+    message(STATUS "CONspire: live VST3 worker is unavailable on this platform.")
 endif()
 
 # A machine-dependent acceptance harness for the real scanner -> worker -> VST3 path. It is
 # default-off and deliberately absent from CTest: installed plug-ins may require a licence,
 # show first-run UI or be unsuitable for unattended CI. Enabling this option adds one explicit
 # target and makes its build pull in the exact scanner and worker binaries it exercises.
-option(CEDITOR_REAL_VST_SMOKE
+option(HOSTAGE_REAL_VST_SMOKE
     "Add the opt-in real-VST3 isolated-worker acceptance harness (never a default CTest)" OFF)
-if (CEDITOR_REAL_VST_SMOKE)
+if (HOSTAGE_REAL_VST_SMOKE)
     if (NOT WIN32 AND NOT APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "The isolation smoke test requires a supported live worker.")
-    elseif (NOT TARGET CEditorPluginScanner OR NOT TARGET CEditorPluginWorker)
+    elseif (NOT TARGET HoSTagePluginScanner OR NOT TARGET HoSTagePluginWorker)
         message(FATAL_ERROR
-            "CEDITOR_REAL_VST_SMOKE requires CEDITOR_SCANNER_WORKER=ON and CEDITOR_PLUGIN_WORKER=ON.")
+            "HOSTAGE_REAL_VST_SMOKE requires HOSTAGE_SCANNER_WORKER=ON and HOSTAGE_PLUGIN_WORKER=ON.")
     else()
         juce_add_plugin(PackageSmokeInstrument PRODUCT_NAME "PackageSmokeInstrument"
             COMPANY_NAME HoSTage PLUGIN_MANUFACTURER_CODE Hstg PLUGIN_CODE TstI
@@ -2217,56 +2217,56 @@ if (CEDITOR_REAL_VST_SMOKE)
         target_sources(PackageSmokeInstrument PRIVATE "${CE_ROOT}/tests/PackageSmokeInstrument.cpp")
         target_compile_definitions(PackageSmokeInstrument PUBLIC JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
         target_link_libraries(PackageSmokeInstrument PRIVATE juce::juce_audio_processors)
-        add_executable(CEditorPluginWorkerRealVstSmoke EXCLUDE_FROM_ALL
+        add_executable(HoSTagePluginWorkerRealVstSmoke EXCLUDE_FROM_ALL
             "${CE_ROOT}/src/InstrumentHost/PluginCatalog.cpp"
             "${CE_ROOT}/src/InstrumentHost/PluginScannerCoordinator.cpp"
             "${CE_ROOT}/src/InstrumentHost/IsolatedPluginProxy.cpp"
             "${CE_ROOT}/src/InstrumentHost/PluginWorkerSharedMemory.cpp"
             "${CE_ROOT}/tests/PluginWorkerRealVstSmokeMain.cpp"
         )
-        target_compile_definitions(CEditorPluginWorkerRealVstSmoke PRIVATE
+        target_compile_definitions(HoSTagePluginWorkerRealVstSmoke PRIVATE
             JUCE_PLUGINHOST_VST3=0
             JUCE_MODAL_LOOPS_PERMITTED=1
         )
-        target_include_directories(CEditorPluginWorkerRealVstSmoke PRIVATE "${CE_ROOT}/src")
-        target_link_libraries(CEditorPluginWorkerRealVstSmoke PRIVATE
+        target_include_directories(HoSTagePluginWorkerRealVstSmoke PRIVATE "${CE_ROOT}/src")
+        target_link_libraries(HoSTagePluginWorkerRealVstSmoke PRIVATE
             juce::juce_core
             juce::juce_cryptography
             juce::juce_audio_processors
             juce::juce_gui_basics
         )
-        add_dependencies(CEditorPluginWorkerRealVstSmoke
-            CEditorPluginScanner CEditorPluginWorker)
-        ce_configure_test(CEditorPluginWorkerRealVstSmoke)
+        add_dependencies(HoSTagePluginWorkerRealVstSmoke
+            HoSTagePluginScanner HoSTagePluginWorker)
+        ce_configure_test(HoSTagePluginWorkerRealVstSmoke)
         message(STATUS
-            "CEditor: opt-in real-VST3 isolation smoke target ENABLED (not registered with CTest).")
+            "CONspire: opt-in real-VST3 isolation smoke target ENABLED (not registered with CTest).")
     endif()
 endif()
 
 # --- Panel scripting runtime (Milestone 1): Lua (Sol3) + JavaScript (juce_javascript) ----------
-# OFF by default so the existing build is unaffected. Turn on with -DCEDITOR_SCRIPTING=ON.
-# After enabling, add `ceditor_scripting` to the link libraries of whichever target hosts scripts
-# (CEditor for live authoring; CEditorPlayer / CEditorPlayerVST for export) and call into
-# ceditor::scripting::ScriptRuntime from the bridge / player host (see CE/src/Scripting/README.md).
-option(CEDITOR_SCRIPTING "Build the panel scripting runtime (Lua via Sol3 + JS via juce_javascript)" OFF)
+# OFF by default so the existing build is unaffected. Turn on with -DCONSPIRE_SCRIPTING=ON.
+# After enabling, add `conspire_scripting` to the link libraries of whichever target hosts scripts
+# (CONspire for live authoring; CONspirePlayer / CONspirePlayerVST for export) and call into
+# conspire::scripting::ScriptRuntime from the bridge / player host (see CE/src/Scripting/README.md).
+option(CONSPIRE_SCRIPTING "Build the panel scripting runtime (Lua via Sol3 + JS via juce_javascript)" OFF)
 
 # Optional THIRD language for the window-closed runtime: REAL embedded CPython (native, full stdlib).
 # OFF by default — it links libpython and adds ~the size of a CPython runtime + stdlib to the export,
-# so it's opt-in per the user's "show the MB cost" requirement. Requires CEDITOR_SCRIPTING.
+# so it's opt-in per the user's "show the MB cost" requirement. Requires CONSPIRE_SCRIPTING.
 # Needs a Python dev install discoverable by find_package(Python3 ... Development.Embed).
 # Point at a specific interpreter with -DPython3_EXECUTABLE=... if CMake picks the wrong one.
-option(CEDITOR_PYTHON "Embed native CPython (full stdlib) as a third window-closed script language" OFF)
+option(CONSPIRE_PYTHON "Embed native CPython (full stdlib) as a third window-closed script language" OFF)
 
 # Optional: load COMPILE-AT-EXPORT native handler modules (C++/C#/Java). No language runtime is
 # embedded — the exporter AOT-compiles each panel's handlers into a small native shared library that
-# the player loads via the flat C ABI in CE/src/Scripting/NativeHandlerAbi.h. Requires CEDITOR_SCRIPTING.
+# the player loads via the flat C ABI in CE/src/Scripting/NativeHandlerAbi.h. Requires CONSPIRE_SCRIPTING.
 # See CE/src/Scripting/native-handlers-design.md. OFF by default because it is per export: the exporter
 # passes ON only for a panel with such handlers (export-panel-vst3.mjs). Not unverified: CI configures
 # with it ON, so MSVC builds the loader into the tests and the GAIA plug-in it validates, and
 # verify-all.mjs --require builds and runs real C++, C# and Java modules against it on Windows.
-option(CEDITOR_NATIVE_HANDLERS "Load compile-at-export native handler modules (C++/C#/Java) in the player" OFF)
+option(CONSPIRE_NATIVE_HANDLERS "Load compile-at-export native handler modules (C++/C#/Java) in the player" OFF)
 
-if (CEDITOR_SCRIPTING)
+if (CONSPIRE_SCRIPTING)
     include(FetchContent)
 
     # walterschell/Lua (and some deps) ship a pre-3.5 cmake_minimum_required that CMake 4+ rejects.
@@ -2274,7 +2274,7 @@ if (CEDITOR_SCRIPTING)
 
     # Lua 5.4 — CMake-friendly mirror (provides the `lua_static` target). Adjust tag/source as needed.
     # Its own test registration is switched off: with enable_testing() on, it would add upstream's
-    # full interpreter testsuite (lua-testsuite) to OUR ctest run — not a CEditor test, and it fails
+    # full interpreter testsuite (lua-testsuite) to OUR ctest run — not a CONspire test, and it fails
     # when run outside upstream's harness.
     set(LUA_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(lua
@@ -2303,15 +2303,15 @@ if (CEDITOR_SCRIPTING)
         GIT_TAG        v3.3.0)
     FetchContent_MakeAvailable(sol2)
 
-    add_library(ceditor_scripting STATIC
+    add_library(conspire_scripting STATIC
         "${CE_ROOT}/src/Scripting/ScriptRuntime.cpp"
         "${CE_ROOT}/src/Scripting/LuaScriptEngine.cpp"
         "${CE_ROOT}/src/Scripting/JsScriptEngine.cpp"
     )
-    target_compile_features(ceditor_scripting PUBLIC cxx_std_23)
-    target_include_directories(ceditor_scripting PUBLIC "${CE_ROOT}/src")
-    target_compile_definitions(ceditor_scripting PUBLIC CEDITOR_SCRIPTING=1 SOL_ALL_SAFETIES_ON=1)
-    target_link_libraries(ceditor_scripting PUBLIC
+    target_compile_features(conspire_scripting PUBLIC cxx_std_23)
+    target_include_directories(conspire_scripting PUBLIC "${CE_ROOT}/src")
+    target_compile_definitions(conspire_scripting PUBLIC CONSPIRE_SCRIPTING=1 SOL_ALL_SAFETIES_ON=1)
+    target_link_libraries(conspire_scripting PUBLIC
         juce::juce_core
         juce::juce_data_structures
         juce::juce_javascript      # QuickJS-backed JS engine (JUCE 8)
@@ -2323,70 +2323,70 @@ if (CEDITOR_SCRIPTING)
     # "relocation R_X86_64_TPOFF32 ... recompile with -fPIC" (sol2's thread_local Lua state), and no
     # Linux .vst3, .clap or .lv2 could be built at all. Windows DLLs and macOS need nothing here and
     # CMake emits nothing for them. Found by building a plug-in to run pluginval against.
-    set_target_properties(ceditor_scripting lua_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set_target_properties(conspire_scripting lua_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     # --- Optional: native embedded CPython (third language, full stdlib) ---
-    if (CEDITOR_PYTHON)
+    if (CONSPIRE_PYTHON)
         # Development.Embed gives the libpython needed to embed an interpreter (vs. build a C extension).
         # 3.12 or later: each instance runs in an interpreter of its own, made with
         # Py_NewInterpreterFromConfig (PythonScriptEngine.cpp says why). The exporter bundles 3.13.
         find_package(Python3 3.12 COMPONENTS Development.Embed REQUIRED)
-        target_sources(ceditor_scripting PRIVATE "${CE_ROOT}/src/Scripting/PythonScriptEngine.cpp")
-        target_link_libraries(ceditor_scripting PUBLIC Python3::Python)
-        target_compile_definitions(ceditor_scripting PUBLIC CEDITOR_PYTHON=1)
-        message(STATUS "CEditor: native CPython ENABLED (Python3 ${Python3_VERSION} @ ${Python3_EXECUTABLE}).")
-        message(STATUS "CEditor: libpython = ${Python3_LIBRARIES}; stdlib = ${Python3_STDLIB}.")
+        target_sources(conspire_scripting PRIVATE "${CE_ROOT}/src/Scripting/PythonScriptEngine.cpp")
+        target_link_libraries(conspire_scripting PUBLIC Python3::Python)
+        target_compile_definitions(conspire_scripting PUBLIC CONSPIRE_PYTHON=1)
+        message(STATUS "CONspire: native CPython ENABLED (Python3 ${Python3_VERSION} @ ${Python3_EXECUTABLE}).")
+        message(STATUS "CONspire: libpython = ${Python3_LIBRARIES}; stdlib = ${Python3_STDLIB}.")
 
         # Python smoke test: loads + dispatches a real python script through the embedded interpreter.
-        add_executable(CEditorPythonScriptTests "${CE_ROOT}/tests/PythonScriptEngineTests.cpp")
-        target_link_libraries(CEditorPythonScriptTests PRIVATE ceditor_scripting juce::juce_core)
-        target_include_directories(CEditorPythonScriptTests PRIVATE "${CE_ROOT}/src")
-        add_test(NAME PythonScriptEngine COMMAND CEditorPythonScriptTests)
-ce_configure_test(CEditorPythonScriptTests)
+        add_executable(CONspirePythonScriptTests "${CE_ROOT}/tests/PythonScriptEngineTests.cpp")
+        target_link_libraries(CONspirePythonScriptTests PRIVATE conspire_scripting juce::juce_core)
+        target_include_directories(CONspirePythonScriptTests PRIVATE "${CE_ROOT}/src")
+        add_test(NAME PythonScriptEngine COMMAND CONspirePythonScriptTests)
+ce_configure_test(CONspirePythonScriptTests)
         # The embedded interpreter needs a stdlib home. Exports stage a PythonRuntime folder next to
-        # the plugin; for the bare test exe, point CEDITOR_PYTHONHOME at the dev Python found above
+        # the plugin; for the bare test exe, point CONSPIRE_PYTHONHOME at the dev Python found above
         # (its runtime-DLL dir is the install root on Windows). Windows only: elsewhere that dir is
         # /usr/lib/<triplet>, which is not a Python home ("Failed to import encodings module"), and the
         # dev Python's compiled-in prefix already finds its stdlib.
         if (WIN32 AND Python3_RUNTIME_LIBRARY_DIRS)
             list(GET Python3_RUNTIME_LIBRARY_DIRS 0 _ce_python_home)
             set_tests_properties(PythonScriptEngine PROPERTIES
-                ENVIRONMENT "CEDITOR_PYTHONHOME=${_ce_python_home}")
+                ENVIRONMENT "CONSPIRE_PYTHONHOME=${_ce_python_home}")
         endif()
     endif()
 
     # --- Optional: compile-at-export native handler loader (C++/C#/Java) ---
     # Only the loader links into the player; the handler MODULES are built separately at export by
     # tools/scripts/nativeHandlers and loaded at runtime via juce::DynamicLibrary (no extra deps here).
-    if (CEDITOR_NATIVE_HANDLERS)
-        target_sources(ceditor_scripting PRIVATE
+    if (CONSPIRE_NATIVE_HANDLERS)
+        target_sources(conspire_scripting PRIVATE
             "${CE_ROOT}/src/Scripting/NativeHandlerEngine.cpp"
             "${CE_ROOT}/src/Scripting/NativeHandlerCrashGuard.c"
         )
-        target_compile_definitions(ceditor_scripting PUBLIC CEDITOR_NATIVE_HANDLERS=1)
-        message(STATUS "CEditor: native handler loader ENABLED (C++/C#/Java compiled-at-export modules).")
+        target_compile_definitions(conspire_scripting PUBLIC CONSPIRE_NATIVE_HANDLERS=1)
+        message(STATUS "CONspire: native handler loader ENABLED (C++/C#/Java compiled-at-export modules).")
     endif()
 
-    # Smoke test: verifies the runtime actually executes Lua + JS. Run ./CEditorScriptingTests
-    add_executable(CEditorScriptingTests "${CE_ROOT}/tests/ScriptRuntimeTests.cpp")
-    target_link_libraries(CEditorScriptingTests PRIVATE ceditor_scripting juce::juce_core)
-    target_include_directories(CEditorScriptingTests PRIVATE "${CE_ROOT}/src")
-    add_test(NAME ScriptRuntime COMMAND CEditorScriptingTests)
-ce_configure_test(CEditorScriptingTests)
+    # Smoke test: verifies the runtime actually executes Lua + JS. Run ./CONspireScriptingTests
+    add_executable(CONspireScriptingTests "${CE_ROOT}/tests/ScriptRuntimeTests.cpp")
+    target_link_libraries(CONspireScriptingTests PRIVATE conspire_scripting juce::juce_core)
+    target_include_directories(CONspireScriptingTests PRIVATE "${CE_ROOT}/src")
+    add_test(NAME ScriptRuntime COMMAND CONspireScriptingTests)
+ce_configure_test(CONspireScriptingTests)
 
     # Window-closed integration: panel -> gathered scripts -> runtime -> dispatch -> API callbacks.
-    add_executable(CEditorPlayerScriptTests "${CE_ROOT}/tests/PlayerScriptIntegrationTests.cpp")
-    target_link_libraries(CEditorPlayerScriptTests PRIVATE ceditor_scripting juce::juce_core)
-    target_include_directories(CEditorPlayerScriptTests PRIVATE "${CE_ROOT}/src")
-    add_test(NAME PlayerScriptIntegration COMMAND CEditorPlayerScriptTests)
-ce_configure_test(CEditorPlayerScriptTests)
+    add_executable(CONspirePlayerScriptTests "${CE_ROOT}/tests/PlayerScriptIntegrationTests.cpp")
+    target_link_libraries(CONspirePlayerScriptTests PRIVATE conspire_scripting juce::juce_core)
+    target_include_directories(CONspirePlayerScriptTests PRIVATE "${CE_ROOT}/src")
+    add_test(NAME PlayerScriptIntegration COMMAND CONspirePlayerScriptTests)
+ce_configure_test(CONspirePlayerScriptTests)
 
     # Window-closed scripts in the exported plugin: link the runtime into the VST/standalone player.
     # Gated so the default (scripting OFF) player build is unchanged; PluginProcessor.h guards its
-    # integration with #if CEDITOR_SCRIPTING (the define is PUBLIC on ceditor_scripting).
-    if (TARGET CEditorPlayerVST)
-        target_link_libraries(CEditorPlayerVST PRIVATE ceditor_scripting)
-        message(STATUS "CEditor: scripting runtime LINKED into CEditorPlayerVST (window-closed scripts).")
+    # integration with #if CONSPIRE_SCRIPTING (the define is PUBLIC on conspire_scripting).
+    if (TARGET CONspirePlayerVST)
+        target_link_libraries(CONspirePlayerVST PRIVATE conspire_scripting)
+        message(STATUS "CONspire: scripting runtime LINKED into CONspirePlayerVST (window-closed scripts).")
 
         # When CPython is embedded, the bundled libpython is co-located with the plugin binary (the
         # exporter copies it there). libpython is a runtime shared-lib dependency (DT_NEEDED / dylib
@@ -2394,13 +2394,13 @@ ce_configure_test(CEditorPlayerScriptTests)
         # it without a self-relative runpath. Lua/JS are static (no runtime dep) and need none.
         # UNVERIFIED until a native mac/Linux build; on mac also rewrite libpython's install-name to
         # @loader_path/<lib> (install_name_tool) where the bundler places it.
-        if (CEDITOR_PYTHON)
+        if (CONSPIRE_PYTHON)
             # Every format that can exist, not just the two that used to. `if (TARGET …)` below
             # already skips the ones this configure did not produce, so naming CLAP/LV2/AU here
             # costs nothing and stops a new format from silently missing its runpath — which would
             # only show up as a plugin that refuses to load on an end user's machine.
             foreach(_fmt VST3 Standalone CLAP LV2 AU)
-                set(_t CEditorPlayerVST_${_fmt})
+                set(_t CONspirePlayerVST_${_fmt})
                 if (TARGET ${_t})
                     if (APPLE)
                         set_target_properties(${_t} PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "@loader_path")
@@ -2412,8 +2412,8 @@ ce_configure_test(CEditorPlayerScriptTests)
         endif()
     endif()
 
-    message(STATUS "CEditor: scripting runtime ENABLED (link `ceditor_scripting` into your host target).")
-    message(STATUS "CEditor: build target CEditorScriptingTests and run it to verify the engine.")
+    message(STATUS "CONspire: scripting runtime ENABLED (link `conspire_scripting` into your host target).")
+    message(STATUS "CONspire: build target CONspireScriptingTests and run it to verify the engine.")
 endif()
 
 # Characterise JSON precision at existing save boundaries.
@@ -2430,63 +2430,63 @@ target_link_libraries(MoJsonWriterTests PRIVATE ce_sqlite juce::juce_core juce::
 add_test(NAME MoJsonWriters COMMAND MoJsonWriterTests)
 ce_configure_test(MoJsonWriterTests)
 
-if(WIN32 AND TARGET CEHostStandalone AND TARGET CEditorPluginScanner AND TARGET CEditorPluginWorker)
+if(WIN32 AND TARGET CEHostStandalone AND TARGET HoSTagePluginScanner AND TARGET HoSTagePluginWorker)
     # Refresh both helpers even on an incremental build that does not relink the host.
     add_custom_target(HoSTageWindows
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:CEditorPluginScanner>"
-            "$<TARGET_FILE:CEditorPluginWorker>"
+            "$<TARGET_FILE:HoSTagePluginScanner>"
+            "$<TARGET_FILE:HoSTagePluginWorker>"
             "$<TARGET_FILE_DIR:CEHostStandalone>"
-        DEPENDS CEHostStandalone CEditorPluginScanner CEditorPluginWorker
+        DEPENDS CEHostStandalone HoSTagePluginScanner HoSTagePluginWorker
         COMMENT "Staging HoSTage standalone runtime helpers"
         VERBATIM
     )
 endif()
 
 # --- Value/parameter layer (Milestone 2): host-automatable parameters + DAW state ---------------
-# ON by default (verified to compile) so the normal CEditorPlayerVST build includes it with no extra
-# flags. CEditorPlayerVST builds a juce::AudioProcessorValueTreeState from the panel's baked
+# ON by default (verified to compile) so the normal CONspirePlayerVST build includes it with no extra
+# flags. CONspirePlayerVST builds a juce::AudioProcessorValueTreeState from the panel's baked
 # `exportParameters` (web .../utils/exportParameters.js), so the DAW gets automation lanes and the
 # session save/restore persists every control value (works window-closed). The panel saved to
 # CE_VST_PANEL_PATH must carry `exportParameters` (the editor bakes them on save). Next sub-steps
 # (documented in CE/src/Player/PanelParameters.h + the M2 memory note): push APVTS changes to the
 # WebView, send MIDI on parameter change window-closed, and wire ScriptRuntime get/setValue.
-# Turn it off with -DCEDITOR_VALUE_LAYER=OFF if you ever need the old parameter-less plugin.
-option(CEDITOR_VALUE_LAYER "Expose panel controls as host-automatable parameters + persist DAW state (M2)" ON)
+# Turn it off with -DCONSPIRE_VALUE_LAYER=OFF if you ever need the old parameter-less plugin.
+option(CONSPIRE_VALUE_LAYER "Expose panel controls as host-automatable parameters + persist DAW state (M2)" ON)
 
-if (CEDITOR_VALUE_LAYER AND TARGET CEditorPlayerVST)
-    target_compile_definitions(CEditorPlayerVST PUBLIC CEDITOR_VALUE_LAYER=1)
-    message(STATUS "CEditor: value/parameter layer ENABLED for CEditorPlayerVST (M2 — APVTS + state).")
+if (CONSPIRE_VALUE_LAYER AND TARGET CONspirePlayerVST)
+    target_compile_definitions(CONspirePlayerVST PUBLIC CONSPIRE_VALUE_LAYER=1)
+    message(STATUS "CONspire: value/parameter layer ENABLED for CONspirePlayerVST (M2 — APVTS + state).")
 endif()
 
 # Installing means installing the APP, which only exists when it was built.
-if (TARGET CEditor)
+if (TARGET CONspire)
     install(DIRECTORY "${CE_ROOT}/profiles/"
-        DESTINATION "CE/profiles" COMPONENT CEditor
+        DESTINATION "CE/profiles" COMPONENT CONspire
         FILES_MATCHING PATTERN "*.json"
     )
     install(DIRECTORY "${CE_ROOT}/sets/"
-        DESTINATION "CE/sets" COMPONENT CEditor FILES_MATCHING PATTERN "*.json")
+        DESTINATION "CE/sets" COMPONENT CONspire FILES_MATCHING PATTERN "*.json")
     install(DIRECTORY "${CE_ROOT}/panels/Control set starters/"
-        DESTINATION "CE/panels/Control set starters" COMPONENT CEditor FILES_MATCHING PATTERN "*.cepanel")
+        DESTINATION "CE/panels/Control set starters" COMPONENT CONspire FILES_MATCHING PATTERN "*.conspire")
     # The Animation Designer's showcases, opened from File > Open like the starters. Generated by
     # CE/web/scripts/export-showcases.mjs; CE/web/test/showcaseInstall.test.js holds this list, the
     # installer's and the collections to one another.
     foreach (showcase IN ITEMS "Film Festival" "Song Book" "Mechanisms" "Gallery" "Animated Synths" "Showpieces" "Components")
         install(DIRECTORY "${CE_ROOT}/panels/${showcase}/"
-            DESTINATION "CE/panels/${showcase}" COMPONENT CEditor FILES_MATCHING PATTERN "*.cepanel")
+            DESTINATION "CE/panels/${showcase}" COMPONENT CONspire FILES_MATCHING PATTERN "*.conspire")
     endforeach()
-    install(TARGETS CEditor
-        BUNDLE DESTINATION "." COMPONENT CEditor
-        RUNTIME DESTINATION "." COMPONENT CEditor
-        RESOURCE DESTINATION "." COMPONENT CEditor
+    install(TARGETS CONspire
+        BUNDLE DESTINATION "." COMPONENT CONspire
+        RUNTIME DESTINATION "." COMPONENT CONspire
+        RESOURCE DESTINATION "." COMPONENT CONspire
     )
     # The plug-in scanner and worker are HoSTage's, and ship with HoSTage alone: the editor hosts
     # no plug-ins since HoSTage left it (Modus Operandi step 6).
 
     if (EXISTS "${CE_ROOT}/web/dist")
         install(DIRECTORY "${CE_ROOT}/web/dist/"
-            DESTINATION "web/dist" COMPONENT CEditor
+            DESTINATION "web/dist" COMPONENT CONspire
         )
     else()
         message(WARNING "CE/web/dist was not found. Run `npm run build` in CE/web before `cmake --install`.")
@@ -2505,7 +2505,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(Ctrl49PanelScan SYSTEM PRIVATE
         "${CMAKE_SOURCE_DIR}/JUCE/include/JUCE-8.0.7/modules/juce_audio_processors/format_types/VST3_SDK")
     target_link_libraries(Ctrl49PanelScan PRIVATE juce::juce_audio_processors)
-    foreach(snapshot_target Ctrl49PanelScan CEditor CEHostStandalone CEHostVST3 Ctrl49RackDemo CEditorInstrumentHostServiceTests CEditorRealPluginCheck)
+    foreach(snapshot_target Ctrl49PanelScan CONspire CEHostStandalone CEHostVST3 Ctrl49RackDemo HoSTageInstrumentHostServiceTests HoSTageRealPluginCheck)
         if (TARGET ${snapshot_target})
             if (NOT TARGET PkgConfig::HOSTAGE_XCB)
                 find_package(PkgConfig REQUIRED)
@@ -2514,7 +2514,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(${snapshot_target} PRIVATE PkgConfig::HOSTAGE_XCB)
         endif()
     endforeach()
-    foreach(host_target CEditor CEHostStandalone CEHostVST3 Ctrl49RackDemo CEditorPluginWorkerRealVstSmoke)
+    foreach(host_target CONspire CEHostStandalone CEHostVST3 Ctrl49RackDemo HoSTagePluginWorkerRealVstSmoke)
         if (TARGET ${host_target})
             find_package(X11 REQUIRED COMPONENTS Xext)
             target_link_libraries(${host_target} PRIVATE X11::X11 X11::Xext)
@@ -2524,21 +2524,21 @@ endif()
 
 # Standalone Mac bundle: helpers are deliberately beside the Mach-O executable,
 # matching HostRuntimeShared's existing lookup. Build-time copies precede signing.
-if(APPLE AND TARGET CEHostStandalone AND TARGET CEditorPluginScanner AND TARGET CEditorPluginWorker)
-    add_dependencies(CEHostStandalone CEditorPluginScanner CEditorPluginWorker)
+if(APPLE AND TARGET CEHostStandalone AND TARGET HoSTagePluginScanner AND TARGET HoSTagePluginWorker)
+    add_dependencies(CEHostStandalone HoSTagePluginScanner HoSTagePluginWorker)
     add_custom_command(TARGET CEHostStandalone POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:CEditorPluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginScanner"
+            "$<TARGET_FILE:HoSTagePluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/HoSTagePluginScanner"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/../Resources/hostage.json"
         VERBATIM)
     # A build target also refreshes helpers when only a helper changed and the app
     # itself did not relink (POST_BUILD alone would leave a stale scanner).
     add_custom_target(HoSTageMac
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:CEditorPluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginScanner"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:CEditorPluginWorker>" "$<TARGET_FILE_DIR:CEHostStandalone>/CEditorPluginWorker"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:HoSTagePluginScanner>" "$<TARGET_FILE_DIR:CEHostStandalone>/HoSTagePluginScanner"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:HoSTagePluginWorker>" "$<TARGET_FILE_DIR:CEHostStandalone>/HoSTagePluginWorker"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/tools/macos/hostage.json" "$<TARGET_FILE_DIR:CEHostStandalone>/../Resources/hostage.json"
-        DEPENDS CEHostStandalone CEditorPluginScanner CEditorPluginWorker VERBATIM)
+        DEPENDS CEHostStandalone HoSTagePluginScanner HoSTagePluginWorker VERBATIM)
 endif()
 
 # JUCE handles the entry point via START_JUCE_APPLICATION

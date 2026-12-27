@@ -37,7 +37,7 @@
 // being removed, a retype. Each one can be told to let go of everything at a given sample, and
 // the insert rack's flush path reaches all of them. Nothing here allocates or locks.
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 /** A handful of MIDI events waiting for their moment, timed in PPQ.
@@ -1416,4 +1416,4 @@ private:
     std::atomic<bool> pedalReleases { false };
 };
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

@@ -1,6 +1,6 @@
 #include "Ctrl49RackDisplay.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -37,7 +37,7 @@ Bytes buildRackLabelPayload (const std::string& title, const RackSlotViews& slot
 
 Bytes buildRackStatePayload (int activeSlot, const RackSlotViews& slots)
 {
-    // Exactly what CEditor_MultiKnob.lua's set_values reads: 9 bytes, [activeSlot][v0..v7].
+    // Exactly what CONspire_MultiKnob.lua's set_values reads: 9 bytes, [activeSlot][v0..v7].
     // The first hardware run of the broker found the old 22-byte set_state layout here —
     // the BRIDGE page's format — which put the active slot on knob 1 and every value six
     // knobs late. The page's contract is the contract; this builder now speaks it.
@@ -105,4 +105,4 @@ std::string browseTitleForDisplay (const std::string& title)
     return out;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

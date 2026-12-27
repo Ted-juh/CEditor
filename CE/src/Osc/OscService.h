@@ -24,7 +24,7 @@
  * computer, needs the user's yes, asked once per panel and kept on this computer (grantsFile), never
  * in the panel file.
  */
-namespace ceditor::osc
+namespace conspire::osc
 {
 
 class OscService final : private juce::Timer
@@ -97,4 +97,4 @@ private:
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 
-} // namespace ceditor::osc
+} // namespace conspire::osc

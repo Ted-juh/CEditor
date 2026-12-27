@@ -337,7 +337,7 @@ const [download] = await Promise.all([page.waitForEvent('download'), d('presetAc
 const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
 check('Export writes a .cescene file of a scene preset', () => {
   assert.match(download.suggestedFilename(), /\.cescene$/);
-  assert.equal(exported.format, 'ceditor.scenePreset');
+  assert.equal(exported.format, 'conspire.scenePreset');
   assert.equal(exported.id, mineId);
 });
 await d('presetAction', 'data-preset-carry');

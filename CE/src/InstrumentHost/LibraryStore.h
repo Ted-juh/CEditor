@@ -9,7 +9,7 @@
 // WHY A DATABASE. The library used to be one JSON file, rewritten whole after every change, on
 // the message thread. At the 12,000 presets it is designed for that was a second per favourite
 // click and nearly five with a few hundred captured sounds; every audition froze the window for
-// as long. Two CEditor processes on one library (the standalone and the plug-in in a DAW, a normal
+// as long. Two CONspire processes on one library (the standalone and the plug-in in a DAW, a normal
 // setup) were worse: after the first save, every save from the other was refused, forever, and
 // each refusal wrote a complete copy of the library beside it. docs/design/
 // library-storage-measurement-2026-09-30.md has the measurements.
@@ -39,16 +39,16 @@
 //   - A library that could not be read is never written over. A damaged database (or a damaged
 //     library.json being imported) is moved aside, whole, under a new name, and only then is a new
 //     one started. If it cannot be moved, nothing is opened and nothing will be written.
-//   - A database written by a newer CEditor is left exactly as it is, and nothing is written to it.
+//   - A database written by a newer CONspire is left exactly as it is, and nothing is written to it.
 //   - A change is never lost to a conflict: see "Nothing is refused" above.
 //
 // THE OLD FILE. When there is no database yet but there is a library.json, it is imported into a
 // new database and then left exactly where it was, untouched, as the backup. It is never read
-// again once the database exists, so changes an older CEditor makes to it later do not arrive.
+// again once the database exists, so changes an older CONspire makes to it later do not arrive.
 //
 // Used from one thread, the one that owns the Library (the service's message thread).
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class LibraryStore
@@ -74,7 +74,7 @@ public:
         unreadable,   // what was there could not be read and has been moved to `quarantined`; a new,
                       // empty library was started. If `quarantined` is empty it could not be moved,
                       // nothing was opened, and nothing will be written.
-        newerFormat,  // a newer CEditor wrote it: left untouched, nothing opened
+        newerFormat,  // a newer CONspire wrote it: left untouched, nothing opened
         failed        // it could not be opened (busy, permissions, a disk error): left untouched,
                       // nothing opened
     };
@@ -146,4 +146,4 @@ private:
     std::unique_ptr<Impl> impl;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

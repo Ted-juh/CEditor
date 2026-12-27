@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const readText = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const LIBRARY = JSON.parse(readText('../../dpd/library/yamaha.an1x.json'));
-const EMITTED = JSON.parse(readText('../../profiles/test/yamaha-an1x-dpd.ceditor-device.json'));
+const EMITTED = JSON.parse(readText('../../profiles/test/yamaha-an1x-dpd.mo-device.json'));
 
 /**
  * The AN1x Current Voice Scene block, transcribed from the factory Data List

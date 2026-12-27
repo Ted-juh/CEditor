@@ -2,7 +2,7 @@
 """Generate a CTRL49 arc-knob filmstrip: 128 vertically stacked frames, frame N showing
 the knob swept to value N. White-on-transparent so the device can tint it per state at
 draw time (the VIP rotary_page.lua technique). This is a Phase-3 probe/beauty-test asset;
-the production path generates strips from CEditor's own renderer at bundle-compile time.
+the production path generates strips from CONspire's own renderer at bundle-compile time.
 
 Pure standard library (zlib + struct) — no Pillow. Output is an 8-bit grey palette PNG
 (coverage as grey), the format the CTRL49 tints; see write_png.

@@ -30,7 +30,7 @@ const PROFILES = join(import.meta.dirname, '../../profiles/test');
 
 /** A device profile as committed. */
 export function loadProfile(id) {
-  return JSON.parse(readFileSync(join(PROFILES, `${id}.ceditor-device.json`), 'utf8'));
+  return JSON.parse(readFileSync(join(PROFILES, `${id}.mo-device.json`), 'utf8'));
 }
 
 /** A colour as SVG writes it: `AARRGGBB` to `#RRGGBB` and an opacity. */

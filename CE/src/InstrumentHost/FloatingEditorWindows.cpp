@@ -1,7 +1,7 @@
 #include "FloatingEditorWindows.h"
 #include "EditorSnapshot.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 // One part's window: native title bar, a scrollable viewport around the non-owned editor,
@@ -181,4 +181,4 @@ void FloatingEditorWindows::closeAll()
     windows.clear();
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

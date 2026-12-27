@@ -75,7 +75,7 @@ test('a real difference names the line it starts at', () => {
 });
 
 test('the caller\'s own message survives — it is the half that says what to run', () => {
-  const message = failureOf('x', 'y', 'CE/qa/QA-01.cepanel is stale — run: node tools/scripts/qa/make-qa-panels.mjs');
+  const message = failureOf('x', 'y', 'CE/qa/QA-01.conspire is stale — run: node tools/scripts/qa/make-qa-panels.mjs');
   assert.match(message, /run: node tools\/scripts\/qa\/make-qa-panels\.mjs/);
 });
 

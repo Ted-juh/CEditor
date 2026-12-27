@@ -48,7 +48,7 @@ import { resolveModel } from '../src/CE_Application/generated/dpd/resolve.mjs';
 import { checksumOf } from '../src/CE_Application/generated/dpd/codecs.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../dist-scenery');
-// The engine profiles, served where the page asks for them (./profiles/<id>.ceditor-device.json).
+// The engine profiles, served where the page asks for them (./profiles/<id>.mo-device.json).
 const PROFILES = join(dirname(fileURLToPath(import.meta.url)), '../../profiles/test');
 const dpdLibrary = JSON.parse(await readFile(new URL('../src/CE_Application/generated/dpd/dpdLibrary.json', import.meta.url), 'utf8'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
@@ -432,7 +432,7 @@ await check('From the manual, then the synth: each name checked on the hardware,
 
 await check('Capture asks the synth for the profile\'s dump and learns a control from the answers', async () => {
   // The GAIA's patch common dump, as the synth would frame it: header, data, Roland checksum, F7.
-  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.ceditor-device.json'), 'utf8'))).model, dpdLibrary);
+  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.mo-device.json'), 'utf8'))).model, dpdLibrary);
   const common = gaia.dumps.find((d) => d.id === 'common');
   const source = dumpSources(gaia).find((d) => d.id === 'common');
   const entry = common.layout.find((e) => e.offset >= 20 && !e.codec && !e.size);
@@ -482,7 +482,7 @@ await check('Capture asks the synth for the profile\'s dump and learns a control
 });
 
 await check('A manual\'s address map checked by a dump: the name offered at the byte that moved, the address agreeing, and undone', async () => {
-  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.ceditor-device.json'), 'utf8'))).model, dpdLibrary);
+  const gaia = resolveModel(legacyToDpd(JSON.parse(await readFile(join(PROFILES, 'roland-gaia-sh01.mo-device.json'), 'utf8'))).model, dpdLibrary);
   const common = gaia.dumps.find((d) => d.id === 'common');
   const source = dumpSources(gaia).find((d) => d.id === 'common');
   const data = Array.from({ length: common.message.payload.size }, (_, i) => (i * 7) % 100);

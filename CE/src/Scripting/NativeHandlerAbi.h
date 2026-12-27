@@ -1,4 +1,4 @@
-/* NativeHandlerAbi.h — the flat C ABI between the CEditor host and a COMPILE-AT-EXPORT native
+/* NativeHandlerAbi.h — the flat C ABI between the CONspire host and a COMPILE-AT-EXPORT native
  * handler module.
  *
  * A panel's C++ / C# / Java event handlers can be compiled ahead-of-time, at EXPORT time on the dev

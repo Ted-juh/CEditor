@@ -87,7 +87,7 @@ test('the catalogue: four groups, 11 presets under Group and Container after the
   }
   const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Image');
   assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 2).map((c) => c.component), ['Image', 'Group and Container']);
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Frame.demo': 'spotlight', 'Frame.trace': true, 'Frame.glow': 1, 'Frame.accentColour': 'FFFF0000' }).fields, { 'Frame.demo': 'spotlight', 'Frame.trace': true },
     'a preset keeps the frame\'s colours: its accent is the set\'s or the author\'s');
 });

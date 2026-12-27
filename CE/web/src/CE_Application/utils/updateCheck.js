@@ -1,4 +1,4 @@
-// updateCheck.js — is there a newer CEditor than this one?
+// updateCheck.js — is there a newer CONspire than this one?
 //
 // There has never been an update check, so the release notes have had to say "watch the
 // repository", which nobody does.

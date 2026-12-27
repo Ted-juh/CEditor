@@ -1,5 +1,5 @@
 // Writes the showcase collections (showcaseCollections.js) to their folders under CE/panels/, one
-// `.cepanel` a panel: the Film Festival, the Song Book, Mechanisms, the Gallery, the Animated Synths
+// `.conspire` a panel: the Film Festival, the Song Book, Mechanisms, the Gallery, the Animated Synths
 // and the Components' Knob (CE/panels/Components/Knob/).
 //
 //   node --import ./test/support/register-svelte.mjs scripts/export-showcases.mjs                   # write all

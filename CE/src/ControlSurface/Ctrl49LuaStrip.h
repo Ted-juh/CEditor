@@ -13,14 +13,14 @@
 // whatever they contain. A script that does not lex (an unclosed string or bracket) is returned
 // as it came: the keyboard then reports the error against the real text.
 //
-// Pure std, header-only; CEditorCtrl49ScreenLabTests checks it, including over the HoSTage page.
+// Pure std, header-only; HoSTageCtrl49ScreenLabTests checks it, including over the HoSTage page.
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace luastrip_detail
@@ -196,4 +196,4 @@ inline std::vector<unsigned char> stripLuaForUpload (const std::vector<unsigned 
     return { stripped.begin(), stripped.end() };
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

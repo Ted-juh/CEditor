@@ -11,7 +11,7 @@ let panel, original, apps = [];
 const ground = () => buildSceneryRenderPlan(panel, { preview: true, fold: true }).items.filter(i => i.type === 'ground');
 window.__preparation = {
   async load() {
-    panel = deserializePanel(await (await fetch('/gaia-panel.json')).text(), 'gaia.cepanel', 'gaia');
+    panel = deserializePanel(await (await fetch('/gaia-panel.json')).text(), 'gaia.conspire', 'gaia');
     original = panel;
     return { groundCount: ground().reduce((n, i) => n + i.controls.length, 0) };
   },

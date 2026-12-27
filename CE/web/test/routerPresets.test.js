@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Router section, none of it the cu
 });
 
 test('a preset file keeps only the words and switches the router knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Router.demo': 'wobble' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Router.demo': 'sweep', 'Router.peakHold': 'yes' }).fields, { 'Router.demo': 'sweep' });
   assert.equal(read({ 'Router.deadzone': 0.2 }), null, 'how it shapes is not a preset\'s to set');

@@ -225,9 +225,9 @@ void testSessionRecallIsReplacedNotMerged()
     // and the next restore push went out unasked on the strength of a decision this session never made.
     const auto parse = [] (const char* xml) { return juce::parseXML (juce::String (xml)); };
 
-    const auto initial = parse ("<CEDITOR_PLUGIN_STATE><DeviceMappings>{}</DeviceMappings></CEDITOR_PLUGIN_STATE>");
-    const auto later = parse ("<CEDITOR_PLUGIN_STATE><RestoreAnswer>always</RestoreAnswer>"
-                              "<CurrentProgram>1</CurrentProgram></CEDITOR_PLUGIN_STATE>");
+    const auto initial = parse ("<CONSPIRE_PLUGIN_STATE><DeviceMappings>{}</DeviceMappings></CONSPIRE_PLUGIN_STATE>");
+    const auto later = parse ("<CONSPIRE_PLUGIN_STATE><RestoreAnswer>always</RestoreAnswer>"
+                              "<CurrentProgram>1</CurrentProgram></CONSPIRE_PLUGIN_STATE>");
 
     const auto fromLater = ce::readSessionRecall (*later, 2);
     check (fromLater.restoreAnswer == "always" && fromLater.program == 1, "the later session reads as saved");
@@ -245,12 +245,12 @@ void testSessionRecallIsReplacedNotMerged()
            "restoring the unanswered state asks again instead of sending");
 
     // A stale "never" was the mirror image: it silenced a restore that should have asked.
-    situation.rememberedAnswer = ce::readSessionRecall (*parse ("<CEDITOR_PLUGIN_STATE/>"), 2).restoreAnswer;
+    situation.rememberedAnswer = ce::readSessionRecall (*parse ("<CONSPIRE_PLUGIN_STATE/>"), 2).restoreAnswer;
     check (ce::decideRestore (situation).action == ce::RestoreAction::Ask, "nor does a stale never carry over");
 
     // Values this code did not write read as the default, not as a guess.
-    const auto odd = parse ("<CEDITOR_PLUGIN_STATE><RestoreAnswer>yes please</RestoreAnswer>"
-                            "<CurrentProgram>7</CurrentProgram></CEDITOR_PLUGIN_STATE>");
+    const auto odd = parse ("<CONSPIRE_PLUGIN_STATE><RestoreAnswer>yes please</RestoreAnswer>"
+                            "<CurrentProgram>7</CurrentProgram></CONSPIRE_PLUGIN_STATE>");
     const auto fromOdd = ce::readSessionRecall (*odd, 2);
     check (fromOdd.restoreAnswer.isEmpty(), "an unrecognised answer is unanswered");
     check (fromOdd.program == 0, "a program outside the bank is program 0");

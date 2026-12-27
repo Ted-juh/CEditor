@@ -1,10 +1,10 @@
 // scene3dLayers.js — a 3D part's render passes as the layers the Blender add-on writes
-// (tools/blender/ceditor_layers.py), so that the Photoshop component import makes the same parts of
+// (tools/blender/conspire_layers.py), so that the Photoshop component import makes the same parts of
 // them: each object's colour, its shading (multiply) and highlights (linear dodge) over its inside, the
 // light on it and its gloss beside it (hidden, in linear light, `light_code`), a lamp's glow, the
 // shadow on the panel, a turning object at each angle turned back to rest, and the XMP saying which
 // light layers go with which colour layer and which are metal. A port of the add-on's part_look,
-// unover, inward, carry_in, add_part and turned, for passes made by CEditor's own renderer
+// unover, inward, carry_in, add_part and turned, for passes made by CONspire's own renderer
 // (utils/scene3dRender.js) instead of Cycles. Pure: images are Float32Arrays, one value or three a pixel.
 //
 // What a renderer without light bouncing between parts cannot give is not written: the light a part

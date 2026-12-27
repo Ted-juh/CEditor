@@ -22,7 +22,7 @@
 // found is reported as not run — never as a pass — and --require turns that into a failure, which
 // is what a CI step should use.
 //
-// GUI TESTS. pluginval opens the editor, which for a CEditor plug-in is a WebView. On a machine
+// GUI TESTS. pluginval opens the editor, which for a CONspire plug-in is a WebView. On a machine
 // with no display that cannot work, so the GUI tests are skipped automatically when there is no
 // $DISPLAY off Windows and macOS, and always with --skip-gui.
 

@@ -33,7 +33,7 @@ what is committed is what was read from them, with each file's name, SHA-256 and
 | 1 | `read-jomox-cc.mjs` | The tables, as `pdftotext -layout` prints them: a row a line (name, controller, value range, internal range or resolution); a section a line in capitals, alone or leading the header, naming its channel where it does (`KICK DRUM CH1`); a line saying a channel (`Global Controllers on Channel 16`) for the sections after it; a name or an internal range going on below. |
 | 2 | `import-jomox.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/*.mjs` | The layout: the manual, where it is linked from, its pages; the AiRBase's stops before its LFO matrix. |
-| 4 | `build-jomox-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/jomox-*.ceditor-device.json`. |
+| 4 | `build-jomox-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/jomox-*.mo-device.json`. |
 
 ## What the builder takes as settled
 

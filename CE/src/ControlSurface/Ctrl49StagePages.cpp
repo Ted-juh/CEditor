@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -491,4 +491,4 @@ Bytes buildDiscoverPayload (const DiscoverView& view)
     return out;
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

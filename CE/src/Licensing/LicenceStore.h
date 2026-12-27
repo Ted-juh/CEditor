@@ -31,7 +31,7 @@
 // customer writing to support can say "I released the studio machine on the 3rd" and have
 // something to paste.
 
-namespace ceditor::licensing
+namespace conspire::licensing
 {
 
 class LicenceStore
@@ -103,4 +103,4 @@ private:
     juce::Array<Activation> activationList;
 };
 
-} // namespace ceditor::licensing
+} // namespace conspire::licensing

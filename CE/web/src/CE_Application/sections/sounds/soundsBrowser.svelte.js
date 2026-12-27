@@ -17,7 +17,7 @@ import { readStoredJson, writeStoredJson } from '../../utils/localStorageState.j
 
 /** How many records one request asks for. Scrolling near the end asks for the next page. */
 export const PAGE_SIZE = 400;
-const HISTORY_KEY = 'ceditor.instrumentHost.soundsHistory.v1';
+const HISTORY_KEY = 'conspire.instrumentHost.soundsHistory.v1';
 const HISTORY_LENGTH = 50;
 
 /** Pure: the ids a click selects, given the ids in view, what is selected, and the anchor. */

@@ -36,7 +36,7 @@ test('the catalogue: four groups in order, 12 presets under Progress bar, each s
 });
 
 test('a preset file keeps the bar\'s own words and switches', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Progress.demo': 'stages', 'Progress.stripes': true, 'Progress.percent': 'yes' }).fields, { 'Progress.demo': 'stages', 'Progress.stripes': true });
 });
 

@@ -19,7 +19,7 @@
 // part's existing ramped GainPanProcessor reads it later in the same graph pass, which makes a
 // crossfade an audio fade rather than a velocity trick that only changes the next note.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class LayerRouter
@@ -418,4 +418,4 @@ private:
     std::array<int, maxGroups> roundRobin {};
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

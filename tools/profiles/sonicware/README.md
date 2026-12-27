@@ -28,7 +28,7 @@ SysEx format.
 | 1 | `read-sonicware-chart.mjs` | A chart → its control changes as printed. The rows are read first (a number in its column, the marks, the remark); they fall into runs at the wider space between blocks; each run takes the label set beside it. The number column is found from the chart: where most of its lone numbers stand. |
 | 2 | `import-sonicware.mjs` | Writes `tables/<name>.json`, the columns found from the chart's header. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the chart, and which blocks are on which channel. |
-| 4 | `build-sonicware-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-sonicware-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## What the builder takes as settled
 

@@ -27,7 +27,7 @@ export default {
     '†': { note: 'The manual marks it: transmitted, but ignored when received.', readOnly: true },
   },
   skip: [
-    [/^(?:Program )?Name(?: Char\w*)?\b/i, 'the program name, one character per NRPN; CEditor cannot edit text over NRPN yet'],
+    [/^(?:Program )?Name(?: Char\w*)?\b/i, 'the program name, one character per NRPN; CONspire cannot edit text over NRPN yet'],
   ],
   identity: { familyCode: ['26', '01'], modelNumber: ['00', '00'] },
   groups: SEQUENTIAL_GROUPS,

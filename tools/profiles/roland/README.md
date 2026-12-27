@@ -21,7 +21,7 @@ table grammar for twenty years. So a profile is not retyped from the manual; the
 | 3 | `import-manual.mjs` | Writes `maps/<name>.json`: the transcription, plus the source file's name, SHA-256, model, date, version and URL. **This is what is committed. The PDF is Roland's copyright and is not.** |
 | 4 | `interpret.mjs` | What each display line means: choice labels (only when they count out to the wire range), display ranges, units, pan, precision. Anything that does not count out stays a number with the manual's line as its description. |
 | 5 | `synths/<name>.mjs` | The layout the tables do not state: which blocks make up the edit buffer, the address path to each, what to call it, the identity reply, the bank table, and the manual's **own printed example messages**. |
-| 6 | `build-profile.mjs`, `make-profiles.mjs` | Layout + map → `CE/profiles/test/<id>.ceditor-device.json`: parameters, DT1/RQ1 recipes, one RQ1 and one parsed dump per block, startup pull, presets. Refuses to build if its bytes disagree with a printed example. |
+| 6 | `build-profile.mjs`, `make-profiles.mjs` | Layout + map → `CE/profiles/test/<id>.mo-device.json`: parameters, DT1/RQ1 recipes, one RQ1 and one parsed dump per block, startup pull, presets. Refuses to build if its bytes disagree with a printed example. |
 
 ## Is the reading right? Checked against the two maps transcribed by hand
 
@@ -32,7 +32,7 @@ hardware:
 | Manual | Parameters compared | Offsets, ranges, packets, labels | Differences |
 |---|---|---|---|
 | SH-01 GAIA MIDI Implementation 1.01 (`SH-01_MI.pdf`) vs `tools/scripts/qa/roland-gaia/address-map.mjs` + `system-map.mjs` | 307 | **all agree** | 6, all cosmetic: the hand map drops `(CC# 0)` from three names, spells out "Sens", and writes a trailing `[dB]`/`[min]` onto each label |
-| SH-201 MIDI Implementation (`SH-201_MI.pdf`) vs `CE/profiles/test/roland-sh-201.ceditor-device.json` | 762 | 740 agree outright | 22: the same trailing-unit labels, and the profile's 16 arpeggio *request actions*, which share an address with a parameter by design |
+| SH-201 MIDI Implementation (`SH-201_MI.pdf`) vs `CE/profiles/test/roland-sh-201.mo-device.json` | 762 | 740 agree outright | 22: the same trailing-unit labels, and the profile's 16 arpeggio *request actions*, which share an address with a parameter by design |
 
 No disagreement in an address, a range, a nibble count or a label set, in either direction. The
 SH-201 document also proved the reader against an older typesetting: every dash in it is an em
@@ -45,8 +45,8 @@ and that table's page, and nothing else. `make-gaia-profile.mjs` does it as it w
 `roland-gaia-sh01`; the other two are kept by hand, so after editing one:
 
 ```bash
-node tools/profiles/roland/cite-pages.mjs CE/profiles/test/roland-sh-201.ceditor-device.json tools/profiles/roland/maps/sh-201.json
-node tools/profiles/roland/cite-pages.mjs CE/profiles/test/roland-gaia.ceditor-device.json tools/profiles/roland/maps/sh-01.json
+node tools/profiles/roland/cite-pages.mjs CE/profiles/test/roland-sh-201.mo-device.json tools/profiles/roland/maps/sh-201.json
+node tools/profiles/roland/cite-pages.mjs CE/profiles/test/roland-gaia.mo-device.json tools/profiles/roland/maps/sh-01.json
 ```
 
 (`--check` on either says whether it is current.) The 15-parameter demo is laid out by hand; its

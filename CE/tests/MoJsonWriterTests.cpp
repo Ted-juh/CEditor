@@ -11,7 +11,7 @@
 
 namespace
 {
-using namespace ceditor::host;
+using namespace conspire::host;
 constexpr double input = 0.30000000000000004;
 constexpr float threshold = 0.12345678f;
 int failures = 0;
@@ -135,13 +135,13 @@ int main()
            "default formatting preserves this float after narrowing");
 
     juce::TemporaryFile shared (".json"), showFile (".json");
-    check (ceditor::updateSharedJsonObject (shared.getFile(), [] (auto& root)
+    check (conspire::updateSharedJsonObject (shared.getFile(), [] (auto& root)
            { root.setProperty ("value", input); }), "shared save");
     probe ("shared file", shared.getFile().loadFileAsString());
 
     // A read-modify-write also reformats untouched fields.
     check (shared.getFile().replaceWithText (R"({"presets":[{"settings":{"start":0.30000000000000004}}]})")
-           && ceditor::updateSharedJsonObject (shared.getFile(), [] (auto& root)
+           && conspire::updateSharedJsonObject (shared.getFile(), [] (auto& root)
               { root.setProperty ("other", true); }), "shared mutation");
     const auto updated = juce::JSON::parse (shared.getFile());
     check ((bool) updated["other"] && updated["presets"].size() == 1

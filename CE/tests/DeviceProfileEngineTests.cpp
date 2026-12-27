@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace ceditor::device
+namespace conspire::device
 {
 /** Reaches a service's pending requests, which only a real MIDI send creates otherwise. */
 struct DeviceProfileServiceTestAccess
@@ -91,14 +91,14 @@ struct DeviceProfileServiceTestAccess
     }
     static size_t queuedWithinProcess (const DeviceProfileService& service)  { return service.loopbackDeliveries.size(); }
 };
-} // namespace ceditor::device
+} // namespace conspire::device
 
 namespace
 {
 juce::File profileRoot()
 {
-   #if defined (CEDITOR_SOURCE_ROOT)
-    return juce::File (CEDITOR_SOURCE_ROOT)
+   #if defined (CONSPIRE_SOURCE_ROOT)
+    return juce::File (CONSPIRE_SOURCE_ROOT)
         .getChildFile ("CE")
         .getChildFile ("profiles")
         .getChildFile ("test");
@@ -129,7 +129,7 @@ juce::File profileRoot()
  */
 int runGaiaNoteChoiceTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error)) return 1;
     const auto document = juce::JSON::parse (file.loadFileAsString());
@@ -180,7 +180,7 @@ int runGaiaNoteChoiceTests (const juce::File& file)
 
 int runNibbledEncoderTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
     {
@@ -360,7 +360,7 @@ int runNibbledEncoderTests (const juce::File& file)
  */
 int runDumpBuildTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
     {
@@ -622,7 +622,7 @@ struct DumpTestProfile
  */
 int runDumpCapturePolicyTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
     {
@@ -754,7 +754,7 @@ int runDumpMemorySlotTests (const juce::File& an1xFile, const juce::File& gaiaFi
         ++failures;
     };
 
-    ceditor::device::DeviceProfileEngine an1x;
+    conspire::device::DeviceProfileEngine an1x;
     juce::String error;
     if (! an1x.loadFromFile (an1xFile, error))
     {
@@ -822,7 +822,7 @@ int runDumpMemorySlotTests (const juce::File& an1xFile, const juce::File& gaiaFi
         fail ("a stored userPattern was not dropped by name");
 
     // The GAIA addresses nothing by slot: no dump of it may be lost to this rule.
-    ceditor::device::DeviceProfileEngine gaia;
+    conspire::device::DeviceProfileEngine gaia;
     if (! gaia.loadFromFile (gaiaFile, error))
         return failures + 1;
     for (const auto& id : gaia.dumpDefinitionIds())
@@ -837,7 +837,7 @@ int runDumpMemorySlotTests (const juce::File& an1xFile, const juce::File& gaiaFi
 
 int runPatchDumpTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
     {
@@ -872,7 +872,7 @@ int runPatchDumpTests (const juce::File& file)
     message.add ((128 - (sum % 128)) % 128);
     message.add (0xf7);
 
-    const auto parsed = engine.parseDumpMessage (ceditor::device::DeviceProfileEngine::bytesToHex (message));
+    const auto parsed = engine.parseDumpMessage (conspire::device::DeviceProfileEngine::bytesToHex (message));
     if (! parsed.ok)
     {
         std::cerr << "[FAIL] dump: Patch Common did not parse: " << parsed.error << "\n";
@@ -932,7 +932,7 @@ int runPatchDumpTests (const juce::File& file)
         toneMessage.add ((128 - (toneSum % 128)) % 128);
         toneMessage.add (0xf7);
 
-        const auto tone = engine.parseDumpMessage (ceditor::device::DeviceProfileEngine::bytesToHex (toneMessage));
+        const auto tone = engine.parseDumpMessage (conspire::device::DeviceProfileEngine::bytesToHex (toneMessage));
         if (! tone.ok || tone.dumpId != "tone2")
         {
             std::cerr << "[FAIL] dump: a Tone 2 block matched \"" << tone.dumpId << "\"\n";
@@ -1045,20 +1045,20 @@ int runPatchDumpTests (const juce::File& file)
 int runPresetRecallTests (const juce::File& root)
 {
     auto failures = 0;
-    const auto hexOf = [] (const ceditor::device::CompileResult& result)
+    const auto hexOf = [] (const conspire::device::CompileResult& result)
     {
         juce::StringArray parts;
         for (const auto& message : result.transaction.messages)
-            parts.add (ceditor::device::DeviceProfileEngine::bytesToHex (message.bytes));
+            parts.add (conspire::device::DeviceProfileEngine::bytesToHex (message.bytes));
         return parts.joinIntoString (" | ");
     };
 
     // The AN1x: one factory bank of 128, recall kind "pc", programBase 0. Slot 47 is Program
     // Change 47 on channel 1 — C0 2F.
     {
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
-        if (! engine.loadFromFile (root.getChildFile ("yamaha-an1x-dpd.ceditor-device.json"), error))
+        if (! engine.loadFromFile (root.getChildFile ("yamaha-an1x-dpd.mo-device.json"), error))
         {
             std::cerr << "[FAIL] preset recall: AN1x load: " << error << "\n";
             return 1;
@@ -1125,7 +1125,7 @@ int runPresetRecallTests (const juce::File& root)
           }
         })JSON";
 
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
         if (! engine.loadFromJson (bankPcJson, error))
         {
@@ -1171,7 +1171,7 @@ int runPresetRecallTests (const juce::File& root)
           }
         })JSON";
 
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
         if (! engine.loadFromJson (sysexJson, error))
         {
@@ -1218,7 +1218,7 @@ int runPresetRecallTests (const juce::File& root)
           }
         })JSON";
 
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
         if (! engine.loadFromJson (bankJson, error))
         {
@@ -1244,7 +1244,7 @@ int runPresetRecallTests (const juce::File& root)
 
 int runProfileTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
 
     if (! engine.loadFromFile (file, error))
@@ -1283,7 +1283,7 @@ int runProfileTests (const juce::File& file)
 
 int runPolicyTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
         return 1;
@@ -1310,7 +1310,7 @@ int runPolicyTests (const juce::File& file)
 
 int runNrpnTimingTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
         return 1;
@@ -1342,7 +1342,7 @@ int runNrpnTimingTests (const juce::File& file)
 int runLsbFirstEncodingTests (const juce::File& nrpnFile)
 {
     juce::String error;
-    ceditor::device::DeviceProfileEngine msbFirst;
+    conspire::device::DeviceProfileEngine msbFirst;
     if (! msbFirst.loadFromFile (nrpnFile, error))
     {
         std::cerr << "[FAIL] LSB-first: could not load " << nrpnFile.getFileName() << ": " << error << "\n";
@@ -1354,7 +1354,7 @@ int runLsbFirstEncodingTests (const juce::File& nrpnFile)
             if (parameter.getProperty ("id", {}).toString() == "osc.pitch")
                 if (auto* encoding = parameter.getProperty ("encoding", {}).getDynamicObject())
                     encoding->setProperty ("type", "u14-lsb-msb");
-    ceditor::device::DeviceProfileEngine lsbFirst;
+    conspire::device::DeviceProfileEngine lsbFirst;
     if (! lsbFirst.loadFromJson (juce::JSON::toString (profile), error))
     {
         std::cerr << "[FAIL] LSB-first: the edited profile did not load: " << error << "\n";
@@ -1411,7 +1411,7 @@ int runCollectionEndsWithTests()
       ]
     })JSON";
 
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (json, error))
     {
@@ -1461,7 +1461,7 @@ int runDumpNameTextTests()
       ]
     })JSON";
 
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (json, error))
     {
@@ -1513,7 +1513,7 @@ int runChecksumAlsoAcceptTests()
     auto failures = 0;
     const auto read = [] (const juce::String& json, const juce::String& hex)
     {
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
         if (! engine.loadFromJson (json, error))
             return juce::String ("load: " + error);
@@ -1573,7 +1573,7 @@ int runDumpRecordTests()
     };
     const auto read = [] (const juce::String& json, const juce::String& hex)
     {
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
         if (! engine.loadFromJson (json, error))
             return juce::String ("load: " + error);
@@ -1629,7 +1629,7 @@ int runDumpWhenTests()
                         { "parameter": "cxDrawbar", "offset": 1, "when": { "offset": 0, "value": 3 } } ] }
       ]
     })JSON";
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (json, error))
     {
@@ -1686,7 +1686,7 @@ int runS21MsbFirstTests()
             { "parameter": "level", "offset": 3, "codec": { "type": "bitfields", "parts": [ { "at": 0, "from": 0, "bits": 7 } ] } } ] }
       ]
     })JSON";
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (json, error))
     {
@@ -1743,7 +1743,7 @@ int runS17MsbFirstTests()
           "completion": { "expectedBytes": 12 }, "mappings": [ { "parameter": "offset", "offset": 0 } ] }
       ]
     })JSON";
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (json, error))
     {
@@ -1764,7 +1764,7 @@ int runS17MsbFirstTests()
     }
     const auto compiled = engine.compileSetParameter ("mainSynth", "offset", -16, true);
     const auto whole = compiled.ok && compiled.transaction.messages.size() == 1
-                           ? ceditor::device::DeviceProfileEngine::bytesToHex (compiled.transaction.messages.getReference (0).bytes)
+                           ? conspire::device::DeviceProfileEngine::bytesToHex (compiled.transaction.messages.getReference (0).bytes)
                            : compiled.error;
     if (whole != "F0 00 00 0E 1D 0E 13 08 07 7F 70 F7")
     {
@@ -1808,7 +1808,7 @@ int runCcPairTests()
       "tests": [{ "name": "Cutoff 1000", "parameter": "cutoff", "value": 1000, "expectedHex": "B0 13 07\nB0 33 68" }]
     })JSON";
 
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (json, error))
     {
@@ -1816,11 +1816,11 @@ int runCcPairTests()
         return 1;
     }
     auto failures = 0;
-    const auto hexOf = [] (const ceditor::device::CompileResult& result)
+    const auto hexOf = [] (const conspire::device::CompileResult& result)
     {
         juce::StringArray parts;
         for (const auto& message : result.transaction.messages)
-            parts.add (ceditor::device::DeviceProfileEngine::bytesToHex (message.bytes));
+            parts.add (conspire::device::DeviceProfileEngine::bytesToHex (message.bytes));
         return parts.joinIntoString (" | ");
     };
     const auto expect = [&] (const char* id, int value, const juce::String& want, const char* what)
@@ -1848,7 +1848,7 @@ int runCcPairTests()
 
 int runDumpShapeAndCodecTests (const juce::File& file)
 {
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromFile (file, error))
     {
@@ -2062,16 +2062,16 @@ int runCatalogSummaryTests (const juce::File& root)
 {
     struct Expected { const char* file; const char* manufacturer; int parameters; const char* kind; bool readsBack; bool presets; bool identifies; };
     const Expected cases[] {
-        { "roland-jd-xi.ceditor-device.json", "Roland", 6199, "sysex", true, true, true },
-        { "roland-jp-08.ceditor-device.json", "Roland", 85, "cc", false, true, false },
-        { "sequential-prophet-6.ceditor-device.json", "Sequential", 876, "nrpn", false, true, true },
-        { "sequential-prophet-rev2.ceditor-device.json", "Sequential", 1961, "nrpn", false, false, true },
+        { "roland-jd-xi.mo-device.json", "Roland", 6199, "sysex", true, true, true },
+        { "roland-jp-08.mo-device.json", "Roland", 85, "cc", false, true, false },
+        { "sequential-prophet-6.mo-device.json", "Sequential", 876, "nrpn", false, true, true },
+        { "sequential-prophet-rev2.mo-device.json", "Sequential", 1961, "nrpn", false, false, true },
     };
 
     auto failures = 0;
     for (const auto& expected : cases)
     {
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
         if (! engine.loadFromFile (root.getChildFile (expected.file), error))
         {
@@ -2105,7 +2105,7 @@ int runProfileCacheTests()
     // The cold load: a fresh service reads and compiles every shipped profile once. This is the unit
     // the budget below is expressed in, so the test carries its own scale and needs no magic number.
     auto coldStart = juce::Time::getMillisecondCounterHiRes();
-    ceditor::device::DeviceProfileService service;
+    conspire::device::DeviceProfileService service;
     auto coldLoadMs = juce::Time::getMillisecondCounterHiRes() - coldStart;
 
     auto* mapping = new juce::DynamicObject();
@@ -2157,7 +2157,7 @@ int runProfileCacheTests()
 
     // The other half: caching must not mean going stale. An edited profile still has to be picked up,
     // which is what made the reload unconditional in the first place.
-    auto scratch = profileRoot().getChildFile ("_cache-reload-check.ceditor-device.json");
+    auto scratch = profileRoot().getChildFile ("_cache-reload-check.mo-device.json");
     struct ScopedFile
     {
         juce::File file;
@@ -2227,7 +2227,7 @@ int runProfileCacheTests()
  */
 int runMonitorClearTests()
 {
-    ceditor::device::DeviceProfileService service;
+    conspire::device::DeviceProfileService service;
 
     const auto ingest = [&service] (const juce::String& hex)
     {
@@ -2350,8 +2350,8 @@ int runMonitorClearTests()
  */
 int runRequestRetryTests()
 {
-    using Access = ceditor::device::DeviceProfileServiceTestAccess;
-    ceditor::device::DeviceProfileService service;
+    using Access = conspire::device::DeviceProfileServiceTestAccess;
+    conspire::device::DeviceProfileService service;
     int timedOut = 0;
     service.setEventCallback ([&] (const juce::String& name, const juce::var&)
     {
@@ -2390,7 +2390,7 @@ int runRequestRetryTests()
 
 int runRealtimeMonitorTests()
 {
-    ceditor::device::DeviceProfileService service;
+    conspire::device::DeviceProfileService service;
     auto* mapping = new juce::DynamicObject();
     mapping->setProperty ("role", "mainSynth");
     mapping->setProperty ("profileId", "roland-gaia-sh01");
@@ -2500,8 +2500,8 @@ int runRealtimeMonitorTests()
  */
 int runSimulatedDeviceTests (const juce::File& sh201File, const juce::File& gaiaFile)
 {
-    using ceditor::device::DeviceProfileEngine;
-    using ceditor::device::SimulatedDevice;
+    using conspire::device::DeviceProfileEngine;
+    using conspire::device::SimulatedDevice;
 
     auto failures = 0;
     const auto fail = [&failures] (const juce::String& what)
@@ -2617,10 +2617,10 @@ int runSimulatedDeviceTests (const juce::File& sh201File, const juce::File& gaia
  */
 int runWithinProcessMidiTests (const juce::File& sh201File)
 {
-    using ceditor::device::DeviceProfileEngine;
-    using ceditor::device::DeviceProfileService;
-    using ceditor::device::DeviceProfileServiceTestAccess;
-    using ceditor::device::SimulatedDevice;
+    using conspire::device::DeviceProfileEngine;
+    using conspire::device::DeviceProfileService;
+    using conspire::device::DeviceProfileServiceTestAccess;
+    using conspire::device::SimulatedDevice;
 
     auto failures = 0;
     const auto fail = [&failures] (const juce::String& what)
@@ -2853,7 +2853,7 @@ int runWithinProcessMidiTests (const juce::File& sh201File)
 
 int runServiceRequestTests()
 {
-    ceditor::device::DeviceProfileService service;
+    conspire::device::DeviceProfileService service;
     juce::var latestDumpCollection;
     juce::var latestBulkSend;
     juce::var latestPresetScan;
@@ -3433,7 +3433,7 @@ struct TestCiResponder : juce::midi_ci::DeviceMessageHandler,
     juce::midi_ci::PropertyReplyData propertyGetDataRequested (juce::midi_ci::MUID, const juce::midi_ci::PropertyRequestHeader& h) override
     {
         if (h.resource == "ResourceList") return jsonReply (R"([{"resource":"DeviceInfo"},{"resource":"ChannelList"},{"resource":"AllCtrlList"},{"resource":"ProgramList"}])");
-        if (h.resource == "DeviceInfo")   return jsonReply (R"({"manufacturer":"CEditor Test","family":"SynthFam","model":"TestSynth","version":"1.0"})");
+        if (h.resource == "DeviceInfo")   return jsonReply (R"({"manufacturer":"CONspire Test","family":"SynthFam","model":"TestSynth","version":"1.0"})");
         if (h.resource == "ChannelList")  return jsonReply (R"({"channelList":[{"title":"Main","channel":1}]})");
         if (h.resource == "AllCtrlList")  return jsonReply (R"([{"title":"Filter Cutoff","ctrlType":"cc","ctrlIndex":[74]},{"title":"Volume","ctrlType":"cc","ctrlIndex":[7]}])");
         if (h.resource == "ProgramList")  return jsonReply (R"([{"title":"Init","bankPC":[0,0,0]},{"title":"Lead","bankPC":[0,0,1]}])");
@@ -3470,8 +3470,8 @@ struct TestCiResponder : juce::midi_ci::DeviceMessageHandler,
     asked for (sent from the synth's front panel) still reaches both. */
 int runSharedInputReplyTests()
 {
-    using ceditor::device::DeviceProfileService;
-    using ceditor::device::DeviceProfileServiceTestAccess;
+    using conspire::device::DeviceProfileService;
+    using conspire::device::DeviceProfileServiceTestAccess;
 
     // The same synth on the same input for each. Opening the port fails here (there is no MIDI
     // hardware), which leaves the mapping in place: the input is what the check compares.
@@ -3612,7 +3612,7 @@ int runSharedInputReplyTests()
     instances held every profile in the folder twice, 9.4 MB apiece. */
 int runBoundRackPortTests (const juce::File& file)
 {
-    using ceditor::device::DeviceProfileService;
+    using conspire::device::DeviceProfileService;
     int received = 0;
     DeviceProfileService service (DeviceProfileService::RackPort { {"Second synth","out2"}, {"Second synth","in2"},
         [&] (const juce::MidiMessage& message) { if (message.isController() && message.getControllerNumber()==7) ++received; return true; } });
@@ -3645,7 +3645,7 @@ int runBoundRackPortTests (const juce::File& file)
     every GAIA plug-in instance take ten seconds to create, past clap-validator's 45 on CI. */
 int runPanelProfileServiceTests()
 {
-    using ceditor::device::DeviceProfileService;
+    using conspire::device::DeviceProfileService;
     auto failures = 0;
     auto check = [&failures] (bool ok, const char* what)
     {
@@ -3688,8 +3688,8 @@ int runPanelProfileServiceTests()
 
 int runSharedProfileEngineTests()
 {
-    using ceditor::device::DeviceProfileService;
-    using Access = ceditor::device::DeviceProfileServiceTestAccess;
+    using conspire::device::DeviceProfileService;
+    using Access = conspire::device::DeviceProfileServiceTestAccess;
 
     DeviceProfileService a, b;
     const auto* sysexA = Access::engineFor (a, "test-sysex-synth");
@@ -3706,7 +3706,7 @@ int runSharedProfileEngineTests()
 
 /** The test synth, on hardware input `port` (which does not open here: there is no MIDI hardware,
     and the mapping stays). */
-void mapOntoSharedPort (ceditor::device::DeviceProfileService& service, const juce::String& port)
+void mapOntoSharedPort (conspire::device::DeviceProfileService& service, const juce::String& port)
 {
     auto* mapping = new juce::DynamicObject();
     mapping->setProperty ("role", "mainSynth");
@@ -3723,9 +3723,9 @@ void mapOntoSharedPort (ceditor::device::DeviceProfileService& service, const ju
     --hold-request): waits for the current patch on `port` until `release` exists. */
 int holdRequestAsAnotherProcess (const juce::String& port, const juce::File& release)
 {
-    ceditor::device::DeviceProfileService service;
+    conspire::device::DeviceProfileService service;
     mapOntoSharedPort (service, port);
-    ceditor::device::DeviceProfileServiceTestAccess::awaitDump (service, "mainSynth", "currentPatchDump");
+    conspire::device::DeviceProfileServiceTestAccess::awaitDump (service, "mainSynth", "currentPatchDump");
     std::cout << "holding" << std::endl;
     for (int waited = 0; ! release.exists() && waited < 20000; waited += 20)
         juce::Thread::sleep (20);
@@ -3739,8 +3739,8 @@ int holdRequestAsAnotherProcess (const juce::String& port, const juce::File& rel
     a copy of a service's own file under a name that is not this process's. */
 int runSharedInputAcrossProcessesTests()
 {
-    using ceditor::device::DeviceProfileService;
-    using Access = ceditor::device::DeviceProfileServiceTestAccess;
+    using conspire::device::DeviceProfileService;
+    using Access = conspire::device::DeviceProfileServiceTestAccess;
 
     const auto port = "xproc-port-" + juce::Uuid().toString().substring (0, 8);
     const auto mapOnto = [&port] (DeviceProfileService& service) { mapOntoSharedPort (service, port); };
@@ -3978,7 +3978,7 @@ int runChecksumTableTests()
 // (createSysExMessage / getSysExDataSpan), incoming dispatch, and the discovery listener callback.
 int runMidiCiTests()
 {
-    using ceditor::device::MidiCiSession;
+    using conspire::device::MidiCiSession;
 
     std::deque<juce::MidiMessage> inboxA, inboxB; // inboxX holds messages destined for session X
     bool peHandshakeForB = false;
@@ -4073,7 +4073,7 @@ int runMidiCiTests()
     }
 
     auto* infoObj = deviceInfo.getDynamicObject();
-    if (infoObj == nullptr || infoObj->getProperty ("manufacturer").toString() != "CEditor Test")
+    if (infoObj == nullptr || infoObj->getProperty ("manufacturer").toString() != "CONspire Test")
     {
         std::cerr << "[FAIL] MIDI-CI :: Property Exchange did not return the responder's DeviceInfo JSON"
                   << " (got " << juce::JSON::toString (deviceInfo) << ")\n";
@@ -4234,7 +4234,7 @@ struct CiScriptResponder : juce::midi_ci::DeviceMessageHandler,
     juce::midi_ci::PropertyReplyData propertyGetDataRequested (juce::midi_ci::MUID, const juce::midi_ci::PropertyRequestHeader& h) override
     {
         if (h.resource == "ResourceList") return json (R"([{"resource":"DeviceInfo"},{"resource":"X-Name","canSet":"full","canSubscribe":true},{"resource":"X-Text"}])");
-        if (h.resource == "DeviceInfo")   return json (R"({"manufacturer":"CEditor Test","family":"SynthFam","model":"TestSynth","version":"1.0"})");
+        if (h.resource == "DeviceInfo")   return json (R"({"manufacturer":"CONspire Test","family":"SynthFam","model":"TestSynth","version":"1.0"})");
         if (h.resource == "X-Name")       return json ("{\"name\":\"" + name + "\"}");
         if (h.resource == "X-Text")
         {
@@ -4288,7 +4288,7 @@ struct CiScriptResponder : juce::midi_ci::DeviceMessageHandler,
     that leaves. */
 int runCiScriptTests()
 {
-    using ceditor::device::MidiCiSession;
+    using conspire::device::MidiCiSession;
     int failures = 0;
     const auto check = [&failures] (bool ok, const juce::String& label, const juce::var& got = {})
     {
@@ -4416,8 +4416,8 @@ int runCiScriptTests()
     its Discovery reply carries, and the events a script hears. The MIDI output is a tap here. */
 int runCiServiceTests()
 {
-    using ceditor::device::DeviceProfileService;
-    using ceditor::device::DeviceProfileServiceTestAccess;
+    using conspire::device::DeviceProfileService;
+    using conspire::device::DeviceProfileServiceTestAccess;
     int failures = 0;
     const auto check = [&failures] (bool ok, const juce::String& label, const juce::var& got = {})
     {
@@ -4463,7 +4463,7 @@ int runCiServiceTests()
                 for (int i = 0; i < m.getRawDataSize(); ++i) bytes.add (m.getRawData()[i]);
                 auto* in = new juce::DynamicObject();
                 in->setProperty ("deviceRole", "mainSynth");
-                in->setProperty ("hex", ceditor::device::DeviceProfileEngine::bytesToHex (bytes));
+                in->setProperty ("hex", conspire::device::DeviceProfileEngine::bytesToHex (bytes));
                 in->setProperty ("messageType", "sysex");
                 service.ingestIncomingMidiMessage (juce::var (in));
             }
@@ -4556,7 +4556,7 @@ int runProfileMiddleCTests (const juce::File& file)
     if (auto* second = parameters->getReference (1).getDynamicObject())
         second->setProperty ("display", juce::var (own));
 
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     juce::String error;
     if (! engine.loadFromJson (juce::JSON::toString (document), error))
     {
@@ -4592,7 +4592,7 @@ int runProfileMiddleCTests (const juce::File& file)
  */
 int runNewProfileSaveTests (const juce::File& template_)
 {
-    using Access = ceditor::device::DeviceProfileServiceTestAccess;
+    using Access = conspire::device::DeviceProfileServiceTestAccess;
     auto failures = 0;
     auto check = [&failures] (bool ok, const char* what)
     {
@@ -4601,7 +4601,7 @@ int runNewProfileSaveTests (const juce::File& template_)
     };
 
     const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-        .getChildFile ("CEditorNewProfileTest_" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
+        .getChildFile ("CONspireNewProfileTest_" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
     folder.deleteRecursively();
 
     auto sourceFor = [&template_] (const juce::String& id, const juce::String& name)
@@ -4614,7 +4614,7 @@ int runNewProfileSaveTests (const juce::File& template_)
         }
         return juce::JSON::toString (json);
     };
-    auto save = [] (ceditor::device::DeviceProfileService& service, const juce::String& id, const juce::String& source)
+    auto save = [] (conspire::device::DeviceProfileService& service, const juce::String& id, const juce::String& source)
     {
         auto* payload = new juce::DynamicObject();
         payload->setProperty ("requestId", "save_" + id);
@@ -4622,7 +4622,7 @@ int runNewProfileSaveTests (const juce::File& template_)
         payload->setProperty ("source", source);
         return service.saveProfileSource (juce::var (payload));
     };
-    auto listed = [] (ceditor::device::DeviceProfileService& service, const juce::String& id)
+    auto listed = [] (conspire::device::DeviceProfileService& service, const juce::String& id)
     {
         const auto list = service.listProfiles();   // kept: the array lives in it
         if (auto* entries = list.getArray())
@@ -4632,9 +4632,9 @@ int runNewProfileSaveTests (const juce::File& template_)
         return false;
     };
 
-    const auto expected = folder.getChildFile ("my-new-synth.ceditor-device.json");
+    const auto expected = folder.getChildFile ("my-new-synth.mo-device.json");
     {
-        ceditor::device::DeviceProfileService service;
+        conspire::device::DeviceProfileService service;
         Access::setUserProfilesFolder (service, folder);
 
         auto first = save (service, "my-new-synth", sourceFor ("my-new-synth", "My New Synth"));
@@ -4648,18 +4648,18 @@ int runNewProfileSaveTests (const juce::File& template_)
                "a second save goes to the same file");
         check (expected.loadFileAsString().contains ("My New Synth II"), "with the new text");
 
-        const auto stray = folder.getChildFile ("somebody-else.ceditor-device.json");
+        const auto stray = folder.getChildFile ("somebody-else.mo-device.json");
         stray.replaceWithText ("not a profile");
         auto refused = save (service, "somebody-else", sourceFor ("somebody-else", "Somebody Else"));
         check (! (bool) refused.getProperty ("ok", true), "a new profile is never saved over a file already there");
         check (stray.loadFileAsString() == "not a profile", "and that file is untouched");
 
         auto invalid = save (service, "broken-one", "{ \"id\": \"broken-one\" }");
-        check (! (bool) invalid.getProperty ("ok", true) && ! folder.getChildFile ("broken-one.ceditor-device.json").exists(),
+        check (! (bool) invalid.getProperty ("ok", true) && ! folder.getChildFile ("broken-one.mo-device.json").exists(),
                "a profile the engine refuses gets no file");
     }
     {
-        ceditor::device::DeviceProfileService service;
+        conspire::device::DeviceProfileService service;
         Access::setUserProfilesFolder (service, folder);
         check (listed (service, "my-new-synth"), "a new session reads it back from the folder");
     }
@@ -4684,7 +4684,7 @@ int main (int argc, char** argv)
     // Run a copied test binary beside an installed profile tree to prove checkout independence.
     if (argc == 2 && juce::String (argv[1]) == "--installed-profiles")
     {
-        ceditor::device::DeviceProfileService service;
+        conspire::device::DeviceProfileService service;
         const auto list = service.listProfiles();
         const auto installRoot = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
         bool genericFound = false;
@@ -4692,8 +4692,8 @@ int main (int argc, char** argv)
             for (const auto& entry : *entries)
             {
                 const juce::File source (entry.getProperty ("filePath", "").toString());
-                // Profiles the person made are theirs, in their own folder, wherever CEditor is.
-                if (source.isAChildOf (ceditor::device::DeviceProfileService::defaultUserProfilesFolder()))
+                // Profiles the person made are theirs, in their own folder, wherever CONspire is.
+                if (source.isAChildOf (conspire::device::DeviceProfileService::defaultUserProfilesFolder()))
                     continue;
                 if (! source.isAChildOf (installRoot))
                 {
@@ -4712,386 +4712,387 @@ int main (int argc, char** argv)
     }
     const auto root = profileRoot();
     const juce::Array<juce::File> profiles {
-        root.getChildFile ("test-cc-synth.ceditor-device.json"),
-        root.getChildFile ("test-sysex-synth.ceditor-device.json"),
-        root.getChildFile ("test-nrpn-synth.ceditor-device.json"),
-        root.getChildFile ("roland-sh-201.ceditor-device.json"),
-        root.getChildFile ("roland-gaia.ceditor-device.json"),
+        root.getChildFile ("test-cc-synth.mo-device.json"),
+        root.getChildFile ("test-sysex-synth.mo-device.json"),
+        root.getChildFile ("test-nrpn-synth.mo-device.json"),
+        root.getChildFile ("roland-sh-201.mo-device.json"),
+        root.getChildFile ("roland-gaia.mo-device.json"),
+        root.getChildFile ("roland-gaia-sh01.mo-device.json"),
         // Generated from Roland's MIDI Implementation by tools/profiles/roland/. Its vectors are the
         // manual's own printed example message, so this is the engine against Roland, not against us.
-        root.getChildFile ("roland-jd-xi.ceditor-device.json"),
-        root.getChildFile ("roland-jd-xa.ceditor-device.json"),
-        root.getChildFile ("roland-gaia-2.ceditor-device.json"),
-        root.getChildFile ("roland-fa-06.ceditor-device.json"),
-        root.getChildFile ("roland-juno-x.ceditor-device.json"),
-        root.getChildFile ("roland-jupiter-x.ceditor-device.json"),
-        root.getChildFile ("roland-fantom.ceditor-device.json"),
-        root.getChildFile ("roland-ax-edge.ceditor-device.json"),
-        root.getChildFile ("roland-juno-ds.ceditor-device.json"),
-        root.getChildFile ("roland-xps-30.ceditor-device.json"),
-        root.getChildFile ("roland-xps-10.ceditor-device.json"),
-        root.getChildFile ("roland-integra-7.ceditor-device.json"),
-        root.getChildFile ("roland-mc-808.ceditor-device.json"),
-        root.getChildFile ("roland-mc-909.ceditor-device.json"),
-        root.getChildFile ("roland-fantom-g.ceditor-device.json"),
-        root.getChildFile ("roland-juno-di.ceditor-device.json"),
-        root.getChildFile ("roland-juno-gi.ceditor-device.json"),
-        root.getChildFile ("roland-juno-d.ceditor-device.json"),
-        root.getChildFile ("roland-juno-d6.ceditor-device.json"),
-        root.getChildFile ("roland-xps-10x.ceditor-device.json"),
-        root.getChildFile ("roland-xps-60.ceditor-device.json"),
-        root.getChildFile ("roland-fantom-0.ceditor-device.json"),
-        root.getChildFile ("roland-fantom-ex.ceditor-device.json"),
-        root.getChildFile ("roland-jupiter-80.ceditor-device.json"),
-        root.getChildFile ("roland-jupiter-50.ceditor-device.json"),
-        root.getChildFile ("roland-sd-90.ceditor-device.json"),
-        root.getChildFile ("roland-vr-700.ceditor-device.json"),
-        root.getChildFile ("roland-v-synth-gt.ceditor-device.json"),
-        root.getChildFile ("roland-fantom-x.ceditor-device.json"),
-        root.getChildFile ("roland-fantom-xr.ceditor-device.json"),
-        root.getChildFile ("roland-v-synth.ceditor-device.json"),
-        root.getChildFile ("roland-v-synth-xt.ceditor-device.json"),
-        root.getChildFile ("roland-sh-32.ceditor-device.json"),
-        root.getChildFile ("roland-juno-g.ceditor-device.json"),
-        root.getChildFile ("roland-juno-stage.ceditor-device.json"),
-        root.getChildFile ("roland-soniccell.ceditor-device.json"),
-        root.getChildFile ("roland-xv-5080.ceditor-device.json"),
-        root.getChildFile ("roland-xv-3080.ceditor-device.json"),
-        root.getChildFile ("roland-xv-2020.ceditor-device.json"),
-        root.getChildFile ("roland-xv-88.ceditor-device.json"),
-        root.getChildFile ("roland-xv-5050.ceditor-device.json"),
-        root.getChildFile ("roland-rd-300nx.ceditor-device.json"),
-        root.getChildFile ("roland-rd-700nx.ceditor-device.json"),
-        root.getChildFile ("roland-rd-88.ceditor-device.json"),
-        root.getChildFile ("roland-rd-88ex.ceditor-device.json"),
-        root.getChildFile ("roland-rd-08.ceditor-device.json"),
-        root.getChildFile ("roland-rd-800.ceditor-device.json"),
-        root.getChildFile ("roland-rd-300gx.ceditor-device.json"),
-        root.getChildFile ("roland-rd-700gx.ceditor-device.json"),
-        root.getChildFile ("roland-rd-700.ceditor-device.json"),
-        root.getChildFile ("roland-rd-2000.ceditor-device.json"),
-        root.getChildFile ("roland-rd-2000ex.ceditor-device.json"),
+        root.getChildFile ("roland-jd-xi.mo-device.json"),
+        root.getChildFile ("roland-jd-xa.mo-device.json"),
+        root.getChildFile ("roland-gaia-2.mo-device.json"),
+        root.getChildFile ("roland-fa-06.mo-device.json"),
+        root.getChildFile ("roland-juno-x.mo-device.json"),
+        root.getChildFile ("roland-jupiter-x.mo-device.json"),
+        root.getChildFile ("roland-fantom.mo-device.json"),
+        root.getChildFile ("roland-ax-edge.mo-device.json"),
+        root.getChildFile ("roland-juno-ds.mo-device.json"),
+        root.getChildFile ("roland-xps-30.mo-device.json"),
+        root.getChildFile ("roland-xps-10.mo-device.json"),
+        root.getChildFile ("roland-integra-7.mo-device.json"),
+        root.getChildFile ("roland-mc-808.mo-device.json"),
+        root.getChildFile ("roland-mc-909.mo-device.json"),
+        root.getChildFile ("roland-fantom-g.mo-device.json"),
+        root.getChildFile ("roland-juno-di.mo-device.json"),
+        root.getChildFile ("roland-juno-gi.mo-device.json"),
+        root.getChildFile ("roland-juno-d.mo-device.json"),
+        root.getChildFile ("roland-juno-d6.mo-device.json"),
+        root.getChildFile ("roland-xps-10x.mo-device.json"),
+        root.getChildFile ("roland-xps-60.mo-device.json"),
+        root.getChildFile ("roland-fantom-0.mo-device.json"),
+        root.getChildFile ("roland-fantom-ex.mo-device.json"),
+        root.getChildFile ("roland-jupiter-80.mo-device.json"),
+        root.getChildFile ("roland-jupiter-50.mo-device.json"),
+        root.getChildFile ("roland-sd-90.mo-device.json"),
+        root.getChildFile ("roland-vr-700.mo-device.json"),
+        root.getChildFile ("roland-v-synth-gt.mo-device.json"),
+        root.getChildFile ("roland-fantom-x.mo-device.json"),
+        root.getChildFile ("roland-fantom-xr.mo-device.json"),
+        root.getChildFile ("roland-v-synth.mo-device.json"),
+        root.getChildFile ("roland-v-synth-xt.mo-device.json"),
+        root.getChildFile ("roland-sh-32.mo-device.json"),
+        root.getChildFile ("roland-juno-g.mo-device.json"),
+        root.getChildFile ("roland-juno-stage.mo-device.json"),
+        root.getChildFile ("roland-soniccell.mo-device.json"),
+        root.getChildFile ("roland-xv-5080.mo-device.json"),
+        root.getChildFile ("roland-xv-3080.mo-device.json"),
+        root.getChildFile ("roland-xv-2020.mo-device.json"),
+        root.getChildFile ("roland-xv-88.mo-device.json"),
+        root.getChildFile ("roland-xv-5050.mo-device.json"),
+        root.getChildFile ("roland-rd-300nx.mo-device.json"),
+        root.getChildFile ("roland-rd-700nx.mo-device.json"),
+        root.getChildFile ("roland-rd-88.mo-device.json"),
+        root.getChildFile ("roland-rd-88ex.mo-device.json"),
+        root.getChildFile ("roland-rd-08.mo-device.json"),
+        root.getChildFile ("roland-rd-800.mo-device.json"),
+        root.getChildFile ("roland-rd-300gx.mo-device.json"),
+        root.getChildFile ("roland-rd-700gx.mo-device.json"),
+        root.getChildFile ("roland-rd-700.mo-device.json"),
+        root.getChildFile ("roland-rd-2000.mo-device.json"),
+        root.getChildFile ("roland-rd-2000ex.mo-device.json"),
         // The instruments whose MIDI is a Control Change list, read from their charts by
         // tools/profiles/roland/read-cc-list.mjs. Each vector's bytes are worked out from the
         // chart's controller number and channel, not by asking an engine.
-        root.getChildFile ("roland-jp-08.ceditor-device.json"),
-        root.getChildFile ("roland-ju-06.ceditor-device.json"),
-        root.getChildFile ("roland-ju-06a.ceditor-device.json"),
-        root.getChildFile ("roland-jx-08.ceditor-device.json"),
-        root.getChildFile ("roland-jd-08.ceditor-device.json"),
-        root.getChildFile ("roland-sh-01a.ceditor-device.json"),
-        root.getChildFile ("roland-se-02.ceditor-device.json"),
-        root.getChildFile ("roland-tr-06.ceditor-device.json"),
-        root.getChildFile ("roland-tr-08.ceditor-device.json"),
-        root.getChildFile ("roland-system-1.ceditor-device.json"),
-        root.getChildFile ("roland-s-1.ceditor-device.json"),
-        root.getChildFile ("roland-p-6.ceditor-device.json"),
-        root.getChildFile ("roland-sh-4d.ceditor-device.json"),
-        root.getChildFile ("roland-tr-6s.ceditor-device.json"),
-        root.getChildFile ("roland-tr-8s.ceditor-device.json"),
-        root.getChildFile ("roland-tr-1000.ceditor-device.json"),
-        root.getChildFile ("roland-mc-101.ceditor-device.json"),
-        root.getChildFile ("roland-mc-707.ceditor-device.json"),
-        root.getChildFile ("roland-vt-4.ceditor-device.json"),
+        root.getChildFile ("roland-jp-08.mo-device.json"),
+        root.getChildFile ("roland-ju-06.mo-device.json"),
+        root.getChildFile ("roland-ju-06a.mo-device.json"),
+        root.getChildFile ("roland-jx-08.mo-device.json"),
+        root.getChildFile ("roland-jd-08.mo-device.json"),
+        root.getChildFile ("roland-sh-01a.mo-device.json"),
+        root.getChildFile ("roland-se-02.mo-device.json"),
+        root.getChildFile ("roland-tr-06.mo-device.json"),
+        root.getChildFile ("roland-tr-08.mo-device.json"),
+        root.getChildFile ("roland-system-1.mo-device.json"),
+        root.getChildFile ("roland-s-1.mo-device.json"),
+        root.getChildFile ("roland-p-6.mo-device.json"),
+        root.getChildFile ("roland-sh-4d.mo-device.json"),
+        root.getChildFile ("roland-tr-6s.mo-device.json"),
+        root.getChildFile ("roland-tr-8s.mo-device.json"),
+        root.getChildFile ("roland-tr-1000.mo-device.json"),
+        root.getChildFile ("roland-mc-101.mo-device.json"),
+        root.getChildFile ("roland-mc-707.mo-device.json"),
+        root.getChildFile ("roland-vt-4.mo-device.json"),
         // Sequential and Dave Smith Instruments, from the NRPN tables in their manuals, read by
         // tools/profiles/sequential/. Each vector's bytes are worked out from the printed NRPN number
         // and value, one CC per line, not by asking an engine.
-        root.getChildFile ("sequential-prophet-6.ceditor-device.json"),
-        root.getChildFile ("sequential-prophet-rev2.ceditor-device.json"),
-        root.getChildFile ("sequential-prophet-12.ceditor-device.json"),
-        root.getChildFile ("sequential-pro-2.ceditor-device.json"),
-        root.getChildFile ("sequential-trigon-6.ceditor-device.json"),
-        root.getChildFile ("sequential-take-5.ceditor-device.json"),
-        root.getChildFile ("sequential-prophet-5.ceditor-device.json"),
-        root.getChildFile ("sequential-fourm.ceditor-device.json"),
-        root.getChildFile ("sequential-prophet-x.ceditor-device.json"),
-        root.getChildFile ("sequential-tetra.ceditor-device.json"),
-        root.getChildFile ("sequential-mopho.ceditor-device.json"),
-        root.getChildFile ("sequential-mopho-keyboard.ceditor-device.json"),
-        root.getChildFile ("sequential-mopho-x4.ceditor-device.json"),
-        root.getChildFile ("sequential-prophet-08.ceditor-device.json"),
-        root.getChildFile ("oberheim-ob-6.ceditor-device.json"),
-        root.getChildFile ("oberheim-ob-x8.ceditor-device.json"),
-        root.getChildFile ("oberheim-teo-5.ceditor-device.json"),
-        root.getChildFile ("korg-minilogue.ceditor-device.json"),
-        root.getChildFile ("korg-minilogue-xd.ceditor-device.json"),
-        root.getChildFile ("korg-monologue.ceditor-device.json"),
-        root.getChildFile ("korg-prologue.ceditor-device.json"),
-        root.getChildFile ("korg-minikorg-700sm.ceditor-device.json"),
-        root.getChildFile ("korg-volca-bass.ceditor-device.json"),
-        root.getChildFile ("korg-volca-beats.ceditor-device.json"),
-        root.getChildFile ("korg-volca-keys.ceditor-device.json"),
-        root.getChildFile ("korg-volca-kick.ceditor-device.json"),
-        root.getChildFile ("korg-volca-nubass.ceditor-device.json"),
-        root.getChildFile ("korg-volca-fm2.ceditor-device.json"),
-        root.getChildFile ("korg-nts-1-mk2.ceditor-device.json"),
-        root.getChildFile ("korg-microkorg-s.ceditor-device.json"),
-        root.getChildFile ("korg-kingkorg.ceditor-device.json"),
-        root.getChildFile ("korg-kingkorg-neo.ceditor-device.json"),
-        root.getChildFile ("korg-microkorg2.ceditor-device.json"),
-        root.getChildFile ("korg-microkorg.ceditor-device.json"),
-        root.getChildFile ("korg-nts-1.ceditor-device.json"),
-        root.getChildFile ("korg-ps-3300.ceditor-device.json"),
-        root.getChildFile ("korg-vox-continental.ceditor-device.json"),
-        root.getChildFile ("korg-kronos.ceditor-device.json"),
-        root.getChildFile ("korg-nautilus.ceditor-device.json"),
-        root.getChildFile ("korg-kronos-combination.ceditor-device.json"),
-        root.getChildFile ("korg-nautilus-combination.ceditor-device.json"),
-        root.getChildFile ("korg-kronos-exi.ceditor-device.json"),
-        root.getChildFile ("korg-nautilus-exi.ceditor-device.json"),
-        root.getChildFile ("korg-kronos-global.ceditor-device.json"),
-        root.getChildFile ("korg-nautilus-global.ceditor-device.json"),
-        root.getChildFile ("korg-kronos-wave-sequence.ceditor-device.json"),
-        root.getChildFile ("korg-nautilus-wave-sequence.ceditor-device.json"),
-        root.getChildFile ("korg-kronos-drum-kit.ceditor-device.json"),
-        root.getChildFile ("korg-nautilus-drum-kit.ceditor-device.json"),
-        root.getChildFile ("novation-peak.ceditor-device.json"),
-        root.getChildFile ("novation-summit.ceditor-device.json"),
-        root.getChildFile ("novation-bass-station-ii.ceditor-device.json"),
-        root.getChildFile ("novation-circuit-mono-station.ceditor-device.json"),
-        root.getChildFile ("novation-circuit-tracks.ceditor-device.json"),
-        root.getChildFile ("novation-circuit-rhythm.ceditor-device.json"),
-        root.getChildFile ("novation-mininova.ceditor-device.json"),
-        root.getChildFile ("novation-k-station.ceditor-device.json"),
-        root.getChildFile ("novation-ks-series.ceditor-device.json"),
-        root.getChildFile ("moog-claravox-centennial.ceditor-device.json"),
-        root.getChildFile ("moog-grandmother.ceditor-device.json"),
-        root.getChildFile ("moog-little-phatty.ceditor-device.json"),
-        root.getChildFile ("moog-matriarch.ceditor-device.json"),
-        root.getChildFile ("moog-messenger.ceditor-device.json"),
-        root.getChildFile ("moog-minitaur.ceditor-device.json"),
-        root.getChildFile ("moog-muse.ceditor-device.json"),
-        root.getChildFile ("moog-sirin.ceditor-device.json"),
-        root.getChildFile ("moog-slim-phatty.ceditor-device.json"),
-        root.getChildFile ("moog-sub-37.ceditor-device.json"),
-        root.getChildFile ("moog-subharmonicon.ceditor-device.json"),
-        root.getChildFile ("moog-subsequent-25.ceditor-device.json"),
-        root.getChildFile ("moog-subsequent-37.ceditor-device.json"),
-        root.getChildFile ("moog-taurus-3.ceditor-device.json"),
-        root.getChildFile ("yamaha-reface-cs.ceditor-device.json"),
-        root.getChildFile ("yamaha-reface-dx.ceditor-device.json"),
-        root.getChildFile ("yamaha-reface-cp.ceditor-device.json"),
-        root.getChildFile ("yamaha-reface-yc.ceditor-device.json"),
-        root.getChildFile ("yamaha-modx.ceditor-device.json"),
-        root.getChildFile ("yamaha-modx-plus.ceditor-device.json"),
-        root.getChildFile ("yamaha-moxf.ceditor-device.json"),
-        root.getChildFile ("yamaha-mx.ceditor-device.json"),
-        root.getChildFile ("yamaha-modx-m.ceditor-device.json"),
-        root.getChildFile ("yamaha-montage-m.ceditor-device.json"),
-        root.getChildFile ("yamaha-montage.ceditor-device.json"),
-        root.getChildFile ("yamaha-motif-xf.ceditor-device.json"),
-        root.getChildFile ("yamaha-motif-xs.ceditor-device.json"),
-        root.getChildFile ("yamaha-motif-rack-xs.ceditor-device.json"),
-        root.getChildFile ("yamaha-mox.ceditor-device.json"),
-        root.getChildFile ("yamaha-s90xs.ceditor-device.json"),
-        root.getChildFile ("yamaha-mo.ceditor-device.json"),
-        root.getChildFile ("yamaha-motif-es.ceditor-device.json"),
-        root.getChildFile ("yamaha-s90-es.ceditor-device.json"),
-        root.getChildFile ("yamaha-motif-rack-es.ceditor-device.json"),
-        root.getChildFile ("yamaha-motif.ceditor-device.json"),
-        root.getChildFile ("yamaha-cp1.ceditor-device.json"),
-        root.getChildFile ("yamaha-cp5.ceditor-device.json"),
-        root.getChildFile ("yamaha-cp50.ceditor-device.json"),
-        root.getChildFile ("yamaha-cp4-stage.ceditor-device.json"),
-        root.getChildFile ("yamaha-cp40-stage.ceditor-device.json"),
-        root.getChildFile ("yamaha-cp88-cp73.ceditor-device.json"),
-        root.getChildFile ("yamaha-yc61.ceditor-device.json"),
-        root.getChildFile ("yamaha-yc88-yc73.ceditor-device.json"),
-        root.getChildFile ("waldorf-blofeld.ceditor-device.json"),
-        root.getChildFile ("waldorf-microwave-2.ceditor-device.json"),
-        root.getChildFile ("waldorf-microq.ceditor-device.json"),
-        root.getChildFile ("waldorf-microwave.ceditor-device.json"),
-        root.getChildFile ("waldorf-pulse.ceditor-device.json"),
-        root.getChildFile ("waldorf-rocket.ceditor-device.json"),
-        root.getChildFile ("waldorf-streichfett.ceditor-device.json"),
-        root.getChildFile ("waldorf-wave.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-four.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-four-mkii.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-heat.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-heat-fx.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-heat-mkii.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-keys.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-rytm.ceditor-device.json"),
-        root.getChildFile ("elektron-analog-rytm-mkii.ceditor-device.json"),
-        root.getChildFile ("elektron-digitakt.ceditor-device.json"),
-        root.getChildFile ("elektron-digitakt-ii.ceditor-device.json"),
-        root.getChildFile ("elektron-digitone.ceditor-device.json"),
-        root.getChildFile ("elektron-digitone-ii.ceditor-device.json"),
-        root.getChildFile ("elektron-digitone-keys.ceditor-device.json"),
-        root.getChildFile ("elektron-model-cycles.ceditor-device.json"),
-        root.getChildFile ("elektron-model-samples.ceditor-device.json"),
-        root.getChildFile ("elektron-octatrack.ceditor-device.json"),
-        root.getChildFile ("elektron-octatrack-mkii.ceditor-device.json"),
-        root.getChildFile ("elektron-syntakt.ceditor-device.json"),
-        root.getChildFile ("elektron-tonverk.ceditor-device.json"),
-        root.getChildFile ("behringer-aks-mini.ceditor-device.json"),
-        root.getChildFile ("behringer-cz-1-mini.ceditor-device.json"),
-        root.getChildFile ("behringer-d-mini.ceditor-device.json"),
-        root.getChildFile ("behringer-deepmind-12.ceditor-device.json"),
-        root.getChildFile ("behringer-jn-80.ceditor-device.json"),
-        root.getChildFile ("behringer-jn-80-nrpn.ceditor-device.json"),
-        root.getChildFile ("behringer-jt-4000-micro.ceditor-device.json"),
-        root.getChildFile ("behringer-jt-mini.ceditor-device.json"),
-        root.getChildFile ("behringer-polyeight.ceditor-device.json"),
-        root.getChildFile ("behringer-pro-800.ceditor-device.json"),
-        root.getChildFile ("behringer-pro-vs-mini.ceditor-device.json"),
-        root.getChildFile ("behringer-spice.ceditor-device.json"),
-        root.getChildFile ("behringer-ub-1-micro.ceditor-device.json"),
-        root.getChildFile ("behringer-wave.ceditor-device.json"),
-        root.getChildFile ("arturia-matrixbrute.ceditor-device.json"),
-        root.getChildFile ("arturia-microfreak.ceditor-device.json"),
-        root.getChildFile ("arturia-minifreak.ceditor-device.json"),
-        root.getChildFile ("arturia-polybrute.ceditor-device.json"),
-        root.getChildFile ("arturia-polybrute-12.ceditor-device.json"),
-        root.getChildFile ("asm-hydrasynth.ceditor-device.json"),
-        root.getChildFile ("asm-hydrasynth-deluxe.ceditor-device.json"),
-        root.getChildFile ("asm-hydrasynth-explorer.ceditor-device.json"),
-        root.getChildFile ("asm-leviasynth.ceditor-device.json"),
-        root.getChildFile ("asm-leviasynth-desktop.ceditor-device.json"),
-        root.getChildFile ("nord-c1.ceditor-device.json"),
-        root.getChildFile ("nord-c2d.ceditor-device.json"),
-        root.getChildFile ("nord-drum-2.ceditor-device.json"),
-        root.getChildFile ("nord-drum-3p.ceditor-device.json"),
-        root.getChildFile ("nord-electro-3.ceditor-device.json"),
-        root.getChildFile ("nord-electro-4-hp-sw.ceditor-device.json"),
-        root.getChildFile ("nord-electro-4d.ceditor-device.json"),
-        root.getChildFile ("nord-electro-5.ceditor-device.json"),
-        root.getChildFile ("nord-electro-6.ceditor-device.json"),
-        root.getChildFile ("nord-electro-7.ceditor-device.json"),
-        root.getChildFile ("nord-grand.ceditor-device.json"),
-        root.getChildFile ("nord-grand-2.ceditor-device.json"),
-        root.getChildFile ("nord-lead.ceditor-device.json"),
-        root.getChildFile ("nord-lead-2.ceditor-device.json"),
-        root.getChildFile ("nord-lead-2x.ceditor-device.json"),
-        root.getChildFile ("nord-lead-3.ceditor-device.json"),
-        root.getChildFile ("nord-lead-4.ceditor-device.json"),
-        root.getChildFile ("nord-lead-a1.ceditor-device.json"),
-        root.getChildFile ("nord-organ-3.ceditor-device.json"),
-        root.getChildFile ("nord-piano-3.ceditor-device.json"),
-        root.getChildFile ("nord-piano-4.ceditor-device.json"),
-        root.getChildFile ("nord-piano-5.ceditor-device.json"),
-        root.getChildFile ("nord-piano-6.ceditor-device.json"),
-        root.getChildFile ("nord-stage-2.ceditor-device.json"),
-        root.getChildFile ("nord-stage-2-ex.ceditor-device.json"),
-        root.getChildFile ("nord-stage-3.ceditor-device.json"),
-        root.getChildFile ("nord-stage-4.ceditor-device.json"),
-        root.getChildFile ("nord-wave.ceditor-device.json"),
-        root.getChildFile ("nord-wave-2.ceditor-device.json"),
-        root.getChildFile ("modal-002.ceditor-device.json"),
-        root.getChildFile ("modal-008.ceditor-device.json"),
-        root.getChildFile ("modal-argon8.ceditor-device.json"),
-        root.getChildFile ("modal-argon8m.ceditor-device.json"),
-        root.getChildFile ("modal-argon8x.ceditor-device.json"),
-        root.getChildFile ("modal-carbon8.ceditor-device.json"),
-        root.getChildFile ("modal-carbon8m.ceditor-device.json"),
-        root.getChildFile ("modal-carbon8x.ceditor-device.json"),
-        root.getChildFile ("modal-cobalt5s.ceditor-device.json"),
-        root.getChildFile ("modal-cobalt8.ceditor-device.json"),
-        root.getChildFile ("modal-cobalt8m.ceditor-device.json"),
-        root.getChildFile ("modal-cobalt8x.ceditor-device.json"),
-        root.getChildFile ("modal-craftsynth-2.ceditor-device.json"),
-        root.getChildFile ("modal-element-one.ceditor-device.json"),
-        root.getChildFile ("modal-skulptsynth-se.ceditor-device.json"),
-        root.getChildFile ("dreadbox-artemis.ceditor-device.json"),
-        root.getChildFile ("dreadbox-murmux-adept.ceditor-device.json"),
-        root.getChildFile ("dreadbox-nymphes.ceditor-device.json"),
-        root.getChildFile ("udo-super-6.ceditor-device.json"),
-        root.getChildFile ("udo-super-8.ceditor-device.json"),
-        root.getChildFile ("udo-super-gemini.ceditor-device.json"),
-        root.getChildFile ("groove-synthesis-3rd-wave.ceditor-device.json"),
-        root.getChildFile ("te-ep-133.ceditor-device.json"),
-        root.getChildFile ("te-ep-40.ceditor-device.json"),
-        root.getChildFile ("te-op-1-field.ceditor-device.json"),
-        root.getChildFile ("te-op-xy.ceditor-device.json"),
-        root.getChildFile ("te-op-z.ceditor-device.json"),
-        root.getChildFile ("te-tx-6.ceditor-device.json"),
-        root.getChildFile ("sonicware-cydrums.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-8bit-warps.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-ambient-0.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-bass-and-beats.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-lofi-12.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-lofi-6.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-mega-synthesis.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-texture-lab.ceditor-device.json"),
-        root.getChildFile ("sonicware-liven-xfm.ceditor-device.json"),
-        root.getChildFile ("sonicware-lofi-12-xt.ceditor-device.json"),
-        root.getChildFile ("sonicware-smpltrek.ceditor-device.json"),
-        root.getChildFile ("black-corporation-deckards-dream-mk2.ceditor-device.json"),
-        root.getChildFile ("black-corporation-ise-nin.ceditor-device.json"),
-        root.getChildFile ("black-corporation-kijimi-mk2.ceditor-device.json"),
-        root.getChildFile ("black-corporation-xerxes-mk2.ceditor-device.json"),
-        root.getChildFile ("erica-lxr-02.ceditor-device.json"),
-        root.getChildFile ("erica-perkons-hd-01.ceditor-device.json"),
-        root.getChildFile ("expressive-e-osmose.ceditor-device.json"),
-        root.getChildFile ("alesis-a6-andromeda.ceditor-device.json"),
-        root.getChildFile ("gamechanger-motor-synth.ceditor-device.json"),
-        root.getChildFile ("gamechanger-motor-synth-mkii.ceditor-device.json"),
-        root.getChildFile ("hammond-sk1-sk2.ceditor-device.json"),
-        root.getChildFile ("hammond-skx.ceditor-device.json"),
-        root.getChildFile ("hammond-xk-1c.ceditor-device.json"),
-        root.getChildFile ("tasty-chips-arduino-piggyback.ceditor-device.json"),
-        root.getChildFile ("tasty-chips-gr-1.ceditor-device.json"),
-        root.getChildFile ("tasty-chips-gr-2.ceditor-device.json"),
-        root.getChildFile ("tasty-chips-gr-mega.ceditor-device.json"),
-        root.getChildFile ("tasty-chips-st-4.ceditor-device.json"),
-        root.getChildFile ("jomox-airbase-99.ceditor-device.json"),
-        root.getChildFile ("jomox-alpha-base-mk2.ceditor-device.json"),
-        root.getChildFile ("jomox-alpha-base.ceditor-device.json"),
-        root.getChildFile ("jomox-mbase-01.ceditor-device.json"),
-        root.getChildFile ("jomox-mbase-11.ceditor-device.json"),
-        root.getChildFile ("jomox-mbrane-11.ceditor-device.json"),
-        root.getChildFile ("jomox-mod-fm.ceditor-device.json"),
-        root.getChildFile ("jomox-modbase-09-mk2.ceditor-device.json"),
-        root.getChildFile ("jomox-modbase-09.ceditor-device.json"),
-        root.getChildFile ("jomox-modbrane-11.ceditor-device.json"),
-        root.getChildFile ("jomox-moonwind-mk2.ceditor-device.json"),
-        root.getChildFile ("jomox-moonwind.ceditor-device.json"),
-        root.getChildFile ("jomox-sunsyn-mk2.ceditor-device.json"),
-        root.getChildFile ("jomox-xbase-09.ceditor-device.json"),
-        root.getChildFile ("jomox-xbase-888.ceditor-device.json"),
-        root.getChildFile ("jomox-xbase-999.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-ay3.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-blastbeats.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-deton8.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-hapines-l.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-megafm.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-therapsid.ceditor-device.json"),
-        root.getChildFile ("twisted-electrons-twistfm.ceditor-device.json"),
-        root.getChildFile ("dexibell-j7.ceditor-device.json"),
-        root.getChildFile ("dexibell-s10.ceditor-device.json"),
-        root.getChildFile ("dexibell-s8.ceditor-device.json"),
-        root.getChildFile ("dexibell-s9.ceditor-device.json"),
-        root.getChildFile ("dexibell-sx8.ceditor-device.json"),
-        root.getChildFile ("vermona-kick-lancet.ceditor-device.json"),
-        root.getChildFile ("vermona-mono-lancet-15.ceditor-device.json"),
-        root.getChildFile ("modor-dr-2.ceditor-device.json"),
-        root.getChildFile ("modor-nf-1.ceditor-device.json"),
-        root.getChildFile ("modor-nf-1k.ceditor-device.json"),
-        root.getChildFile ("gotharman-anamono.ceditor-device.json"),
-        root.getChildFile ("gotharman-ld-zero.ceditor-device.json"),
-        root.getChildFile ("gotharman-ld3.ceditor-device.json"),
-        root.getChildFile ("gotharman-spazeboard6.ceditor-device.json"),
-        root.getChildFile ("gotharman-tiny-ld.ceditor-device.json"),
-        root.getChildFile ("radikal-delta-cep-a.ceditor-device.json"),
-        root.getChildFile ("kodamo-mask1.ceditor-device.json"),
-        root.getChildFile ("shorepine-amyboard.ceditor-device.json"),
-        root.getChildFile ("gamechanger-auto-chorus.ceditor-device.json"),
-        root.getChildFile ("gamechanger-auto-delay.ceditor-device.json"),
-        root.getChildFile ("gamechanger-auto-reverb.ceditor-device.json"),
-        root.getChildFile ("gamechanger-bigsby.ceditor-device.json"),
-        root.getChildFile ("gamechanger-motor-pedal.ceditor-device.json"),
+        root.getChildFile ("sequential-prophet-6.mo-device.json"),
+        root.getChildFile ("sequential-prophet-rev2.mo-device.json"),
+        root.getChildFile ("sequential-prophet-12.mo-device.json"),
+        root.getChildFile ("sequential-pro-2.mo-device.json"),
+        root.getChildFile ("sequential-trigon-6.mo-device.json"),
+        root.getChildFile ("sequential-take-5.mo-device.json"),
+        root.getChildFile ("sequential-prophet-5.mo-device.json"),
+        root.getChildFile ("sequential-fourm.mo-device.json"),
+        root.getChildFile ("sequential-prophet-x.mo-device.json"),
+        root.getChildFile ("sequential-tetra.mo-device.json"),
+        root.getChildFile ("sequential-mopho.mo-device.json"),
+        root.getChildFile ("sequential-mopho-keyboard.mo-device.json"),
+        root.getChildFile ("sequential-mopho-x4.mo-device.json"),
+        root.getChildFile ("sequential-prophet-08.mo-device.json"),
+        root.getChildFile ("oberheim-ob-6.mo-device.json"),
+        root.getChildFile ("oberheim-ob-x8.mo-device.json"),
+        root.getChildFile ("oberheim-teo-5.mo-device.json"),
+        root.getChildFile ("korg-minilogue.mo-device.json"),
+        root.getChildFile ("korg-minilogue-xd.mo-device.json"),
+        root.getChildFile ("korg-monologue.mo-device.json"),
+        root.getChildFile ("korg-prologue.mo-device.json"),
+        root.getChildFile ("korg-minikorg-700sm.mo-device.json"),
+        root.getChildFile ("korg-volca-bass.mo-device.json"),
+        root.getChildFile ("korg-volca-beats.mo-device.json"),
+        root.getChildFile ("korg-volca-keys.mo-device.json"),
+        root.getChildFile ("korg-volca-kick.mo-device.json"),
+        root.getChildFile ("korg-volca-nubass.mo-device.json"),
+        root.getChildFile ("korg-volca-fm2.mo-device.json"),
+        root.getChildFile ("korg-nts-1-mk2.mo-device.json"),
+        root.getChildFile ("korg-microkorg-s.mo-device.json"),
+        root.getChildFile ("korg-kingkorg.mo-device.json"),
+        root.getChildFile ("korg-kingkorg-neo.mo-device.json"),
+        root.getChildFile ("korg-microkorg2.mo-device.json"),
+        root.getChildFile ("korg-microkorg.mo-device.json"),
+        root.getChildFile ("korg-nts-1.mo-device.json"),
+        root.getChildFile ("korg-ps-3300.mo-device.json"),
+        root.getChildFile ("korg-vox-continental.mo-device.json"),
+        root.getChildFile ("korg-kronos.mo-device.json"),
+        root.getChildFile ("korg-nautilus.mo-device.json"),
+        root.getChildFile ("korg-kronos-combination.mo-device.json"),
+        root.getChildFile ("korg-nautilus-combination.mo-device.json"),
+        root.getChildFile ("korg-kronos-exi.mo-device.json"),
+        root.getChildFile ("korg-nautilus-exi.mo-device.json"),
+        root.getChildFile ("korg-kronos-global.mo-device.json"),
+        root.getChildFile ("korg-nautilus-global.mo-device.json"),
+        root.getChildFile ("korg-kronos-wave-sequence.mo-device.json"),
+        root.getChildFile ("korg-nautilus-wave-sequence.mo-device.json"),
+        root.getChildFile ("korg-kronos-drum-kit.mo-device.json"),
+        root.getChildFile ("korg-nautilus-drum-kit.mo-device.json"),
+        root.getChildFile ("novation-peak.mo-device.json"),
+        root.getChildFile ("novation-summit.mo-device.json"),
+        root.getChildFile ("novation-bass-station-ii.mo-device.json"),
+        root.getChildFile ("novation-circuit-mono-station.mo-device.json"),
+        root.getChildFile ("novation-circuit-tracks.mo-device.json"),
+        root.getChildFile ("novation-circuit-rhythm.mo-device.json"),
+        root.getChildFile ("novation-mininova.mo-device.json"),
+        root.getChildFile ("novation-k-station.mo-device.json"),
+        root.getChildFile ("novation-ks-series.mo-device.json"),
+        root.getChildFile ("moog-claravox-centennial.mo-device.json"),
+        root.getChildFile ("moog-grandmother.mo-device.json"),
+        root.getChildFile ("moog-little-phatty.mo-device.json"),
+        root.getChildFile ("moog-matriarch.mo-device.json"),
+        root.getChildFile ("moog-messenger.mo-device.json"),
+        root.getChildFile ("moog-minitaur.mo-device.json"),
+        root.getChildFile ("moog-muse.mo-device.json"),
+        root.getChildFile ("moog-sirin.mo-device.json"),
+        root.getChildFile ("moog-slim-phatty.mo-device.json"),
+        root.getChildFile ("moog-sub-37.mo-device.json"),
+        root.getChildFile ("moog-subharmonicon.mo-device.json"),
+        root.getChildFile ("moog-subsequent-25.mo-device.json"),
+        root.getChildFile ("moog-subsequent-37.mo-device.json"),
+        root.getChildFile ("moog-taurus-3.mo-device.json"),
+        root.getChildFile ("yamaha-reface-cs.mo-device.json"),
+        root.getChildFile ("yamaha-reface-dx.mo-device.json"),
+        root.getChildFile ("yamaha-reface-cp.mo-device.json"),
+        root.getChildFile ("yamaha-reface-yc.mo-device.json"),
+        root.getChildFile ("yamaha-modx.mo-device.json"),
+        root.getChildFile ("yamaha-modx-plus.mo-device.json"),
+        root.getChildFile ("yamaha-moxf.mo-device.json"),
+        root.getChildFile ("yamaha-mx.mo-device.json"),
+        root.getChildFile ("yamaha-modx-m.mo-device.json"),
+        root.getChildFile ("yamaha-montage-m.mo-device.json"),
+        root.getChildFile ("yamaha-montage.mo-device.json"),
+        root.getChildFile ("yamaha-motif-xf.mo-device.json"),
+        root.getChildFile ("yamaha-motif-xs.mo-device.json"),
+        root.getChildFile ("yamaha-motif-rack-xs.mo-device.json"),
+        root.getChildFile ("yamaha-mox.mo-device.json"),
+        root.getChildFile ("yamaha-s90xs.mo-device.json"),
+        root.getChildFile ("yamaha-mo.mo-device.json"),
+        root.getChildFile ("yamaha-motif-es.mo-device.json"),
+        root.getChildFile ("yamaha-s90-es.mo-device.json"),
+        root.getChildFile ("yamaha-motif-rack-es.mo-device.json"),
+        root.getChildFile ("yamaha-motif.mo-device.json"),
+        root.getChildFile ("yamaha-cp1.mo-device.json"),
+        root.getChildFile ("yamaha-cp5.mo-device.json"),
+        root.getChildFile ("yamaha-cp50.mo-device.json"),
+        root.getChildFile ("yamaha-cp4-stage.mo-device.json"),
+        root.getChildFile ("yamaha-cp40-stage.mo-device.json"),
+        root.getChildFile ("yamaha-cp88-cp73.mo-device.json"),
+        root.getChildFile ("yamaha-yc61.mo-device.json"),
+        root.getChildFile ("yamaha-yc88-yc73.mo-device.json"),
+        root.getChildFile ("waldorf-blofeld.mo-device.json"),
+        root.getChildFile ("waldorf-microwave-2.mo-device.json"),
+        root.getChildFile ("waldorf-microq.mo-device.json"),
+        root.getChildFile ("waldorf-microwave.mo-device.json"),
+        root.getChildFile ("waldorf-pulse.mo-device.json"),
+        root.getChildFile ("waldorf-rocket.mo-device.json"),
+        root.getChildFile ("waldorf-streichfett.mo-device.json"),
+        root.getChildFile ("waldorf-wave.mo-device.json"),
+        root.getChildFile ("elektron-analog-four.mo-device.json"),
+        root.getChildFile ("elektron-analog-four-mkii.mo-device.json"),
+        root.getChildFile ("elektron-analog-heat.mo-device.json"),
+        root.getChildFile ("elektron-analog-heat-fx.mo-device.json"),
+        root.getChildFile ("elektron-analog-heat-mkii.mo-device.json"),
+        root.getChildFile ("elektron-analog-keys.mo-device.json"),
+        root.getChildFile ("elektron-analog-rytm.mo-device.json"),
+        root.getChildFile ("elektron-analog-rytm-mkii.mo-device.json"),
+        root.getChildFile ("elektron-digitakt.mo-device.json"),
+        root.getChildFile ("elektron-digitakt-ii.mo-device.json"),
+        root.getChildFile ("elektron-digitone.mo-device.json"),
+        root.getChildFile ("elektron-digitone-ii.mo-device.json"),
+        root.getChildFile ("elektron-digitone-keys.mo-device.json"),
+        root.getChildFile ("elektron-model-cycles.mo-device.json"),
+        root.getChildFile ("elektron-model-samples.mo-device.json"),
+        root.getChildFile ("elektron-octatrack.mo-device.json"),
+        root.getChildFile ("elektron-octatrack-mkii.mo-device.json"),
+        root.getChildFile ("elektron-syntakt.mo-device.json"),
+        root.getChildFile ("elektron-tonverk.mo-device.json"),
+        root.getChildFile ("behringer-aks-mini.mo-device.json"),
+        root.getChildFile ("behringer-cz-1-mini.mo-device.json"),
+        root.getChildFile ("behringer-d-mini.mo-device.json"),
+        root.getChildFile ("behringer-deepmind-12.mo-device.json"),
+        root.getChildFile ("behringer-jn-80.mo-device.json"),
+        root.getChildFile ("behringer-jn-80-nrpn.mo-device.json"),
+        root.getChildFile ("behringer-jt-4000-micro.mo-device.json"),
+        root.getChildFile ("behringer-jt-mini.mo-device.json"),
+        root.getChildFile ("behringer-polyeight.mo-device.json"),
+        root.getChildFile ("behringer-pro-800.mo-device.json"),
+        root.getChildFile ("behringer-pro-vs-mini.mo-device.json"),
+        root.getChildFile ("behringer-spice.mo-device.json"),
+        root.getChildFile ("behringer-ub-1-micro.mo-device.json"),
+        root.getChildFile ("behringer-wave.mo-device.json"),
+        root.getChildFile ("arturia-matrixbrute.mo-device.json"),
+        root.getChildFile ("arturia-microfreak.mo-device.json"),
+        root.getChildFile ("arturia-minifreak.mo-device.json"),
+        root.getChildFile ("arturia-polybrute.mo-device.json"),
+        root.getChildFile ("arturia-polybrute-12.mo-device.json"),
+        root.getChildFile ("asm-hydrasynth.mo-device.json"),
+        root.getChildFile ("asm-hydrasynth-deluxe.mo-device.json"),
+        root.getChildFile ("asm-hydrasynth-explorer.mo-device.json"),
+        root.getChildFile ("asm-leviasynth.mo-device.json"),
+        root.getChildFile ("asm-leviasynth-desktop.mo-device.json"),
+        root.getChildFile ("nord-c1.mo-device.json"),
+        root.getChildFile ("nord-c2d.mo-device.json"),
+        root.getChildFile ("nord-drum-2.mo-device.json"),
+        root.getChildFile ("nord-drum-3p.mo-device.json"),
+        root.getChildFile ("nord-electro-3.mo-device.json"),
+        root.getChildFile ("nord-electro-4-hp-sw.mo-device.json"),
+        root.getChildFile ("nord-electro-4d.mo-device.json"),
+        root.getChildFile ("nord-electro-5.mo-device.json"),
+        root.getChildFile ("nord-electro-6.mo-device.json"),
+        root.getChildFile ("nord-electro-7.mo-device.json"),
+        root.getChildFile ("nord-grand.mo-device.json"),
+        root.getChildFile ("nord-grand-2.mo-device.json"),
+        root.getChildFile ("nord-lead.mo-device.json"),
+        root.getChildFile ("nord-lead-2.mo-device.json"),
+        root.getChildFile ("nord-lead-2x.mo-device.json"),
+        root.getChildFile ("nord-lead-3.mo-device.json"),
+        root.getChildFile ("nord-lead-4.mo-device.json"),
+        root.getChildFile ("nord-lead-a1.mo-device.json"),
+        root.getChildFile ("nord-organ-3.mo-device.json"),
+        root.getChildFile ("nord-piano-3.mo-device.json"),
+        root.getChildFile ("nord-piano-4.mo-device.json"),
+        root.getChildFile ("nord-piano-5.mo-device.json"),
+        root.getChildFile ("nord-piano-6.mo-device.json"),
+        root.getChildFile ("nord-stage-2.mo-device.json"),
+        root.getChildFile ("nord-stage-2-ex.mo-device.json"),
+        root.getChildFile ("nord-stage-3.mo-device.json"),
+        root.getChildFile ("nord-stage-4.mo-device.json"),
+        root.getChildFile ("nord-wave.mo-device.json"),
+        root.getChildFile ("nord-wave-2.mo-device.json"),
+        root.getChildFile ("modal-002.mo-device.json"),
+        root.getChildFile ("modal-008.mo-device.json"),
+        root.getChildFile ("modal-argon8.mo-device.json"),
+        root.getChildFile ("modal-argon8m.mo-device.json"),
+        root.getChildFile ("modal-argon8x.mo-device.json"),
+        root.getChildFile ("modal-carbon8.mo-device.json"),
+        root.getChildFile ("modal-carbon8m.mo-device.json"),
+        root.getChildFile ("modal-carbon8x.mo-device.json"),
+        root.getChildFile ("modal-cobalt5s.mo-device.json"),
+        root.getChildFile ("modal-cobalt8.mo-device.json"),
+        root.getChildFile ("modal-cobalt8m.mo-device.json"),
+        root.getChildFile ("modal-cobalt8x.mo-device.json"),
+        root.getChildFile ("modal-craftsynth-2.mo-device.json"),
+        root.getChildFile ("modal-element-one.mo-device.json"),
+        root.getChildFile ("modal-skulptsynth-se.mo-device.json"),
+        root.getChildFile ("dreadbox-artemis.mo-device.json"),
+        root.getChildFile ("dreadbox-murmux-adept.mo-device.json"),
+        root.getChildFile ("dreadbox-nymphes.mo-device.json"),
+        root.getChildFile ("udo-super-6.mo-device.json"),
+        root.getChildFile ("udo-super-8.mo-device.json"),
+        root.getChildFile ("udo-super-gemini.mo-device.json"),
+        root.getChildFile ("groove-synthesis-3rd-wave.mo-device.json"),
+        root.getChildFile ("te-ep-133.mo-device.json"),
+        root.getChildFile ("te-ep-40.mo-device.json"),
+        root.getChildFile ("te-op-1-field.mo-device.json"),
+        root.getChildFile ("te-op-xy.mo-device.json"),
+        root.getChildFile ("te-op-z.mo-device.json"),
+        root.getChildFile ("te-tx-6.mo-device.json"),
+        root.getChildFile ("sonicware-cydrums.mo-device.json"),
+        root.getChildFile ("sonicware-liven-8bit-warps.mo-device.json"),
+        root.getChildFile ("sonicware-liven-ambient-0.mo-device.json"),
+        root.getChildFile ("sonicware-liven-bass-and-beats.mo-device.json"),
+        root.getChildFile ("sonicware-liven-lofi-12.mo-device.json"),
+        root.getChildFile ("sonicware-liven-lofi-6.mo-device.json"),
+        root.getChildFile ("sonicware-liven-mega-synthesis.mo-device.json"),
+        root.getChildFile ("sonicware-liven-texture-lab.mo-device.json"),
+        root.getChildFile ("sonicware-liven-xfm.mo-device.json"),
+        root.getChildFile ("sonicware-lofi-12-xt.mo-device.json"),
+        root.getChildFile ("sonicware-smpltrek.mo-device.json"),
+        root.getChildFile ("black-corporation-deckards-dream-mk2.mo-device.json"),
+        root.getChildFile ("black-corporation-ise-nin.mo-device.json"),
+        root.getChildFile ("black-corporation-kijimi-mk2.mo-device.json"),
+        root.getChildFile ("black-corporation-xerxes-mk2.mo-device.json"),
+        root.getChildFile ("erica-lxr-02.mo-device.json"),
+        root.getChildFile ("erica-perkons-hd-01.mo-device.json"),
+        root.getChildFile ("expressive-e-osmose.mo-device.json"),
+        root.getChildFile ("alesis-a6-andromeda.mo-device.json"),
+        root.getChildFile ("gamechanger-motor-synth.mo-device.json"),
+        root.getChildFile ("gamechanger-motor-synth-mkii.mo-device.json"),
+        root.getChildFile ("hammond-sk1-sk2.mo-device.json"),
+        root.getChildFile ("hammond-skx.mo-device.json"),
+        root.getChildFile ("hammond-xk-1c.mo-device.json"),
+        root.getChildFile ("tasty-chips-arduino-piggyback.mo-device.json"),
+        root.getChildFile ("tasty-chips-gr-1.mo-device.json"),
+        root.getChildFile ("tasty-chips-gr-2.mo-device.json"),
+        root.getChildFile ("tasty-chips-gr-mega.mo-device.json"),
+        root.getChildFile ("tasty-chips-st-4.mo-device.json"),
+        root.getChildFile ("jomox-airbase-99.mo-device.json"),
+        root.getChildFile ("jomox-alpha-base-mk2.mo-device.json"),
+        root.getChildFile ("jomox-alpha-base.mo-device.json"),
+        root.getChildFile ("jomox-mbase-01.mo-device.json"),
+        root.getChildFile ("jomox-mbase-11.mo-device.json"),
+        root.getChildFile ("jomox-mbrane-11.mo-device.json"),
+        root.getChildFile ("jomox-mod-fm.mo-device.json"),
+        root.getChildFile ("jomox-modbase-09-mk2.mo-device.json"),
+        root.getChildFile ("jomox-modbase-09.mo-device.json"),
+        root.getChildFile ("jomox-modbrane-11.mo-device.json"),
+        root.getChildFile ("jomox-moonwind-mk2.mo-device.json"),
+        root.getChildFile ("jomox-moonwind.mo-device.json"),
+        root.getChildFile ("jomox-sunsyn-mk2.mo-device.json"),
+        root.getChildFile ("jomox-xbase-09.mo-device.json"),
+        root.getChildFile ("jomox-xbase-888.mo-device.json"),
+        root.getChildFile ("jomox-xbase-999.mo-device.json"),
+        root.getChildFile ("twisted-electrons-ay3.mo-device.json"),
+        root.getChildFile ("twisted-electrons-blastbeats.mo-device.json"),
+        root.getChildFile ("twisted-electrons-deton8.mo-device.json"),
+        root.getChildFile ("twisted-electrons-hapines-l.mo-device.json"),
+        root.getChildFile ("twisted-electrons-megafm.mo-device.json"),
+        root.getChildFile ("twisted-electrons-therapsid.mo-device.json"),
+        root.getChildFile ("twisted-electrons-twistfm.mo-device.json"),
+        root.getChildFile ("dexibell-j7.mo-device.json"),
+        root.getChildFile ("dexibell-s10.mo-device.json"),
+        root.getChildFile ("dexibell-s8.mo-device.json"),
+        root.getChildFile ("dexibell-s9.mo-device.json"),
+        root.getChildFile ("dexibell-sx8.mo-device.json"),
+        root.getChildFile ("vermona-kick-lancet.mo-device.json"),
+        root.getChildFile ("vermona-mono-lancet-15.mo-device.json"),
+        root.getChildFile ("modor-dr-2.mo-device.json"),
+        root.getChildFile ("modor-nf-1.mo-device.json"),
+        root.getChildFile ("modor-nf-1k.mo-device.json"),
+        root.getChildFile ("gotharman-anamono.mo-device.json"),
+        root.getChildFile ("gotharman-ld-zero.mo-device.json"),
+        root.getChildFile ("gotharman-ld3.mo-device.json"),
+        root.getChildFile ("gotharman-spazeboard6.mo-device.json"),
+        root.getChildFile ("gotharman-tiny-ld.mo-device.json"),
+        root.getChildFile ("radikal-delta-cep-a.mo-device.json"),
+        root.getChildFile ("kodamo-mask1.mo-device.json"),
+        root.getChildFile ("shorepine-amyboard.mo-device.json"),
+        root.getChildFile ("gamechanger-auto-chorus.mo-device.json"),
+        root.getChildFile ("gamechanger-auto-delay.mo-device.json"),
+        root.getChildFile ("gamechanger-auto-reverb.mo-device.json"),
+        root.getChildFile ("gamechanger-bigsby.mo-device.json"),
+        root.getChildFile ("gamechanger-motor-pedal.mo-device.json"),
         // encoding.transform and the ccSequence recipe, which deviceProfileLocalEngine.js mirrors:
         // CE/web/test/deviceProfileTransform.test.js runs the same tests there, byte for byte.
-        root.getChildFile ("test-transform-synth.ceditor-device.json")
+        root.getChildFile ("test-transform-synth.mo-device.json")
     };
 
     auto failures = 0;
     for (const auto& profile : profiles)
         failures += runProfileTests (profile);
 
-    failures += runPolicyTests (root.getChildFile ("test-cc-synth.ceditor-device.json"));
-    failures += runNrpnTimingTests (root.getChildFile ("test-nrpn-synth.ceditor-device.json"));
-    failures += runLsbFirstEncodingTests (root.getChildFile ("test-nrpn-synth.ceditor-device.json"));
+    failures += runPolicyTests (root.getChildFile ("test-cc-synth.mo-device.json"));
+    failures += runNrpnTimingTests (root.getChildFile ("test-nrpn-synth.mo-device.json"));
+    failures += runLsbFirstEncodingTests (root.getChildFile ("test-nrpn-synth.mo-device.json"));
     failures += runCcPairTests();
     failures += runCollectionEndsWithTests();
     failures += runChecksumAlsoAcceptTests();
@@ -5100,7 +5101,7 @@ int main (int argc, char** argv)
     failures += runS21MsbFirstTests();
     failures += runS17MsbFirstTests();
     failures += runDumpWhenTests();
-    failures += runDumpShapeAndCodecTests (root.getChildFile ("test-sysex-synth.ceditor-device.json"));
+    failures += runDumpShapeAndCodecTests (root.getChildFile ("test-sysex-synth.mo-device.json"));
     failures += runProfileCacheTests();
 
     // The test above measures a cold load; from here on one service stays alive, as the app's does
@@ -5108,20 +5109,20 @@ int main (int argc, char** argv)
     // dozen tests below that each build a service no longer parse the whole library again: some
     // 400 MB of JSON, eight seconds apiece here, a minute and a half in all. It asks for nothing and
     // listens to nothing, so the tests of who a shared input's reply belongs to never see it.
-    const ceditor::device::DeviceProfileService keepsEnginesShared;
+    const conspire::device::DeviceProfileService keepsEnginesShared;
 
     failures += runCatalogSummaryTests (root);
     failures += runPanelProfileServiceTests();
-    failures += runNewProfileSaveTests (root.getChildFile ("test-cc-synth.ceditor-device.json"));
+    failures += runNewProfileSaveTests (root.getChildFile ("test-cc-synth.mo-device.json"));
     failures += runMonitorClearTests();
     failures += runRealtimeMonitorTests();
     failures += runRequestRetryTests();
     failures += runServiceRequestTests();
-    failures += runSimulatedDeviceTests (root.getChildFile ("roland-sh-201.ceditor-device.json"),
-                                         root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
-    failures += runWithinProcessMidiTests (root.getChildFile ("roland-sh-201.ceditor-device.json"));
+    failures += runSimulatedDeviceTests (root.getChildFile ("roland-sh-201.mo-device.json"),
+                                         root.getChildFile ("roland-gaia-sh01.mo-device.json"));
+    failures += runWithinProcessMidiTests (root.getChildFile ("roland-sh-201.mo-device.json"));
     failures += runSharedInputReplyTests();
-    failures += runBoundRackPortTests (root.getChildFile ("test-cc-synth.ceditor-device.json"));
+    failures += runBoundRackPortTests (root.getChildFile ("test-cc-synth.mo-device.json"));
     failures += runSharedProfileEngineTests();
     failures += runSharedInputAcrossProcessesTests();
     failures += runMidiCiTests();
@@ -5129,9 +5130,9 @@ int main (int argc, char** argv)
     failures += runCiServiceTests();
     failures += runChecksumTableTests();
     {
-        ceditor::device::DeviceProfileEngine engine;
+        conspire::device::DeviceProfileEngine engine;
         juce::String error;
-        if (! engine.loadFromFile (root.getChildFile ("roland-ax-edge.ceditor-device.json"), error)
+        if (! engine.loadFromFile (root.getChildFile ("roland-ax-edge.mo-device.json"), error)
             || engine.compileSetParameter ("mainSynth", "part1.portamentoTime", "tone", true).transaction.encodedValueHex != "08 00"
             || engine.compileSetParameter ("mainSynth", "part1.portamentoTime", 127, true).transaction.encodedValueHex != "07 0F")
         {
@@ -5139,15 +5140,15 @@ int main (int argc, char** argv)
             ++failures;
         }
     }
-    failures += runNibbledEncoderTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
-    failures += runGaiaNoteChoiceTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
-    failures += runPatchDumpTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
-    failures += runDumpBuildTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
-    failures += runDumpCapturePolicyTests (root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
-    failures += runDumpMemorySlotTests (root.getChildFile ("yamaha-an1x-dpd.ceditor-device.json"),
-                                        root.getChildFile ("roland-gaia-sh01.ceditor-device.json"));
+    failures += runNibbledEncoderTests (root.getChildFile ("roland-gaia-sh01.mo-device.json"));
+    failures += runGaiaNoteChoiceTests (root.getChildFile ("roland-gaia-sh01.mo-device.json"));
+    failures += runPatchDumpTests (root.getChildFile ("roland-gaia-sh01.mo-device.json"));
+    failures += runDumpBuildTests (root.getChildFile ("roland-gaia-sh01.mo-device.json"));
+    failures += runDumpCapturePolicyTests (root.getChildFile ("roland-gaia-sh01.mo-device.json"));
+    failures += runDumpMemorySlotTests (root.getChildFile ("yamaha-an1x-dpd.mo-device.json"),
+                                        root.getChildFile ("roland-gaia-sh01.mo-device.json"));
     failures += runPresetRecallTests (root);
-    failures += runProfileMiddleCTests (root.getChildFile ("test-cc-synth.ceditor-device.json"));
+    failures += runProfileMiddleCTests (root.getChildFile ("test-cc-synth.mo-device.json"));
 
     if (failures == 0)
     {

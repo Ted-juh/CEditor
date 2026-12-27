@@ -11,7 +11,7 @@
 
 namespace
 {
-namespace scan = ceditor::ctrl49::panelscan;
+namespace scan = conspire::ctrl49::panelscan;
 
 int failures = 0;
 

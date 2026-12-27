@@ -17,8 +17,8 @@ import { deepClone } from '../src/CE_Application/utils/deepClone.js';
 import { setNestedValueShared } from '../src/CE_Application/stores/controlTreeUtils.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const GAIA = 'CE/panels/Roland GAIA SH-01.cepanel';
-const AN1X = 'CE/panels/Yamaha AN1x.cepanel';
+const GAIA = 'CE/panels/Roland GAIA SH-01.conspire';
+const AN1X = 'CE/panels/Yamaha AN1x.conspire';
 const open = (rel) => deserializePanel(readText(path.join(REPO, rel)), rel, null);
 
 /** Every control, containers' children included. */
@@ -103,7 +103,7 @@ test("a container's children share drawings with everything else", () => {
   assert.deepEqual(back.controls, [drawn('a', 'x'), box]);
 });
 
-test('keys a reference carries of its own (what an older CEditor writes) go over the drawing', () => {
+test('keys a reference carries of its own (what an older CONspire writes) go over the drawing', () => {
   const [name, drawing] = Object.entries(shareDrawings([drawn('a', 'x'), drawn('b', 'x')]).drawings)[0];
   const added = { _type: 'Part', name: 'badge', _children: { Layout: { x: 9 } } };
   const doc = { controls: [{ _type: 'Control', _children: { Core: { id: 'c', controlType: 'CustomComponent' },
@@ -116,7 +116,7 @@ test('keys a reference carries of its own (what an older CEditor writes) go over
 test('a control naming a drawing the file lacks opens without it, and the person is told', () => {
   const doc = JSON.parse(serializePanel(open(GAIA)));
   delete doc.drawings[Object.keys(doc.drawings)[0]];
-  const panel = deserializePanel(JSON.stringify(doc), 'broken.cepanel', null);
+  const panel = deserializePanel(JSON.stringify(doc), 'broken.conspire', null);
   assert.ok(panel, 'it still opens');
   assert.ok(panelOpenReport().warnings.some((w) => /drawing the file does not contain/.test(w)), panelOpenReport().warnings.join(' | '));
 });
@@ -126,21 +126,21 @@ test('a document without drawings is handed back as it was', () => {
   assert.equal(resolveDrawings(doc).doc, doc);
 });
 
-test('the format number moves, so an older CEditor says a newer one wrote the file', () => {
+test('the format number moves, so an older CONspire says a newer one wrote the file', () => {
   // 3 brought the table; 4 (documentEntries.js) is later still, and a reader of either needs it.
   assert.ok(PANEL_FORMAT_VERSION >= 3);
-  assert.equal(JSON.parse(serializePanel(open('CE/qa/QA-08-export.cepanel'))).formatVersion, PANEL_FORMAT_VERSION);
+  assert.equal(JSON.parse(serializePanel(open('CE/qa/QA-08-export.conspire'))).formatVersion, PANEL_FORMAT_VERSION);
 });
 
-test('a document from a newer CEditor keeps its drawings table: what this build did not put back is written back', () => {
+test('a document from a newer CONspire keeps its drawings table: what this build did not put back is written back', () => {
   // The loader's promise to a newer document is that what this build does not understand survives a
   // save (utils/panelFormat.js). Its table may hold such a thing: here, an entry no control names.
   const doc = JSON.parse(serializePanel(open(GAIA)));
   doc.formatVersion = 99;
   const unknown = { _children: { later: { _type: 'Part', name: 'later', _children: { Text: { content: 'from a newer build' } } } } };
   doc.drawings.ffffffff = unknown;
-  const panel = deserializePanel(JSON.stringify(doc), 'newer.cepanel', null);
-  assert.ok(panelOpenReport().warnings.some((w) => /newer CEditor/.test(w)), 'it opens with the newer-version warning');
+  const panel = deserializePanel(JSON.stringify(doc), 'newer.conspire', null);
+  assert.ok(panelOpenReport().warnings.some((w) => /newer CONspire/.test(w)), 'it opens with the newer-version warning');
   const [name] = Object.keys(doc.drawings);
   const user = [...everyControl(doc.controls)].find((c) => c._children.Parts?.[DRAWING_KEY] === name);
   const opened = [...everyControl(panel.controls)].find((c) => c._children.Core.id === user._children.Core.id);

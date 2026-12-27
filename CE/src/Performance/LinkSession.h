@@ -1,7 +1,7 @@
 #pragma once
 #include <memory>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 struct LinkBeat
 {

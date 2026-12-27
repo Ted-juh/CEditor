@@ -82,7 +82,7 @@ assert.equal(await ev(() => window.__lib.useCount('Big Knob')), 1);
 
 const payload = await ev(() => window.__lib.dragPayload('Slim Fader'));
 check('a card carries the drag payload the canvas already reads', () => {
-  assert.equal(payload.type, 'application/x-ceditor-insert');
+  assert.equal(payload.type, 'application/x-conspire-insert');
   const parsed = JSON.parse(payload.value);
   assert.equal(parsed.kind, 'package');
   assert.ok(parsed.id, 'the payload needs the package id');

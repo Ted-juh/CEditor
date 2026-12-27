@@ -11,7 +11,7 @@
 #include <vector>
 #include "Scripting/ScriptColours.h"
 
-namespace ceditor
+namespace conspire
 {
 
 /**
@@ -22,7 +22,7 @@ namespace ceditor
  * window is CLOSED there is no WebView, so the C++ ScriptRuntime needs its own value store with
  * IDENTICAL path semantics — otherwise a script would behave differently open vs closed.
  *
- * This holds the parsed .cepanel as a juce::var tree (the same shape the JS object has: controls[]
+ * This holds the parsed .conspire as a juce::var tree (the same shape the JS object has: controls[]
  * each with a `_children` map of sections) and resolves get/set exactly like the JS runtime:
  *   splitScriptPath → findControlByName → resolveModelPath (SHORTHANDS / section walk / channelize)
  *   → valueAtPath (readChildValue: array-index, then _children[part], then plain [part]).
@@ -101,11 +101,11 @@ public:
         forgetNames();
     }
 
-    /** Load from a parsed panel document (juce::JSON::parse of a .cepanel), shared by nobody. An
+    /** Load from a parsed panel document (juce::JSON::parse of a .conspire), shared by nobody. An
         export payload's controls are rebuilt from the defaults it carries, in the document itself. */
     void load (const juce::var& panelDocument) { load (share (panelDocument)); }
 
-    /** Load from raw .cepanel JSON text. Returns false if the JSON is invalid. */
+    /** Load from raw .conspire JSON text. Returns false if the JSON is invalid. */
     bool loadFromJson (const juce::String& json)
     {
         auto parsed = juce::JSON::parse (json);
@@ -1312,4 +1312,4 @@ inline juce::var gatherPanelScripts (const juce::var& panelDoc)
     return juce::var (out);
 }
 
-} // namespace ceditor
+} // namespace conspire

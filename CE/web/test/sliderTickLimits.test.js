@@ -4,7 +4,7 @@
 // looped major × (minor + 1) with no cap. Typing 100,000 froze the editor for about 50 s while it
 // drew 400,018 SVG nodes into one Knob; 1,000,000 crashed the renderer — reproduced through the real
 // inspector. The fields now carry the limits (NumberCell clamps what is typed to its max), and the
-// builder applies them again, because a .cepanel or a script can write the counts directly.
+// builder applies them again, because a .conspire or a script can write the counts directly.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

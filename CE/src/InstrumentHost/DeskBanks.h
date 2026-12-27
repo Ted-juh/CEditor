@@ -2,7 +2,7 @@
 #include "RackModel.h"
 #include <vector>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // A bank has a fixed set of eight physical positions. The last page of one
 // family never borrows strips from the next family.

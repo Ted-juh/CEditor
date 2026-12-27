@@ -33,11 +33,11 @@ export default {
   // The globals, wherever printed: the Program table repeats them, and `Seq Jack` is one.
   globalNrpns: [1024, 1044],
   skip: [
-    [/^Name \d+\s*-\s*\d+$/, 'the program name, one character per NRPN (32 - 125); CEditor cannot edit text over NRPN yet'],
+    [/^Name \d+\s*-\s*\d+$/, 'the program name, one character per NRPN (32 - 125); CONspire cannot edit text over NRPN yet'],
   ],
   // No identity. The Device Inquiry reply (p86) prints the family code as 0010 1101 (2DH), which is
   // the Prophet-6's; every other SysEx message on the same pages addresses the OB-6 as 0010 1110
-  // (2EH). Taken as printed, CEditor would take a Prophet-6 for an OB-6; taken from the other
+  // (2EH). Taken as printed, CONspire would take a Prophet-6 for an OB-6; taken from the other
   // messages, it would be a guess. The instrument's own reply will settle it.
   notes: [
     'No identity check: the manual\'s Device Inquiry reply prints the OB-6\'s family code as 2DH (the Prophet-6\'s), where every other SysEx message on the same pages uses 2EH. Which one the instrument sends has not been checked.',

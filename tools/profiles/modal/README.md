@@ -24,7 +24,7 @@ SysEx format; the instruments' editor, MODALapp, talks to them in a protocol Mod
 | 1 | `../nord/read-nord-cc.mjs`, `../behringer/read-behringer-tables.mjs` | The charts are read by the readers written for Nord's lists (the four-column charts, the number first) and the Behringer PolyEight's tables (`readAnchoredRows`: a value cell over several lines, set around its row). |
 | 2 | `import-modal.mjs` | Writes `tables/<name>.json`: the chart's rows as printed, with the manual's name, SHA-256 and address. **This is what is committed.** A layout can clip a page to the chart (`clip`), stop above the folio (`bottom`), and keep one half of a sheet (`halves`). |
 | 3 | `synths/<name>.mjs` | The layout: the manual, its pages, how its chart is set. |
-| 4 | `build-modal-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-modal-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ```bash
 node tools/profiles/modal/import-modal.mjs argon8 argon8_MANUAL_v3.pdf

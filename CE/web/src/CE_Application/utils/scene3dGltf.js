@@ -1,6 +1,6 @@
 // scene3dGltf.js — a glTF model (Blender's File › Export › glTF 2.0, or any 3D program's) as a 3D part
 // (docs/design/import-formats.md, 4): its objects become the part's objects, each moving by the words of
-// its name as everywhere else in CEditor (pointer turns, lamp lights), its material read from the file
+// its name as everywhere else in CONspire (pointer turns, lamp lights), its material read from the file
 // and changeable; its shape stays the file's. Read with three.js's GLTFLoader (MIT).
 //
 // glTF is y up, in metres; the renderer (utils/scene3dRender.js) is z up and draws in pixels. The model
@@ -45,7 +45,7 @@ function dracoLoader(manager) {
 }
 
 /**
- * KTX2 (Basis Universal) textures, not decoded: CEditor draws each object in its material's colour and
+ * KTX2 (Basis Universal) textures, not decoded: CONspire draws each object in its material's colour and
  * no texture, so a model that requires them is read with them left empty, rather than refused or a
  * transcoder carried only to decode pictures that are thrown away.
  */

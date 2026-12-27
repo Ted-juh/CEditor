@@ -1,5 +1,5 @@
 // build-modal-profile.mjs — a Modal transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the chart:
 //   - a row is the controller it prints, sent as a control change on the channel variable; `-` is a
@@ -115,7 +115,7 @@ export function buildModalProfile(data, layout) {
   const byCc = new Map();
   for (const p of parameters) { const c = recipes.get(p.messageRecipe).controller; byCc.set(c, [...(byCc.get(c) ?? []), p.name]); }
   const shared = [...byCc].filter(([, ns]) => ns.length > 1).map(([c, ns]) => `CC ${c}: ${ns.join(', ')}`);
-  if (shared.length) notes.push(`Controllers the chart gives to two rows, both laid out: ${shared.join('; ')}. CEditor sends either, and follows neither when the instrument sends it.`);
+  if (shared.length) notes.push(`Controllers the chart gives to two rows, both laid out: ${shared.join('; ')}. CONspire sends either, and follows neither when the instrument sends it.`);
   if (left.length) notes.push(`Left out, the wheel, the pedals, the joystick, bank select, the NRPN controllers and the channel mode messages: ${left.join(', ')}.`);
   if (unused.length) notes.push(`Numbers the chart marks unused (\`-\`) or leaves blank: ${unused.join(', ')}.`);
 
@@ -134,7 +134,7 @@ export function buildModalProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Modal',

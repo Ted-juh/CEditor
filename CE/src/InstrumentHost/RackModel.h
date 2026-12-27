@@ -30,7 +30,7 @@
 // unchanged into a Host Project document, a session file, or (later) the outer VST3's DAW
 // state.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 // One VST3 effect in a Hostage insert chain. The same identity rules as a
@@ -211,7 +211,7 @@ struct RackPart
     int programNumber = -1;           // -1 = never send program change
     juce::var profileControlValues;
     juce::String panelName, panelDocument, panelProfileName, panelProfileDocument;
-    juce::String deviceProfileId;     // reference into CEditor's Device Profiles, when linked
+    juce::String deviceProfileId;     // reference into CONspire's Device Profiles, when linked
 
     // -- total recall for a hardware part -------------------------------------------------
     //
@@ -220,7 +220,7 @@ struct RackPart
     // months later and the synth is on whatever somebody left it on, which from the player's
     // chair is indistinguishable from the session not having been saved.
     //
-    // So the patch travels with the part, as the BYTES the synth itself sent. CEditor does not
+    // So the patch travels with the part, as the BYTES the synth itself sent. CONspire does not
     // parse them and does not need to: a dump is a dump, and refusing to understand it is what
     // makes this work for every synth ever made rather than for a supported list. That is the
     // same bet the generic controller drawing makes, and it is the bet worth making twice.
@@ -242,7 +242,7 @@ struct RackPart
 // partId says which slot in the rack, pluginCeId says which plug-in the author assigned
 // against — so when a part later loads something else, the binding shows as unresolved
 // instead of silently driving whatever now answers to the same parameter id. Transformations
-// are only the ones CEditor already needs; conditional logic and fan-out arrive with the
+// are only the ones CONspire already needs; conditional logic and fan-out arrive with the
 // stages that require them.
 struct ControlBinding
 {
@@ -798,4 +798,4 @@ struct Performance
     static bool fromVar (const juce::var& stored, Performance& out);
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

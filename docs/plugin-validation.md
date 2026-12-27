@@ -31,7 +31,7 @@ size. They are separate programs that the script runs; nothing links against the
 The script looks for each one in this order: `$PLUGINVAL` / `$CLAP_VALIDATOR`, then
 `tools/validators/<name>` (ignored by git — put them there), then `PATH`.
 
-**GUI tests** open the plug-in's editor, which for a CEditor plug-in is a WebView. Off Windows and
+**GUI tests** open the plug-in's editor, which for a CONspire plug-in is a WebView. Off Windows and
 macOS they are skipped automatically when there is no display; `--with-gui` or `--skip-gui` overrides
 that.
 
@@ -71,7 +71,7 @@ Two more came from reading the player log those runs left, not from a validator'
 
 | Seen in | Defect | Fixed in |
 | --- | --- | --- |
-| 14,000 refused script writes | A plug-in built from a *saved* `.cepanel` lacked every default-valued property, and the command-line exporter derived its host parameters from the sparse controls: 5 instead of 60 on QA-08. | `tools/scripts/lib/exportDocument.mjs`: a saved document is completed first. Build by hand with `prepare-export-panel.mjs`. |
+| 14,000 refused script writes | A plug-in built from a *saved* `.conspire` lacked every default-valued property, and the command-line exporter derived its host parameters from the sparse controls: 5 instead of 60 on QA-08. | `tools/scripts/lib/exportDocument.mjs`: a saved document is completed first. Build by hand with `prepare-export-panel.mjs`. |
 | the MIDI flood guard, at every load | Every `set()` counted as a MIDI send, a label's text included, so painting a long list silently dropped the MIDI of the next bound control. | `BridgeScriptHost.h`: only writes to bound paths count. |
 
 Two more when QA-08 was first run through clap-validator (October 2026), both in how a panel's
@@ -86,7 +86,7 @@ One clap-validator **warning** remains and is understood:
 
 - `process-audio-denormals` — processing takes several times longer on denormal input. The plug-in
   does not touch the audio at all, and adding flush-to-zero to `processBlock` did not change the
-  figure, so the time is spent outside CEditor's code. It is also noise: the same GAIA build run
+  figure, so the time is spent outside CONspire's code. It is also noise: the same GAIA build run
   six times gave 1.20×, 3.33×, 1.93×, a pass, 2.13× and a pass, timing a callback that does next to
   nothing.
 

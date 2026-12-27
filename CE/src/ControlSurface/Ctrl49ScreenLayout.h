@@ -34,7 +34,7 @@
 #include <string>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 /** The screen is kScreenWidth x kScreenHeight (Ctrl49Protocol.h). Positions and sizes are whole
@@ -277,4 +277,4 @@ inline void appendLayoutValues (Bytes& out, const std::vector<LayoutWidgetView>&
     }
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

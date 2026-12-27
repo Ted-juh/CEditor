@@ -27,7 +27,7 @@ manual's navigation runs down the left of every page. No SysEx format is publish
 | 1 | `../behringer/read-behringer-tables.mjs` | Both tables are read by the Behringer anchored-row reader (`readAnchoredRows`), the navigation a column of its own, dropped. |
 | 2 | `import-udo.mjs` | Writes `tables/<name>.json`: the controllers and NRPNs as printed, with the manual's name, SHA-256 and address. **This is what is committed.** A table can end at a heading on its last page (`until`: the Super 6's RPN table under its controllers). |
 | 3 | `synths/<name>.mjs` | The layout: the manual, the pages and columns of each table, a model's own names for the rows the manual names for both, the Gemini's layers. |
-| 4 | `build-udo-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-udo-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## What the builder takes as settled
 

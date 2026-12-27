@@ -223,7 +223,7 @@ const EXEMPT = {
   dumpDefinitions: 'defineDump(), requestDump(), applyDump(), sendDump(), buildDump()',
   // Authoring and provenance: what the profile editor is for, not what a panel drives.
   schemaVersion: 'the document format — a build-time fact',
-  minCEditorVersion: 'ditto',
+  minVersion: 'ditto',
   tests: 'test vectors, run by the profile editor',
   sources: 'where the authoring information came from',
   testedWith: 'provenance, read by nothing in the app',

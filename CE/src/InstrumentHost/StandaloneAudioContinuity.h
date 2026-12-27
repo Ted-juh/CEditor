@@ -5,7 +5,7 @@
 #include <mutex>
 #include <thread>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Device managers can open the system default during hotplug. New streams start silent
 // until the message thread confirms the requested device and the input-mute policy.

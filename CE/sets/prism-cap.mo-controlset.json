@@ -1,0 +1,4139 @@
+{
+  "format": "mo-controlset",
+  "formatVersion": 2,
+  "exportedAt": "2026-09-18T00:00:00.000Z",
+  "metadata": {
+    "id": "prism-cap",
+    "name": "Prism Cap",
+    "description": "A twelve-facet translucent cap bends highlights across its surface, with prismatic faders and lens-like switches.",
+    "version": "1.0.0",
+    "author": "CONspire",
+    "license": "MIT",
+    "homepage": ""
+  },
+  "fingerprint": "476e7563",
+  "set": {
+    "id": "prism-cap",
+    "name": "Prism Cap",
+    "description": "A twelve-facet translucent cap bends highlights across its surface, with prismatic faders and lens-like switches.",
+    "tokens": {
+      "instrument.face": "FF2B2358",
+      "instrument.ink": "FFBAB5C0",
+      "instrument.text": "FFF7F4EC",
+      "series.one": "FFFFE27A",
+      "series.two": "FFB6FFE8",
+      "series.three": "FFFFB6E6",
+      "series.four": "FFF48B71",
+      "series.five": "FF71CFF4",
+      "series.alert": "FFE5534B",
+      "surface": "FF829AA5",
+      "surface.hover": "FF829AA5",
+      "surface.pressed": "FF829AA5",
+      "surface.checked": "FF829AA5",
+      "surface.mixed": "FF829AA5",
+      "control.button": "FF829AA5",
+      "control.button.hover": "FF829AA5",
+      "control.button.pressed": "FF829AA5",
+      "control.field": "FF202A33",
+      "control.field.hover": "44FFFFFF",
+      "control.field.active": "55FFFFFF",
+      "control.select": "38FFFFFF",
+      "control.select.hover": "55FFFFFF",
+      "control.select.pressed": "22FFFFFF",
+      "control.track": "FF202A33",
+      "control.track.edge": "55FFFFFF",
+      "control.fill": "FFC0E4E2",
+      "control.fill.hot": "FFFFFFFF",
+      "control.range": "FFFFB6E6",
+      "control.range.hot": "FFFFC1EA",
+      "control.body": "FFFFFFFF",
+      "control.cap": "FF829AA5",
+      "control.cap.hot": "FFFFFFFF",
+      "control.cap.edge": "99FFFFFF",
+      "control.cap.start": "FFFFE27A",
+      "control.cap.end": "FFB6FFE8",
+      "control.marker": "FFFFFFFF",
+      "control.tick": "CCFFFFFF",
+      "control.tick.minor": "88FFFFFF",
+      "accent": "FFC0E4E2",
+      "accent.hot": "FFC0E4E2",
+      "text.primary": "FFF7F4EC",
+      "text.label": "FFF7F4EC",
+      "text.muted": "FFF7F4EC",
+      "text.focus": "FFF7F4EC",
+      "text.inverse": "FF202529",
+      "border": "88FFFFFF",
+      "border.surface": "AAFFFFFF",
+      "border.field": "88FFFFFF",
+      "border.mixed": "FFFFE27A",
+      "display.lit": "FFFFE27A",
+      "display.unlit": "24FFE27A",
+      "display.screen": "FF2B2358",
+      "display.backlight": "FF443D6C",
+      "panel.surface": "FF202A33",
+      "control.readout": "{control.cap}",
+      "section.surface": "FF192128"
+    },
+    "lamp": {
+      "azimuth": 225,
+      "elevation": 48
+    },
+    "families": {
+      "Knob": {
+        "component": {
+          "Behavior.showTicks": true,
+          "Core.formDepth": 92,
+          "Behavior.circularFit": "tight",
+          "Behavior.majorTickCount": 7,
+          "Behavior.minorTickCount": 1,
+          "Behavior.tickPlacement": "inside",
+          "Behavior.tickRadius": 0,
+          "Behavior.scaleNumberCount": 6,
+          "Behavior.scaleNumberFrom": 0,
+          "Behavior.scaleNumberTo": 10
+        },
+        "parts": {
+          "bodyCap": {
+            "visible": false,
+            "Layout.width": 77,
+            "Layout.height": 77,
+            "Background.Fill.colour": "38FFFFFF",
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "8CFFFFFF",
+            "Background.Border.thickness": 1.2
+          },
+          "pointerCurrent": {
+            "kind": "bar",
+            "Layout.width": 8.28,
+            "Layout.height": 99.38,
+            "Layout.offsetX": 33.13,
+            "Background.Fill.colour": "{accent}",
+            "Background.Border.enabled": false,
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.gradientEnabled": false,
+            "taper": 0
+          },
+          "bodyTrackBase": {
+            "Layout.height": 0.5,
+            "visible": false
+          },
+          "bodyTrackFill": {
+            "Layout.height": 0.5,
+            "visible": false
+          },
+          "labelValue": {
+            "Text.Fill.colour": "{text.primary}",
+            "Text.Font.family": "JetBrains Mono",
+            "Text.Font.weight": "Regular",
+            "Text.Font.weightValue": 400
+          },
+          "tickMajor": {
+            "kind": "line",
+            "Layout.height": 5.1,
+            "Layout.width": 1.19,
+            "Background.Fill.colour": "{text.primary}",
+            "opacity": 0.8
+          },
+          "tickMinor": {
+            "kind": "line",
+            "Layout.height": 2.55,
+            "Layout.width": 0.6,
+            "Background.Fill.colour": "{text.primary}",
+            "opacity": 0.8
+          },
+          "tickNumber": {
+            "visible": true,
+            "opacity": 1,
+            "Layout.offsetX": 117.39,
+            "Text.Fill.colour": "{text.primary}",
+            "Text.Font.size": 5.53,
+            "Text.Font.family": "Arial",
+            "Text.Font.weight": "Regular",
+            "Text.Font.weightValue": 400
+          },
+          "bodyHousing": {
+            "visible": true,
+            "opacity": 1,
+            "Layout.width": 75.36,
+            "Layout.height": 75.36,
+            "Layout.widthUnit": "percent",
+            "Layout.heightUnit": "percent",
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Effects.Material.enabled": false,
+            "outline": "scallop",
+            "turns": true,
+            "shadowOffset": 23.08,
+            "shadowBlur": 7.69,
+            "aspect": 100,
+            "shiftY": 0,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 168.7,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99FFFFFF",
+                  "position": 0
+                },
+                {
+                  "color": "B8829AA5",
+                  "position": 32
+                },
+                {
+                  "color": "8C202A33",
+                  "position": 62
+                },
+                {
+                  "color": "E6071117",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.colour": "B3D7F0F0",
+            "Background.Border.thickness": 0.85,
+            "shadowColour": "FF071016",
+            "outlineCount": 12,
+            "outlineDepth": 5.77
+          },
+          "bodySkirt": {
+            "visible": true,
+            "opacity": 1,
+            "Layout.width": 71.01,
+            "Layout.height": 71.01,
+            "Layout.widthUnit": "percent",
+            "Layout.heightUnit": "percent",
+            "Background.Fill.colour": "73829AA5",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Effects.Material.enabled": false,
+            "outline": "polygon",
+            "turns": true,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "aspect": 100,
+            "shiftY": 0,
+            "Background.Border.colour": "59FFFFFF",
+            "Background.Border.thickness": 0.85,
+            "outlineCount": 11,
+            "outlineRotation": 0
+          },
+          "bodyInsert": {
+            "visible": false
+          }
+        }
+      },
+      "Button": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "{text.primary}",
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 13.13,
+            "shadowBlur": 6,
+            "Layout.x": 12.5,
+            "Layout.y": 16.25,
+            "Layout.width": 75,
+            "Layout.height": 77.5,
+            "shadowColour": "D4000000"
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "FF202020",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "key",
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 34.38,
+            "Layout.y": 66.88,
+            "Layout.width": 31.25,
+            "Layout.height": 3.75
+          },
+          "key": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "66FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 168.7,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99FFFFFF",
+                  "position": 0
+                },
+                {
+                  "color": "B8829AA5",
+                  "position": 32
+                },
+                {
+                  "color": "8C202A33",
+                  "position": 62
+                },
+                {
+                  "color": "E6071117",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 5,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 16.88,
+            "Layout.y": 23.75,
+            "Layout.width": 66.25,
+            "Layout.height": 58.75
+          }
+        }
+      },
+      "MomentaryButton": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "{text.primary}",
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 13.13,
+            "shadowBlur": 6,
+            "Layout.x": 12.5,
+            "Layout.y": 16.25,
+            "Layout.width": 75,
+            "Layout.height": 77.5,
+            "shadowColour": "D4000000"
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "FF202020",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "key",
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 34.38,
+            "Layout.y": 66.88,
+            "Layout.width": 31.25,
+            "Layout.height": 3.75
+          },
+          "key": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "66FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 168.7,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99FFFFFF",
+                  "position": 0
+                },
+                {
+                  "color": "B8829AA5",
+                  "position": 32
+                },
+                {
+                  "color": "8C202A33",
+                  "position": 62
+                },
+                {
+                  "color": "E6071117",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 5,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 16.88,
+            "Layout.y": 23.75,
+            "Layout.width": 66.25,
+            "Layout.height": 58.75
+          }
+        }
+      },
+      "ToggleButton": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "{text.primary}",
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "ContentLayout.lamp": "led",
+          "ContentLayout.lampSize": 7,
+          "ContentLayout.lampColour": "FFFFFFFF",
+          "States.Selected": {
+            "_type": "State",
+            "name": "Selected",
+            "group": "interaction",
+            "description": "",
+            "enabled": true,
+            "when": {
+              "checked": true
+            },
+            "patches": {
+              "component": {
+                "Background.Border.colour": "{accent.hot}"
+              },
+              "parts": {}
+            }
+          },
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 13.13,
+            "shadowBlur": 6,
+            "Layout.x": 12.5,
+            "Layout.y": 16.25,
+            "Layout.width": 75,
+            "Layout.height": 77.5,
+            "shadowColour": "D4000000"
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "FF202020",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "key",
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 34.38,
+            "Layout.y": 66.88,
+            "Layout.width": 31.25,
+            "Layout.height": 3.75
+          },
+          "key": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "66FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 168.7,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99FFFFFF",
+                  "position": 0
+                },
+                {
+                  "color": "B8829AA5",
+                  "position": 32
+                },
+                {
+                  "color": "8C202A33",
+                  "position": 62
+                },
+                {
+                  "color": "E6071117",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 5,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 16.88,
+            "Layout.y": 23.75,
+            "Layout.width": 66.25,
+            "Layout.height": 58.75
+          }
+        }
+      },
+      "Combobox": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "FF202020",
+          "Background.Fill.colour": "{surface}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": true,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "C1CDD2",
+                "position": 0
+              },
+              {
+                "color": "829AA5",
+                "position": 45
+              },
+              {
+                "color": "48555B",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Effects.Material.enabled": false,
+          "Background.Effects.Material.kind": "glass",
+          "Background.Effects.Material.strength": 8,
+          "Background.Effects.Material.shine": 65,
+          "Effects.Bevel.enabled": true,
+          "Effects.Bevel.style": "outer-bevel",
+          "Effects.Bevel.size": 2,
+          "Effects.Bevel.softness": 1,
+          "Effects.Bevel.depth": 120,
+          "Effects.Bevel.highlightOpacity": 75,
+          "Effects.Bevel.shadowOpacity": 70
+        }
+      },
+      "Number": {
+        "parts": {
+          "decrement": {
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "C1CDD2",
+                  "position": 0
+                },
+                {
+                  "color": "829AA5",
+                  "position": 45
+                },
+                {
+                  "color": "48555B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Effects.Material.enabled": false,
+            "Background.Effects.Material.kind": "glass",
+            "Background.Effects.Material.strength": 8,
+            "Background.Effects.Material.shine": 65,
+            "Effects.Bevel.enabled": true,
+            "Effects.Bevel.style": "outer-bevel",
+            "Effects.Bevel.size": 2,
+            "Effects.Bevel.softness": 1,
+            "Effects.Bevel.depth": 120,
+            "Effects.Bevel.highlightOpacity": 75,
+            "Effects.Bevel.shadowOpacity": 70,
+            "kind": "rect",
+            "Layout.x": 77,
+            "Layout.y": 50,
+            "Layout.width": 23,
+            "Layout.height": 46,
+            "Layout.xUnit": "percent",
+            "Layout.yUnit": "percent",
+            "Layout.widthUnit": "percent",
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "top",
+            "Background.Corners.radius": 6,
+            "Background.Fill.colour": "{surface}",
+            "Background.Border.enabled": true,
+            "Background.Border.thickness": 1,
+            "Background.Border.colour": "{accent}",
+            "Text.Fill.colour": "FF202529"
+          },
+          "valueField": {
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "0B0F12",
+                  "position": 0
+                },
+                {
+                  "color": "202A33",
+                  "position": 35
+                },
+                {
+                  "color": "3B444B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Effects.Material.enabled": false,
+            "Background.Effects.Material.kind": "glass",
+            "Background.Effects.Material.strength": 8,
+            "Background.Effects.Material.shine": 65,
+            "Effects.Bevel.enabled": true,
+            "Effects.Bevel.style": "inner-bevel",
+            "Effects.Bevel.size": 2,
+            "Effects.Bevel.softness": 1,
+            "Effects.Bevel.depth": 120,
+            "Effects.Bevel.highlightOpacity": 75,
+            "Effects.Bevel.shadowOpacity": 70,
+            "kind": "rect",
+            "Layout.x": 0,
+            "Layout.y": 3,
+            "Layout.width": 71,
+            "Layout.height": 94,
+            "Layout.xUnit": "percent",
+            "Layout.yUnit": "percent",
+            "Layout.widthUnit": "percent",
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "top",
+            "Background.Corners.radius": 3,
+            "Background.Fill.colour": "{control.field}",
+            "Background.Border.enabled": true,
+            "Background.Border.thickness": 1,
+            "Background.Border.colour": "{accent}",
+            "Text.Fill.colour": "{text.primary}"
+          },
+          "increment": {
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "C1CDD2",
+                  "position": 0
+                },
+                {
+                  "color": "829AA5",
+                  "position": 45
+                },
+                {
+                  "color": "48555B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Effects.Material.enabled": false,
+            "Background.Effects.Material.kind": "glass",
+            "Background.Effects.Material.strength": 8,
+            "Background.Effects.Material.shine": 65,
+            "Effects.Bevel.enabled": true,
+            "Effects.Bevel.style": "outer-bevel",
+            "Effects.Bevel.size": 2,
+            "Effects.Bevel.softness": 1,
+            "Effects.Bevel.depth": 120,
+            "Effects.Bevel.highlightOpacity": 75,
+            "Effects.Bevel.shadowOpacity": 70,
+            "kind": "rect",
+            "Layout.x": 77,
+            "Layout.y": 3,
+            "Layout.width": 23,
+            "Layout.height": 40,
+            "Layout.xUnit": "percent",
+            "Layout.yUnit": "percent",
+            "Layout.widthUnit": "percent",
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "top",
+            "Background.Corners.radius": 6,
+            "Background.Fill.colour": "{surface}",
+            "Background.Border.enabled": true,
+            "Background.Border.thickness": 1,
+            "Background.Border.colour": "{accent}",
+            "Text.Fill.colour": "FF202529"
+          }
+        }
+      },
+      "Range": {
+        "parts": {
+          "lowField": {
+            "Background.Fill.colour": "{control.field}",
+            "Background.Corners.radius": 6,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "{border}",
+            "Background.Border.thickness": 1.5,
+            "Text.Fill.colour": "{text.inverse}"
+          },
+          "highField": {
+            "Background.Fill.colour": "{control.field}",
+            "Background.Corners.radius": 6,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "{border}",
+            "Background.Border.thickness": 1.5,
+            "Text.Fill.colour": "{text.inverse}"
+          },
+          "decrement": {
+            "Background.Corners.radius": 14,
+            "Background.Border.thickness": 1,
+            "Background.Fill.colour": "38FFFFFF",
+            "Background.Border.colour": "AAFFFFFF",
+            "Text.Fill.colour": "{text.inverse}"
+          },
+          "increment": {
+            "Background.Corners.radius": 14,
+            "Background.Border.thickness": 1,
+            "Background.Fill.colour": "38FFFFFF",
+            "Background.Border.colour": "AAFFFFFF",
+            "Text.Fill.colour": "{text.inverse}"
+          }
+        }
+      },
+      "Slider": {
+        "component": {
+          "Behavior.showTicks": true,
+          "Behavior.majorTickCount": 12,
+          "Behavior.minorTickCount": 0,
+          "Behavior.majorTickLength": 5,
+          "Behavior.tickPlacement": "outside"
+        },
+        "parts": {
+          "tickMajor": {
+            "Layout.width": 1,
+            "Layout.height": 5,
+            "Background.Fill.colour": "CCF7F4EC"
+          },
+          "tickMinor": {
+            "Background.Fill.colour": "66F7F4EC"
+          },
+          "pointerCurrent": {
+            "kind": "lens",
+            "Layout.width": 23,
+            "Layout.height": 41,
+            "grooveColour": "FF202529",
+            "shadow": true,
+            "Background.Fill.colour": "FF829AA5",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "B4C2C9",
+                  "position": 0
+                },
+                {
+                  "color": "829AA5",
+                  "position": 55
+                },
+                {
+                  "color": "55646B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.colour": "FF414D53",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 6,
+            "sheen": false
+          },
+          "pointerStart": {
+            "kind": "lens",
+            "Layout.width": 23,
+            "Layout.height": 41,
+            "grooveColour": "FF202529",
+            "shadow": true,
+            "Background.Fill.colour": "{control.cap.start}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "B4C2C9",
+                  "position": 0
+                },
+                {
+                  "color": "829AA5",
+                  "position": 55
+                },
+                {
+                  "color": "55646B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.colour": "FF414D53",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 6,
+            "sheen": false
+          },
+          "pointerEnd": {
+            "kind": "lens",
+            "Layout.width": 23,
+            "Layout.height": 41,
+            "grooveColour": "FF202529",
+            "shadow": true,
+            "Background.Fill.colour": "{control.cap.end}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "B4C2C9",
+                  "position": 0
+                },
+                {
+                  "color": "829AA5",
+                  "position": 55
+                },
+                {
+                  "color": "55646B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.colour": "FF414D53",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 6,
+            "sheen": false
+          },
+          "bodyTrackBase": {
+            "Layout.height": 8,
+            "Background.Corners.radius": 3,
+            "slot": true,
+            "Background.Fill.colour": "FF0E1215",
+            "Background.Border.colour": "FF4D555C",
+            "Background.Border.thickness": 1
+          },
+          "bodyTrackFill": {
+            "Layout.height": 8,
+            "Background.Corners.radius": 3,
+            "Background.Fill.colour": "FFC0E4E2"
+          }
+        }
+      },
+      "Label": {
+        "component": {
+          "Text.Fill.colour": "{text.primary}",
+          "Background.Fill.colour": "00000000",
+          "Background.Border.enabled": false
+        }
+      },
+      "TextInput": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Text.Fill.colour": "FFF7F4EC",
+          "Text.Font.family": "Space Grotesk",
+          "Background.Fill.gradientEnabled": true,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "0B0F12",
+                "position": 0
+              },
+              {
+                "color": "202A33",
+                "position": 35
+              },
+              {
+                "color": "3B444B",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Effects.Material.enabled": false,
+          "Background.Effects.Material.kind": "glass",
+          "Background.Effects.Material.strength": 8,
+          "Background.Effects.Material.shine": 65,
+          "Effects.Bevel.enabled": true,
+          "Effects.Bevel.style": "inner-bevel",
+          "Effects.Bevel.size": 2,
+          "Effects.Bevel.softness": 1,
+          "Effects.Bevel.depth": 120,
+          "Effects.Bevel.highlightOpacity": 75,
+          "Effects.Bevel.shadowOpacity": 70
+        }
+      },
+      "CyclicButton": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "FF202020",
+          "Background.Fill.colour": "{surface}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Core.formDepth": 92,
+          "Background.Fill.gradientEnabled": true,
+          "Background.Fill.gradient": {
+            "type": "linear",
+            "angle": 180,
+            "edge": 0,
+            "stops": [
+              {
+                "color": "C1CDD2",
+                "position": 0
+              },
+              {
+                "color": "829AA5",
+                "position": 45
+              },
+              {
+                "color": "48555B",
+                "position": 100
+              }
+            ]
+          },
+          "Background.Effects.Material.enabled": false,
+          "Background.Effects.Material.kind": "glass",
+          "Background.Effects.Material.strength": 8,
+          "Background.Effects.Material.shine": 65,
+          "Effects.Bevel.enabled": true,
+          "Effects.Bevel.style": "outer-bevel",
+          "Effects.Bevel.size": 2,
+          "Effects.Bevel.softness": 1,
+          "Effects.Bevel.depth": 120,
+          "Effects.Bevel.highlightOpacity": 75,
+          "Effects.Bevel.shadowOpacity": 70,
+          "States.Selected": {
+            "_type": "State",
+            "name": "Selected",
+            "group": "interaction",
+            "description": "",
+            "enabled": true,
+            "when": {
+              "checked": true
+            },
+            "patches": {
+              "component": {
+                "Background.Border.colour": "{accent.hot}",
+                "Text.Fill.colour": "FF202020"
+              },
+              "parts": {}
+            }
+          }
+        }
+      },
+      "Meter": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "JetBrains Mono",
+          "Meter.segments": 20,
+          "Meter.segmentGap": 3,
+          "Meter.rounded": false,
+          "Meter.thickness": 16,
+          "Meter.showTicks": true,
+          "Meter.trackColour": "{control.track}",
+          "Meter.fillColour": "{control.fill}",
+          "Meter.peakColour": "{accent.hot}",
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 10,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "motion": "none",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "",
+            "shadowOffset": 10.5,
+            "shadowBlur": 4.8,
+            "Layout.x": 4.38,
+            "Layout.y": 11,
+            "Layout.width": 91.25,
+            "Layout.height": 70,
+            "shadowColour": "D4000000"
+          },
+          "face": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{control.track}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 4,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "motion": "none",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 8.75,
+            "Layout.y": 17,
+            "Layout.width": 82.5,
+            "Layout.height": 54
+          },
+          "cover": {
+            "visible": true,
+            "opacity": 0.15,
+            "Background.Fill.colour": "FFFFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "motion": "none",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 11.25,
+            "Layout.y": 19.5,
+            "Layout.width": 77.5,
+            "Layout.height": 1
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 0.2,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 1,
+            "shape": "rect",
+            "pattern": "columns",
+            "Layout.rotation": 0,
+            "motion": "light",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "activeOpacity": 1,
+            "Layout.x": 11.25,
+            "Layout.y": 29,
+            "Layout.width": 75.31,
+            "Layout.height": 24,
+            "patternCount": 16,
+            "cellWidth": 64.94
+          }
+        }
+      },
+      "ProgressBar": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "JetBrains Mono",
+          "Meter.segments": 20,
+          "Meter.segmentGap": 3,
+          "Meter.rounded": false,
+          "Meter.thickness": 16,
+          "Meter.showTicks": true,
+          "Meter.trackColour": "{control.track}",
+          "Meter.fillColour": "{control.fill}",
+          "Meter.peakColour": "{accent.hot}",
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 10,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "motion": "none",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "",
+            "shadowOffset": 10.5,
+            "shadowBlur": 4.8,
+            "Layout.x": 4.38,
+            "Layout.y": 11,
+            "Layout.width": 91.25,
+            "Layout.height": 70,
+            "shadowColour": "D4000000"
+          },
+          "face": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{control.track}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 4,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "motion": "none",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 8.75,
+            "Layout.y": 17,
+            "Layout.width": 82.5,
+            "Layout.height": 54
+          },
+          "cover": {
+            "visible": true,
+            "opacity": 0.15,
+            "Background.Fill.colour": "FFFFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "motion": "none",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 11.25,
+            "Layout.y": 19.5,
+            "Layout.width": 77.5,
+            "Layout.height": 1
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 0.2,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 1,
+            "shape": "rect",
+            "pattern": "columns",
+            "Layout.rotation": 0,
+            "motion": "light",
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "activeOpacity": 1,
+            "Layout.x": 11.25,
+            "Layout.y": 29,
+            "Layout.width": 75.31,
+            "Layout.height": 24,
+            "patternCount": 16,
+            "cellWidth": 64.94
+          }
+        }
+      },
+      "TimedButton": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "{text.primary}",
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 13.13,
+            "shadowBlur": 6,
+            "Layout.x": 12.5,
+            "Layout.y": 16.25,
+            "Layout.width": 75,
+            "Layout.height": 77.5,
+            "shadowColour": "D4000000"
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "FF202020",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "key",
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 34.38,
+            "Layout.y": 66.88,
+            "Layout.width": 31.25,
+            "Layout.height": 3.75
+          },
+          "key": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "66FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 168.7,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99FFFFFF",
+                  "position": 0
+                },
+                {
+                  "color": "B8829AA5",
+                  "position": 32
+                },
+                {
+                  "color": "8C202A33",
+                  "position": 62
+                },
+                {
+                  "color": "E6071117",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 5,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 16.88,
+            "Layout.y": 23.75,
+            "Layout.width": 66.25,
+            "Layout.height": 58.75
+          }
+        }
+      },
+      "OneShotButton": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "{text.primary}",
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Core.formDepth": 92
+        },
+        "parts": {
+          "housing": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "{surface}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "{surface}",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "00000000",
+                  "position": 0
+                },
+                {
+                  "color": "001B2427",
+                  "position": 0
+                },
+                {
+                  "color": "FF1B2427",
+                  "position": 25
+                },
+                {
+                  "color": "FF05090B",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 13.13,
+            "shadowBlur": 6,
+            "Layout.x": 12.5,
+            "Layout.y": 16.25,
+            "Layout.width": 75,
+            "Layout.height": 77.5,
+            "shadowColour": "D4000000"
+          },
+          "indicator": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "FF202020",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Corners.radius": 0,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 0,
+            "swing": 0,
+            "follows": "key",
+            "activeColour": "{accent}",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 34.38,
+            "Layout.y": 66.88,
+            "Layout.width": 31.25,
+            "Layout.height": 3.75
+          },
+          "key": {
+            "visible": true,
+            "opacity": 1,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Border.enabled": true,
+            "Background.Corners.radius": 12,
+            "Background.Border.colour": "66FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 168.7,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99FFFFFF",
+                  "position": 0
+                },
+                {
+                  "color": "B8829AA5",
+                  "position": 32
+                },
+                {
+                  "color": "8C202A33",
+                  "position": 62
+                },
+                {
+                  "color": "E6071117",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "shape": "rect",
+            "pattern": "solid",
+            "Layout.rotation": 0,
+            "travelX": 0,
+            "travelY": 5,
+            "swing": 0,
+            "follows": "",
+            "activeColour": "",
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "Layout.x": 16.88,
+            "Layout.y": 23.75,
+            "Layout.width": 66.25,
+            "Layout.height": 58.75
+          }
+        }
+      },
+      "RadioButtonGroup": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Text.Fill.colour": "FF202020",
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Core.formDepth": 92,
+          "States.Selected": {
+            "_type": "State",
+            "name": "Selected",
+            "group": "interaction",
+            "description": "",
+            "enabled": true,
+            "when": {
+              "checked": true
+            },
+            "patches": {
+              "component": {
+                "Background.Border.colour": "{accent.hot}",
+                "Text.Fill.colour": "FF202020"
+              },
+              "parts": {}
+            }
+          }
+        }
+      },
+      "Listbox": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Listbox.cardRows": false,
+          "Listbox.rowHeight": 24,
+          "Listbox.selectionStyle": "bar",
+          "Listbox.zebra": false,
+          "Listbox.accentColour": "{accent}"
+        }
+      },
+      "Group": {
+        "component": {
+          "Frame.accentColour": "{accent}",
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Effects.Material.enabled": false,
+          "Background.Fill.colour": "{section.surface}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ]
+        }
+      },
+      "Container": {
+        "component": {
+          "Frame.accentColour": "{accent}",
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Effects.Material.enabled": false,
+          "Background.Fill.colour": "{section.surface}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ]
+        }
+      },
+      "TabContainer": {
+        "component": {
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "TabContainer.appearance": "hardware",
+          "TabContainer.accentColour": "{accent}",
+          "TabContainer.stripColour": "{section.surface}",
+          "TabContainer.tabColour": "{section.surface}",
+          "TabContainer.activeTabColour": "{surface.checked}",
+          "TabContainer.labelColour": "{text.primary}",
+          "TabContainer.activeLabelColour": "FF15171A",
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Effects.Material.enabled": false,
+          "Background.Fill.colour": "{section.surface}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ]
+        }
+      },
+      "ScrollArea": {
+        "component": {
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "ScrollArea.scrollbarSize": 10,
+          "ScrollArea.trackColour": "{control.track}",
+          "ScrollArea.thumbColour": "{control.cap}",
+          "ScrollArea.accentColour": "{accent}",
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Effects.Material.enabled": false,
+          "Background.Fill.colour": "{section.surface}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ]
+        }
+      },
+      "Ribbon": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Ribbon.style": "wheel3d",
+          "Ribbon.showGlow": false,
+          "Ribbon.indicatorSize": 8,
+          "Ribbon.trackColour": "{control.track}",
+          "Ribbon.fillColour": "{control.fill}",
+          "Ribbon.indicatorColour": "{control.cap}",
+          "Ribbon.glowColour": "{accent}",
+          "Ribbon.wheelColour": "{control.body}"
+        },
+        "parts": {
+          "bezel": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 2,
+            "growAcross": 2,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "8C000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "body": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "{control.body}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "9E000000",
+                  "position": 0
+                },
+                {
+                  "color": "0DFFFFFF",
+                  "position": 13
+                },
+                {
+                  "color": "61FFFFFF",
+                  "position": 40
+                },
+                {
+                  "color": "0FFFFFFF",
+                  "position": 52
+                },
+                {
+                  "color": "08FFFFFF",
+                  "position": 72
+                },
+                {
+                  "color": "A8000000",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "ridges": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "ridges",
+            "motion": "none",
+            "opacity": 0.58,
+            "activeOpacity": 0.26,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "FF000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "patternCount": 0,
+            "edgeOpacity": 0.16,
+            "activeColour": "FFFFFFFF",
+            "activeEdgeOpacity": 0.04
+          },
+          "shade": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 90,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99000000",
+                  "position": 0
+                },
+                {
+                  "color": "00000000",
+                  "position": 18
+                },
+                {
+                  "color": "00000000",
+                  "position": 82
+                },
+                {
+                  "color": "99000000",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "centre": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 1,
+            "cornerUnit": "px",
+            "touch": "always",
+            "onlyBipolar": true,
+            "Background.Fill.colour": "73FFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 0,
+            "follows": "",
+            "Layout.x": 50,
+            "Layout.xUnit": "percent",
+            "Layout.width": 1.25,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "fill": {
+            "visible": false
+          },
+          "glow": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": -0.5,
+            "growAcross": -0.5,
+            "cornerUnit": "percent",
+            "touch": "only",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "{accent}",
+            "Background.Border.thickness": 2,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "zIndex": 9
+          },
+          "indicator": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 0.85,
+            "activeOpacity": 1,
+            "growAlong": 0,
+            "growAcross": -1,
+            "cornerUnit": "px",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "{control.cap}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 8,
+            "follows": "handle",
+            "Layout.x": 0,
+            "Layout.xUnit": "px",
+            "Layout.width": 16,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "rim": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": -0.5,
+            "growAcross": -0.5,
+            "cornerUnit": "percent",
+            "touch": "never",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "14FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          }
+        },
+        "partsOnlyWhere": {
+          "Ribbon.style": "wheel3d",
+          "Ribbon.indicatorSize": 8,
+          "Ribbon.trackColour": "{control.track}",
+          "Ribbon.fillColour": "{control.fill}",
+          "Ribbon.indicatorColour": "{control.cap}",
+          "Ribbon.glowColour": "{accent}",
+          "Ribbon.wheelColour": "{control.body}"
+        }
+      },
+      "PitchWheel": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Ribbon.style": "wheel3d",
+          "Ribbon.showGlow": false,
+          "Ribbon.indicatorSize": 8,
+          "Ribbon.trackColour": "{control.track}",
+          "Ribbon.fillColour": "{control.fill}",
+          "Ribbon.indicatorColour": "{control.cap}",
+          "Ribbon.glowColour": "{accent}",
+          "Ribbon.wheelColour": "{control.body}"
+        },
+        "parts": {
+          "bezel": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 2,
+            "growAcross": 2,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "8C000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "body": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "{control.body}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "9E000000",
+                  "position": 0
+                },
+                {
+                  "color": "0DFFFFFF",
+                  "position": 13
+                },
+                {
+                  "color": "61FFFFFF",
+                  "position": 40
+                },
+                {
+                  "color": "0FFFFFFF",
+                  "position": 52
+                },
+                {
+                  "color": "08FFFFFF",
+                  "position": 72
+                },
+                {
+                  "color": "A8000000",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "ridges": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "ridges",
+            "motion": "none",
+            "opacity": 0.58,
+            "activeOpacity": 0.26,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "FF000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "patternCount": 0,
+            "edgeOpacity": 0.16,
+            "activeColour": "FFFFFFFF",
+            "activeEdgeOpacity": 0.04
+          },
+          "shade": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 90,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99000000",
+                  "position": 0
+                },
+                {
+                  "color": "00000000",
+                  "position": 18
+                },
+                {
+                  "color": "00000000",
+                  "position": 82
+                },
+                {
+                  "color": "99000000",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "centre": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 1,
+            "cornerUnit": "px",
+            "touch": "always",
+            "onlyBipolar": true,
+            "Background.Fill.colour": "73FFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 0,
+            "follows": "",
+            "Layout.x": 50,
+            "Layout.xUnit": "percent",
+            "Layout.width": 1.25,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "fill": {
+            "visible": false
+          },
+          "glow": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": -0.5,
+            "growAcross": -0.5,
+            "cornerUnit": "percent",
+            "touch": "only",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "{accent}",
+            "Background.Border.thickness": 2,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "zIndex": 9
+          },
+          "indicator": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 0.85,
+            "activeOpacity": 1,
+            "growAlong": 0,
+            "growAcross": -1,
+            "cornerUnit": "px",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "{control.cap}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 8,
+            "follows": "handle",
+            "Layout.x": 0,
+            "Layout.xUnit": "px",
+            "Layout.width": 16,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "rim": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": -0.5,
+            "growAcross": -0.5,
+            "cornerUnit": "percent",
+            "touch": "never",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "14FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          }
+        },
+        "partsOnlyWhere": {
+          "Ribbon.style": "wheel3d",
+          "Ribbon.indicatorSize": 8,
+          "Ribbon.trackColour": "{control.track}",
+          "Ribbon.fillColour": "{control.fill}",
+          "Ribbon.indicatorColour": "{control.cap}",
+          "Ribbon.glowColour": "{accent}",
+          "Ribbon.wheelColour": "{control.body}"
+        }
+      },
+      "ModWheel": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Ribbon.style": "wheel3d",
+          "Ribbon.showGlow": false,
+          "Ribbon.indicatorSize": 8,
+          "Ribbon.trackColour": "{control.track}",
+          "Ribbon.fillColour": "{control.fill}",
+          "Ribbon.indicatorColour": "{control.cap}",
+          "Ribbon.glowColour": "{accent}",
+          "Ribbon.wheelColour": "{control.body}"
+        },
+        "parts": {
+          "bezel": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 2,
+            "growAcross": 2,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "8C000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "body": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "{control.body}",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 180,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "9E000000",
+                  "position": 0
+                },
+                {
+                  "color": "0DFFFFFF",
+                  "position": 13
+                },
+                {
+                  "color": "61FFFFFF",
+                  "position": 40
+                },
+                {
+                  "color": "0FFFFFFF",
+                  "position": 52
+                },
+                {
+                  "color": "08FFFFFF",
+                  "position": 72
+                },
+                {
+                  "color": "A8000000",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "ridges": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "ridges",
+            "motion": "none",
+            "opacity": 0.58,
+            "activeOpacity": 0.26,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "FF000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "patternCount": 0,
+            "edgeOpacity": 0.16,
+            "activeColour": "FFFFFFFF",
+            "activeEdgeOpacity": 0.04
+          },
+          "shade": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 0,
+            "cornerUnit": "percent",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": true,
+            "Background.Fill.gradient": {
+              "type": "linear",
+              "angle": 90,
+              "edge": 0,
+              "stops": [
+                {
+                  "color": "99000000",
+                  "position": 0
+                },
+                {
+                  "color": "00000000",
+                  "position": 18
+                },
+                {
+                  "color": "00000000",
+                  "position": 82
+                },
+                {
+                  "color": "99000000",
+                  "position": 100
+                }
+              ]
+            },
+            "Background.Fill.gradientOpacity": 100,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "centre": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": 0,
+            "growAcross": 1,
+            "cornerUnit": "px",
+            "touch": "always",
+            "onlyBipolar": true,
+            "Background.Fill.colour": "73FFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 0,
+            "follows": "",
+            "Layout.x": 50,
+            "Layout.xUnit": "percent",
+            "Layout.width": 1.25,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "fill": {
+            "visible": false
+          },
+          "glow": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": -0.5,
+            "growAcross": -0.5,
+            "cornerUnit": "percent",
+            "touch": "only",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "{accent}",
+            "Background.Border.thickness": 2,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "zIndex": 9
+          },
+          "indicator": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 0.85,
+            "activeOpacity": 1,
+            "growAlong": 0,
+            "growAcross": -1,
+            "cornerUnit": "px",
+            "touch": "always",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "{control.cap}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 8,
+            "follows": "handle",
+            "Layout.x": 0,
+            "Layout.xUnit": "px",
+            "Layout.width": 16,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "rim": {
+            "visible": true,
+            "shape": "rect",
+            "pattern": "solid",
+            "motion": "none",
+            "opacity": 1,
+            "activeOpacity": null,
+            "growAlong": -0.5,
+            "growAcross": -0.5,
+            "cornerUnit": "percent",
+            "touch": "never",
+            "onlyBipolar": false,
+            "Background.Fill.colour": "00000000",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "14FFFFFF",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 28,
+            "follows": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 100,
+            "Layout.heightUnit": "percent",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          }
+        },
+        "partsOnlyWhere": {
+          "Ribbon.style": "wheel3d",
+          "Ribbon.indicatorSize": 8,
+          "Ribbon.trackColour": "{control.track}",
+          "Ribbon.fillColour": "{control.fill}",
+          "Ribbon.indicatorColour": "{control.cap}",
+          "Ribbon.glowColour": "{accent}",
+          "Ribbon.wheelColour": "{control.body}"
+        }
+      },
+      "Crossfader": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Crossfader.handleStyle": "block",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}"
+        },
+        "parts": {
+          "track": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 1,
+            "Background.Fill.colour": "{control.track}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 4,
+            "shadowOffsetX": 0,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "shadowColour": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 8,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "fillA": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 0.85,
+            "Background.Fill.colour": "{control.fill}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 4,
+            "shadowOffsetX": 0,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "shadowColour": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 8,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "motion": "fill",
+            "fillFrom": "start",
+            "source": "mix"
+          },
+          "fillB": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 0.85,
+            "Background.Fill.colour": "{control.range}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 4,
+            "shadowOffsetX": 0,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "shadowColour": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "percent",
+            "Layout.width": 100,
+            "Layout.widthUnit": "percent",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 8,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "left",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0,
+            "motion": "fill",
+            "fillFrom": "end",
+            "source": "mix"
+          },
+          "detent": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 1,
+            "Background.Fill.colour": "55FFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 0,
+            "shadowOffsetX": 0,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "shadowColour": "",
+            "Layout.x": 50,
+            "Layout.xUnit": "percent",
+            "Layout.width": 1.5,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 12,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "gainA": {
+            "visible": false
+          },
+          "gainB": {
+            "visible": false
+          },
+          "handle": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 1,
+            "Background.Fill.colour": "{control.cap}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": true,
+            "Background.Border.colour": "{control.track}",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 2,
+            "shadowOffsetX": 2,
+            "shadowOffset": 3,
+            "shadowBlur": 0,
+            "shadowColour": "66000000",
+            "Layout.x": 0,
+            "Layout.xUnit": "px",
+            "Layout.width": 22,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 22,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          },
+          "shine": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 0.3,
+            "Background.Fill.colour": "FFFFFFFF",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 1,
+            "shadowOffsetX": 0,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "shadowColour": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "px",
+            "Layout.width": 18,
+            "Layout.widthUnit": "px",
+            "Layout.y": -9,
+            "Layout.yUnit": "px",
+            "Layout.height": 7.33,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "top",
+            "Layout.rotation": 0
+          },
+          "grip": {
+            "visible": true,
+            "shape": "rect",
+            "shapeDepth": 20,
+            "shapePath": "",
+            "pattern": "solid",
+            "opacity": 1,
+            "Background.Fill.colour": "{control.fill}",
+            "Background.Fill.gradientEnabled": false,
+            "Background.Border.enabled": false,
+            "Background.Border.colour": "FF000000",
+            "Background.Border.thickness": 1,
+            "Background.Corners.radius": 0,
+            "shadowOffsetX": 0,
+            "shadowOffset": 0,
+            "shadowBlur": 0,
+            "shadowColour": "",
+            "Layout.x": 0,
+            "Layout.xUnit": "px",
+            "Layout.width": 16,
+            "Layout.widthUnit": "px",
+            "Layout.y": 0,
+            "Layout.yUnit": "px",
+            "Layout.height": 2,
+            "Layout.heightUnit": "px",
+            "Layout.anchorX": "center",
+            "Layout.anchorY": "center",
+            "Layout.rotation": 0
+          }
+        },
+        "partsOnlyWhere": {
+          "Crossfader.handleStyle": "block",
+          "Crossfader.trackSize": 8,
+          "Crossfader.handleSize": 22,
+          "Crossfader.showGains": false,
+          "Crossfader.trackColour": "{control.track}",
+          "Crossfader.fillAColour": "{control.fill}",
+          "Crossfader.fillBColour": "{control.range}",
+          "Crossfader.handleColour": "{control.cap}",
+          "Crossfader.detentColour": "55FFFFFF"
+        }
+      },
+      "DrumPads": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "DrumPads.padAppearance": "raised",
+          "DrumPads.padRadius": 6,
+          "DrumPads.fieldColour": "{control.field}",
+          "DrumPads.padColour": "{surface}",
+          "DrumPads.accentColour": "{accent}",
+          "DrumPads.hitColour": "{accent.hot}",
+          "DrumPads.labelColour": "FF202020",
+          "DrumPads.padForm": "physical-prism-cap",
+          "DrumPads.padLayout": "grid"
+        }
+      },
+      "MenuBar": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "MenuBar.titleStyle": "fill",
+          "MenuBar.titleRadius": 6,
+          "MenuBar.itemPadding": 10,
+          "MenuBar.gap": 2,
+          "MenuBar.bold": true,
+          "MenuBar.density": "normal",
+          "MenuBar.fontFamily": "Space Grotesk",
+          "MenuBar.textColour": "FFF2F2F2",
+          "MenuBar.litColour": "{accent}",
+          "MenuBar.litTextColour": "FF202020",
+          "MenuBar.accent": "FFC0E4E2"
+        }
+      },
+      "Numpad": {
+        "component": {
+          "Background.Corners.radius": 14,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "38FFFFFF",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Numpad.gap": 3,
+          "Numpad.keyColour": "{surface}",
+          "Numpad.keyDownColour": "{surface.pressed}",
+          "Numpad.keyLabelColour": "{text.primary}",
+          "Numpad.actionColour": "{accent}",
+          "Numpad.displayColour": "{control.field}",
+          "Numpad.displayTextColour": "{text.primary}",
+          "Numpad.borderColour": "{border}"
+        }
+      },
+      "Matrix": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Matrix.cellStyle": "dot",
+          "Matrix.rowHeaderW": 42,
+          "Matrix.gridColour": "{border}",
+          "Matrix.posColour": "{accent}",
+          "Matrix.negColour": "{control.range}",
+          "Matrix.labelColour": "FFF2F2F2",
+          "Matrix.activeColour": "{accent.hot}",
+          "Matrix.cellBg": "{control.field}"
+        }
+      },
+      "Envelope": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Envelope.fillUnder": true,
+          "Envelope.lineWidth": 3,
+          "Envelope.nodeRadius": 3,
+          "Envelope.lineColour": "{accent}",
+          "Envelope.fillColour": "20000000",
+          "Envelope.nodeColour": "{control.cap}",
+          "Envelope.gridColour": "{border}",
+          "Envelope.sustainColour": "{control.range}",
+          "Envelope.playheadColour": "{accent.hot}"
+        }
+      },
+      "VectorJoystick": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Joystick.puckRadius": 7,
+          "Joystick.showGrid": true,
+          "Joystick.gridDiv": 4,
+          "Joystick.padColour": "{control.field}",
+          "Joystick.gridColour": "{border}",
+          "Joystick.crosshairColour": "{accent}",
+          "Joystick.puckColour": "{control.cap}",
+          "Joystick.cornerColour": "{text.muted}",
+          "Joystick.labelColour": "FFF2F2F2"
+        }
+      },
+      "CurveDisplay": {
+        "component": {
+          "Background.Corners.radius": 6,
+          "Background.Border.thickness": 1,
+          "Background.Fill.colour": "{control.field}",
+          "Background.Border.colour": "AAFFFFFF",
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "drop",
+              "offsetX": 0,
+              "offsetY": 4,
+              "blur": 12,
+              "spread": 0,
+              "colour": "33000000"
+            }
+          ],
+          "Background.Fill.gradientEnabled": false,
+          "Text.Fill.colour": "{text.primary}",
+          "Text.Font.family": "Space Grotesk",
+          "Curve.filled": true,
+          "Curve.lineWidth": 3,
+          "Curve.dotRadius": 4,
+          "Curve.showGrid": true,
+          "Curve.padColour": "{control.field}",
+          "Curve.gridColour": "{border}",
+          "Curve.lineColour": "{accent}",
+          "Curve.fillColour": "33C0E4E2",
+          "Curve.dotColour": "{control.cap}",
+          "Curve.labelColour": "FFF2F2F2"
+        }
+      },
+      "StepSequencer": {
+        "component": {
+          "Background.Fill.colour": "{control.field}",
+          "Background.Fill.gradientEnabled": false,
+          "StepSequencer.cellForm": "physical-prism-cap",
+          "StepSequencer.cellColour": "{surface}",
+          "StepSequencer.cellOnColour": "{accent}",
+          "StepSequencer.labelColour": "{text.primary}",
+          "StepSequencer.gridColour": "{border}",
+          "StepSequencer.playheadColour": "{accent}"
+        }
+      },
+      "Background": {
+        "component": {
+          "Background.Border.enabled": false
+        }
+      },
+      "Macro": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Macro.knobDesign": "set",
+          "Macro.knobColour": "FF443D6C",
+          "Macro.arcColour": "{series.one}",
+          "Macro.trackColour": "FF362E60",
+          "Macro.labelColour": "{instrument.ink}"
+        }
+      },
+      "Orbit": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Orbit.fieldColour": "{instrument.face}",
+          "Orbit.ringColour": "33FFB6E6",
+          "Orbit.centreColour": "FF514B76",
+          "Orbit.labelColour": "{instrument.ink}"
+        }
+      },
+      "Looper": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Looper.laneColour": "FF312A5D",
+          "Looper.gridColour": "22BAB5C0",
+          "Looper.playheadColour": "{series.two}",
+          "Looper.labelColour": "{instrument.ink}"
+        }
+      },
+      "Router": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Router.curveColour": "{series.one}",
+          "Router.inputColour": "{series.two}",
+          "Router.fieldColour": "{instrument.face}",
+          "Router.gridColour": "18BAB5C0",
+          "Router.labelColour": "{instrument.ink}"
+        }
+      },
+      "Timbre": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Timbre.fieldColour": "{instrument.face}",
+          "Timbre.puckColour": "{series.two}",
+          "Timbre.labelColour": "{instrument.ink}"
+        }
+      },
+      "Turing": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Turing.barColour": "{series.one}",
+          "Turing.headColour": "{series.two}",
+          "Turing.fieldColour": "{instrument.face}",
+          "Turing.labelColour": "{instrument.ink}"
+        }
+      },
+      "Kinetic": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Kinetic.fieldColour": "{instrument.face}",
+          "Kinetic.ballColour": "{series.one}",
+          "Kinetic.wallColour": "33FFB6E6",
+          "Kinetic.labelColour": "{instrument.ink}"
+        }
+      },
+      "Constellation": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Constellation.fieldColour": "{instrument.face}",
+          "Constellation.probeColour": "{series.two}",
+          "Constellation.linkColour": "33FFB6E6",
+          "Constellation.labelColour": "{instrument.ink}"
+        }
+      },
+      "Constraint": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Constraint.fieldColour": "{instrument.face}",
+          "Constraint.trackColour": "18BAB5C0",
+          "Constraint.linkColour": "55B6FFE8",
+          "Constraint.labelColour": "{instrument.ink}"
+        }
+      },
+      "Keyboard": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Keyboard.whiteColour": "FFE2E1DD",
+          "Keyboard.blackColour": "FF171A1C",
+          "Keyboard.heldColour": "FFFFB6E6",
+          "Keyboard.outOfKeyColour": "FF878786",
+          "Keyboard.labelColour": "FF565654"
+        }
+      },
+      "ChordPad": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "ChordPad.echoColour": "{series.one}",
+          "ChordPad.fieldColour": "{instrument.face}",
+          "ChordPad.padColour": "FF383062",
+          "ChordPad.inKeyColour": "{series.three}",
+          "ChordPad.tonicColour": "{series.two}",
+          "ChordPad.minorColour": "{series.four}",
+          "ChordPad.labelColour": "{instrument.ink}"
+        }
+      },
+      "Arp": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Arp.fieldColour": "{instrument.face}",
+          "Arp.stepColour": "{series.three}",
+          "Arp.headColour": "{series.two}",
+          "Arp.restColour": "FF403969",
+          "Arp.labelColour": "{instrument.ink}"
+        }
+      },
+      "NoteRibbon": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "NoteRibbon.echoColour": "{series.one}",
+          "NoteRibbon.fieldColour": "{instrument.face}",
+          "NoteRibbon.zoneColour": "FF383062",
+          "NoteRibbon.inKeyColour": "{series.three}",
+          "NoteRibbon.rootColour": "{series.two}",
+          "NoteRibbon.touchColour": "{series.two}",
+          "NoteRibbon.labelColour": "{instrument.ink}"
+        }
+      },
+      "Phrase": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Phrase.faceColour": "{instrument.face}",
+          "Phrase.cellColour": "FF3C3565",
+          "Phrase.noteColour": "{series.one}",
+          "Phrase.playColour": "{series.two}",
+          "Phrase.labelColour": "{instrument.ink}"
+        }
+      },
+      "Recorder": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Recorder.faceColour": "{instrument.face}",
+          "Recorder.noteColour": "{series.three}",
+          "Recorder.recordColour": "{series.alert}",
+          "Recorder.playheadColour": "{series.two}",
+          "Recorder.labelColour": "{instrument.ink}"
+        }
+      },
+      "Harmoniser": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Harmoniser.faceColour": "{instrument.face}",
+          "Harmoniser.whiteColour": "FFE2E1DD",
+          "Harmoniser.blackColour": "FF171A1C",
+          "Harmoniser.playedColour": "{series.two}",
+          "Harmoniser.addedColour": "{series.four}",
+          "Harmoniser.labelColour": "{instrument.ink}"
+        }
+      },
+      "SplitZone": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "SplitZone.faceColour": "{instrument.face}",
+          "SplitZone.whiteColour": "FFE2E1DD",
+          "SplitZone.blackColour": "FF171A1C",
+          "SplitZone.litColour": "{series.two}",
+          "SplitZone.gapColour": "FF514B76",
+          "SplitZone.labelColour": "{instrument.ink}"
+        }
+      },
+      "Setlist": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Setlist.faceColour": "{instrument.face}",
+          "Setlist.rowColour": "FF3C3565",
+          "Setlist.currentColour": "{series.three}",
+          "Setlist.textColour": "{instrument.text}",
+          "Setlist.labelColour": "{instrument.ink}"
+        }
+      },
+      "Transport": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Transport.faceColour": "{instrument.face}",
+          "Transport.accentColour": "{series.one}",
+          "Transport.beatColour": "{series.two}",
+          "Transport.labelColour": "{instrument.ink}"
+        }
+      },
+      "Panic": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{instrument.face}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Text.Font.family": "Space Grotesk",
+          "Panic.faceColour": "FF502D55",
+          "Panic.borderColour": "{series.alert}",
+          "Panic.labelColour": "{instrument.text}",
+          "Panic.flashColour": "{series.alert}"
+        }
+      },
+      "LcdDisplay": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{section.surface}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Display.backlightOn": true,
+          "Display.showGhost": true,
+          "Display.showGlass": true,
+          "Display.glassTint": "14FFFFFF",
+          "Display.showScanlines": false,
+          "Display.showGrid": false,
+          "Display.dotShape": "square"
+        }
+      },
+      "PixelDisplay": {
+        "component": {
+          "Background.Fill.gradientEnabled": false,
+          "Effects.Bevel.enabled": false,
+          "Background.Fill.colour": "{section.surface}",
+          "Background.Border.enabled": true,
+          "Background.Border.thickness": 1,
+          "Background.Border.colour": "99424A51",
+          "Background.Corners.radius": 6,
+          "Effects.Shadows.items": [
+            {
+              "enabled": true,
+              "type": "inner",
+              "offsetX": 0,
+              "offsetY": 2,
+              "blur": 6,
+              "spread": 0,
+              "colour": "73000000"
+            }
+          ],
+          "Pixel.litColour": "{display.lit}",
+          "Pixel.unlitColour": "{display.unlit}",
+          "Pixel.screenColour": "{display.screen}",
+          "Pixel.backlightColour": "{display.backlight}",
+          "Pixel.backlightOn": true,
+          "Pixel.showGhost": true,
+          "Pixel.showGlass": true,
+          "Pixel.glassTint": "14FFFFFF",
+          "Pixel.showScanlines": false,
+          "Pixel.dotShape": "square",
+          "Pixel.glow": 0
+        }
+      },
+      "Shape": {
+        "component": {
+          "Shape.fillColour": "{section.surface}",
+          "Shape.strokeColour": "FFB7B7B5",
+          "Shape.strokeWidth": 1,
+          "Shape.cornerRadius": 6,
+          "Shape.strokeStyle": "solid"
+        }
+      }
+    },
+    "panel": {
+      "colour": "FF202A33",
+      "material": {
+        "enabled": false,
+        "kind": "glass",
+        "strength": 16,
+        "shine": 35,
+        "grain": 40,
+        "lampFollowsSet": true
+      }
+    },
+    "type": {
+      "label": {
+        "family": "Space Grotesk",
+        "weight": 700,
+        "letterSpacing": 0.9
+      },
+      "legend": {
+        "family": "Space Grotesk",
+        "weight": 700,
+        "letterSpacing": 0.7
+      },
+      "field": {
+        "family": "JetBrains Mono",
+        "weight": 600,
+        "letterSpacing": 0
+      }
+    }
+  }
+}

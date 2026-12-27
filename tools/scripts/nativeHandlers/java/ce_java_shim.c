@@ -1,5 +1,5 @@
 /* ce_java_shim.c — the native C shim for the Java (hosted-JVM) handler path. This file IS the module
- * the CEditor host loads (`ce_handlers_java.<dll|so|dylib>`): it exports the flat C ABI
+ * the CONspire host loads (`ce_handlers_java.<dll|so|dylib>`): it exports the flat C ABI
  * (NativeHandlerAbi.h) and forwards every call to the Java handlers running on a SHIPPED, jlink'd JRE.
  * It is the Java analog of the C# CeHost.c shim.
  *

@@ -1,6 +1,6 @@
 {
   "name": "GAIA Filter + Amp",
-  "profile": "../../CE/profiles/test/roland-gaia.ceditor-device.json",
+  "profile": "../../CE/profiles/test/roland-gaia.mo-device.json",
   "role": "mainSynth",
   "pages": [
     {

@@ -59,7 +59,7 @@ test('an unchanged drawing changes nothing', () => {
   assert.equal(update.unchanged, 6);
 });
 
-test('a control renamed in CEditor is still matched, by the placeholder it came from', () => {
+test('a control renamed in CONspire is still matched, by the placeholder it came from', () => {
   const panel = imported(original);
   byName(panel, 'cutoff')._children.Core.name = 'FilterCutoff';
   const update = planSvgPanelReimport(panel, planSvgPanelImport(revised));
@@ -67,7 +67,7 @@ test('a control renamed in CEditor is still matched, by the placeholder it came 
   assert.ok(!update.added.some((c) => /cutoff/i.test(c._children.Core.name)), 'and not added a second time');
 });
 
-test('a control nudged in CEditor keeps the nudge while the artwork leaves it alone', () => {
+test('a control nudged in CONspire keeps the nudge while the artwork leaves it alone', () => {
   const panel = imported(original);
   byName(panel, 'Resonance')._children.Transform.x += 7;
   const update = planSvgPanelReimport(panel, planSvgPanelImport(revised));
@@ -79,7 +79,7 @@ test('when both moved, the artwork wins and the report says so', () => {
   byName(panel, 'cutoff')._children.Transform.y += 5;
   const update = planSvgPanelReimport(panel, planSvgPanelImport(revised));
   assert.equal(update.moves[0].overrodeLocal, true);
-  assert.ok(describeSvgReimport(update).some((line) => /cutoff was moved in CEditor .* the artwork wins/.test(line)));
+  assert.ok(describeSvgReimport(update).some((line) => /cutoff was moved in CONspire .* the artwork wins/.test(line)));
 });
 
 test('a control deleted from the panel stays deleted', () => {

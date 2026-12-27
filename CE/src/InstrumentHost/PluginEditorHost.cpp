@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class PluginEditorHost::EditorCard final : public juce::Component,
@@ -314,4 +314,4 @@ void PluginEditorHost::layoutCards()
     stackContent.setSize (contentWidth, juce::jmax (1, contentHeight));
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

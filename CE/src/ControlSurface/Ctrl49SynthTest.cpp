@@ -1,5 +1,5 @@
 // CTRL49 -> real synth, first light (Phase 4). Turns encoder 1 into an actual device
-// parameter change on a hardware synth, using CEditor's DeviceProfile intent compiler:
+// parameter change on a hardware synth, using CONspire's DeviceProfile intent compiler:
 //
 //   encoder 1 -> reducer value (0..127)
 //             -> DeviceProfileEngine::compileSetParameter(role, param, value)
@@ -12,7 +12,7 @@
 // Usage:
 //   Ctrl49SynthTest <profile.json> <knob.lua> <knob_strip.png> <synth-port-name> [paramId]
 //
-// paramId defaults to filter.cutoff (roland-gaia.ceditor-device.json, range 0..127, DT1).
+// paramId defaults to filter.cutoff (roland-gaia.mo-device.json, range 0..127, DT1).
 // <synth-port-name> is a prefix of the Windows MIDI-out port the synth enumerates as.
 // Windows-only. Connect the synth; close VIP / your DAW (they hold the CTRL49 input).
 
@@ -37,7 +37,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 std::atomic<bool> g_quit { false };
 
@@ -98,7 +98,7 @@ int wmain (int argc, wchar_t** argv)
     const std::wstring synthPortName = argv[4];
 
     // Load the device profile.
-    ceditor::device::DeviceProfileEngine engine;
+    conspire::device::DeviceProfileEngine engine;
     {
         Bytes profileBytes;
         try { profileBytes = readFile (argv[1]); }
@@ -124,7 +124,7 @@ int wmain (int argc, wchar_t** argv)
             return 2;
         }
         logLine ("Parameter '" + paramId + "' compiles; value 64 -> "
-                 + std::string (ceditor::device::DeviceProfileEngine::transactionToHex (probe.transaction).toRawUTF8()));
+                 + std::string (conspire::device::DeviceProfileEngine::transactionToHex (probe.transaction).toRawUTF8()));
     }
 
     Bytes rawLua, png;
@@ -136,7 +136,7 @@ int wmain (int argc, wchar_t** argv)
     }
     catch (const std::exception&) { std::printf ("could not read Lua/PNG.\n"); return 2; }
 
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
         std::printf ("A CTRL49 bridge is already running.\n");

@@ -33,7 +33,7 @@ const reads = () => page.evaluate(() => window.__gaia.feedbackSent()
 
 try {
   await page.route('**/gaia-panel.json', async (route) => route.fulfill({ contentType: 'application/json',
-    body: await readFile(new URL('../../panels/Roland GAIA SH-01.cepanel', import.meta.url), 'utf8') }));
+    body: await readFile(new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url), 'utf8') }));
   await page.goto(`${server.resolvedUrls.local[0]}gaiaPages.html`);
   await page.waitForFunction(() => !!window.__gaia, null, { timeout: 90000 });
   await page.evaluate(() => window.__gaia.installFeedbackTestBackend());

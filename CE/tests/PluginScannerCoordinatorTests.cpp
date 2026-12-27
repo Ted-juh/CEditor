@@ -27,14 +27,14 @@ void check (bool cond, const juce::String& label)
     if (! cond) ++failures;
 }
 
-using ceditor::host::PluginCatalog;
-using ceditor::host::PluginScannerCoordinator;
+using conspire::host::PluginCatalog;
+using conspire::host::PluginScannerCoordinator;
 using Status = PluginScannerCoordinator::JobStatus;
 
 juce::File testRoot()
 {
     return juce::File::getSpecialLocation (juce::File::tempDirectory)
-               .getChildFile ("ceditor-scanner-tests");
+               .getChildFile ("conspire-scanner-tests");
 }
 
 juce::String makeModule (const juce::String& name)
@@ -303,7 +303,7 @@ int main (int argc, char* argv[])
 {
     if (argc != 2)
     {
-        std::cout << "usage: CEditorPluginScannerCoordinatorTests <path-to-CEditorScannerStub>" << std::endl;
+        std::cout << "usage: HoSTagePluginScannerCoordinatorTests <path-to-HoSTageScannerStub>" << std::endl;
         return 64;
     }
 

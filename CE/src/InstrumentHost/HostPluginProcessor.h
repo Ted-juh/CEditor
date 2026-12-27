@@ -52,7 +52,7 @@
 //   non-real-time render releases hardware MIDI ports so a bounce cannot spray notes at a
 //   synth that is not part of it.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class HostPluginProcessor final : public juce::AudioProcessor,
@@ -115,4 +115,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HostPluginProcessor)
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

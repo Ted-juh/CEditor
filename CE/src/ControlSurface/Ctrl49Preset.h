@@ -9,7 +9,7 @@
 
 #include "Ctrl49Protocol.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 // A patch address: MIDI bank (MSB/LSB) + program number, all 0-based 0..127.
@@ -70,4 +70,4 @@ private:
     int index_ = 0;
 };
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

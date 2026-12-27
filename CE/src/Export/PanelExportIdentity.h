@@ -3,7 +3,7 @@
 #include <juce_core/juce_core.h>
 #include "../ProductName.h"
 
-namespace ceditor::exporter
+namespace conspire::exporter
 {
 /**
  * Compile-per-panel plugin identity.
@@ -26,10 +26,10 @@ namespace ceditor::exporter
  */
 struct PanelExportIdentity
 {
-    juce::String guid;            // persisted in the .cepanel (source of all uniqueness)
+    juce::String guid;            // persisted in the .conspire (source of all uniqueness)
     juce::String productName;     // host-visible plugin name
     juce::String vendorName;      // constant per author
-    juce::String manufacturerCode; // constant 4-char author code (e.g. "Tdjh")
+    juce::String manufacturerCode; // constant 4-char author code (e.g. "MdOp")
     juce::String pluginCode;      // unique 4-char per panel
     juce::String auSubtype;       // unique 4-char per panel (AudioUnit subtype)
     juce::String clapId;          // unique reverse-DNS id per panel
@@ -99,7 +99,7 @@ inline PanelExportIdentity deriveIdentity (const juce::String& guid,
 {
     PanelExportIdentity id;
     id.guid = guid;
-    id.productName = panelName.isNotEmpty() ? panelName : juce::String (ceditor::product::defaultPluginName);
+    id.productName = panelName.isNotEmpty() ? panelName : juce::String (conspire::product::defaultPluginName);
     id.vendorName = vendorName;
     id.manufacturerCode = manufacturerCode;
     id.version = version;
@@ -107,7 +107,7 @@ inline PanelExportIdentity deriveIdentity (const juce::String& guid,
     id.pluginCode = detail::code4 (detail::fnv1a (guid, 0x9E3779B97F4A7C15ull));
     id.auSubtype  = detail::code4 (detail::fnv1a (guid, 0xC2B2AE3D27D4EB4Full));
 
-    auto vendorSlug = detail::slug (vendorName.isNotEmpty() ? vendorName : juce::String ("ceditor"));
+    auto vendorSlug = detail::slug (vendorName.isNotEmpty() ? vendorName : juce::String ("conspire"));
     auto nameSlug   = detail::slug (id.productName);
     auto shortGuid  = juce::String::toHexString ((juce::int64) detail::fnv1a (guid, 0)).paddedLeft ('0', 8).substring (0, 8);
     id.clapId = "com." + vendorSlug + "." + (nameSlug.isNotEmpty() ? nameSlug + "." : juce::String()) + shortGuid;

@@ -84,7 +84,7 @@ test('the catalogue: four groups, 13 presets under Tab container after the Shape
   }
   const at = COMPONENT_PRESETS.findIndex((c) => c.component === 'Shape');
   assert.deepEqual(COMPONENT_PRESETS.slice(at, at + 2).map((c) => c.component), ['Shape', 'Tab container']);
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'TabContainer.demo': 'tour', 'TabContainer.pageDots': true, 'TabContainer.indicator': 1, 'TabContainer.pageIndex': 2 }).fields,
     { 'TabContainer.demo': 'tour', 'TabContainer.pageDots': true }, 'never the page itself');
 });

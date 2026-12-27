@@ -6,7 +6,7 @@
 #include <set>
 #include <vector>
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 struct BrowserPreset
 {

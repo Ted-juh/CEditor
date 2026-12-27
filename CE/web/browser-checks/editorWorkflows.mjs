@@ -354,7 +354,7 @@ export async function runEditorWorkflows(page,out){
     dockLedger.push({title,text});
   }
   await writeFile(join(out,'dock-workflow-ledger.json'),JSON.stringify(dockLedger,null,2));
-  await writeFile(join(out,'Editor-workflow-laboratory.cepanel'),await page.evaluate(()=>window.__acceptance.snapshot()));
+  await writeFile(join(out,'Editor-workflow-laboratory.conspire'),await page.evaluate(()=>window.__acceptance.snapshot()));
   console.log(`PASS ${dockTabs.length} full-editor dock tabs`);
   const recoveredControls=JSON.stringify((await panel()).controls);
   await page.reload();await page.waitForFunction(()=>!!window.__acceptance?.panel());

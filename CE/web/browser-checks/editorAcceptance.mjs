@@ -6,7 +6,7 @@ import { extname, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { runEditorWorkflows, runOptionalFields, runCreationPresets, runValueGestures, runKeyboardGestures, runDockOpener } from './editorWorkflows.mjs';
 
-const out = process.env.CEDITOR_ACCEPTANCE_OUT ?? '../../work/editor-acceptance';
+const out = process.env.CONSPIRE_ACCEPTANCE_OUT ?? '../../work/editor-acceptance';
 await mkdir(out, { recursive: true });
 const root = new URL('../dist-acceptance/', import.meta.url);
 const server = createServer(async (req, res) => {
@@ -29,9 +29,9 @@ try {
   await page.waitForFunction(() => !!window.__acceptance);
   await page.evaluate(() => window.__acceptance.blank());
   await page.waitForTimeout(600);
-  if(process.env.CEDITOR_ACCEPTANCE_MODE==='dock-opener'){
+  if(process.env.CONSPIRE_ACCEPTANCE_MODE==='dock-opener'){
     await runDockOpener(page);assert.deepEqual(errors,[]);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='tree-rename'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='tree-rename'){
     await page.getByTitle('Search every component and saved package',{exact:true}).click();
     await page.getByRole('textbox',{name:'Search components',exact:true}).fill('Label');
     await page.getByTitle('Insert Label — or drag it onto the canvas',{exact:true}).click();
@@ -50,7 +50,7 @@ try {
     assert.equal(await page.evaluate(()=>window.__acceptance.panel().controls.length),1);
     assert.deepEqual(errors,[]);
     console.log('PASS tree F2 focuses and selects name; typing and Enter rename without canvas shortcuts');
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='border-unlink'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='border-unlink'){
     const insert=async type=>{
       const label=await page.evaluate(t=>window.__acceptance.catalog.flatMap(c=>c.items).find(i=>i.type===t).label,type);
       await page.getByTitle('Search every component and saved package',{exact:true}).click();
@@ -94,11 +94,11 @@ try {
     assert.equal(hoverPatch,'FF3060C0');
     assert.deepEqual(errors,[]);
     console.log('PASS mixed Hover edit skips controls without Hover and shows the skipped count');
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='keyboard'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='keyboard'){
     await runKeyboardGestures(page);assert.deepEqual(errors,[]);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='gestures'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='gestures'){
     await runValueGestures(page);assert.deepEqual(errors,[]);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='recovery'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='recovery'){
     const source=await page.evaluate(()=>{
       const panel=window.__acceptance.panel();
       return JSON.stringify({...panel,notepad:{activeNoteIndex:0,notes:[{name:'Storage limit fixture',content:'x'.repeat(6*1024*1024)}]}});
@@ -107,11 +107,11 @@ try {
     await page.getByTitle('Search every component and saved package',{exact:true}).click();
     await page.getByRole('textbox',{name:'Search components',exact:true}).fill('Label');
     await page.getByTitle('Insert Label — or drag it onto the canvas',{exact:true}).click();
-    await page.getByText('Automatic recovery could not save your latest changes. Save your open panels to files before closing CEditor.',{exact:true}).waitFor({timeout:30000});
+    await page.getByText('Automatic recovery could not save your latest changes. Save your open panels to files before closing CONspire.',{exact:true}).waitFor({timeout:30000});
     assert.ok(await page.evaluate(()=>window.__acceptance.panel().notepad.notes[0].content.length===6*1024*1024));
     console.log('PASS actual storage overflow reports a persistent recovery warning and keeps current work in memory');
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='visual'){
-    const source=await readFile(process.env.CEDITOR_ACCEPTANCE_PANEL,'utf8');
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='visual'){
+    const source=await readFile(process.env.CONSPIRE_ACCEPTANCE_PANEL,'utf8');
     await page.evaluate(text=>window.__acceptance.load(text),source);
     await page.waitForTimeout(1000);
     const viewport=page.locator('.canvas-viewport').last();
@@ -126,13 +126,13 @@ try {
     }
     await writeFile(join(out,'viewport-positions.json'),JSON.stringify(positions,null,2));
     assert.deepEqual(errors,[]);console.log(`PASS rendered panel across ${positions.length} viewport positions`);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='creation'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='creation'){
     await runCreationPresets(page,out);assert.deepEqual(errors,[]);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='optional'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='optional'){
     await runOptionalFields(page);assert.deepEqual(errors,[]);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='workflows'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='workflows'){
     await runEditorWorkflows(page,out);assert.deepEqual(errors,[]);
-  } else if(process.env.CEDITOR_ACCEPTANCE_MODE==='numeric'){
+  } else if(process.env.CONSPIRE_ACCEPTANCE_MODE==='numeric'){
     await page.getByTitle('Search every component and saved package',{exact:true}).click();
     await page.getByRole('textbox',{name:'Search components',exact:true}).fill('Knob');
     await page.getByTitle('Insert Knob — or drag it onto the canvas',{exact:true}).click();
@@ -177,7 +177,7 @@ try {
     process.exitCode=0;
   } else {
   const catalogItems = await page.evaluate(()=>window.__acceptance.catalog.flatMap(c=>c.items));
-  const only = process.env.CEDITOR_ACCEPTANCE_TYPES?.split(',');
+  const only = process.env.CONSPIRE_ACCEPTANCE_TYPES?.split(',');
   const items = only ? catalogItems.filter(item=>only.includes(item.type)) : catalogItems;
   const props=page.locator('.properties-panel');
   for (const [index,item] of items.entries()) {
@@ -221,7 +221,7 @@ try {
         const tabRecord={title,content,fields:await props.locator('input,select,textarea').evaluateAll(es=>es.map(e=>({label:e.getAttribute('aria-label')||e.closest('.property-cell')?.querySelector('.property-label')?.textContent?.trim()||e.title||'',type:e.type,value:e.value,disabled:e.disabled}))),edits:[]};
         record.tabs.push(tabRecord);
         assert.ok(!/failed to load|something went wrong/i.test(content),`${item.type}/${title}`);
-        if(process.env.CEDITOR_ACCEPTANCE_MODE==='properties'){
+        if(process.env.CONSPIRE_ACCEPTANCE_MODE==='properties'){
           const fields=props.locator('.content-scroll input,.content-scroll select,.content-scroll textarea');
           const count=await fields.count();
           for(let fieldIndex=0;fieldIndex<count;fieldIndex++){
@@ -259,7 +259,7 @@ try {
           }
           console.log(`EDIT ${item.type}/${title}: ${tabRecord.edits.length} fields`);
         }
-        if(process.env.CEDITOR_ACCEPTANCE_MODE==='booleans'){
+        if(process.env.CONSPIRE_ACCEPTANCE_MODE==='booleans'){
           const switches=props.locator('.content-scroll .property-toggle,.content-scroll .flagstrip .flag,.content-scroll .toggle-val,.content-scroll input[type="checkbox"]');
           const count=await switches.count();
           for(let switchIndex=0;switchIndex<count;switchIndex++){
@@ -280,7 +280,7 @@ try {
           console.log(`FLAGS ${item.type}/${title}: ${tabRecord.edits.length} toggles`);
         }
         const sharedTabs=['Core','Transform','Background','Text','Effects','Mouse','Behavior','Parts','Bindings','Device Bindings','States','Animations','Scripts'];
-        if(process.env.CEDITOR_ACCEPTANCE_MODE==='choices'&&(['Label','Knob'].includes(item.type)||!sharedTabs.includes(title))){
+        if(process.env.CONSPIRE_ACCEPTANCE_MODE==='choices'&&(['Label','Knob'].includes(item.type)||!sharedTabs.includes(title))){
           const fields=props.locator('.content-scroll select:not(.preset-select)');
           const count=await fields.count();
           for(let fieldIndex=0;fieldIndex<count;fieldIndex++){
@@ -305,7 +305,7 @@ try {
     } catch(e){record.errors.push(String(e));console.log(`FAIL ${item.type}: ${e.message}`);await page.screenshot({path:join(out,`failure-${item.type}.png`)});}
     await writeFile(join(out,'component-ui-ledger.json'),JSON.stringify(ledger,null,2));
   }
-  await writeFile(join(out,'Editor-acceptance-all-components.cepanel'),await page.evaluate(()=>window.__acceptance.snapshot()));
+  await writeFile(join(out,'Editor-acceptance-all-components.conspire'),await page.evaluate(()=>window.__acceptance.snapshot()));
   await page.screenshot({ path: join(out,'editor-start.png') });
   assert.deepEqual(errors, []);
   assert.deepEqual(ledger.filter(r=>r.errors.length).map(r=>({type:r.type,errors:r.errors})),[]);

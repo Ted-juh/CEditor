@@ -51,7 +51,7 @@ test('all but Attention are one setting of the SplitZone section, none of it the
 });
 
 test('a preset file keeps only the words and switches the splitter knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'SplitZone.demo': 'layer' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'SplitZone.demo': 'play', 'SplitZone.zoneTint': 'yes' }).fields, { 'SplitZone.demo': 'play' });
   assert.equal(read({ 'SplitZone.unmatched': 'pass' }), null, 'how it routes is not a preset\'s to set');

@@ -583,7 +583,7 @@ try {
   await page.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
     store.hostState.update((s) => ({ ...s, product: { ...s.product, data: {
-      ...s.product.data, legacy: 'offered', folder: '/home/me/.config/CEditorInstrumentHost/products/8F3A6C2E',
+      ...s.product.data, legacy: 'offered', folder: '/home/me/.config/Modus Operandi/HoSTage/products/8F3A6C2E',
     } } }));
   });
   const legacyPrompt = page.getByTestId('host-legacy-prompt');
@@ -622,7 +622,7 @@ try {
   assert.match(await page.getByTestId('product-data-folder').innerText(), /products\/8F3A6C2E/,
     'and the Product utility says where this product keeps its data');
 
-  // Build product, the creator's (step 5). The preview stands in for CEditor's tab: programs to
+  // Build product, the creator's (step 5). The preview stands in for CONspire's tab: programs to
   // build from, no Inno Setup. It says so before the button, builds the folder, and asks for a
   // Creator licence only when the build has the key.
   await page.getByTestId('host-utility-project').click();

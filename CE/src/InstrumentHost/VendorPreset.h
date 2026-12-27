@@ -5,7 +5,7 @@
 #include <cstring>
 #include <limits>
 
-namespace ceditor::host
+namespace conspire::host
 {
 inline int presetProgramIndex (const juce::String& locator)
 {

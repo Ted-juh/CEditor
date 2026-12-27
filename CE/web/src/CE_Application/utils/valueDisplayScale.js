@@ -38,7 +38,7 @@ import { formatBehaviorDisplay } from './parameterDisplay.js';
  * Deliberately stricter than Number(). Every JavaScript coercion that turns a non-number into 0 is
  * a way for this scale to silently become the constant-zero map: `null` (a cleared bound), `''` (an
  * emptied number field), `[]`, `false`. A bound is a number, or a string holding one because it came
- * back through JSON or out of a hand-edited .cepanel. Nothing else.
+ * back through JSON or out of a hand-edited .conspire. Nothing else.
  */
 function bound(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;

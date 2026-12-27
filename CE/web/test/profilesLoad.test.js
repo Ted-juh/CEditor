@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { readText } from './support/readText.mjs';
 
 const DIRECTORY = fileURLToPath(new URL('../../profiles/test/', import.meta.url));
-const FILES = readdirSync(DIRECTORY).filter((name) => name.endsWith('.ceditor-device.json')).sort();
+const FILES = readdirSync(DIRECTORY).filter((name) => name.endsWith('.mo-device.json')).sort();
 
 /** The error-level rules from DeviceProfileEngine::validate(). Anything here refuses the load. */
 function loadErrors(profile) {
@@ -94,7 +94,7 @@ for (const file of FILES) {
 test('the full GAIA is among them, with its requests intact', () => {
   // Named explicitly because this is the profile the rest of the branch depends on, and its absence
   // was invisible: the dropdown showed eight plausible entries and no gap where the ninth had been.
-  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.ceditor-device.json`));
+  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.mo-device.json`));
   assert.equal(gaia.parameters.length, 882);
   // One identity request and one RQ1 per addressable block: Common, three Tones, four effects,
   // Arpeggio Common, and the sixteen Arpeggio Pattern notes. SH01_MI.pdf p8.
@@ -111,7 +111,7 @@ test('every GAIA block request is answered by a dump the profile actually define
   // A request whose response names a dump that is not there makes the engine refuse the WHOLE
   // profile, silently — the device simply is not in the list. The requests shipped for a long time
   // with no dumpDefinitions behind them at all, so a reply arrived and nothing decoded it.
-  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.ceditor-device.json`));
+  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.mo-device.json`));
   const dumps = new Set((gaia.dumpDefinitions ?? []).map((d) => d.id));
   assert.equal(dumps.size, 26, 'one dump per addressable block');
 
@@ -126,7 +126,7 @@ test('every GAIA block request is answered by a dump the profile actually define
 test('the GAIA dumps cover every parameter that has an address', () => {
   // 881 of the 882: master.volume is a CC with no SysEx address, so no dump can carry it. A
   // parameter silently missing from every layout is a control a received patch would not fill.
-  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.ceditor-device.json`));
+  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.mo-device.json`));
   const mapped = new Set((gaia.dumpDefinitions ?? []).flatMap((d) => d.mappings.map((m) => m.parameter)));
   const addressed = gaia.parameters.filter((p) => typeof p.address === 'string' && p.address.trim());
   const missing = addressed.filter((p) => !mapped.has(p.id)).map((p) => p.id);
@@ -141,7 +141,7 @@ test('a profile identifies an instrument, not a firmware version', () => {
   // report as "Wrong instrument". Manufacturer, family and model say which synth; revision says
   // which firmware, and refusing to talk to a synth for having been updated is wrong about identity.
   // The engine still reports the actual revision either way, so nothing is lost by not pinning it.
-  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.ceditor-device.json`));
+  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.mo-device.json`));
   assert.deepEqual(gaia.identity.manufacturerId, ['41']);
   assert.deepEqual(gaia.identity.familyCode, ['41', '02']);
   assert.deepEqual(gaia.identity.modelNumber, ['00', '00']);
@@ -152,7 +152,7 @@ test('a profile identifies an instrument, not a firmware version', () => {
 test('an RQ1 template carries the checksum the synth will expect', () => {
   // The template is literal bytes, so its checksum is baked in rather than computed at send time.
   // Wrong here means the instrument ignores the request and the panel never fills in.
-  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.ceditor-device.json`));
+  const gaia = JSON.parse(readText(`${DIRECTORY}roland-gaia-sh01.mo-device.json`));
   const roland = (bytes) => (128 - (bytes.reduce((n, b) => n + b, 0) % 128)) % 128;
 
   for (const request of gaia.requests.filter((r) => r.id !== 'identityRequest')) {
@@ -208,7 +208,7 @@ function readIdentityReply(hex) {
 
 for (const capture of IDENTITY_CAPTURES) {
   test(`${capture.instrument} answers what its profile expects`, () => {
-    const profile = JSON.parse(readText(`${DIRECTORY}${capture.profile}.ceditor-device.json`));
+    const profile = JSON.parse(readText(`${DIRECTORY}${capture.profile}.mo-device.json`));
     const actual = readIdentityReply(capture.reply);
     const declared = profile.identity ?? {};
 

@@ -26,7 +26,7 @@ export function panelDefaults({
     exportSettings: {
       pluginName: '',
       vendor: COMPANY_NAME,
-      manufacturerCode: 'Tdjh',
+      manufacturerCode: 'MdOp',
       version: '1.0.0',
       // Embed the native CPython runtime (full stdlib) so Python scripts run window-closed + offline.
       // 'auto' = include only when the panel actually has Python scripts; 'on'/'off' force it.
@@ -187,7 +187,7 @@ export function panelDefaults({
     },
     // Card presets the document carries. They also live in the user's localStorage library
     // (stores/cardPresets.js) — that is what makes them reusable across panels — but a preset
-    // that ONLY lives there is a preset a shared .cepanel arrives without, and the design the
+    // that ONLY lives there is a preset a shared .conspire arrives without, and the design the
     // file describes then cannot be reproduced by the person who received it. So the file
     // carries its own copy and the store merges the two on open, document winning.
     cardPresets: [],

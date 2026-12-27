@@ -1,7 +1,7 @@
 // Bare CTRL49 bridge demonstrator — the C++ end state of Phase 2. One process that owns
 // the hardware: opens the public output and the hidden cable-2 input, plays the proven
 // display session, runs the reducer over live controls, and pushes coalesced set_state
-// redraws plus pad/bank feedback. This reproduces what CTRL49_CEditor_Unified_Demo.ps1
+// redraws plus pad/bank feedback. This reproduces what CTRL49_CONspire_Unified_Demo.ps1
 // does, in C++, using CE/src/ControlSurface.
 //
 // Usage:  Ctrl49BridgeDemo <path-to-unified-demo.lua>
@@ -30,7 +30,7 @@
 
 namespace
 {
-using namespace ceditor::ctrl49;
+using namespace conspire::ctrl49;
 
 std::atomic<bool> g_quit { false };
 
@@ -85,7 +85,7 @@ int wmain (int argc, wchar_t** argv)
     rawLua.push_back (0x00);
 
     // Single-owner guard: refuse a second bridge before touching any port.
-    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\CEditor_CTRL49_Bridge");
+    HANDLE mutex = CreateMutexW (nullptr, TRUE, L"Local\\HoSTage_CTRL49_Bridge");
     if (mutex == nullptr || GetLastError() == ERROR_ALREADY_EXISTS)
     {
         std::printf ("A CTRL49 bridge is already running.\n");

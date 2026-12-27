@@ -7,7 +7,7 @@
 // available, publishes the next slot, and signals inputReady. The worker may block on inputReady;
 // its failure cannot block the host process.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 struct SharedMemoryNames
@@ -79,4 +79,4 @@ private:
     DataPlaneView plane;
 };
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

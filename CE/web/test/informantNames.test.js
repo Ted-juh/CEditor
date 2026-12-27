@@ -14,7 +14,7 @@ import { localCompileParameter } from '../src/CE_Application/stores/deviceProfil
 
 const profiles = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'profiles', 'test');
 const load = (name) => {
-  const loaded = loadProfile(readFileSync(path.join(profiles, `${name}.ceditor-device.json`), 'utf8'));
+  const loaded = loadProfile(readFileSync(path.join(profiles, `${name}.mo-device.json`), 'utf8'));
   assert.ok(loaded.ok, loaded.error);
   return loaded;
 };

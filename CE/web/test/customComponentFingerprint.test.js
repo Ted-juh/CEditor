@@ -12,7 +12,7 @@
 // was indistinguishable from that permanent false baseline. `packageImportedAt` is a timestamp, so
 // the hash was not even stable between two inserts of one package.
 //
-// Measured on all fourteen custom components in CE/qa/QA-07-packages.cepanel, which is why this
+// Measured on all fourteen custom components in CE/qa/QA-07-packages.conspire, which is why this
 // test reads that sheet rather than a fixture of its own.
 
 import test from 'node:test';
@@ -28,7 +28,7 @@ import {
 } from '../src/CE_Application/utils/customComponentPackage.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sheet = resolve(here, '..', '..', 'qa', 'QA-07-packages.cepanel');
+const sheet = resolve(here, '..', '..', 'qa', 'QA-07-packages.conspire');
 const customs = deserializePanel(readFileSync(sheet, 'utf8'), '', 'qa')
   .controls.filter((c) => c._children?.Core?.controlType === 'CustomComponent');
 

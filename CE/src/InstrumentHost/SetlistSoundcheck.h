@@ -3,7 +3,7 @@
 #include "InterfaceMidiMap.h"
 #include <functional>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Keep rehearsal checks and cue delivery on the same port-selection rules.
 inline juce::String availableMidiPort (const juce::StringPairArray& ports,

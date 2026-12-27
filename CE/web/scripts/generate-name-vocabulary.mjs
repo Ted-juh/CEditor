@@ -20,7 +20,7 @@ export const OUT = resolve(HERE, '../src/CE_Application/generated/parameterVocab
 
 /** Each profile's parameter names and groups, by file. */
 export function profileNames(dir = PROFILES) {
-  return readdirSync(dir).filter((f) => f.endsWith('.ceditor-device.json')).sort().map((file) => {
+  return readdirSync(dir).filter((f) => f.endsWith('.mo-device.json')).sort().map((file) => {
     const profile = JSON.parse(readFileSync(join(dir, file), 'utf8'));
     const names = (profile.parameters ?? []).flatMap((p) => [p.name, p.label, p.group]).filter(Boolean);
     return { file, names };

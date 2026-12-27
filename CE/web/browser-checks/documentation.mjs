@@ -94,7 +94,7 @@ try {
   console.log(`document   ok — ${target}`);
 
   // --- keep -------------------------------------------------------------------------------------
-  await page.click('.documentation-view .doc:has-text("CEditor manual")');
+  await page.click('.documentation-view .doc:has-text("CONspire manual")');
   await kit.settle(200);
   await page.$eval('.documentation-view .content', (el) => { el.scrollTop = 1500; });
   await kit.settle(100);
@@ -107,7 +107,7 @@ try {
     title: document.querySelector('.documentation-view .doc.active .doc-title')?.textContent.trim(),
     scrollTop: document.querySelector('.documentation-view .content').scrollTop,
   }));
-  assert.equal(kept.title, 'CEditor manual', 'switching tabs lost the document');
+  assert.equal(kept.title, 'CONspire manual', 'switching tabs lost the document');
   assert.ok(Math.abs(kept.scrollTop - 1500) < 4, `switching tabs lost the place: ${kept.scrollTop}`);
   await shot('documentation-tab');
   console.log('keep       ok');
@@ -156,7 +156,7 @@ try {
       app: !!document.querySelector('.app'),
     };
   }, sent[0].payload.anchor);
-  assert.equal(opened.title, 'CEditor manual');
+  assert.equal(opened.title, 'CONspire manual');
   assert.ok(opened.offset !== null && Math.abs(opened.offset) < 40, `help.html should open at the section: ${opened.offset}`);
   assert.equal(opened.app, false, 'help.html should be the manual alone, not the editor');
   assert.deepEqual(windowErrors, []);

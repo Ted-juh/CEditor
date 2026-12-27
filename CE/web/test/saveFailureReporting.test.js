@@ -29,7 +29,7 @@ function seedPanel(overrides = {}) {
   panels.set([{
     id: PANEL_ID,
     name: 'Rehearsal',
-    filePath: 'C:\\panels\\Rehearsal.cepanel',
+    filePath: 'C:\\panels\\Rehearsal.conspire',
     modified: true,
     controls: [],
     scripts: [],
@@ -57,14 +57,14 @@ test('a failed panel save leaves the panel modified, at its old path, and says s
 
   const counted = applyPanelSavedPayload({
     panelId: String(PANEL_ID),
-    filePath: 'D:\\read-only\\Rehearsal.cepanel',
+    filePath: 'D:\\read-only\\Rehearsal.conspire',
     name: 'Rehearsal',
     ok: false,
   });
 
   assert.equal(counted, false, 'the save did not count');
   assert.equal(panel().modified, true, 'the panel is still unsaved work');
-  assert.equal(panel().filePath, 'C:\\panels\\Rehearsal.cepanel', 'and still lives where it did');
+  assert.equal(panel().filePath, 'C:\\panels\\Rehearsal.conspire', 'and still lives where it did');
 
   const notice = get(scriptNotifications).at(-1);
   assert.equal(notice?.kind, 'error', 'the failure is reported to the user');
@@ -72,7 +72,7 @@ test('a failed panel save leaves the panel modified, at its old path, and says s
   assert.equal(notice?.expiresAt, null, 'and does not time out before it is read');
 
   assert.ok(
-    !get(recentFiles).some((entry) => entry.path === 'D:\\read-only\\Rehearsal.cepanel'),
+    !get(recentFiles).some((entry) => entry.path === 'D:\\read-only\\Rehearsal.conspire'),
     'a file that was never written does not reach Open Recent',
   );
 });
@@ -82,14 +82,14 @@ test('a successful panel save clears the modified flag and adopts the path', () 
 
   const counted = applyPanelSavedPayload({
     panelId: String(PANEL_ID),
-    filePath: 'C:\\panels\\Rehearsal 2.cepanel',
+    filePath: 'C:\\panels\\Rehearsal 2.conspire',
     name: 'Rehearsal 2',
     ok: true,
   });
 
   assert.equal(counted, true);
   assert.equal(panel().modified, false);
-  assert.equal(panel().filePath, 'C:\\panels\\Rehearsal 2.cepanel');
+  assert.equal(panel().filePath, 'C:\\panels\\Rehearsal 2.conspire');
   assert.equal(panel().name, 'Rehearsal 2');
 });
 
@@ -100,7 +100,7 @@ test('a payload with no ok field is still a success', () => {
   // save into a scary notice on a build where nothing is wrong.
   assert.equal(applyPanelSavedPayload({
     panelId: String(PANEL_ID),
-    filePath: 'C:\\panels\\Rehearsal.cepanel',
+    filePath: 'C:\\panels\\Rehearsal.conspire',
   }), true);
   assert.equal(panel().modified, false);
   assert.equal(get(scriptNotifications).length, 0, 'and says nothing');

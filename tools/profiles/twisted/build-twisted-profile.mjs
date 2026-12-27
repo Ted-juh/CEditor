@@ -1,5 +1,5 @@
 // build-twisted-profile.mjs — a Twisted Electrons page's transcription (tables/<name>.json) and its
-// layout (synths/<name>.mjs) -> a CEditor device profile.
+// layout (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the page:
 //   - a controller table's row is its controller, on the channel the page's routing gives the table's
@@ -185,7 +185,7 @@ export function buildTwistedProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'Twisted Electrons',

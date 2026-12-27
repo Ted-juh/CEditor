@@ -121,7 +121,7 @@ Page Left / Right walks the pages in the plug-in's section order.
 ## The tool: `Ctrl49PanelScan.exe`
 
 Windows only, built from `CE/src/ControlSurface/Ctrl49PanelScan.cpp`; the logic above is
-`Ctrl49PanelScan.h`, pure std, tested off Windows by `CEditorCtrl49PanelScanTests`. It does not
+`Ctrl49PanelScan.h`, pure std, tested off Windows by `HoSTageCtrl49PanelScanTests`. It does not
 use JUCE's plug-in hosting: it loads the VST3 itself through the SDK's interfaces, because it
 needs the editor view (`IParameterFinder`) and the edit controller directly, and JUCE keeps both
 private. It never touches the keyboard.
@@ -230,7 +230,7 @@ The lab writes the manifest after the images. The Ubuntu binary has compiled, an
 
 - Pages on the keyboard. The next step is a Lua page (one background image, overlays from a
   payload like the knob pages') and HoSTage keeping the scan per class id.
-- In HoSTage, plug-ins live in the worker process (`CEditorPluginWorker`); the scan moves there
+- In HoSTage, plug-ins live in the worker process (`HoSTagePluginWorker`); the scan moves there
   then, through the worker's editor. This lab tool is a process of its own, like the screen lab,
   and is not a shipping entry point.
 - AU, CLAP, VST2.

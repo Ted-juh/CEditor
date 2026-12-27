@@ -27,8 +27,8 @@ function* everyControl(controls) {
 }
 const edit = (text, fn) => { const doc = JSON.parse(text); fn(doc); return JSON.stringify(doc, null, 2); };
 
-const PANELS = ['CE/panels/Roland GAIA SH-01.cepanel', 'CE/panels/Yamaha AN1x.cepanel',
-  ...['01-components', '03-states', '06-roland-gaia', '07-packages', '08-export', '09-custom-stress'].map((n) => `CE/qa/QA-${n}.cepanel`)];
+const PANELS = ['CE/panels/Roland GAIA SH-01.conspire', 'CE/panels/Yamaha AN1x.conspire',
+  ...['01-components', '03-states', '06-roland-gaia', '07-packages', '08-export', '09-custom-stress'].map((n) => `CE/qa/QA-${n}.conspire`)];
 
 test('every item of every committed panel, applied as it is shown, changes nothing', () => {
   for (const rel of PANELS) {
@@ -50,7 +50,7 @@ test('every item of every committed panel, applied as it is shown, changes nothi
 });
 
 test('a control is shown as only what differs from its type, laid out to read', () => {
-  const panel = open('CE/qa/QA-08-export.cepanel');
+  const panel = open('CE/qa/QA-08-export.conspire');
   const control = [...everyControl(panel.controls)].find((c) => c._children.Core.controlType === 'Slider');
   const { text } = controlFileText(control);
   const doc = JSON.parse(text);
@@ -62,7 +62,7 @@ test('a control is shown as only what differs from its type, laid out to read', 
 });
 
 test('an edit lands, a deleted line goes back to its default, and the rest is the same objects', () => {
-  const panel = open('CE/qa/QA-08-export.cepanel');
+  const panel = open('CE/qa/QA-08-export.conspire');
   const control = [...everyControl(panel.controls)].find((c) => c._children.Core.controlType === 'Slider');
   const { text } = controlFileText(control);
 
@@ -81,7 +81,7 @@ test('an edit lands, a deleted line goes back to its default, and the rest is th
 });
 
 test('the type, the id and the text itself are checked before anything is applied', () => {
-  const panel = open('CE/qa/QA-08-export.cepanel');
+  const panel = open('CE/qa/QA-08-export.conspire');
   const control = [...everyControl(panel.controls)].find((c) => c._children.Core.controlType === 'Slider');
   const { text } = controlFileText(control);
   const apply = (t) => applyControlFileText(t, control, { panelControls: panel.controls });
@@ -104,7 +104,7 @@ test('the type, the id and the text itself are checked before anything is applie
 });
 
 test('a name another control has is made unique, as a rename is; a blank one is the type\'s', () => {
-  const panel = open('CE/qa/QA-08-export.cepanel');
+  const panel = open('CE/qa/QA-08-export.conspire');
   const [first, second] = [...everyControl(panel.controls)].filter((c) => c._children.Core.controlType === 'Slider');
   const apply = (fn) => applyControlFileText(edit(controlFileText(second).text, fn), second, { panelControls: panel.controls });
   const taken = apply((d) => { d._children.Core.name = first._children.Core.name; });
@@ -118,7 +118,7 @@ test('a name another control has is made unique, as a rename is; a blank one is 
 });
 
 test('a property nobody uses is kept and warned about; one the panel already uses is not', () => {
-  const panel = open('CE/qa/QA-08-export.cepanel');
+  const panel = open('CE/qa/QA-08-export.conspire');
   const all = [...everyControl(panel.controls)];
   const control = all.find((c) => c._children.Core.controlType === 'Slider');
   const apply = (fn) => applyControlFileText(edit(controlFileText(control).text, fn), control, { panelControls: panel.controls });
@@ -144,7 +144,7 @@ test('a property nobody uses is kept and warned about; one the panel already use
 });
 
 test('what the text holds back survives any edit: a container\'s controls, scripts', () => {
-  const gaia = open('CE/panels/Roland GAIA SH-01.cepanel');
+  const gaia = open('CE/panels/Roland GAIA SH-01.conspire');
   const container = gaia.controls.find((c) => kids(c).length > 3);
   const { text, heldBack } = controlFileText(container);
   assert.equal(heldBack.children, kids(container).length);
@@ -170,7 +170,7 @@ test('what the text holds back survives any edit: a container\'s controls, scrip
 });
 
 test('an embedded image is a placeholder, and comes back as it was', () => {
-  const panel = open('CE/qa/QA-08-export.cepanel');
+  const panel = open('CE/qa/QA-08-export.conspire');
   const image = `data:image/png;base64,${'A'.repeat(4000)}`;
   panel.bgImage = image;
   const { text, heldBack } = panelSettingsFileText(panel);
@@ -187,7 +187,7 @@ test('an embedded image is a placeholder, and comes back as it was', () => {
 });
 
 test('the panel settings: only what differs from a new panel, its identity kept, its own editors\' fields held back', () => {
-  const panel = open('CE/panels/Roland GAIA SH-01.cepanel');
+  const panel = open('CE/panels/Roland GAIA SH-01.conspire');
   const { text, heldBack } = panelSettingsFileText(panel);
   const doc = JSON.parse(text);
   assert.equal(doc.panelGuid, panel.panelGuid);
@@ -213,7 +213,7 @@ test('the panel settings: only what differs from a new panel, its identity kept,
 });
 
 test('the outline: the panel settings, then the controls in document order, children under their container', () => {
-  const gaia = open('CE/panels/Roland GAIA SH-01.cepanel');
+  const gaia = open('CE/panels/Roland GAIA SH-01.conspire');
   const rows = panelFileOutline(gaia);
   assert.equal(rows[0].key, PANEL_SETTINGS_ITEM);
   assert.equal(rows.length, 1 + [...everyControl(gaia.controls)].length);

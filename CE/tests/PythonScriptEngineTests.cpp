@@ -1,4 +1,4 @@
-// PythonScriptEngineTests — smoke test for the REAL embedded CPython engine (CEDITOR_PYTHON).
+// PythonScriptEngineTests — smoke test for the REAL embedded CPython engine (CONSPIRE_PYTHON).
 //
 // Verifies the native interpreter actually runs window-closed Python through the same ScriptEngine
 // path as Lua/JS:
@@ -10,8 +10,8 @@
 //   • per-INSTANCE isolation: two runtimes (two copies of a panel, or two panels, in one process)
 //     share no module, no builtin and no host — each has an interpreter of its own
 //
-// Build with -DCEDITOR_SCRIPTING=ON -DCEDITOR_PYTHON=ON, then run ./CEditorPythonScriptTests.
-// Requires the bundled/installed stdlib to be discoverable (env CEDITOR_PYTHONHOME or a dev install).
+// Build with -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_PYTHON=ON, then run ./CONspirePythonScriptTests.
+// Requires the bundled/installed stdlib to be discoverable (env CONSPIRE_PYTHONHOME or a dev install).
 
 #include "Scripting/ScriptRuntime.h"
 #include "Scripting/BridgeScriptHost.h"
@@ -20,7 +20,7 @@
 #include <functional>
 #include <iostream>
 
-using namespace ceditor::scripting;
+using namespace conspire::scripting;
 
 class TestHost : public ScriptHostApi
 {
@@ -148,7 +148,7 @@ int main()
     check (host.logs.contains ("stdlib 7 42"), "FULL STDLIB: import json + re worked window-closed");
 
     // Anti-flood guard: a runaway Python loop must be aborted by the watchdog (it raises
-    // ceditor.TimeLimit in the instance's interpreter) instead of hanging the host.
+    // conspire.TimeLimit in the instance's interpreter) instead of hanging the host.
     juce::StringArray errors;
     runtime.setErrorLogger ([&errors] (const juce::String& line)
         { errors.add (line); std::cout << "  [error] " << line << "\n"; });

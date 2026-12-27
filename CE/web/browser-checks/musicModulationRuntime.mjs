@@ -145,7 +145,7 @@ try {
 
   // The fourteen starter packages, rendered as real controls. The sheet is read here and handed to
   // the page: fetching it from the dev server does not work, the app does not serve CE/qa.
-  const sheet = JSON.parse(readFileSync(join(root, '..', 'qa', 'QA-07-packages.cepanel'), 'utf8'));
+  const sheet = JSON.parse(readFileSync(join(root, '..', 'qa', 'QA-07-packages.conspire'), 'utf8'));
   assert.equal(sheet.controls.filter((c) => c._children?.Core?.controlType === 'CustomComponent').length, 14,
     'QA-07 should hold the fourteen starter packages');
 

@@ -40,10 +40,10 @@ rejected — it becomes a raw-Lua chip that still round-trips — and the count 
 script would come back as text rather than as a picture:
 
 ```
-PASS  CEditor_Bridge.lua      154 lines,  38 top-level blocks, fallbacks: 0 stmt / 18 expr
-PASS  CEditor_Knob_Test.lua    81 lines,  19 top-level blocks, fallbacks: 0 stmt /  5 expr
-PASS  CEditor_MultiKnob.lua   114 lines,  24 top-level blocks, fallbacks: 0 stmt / 11 expr
-PASS  CEditor_PresetList.lua   78 lines,  21 top-level blocks, fallbacks: 0 stmt /  7 expr
+PASS  CONspire_Bridge.lua      154 lines,  38 top-level blocks, fallbacks: 0 stmt / 18 expr
+PASS  CONspire_Knob_Test.lua    81 lines,  19 top-level blocks, fallbacks: 0 stmt /  5 expr
+PASS  CONspire_MultiKnob.lua   114 lines,  24 top-level blocks, fallbacks: 0 stmt / 11 expr
+PASS  CONspire_PresetList.lua   78 lines,  21 top-level blocks, fallbacks: 0 stmt /  7 expr
 PASS  Hostage_MultiKnob.lua   131 lines,  29 top-level blocks, fallbacks: 0 stmt / 12 expr
 ```
 

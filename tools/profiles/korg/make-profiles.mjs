@@ -1,6 +1,6 @@
 // make-profiles.mjs — build every Korg profile from its transcription and layout.
 //
-//   node tools/profiles/korg/make-profiles.mjs              # write CE/profiles/test/<id>.ceditor-device.json
+//   node tools/profiles/korg/make-profiles.mjs              # write CE/profiles/test/<id>.mo-device.json
 //   node tools/profiles/korg/make-profiles.mjs --check      # fail if a committed profile is stale
 //   node tools/profiles/korg/make-profiles.mjs minilogue-xd # just one
 //
@@ -35,7 +35,7 @@ export async function build(name) {
   // The KRONOS's archive is a table per object, not a MIDI Implementation text (build-kronos-profile.mjs).
   const profile = layout.format === 'kronos' ? buildKronosProfile(data, layout) : buildKorgProfile(data, layout);
   const text = layout.format === 'kronos' ? stringifyKronosProfile(profile, stringifyProfile) : stringifyProfile(profile);
-  return { name, layout, data, profile, text, out: path.join(PROFILE_DIR, `${layout.id}.ceditor-device.json`) };
+  return { name, layout, data, profile, text, out: path.join(PROFILE_DIR, `${layout.id}.mo-device.json`) };
 }
 
 async function main() {

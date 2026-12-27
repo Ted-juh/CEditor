@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace ceditor::perf
+namespace conspire::perf
 {
 
 namespace
@@ -403,4 +403,4 @@ std::unique_ptr<CompiledSong> compileSong (const juce::Array<Pattern>& patterns,
     return song;
 }
 
-} // namespace ceditor::perf
+} // namespace conspire::perf

@@ -50,7 +50,7 @@ test('all but Attention are one setting of the Recorder section, none of it the 
 });
 
 test('a preset file keeps only the words and switches the recorder knows', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'Recorder.demo': 'loop' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Recorder.demo': 'play', 'Recorder.contour': 'yes' }).fields, { 'Recorder.demo': 'play' });
   assert.equal(read({ 'Recorder.take': { events: [] } }), null, 'its take is not a preset\'s to set');

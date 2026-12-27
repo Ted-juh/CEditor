@@ -1,7 +1,7 @@
 // recordReads.mjs — loaded into every browser check's process by runAll.mjs (NODE_OPTIONS --import),
 // to write down what the check read: the files and folders it opened through `node:fs`, the modules
 // it loaded, and the files it wrote (which are its output, not its input). checkDeps.mjs turns that
-// into the list of things whose change can change the check's answer. Without CEDITOR_CHECK_RECORD
+// into the list of things whose change can change the check's answer. Without CONSPIRE_CHECK_RECORD
 // in the environment it does nothing.
 //
 // A check reads what it tests from three places, and this catches two of them: the panels and
@@ -19,7 +19,7 @@ import { register, syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT = process.env.CEDITOR_CHECK_RECORD;
+const OUT = process.env.CONSPIRE_CHECK_RECORD;
 
 if (OUT) {
   // The original, kept before the patching, or the record would record itself.

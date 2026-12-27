@@ -6,7 +6,7 @@
 // takes over an identity that is already somebody's.
 //
 // THE COLLISION IS NOT TWO PANELS PICKING THE SAME RANDOM GUID — that will not happen. It is a
-// panel FILE being copied. Duplicate a .cepanel to start a variant, edit it, export it, and it
+// panel FILE being copied. Duplicate a .conspire to start a variant, edit it, export it, and it
 // exports the ORIGINAL plugin's identity: the DAW sees one plugin, the new build silently replaces
 // the old one in every project that loaded it, and nothing at any point looks wrong. The registry
 // exists so that moment can be recognised and asked about.
@@ -54,7 +54,7 @@ export function ownerOf(registry, guid) {
  *   `update`  — the GUID is this panel's. A new build of the same plugin, which is the normal case
  *               and must not prompt: an export that asks a question every time is an export people
  *               stop reading.
- *   `ask`     — the GUID belongs to a DIFFERENT panel file. Almost always a copied .cepanel, and
+ *   `ask`     — the GUID belongs to a DIFFERENT panel file. Almost always a copied .conspire, and
  *               the one case where a silent answer is wrong in both directions: reusing it replaces
  *               somebody's plugin, minting a new one abandons an identity they may have meant to
  *               keep.

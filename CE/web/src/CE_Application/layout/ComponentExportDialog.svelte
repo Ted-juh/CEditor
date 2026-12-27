@@ -113,7 +113,7 @@
           <label class="choice">
             <input type="checkbox" bind:checked={toFile} data-testid="component-export-file" />
             <strong>A file</strong>
-            <em>to share or keep: {name || 'Custom Component'}-{version || '1.0.0'}.ceditor-component.json</em>
+            <em>to share or keep: {name || 'Custom Component'}-{version || '1.0.0'}.mo-component.json</em>
           </label>
         </div>
 

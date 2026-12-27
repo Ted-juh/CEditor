@@ -171,7 +171,7 @@ export function headerText() {
 
 #pragma once
 
-namespace ceditor::scripting::colours::generated
+namespace conspire::scripting::colours::generated
 {
 
 /** COLOUR_FORMS: the forms a colour may be written in, in the words every refusal uses. */
@@ -236,7 +236,7 @@ ${setRows.length ? `${setRows.join('\n')}\n` : ''}    { nullptr, nullptr },
 /** MAX_ALIAS_DEPTH: how many references to references resolveToken follows before giving up. */
 inline constexpr int kMaxAliasDepth = ${MAX_ALIAS_DEPTH};
 
-} // namespace ceditor::scripting::colours::generated
+} // namespace conspire::scripting::colours::generated
 `;
 }
 

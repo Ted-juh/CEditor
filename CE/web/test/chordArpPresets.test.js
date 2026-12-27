@@ -54,7 +54,7 @@ test('all but Attention are one setting each, showing something more of what is 
 });
 
 test('a preset file keeps only the words and switches the two know', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.equal(read({ 'ChordPad.demo': 'jam' }), null, 'nothing left: not a preset');
   assert.deepEqual(read({ 'Arp.demo': 'walk', 'Arp.glide': 'yes' }).fields, { 'Arp.demo': 'walk' });
   assert.equal(read({ 'ChordPad.key': 2 }), null, 'its key is not a preset\'s to set');

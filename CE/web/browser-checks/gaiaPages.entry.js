@@ -11,7 +11,7 @@ import { tabGeometry, tabRect, tabPages } from '../src/CE_Application/utils/tabC
 import { panelPreviewSessions, createInteractionPreviewSession, setPreviewModeEnabled, updatePanelPreviewSession } from '../src/CE_Application/stores/interactionPreview.js';
 import * as runtime from '../src/CE_Application/scripting/panelRuntime.js';
 import { deviceRoleMappings, profileSources } from '../src/CE_Application/stores/deviceProfileStores.js';
-import profile from '../../profiles/test/roland-gaia-sh01.ceditor-device.json';
+import profile from '../../profiles/test/roland-gaia-sh01.mo-device.json';
 import { syncDeviceParameterToPanelPreview } from '../src/CE_Application/utils/deviceBindingSync.js';
 import { deviceParameterValues } from '../src/CE_Application/stores/deviceParameterValues.js';
 import { initDeviceProfileBridge, mapDeviceRole } from '../src/CE_Application/stores/deviceProfileSession.js';
@@ -32,7 +32,7 @@ window.__gaia = {
   mountEnvelopeDesignCheck() { mount(GaiaEnvelopeDesignHarness,{target:document.getElementById('host'),props:{panelId:window.__gaia.panel.id}}); },
   editModelChannel(name,value) { updateControlProperty(window.__gaia.id(name),'ValueChannels.value.currentValue',value); },
   async load(url, { fullApp = false, monitor = false, preview = true, approve = true } = {}) {
-    const panel=deserializePanel(await (await fetch(url)).text(),'gaia.cepanel','gaia');
+    const panel=deserializePanel(await (await fetch(url)).text(),'gaia.conspire','gaia');
     panels.set([]); addPanel(panel); setActivePanel(panel.id);
     const controls=flatControls(panel.controls);
     if (!fullApp) panelPreviewSessions.set(Object.fromEntries(controls.map(c=>[c._children.Core.id,createInteractionPreviewSession(c)])));

@@ -13,11 +13,11 @@
 // editor target embeds a different BinaryData, so including it there would collide. This one
 // needs juce_audio_processors and nothing else.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 /** Builds the crash-isolated instantiator. No format manager is needed in the Hostage process:
-    the real AudioPluginInstance is created by CEditorPluginWorker. */
+    the real AudioPluginInstance is created by HoSTagePluginWorker. */
 inline std::function<void (const juce::String&, double, int, InstrumentHostService::InstantiateCallback)>
 makeIsolatedPluginInstantiator (const juce::File& liveWorkerExecutable,
                                 const juce::File& temporaryDirectory)
@@ -41,4 +41,4 @@ inline bool applyVstPresetFile (juce::AudioProcessor& processor, const juce::Fil
     return false;
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

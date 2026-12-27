@@ -1,4 +1,4 @@
-// QuitGateTests — CEditor asks the page before it quits (QuitGate.h).
+// QuitGateTests — CONspire asks the page before it quits (QuitGate.h).
 //
 // Two failures to design against, and they are not alike:
 //
@@ -38,7 +38,7 @@ int main()
     {
         Clock clock;
         int asked = 0, quits = 0;
-        ceditor::QuitGate gate ([&] { ++asked; return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
+        conspire::QuitGate gate ([&] { ++asked; return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
         gate.request ([&] { ++quits; });
         check (asked == 1 && quits == 0, "the page is asked, and nothing quits yet");
         gate.answer ("asking");
@@ -53,7 +53,7 @@ int main()
     {
         Clock clock;
         int quits = 0;
-        ceditor::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
+        conspire::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
         gate.request ([&] { ++quits; });
         gate.answer ("asking");
         gate.answer ("stay");
@@ -65,7 +65,7 @@ int main()
     {
         Clock clock;
         int quits = 0;
-        ceditor::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
+        conspire::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
         gate.request ([&] { ++quits; });
         clock.runAll();
         check (quits == 1, "a page that does not answer in time does not keep the program open");
@@ -73,7 +73,7 @@ int main()
 
     {
         int quits = 0;
-        ceditor::QuitGate gate ([&] { return false; }, [&] (int, std::function<void()>) {});
+        conspire::QuitGate gate ([&] { return false; }, [&] (int, std::function<void()>) {});
         gate.request ([&] { ++quits; });
         check (quits == 1, "with no page to ask, the program quits at once");
     }
@@ -81,7 +81,7 @@ int main()
     {
         Clock clock;
         int quits = 0;
-        ceditor::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
+        conspire::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
         gate.request ([&] { ++quits; });
         gate.answer ("asking");
         // The close button again while the page is asking: asked again, still not quit.
@@ -99,7 +99,7 @@ int main()
         Clock clock;
         int quits = 0;
         {
-            ceditor::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
+            conspire::QuitGate gate ([&] { return true; }, [&] (int, std::function<void()> f) { clock.due.push_back (std::move (f)); });
             gate.request ([&] { ++quits; });
         }
         clock.runAll();

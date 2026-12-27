@@ -3,7 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <stdexcept>
 
-namespace ceditor::host
+namespace conspire::host
 {
 class OneShotSampler final : public juce::AudioProcessor
 {

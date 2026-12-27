@@ -1,6 +1,6 @@
 <script>
   /**
-   * The Quit window (stores/quitGuard.js): asked for when CEditor is told to quit — its close button,
+   * The Quit window (stores/quitGuard.js): asked for when CONspire is told to quit — its close button,
    * Alt+F4, File → Close Program — and something has unsaved changes. Lists them and offers Save and
    * quit, Quit without saving, or Cancel. With nothing unsaved it never opens.
    */

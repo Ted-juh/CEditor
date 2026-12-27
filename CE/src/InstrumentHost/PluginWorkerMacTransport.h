@@ -13,7 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace ceditor::host::plugin_worker::macTransport
+namespace conspire::host::plugin_worker::macTransport
 {
 inline bool signal (int fd) noexcept
 {

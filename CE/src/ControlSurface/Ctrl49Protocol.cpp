@@ -1,6 +1,6 @@
 #include "Ctrl49Protocol.h"
 
-namespace ceditor::ctrl49
+namespace conspire::ctrl49
 {
 
 namespace
@@ -543,4 +543,4 @@ std::string displayCommandName (std::uint8_t command)
     return std::string ("02/") + hex[command >> 4] + hex[command & 0x0F];
 }
 
-} // namespace ceditor::ctrl49
+} // namespace conspire::ctrl49

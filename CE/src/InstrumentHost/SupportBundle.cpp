@@ -1,7 +1,7 @@
 #include "SupportBundle.h"
 #include "SessionRecovery.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 namespace
@@ -277,4 +277,4 @@ juce::String SupportBundle::writeTo (const juce::File& destination,
     return {};
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host

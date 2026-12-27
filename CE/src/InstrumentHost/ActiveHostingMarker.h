@@ -21,7 +21,7 @@
 // docs/design/plugin-process-isolation.md. Until that exists, this marker remains the fallback
 // for failures that terminate the entire host rather than reaching GuardedPluginProcessor.
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 class ActiveHostingMarker
@@ -143,14 +143,14 @@ private:
 
         auto* root = new juce::DynamicObject();
         root->setProperty ("incidents", entries);
-        (void) ceditor::writeTextAtomically (logFile(),
+        (void) conspire::writeTextAtomically (logFile(),
                                              juce::JSON::toString (juce::var (root)));
     }
 
     void writeActive() const
     {
         if (active.empty()) markerFile().deleteFile();
-        else (void) ceditor::writeTextAtomically (markerFile(), juce::JSON::toString (active.rbegin()->second));
+        else (void) conspire::writeTextAtomically (markerFile(), juce::JSON::toString (active.rbegin()->second));
     }
 
     std::mutex mutex;
@@ -159,4 +159,4 @@ private:
     juce::File dataDirectory;
 };
 
-} // namespace ceditor::host
+} // namespace conspire::host

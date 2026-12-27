@@ -126,7 +126,7 @@ test('only a knob\'s, only in its cap, only in the default colour', () => {
 });
 
 test('a fader or a knob saved before the role opens with it: a saved file keeps a default as nothing', () => {
-  for (const [file, name] of [['Slider/Slider Touch.cepanel', 'Readout'], ['Knob/Knob Numbers.cepanel', 'Odometer']]) {
+  for (const [file, name] of [['Slider/Slider Touch.conspire', 'Readout'], ['Knob/Knob Numbers.conspire', 'Odometer']]) {
     const path = new URL(`../../panels/Components/${file}`, import.meta.url);
     const text = readFileSync(path, 'utf8');
     assert.doesNotMatch(text, /control\.readout/, 'the file never wrote the readout\'s colour');

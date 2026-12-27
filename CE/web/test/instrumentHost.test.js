@@ -2116,11 +2116,11 @@ test('the drawing knows which knob drives which slot', () => {
     'a knob past the end of the page drives nothing, rather than wrapping onto slot one');
 
   // A fader or a pad has no slot until something is dropped on it — so nothing yet — and an
-  // encoder the profile says CEditor cannot address never has one.
+  // encoder the profile says CONspire cannot address never has one.
   assert.equal(surfaceControlSlot(page, { kind: 'fader', index: 0 }), null, 'no fader slot minted yet');
   assert.equal(surfaceControlSlot(page, { kind: 'pad', index: 1 }), null, 'nor a pad slot');
   assert.equal(surfaceControlSlot(page, { kind: 'encoder', index: -1 }), null,
-    'nor an encoder the profile says CEditor cannot address');
+    'nor an encoder the profile says CONspire cannot address');
 
   // Once minted, a fader's or a pad's slot is found by what it rides, not by its position:
   // the fader slot sits between two encoders in the array and must not shift them.

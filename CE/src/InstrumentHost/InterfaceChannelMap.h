@@ -3,7 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <map>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // Shows carry logical names. Physical channels belong to the local driver's input device.
 class InterfaceChannelMap

@@ -1,5 +1,5 @@
 /**
- * svgPanelImport.js — a panel drawn in a vector editor, turned into a CEditor panel.
+ * svgPanelImport.js — a panel drawn in a vector editor, turned into a CONspire panel.
  *
  * Panel artwork is drawn in Inkscape, Illustrator or Affinity, not in a plugin editor, and the
  * repetitive part of turning that drawing into a panel is placing every control on the spot the
@@ -9,7 +9,7 @@
  * this way:
  *
  *   - One layer (a `<g>`) is named `components` (also accepted: `controls`, `placeholders`,
- *     `ceditor`). Inkscape's layer name (`inkscape:label`), Illustrator's (`data-name` or `id`)
+ *     `conspire`). Inkscape's layer name (`inkscape:label`), Illustrator's (`data-name` or `id`)
  *     and a plain `id` all count.
  *   - Every rectangle, circle and ellipse in that layer is one control, placed on its bounding box.
  *   - The object's NAME says what it is: `knob-cutoff`, `slider_volume`, `button play`, `led-clip`,
@@ -20,7 +20,7 @@
  *       green    a button              blue     a label
  *       magenta  an LED                yellow   a display
  *     Red, magenta and yellow mean what they mean in Rack (parameter, light, custom widget); green and
- *     blue are Rack's jack colours, which a CEditor panel has no use for, so they are given the two
+ *     blue are Rack's jack colours, which a CONspire panel has no use for, so they are given the two
  *     roles that were left.
  *   - Everything outside that layer is the artwork, and becomes the panel's background image — with
  *     the placeholder layer cut out, so the coloured shapes are not painted under the controls.
@@ -37,7 +37,7 @@ import { parseXml } from '../ctrlrImport/xml.js';
 import { createControl } from '../models/componentTypes.js';
 import { sanitizeControlName } from './controlNames.js';
 
-export const PLACEHOLDER_LAYER_NAMES = ['components', 'controls', 'placeholders', 'ceditor'];
+export const PLACEHOLDER_LAYER_NAMES = ['components', 'controls', 'placeholders', 'conspire'];
 
 /** Keyword → role. Checked against each word of an object's name, so order only breaks ties. */
 const ROLES = [

@@ -1,5 +1,5 @@
 // build-te-profile.mjs — a teenage engineering transcription (tables/<name>.json) and a layout
-// (synths/<name>.mjs) -> a CEditor device profile.
+// (synths/<name>.mjs) -> a CONspire device profile.
 //
 // What it takes as settled, from the guide's table:
 //   - a row is its controller, on the channel variable; where the table's channel column is a range
@@ -116,7 +116,7 @@ export function buildTeProfile(data, layout) {
   return {
     schemaVersion: 1,
     profileVersion: layout.profileVersion ?? '0.1.0',
-    minCEditorVersion: '0.9.0',
+    minVersion: '0.9.0',
     id: layout.id,
     name: layout.name,
     manufacturer: 'teenage engineering',

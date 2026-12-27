@@ -2,7 +2,7 @@
 //
 // Everything else about routes was built and tested: the record, the curve, the fan-in rule, the
 // cycle refusal, the Mapper's three views. What none of it did was MOVE anything. A cable drawn on
-// the canvas was stored in the .cepanel, refused if it looped, warned about if two `set` routes
+// the canvas was stored in the .conspire, refused if it looped, warned about if two `set` routes
 // fought over one target — and never evaluated, because the only function that would have evaluated
 // it had no caller.
 //

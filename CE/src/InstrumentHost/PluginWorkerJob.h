@@ -25,7 +25,7 @@
 // throttling, and sample players legitimately use large address spaces. The bounded resource is
 // process proliferation (one worker plus at most 63 vendor helpers), with no error-dialog pause.
 
-namespace ceditor::host::plugin_worker
+namespace conspire::host::plugin_worker
 {
 
 class PluginWorkerJob
@@ -172,4 +172,4 @@ private:
     juce::String name;
 };
 
-} // namespace ceditor::host::plugin_worker
+} // namespace conspire::host::plugin_worker

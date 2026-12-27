@@ -1,6 +1,6 @@
 #include "HostedPluginFormats.h"
 #include "VendorPresetLoader.h"
-// CEditorPluginScanner — Hostage's out-of-process VST3 scan worker.
+// HoSTagePluginScanner — Hostage's out-of-process VST3 scan worker.
 //
 // This executable is the ONE place a third-party VST3 module gets loaded to ask what it
 // contains. It is short-lived by design: one module per invocation, so a module that crashes
@@ -40,8 +40,8 @@ int main (int argc, char* argv[])
         return runAudition (juce::File (juce::String::fromUTF8 (argv[2])));
     }
 
-    std::cerr << "usage: CEditorPluginScanner --scan <path-to-vst3>" << std::endl;
-    std::cerr << "       CEditorPluginScanner --audition <path-to-job-xml>" << std::endl;
+    std::cerr << "usage: HoSTagePluginScanner --scan <path-to-vst3>" << std::endl;
+    std::cerr << "       HoSTagePluginScanner --audition <path-to-job-xml>" << std::endl;
     return 64;
 }
 
@@ -64,7 +64,7 @@ static int runScan (const juce::String& modulePath)
     {
         try
         {
-            for (const auto& candidate : ceditor::host::scanClapModule (moduleFile))
+            for (const auto& candidate : conspire::host::scanClapModule (moduleFile))
             {
                 auto xml = candidate.description.createXml();
                 xml->setAttribute ("ceClapId", candidate.id);
@@ -134,9 +134,9 @@ static int runScan (const juce::String& modulePath)
                         const auto scale = (float) (double) shot.getProperty ("Scale Factor",
                                                                   shot.getProperty ("ScaleFactor", 1.0));
                         const auto relative = shot.getProperty ("Path", {}).toString();
-                        if (! ceditor::host::isSafeVst3SnapshotRelativePath (relative))
+                        if (! conspire::host::isSafeVst3SnapshotRelativePath (relative))
                             continue;
-                        const auto snapshot = ceditor::host::validatedVst3Snapshot (moduleFile, relative);
+                        const auto snapshot = conspire::host::validatedVst3Snapshot (moduleFile, relative);
                         if (snapshot == juce::File() || scale < best)
                             continue;
                         best = scale;
@@ -198,7 +198,7 @@ static int runScan (const juce::String& modulePath)
 
 static int runAudition (const juce::File& jobFile)
 {
-    using namespace ceditor::host;
+    using namespace conspire::host;
 
     const auto fatal = [] (const juce::String& detail)
     {
@@ -224,7 +224,7 @@ static int runAudition (const juce::File& jobFile)
 
 
     juce::String error;
-    auto instrument = ceditor::host::createWorkerInstance (formats, description, *parsedDescription, job.spec.sampleRate,
+    auto instrument = conspire::host::createWorkerInstance (formats, description, *parsedDescription, job.spec.sampleRate,
                                                     job.spec.blockSize, error);
     if (instrument == nullptr)
         return fatal (error.isEmpty() ? juce::String ("the plug-in would not load") : error);

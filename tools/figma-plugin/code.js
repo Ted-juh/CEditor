@@ -1,10 +1,10 @@
-// CEditor Export — a Figma plugin that saves the selected frame as an SVG for CEditor's
+// CONspire Export — a Figma plugin that saves the selected frame as an SVG for CONspire's
 // File › New Component from Vector Artwork (or New Panel from Vector Artwork, for a frame with a
 // "components" layer of placeholders).
 //
 // Figma's own file format is undocumented and changes without notice; a plugin is Figma's supported
-// way out. This one does what the Blender add-on (tools/blender/ceditor_layers.py) does for Blender:
-// it lists what each layer will do in CEditor, by the words CEditor's importers read
+// way out. This one does what the Blender add-on (tools/blender/conspire_layers.py) does for Blender:
+// it lists what each layer will do in CONspire, by the words CONspire's importers read
 // (CE/web/src/CE_Application/utils/artworkComponent.js; this file keeps a copy, which
 // CE/web/test/figmaPlugin.test.js holds to the importer's), warns about what will not come across,
 // and saves an SVG with every layer's name kept as its id, which the importer reads as the name.
@@ -13,7 +13,7 @@
 //     Lit) is drawn as a group named "on", shown when on; off as "off"; pressed or down as "pressed",
 //     shown while held; the rest is drawn as it is. Variants that differ in anything else (Size=Large)
 //     are left out: the default's are used.
-//   - "Flatten effects into pictures": CEditor's importer does not draw SVG filters, so a layer's drop
+//   - "Flatten effects into pictures": CONspire's importer does not draw SVG filters, so a layer's drop
 //     shadow, inner shadow or blur would be lost; this draws each layer on its own instead, and a layer
 //     with an effect as a picture of how Figma renders it, effect and all. A mask between layers is
 //     not kept that way, so a frame with one is exported whole.
@@ -164,7 +164,7 @@ function describeSelection(selection, options) {
     rows.push({ name: layer.name, does: named || role ? does : 'no name: comes in as a layer that stays put', warn: !named && !role });
   }
   if (!options.flatten && layers.some((layer) => layer.visible !== false && hasEffects(layer))) {
-    notes.push('Some layers have effects (shadows, blurs), which CEditor does not draw from an SVG. Tick Flatten effects into pictures to keep them.');
+    notes.push('Some layers have effects (shadows, blurs), which CONspire does not draw from an SVG. Tick Flatten effects into pictures to keep them.');
   }
   if (options.flatten && layers.some((layer) => layer.isMask)) {
     notes.push('A layer masks the ones above it, which drawing each layer on its own would lose: this frame is saved whole, effects as Figma writes them.');
@@ -337,7 +337,7 @@ function main() {
         figma.notify(`Could not export: ${error && error.message ? error.message : error}`, { error: true });
       }
     } else if (message.type === 'saved') {
-      figma.notify(`Saved ${message.fileName}. In CEditor: File › New Component from Vector Artwork.`);
+      figma.notify(`Saved ${message.fileName}. In CONspire: File › New Component from Vector Artwork.`);
     } else if (message.type === 'close') {
       figma.closePlugin();
     }

@@ -3,17 +3,17 @@
 #include "AppSettings.h"
 #include "ProductName.h"
 
-class CEditorApplication : public juce::JUCEApplication
+class CONspireApplication : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override    { return ceditor::product::name; }
+    const juce::String getApplicationName() override    { return conspire::product::name; }
     const juce::String getApplicationVersion() override { return "0.1.0"; }
     bool moreThanOneInstanceAllowed() override           { return false; }
 
     void initialise (const juce::String&) override
     {
         settings = std::make_unique<AppSettings>();
-        mainWindow = std::make_unique<MainWindow> (ceditor::product::name, *settings);
+        mainWindow = std::make_unique<MainWindow> (conspire::product::name, *settings);
     }
 
     void shutdown() override
@@ -47,4 +47,4 @@ private:
     std::unique_ptr<MainWindow> mainWindow;
 };
 
-START_JUCE_APPLICATION (CEditorApplication)
+START_JUCE_APPLICATION (CONspireApplication)

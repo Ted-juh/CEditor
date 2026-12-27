@@ -1,6 +1,6 @@
 // make-profiles.mjs — build every Dexibell profile from its transcription and layout.
 //
-//   node tools/profiles/dexibell/make-profiles.mjs              # write CE/profiles/test/<id>.ceditor-device.json
+//   node tools/profiles/dexibell/make-profiles.mjs              # write CE/profiles/test/<id>.mo-device.json
 //   node tools/profiles/dexibell/make-profiles.mjs --check      # fail if a committed profile is stale
 //   node tools/profiles/dexibell/make-profiles.mjs s8      # just one
 //
@@ -25,7 +25,7 @@ export async function build(name) {
   const layout = await loadLayout(name);
   const data = JSON.parse(readFileSync(path.join(HERE, 'tables', `${name}.json`), 'utf8'));
   const profile = buildDexibellProfile(data, layout);
-  return { name, layout, data, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${layout.id}.ceditor-device.json`) };
+  return { name, layout, data, profile, text: stringifyProfile(profile), out: path.join(PROFILE_DIR, `${layout.id}.mo-device.json`) };
 }
 
 async function main() {

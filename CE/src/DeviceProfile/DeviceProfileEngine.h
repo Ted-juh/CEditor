@@ -4,7 +4,7 @@
 
 #include <unordered_map>
 
-namespace ceditor::device
+namespace conspire::device
 {
 struct ValidationMessage
 {

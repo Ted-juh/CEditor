@@ -37,10 +37,10 @@ export function componentExportVersion(control, libraryEntries = [], name = comp
   return { version: nextPackageVersion(family), was: newest };
 }
 
-/** `Filmstrip Knob-1.1.0.ceditor-component.json`: what the library's own Package file is called. */
+/** `Filmstrip Knob-1.1.0.mo-component.json`: what the library's own Package file is called. */
 export function componentExportFileName(name, version) {
   const safe = (text, fallback) => String(text ?? '').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || fallback;
-  return `${safe(name, 'Custom Component')}-${safe(version, '1.0.0')}.ceditor-component.json`;
+  return `${safe(name, 'Custom Component')}-${safe(version, '1.0.0')}.mo-component.json`;
 }
 
 function channelWords(name, channel) {

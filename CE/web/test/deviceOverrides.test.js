@@ -32,7 +32,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const PROFILE_DIR = join(here, '..', '..', 'profiles', 'test');
 const SHIPPED = readdirSync(PROFILE_DIR).filter((f) => f.endsWith('.json'))
   .map((f) => ({ file: f, profile: JSON.parse(readFileSync(join(PROFILE_DIR, f), 'utf8')) }));
-const GAIA = SHIPPED.find((p) => p.file === 'roland-gaia-sh01.ceditor-device.json').profile;
+const GAIA = SHIPPED.find((p) => p.file === 'roland-gaia-sh01.mo-device.json').profile;
 const GAIA_DUMPS = GAIA.dumpDefinitions.map((d) => d.id);
 
 /** A panel whose main synth is the GAIA, with its document, and the trace of what `fn` said. */

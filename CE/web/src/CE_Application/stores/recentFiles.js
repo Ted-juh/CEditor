@@ -17,8 +17,8 @@ import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
  * Two things here are deliberate and easy to undo by accident:
  *
  * 1. IDENTITY IS NOT THE RAW PATH. The same file reaches us spelled differently depending on
- *    which side produced it — the save handler echoes the native `C:\Panels\Kit.cepanel`, the
- *    session-restore path list has been round-tripped as `C:/Panels/kit.cepanel`. Compared
+ *    which side produced it — the save handler echoes the native `C:\Panels\Kit.conspire`, the
+ *    session-restore path list has been round-tripped as `C:/Panels/kit.conspire`. Compared
  *    literally those are two entries for one file, and the menu would list it twice. Identity is
  *    the separator- and case-folded path (Windows is the shipping platform and its filesystem is
  *    case-insensitive); the *display* keeps whatever spelling arrived last.

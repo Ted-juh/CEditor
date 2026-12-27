@@ -7,7 +7,7 @@
 //   here                    the commands. Dialogs, file IO, and putting the result in a tab.
 //
 // The split matters because the middle layer has a rule — asset reads go through `fileCache` and
-// nowhere else, so there is one answer to "what is at this path" — and reading a .cepanelpkg is
+// nowhere else, so there is one answer to "what is at this path" — and reading a .conspirepkg is
 // not an asset read. Doing it there would have meant relaxing that rule for an unrelated job.
 
 import { get } from 'svelte/store';
@@ -44,7 +44,7 @@ const pendingReads = new Map();
 /**
  * The document to package, which is the same one Save writes — not the live editor model.
  *
- * A package should hold a `.cepanel`, so that opening one is the same code path as opening a file
+ * A package should hold a `.conspire`, so that opening one is the same code path as opening a file
  * and a reader can see what they have. Two things are removed on the way out:
  *
  *   filePath      C:/Users/<author>/... , which is the author's name and folder layout in a file
@@ -136,7 +136,7 @@ async function prepareSharedPanel(metadata) {
   return result;
 }
 
-/** Ask for a .cepanelpkg to open. The rest happens in the listener below. */
+/** Ask for a .conspirepkg to open. The rest happens in the listener below. */
 export function openSharedPanelFromFile() {
   ensurePanelSharingListeners();
   bridgeOpenPanelPackage();
@@ -147,7 +147,7 @@ export function openSharedPanelFromFile() {
  *
  * Split out from the bridge listener so the interesting half — validate, resolve assets, land it
  * in a tab — is reachable without a backend. The new panel deliberately has NO filePath: it came
- * out of a package, so Save should ask where to put it rather than silently writing a .cepanel
+ * out of a package, so Save should ask where to put it rather than silently writing a .conspire
  * next to somebody else's package.
  */
 export async function openPackageText(text, fallbackName = '') {
@@ -155,7 +155,7 @@ export async function openPackageText(text, fallbackName = '') {
   try {
     envelope = JSON.parse(text);
   } catch (error) {
-    sharingError('Cannot open this shared panel: the file is not valid JSON. Choose a .cepanelpkg file.');
+    sharingError('Cannot open this shared panel: the file is not valid JSON. Choose a .conspirepkg file.');
     return null;
   }
 

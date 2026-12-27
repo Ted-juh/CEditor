@@ -11,7 +11,7 @@
  *     choice, made with "Carry on this panel" or by importing a file there.
  *
  * And a preset is a file of its own, `.cescene` (utils/scenePresetFormat.js), exported and imported
- * through the typed-document route a `.ceanim` takes.
+ * through the typed-document route a `.mo-anim` takes.
  *
  * A panel write is one undo step; a library write is not in the document's history.
  */

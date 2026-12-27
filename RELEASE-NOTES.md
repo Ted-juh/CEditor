@@ -1,8 +1,24 @@
-# CEditor 0.2.0 — beta
+# CONspire 0.2.0 — beta
 
 Editors for hardware synthesisers, that are instruments in their own right. Bind a panel to a
 device, then give it chord pads, an arpeggiator, four kinds of modulation and a transport that
 follows your DAW — and export the result as a plugin.
+
+## Coming from CEditor
+
+This beta is CEditor under its new name, CONspire. It does not open files saved by CEditor.
+
+**Remove CEditor first.** Uninstall it (Windows Settings → Apps), then install CONspire. CONspire
+keeps its settings and files in new folders, under Modus Operandi, so nothing of the old program
+carries over by itself, and the two would only confuse each other.
+
+**Bring your own work across as a copy.** With a source checkout,
+`node tools/scripts/mo-convert-copies.mjs "<your folder>" "<a new folder>"` copies your panels, device
+profiles, components, control sets and animations into the new folder, with the new names and file
+types (`.conspire`, `.mo-device.json`). It never changes the originals, and it lists every file it
+changed and anything it did not recognise. Open the copies in CONspire.
+
+**HoSTage is a program of its own now.** It used to be a tab in CEditor; it has its own installer.
 
 ## Three things to know before you install
 
@@ -16,7 +32,7 @@ the app tells you the same thing in **About** and on the **Export** tab.
 
 **VST3, CLAP and LV2 export without a compiler.** The installer includes player templates, Node
 and the export scripts. It exports VST3, CLAP and LV2 panels using Lua, JavaScript and TypeScript
-without Visual Studio or a source checkout, into Documents → CEditor → Exports. A CLAP is exported
+without Visual Studio or a source checkout, into Documents → CONspire → Exports. A CLAP is exported
 as a folder holding the `.clap` and its panel, and an LV2 as its bundle with the panel inside;
 install the whole folder either way. Extra native script runtimes require the compiling exporter.
 Unsupported runtimes are refused with an explanation.
@@ -446,13 +462,13 @@ should.
   send, sends the patch back when the panel asks for it, and answers **Test**. For profiles with
   Roland-style addresses (GAIA SH-01, SH-201); other profiles get identity only. It makes no sound
   and is not a check of the profile against the instrument. **Internal cables 1–4** connect
-  devices inside CEditor; other programs cannot see them (on Windows, loopMIDI still does that).
+  devices inside CONspire; other programs cannot see them (on Windows, loopMIDI still does that).
   The SH-201 profile now describes the synth's identity, so **Test** can recognise it, and its
   42 offset parameters read what the synth's display reads: Coarse Tune −36…+36 rather than
   28…100, depths −63…+63, Keyfollow −200…+200, Master Tune in cents. Every block of an SH-201
   patch has a request of its own, so a script's `requestDump("upperToneDump")` is sent and
   answered; for 21 of the 23 blocks there was no request to send.
-- **An SH-201 panel to learn the editor from.** `Roland SH-201.cepanel` is the whole synth — both
+- **An SH-201 panel to learn the editor from.** `Roland SH-201.conspire` is the whole synth — both
   tones, the patch's settings, the arpeggiator, the effects and the system settings — built the way
   the editor builds by hand: four library components placed as linked copies, one binding per
   control, sections named after the front panel, both tones on the panel at once (Upper above
@@ -463,7 +479,7 @@ should.
   is every System Common setting, MIDI's TX EDIT among them. Its
   notepad has a tutorial that takes it from the GAIA panel's look to the instrument's own — a
   reference photo in Viewer, colours on many controls at once, the knob redesigned once and
-  updated on all its copies, new sections with Ctrl+G — and `Roland SH-201 (hardware look).cepanel`
+  updated on all its copies, new sections with Ctrl+G — and `Roland SH-201 (hardware look).conspire`
   is where it ends up. Bring your own photo of the instrument; none is included. The silver
   sections there wear a transparent metallic overlay, a brushed-metal texture tiled over the fill
   with the Overlay blend; `Roland SH-201 brushed metal.png` beside the panels is that texture, made
@@ -497,7 +513,7 @@ should.
 - **Pictures of the design.** File → Export Picture... saves the panel or the selection as a PNG,
   at 1× to 4×, or one control as a filmstrip of its values for other programs and plug-in
   frameworks.
-- **Work is not lost on the way out.** Closing CEditor with unsaved panels, device profiles or
+- **Work is not lost on the way out.** Closing CONspire with unsaved panels, device profiles or
   CTRL49 screens asks first. A new device profile is saved as a file of your own, and CTRL49
   screens are saved and opened from the File menu.
 - **Accessibility checks.** The dock's **Access** tool lists controls a screen reader cannot tell
@@ -527,7 +543,7 @@ should.
   a manual for the editor itself: the one in the repository describes an editor two refactors ago,
   so shipping it would be worse than the gap. Help → Keyboard Shortcuts and the hint on every
   property are what the editor documents about itself today.
-- **Share panels with File → Share Panel...** The `.cepanelpkg` includes the backdrop, panel
+- **Share panels with File → Share Panel...** The `.conspirepkg` includes the backdrop, panel
   textures, nested component/part artwork and referenced text fonts. Open Shared Panel and Save
   create an editable copy. A Windows walkthrough verified the native dialogs, embedded SVG
   background, reopen, Save and restart; malformed packages now show an error and preserve the
@@ -543,7 +559,7 @@ modulators become a new device profile, saved with your others, and its controls
 they were and bound to it: inside their groups and tabs, on their layers, with their captions, and
 drawn from the panel's own picture strips when the file carries them. The same is on the command
 line for a checkout, report only by default: `node tools/scripts/ctrlr-import.mjs <your.panel>`,
-with `--profile out.json`, `--panel out.cepanel` and `--verify`, or `--corpus <folder>`.
+with `--profile out.json`, `--panel out.conspire` and `--verify`, or `--corpus <folder>`.
 
 It has been run on 482 public community panels, John Goodland's among them: every one reads, 94% of
 the controls that send MIDI themselves become parameters, and each of those sends the bytes Ctrlr

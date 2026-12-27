@@ -31,7 +31,7 @@ import {
 import { readText } from './support/readText.mjs';
 
 const PROFILE = JSON.parse(readText(fileURLToPath(
-  new URL('../../profiles/test/roland-gaia-sh01.ceditor-device.json', import.meta.url))));
+  new URL('../../profiles/test/roland-gaia-sh01.mo-device.json', import.meta.url))));
 
 // What most of this file pins is the ENCODER, across everything its nibbles can carry. A value
 // outside its parameter's range is refused before the encoder sees it, in both engines, and the
@@ -178,7 +178,7 @@ test('the checksum covers the nibbles that are actually sent', () => {
 
 test('AX-Edge Program Tone sends portamento time and the TONE choice as two nibbles', () => {
   const profile = JSON.parse(readText(fileURLToPath(
-    new URL('../../profiles/test/roland-ax-edge.ceditor-device.json', import.meta.url))));
+    new URL('../../profiles/test/roland-ax-edge.mo-device.json', import.meta.url))));
   for (const [value, expected] of [[127, '07 0F'], ['tone', '08 00']]) {
     const sent = localCompileParameter(profile, { parameterId: 'part1.portamentoTime', value });
     assert.equal(sent.transaction.encodedValueHex, expected);
@@ -187,7 +187,7 @@ test('AX-Edge Program Tone sends portamento time and the TONE choice as two nibb
 
 test('GAIA DPD filter depth keeps the signed offset at Tone + 00 14', () => {
   const profile = JSON.parse(readText(fileURLToPath(
-    new URL('../../profiles/test/roland-gaia-dpd.ceditor-device.json', import.meta.url))));
+    new URL('../../profiles/test/roland-gaia-dpd.mo-device.json', import.meta.url))));
   for (const [value, expected] of [[-63, '01'], [0, '40'], [63, '7F']]) {
     const sent = localCompileParameter(profile, { parameterId: 'filter.envDepth', value });
     assert.equal(sent.transaction.encodedValueHex, expected);

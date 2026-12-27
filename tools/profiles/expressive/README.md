@@ -22,7 +22,7 @@ The chart's control table prints 0 - 62 and 64 - 126: CC 63 and 127 are not on i
 | 1 | `read-mma-chart.mjs` | The control table of an MMA MIDI Implementation Chart v2.0 from the PDF's word positions: the header gives the columns, a row is a number left of `Function`, the function, `Yes` / `No` under Transmitted and Recognized, the remarks. Written for the form, not for the Osmose. |
 | 2 | `import-expressive.mjs` | Writes `tables/<name>.json`, the table as printed. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the chart, its pages, the groups. |
-| 4 | `build-expressive-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-expressive-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## What the builder takes as settled
 

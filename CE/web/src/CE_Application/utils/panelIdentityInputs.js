@@ -6,7 +6,7 @@
 // those five values?
 //
 // WHY IT IS ITS OWN FILE. Because the answer is a chain of fallbacks — `exportSettings.pluginName`
-// or the panel's name or a name built from the file, `vendor` or 'Tedjuh', a manufacturer code
+// or the panel's name or a name built from the file, `vendor` or 'Modus Operandi', a manufacturer code
 // padded to four characters with 'x' — and every one of those defaults is load-bearing in a way
 // that is invisible when it works. A different default is a different string into the hash, so a
 // different pluginCode, so a different VST3 FUID. A host keys plugins by FUID, so the symptom of
@@ -24,7 +24,7 @@ import { COMPANY_NAME, PRODUCT_NAME } from '../product.js';
 /** The defaults, named rather than inlined, so a test can assert them and the C++ can match them. */
 export const IDENTITY_DEFAULTS = {
   vendor: COMPANY_NAME,
-  manufacturerCode: 'Tdjh',
+  manufacturerCode: 'MdOp',
   version: '1.0.0',
   /** JUCE requires exactly four characters; the exporter has always padded with 'x'. */
   padManufacturerCode: (code) => (code + 'xxxx').slice(0, 4),
@@ -35,7 +35,7 @@ const trimmed = (value) => String(value ?? '').trim();
 /**
  * The identity inputs a panel document implies.
  *
- * @param panelDoc     the parsed .cepanel
+ * @param panelDoc     the parsed .conspire
  * @param panelFileName the document's file name, used only to build a last-resort product name
  * @param overrides    optional caller values that win over the document — the CLI's productName
  *                     argument is the only real one, and it never applies to a shipped export

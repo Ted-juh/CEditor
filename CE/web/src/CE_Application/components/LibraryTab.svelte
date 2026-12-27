@@ -174,7 +174,7 @@
 
     <div class="files">
       <button type="button" data-testid="library-import" onclick={() => importComponentFromFile()}
-              title="Bring in a .ceditor-component.json file, or a library file: File › Import Component…">Import…</button>
+              title="Bring in a .mo-component.json file, or a library file: File › Import Component…">Import…</button>
       <button type="button" data-testid="library-export-all" disabled={!counts.total} onclick={exportAll}
               title="Save every component in the library as one file, which Import reads back">Export all…</button>
     </div>

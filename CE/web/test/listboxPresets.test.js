@@ -49,7 +49,7 @@ test('all but Attention are settings of the Listbox section: its own older ones,
 });
 
 test('a preset file keeps the listbox\'s own words and switches', () => {
-  const read = (fields) => cleanPreset({ format: 'ceditor-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
+  const read = (fields) => cleanPreset({ format: 'mo-animation-preset', version: 1, id: 'x', name: 'X', animations: {}, fields });
   assert.deepEqual(read({ 'Listbox.hoverAnim': 'glow', 'Listbox.demo': 'browse', 'Listbox.cascade': true, 'Listbox.hoverAnim2': 'x', 'Listbox.scrollMode': 'warp' }).fields,
     { 'Listbox.hoverAnim': 'glow', 'Listbox.demo': 'browse', 'Listbox.cascade': true });
 });

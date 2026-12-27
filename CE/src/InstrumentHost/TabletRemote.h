@@ -4,7 +4,7 @@
 #include <mutex>
 #include <deque>
 
-namespace ceditor::host
+namespace conspire::host
 {
 // The server thread only reads a published Stage snapshot and queues a short list of gestures.
 // Rack edits, plug-in calls and document access remain on the service thread.

@@ -4,7 +4,7 @@
 #include <map>
 #include <vector>
 
-namespace ceditor::practice
+namespace conspire::practice
 {
 struct Note
 {

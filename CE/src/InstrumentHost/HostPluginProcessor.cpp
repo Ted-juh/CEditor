@@ -1,7 +1,7 @@
 #include "HardwarePanelWindow.h"
 #include "HostPluginProcessor.h"
 
-namespace ceditor::host
+namespace conspire::host
 {
 
 // ---------------------------------------------------------------------------------- the editor
@@ -57,7 +57,7 @@ public:
 
         if (juce::WebBrowserComponent::areOptionsSupported (webViewOptions))
         {
-            webView = std::make_unique<ceditor::TrustedWebBrowser> (webViewOptions);
+            webView = std::make_unique<conspire::TrustedWebBrowser> (webViewOptions);
             addAndMakeVisible (*webView);
             webView->goToURL (hostRuntimeStartUrl());
         }
@@ -484,10 +484,10 @@ void HostPluginProcessor::setStateInformation (const void* data, int sizeInBytes
         juce::MessageManager::callAsync (std::move (apply));
 }
 
-} // namespace ceditor::host
+} // namespace conspire::host
 
 // juce_add_plugin's wrapper targets resolve the factory by this exact free function.
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new ceditor::host::HostPluginProcessor();
+    return new conspire::host::HostPluginProcessor();
 }

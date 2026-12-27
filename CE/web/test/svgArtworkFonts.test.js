@@ -25,7 +25,7 @@ test('text fonts are found from attributes, style, classes and the groups around
   assert.deepEqual(svgFontUsage('<not svg'), []);
 });
 
-test('every face CEditor can supply is embedded, subset, under every name it was asked for; the rest are reported', async () => {
+test('every face CONspire can supply is embedded, subset, under every name it was asked for; the rest are reported', async () => {
   const subsetCalls = [];
   const { svg, embedded, missing } = await embedSvgFonts(ART, {
     subset: async (dataUrl, characters) => { subsetCalls.push(characters); return 'data:font/woff2;base64,AAAA'; },

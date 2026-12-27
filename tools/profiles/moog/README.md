@@ -21,7 +21,7 @@ poppler's `pdftotext`.
 | 1 | `read-moog-pdf.mjs` | A table's pages → its rows as printed, a cell per column the layout names. Decides nothing. |
 | 2 | `import-moog.mjs` | Writes `tables/<name>.json`: those rows, and the value tables the layout names, with the document's name, SHA-256 and address. **This is what is committed.** |
 | 3 | `synths/<name>.mjs` | The layout: the document, its tables' pages and their column headings as printed, what to leave out and why. |
-| 4 | `build-moog-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.ceditor-device.json`. |
+| 4 | `build-moog-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/<id>.mo-device.json`. |
 
 ## Reading the tables
 

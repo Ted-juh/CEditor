@@ -28,6 +28,6 @@ export default {
     { title: 'K-Station User Manual', file: 'english94.pdf', url: 'https://downloads.novationmusic.com/novation/synthesisers-legacy/k-station', controllerList: '44-47' },
   ],
   noIdentity: 'the manual prints no Device Inquiry reply',
-  notes: ['The instrument sends and reads only the NRPN LSB; the manual says to assume an MSB of 0, which CEditor sends.'],
+  notes: ['The instrument sends and reads only the NRPN LSB; the manual says to assume an MSB of 0, which CONspire sends.'],
   groupOf: (name) => STATION_GROUPS.find(([, re]) => re.test(name))?.[0] ?? 'Voice',
 };

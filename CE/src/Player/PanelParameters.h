@@ -7,7 +7,7 @@
 //
 // A panel exposes a FIXED set of parameters so a DAW can automate them and save/restore their
 // values with the window closed. The list is authored/derived in the editor
-// (web/.../utils/exportParameters.js `collectExportParameters`) and written into the .cepanel as
+// (web/.../utils/exportParameters.js `collectExportParameters`) and written into the .conspire as
 // `exportParameters`. Here we parse that list and build a juce::AudioProcessorValueTreeState layout
 // from it. Keeping the derivation in JS means a single source of truth; the processor just reads
 // the baked list.
@@ -149,7 +149,7 @@ inline juce::NormalisableRange<float> parameterRange (const PanelParameter& p)
         });
 }
 
-/** Read `exportParameters` from a parsed .cepanel. Returns an empty list if absent/malformed. */
+/** Read `exportParameters` from a parsed .conspire. Returns an empty list if absent/malformed. */
 inline juce::Array<PanelParameter> parseExportParameters (const juce::var& parsed)
 {
     juce::Array<PanelParameter> params;
@@ -241,7 +241,7 @@ inline juce::Array<PanelParameter> parseExportParameters (const juce::var& parse
     return params;
 }
 
-/** Read `exportParameters` from a .cepanel file. The plug-in parses its panel once and calls the
+/** Read `exportParameters` from a .conspire file. The plug-in parses its panel once and calls the
     overload above; this one is for a caller holding nothing but the path. */
 inline juce::Array<PanelParameter> parseExportParameters (const juce::File& panelFile)
 {

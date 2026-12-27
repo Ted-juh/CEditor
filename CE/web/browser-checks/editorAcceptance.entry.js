@@ -22,7 +22,7 @@ window.__acceptance = {
   snapshot: () => serializePanel(get(panelStore.activePanel)),
   flush: flushHistory,
   load(text) {
-    const panel = deserializePanel(text, 'Acceptance.cepanel');
+    const panel = deserializePanel(text, 'Acceptance.conspire');
     panelStore.addPanel(panel);
     return panel.id;
   },

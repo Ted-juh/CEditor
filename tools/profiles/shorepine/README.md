@@ -29,7 +29,7 @@ into the sketch.
 | 1 | `read-amy-headers.mjs` | `headers.py` → the rows of one list: a quoted `ic` command and its comment a line, the command everything after the fifth comma. |
 | 2 | `import-shorepine.mjs` | Writes `tables/<name>.json`. **This is what is committed.** |
 | 3 | `synths/amyboard.mjs` | The layout: the file, the commit, the list, the groups. |
-| 4 | `build-shorepine-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/shorepine-amyboard.ceditor-device.json`. |
+| 4 | `build-shorepine-profile.mjs`, `make-profiles.mjs` | Transcription + layout → `CE/profiles/test/shorepine-amyboard.mo-device.json`. |
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/shorepine/amy/<commit>/amy/headers.py -o headers.py

@@ -27,7 +27,7 @@ import { flatControls } from '../src/CE_Application/utils/containment.js';
 import { resolveDrawings } from '../src/CE_Application/stores/documentDrawings.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const GAIA = 'CE/panels/Roland GAIA SH-01.cepanel';
+const GAIA = 'CE/panels/Roland GAIA SH-01.conspire';
 const open = (rel) => deserializePanel(readText(path.join(REPO, rel)), rel, null);
 
 /** Two buttons as a document stores them and the editor loads them: A with a coloured fill. */

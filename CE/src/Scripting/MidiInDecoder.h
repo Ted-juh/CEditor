@@ -16,7 +16,7 @@
 #include <optional>
 #include <vector>
 
-namespace ceditor::scripting
+namespace conspire::scripting
 {
 class MidiInDecoder
 {
