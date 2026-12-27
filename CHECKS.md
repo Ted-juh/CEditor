@@ -86,3 +86,15 @@ Neither Claude nor Codex can build an Inno Setup installer. When you next packag
 2. Uninstall the old one, run it again: it installs to `C:\Program Files\Modus Operandi\HoSTage`, with
    a Start menu entry under "Modus Operandi".
 3. Build a product with Build product: it still installs to its own name's folder, and does not stop.
+
+## #120
+
+The six Attention checks passed here at normal speed and 4× CPU throttling. Include the browser suite in the next normal full run. There is no new platform-specific test.
+
+## #128
+
+In the native INFOrmant window, capture enough messages to scroll. Search for a common value, click Copy and paste into a blank text editor. Confirm the count includes matches outside the viewport. Clear the list and verify Copy disables. Chromium used a simulated clipboard.
+
+## #130
+
+The fixture tests are safe to run with `node CE/web/test/moOldTraces.test.js`. The PowerShell registry reader still needs Windows validation. When ready for the read-only inventory, compare `node tools/scripts/mo-old-traces.mjs` with Installed Apps and add `--json` for structured output. Keep paths private. No removal is implemented. Interim HoSTage builds before #129 may share old identifiers.
