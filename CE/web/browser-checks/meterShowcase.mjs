@@ -40,6 +40,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { playFrames } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 import { doubleClick } from './pointerGestures.mjs';
 
@@ -117,12 +118,11 @@ const transport = (run) => page.evaluate(async (run) => {
 
 try {
   await kit.fresh();
+  await page.clock.install();
 
   // --- Needle --------------------------------------------------------------------------------------
   let ids = await open('Needle');
-  await startFrames([ids.SelfTest, ids.WakeUp], 2600);
-  await kit.preview(true);
-  const opening = await frames(2600);
+  const opening = await playFrames(page, startFrames, [ids.SelfTest, ids.WakeUp], 2600, () => kit.preview(true));
   const selfTest = groupOf(opening, 0);
   const wakeUp = groupOf(opening, 1);
   check('Needle: Self-test and Wake up move the needle as the panel opens, and hand it back to the level', () => {
@@ -157,17 +157,13 @@ try {
   await startFrames([ids.Shiver], 1200);
   const shiver = groupOf(await frames(1200), 0);
   check('Needle: Shiver never settles', () => assert.ok(looks(shiver) > 6, `${looks(shiver)} needles`));
-  await startFrames([ids.BeatKick], 1400);
-  await transport(true);
-  const kick = groupOf(await frames(1400), 0);
+  const kick = groupOf(await playFrames(page, startFrames, [ids.BeatKick], 1400, () => transport(true)), 0);
   await transport(false);
   check('Needle: Beat kick kicks on the transport\'s beats', () => assert.ok(looks(kick) > 4, `${looks(kick)} needles`));
 
   // --- Attention -----------------------------------------------------------------------------------
   ids = await open('Attention');
-  await startFrames([ids.PopIn, ids.Pulse], 1800);
-  await kit.preview(true);
-  const attention = await frames(1800);
+  const attention = await playFrames(page, startFrames, [ids.PopIn, ids.Pulse], 1800, () => kit.preview(true));
   const popIn = groupOf(attention, 0).map((g) => g.opacity);
   const pulse = groupOf(attention, 1).map((g) => g.width);
   check('Attention: Pop in is hidden as the panel opens, then grows in; Pulse swells and settles', () => {
@@ -292,9 +288,7 @@ try {
   // --- Together ------------------------------------------------------------------------------------
   ids = await open('Together');
   const row = (key) => [1, 2, 3, 4, 5, 6].map((k) => ids[`${key}${k}`]);
-  await startFrames(row('PowerOn'), 2400);
-  await kit.preview(true);
-  const power = await frames(2400);
+  const power = await playFrames(page, startFrames, row('PowerOn'), 2400, () => kit.preview(true));
   const firstMove = [0, 1, 2, 3, 4, 5].map((n) => {
     const run = groupOf(power, n);
     return run.find((g, j) => j > 0 && g.indicator !== run[j - 1].indicator)?.t ?? Infinity;
@@ -302,14 +296,11 @@ try {
   check('Together: Power-on reaches each meter of its row in turn', () => {
     assert.ok(firstMove.every((t, k) => k === 0 || t >= firstMove[k - 1]) && firstMove[5] - firstMove[0] > 300, fmt(firstMove));
   });
-  await startFrames([...row('Spectrum'), ...row('Chase')], 2000);
-  const moving = await frames(2000);
+  const moving = await playFrames(page, startFrames, [...row('Spectrum'), ...row('Chase')], 2000);
   check('Together: Spectrum and Chase keep moving', () => {
     for (let n = 0; n < 12; n += 1) assert.ok(looks(groupOf(moving, n)) > 2, `meter ${n + 1}`);
   });
-  await startFrames(row('Bounce'), 1400);
-  await transport(true);
-  const bounce = await frames(1400);
+  const bounce = await playFrames(page, startFrames, row('Bounce'), 1400, () => transport(true));
   await transport(false);
   check('Together: Beat bounce kicks its row on the transport\'s beats', () => {
     for (let n = 0; n < 6; n += 1) assert.ok(looks(groupOf(bounce, n)) > 2, `meter ${n + 1}`);
