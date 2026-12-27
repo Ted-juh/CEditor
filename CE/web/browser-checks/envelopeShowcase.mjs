@@ -182,12 +182,23 @@ try {
       return { x: r.x + r.width * 0.31, y: r.y + r.height * 0.85 };
     }, inPreview(ids.Keys));
     await page.mouse.move(key.x, key.y);
-    await page.mouse.down();
-    const holding = await sample([ids.RunOnNotes], 1500, 25);
-    await shot('env-2-key-held');
-    const releasing = sample([ids.RunOnNotes], 1700, 25);
-    await page.mouse.up();
-    const released = await releasing;
+    // Deliver the key events with the clock paused so the first attack and
+    // release frames cannot elapse while the driver waits for the mouse.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let holding, released;
+    try {
+      await page.mouse.down();
+      const pressing = sample([ids.RunOnNotes], 1500, 25);
+      await page.clock.runFor(1500);
+      holding = await pressing;
+      await shot('env-2-key-held');
+      await page.mouse.up();
+      const releasing = sample([ids.RunOnNotes], 1700, 25);
+      await page.clock.runFor(1700);
+      released = await releasing;
+    } finally {
+      await page.clock.resume();
+    }
     check('Play: a key held runs Run on notes to its sustain and holds it there', () => {
       const s = stages(holding[0]);
       assert.ok(s.has('attack') && holding[0].at(-1).holding && holding[0].at(-1).stage === 'sustain', JSON.stringify({ s: [...s], last: holding[0].at(-1) }));

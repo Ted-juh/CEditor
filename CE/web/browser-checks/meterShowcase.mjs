@@ -650,13 +650,11 @@ try {
     return Object.fromEntries(panel.controls.map((c) => [c._children.Core.name, c._children.Core.id]));
   });
   await kit.settle(500);
-  await kit.preview(true);
-  const swing = [[], []];
-  for (let k = 0; k < 90; k += 1) {
-    const now = await page.evaluate((sels) => sels.map((sel) => Number((/rotate\(([-\d.]+)/.exec(document.querySelector(`${sel} [data-part="indicator"]`)?.getAttribute('transform') ?? '') ?? [])[1])), [inPreview(ids.Jumps), inPreview(ids.Lazy)]);
-    now.forEach((a, i) => swing[i].push(a));
-    await page.waitForTimeout(30);
-  }
+  // The largest step is meaningful only between consecutive frames. A slow
+  // round trip to the driver can skip most of the sweep.
+  // Allow the 300 ms delay, 1600 ms Self-test and 1400 ms Lazy fall.
+  const sweep = await playFrames(page, startFrames, [ids.Jumps, ids.Lazy], 3300, () => kit.preview(true));
+  const swing = [0, 1].map(i => groupOf(sweep, i).map(s => Number(s.indicator?.match(/transform="rotate\(([-\d.]+)/)?.[1])));
   check('Ballistics: Self-test on a Lazy needle lags the sweep it draws on one that jumps, and settles where the other does, without a jump', () => {
     const [jumps, lazy] = swing;
     const span = (list) => Math.max(...list) - Math.min(...list);
