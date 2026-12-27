@@ -1,13 +1,14 @@
 <script>
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { available, call, listen } from './bridge.js';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
   import { portKey, tickMessage } from './ports.js';
   import { createNamer, loadProfile } from '../shared/profileNames.js';
+  import { atFollowEdge, monitorCopyText, monitorRange } from '../shared/midiMonitorList.js';
   import About from './About.svelte';
 
   let state = $state(null);
-  let rows = $state([]);
+  let rows = $state.raw([]);
   let nextNumber = 1;
   let dropped = $state(0);
   let paused = $state(false);
@@ -17,6 +18,12 @@
   let showAbout = $state(false);
   let lastError = $state('');
   let list = $state();
+  const rowHeight = 22;
+  let scrollTop = $state(0);
+  let clientHeight = $state(0);
+  let copyStatus = $state('');
+  let copyTimer;
+  onDestroy(() => clearTimeout(copyTimer));
   // The device profiles chosen for inputs, by file name: { summary, namer } or { error }. Only the
   // ones chosen are read; the library of every profile is some 400 MB.
   let profiles = $state({});
@@ -25,6 +32,7 @@
   const portNames = $derived(
     Object.fromEntries((state?.ports ?? []).filter((p) => p.open).map((p) => [p.id, p.label || p.displayName])));
   const shown = $derived(filterRows(rows, filterText));
+  const range = $derived(monitorRange(shown.length, { scrollTop, clientHeight }, rowHeight));
   const openCount = $derived((state?.ports ?? []).filter((p) => p.open).length);
   // Which profile each open input names its messages from, by the input's number in a batch.
   const profileByPort = $derived(
@@ -145,7 +153,49 @@
     return fileName ? profiles[fileName]?.namer?.name(bytes, String(port)) ?? null : null;
   }
 
+  function displayedBytes(row) {
+    return row.length > row.hex.split(' ').length ? row.hex + ' …' : row.hex;
+  }
+
+  async function copyShown() {
+    // appendBatch already named these messages in arrival order. Never feed
+    // them through a live NRPN reader again when copying a filtered subset.
+    const count = shown.length;
+    const text = monitorCopyText(shown.map(row => ({
+      time: formatTime(row.t), device: row.portName, channel: row.channel,
+      type: row.kind, detail: row.detail, parameter: row.parameter, hex: displayedBytes(row),
+    })));
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // A local webview may not expose the secure-context Clipboard API.
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.style.cssText = 'position:fixed;left:-10000px;top:0';
+        const focus = document.activeElement;
+        document.body.append(field);
+        try {
+          field.select();
+          if (!document.execCommand('copy')) throw new Error('Clipboard unavailable');
+        } finally {
+          field.remove();
+          focus?.focus();
+        }
+      }
+      copyStatus = `Copied ${count}`;
+    } catch {
+      copyStatus = 'Copy failed';
+    }
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyStatus = ''; }, 2000);
+  }
+
   function clear() {
+    follow = true;
+    scrollTop = 0;
+    copyStatus = '';
     rows = [];
     dropped = 0;
     heldWhilePaused = 0;
@@ -162,13 +212,17 @@
     nextNumber = result.nextNumber;
     if (follow) {
       await tick();
-      if (list) list.scrollTop = list.scrollHeight;
+      if (list && follow) {
+        list.scrollTop = list.scrollHeight;
+        scrollTop = list.scrollTop;
+      }
     }
   }
 
   function onScroll() {
     if (!list) return;
-    follow = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+    scrollTop = list.scrollTop;
+    follow = atFollowEdge(list);
   }
 
   onMount(() => {
@@ -208,6 +262,7 @@
     <button onclick={() => { paused = !paused; if (!paused) heldWhilePaused = 0; }} class:on={paused}>
       {paused ? 'Resume' : 'Pause'}
     </button>
+    <button onclick={copyShown} disabled={!shown.length} title="Copy all matching messages">Copy</button>
     <button onclick={clear}>Clear</button>
     <button onclick={() => (showAbout = true)}>About</button>
   </header>
@@ -274,9 +329,10 @@
       <div class="head row">
         <span>Time</span><span>Input</span><span>Ch</span><span>Message</span><span>Details</span><span>Parameter</span><span>Bytes</span>
       </div>
-      <div class="list" bind:this={list} onscroll={onScroll} data-testid="messages">
-        {#each shown as row (row.number)}
-          <div class="row" class:sysex={row.kind === 'SysEx'} class:system={row.channel === null && row.kind !== 'SysEx'}
+      <div class="list" bind:this={list} bind:clientHeight style:--row-height={rowHeight + 'px'} onscroll={onScroll} data-testid="messages">
+        <div aria-hidden="true" style:height={range.before + 'px'}></div>
+        {#each shown.slice(range.start, range.end) as row, i (row.number)}
+          <div class="row" class:alternate={(range.start + i) % 2 === 1} class:sysex={row.kind === 'SysEx'} class:system={row.channel === null && row.kind !== 'SysEx'}
                class:plumbing={row.plumbing}>
             <span class="time">{formatTime(row.t)}</span>
             <span class="port" title={row.portName}>{row.portName}</span>
@@ -284,10 +340,13 @@
             <span class="kind">{row.kind}</span>
             <span class="detail">{row.detail}</span>
             <span class="parameter" title={row.parameter}>{row.parameter}</span>
-            <span class="hex" title={row.hex}>{row.hex}{row.length > row.hex.split(' ').length ? ' …' : ''}</span>
+            <span class="hex" title={row.hex}>{displayedBytes(row)}</span>
           </div>
         {/each}
-        {#if !rows.length && openCount}
+        <div aria-hidden="true" style:height={range.after + 'px'}></div>
+        {#if rows.length && !shown.length}
+          <p class="quiet empty">No matching messages.</p>
+        {:else if !rows.length && openCount}
           <p class="quiet empty">Listening on {openCount} {openCount === 1 ? 'input' : 'inputs'}. Play something.</p>
         {:else if !rows.length && state}
           <p class="quiet empty">Tick an input on the left to see its messages.</p>
@@ -297,6 +356,7 @@
   </main>
 
   <footer>
+    <span role="status">{copyStatus}</span>
     <span>{rows.length} {rows.length === 1 ? 'message' : 'messages'}{filterText ? `, ${shown.length} shown` : ''}</span>
     {#if paused && heldWhilePaused}<span>{heldWhilePaused} arrived while paused (not kept)</span>{/if}
     {#if dropped}<span class="warn">{dropped} dropped: they came faster than the window could show</span>{/if}
@@ -349,7 +409,8 @@
   .row > span { overflow: hidden; text-overflow: ellipsis; }
   .head { background: #1c1e22; color: #9ca3af; font-size: 11px; text-transform: uppercase;
     letter-spacing: 0.05em; padding-top: 6px; padding-bottom: 6px; border-bottom: 1px solid #2e3138; }
-  .list .row:nth-child(even) { background: #1b1c20; }
+  .list .row { height: var(--row-height); box-sizing: border-box; }
+  .list .row.alternate { background: #1b1c20; }
   .row.sysex .kind { color: #c4b5fd; }
   .row.system .kind { color: #93c5fd; }
   .time, .hex { color: #9ca3af; }

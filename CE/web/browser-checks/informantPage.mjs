@@ -20,6 +20,9 @@ try {
     return route.fulfill({ path: path(`../dist-informant${pathname}`) });
   });
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async text => { window.copied = text; } },
+    });
     const ports = ['A', 'B'].map((name, i) => ({
       displayName: name, portName: name, deviceName: '', handle: name,
       id: i + 1, open: true, present: true, wanted: true,
@@ -67,9 +70,75 @@ try {
   const parameters = page.getByTestId('messages').locator('.parameter');
   await parameters.nth(3).waitFor();
   assert.equal(await parameters.nth(3).innerText(), 'MULTI SHAPE NOISE = 87');
+  const copy = page.getByRole('button', { name: 'Copy', exact: true });
+  const find = page.getByRole('searchbox');
+  await find.fill('shape noise');
+  await copy.click();
+  assert.match(await page.evaluate(() => window.copied), /MULTI SHAPE NOISE = 87  B0 06 0A$/);
+  await find.fill('');
   await a.getByRole('button', { name: 'Forget' }).click();
   await a.locator('input[type=file]').waitFor({ state: 'attached' });
   assert.equal(await inputs.locator('.profile-name').count(), 0);
+  const clear = page.getByRole('button', { name: 'Clear' });
+  const list = page.getByTestId('messages');
+  await clear.click();
+  const burst = count => page.evaluate(count => window.informantReceive({
+    messages: Array.from({ length: count }, (_, i) => ({
+      port: i % 2 + 1, t: 1000 + i, hex: i % 2 ? 'B0 4A 22' : 'B0 4A 11', length: 3,
+    })),
+  }), count);
+  await burst(1000);
+  await list.getByText('1.999 s').waitFor();
+  assert.ok(await list.locator('.row').count() < 70);
+  await list.evaluate(el => { el.scrollTop = 2200; });
+  await list.getByText('1.100 s').waitFor();
+  await burst(10);
+  await page.getByText('1010 messages', { exact: true }).waitFor();
+  assert.equal(await list.evaluate(el => el.scrollTop), 2200);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await burst(5);
+  await page.getByText('5 arrived while paused (not kept)').waitFor();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await find.fill('B0 4A 11');
+  await copy.click();
+  const lines = await page.evaluate(() => window.copied.split('\n'));
+  assert.equal(lines.length, 505);
+  assert.ok(lines.every(line => line.includes('  A  ') && line.endsWith('B0 4A 11')));
+  assert.match(lines[0], /^1\.000 s/);
+  assert.match(lines[499], /^1\.998 s/);
+  await find.fill('no matches');
+  await list.getByText('No matching messages.').waitFor();
+  assert.ok(await copy.isDisabled());
+  await find.fill('');
+  await clear.click();
+  assert.equal(await list.locator('.row').count(), 0);
+  assert.ok(await copy.isDisabled());
+  await burst(5001);
+  await list.getByText('6.000 s').waitFor();
+  await page.getByText('5000 messages', { exact: true }).waitFor();
+  await list.evaluate(el => { el.scrollTop = 0; });
+  await list.getByText('1.001 s').waitFor();
+
+  // Local WebViews may have only the selection-based clipboard.
+  await clear.click();
+  await page.evaluate(() => {
+    delete navigator.clipboard;
+    document.execCommand = command => {
+      if (command !== 'copy') return false;
+      window.copied = document.activeElement.value;
+      return true;
+    };
+    window.informantReceive({ dropped: 2, messages: [{ port: 2, t: 20, hex: 'F0 41', length: 8 }] });
+  });
+  await page.getByText(/2 dropped/).waitFor();
+  await copy.click();
+  assert.match(await page.evaluate(() => window.copied), /F0 41 …$/);
+  assert.equal(await page.locator('textarea').count(), 0);
+  await page.evaluate(() => { document.execCommand = () => false; });
+  await copy.click();
+  await page.getByText('Copy failed').waitFor();
+  await clear.click();
+  assert.equal(await page.getByText(/2 dropped/).count(), 0);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
