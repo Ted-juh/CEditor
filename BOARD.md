@@ -20,12 +20,13 @@ working, ready for review, merged.
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
 | - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, #104 | Michael to merge |
-| - | Step 5.4 module tab names | codex | approved at `4508318`, dock tutorial fix `db0a641d` pending review, 30 tutorial checks passed | `codex/mo-step-5-tabs`, ready #106 | includes #101 and #105, Windows scaling pending |
+| - | Step 5.4 module tab names | codex | approved at `4508318`, dock tutorial fix `db0a641d` approved, 30 tutorial checks passed | `codex/mo-step-5-tabs`, ready #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
 | - | Generate help during web builds | codex | clean build, 65 tests, Chromium and native resource probe passed | `codex/helpdocs-generated`, draft #108 | approved at `d0d7ca3`, direct-test note `f30a6d5`, merge last after refresh |
 | - | Profile warnings | codex | 33 profiles with warnings down to 3, 263 focused checks passed | `codex/profile-warnings`, ready #109 | approved at `240c1db` |
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
+| - | Browser timing | codex | reproducing 12 cases on main before edits | `codex/check-timing` | 3 workers and 4× CPU slowdown |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | ready #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
