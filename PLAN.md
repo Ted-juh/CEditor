@@ -614,7 +614,19 @@ HoSTage uses some of this code too, so build and test it after each part.
 
 Every format an exported panel comes in is built with JUCE today: the VST3, CLAP and LV2 plugins and
 the **standalone player**, and the exporter itself builds them with JUCE's CMake (`juce_add_plugin`,
-juceaide). All of it is replaced here.
+juceaide). All of it is replaced here. What uses JUCE, read from the code on 2026-12-27:
+
+| Part | JUCE in it |
+|---|---|
+| `CONspirePlayerVST` (CMakeLists.txt) | `juce_add_plugin`, formats VST3, Standalone, LV2 (Linux), AU (Mac); CLAP through `clap_juce_extensions_plugin` |
+| `CONspirePlayer` (CMakeLists.txt) | `juce_add_gui_app`: the player as a program of its own |
+| `PlayerWebData`, `CONspireData` | `juce_add_binary_data` for the page the player shows |
+| `CE/src/Player/` | `PluginProcessor.h` (547 JUCE lines), `PanelValueModel.h` (160), `PanelParameters.h` (95), `PlayerHost.cpp` (82), `PlayerStandaloneApp.cpp` (49), `PlayerHost.h` (29), `DumpCapturePolicy.h` (25), `PlayerMain.cpp`, `ProgramBank.h`, `RestorePolicy.h`, `HostKeyForwarding.h`, `HostMidiInputQueue.h`, `ScriptMidiOutQueue.h`, `PlayerPanelFile.h`, `PluginProcessor.cpp` |
+| `CE/src/Export/` | `PanelIdentitySidecar.h` (41), `PanelExportIdentity.h` (26), the VST3, CLAP and LV2 identity headers |
+| `tools/scripts/export-panel-template.mjs` | runs JUCE's `juce_lv2_helper` and relies on `juce_vst3_helper`'s moduleinfo.json; the plug-in IDs follow JUCE's `convertJucePluginId` |
+| `tools/scripts/package-installer.ps1` | ships the JUCE helpers in `tools/bin` |
+
+HoSTage's `CEHostStandalone` (`juce_add_gui_app`) and `CEHostVST3` (`juce_add_plugin`) are steps 13 and 14.
 
 1. Start from the plugin of step 4.
 2. Move the rest: parameters, programs, scripts, MIDI in and out, tempo, and several copies at once.
