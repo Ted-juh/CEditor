@@ -86,6 +86,7 @@ add_custom_command (
 add_library (informant_core STATIC
     src/MidiInputs.cpp
     src/MidiOutputs.cpp
+    src/MidiSystem.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
 target_link_libraries (informant_core PUBLIC libremidi informant_choc)
@@ -111,6 +112,11 @@ if (INFORMANT_TESTS)
     add_executable (INFOrmantTests tests/InformantTests.cpp)
     target_link_libraries (INFOrmantTests PRIVATE informant_core)
     add_test (NAME INFOrmantUnit COMMAND INFOrmantTests)
+
+    # Inputs and output end to end, on a MIDI system of our own (tests/TestMidiSystem.h).
+    add_executable (INFOrmantMidiLoopTests tests/MidiLoopTest.cpp)
+    target_link_libraries (INFOrmantMidiLoopTests PRIVATE informant_core)
+    add_test (NAME INFOrmantMidiLoop COMMAND INFOrmantMidiLoopTests)
 
     # Plan 7.1: a test that fails when this target includes, links or mentions the old framework.
     add_test (NAME INFOrmantHasNoJuce

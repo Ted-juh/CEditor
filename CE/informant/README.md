@@ -48,6 +48,13 @@ configure here never finds CONspire's backend libraries at all.
   port a tick or a remembered name means when two share a name (`PortSelection.h`), that MIDI
   played before the page listens is kept for it (`PageDelivery.h`), and the MIDI inputs on every
   MIDI system the build has, working or not.
+- `INFOrmantMidiLoop` (`tests/MidiLoopTest.cpp`): the inputs and the output end to end, on a MIDI
+  system of INFOrmant's own (`tests/TestMidiSystem.h`, behind the same `MidiSystem.h` that libremidi
+  fills): an input ticked, carrying a note, a controller and a SysEx, and closed when unticked; a
+  synth that goes and comes back, reopened by itself; two programs' ports of the same name, and two
+  identical synths; a port another program holds; the output sending, passing a synth on (thru),
+  and reopened when its receiver comes back; nothing left open at the end. The same on every run,
+  with no sound card.
 - `INFOrmantHasNoJuce` (`cmake/CheckNoJuce.cmake`): fails when INFOrmant's sources, its page's
   sources, its build cache or the built program include, link or mention JUCE (plan, 7.1).
 - `CE/web/test/informantPage.test.js`: the page's MIDI names, the list, the find box, the licences,

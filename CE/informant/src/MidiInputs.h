@@ -5,14 +5,16 @@
 // The person chooses ports by ticking them; INFOrmant remembers the ticked ones ("wanted") and
 // opens each whenever it is present, so a synth switched off and on again comes back by itself.
 // Which live port a name means, when two share it, is PortSelection.h's.
-// libremidi's observer says when a port appears or goes; that arrives on a thread of its own and
-// is passed on as portsChanged, which the app turns into reconcile() on the message thread.
+// The MIDI system (MidiSystem.h: libremidi, or the tests' own) says when a port appears or goes;
+// that arrives on a thread of its own and is passed on as portsChanged, which the app turns into
+// reconcile() on the message thread.
 //
 // Every method but the constructor's callbacks runs on the message thread.
 
 #pragma once
 
 #include "MessageQueue.h"
+#include "MidiSystem.h"
 #include "PortSelection.h"
 #include "Settings.h"
 
@@ -24,8 +26,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-namespace libremidi { class observer; class midi_in; }
 
 namespace informant
 {
@@ -54,7 +54,8 @@ public:
     /** Every message received goes to the queue for the page, and then to `forward` if there is one
         (MIDI thru: MidiOutputs::forward). Both are called on a MIDI thread. */
     using Forward = std::function<void (int inputId, std::span<const uint8_t>)>;
-    MidiInputs (MessageQueue&, std::function<void()> portsChanged, Forward forward = {});
+    MidiInputs (MessageQueue&, std::function<void()> portsChanged, Forward forward = {},
+                MidiSystem::Factory = MidiSystem::libremidi());
 
     /** How long after a change the app reconciles a second time (Main.cpp). */
     static constexpr int settleMillis = 500;
@@ -116,7 +117,8 @@ private:
     MessageQueue& queue;
     std::function<void()> portsChanged;
     Forward forward;   // set once, before any port opens
-    std::unique_ptr<libremidi::observer> observer;
+    MidiSystem::Factory factory;
+    std::unique_ptr<MidiSystem> system;
     int apiValue = 0;
     std::string problem;
     std::vector<PortName> wanted;
@@ -128,8 +130,7 @@ private:
 
     std::string fallbackNote;
     mutable std::mutex errorTextLock;
-    std::string lastErrorText;   // what libremidi's on_error said during the current call
-    std::string observerText;    // the last thing the observer's MIDI system said, at any time
+    std::string observerText;    // the last thing the MIDI system said, at any time
 };
 
 } // namespace informant

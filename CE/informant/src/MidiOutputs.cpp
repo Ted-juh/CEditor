@@ -9,43 +9,17 @@
 namespace informant
 {
 
-static PortName namesOf (const libremidi::output_port& p)
-{
-    return { p.display_name, p.port_name, p.device_name };
-}
-
-static std::string handleOf (const libremidi::output_port& p)
-{
-    return handleFor (static_cast<unsigned long long> (p.port), p.port_name);
-}
-
 // A client name of its own, so that a patchbay tells the output apart from the inputs.
 static constexpr const char* clientName = "INFOrmant Out";
-
-template <typename Variant>
-static Variant withClientName (Variant config)
-{
-    std::visit ([] (auto& c)
-    {
-        if constexpr (requires { c.client_name = std::string(); })
-            c.client_name = clientName;
-    }, config);
-    return config;
-}
-
-static std::string errorText (const stdx::error& e)
-{
-    auto message = e.message();
-    return { message.data(), message.size() };
-}
 
 static std::string describeChangedBeforeSent()
 {
     return "The output changed before the message went, so it was not sent.";
 }
 
-MidiOutputs::MidiOutputs (std::function<void()> changed, std::function<void (std::string)> sendDone)
-    : portsChanged (std::move (changed)), pageSendDone (std::move (sendDone))
+MidiOutputs::MidiOutputs (std::function<void()> changed, std::function<void (std::string)> sendDone,
+                          MidiSystem::Factory makeSystem)
+    : portsChanged (std::move (changed)), pageSendDone (std::move (sendDone)), factory (std::move (makeSystem))
 {
     sender = std::thread ([this] { runSender(); });
 }
@@ -59,7 +33,7 @@ MidiOutputs::~MidiOutputs()
     queueChanged.notify_all();
     sender.join();   // before the output goes: the sender may be sending to it
     close();
-    observer.reset();
+    system.reset();
 }
 
 void MidiOutputs::runSender()
@@ -161,14 +135,12 @@ std::string MidiOutputs::sendNow (std::span<const uint8_t> bytes)
 {
     if (sink)
         return sink (bytes);
-    if (! out || ! out->is_port_open())
+    if (! out)
         return "not open";
-    if (auto err = out->send_message (bytes.data(), bytes.size()); err.is_set())
-        return errorText (err);
-    return {};
+    return out->send (bytes);
 }
 
-void MidiOutputs::install (std::unique_ptr<libremidi::midi_out> opened, Sink testSink)
+void MidiOutputs::install (std::unique_ptr<MidiSystem::Output> opened, Sink testSink)
 {
     {
         std::lock_guard sending (outLock);
@@ -211,7 +183,7 @@ std::string MidiOutputs::describeHeld (const std::string& label)
 std::string MidiOutputs::setApi (const std::string& name)
 {
     close();
-    observer.reset();
+    system.reset();
     openError.clear();
     problem.clear();
     held = false;
@@ -226,26 +198,11 @@ std::string MidiOutputs::setApi (const std::string& name)
         api = compiled.front();
     apiName = std::string (libremidi::get_api_name (api));
 
-    auto observerError = std::make_shared<std::string>();
-    libremidi::observer_configuration config;
-    config.on_error = [observerError] (std::string_view text, const libremidi::source_location&) { *observerError = std::string (text); };
-    config.track_hardware = true;
-    config.track_virtual = true;
-    config.notify_in_constructor = false;
-    config.output_added   = [this] (const libremidi::output_port&) { if (portsChanged) portsChanged(); };
-    config.output_removed = [this] (const libremidi::output_port&) { if (portsChanged) portsChanged(); };
-
-    try
-    {
-        observer = std::make_unique<libremidi::observer> (config, withClientName (libremidi::observer_configuration_for (api)));
-    }
-    catch (const std::exception& e)
-    {
-        observer.reset();
-        problem = e.what();
-    }
-    if (problem.empty())
-        problem = *observerError;
+    MidiSystem::Callbacks callbacks;
+    callbacks.outputsChanged = [this] { if (portsChanged) portsChanged(); };
+    system = factory (static_cast<int> (api), clientName, std::move (callbacks), problem);
+    if (! system && problem.empty())
+        problem = "it did not start";
     if (! problem.empty())
     {
         problem = "The MIDI system \"" + std::string (libremidi::get_api_display_name (api))
@@ -259,51 +216,23 @@ std::string MidiOutputs::setApi (const std::string& name)
 
 std::vector<LivePort> MidiOutputs::livePorts() const
 {
-    std::vector<LivePort> live;
-    if (observer)
-        for (auto& p : observer->get_output_ports())
-            live.push_back ({ handleOf (p), namesOf (p) });
-    return live;
+    return system ? system->outputs() : std::vector<LivePort> {};
 }
 
 std::string MidiOutputs::openPort (const LivePort& port)
 {
-    if (! observer)
+    if (! system)
         return problem;
     if (openHandle == port.handle)
         return {};
     close();
 
-    auto available = observer->get_output_ports();
-    auto found = std::find_if (available.begin(), available.end(), [&] (auto& p)
-    {
-        return handleOf (p) == port.handle && identityOf (namesOf (p)) == identityOf (port.name);
-    });
-    if (found == available.end())
-        return {};   // gone since it was listed; opened when it comes back
-
-    // The output keeps its callback for as long as it lives, so what it said is kept in a shared string.
     std::string detail;
-    auto lastError = std::make_shared<std::string>();
-    libremidi::output_configuration config;
-    config.on_error = [lastError] (std::string_view text, const libremidi::source_location&) { *lastError = std::string (text); };
-
-    std::unique_ptr<libremidi::midi_out> opened;
-    try
+    auto opened = system->openOutput (port, detail);
+    if (! opened)
     {
-        opened = std::make_unique<libremidi::midi_out> (config, withClientName (libremidi::midi_out_configuration_for (*observer)));
-        if (auto err = opened->open_port (*found, clientName); err.is_set())
-            detail = errorText (err);
-        else if (! opened->is_port_open())
-            detail = lastError->empty() ? "the MIDI system did not open it" : *lastError;
-    }
-    catch (const std::exception& e)
-    {
-        detail = e.what();
-    }
-
-    if (! detail.empty() || ! opened || ! opened->is_port_open())
-    {
+        if (detail.empty())
+            return {};   // gone since it was listed; opened when it comes back
         openError = MidiInputs::describeOpenFailure (apiName, MidiInputs::labelFor (port.name), detail);
         return openError;
     }
@@ -347,14 +276,13 @@ void MidiOutputs::close()
     // the old output before replacing it. The sender's later timeout is harmless.
     releaseTestNote();
     // Waits for a message the sender is in the middle of, then closes.
-    std::unique_ptr<libremidi::midi_out> closing;
+    std::unique_ptr<MidiSystem::Output> closing;
     {
         std::lock_guard sending (outLock);
         closing = std::move (out);
         sink = {};
     }
-    if (closing)
-        closing->close_port();
+    closing.reset();   // closes it, outside the lock
     openHandle.clear();
 }
 
@@ -382,7 +310,7 @@ std::string MidiOutputs::choose (const std::optional<PortName>& name, const std:
 
 void MidiOutputs::reconcile()
 {
-    if (! observer || ! chosen)
+    if (! system || ! chosen)
         return;
 
     const auto live = livePorts();
