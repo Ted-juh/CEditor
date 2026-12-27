@@ -11,7 +11,7 @@ import {
   appendBatch, describeMidi, filterRows, formatTime, noteName, parseHex, ROW_LIMIT,
 } from '../src/Informant/midiDescribe.js';
 import { identityReply, currentPatchRequest } from '../src/Informant/interrogate.js';
-import { chosenOutput, outputStatus, portKey, testNote, tickMessage } from '../src/Informant/ports.js';
+import { chosenOutput, outputStatus, portKey, tickMessage } from '../src/Informant/ports.js';
 import { readInformantLicences } from '../vite.informant.config.js';
 import { EMBEDDED_PAGES } from '../scripts/embed-web.mjs';
 
@@ -214,17 +214,18 @@ test('the output picker says whether the output is open, waited for, or why not'
   assert.equal(outputStatus({ open: false, present: false }).text, 'not connected; opens when it is');
   const busy = 'Another program is using it.';
   assert.deepEqual(outputStatus({ open: false, present: true, error: busy }), { text: busy, ok: false, error: true });
-  assert.deepEqual(testNote, { on: [0x90, 60, 100], off: [0x80, 60, 0] });
 });
 
 test('the page asks the program for the output, thru and send by the names Main.cpp answers to', () => {
   const panel = readFileSync(path.join(pageFolder, 'OutputPanel.svelte'), 'utf8');
   const page = readFileSync(path.join(pageFolder, 'Informant.svelte'), 'utf8');
   const program = readFileSync(path.join(web, '..', 'informant', 'src', 'Main.cpp'), 'utf8');
-  for (const command of ['setOutput', 'send']) {
-    assert.match(panel, new RegExp(`call\\('${command}'`));
-    assert.match(program, new RegExp(`command == "${command}"`));
-  }
+  const bridge = readFileSync(path.join(pageFolder, 'bridge.js'), 'utf8');
+  assert.match(panel, /await playTestNote\(\)/);
+  assert.match(bridge, /tracked\('testNote'/);
+  assert.match(program, /command == "testNote"/);
+  assert.match(panel, /call\('setOutput'/);
+  assert.match(program, /command == "setOutput"/);
   assert.match(page, /call\('setThru'/);
   assert.match(program, /command == "setThru"/);
   assert.match(program, /addMember \("warning", loopWarning\(\)\)/);

@@ -1,6 +1,6 @@
 <script>
   import { onDestroy } from 'svelte';
-  import { call } from './bridge.js';
+  import { call, sendTracked } from './bridge.js';
   import { identityReply, identityRequest } from './interrogate.js';
 
   let { output, ports, profiles, paused } = $props();
@@ -14,6 +14,8 @@
   let devices = $state.raw(new Map());
   let timer;
   let deadline = 0;
+  let sentAt;
+  let early = [];
   const inputs = $derived(ports.filter(p => p.open));
   const unavailable = $derived(!output?.open || !inputs.length || paused || listening || busy);
   onDestroy(() => clearTimeout(timer));
@@ -25,6 +27,13 @@
       if (!input) continue;
       const reply = identityReply(message);
       if (!reply) continue;
+      // An unrelated identity reply can arrive while the request waits behind a dump.
+      // Hold candidates until we know when the sender actually called the driver.
+      if (sentAt == null) {
+        if (early.length <= 256) early.push(message);
+        continue;
+      }
+      if (message.t < sentAt) continue;
       pending.set(input.id, pending.has(input.id) ? null : reply.device);
       const label = input.label || input.displayName;
       const line = `${label} · ${reply.maker} · device ${reply.device}, family ${reply.family}, model ${reply.model}, version ${reply.version}`;
@@ -40,23 +49,34 @@
     if (!patch) {
       // A fast synth can answer before the bridge promise resolves.
       pending = new Map();
+      early = [];
+      sentAt = null;
       listening = true;
+      deadline = Infinity;
+    }
+    try {
+      if (patch) {
+        await call('send', { bytes: [...patch] });
+        note = 'Patch requested. Look for SysEx in the monitor.';
+        return;
+      }
+      sentAt = await sendTracked(identityRequest);
+      if (!Number.isFinite(sentAt)) throw new Error('Missing send time.');
+      if (early.length > 256) throw new Error('Too many identity replies. Try again with fewer inputs.');
+      receive({ messages: early });
       deadline = performance.now() + 2000;
       timer = setTimeout(() => {
         devices = pending;
         listening = false;
         if (!replies.length) note = 'No identity reply in two seconds.';
       }, 2000);
-    }
-    try {
-      await call('send', { bytes: patch ? [...patch] : identityRequest });
-      if (patch) note = 'Patch requested. Look for SysEx in the monitor.';
     } catch (e) {
       clearTimeout(timer);
       listening = false;
-      if (!patch) devices = new Map();
+      if (!patch) { devices = new Map(); replies = []; }
       error = e.message;
     } finally {
+      early = [];
       busy = false;
     }
   }
@@ -66,7 +86,7 @@
   <h2>Interrogate</h2>
   <button disabled={unavailable} onclick={() => ask(null)}>Who is there?</button>
   {#if listening}
-    <p>Listening for two seconds…</p>
+    <p>{busy ? 'Waiting for the output…' : 'Listening for two seconds…'}</p>
   {:else if paused}
     <p>Resume the monitor to ask for a reply.</p>
   {:else if !inputs.length || !output?.open}

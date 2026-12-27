@@ -26,6 +26,7 @@
 #include "PortSelection.h"
 #include "Settings.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -83,7 +84,13 @@ public:
 
     /** Queues one message for the output. Returns at once: why it cannot be sent, or an empty string
         when it is on its way (pageSendDone says how it went). */
-    std::string send (std::span<const uint8_t>);
+    using SendTime = std::chrono::steady_clock::time_point;
+    using Completion = std::function<void (std::string, SendTime)>;
+    // An individual completion replaces pageSendDone for this one queued message.
+    std::string send (std::span<const uint8_t>, Completion = {});
+
+    /** Play middle C. Complete after its release, including when the output closes early. */
+    std::string testNote (Completion);
 
     /** At most this many bytes from the page wait to go out; more is refused until they have. */
     static constexpr std::size_t pageQueueBytes = 4 << 20;
@@ -120,6 +127,8 @@ private:
     void install (std::unique_ptr<libremidi::midi_out>, Sink);
     std::string sendNow (std::span<const uint8_t>);   // with outLock held
     void runSender();
+    std::string enqueue (std::span<const uint8_t>, Completion, bool test);
+    void releaseTestNote();
 
     std::function<void()> portsChanged;
     std::function<void (std::string)> pageSendDone;
@@ -135,7 +144,7 @@ private:
     // into the MIDI system, because the inputs' callbacks take it.
     mutable std::mutex queueLock;
     std::condition_variable queueChanged;
-    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; };
+    struct Queued { uint64_t generation; std::vector<uint8_t> bytes; bool fromPage = false; Completion done {}; bool test = false; };
     std::deque<Queued> queue;
     std::size_t queuedBytes = 0;  // passed on by thru
     std::size_t pageBytes = 0;    // sent by the page
@@ -149,6 +158,9 @@ private:
     mutable std::mutex outLock;
     std::unique_ptr<libremidi::midi_out> out;
     Sink sink;                    // set instead of `out` by openForTests
+
+    Completion sounding;           // under outLock, only after a successful test note-on
+    SendTime noteStarted {};
 
     std::function<void()> pauseAfterTake;   // set before anything is forwarded
 

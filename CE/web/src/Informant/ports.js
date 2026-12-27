@@ -31,6 +31,3 @@ export function outputStatus(output) {
   if (!output.present) return { text: 'not connected; opens when it is', ok: false };
   return { text: 'not open', ok: false };
 }
-
-/** The bytes of a test note: middle C, then its release. */
-export const testNote = { on: [0x90, 60, 100], off: [0x80, 60, 0] };

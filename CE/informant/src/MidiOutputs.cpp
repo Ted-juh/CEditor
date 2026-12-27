@@ -64,22 +64,45 @@ MidiOutputs::~MidiOutputs()
 
 void MidiOutputs::runSender()
 {
+    std::optional<SendTime> releaseAt;
     std::unique_lock guard (queueLock);
     for (;;)
     {
-        queueChanged.wait (guard, [this] { return stopping || ! queue.empty(); });
+        // Keep forwarding thru while the note sounds. A continuous stream must not
+        // starve its release, and an empty queue must still wake for the deadline.
+        auto ready = [this] { return stopping || ! queue.empty(); };
+        if (releaseAt)
+            queueChanged.wait_until (guard, *releaseAt, ready);
+        else
+            queueChanged.wait (guard, ready);
         if (stopping)
             return;
+        if (releaseAt && std::chrono::steady_clock::now() >= *releaseAt)
+        {
+            releaseAt.reset();
+            guard.unlock();
+            releaseTestNote();
+            guard.lock();
+            continue;
+        }
 
         auto next = std::move (queue.front());
         queue.pop_front();
         (next.fromPage ? pageBytes : queuedBytes) -= next.bytes.size();
+        SendTime started {};
+        auto done = [&] (std::string problem)
+        {
+            if (next.done)
+                next.done (std::move (problem), started);
+            else if (pageSendDone)
+                pageSendDone (std::move (problem));
+        };
         if (next.generation != generation)
         {
-            if (next.fromPage && pageSendDone)
+            if (next.fromPage)
             {
                 guard.unlock();
-                pageSendDone (describeChangedBeforeSent());
+                done (describeChangedBeforeSent());
                 guard.lock();
             }
             continue;   // queued for an output that has since changed
@@ -102,16 +125,28 @@ void MidiOutputs::runSender()
                 std::lock_guard look (queueLock);
                 stillMeant = next.generation == generation && outputOpen;
             }
-            if (stillMeant)
+            if (stillMeant && next.test && sounding)
+                error = "A test note is already playing.";
+            else if (stillMeant)
+            {
+                if (next.done)
+                    started = std::chrono::steady_clock::now();
                 error = sendNow (next.bytes);
+                if (next.test && error.empty())
+                {
+                    sounding = std::move (next.done);
+                    noteStarted = started;
+                    releaseAt = std::chrono::steady_clock::now() + std::chrono::milliseconds (300);
+                }
+            }
             else
                 error = describeChangedBeforeSent();
         }
 
         if (next.fromPage)
         {
-            if (pageSendDone)
-                pageSendDone (error.empty() ? error : "The output did not take the message: " + error);
+            if (! next.test || ! error.empty())
+                done (error.empty() ? error : "The output did not take the message: " + error);
             guard.lock();
             continue;
         }
@@ -279,6 +314,23 @@ std::string MidiOutputs::openPort (const LivePort& port)
     return {};
 }
 
+void MidiOutputs::releaseTestNote()
+{
+    Completion done;
+    std::string error;
+    SendTime started;
+    {
+        std::lock_guard sending (outLock);
+        if (! sounding)
+            return;
+        done.swap (sounding);
+        started = noteStarted;
+        constexpr uint8_t off[] { 0x80, 60, 0 };
+        error = sendNow (off);
+    }
+    done (error.empty() ? error : "Could not release the test note: " + error, started);
+}
+
 void MidiOutputs::close()
 {
     {
@@ -291,6 +343,9 @@ void MidiOutputs::close()
         std::erase_if (queue, [] (const Queued& q) { return ! q.fromPage; });
         queuedBytes = 0;
     }
+    // No new sends can start on this generation. Finish any sounding note on
+    // the old output before replacing it. The sender's later timeout is harmless.
+    releaseTestNote();
     // Waits for a message the sender is in the middle of, then closes.
     std::unique_ptr<libremidi::midi_out> closing;
     {
@@ -410,7 +465,20 @@ std::set<int> MidiOutputs::getThruInputs() const
     return thruIds;
 }
 
-std::string MidiOutputs::send (std::span<const uint8_t> bytes)
+std::string MidiOutputs::send (std::span<const uint8_t> bytes, Completion done)
+{
+    return enqueue (bytes, std::move (done), false);
+}
+
+std::string MidiOutputs::testNote (Completion done)
+{
+    if (! done)
+        return "Missing test note completion.";
+    constexpr uint8_t on[] { 0x90, 60, 100 };
+    return enqueue (on, std::move (done), true);
+}
+
+std::string MidiOutputs::enqueue (std::span<const uint8_t> bytes, Completion done, bool test)
 {
     if (bytes.empty())
         return "There is nothing to send.";
@@ -420,7 +488,7 @@ std::string MidiOutputs::send (std::span<const uint8_t> bytes)
             return chosen ? describeNotOpen (MidiInputs::labelFor (*chosen)) : describeNothingChosen();
         if (pageBytes + bytes.size() > pageQueueBytes)
             return describeStillSending();
-        queue.push_back ({ generation, std::vector<uint8_t> (bytes.begin(), bytes.end()), true });
+        queue.push_back ({ generation, std::vector<uint8_t> (bytes.begin(), bytes.end()), true, std::move (done), test });
         pageBytes += bytes.size();
     }
     queueChanged.notify_one();

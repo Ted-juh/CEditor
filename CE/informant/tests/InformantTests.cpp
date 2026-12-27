@@ -406,6 +406,59 @@ static void aMessageTakenForOneOutputNeverReachesTheNext()
     CHECK (sentTo == std::vector<std::string> ({ "B:11" }));
 }
 
+static void testNoteStaysOnItsOutput()
+{
+    using namespace std::chrono_literals;
+    std::mutex lock;
+    std::condition_variable changed;
+    std::vector<std::vector<uint8_t>> a, b;
+    std::vector<std::string> answers;
+    auto record = [&] (auto& messages)
+    {
+        return [&] (std::span<const uint8_t> bytes)
+        {
+            std::lock_guard guard (lock);
+            messages.emplace_back (bytes.begin(), bytes.end());
+            changed.notify_all();
+            return std::string();
+        };
+    };
+    auto done = [&] (std::string error, MidiOutputs::SendTime)
+    {
+        std::lock_guard guard (lock);
+        answers.push_back (error);
+        changed.notify_all();
+    };
+    const std::vector<std::vector<uint8_t>> pair { { 0x90, 60, 100 }, { 0x80, 60, 0 } };
+    MidiOutputs outputs ({});
+    outputs.openForTests (record (a));
+    CHECK (outputs.testNote (done).empty());
+    {
+        std::unique_lock guard (lock);
+        CHECK (changed.wait_for (guard, 2s, [&] { return ! a.empty(); }));
+    }
+    outputs.openForTests (record (b));
+    {
+        std::lock_guard guard (lock);
+        CHECK (a == pair && b.empty());
+        CHECK (answers.size() == 1 && answers.front().empty());
+    }
+    // The previous deadline must not release a second note early on the new output.
+    auto start = std::chrono::steady_clock::now();
+    CHECK (outputs.testNote (done).empty());
+    {
+        std::unique_lock guard (lock);
+        CHECK (changed.wait_for (guard, 2s, [&] { return answers.size() == 2; }));
+        CHECK (std::chrono::steady_clock::now() - start >= 300ms);
+        CHECK (a == pair && b == pair && answers.size() == 2 && answers.back().empty());
+    }
+    outputs.openForTests ([] (std::span<const uint8_t>) { return std::string ("refused"); });
+    CHECK (outputs.testNote (done).empty());
+    std::unique_lock guard (lock);
+    CHECK (changed.wait_for (guard, 2s, [&] { return answers.size() == 3; }));
+    CHECK (! answers.empty() && answers.back().find ("refused") != std::string::npos);
+}
+
 static void aSendFromThePageNeverWaitsForTheDriver()
 {
     // A Stash patch over a 5-pin cable takes seconds; the window must not wait. send() returns at
@@ -435,7 +488,15 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     const std::vector<uint8_t> patch (100 * 1024, 0x10), refused { 0xF0, 0x7F, 0xF7 };
     auto started = std::chrono::steady_clock::now();
     CHECK (outputs.send (patch).empty());
-    CHECK (outputs.send (refused).empty());
+    MidiOutputs::SendTime sentAt {};
+    auto tracked = [&] (std::string error, MidiOutputs::SendTime when)
+    {
+        std::lock_guard g (m);
+        sentAt = when;
+        answers.push_back ("tracked: " + error);
+        cv.notify_all();
+    };
+    CHECK (outputs.send (refused, tracked).empty());
     {
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
@@ -445,6 +506,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     // Too much waiting: refused at once, with words for the page.
     const std::vector<uint8_t> huge (MidiOutputs::pageQueueBytes, 0x10);
     CHECK (outputs.send (huge) == MidiOutputs::describeStillSending());
+    const auto beforeRelease = std::chrono::steady_clock::now();
 
     {
         std::lock_guard g (m);
@@ -454,8 +516,9 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     {
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (sentAt >= beforeRelease);
         CHECK (answers.size() == 2 && answers[0].empty()
-               && answers[1] == "The output did not take the message: refused");
+               && answers[1] == "tracked: The output did not take the message: refused");
     }
 
     // Queued, then the output goes before it is sent: answered, and not sent anywhere.
@@ -470,7 +533,7 @@ static void aSendFromThePageNeverWaitsForTheDriver()
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return blocked; }));
     }
-    CHECK (outputs.send (patch).empty());   // waits behind the first
+    CHECK (outputs.send (patch, tracked).empty());   // waits behind the first
     std::thread change ([&] { outputs.choose (std::nullopt); });
     std::this_thread::sleep_for (50ms);
     {
@@ -482,8 +545,9 @@ static void aSendFromThePageNeverWaitsForTheDriver()
     {
         std::unique_lock g (m);
         CHECK (cv.wait_for (g, 2s, [&] { return answers.size() == 2; }));
+        CHECK (sentAt == MidiOutputs::SendTime {});
         CHECK (answers.size() == 2 && answers[0].empty()
-               && answers[1] == "The output changed before the message went, so it was not sent.");
+               && answers[1] == "tracked: The output changed before the message went, so it was not sent.");
     }
 }
 
@@ -836,6 +900,7 @@ int main()
     thruNeverWaitsForASlowOutput();
     thruPassesMessagesOnInOrder();
     aMessageTakenForOneOutputNeverReachesTheNext();
+    testNoteStaysOnItsOutput();
     aSendFromThePageNeverWaitsForTheDriver();
 
     std::printf ("%d of %d checks passed\n", checks - failures, checks);

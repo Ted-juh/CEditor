@@ -1,8 +1,8 @@
 <script>
   // The output: where MIDI thru goes, and what Send uses (CE/informant/src/MidiOutputs.h).
   // One output at a time; the inputs that pass on to it are ticked "Thru" in the inputs list.
-  import { call } from './bridge.js';
-  import { chosenOutput, outputStatus, portKey, testNote } from './ports.js';
+  import { call, playTestNote } from './bridge.js';
+  import { chosenOutput, outputStatus, portKey } from './ports.js';
 
   // `programState`, not `state`: a variable called state would make $state below a store read.
   let { programState, onstate, onerror } = $props();
@@ -34,9 +34,7 @@
     sending = true;
     onerror('');
     try {
-      await call('send', { bytes: testNote.on });
-      await new Promise((done) => setTimeout(done, 300));
-      await call('send', { bytes: testNote.off });
+      await playTestNote();
     } catch (e) {
       onerror(e.message);
     } finally {
