@@ -177,21 +177,41 @@ try {
     assert.ok(Math.max(...pulse) / Math.min(...pulse) > 1.02, `${Math.min(...pulse)} to ${Math.max(...pulse)}`);
   });
   const knockRest = (await now([ids.Knock]))[0];
-  await startFrames([ids.Knock], 600);
-  await page.mouse.click(...(await centre(ids.Knock)));
-  await page.mouse.move(5, 5);
-  const knock = groupOf(await frames(600), 0).map((g) => g.width - knockRest.width);
-  // Settled is read once the knock has stopped, not at the end of the 600 ms window: on a busy page
-  // the click came late into it, and the window ended mid-knock (CI, 2026-12-14; 4x CPU throttling).
-  // Stopped: the same width read twice 200 ms apart, within three seconds.
-  let knockAfter = (await now([ids.Knock]))[0].width - knockRest.width;
-  for (let tries = 0; tries < 15; tries += 1) {
-    await page.waitForTimeout(200);
-    const next = (await now([ids.Knock]))[0].width - knockRest.width;
-    const still = Math.abs(next - knockAfter) < 0.05;
-    knockAfter = next;
-    if (still) break;
+  // A slow frame can miss an entire knock or the top of a beat pulse.
+  // Measure the triggered animation along its timeline, then let it play.
+  async function animatedWidths(id, trigger, { waitForRest = false } = {}) {
+    await page.evaluate(({ selector, waitForRest }) => {
+      window.__meterWidths = null;
+      const meter = document.querySelector(selector);
+      const existing = new Set(meter.getAnimations());
+      const observer = new MutationObserver(() => {
+        const motion = meter.getAnimations().find(a => !existing.has(a) && a.animationName?.startsWith('ce-kf-'));
+        if (!motion) return;
+        observer.disconnect();
+        motion.pause();
+        const widths = [];
+        const duration = motion.effect.getTiming().duration;
+        for (let t = 0; t < duration; t += 20) {
+          motion.currentTime = t;
+          widths.push(meter.getBoundingClientRect().width);
+        }
+        motion.currentTime = 0;
+        motion.play();
+        // Only Knock must settle. The next beat can replace a pulse.
+        if (!waitForRest) window.__meterWidths = widths;
+        else motion.finished.then(() => { window.__meterWidths = widths; });
+      });
+      observer.observe(meter, { attributes: true });
+    }, { selector: inPreview(id), waitForRest });
+    await trigger();
+    const widths = await page.waitForFunction(() => window.__meterWidths);
+    return widths.jsonValue();
   }
+  const knock = (await animatedWidths(ids.Knock, async () => {
+    await page.mouse.click(...(await centre(ids.Knock)));
+    await page.mouse.move(5, 5);
+  }, { waitForRest: true })).map(width => width - knockRest.width);
+  const knockAfter = (await now([ids.Knock]))[0].width - knockRest.width;
   check('Attention: a click knocks Knock, and it settles', () => {
     assert.ok(Math.max(...knock.map(Math.abs)) > 0.5, fmt(knock));
     assert.ok(Math.abs(knockAfter) < 0.3, `${fmt(knock)}, then ${knockAfter.toFixed(2)}`);
@@ -202,9 +222,7 @@ try {
   const look = groupOf(await frames(4600), 0).map((g) => g.y - lookRest.y);
   check('Attention: Look here jumps when its script plays it', () => assert.ok(Math.min(...look) < -6, fmt([Math.min(...look)])));
   const beatRest = (await now([ids.BeatPulse]))[0];
-  await startFrames([ids.BeatPulse], 1400);
-  await transport(true);
-  const beat = groupOf(await frames(1400), 0).map((g) => g.width / beatRest.width);
+  const beat = (await animatedWidths(ids.BeatPulse, () => transport(true))).map(width => width / beatRest.width);
   await transport(false);
   check('Attention: Beat pulse swells on the transport\'s beats', () => assert.ok(Math.max(...beat) > 1.03, fmt([Math.max(...beat)])));
 
