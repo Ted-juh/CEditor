@@ -66,6 +66,10 @@ Wine with 64-bit support and Node.js. Run `npm ci` in `CE/web` first. From the r
 `bash tools/scripts/windows-cross-check.sh`. An optional directory argument replaces
 `build/windows-cross` for the builds and separate Wine prefix.
 
+Run `bash tools/scripts/windows-cross-check.sh --hostage [output-directory]` for
+the seven hardware-free CTRL49 tests and Mach-O architecture tests alone.
+The script starts Wine in the repository root to read the Screen Lab designs.
+
 The Windows tests load the CLAP module, process audio and MIDI, and check the VST3 factory.
 INFOrmant runs its native tests with simulated MIDI. Wine does not cover MSVC, WebView2,
 physical WinMM devices or a DAW. Use the native Windows builds for those checks.

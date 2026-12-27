@@ -2,6 +2,15 @@
 # Linux to Windows x64. Keep the build and Wine prefix separate from native builds.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+hostage=false
+if [[ ${1:-} == --hostage ]]; then
+    hostage=true
+    shift
+fi
+if (( $# > 1 )) || [[ ${1:-} == -* ]]; then
+    echo "Usage: $0 [--hostage] [output-directory]" >&2
+    exit 2
+fi
 mkdir -p "${1:-build/windows-cross}"
 out=$(realpath "${1:-build/windows-cross}")
 wine=$(command -v wine64 || command -v wine || echo /usr/lib/wine/wine64)
@@ -32,6 +41,42 @@ for dll in libstdc++-6.dll libwinpthread-1.dll; do
     dir=$(dirname "$(realpath "$path")")
     export WINEPATH="Z:${dir//\//\\}${WINEPATH:+;$WINEPATH}"
 done
+
+if [[ $hostage == true ]]; then
+    # Only the eight hardware-free tests. The existing Windows PanelScan tools
+    # use VST3 SDK headers under JUCE/. The PanelScan test uses only standard C++.
+    build="$out/hostage"
+    mkdir -p "$build"
+    surface=CE/src/ControlSurface
+    for unit in Ctrl49Protocol Ctrl49Reducer Ctrl49Session Ctrl49StagePages \
+                Ctrl49RackDisplay Ctrl49PerformanceDisplay SurfaceBrowse; do
+        "$cxx" -std=c++23 -ICE/src -c "$surface/$unit.cpp" -o "$build/$unit.o"
+    done
+
+    run_test() {
+        local name=$1 standard=c++23
+        if [[ $name == MachOArchitectures ]]; then standard=c++20; fi
+        shift
+        echo "Checking $name"
+        "$cxx" "-std=$standard" -ICE/src "CE/tests/${name}Tests.cpp" "$@" -o "$build/$name.exe"
+        "$wine" "$build/$name.exe"
+    }
+
+    # Wine starts in the repository root. Keep the lab path relative so its
+    # sibling Lua sources can be read even when the checkout path has spaces.
+    protocol="$build/Ctrl49Protocol.o"
+    reducer=("$protocol" "$build/Ctrl49Reducer.o" "$build/Ctrl49Session.o")
+    run_test Ctrl49Protocol "$protocol"
+    run_test Ctrl49Reducer "${reducer[@]}"
+    run_test Ctrl49ScreenLab '-DCTRL49_LAB_DIR="tools/ctrl49/screen-lab"'
+    run_test Ctrl49PanelScan
+    run_test Ctrl49StagePages "$build/Ctrl49StagePages.o"
+    run_test Ctrl49RackDisplay "${reducer[@]}" "$build/Ctrl49RackDisplay.o" \
+        "$build/Ctrl49PerformanceDisplay.o" "$build/SurfaceBrowse.o"
+    run_test Ctrl49Preset "$protocol"
+    run_test MachOArchitectures
+    exit 0
+fi
 
 for project in plugin-probe informant; do
     if [[ $project == informant ]]; then
