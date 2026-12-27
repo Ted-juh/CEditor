@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { validateScript } from '../src/CE_Application/scripting/scriptValidate.js';
+import { validateScript, validateScripts } from '../src/CE_Application/scripting/scriptValidate.js';
 
 const hasHandlerWarning = (problems) =>
   problems.some((p) => /no function .*is defined/.test(p.message));
@@ -173,4 +173,26 @@ test('on() is only the on() there is: ce.panel.on\'s argument is not read as an 
   assert.equal(events('lua', 'function onValueChanged(v)\n  ce.core.on("Cutoff", "valueChangd", f)\nend').length, 1);
   assert.equal(events('lua', 'function onValueChanged(v)\n  on("Cutoff", "valueChangd", f)\nend').length, 1);
   assert.equal(events('cpp', '[](CeContext& ctx, const CeEvent& e) {\n  ctx.on("Cutoff", "valueChangd", f);\n}').length, 1);
+});
+
+test('a validation pass scans panel sources once and refreshes diagnostics on the next edit', () => {
+  const scripts = ['ce.time', 'ce.midi.sendCC(1, 74, 80)', 'ce.time'].map((source) => ({
+    source, language: 'lua', scope: 'panel',
+  }));
+  let scans = 0;
+  const panel = {
+    get scripts() { scans += 1; return scripts; },
+    controls: [],
+  };
+  const pass = validateScripts(scripts, panel);
+  assert.equal(scans, 1);
+  assert.deepEqual(pass, scripts.map((script) => ({ script, problems: validateScript(script, panel) })));
+
+  panel.scripting = { modules: [] };
+  const gated = () => validateScripts(scripts, panel)[0].problems.find((p) => p.message.startsWith('Uses '));
+  assert.match(gated().message, /ce\.time/);
+  scripts[0].source = 'ce.midi.sendCC(1, 74, 80)';
+  assert.match(gated().message, /ce\.midi/);
+  panel.scripting.modules = ['ce.midi'];
+  assert.equal(gated(), undefined);
 });
