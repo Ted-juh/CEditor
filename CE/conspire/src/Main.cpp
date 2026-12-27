@@ -6,6 +6,7 @@
 // the Vite dev server instead. CONSPIRE_LOG=1 writes what happens to stderr.
 
 #include "Bridge.h"
+#include "Platform.h"
 #include "Session.h"
 
 #include "cb/Files.h"
@@ -81,7 +82,13 @@ public:
             [] (int ms, std::function<void()> work)
             {
                 choc::messageloop::setTimeout (ms, [work = std::move (work)] { work(); });
-            } });
+            },
+            [this] (const conspire::DialogRequest& request)
+            {
+                return conspire::runFileDialog (window ? window->getWindowHandle() : nullptr, request);
+            },
+            [] (const fs::path& file) { conspire::revealInFileManager (file); },
+            [this] (double factor) { if (webview) webview->setZoom (factor); } });
 
         window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { 60, 60, 1440, 900 });
         window->setWindowTitle ("CONspire");

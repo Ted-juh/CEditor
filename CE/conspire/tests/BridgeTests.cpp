@@ -34,6 +34,9 @@ struct Fixture
     std::deque<Sent> sent;
     conspire::Bridge bridge { [this] (const std::string& s) { sent.push_back (decode (s)); } };
     std::deque<std::function<void()>> scheduled;
+    std::deque<std::vector<std::filesystem::path>> answers; // what the next dialogs return
+    std::vector<conspire::DialogRequest> asked;
+    double zoom = 0;
     int quits = 0;
     std::filesystem::path folder;
     std::unique_ptr<conspire::Session> session;
@@ -43,7 +46,17 @@ struct Fixture
         bridge.pageReady();
         session = std::make_unique<conspire::Session> (bridge, folder, conspire::Session::Host {
             [this] { ++quits; },
-            [this] (int, std::function<void()> work) { scheduled.push_back (std::move (work)); } });
+            [this] (int, std::function<void()> work) { scheduled.push_back (std::move (work)); },
+            [this] (const conspire::DialogRequest& r)
+            {
+                asked.push_back (r);
+                if (answers.empty()) return std::vector<std::filesystem::path> {};
+                auto a = answers.front();
+                answers.pop_front();
+                return a;
+            },
+            {},
+            [this] (double f) { zoom = f; } });
     }
 
     void send (const std::string& name, const cv::Value& payload) { bridge.receive (name, cv::write (payload)); }
@@ -146,6 +159,68 @@ int main()
         f.send ("requestFileInfo", cv::Value (cv::Object { { "filePath", cb::utf8FromPath (panel) } }));
         s = f.take();
         check (s.name == "fileInfo" && s.payload.find ("size")->asInt() == 7 && s.payload.find ("modified")->asString().size() == 24, "file info");
+    }
+
+    // Dialogs: what the person chooses becomes theirs to read and write, with the right suffix.
+    {
+        Fixture f (root / "dialogs");
+        const auto chosen = root / "Bass";
+        f.answers.push_back ({ chosen });
+        f.send ("savePanelAs", cv::Value (cv::Object { { "panelId", "p" }, { "data", "{}" } }));
+        auto s = f.take();
+        check (s.name == "panelSaved" && s.payload.find ("ok")->asBool() && s.payload.find ("name")->asString() == "Bass",
+               "save as adds .conspire");
+        check (f.asked.back().save && f.asked.back().filters.front().suffixes.front() == ".conspire", "asked for a panel");
+        check (cb::readFile (root / "Bass.conspire") == std::string ("{}"), "save as wrote it");
+        f.send ("savePanel", cv::Value (cv::Object { { "panelId", "p" }, { "filePath", cb::utf8FromPath (root / "Bass.conspire") }, { "data", "{\"v\":2}" } }));
+        check (f.take().payload.find ("ok")->asBool(), "and may save there again");
+
+        f.send ("savePanelAs", cv::Value (cv::Object { { "panelId", "p" }, { "data", "{}" } }));
+        check (f.sent.empty(), "cancel says nothing");
+
+        f.answers.push_back ({ root / "Lead.json" });
+        f.send ("saveTypedDocumentAs", cv::Value (cv::Object { { "requestId", "t1" }, { "kind", "ctrl49Screen" }, { "data", "[1]" } }));
+        s = f.take();
+        check (s.name == "typedDocumentResult" && s.payload.find ("name")->asString() == "Lead.assignment.json"
+               && s.payload.find ("ok")->asBool(), "typed suffix: Lead.json becomes Lead.assignment.json");
+        f.send ("saveTypedDocumentAs", cv::Value (cv::Object { { "requestId", "t2" }, { "kind", "nonsense" }, { "data", "x" } }));
+        s = f.take();
+        check (! s.payload.find ("ok")->asBool() && ! s.payload.find ("cancelled")->asBool(), "unknown kind refused");
+        f.send ("openTypedDocument", cv::Value (cv::Object { { "requestId", "t3" }, { "kind", "scenePreset" } }));
+        s = f.take();
+        check (s.payload.find ("cancelled")->asBool(), "cancelled open says so");
+
+        cb::writeFileAtomically (root / "Keys.cescript.json", "{\"w\":1}");
+        f.answers.push_back ({ root / "Keys.cescript.json" });
+        f.send ("openScriptWorkspace", {});
+        s = f.take();
+        check (s.name == "scriptWorkspaceOpened" && s.payload.find ("name")->asString() == "Keys"
+               && s.payload.find ("data")->asString() == "{\"w\":1}", "script workspace opened with its text");
+
+        f.answers.push_back ({ root / "shot" });
+        f.send ("savePictureAs", cv::Value (cv::Object { { "suggestedName", "a/b" }, { "data", "data:image/png;base64," + cb::toBase64 ("PNGDATA") } }));
+        s = f.take();
+        check (s.payload.find ("ok")->asBool() && cb::readFile (root / "shot.png") == std::string ("PNGDATA"), "picture saved as bytes");
+        check (f.asked.back().suggestedName == "a_b" && f.asked.back().startIn == conspire::StartFolder::pictures, "safe name, pictures folder");
+
+        f.answers.push_back ({ root / "knob.svg" });
+        f.send ("browseImage", cv::Value (cv::Object { { "requestId", "i1" }, { "patterns", "*.svg;*.png;../evil;*.p\\ng" } }));
+        s = f.take();
+        check (f.asked.back().filters.front().suffixes == std::vector<std::string> { ".svg", ".png" }, "only plain patterns kept");
+        check (s.name == "imageBrowsed" && s.payload.find ("requestId")->asString() == "i1", "image browsed");
+
+        cb::writeFileAtomically (root / "Inter-Variable.ttf", "F");
+        cb::writeFileAtomically (root / "Plain.otf", "F");
+        f.answers.push_back ({ root / "Inter-Variable.ttf", root / "Plain.otf", root / "gone.ttf" });
+        f.send ("importFonts", {});
+        s = f.take();
+        check (s.payload.asArray().size() == 2 && s.payload.asArray()[0].find ("supportsWeight")->asBool()
+               && ! s.payload.asArray()[1].find ("supportsWeight")->asBool(), "two fonts, one variable");
+        f.send ("requestFileData", cv::Value (cv::Object { { "requestId", "r" }, { "filePath", cb::utf8FromPath (root / "Plain.otf") } }));
+        check (f.take().payload.find ("mimeType")->asString() == "font/otf", "an imported font is readable");
+
+        f.send ("setInterfaceZoom", cv::Value (cv::Object { { "factor", 5 } }));
+        check (f.zoom == 2.0, "zoom held to 2");
     }
 
     // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.

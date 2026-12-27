@@ -49,7 +49,7 @@ else()
     target_compile_options (conspire_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
 endif()
 
-add_executable (CONspire WIN32 MACOSX_BUNDLE src/Main.cpp)
+add_executable (CONspire WIN32 MACOSX_BUNDLE src/Main.cpp src/Platform.cpp)
 target_link_libraries (CONspire PRIVATE conspire_core conspire_choc)
 if (MSVC)
     target_link_options (CONspire PRIVATE /ENTRY:mainCRTStartup)

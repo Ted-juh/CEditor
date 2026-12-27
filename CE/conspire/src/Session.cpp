@@ -52,6 +52,49 @@ Session::Session (Bridge& b, std::filesystem::path dataFolder, Host h)
     bridge.on ("openPanelFile", [this] (const cv::Value& p) { openPanelFile (p); });
     bridge.on ("requestFileInfo", [this] (const cv::Value& p) { requestFileInfo (p); });
     bridge.on ("requestFileData", [this] (const cv::Value& p) { requestFileData (p); });
+
+    bridge.on ("savePanelAs", [this] (const cv::Value& p) { savePanelAs (p); });
+    bridge.on ("openPanel", [this] (const cv::Value&) { openPanel(); });
+    bridge.on ("saveScriptWorkspaceAs", [this] (const cv::Value& p) { saveScriptWorkspace (p, true); });
+    bridge.on ("saveScriptWorkspace", [this] (const cv::Value& p) { saveScriptWorkspace (p, false); });
+    bridge.on ("openScriptWorkspace", [this] (const cv::Value&)
+    {
+        const auto file = chooseOne (openRequest ("Open Script Workspace",
+                                       { { "Script workspaces", { ".cescript.json", ".json" } } }));
+        if (! file.empty())
+        {
+            access.grantDocument (file);
+            openScriptWorkspace (file, cb::utf8FromPath (file));
+        }
+    });
+    bridge.on ("openScriptWorkspaceFile", [this] (const cv::Value& p)
+    {
+        const auto filePath = text (p, "filePath");
+        const auto file = absolutePath (filePath);
+        if (! file.empty() && access.canRead (file))
+            openScriptWorkspace (file, filePath);
+    });
+    bridge.on ("savePanelPackageAs", [this] (const cv::Value& p) { savePanelPackageAs (p); });
+    bridge.on ("openPanelPackage", [this] (const cv::Value&) { openPanelPackage(); });
+    bridge.on ("saveTypedDocumentAs", [this] (const cv::Value& p) { saveTypedDocument (p, true); });
+    bridge.on ("saveTypedDocument", [this] (const cv::Value& p) { saveTypedDocument (p, false); });
+    bridge.on ("openTypedDocument", [this] (const cv::Value& p) { openTypedDocument (p); });
+    bridge.on ("savePictureAs", [this] (const cv::Value& p) { savePictureAs (p); });
+    bridge.on ("browseImage", [this] (const cv::Value& p) { browseImage (p); });
+    bridge.on ("importFonts", [this] (const cv::Value&) { importFonts(); });
+    bridge.on ("revealFile", [this] (const cv::Value& p)
+    {
+        if (auto file = absolutePath (text (p, "filePath")); ! file.empty() && host.reveal)
+            host.reveal (file);
+    });
+    bridge.on ("setInterfaceZoom", [this] (const cv::Value& p)
+    {
+        double factor = 1.0;
+        if (auto* f = p.find ("factor"); f != nullptr && f->isNumber())
+            factor = f->asNumber();
+        if (host.setZoom)
+            host.setZoom (factor < 0.5 ? 0.5 : factor > 2.0 ? 2.0 : factor);
+    });
 }
 
 void Session::loadSettings()
@@ -233,6 +276,339 @@ void Session::requestFileData (const cv::Value& payload)
         { "mimeType", mimeType },
         { "byteSize", static_cast<long long> (bytes->size()) },
         { "data", "data:" + mimeType + ";base64," + cb::toBase64 (*bytes) } }));
+}
+
+namespace
+{
+    std::string stem (const std::filesystem::path& file, const std::string& suffix)
+    {
+        auto name = cb::utf8FromPath (file.filename());
+        if (name.size() > suffix.size())
+        {
+            auto tail = name.substr (name.size() - suffix.size());
+            for (auto& c : tail) if (c >= 'A' && c <= 'Z') c = char (c - 'A' + 'a');
+            if (tail == suffix)
+                return name.substr (0, name.size() - suffix.size());
+        }
+        return cb::utf8FromPath (file.stem());
+    }
+
+    struct TypedKind { const char* id; const char* title; const char* suffix; };
+    // The page names a kind, never a pattern or a folder, and only these exist.
+    constexpr TypedKind typedKinds[] = {
+        { "ctrl49Screen",    "CTRL49 Screen",    ".assignment.json" }, // the file the CTRL49 bridge loads
+        { "animationPreset", "Animation Preset", ".mo-anim" },
+        { "scenePreset",     "Scene Preset",     ".cescene" },
+    };
+    const TypedKind* typedKind (const std::string& id)
+    {
+        for (auto& k : typedKinds)
+            if (id == k.id)
+                return &k;
+        return nullptr;
+    }
+
+    // A name the person typed, made safe to be a file name on every system.
+    std::string legalFileName (std::string name)
+    {
+        for (auto& c : name)
+            if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|'
+                || static_cast<unsigned char> (c) < 32)
+                c = '_';
+        while (! name.empty() && (name.back() == ' ' || name.back() == '.'))
+            name.pop_back();
+        return name;
+    }
+}
+
+std::filesystem::path withSuffix (const std::filesystem::path& file, const std::string& suffix)
+{
+    auto name = cb::utf8FromPath (file.filename());
+    auto lower = name;
+    for (auto& c : lower) if (c >= 'A' && c <= 'Z') c = char (c - 'A' + 'a');
+    if (lower.size() >= suffix.size() && lower.compare (lower.size() - suffix.size(), suffix.size(), suffix) == 0)
+        return file;
+    // "Lead.json" for ".assignment.json": the dialog added the last part of the suffix itself.
+    if (const auto last = suffix.rfind ('.'); last != 0 && last != std::string::npos)
+    {
+        const auto tail = suffix.substr (last);
+        if (lower.size() > tail.size() && lower.compare (lower.size() - tail.size(), tail.size(), tail) == 0)
+            name.resize (name.size() - tail.size());
+    }
+    return file.parent_path() / cb::pathFromUtf8 (name + suffix);
+}
+
+std::filesystem::path Session::chooseOne (const DialogRequest& request)
+{
+    if (! host.chooseFiles)
+        return {};
+    auto chosen = host.chooseFiles (request);
+    return chosen.empty() ? std::filesystem::path() : chosen.front();
+}
+
+void Session::savePanelAs (const cv::Value& payload)
+{
+    auto file = chooseOne (saveRequest ("Save Panel As", { { "Panels", { ".conspire" } } }));
+    if (file.empty())
+        return;
+    file = withSuffix (file, ".conspire");
+    access.grantDocument (file);
+    // Reported, not dropped: the editor clears the modified mark on this event.
+    bridge.emit ("panelSaved", cv::Value (cv::Object {
+        { "panelId", text (payload, "panelId") },
+        { "filePath", cb::utf8FromPath (file) },
+        { "name", stem (file, ".conspire") },
+        { "ok", cb::writeFileAtomically (file, text (payload, "data")) } }));
+}
+
+void Session::openPanel()
+{
+    const auto file = chooseOne (openRequest ("Open Panel", { { "Panels", { ".conspire" } } }));
+    std::error_code error;
+    if (file.empty() || ! std::filesystem::is_regular_file (file, error))
+        return;
+    access.grantDocument (file);
+    bridge.emit ("panelOpened", cv::Value (cv::Object {
+        { "filePath", cb::utf8FromPath (file) },
+        { "name", stem (file, ".conspire") },
+        { "byteSize", static_cast<long long> (std::filesystem::file_size (file, error)) },
+        { "deferredData", true } }));
+}
+
+void Session::saveScriptWorkspace (const cv::Value& payload, bool askWhere)
+{
+    const std::string suffix = ".cescript.json";
+    std::filesystem::path file;
+    if (askWhere)
+    {
+        file = chooseOne (saveRequest ("Save Script Workspace As", { { "Script workspaces", { suffix } } }));
+        if (file.empty())
+            return;
+        file = withSuffix (file, suffix);
+        access.grantDocument (file);
+    }
+    else
+    {
+        file = absolutePath (text (payload, "filePath"));
+        if (file.empty())
+            return;
+    }
+    const bool ok = (askWhere || access.canWrite (file)) && cb::writeFileAtomically (file, text (payload, "data"));
+    bridge.emit ("scriptWorkspaceSaved", cv::Value (cv::Object {
+        { "documentId", text (payload, "documentId") },
+        { "filePath", askWhere ? cb::utf8FromPath (file) : text (payload, "filePath") },
+        { "name", stem (file, suffix) },
+        { "ok", ok } }));
+}
+
+void Session::openScriptWorkspace (const std::filesystem::path& file, const std::string& filePath)
+{
+    auto data = cb::readFile (file);
+    if (! data)
+        return;
+    bridge.emit ("scriptWorkspaceOpened", cv::Value (cv::Object {
+        { "filePath", filePath },
+        { "name", stem (file, ".cescript.json") },
+        { "byteSize", static_cast<long long> (data->size()) },
+        { "data", *data } }));
+}
+
+void Session::savePanelPackageAs (const cv::Value& payload)
+{
+    auto name = legalFileName (text (payload, "suggestedName"));
+    auto file = chooseOne (saveRequest ("Save Panel Package As", { { "Panel packages", { ".conspirepkg" } } },
+                             name.empty() ? std::string ("Panel.conspirepkg") : name + ".conspirepkg"));
+    if (file.empty())
+        return;
+    file = withSuffix (file, ".conspirepkg");
+    bridge.emit ("panelPackageSaved", cv::Value (cv::Object {
+        { "filePath", cb::utf8FromPath (file) },
+        { "name", stem (file, ".conspirepkg") },
+        { "ok", cb::writeFileAtomically (file, text (payload, "data")) } }));
+}
+
+void Session::openPanelPackage()
+{
+    const auto file = chooseOne (openRequest ("Open Panel Package", { { "Panel packages", { ".conspirepkg" } } }));
+    std::error_code error;
+    if (file.empty() || ! std::filesystem::is_regular_file (file, error))
+        return;
+    access.grantRead (file); // read back through requestFileData
+    bridge.emit ("panelPackageOpened", cv::Value (cv::Object {
+        { "filePath", cb::utf8FromPath (file) },
+        { "name", stem (file, ".conspirepkg") },
+        { "byteSize", static_cast<long long> (std::filesystem::file_size (file, error)) } }));
+}
+
+void Session::saveTypedDocument (const cv::Value& payload, bool askWhere)
+{
+    const auto requestId = text (payload, "requestId");
+    auto answer = [&] (bool ok, bool cancelled, const std::filesystem::path& file, const std::string& data = {})
+    {
+        cv::Object o { { "requestId", requestId }, { "ok", ok }, { "cancelled", cancelled },
+                       { "filePath", file.empty() ? std::string() : cb::utf8FromPath (file) },
+                       { "name", file.empty() ? std::string() : cb::utf8FromPath (file.filename()) } };
+        if (! data.empty())
+            o.set ("data", data);
+        bridge.emit ("typedDocumentResult", cv::Value (std::move (o)));
+    };
+
+    const auto* kind = typedKind (text (payload, "kind"));
+    if (kind == nullptr)
+    {
+        answer (false, false, {});
+        return;
+    }
+
+    std::filesystem::path file;
+    if (askWhere)
+    {
+        const auto suggested = legalFileName (text (payload, "suggestedName"));
+        file = chooseOne (saveRequest (std::string ("Save ") + kind->title + " As", { { kind->title, { kind->suffix } } },
+                            suggested.empty() ? std::string()
+                                              : cb::utf8FromPath (withSuffix (cb::pathFromUtf8 (suggested), kind->suffix).filename())));
+        if (file.empty())
+        {
+            answer (false, true, {});
+            return;
+        }
+        file = withSuffix (file, kind->suffix);
+        access.grantDocument (file);
+    }
+    else
+    {
+        file = absolutePath (text (payload, "filePath"));
+        if (file.empty() || ! access.canWrite (file))
+        {
+            answer (false, false, file);
+            return;
+        }
+    }
+    answer (cb::writeFileAtomically (file, text (payload, "data")), false, file);
+}
+
+void Session::openTypedDocument (const cv::Value& payload)
+{
+    const auto requestId = text (payload, "requestId");
+    const auto* kind = typedKind (text (payload, "kind"));
+    auto answer = [&] (bool ok, bool cancelled, const std::filesystem::path& file, const std::string& data = {})
+    {
+        cv::Object o { { "requestId", requestId }, { "ok", ok }, { "cancelled", cancelled },
+                       { "filePath", file.empty() ? std::string() : cb::utf8FromPath (file) },
+                       { "name", file.empty() ? std::string() : cb::utf8FromPath (file.filename()) } };
+        if (! data.empty())
+            o.set ("data", data);
+        bridge.emit ("typedDocumentResult", cv::Value (std::move (o)));
+    };
+    if (kind == nullptr)
+    {
+        answer (false, false, {});
+        return;
+    }
+    const auto file = chooseOne (openRequest (std::string ("Open ") + kind->title, { { kind->title, { kind->suffix } } }));
+    if (file.empty())
+    {
+        answer (false, true, {});
+        return;
+    }
+    auto data = cb::readFile (file);
+    if (! data)
+    {
+        answer (false, false, file);
+        return;
+    }
+    access.grantDocument (file);
+    answer (true, false, file, *data);
+}
+
+void Session::savePictureAs (const cv::Value& payload)
+{
+    auto answer = [this] (bool ok, bool cancelled, const std::string& path)
+    {
+        bridge.emit ("pictureSaved", cv::Value (cv::Object { { "ok", ok }, { "cancelled", cancelled }, { "filePath", path } }));
+    };
+
+    auto data = text (payload, "data");
+    if (auto comma = data.find (','); data.rfind ("data:", 0) == 0 && comma != std::string::npos)
+        data.erase (0, comma + 1); // a data: URL or bare base64, either is fine
+    const auto bytes = cb::fromBase64 (data);
+    if (! bytes || bytes->empty())
+    {
+        answer (false, false, {});
+        return;
+    }
+
+    const auto name = legalFileName (text (payload, "suggestedName"));
+    auto file = chooseOne (saveRequest ("Save Picture As", { { "PNG pictures", { ".png" } } },
+                             name.empty() ? std::string ("Panel.png") : name, StartFolder::pictures));
+    if (file.empty())
+    {
+        answer (false, true, {});
+        return;
+    }
+    file = withSuffix (file, ".png");
+    answer (cb::writeFileAtomically (file, *bytes), false, cb::utf8FromPath (file));
+}
+
+void Session::browseImage (const cv::Value& payload)
+{
+    // The page may narrow the kinds ("*.png;*.svg"), and nothing else gets through.
+    std::vector<std::string> suffixes;
+    const auto patterns = text (payload, "patterns");
+    std::size_t start = 0;
+    while (start <= patterns.size())
+    {
+        auto end = patterns.find (';', start);
+        auto part = patterns.substr (start, end == std::string::npos ? std::string::npos : end - start);
+        if (part.size() > 2 && part.rfind ("*.", 0) == 0)
+        {
+            bool plain = true;
+            for (char c : part.substr (2))
+                plain = plain && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'));
+            if (plain)
+                suffixes.push_back (part.substr (1));
+        }
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    if (suffixes.empty())
+        suffixes = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp" };
+
+    auto title = text (payload, "title");
+    const auto file = chooseOne (openRequest (title.empty() ? std::string ("Choose a Picture") : title,
+                                   { { "Pictures", suffixes } }, false, StartFolder::pictures));
+    if (file.empty())
+        return;
+    access.grantRead (file);
+    bridge.emit ("imageBrowsed", cv::Value (cv::Object { { "requestId", text (payload, "requestId") },
+                                                         { "filePath", cb::utf8FromPath (file) } }));
+}
+
+void Session::importFonts()
+{
+    if (! host.chooseFiles)
+        return;
+    const auto files = host.chooseFiles (openRequest ("Import Fonts", { { "Fonts", { ".ttf", ".otf", ".woff", ".woff2" } } }, true));
+    cv::Array fonts;
+    std::error_code error;
+    for (auto& file : files)
+    {
+        if (! std::filesystem::is_regular_file (file, error))
+            continue;
+        auto fileName = cb::utf8FromPath (file.filename());
+        auto lower = fileName;
+        for (auto& c : lower) if (c >= 'A' && c <= 'Z') c = char (c - 'A' + 'a');
+        // A variable font says so in its name more often than not ("Inter-Variable", "…[wght]").
+        const bool weights = lower.find ("variable") != std::string::npos || lower.find ("wght") != std::string::npos
+                             || lower.find ("vf") != std::string::npos;
+        access.grantRead (file);
+        fonts.push_back (cv::Value (cv::Object { { "filePath", cb::utf8FromPath (file) }, { "fileName", fileName },
+                                                 { "family", cb::utf8FromPath (file.stem()) },
+                                                 { "supportsWeight", weights } }));
+    }
+    if (! fonts.empty())
+        bridge.emit ("fontsImported", cv::Value (std::move (fonts)));
 }
 
 } // namespace conspire

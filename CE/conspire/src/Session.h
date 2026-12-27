@@ -8,6 +8,7 @@
 
 #include "Bridge.h"
 #include "FileAccess.h"
+#include "Platform.h"
 
 #include <filesystem>
 #include <functional>
@@ -24,6 +25,10 @@ public:
         std::function<void()> quitNow;
         // Runs work after a delay on the main thread; returns nothing, cancelled by a generation count.
         std::function<void (int milliseconds, std::function<void()>)> schedule;
+        // The system's file dialog (Platform.h); the tests answer for it.
+        std::function<std::vector<std::filesystem::path> (const DialogRequest&)> chooseFiles;
+        std::function<void (const std::filesystem::path&)> reveal;
+        std::function<void (double factor)> setZoom;
     };
 
     Session (Bridge& bridge, std::filesystem::path dataFolder, Host host);
@@ -56,7 +61,23 @@ private:
     void openPanelFile (const cv::Value& payload);
     void requestFileInfo (const cv::Value& payload);
     void requestFileData (const cv::Value& payload);
+
+    std::filesystem::path chooseOne (const DialogRequest& request);
+    void savePanelAs (const cv::Value& payload);
+    void openPanel();
+    void saveScriptWorkspace (const cv::Value& payload, bool askWhere);
+    void openScriptWorkspace (const std::filesystem::path& file, const std::string& filePath);
+    void savePanelPackageAs (const cv::Value& payload);
+    void openPanelPackage();
+    void saveTypedDocument (const cv::Value& payload, bool askWhere);
+    void openTypedDocument (const cv::Value& payload);
+    void savePictureAs (const cv::Value& payload);
+    void browseImage (const cv::Value& payload);
+    void importFonts();
 };
+
+// "Lead" and "Lead.json" both become "Lead.assignment.json"; "Lead.assignment.json" stays.
+std::filesystem::path withSuffix (const std::filesystem::path& file, const std::string& suffix);
 
 std::string mimeTypeForData (const std::filesystem::path& file);
 
