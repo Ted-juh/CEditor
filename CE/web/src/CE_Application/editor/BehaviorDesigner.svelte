@@ -20,7 +20,7 @@
   import { displayTabRequest } from '../stores/displayTab.js';
   import { controlSetForPanel } from '../models/controlSets.js';
   import { createScript, normalizeSourceScript, defaultSource } from '../scripting/scriptModel.js';
-  import { validateScript } from '../scripting/scriptValidate.js';
+  import { validateScripts } from '../scripting/scriptValidate.js';
   import { searchScripts } from '../scripting/scriptSearch.js';
   import { filenameForScript, scriptOverridesFromFile, inferEventFromSource } from '../scripting/scriptFileIo.js';
   import { recordVersion, getVersions, clearVersions } from '../utils/scriptHistory.js';
@@ -129,9 +129,10 @@
   let selectedLangMeta = $derived(selected ? SCRIPT_LANGUAGES.find((l) => l.id === selected.language) ?? null : null);
   // Real syntax errors from the editor's parser (acorn/luaparse), reported live.
   let liveDiagnostics = $state([]);
+  let validation = $derived(validateScripts(scripts, panel));
   let problems = $derived([
     ...liveDiagnostics.map((d) => ({ severity: 'error', message: `Line ${d.line}: ${d.message}` })),
-    ...(selected ? validateScript(selected, panel) : []),
+    ...(validation.find(({ script }) => script === selected)?.problems ?? []),
   ]);
 
   // Target attachment: the panel's control names, plus the "Any control" wildcard. A legacy
@@ -297,7 +298,7 @@
   function collapseAll() { expanded = new Set(); }
 
   // --- Test / Trace screen state ---
-  let allProblems = $derived(scripts.flatMap((s) => validateScript(s, panel).map((p) => ({ ...p, script: s.name }))));
+  let allProblems = $derived(validation.flatMap(({ script, problems }) => problems.map((p) => ({ ...p, script: script.name }))));
   let breakpoints = $state([]);              // { path, op, value } — "run until"; runtime enforces (later)
   let bpPath = $state(''); let bpOp = $state('>'); let bpValue = $state('');
   let watchPaths = $state([]); let watchInput = $state('');
@@ -593,8 +594,7 @@
   // Worst problem severity per script, for the badge on each tree row.
   let problemSevByScript = $derived.by(() => {
     const m = {};
-    for (const s of scripts) {
-      const ps = validateScript(s, panel);
+    for (const { script: s, problems: ps } of validation) {
       if (ps.some((p) => p.severity === 'error')) m[s.id] = 'error';
       else if (ps.some((p) => p.severity === 'warn')) m[s.id] = 'warn';
     }

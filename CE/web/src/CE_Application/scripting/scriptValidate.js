@@ -57,12 +57,30 @@ function controlTypes(panel) {
   return out;
 }
 
+// Keep these indexes local to one pass. Both scripts and installed extensions
+// can change how the same panel resolves its modules.
+function validationContext(panel) {
+  return panel ? { modules: panelModules(panel), types: controlTypes(panel) } : null;
+}
+
+/** Validate a list once for the editor's badges, selected script and problems list. */
+export function validateScripts(scripts, panel = null) {
+  if (!scripts?.length) return [];
+  const context = validationContext(panel);
+  return scripts.map((script) => ({ script, problems: checkScript(script, context) }));
+}
+
 /** Validate one source-based script → array of { severity, message }.
  *
  * `panel` is optional. Pass it and the script is also checked against the panel's declared
  * scripting modules, which is the only way to catch a gated call before it runs. Omit it and
  * every other check behaves exactly as before. */
 export function validateScript(script, panel = null) {
+  if (!script || typeof script.source !== 'string') return [];
+  return checkScript(script, validationContext(panel));
+}
+
+function checkScript(script, context) {
   if (!script || typeof script.source !== 'string') return [];
   const problems = [];
   const src = script.source;
@@ -71,8 +89,8 @@ export function validateScript(script, panel = null) {
   // 0) Modules the script reaches for that the panel has not declared. Only ever reported for a
   //    MANUAL list: on `auto` the declaration follows the source by construction, so there is
   //    nothing a user could act on.
-  if (panel) {
-    const { mode, enabled } = panelModules(panel);
+  if (context) {
+    const { mode, enabled } = context.modules;
     if (mode === 'manual') {
       const missing = modulesUsedBy(src).filter((id) => !enabled.includes(id));
       for (const moduleId of missing) {
@@ -151,8 +169,8 @@ export function validateScript(script, panel = null) {
   //
   //    Only a LITERAL first argument is checked. `arpRate(name, 4)` is unknowable without running
   //    the thing, and guessing would put a red mark on correct code — much worse than silence.
-  if (panel) {
-    const types = controlTypes(panel);
+  if (context) {
+    const { types } = context;
     for (const m of COMPONENT_MEMBERS) {
       const callRe = new RegExp(`\\b${escapeRe(m.id)}\\s*\\(\\s*["']([^"']+)["']`, 'g');
       const seen = new Set();
@@ -228,8 +246,8 @@ function withoutComments(src, language) {
 export function validationSummary(scripts, panel = null) {
   let errors = 0;
   let warnings = 0;
-  for (const s of scripts || []) {
-    for (const p of validateScript(s, panel)) {
+  for (const { problems } of validateScripts(scripts, panel)) {
+    for (const p of problems) {
       if (p.severity === 'error') errors += 1;
       else warnings += 1;
     }
