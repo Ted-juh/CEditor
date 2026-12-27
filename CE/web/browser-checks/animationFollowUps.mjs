@@ -11,7 +11,7 @@
  *     is the one that rests on the browser: changing a running CSS animation's count, nothing else,
  *     must not start it over.
  *   - Glide back: the loop gives way to a short animation from the pose it had reached.
- *   - Carry on from here: a second click 100 ms into a pop starts one from the scale it had reached.
+ *   - Carry on from here: a second click during a pop starts one from the scale it had reached.
  *   - Finish, then once more: a second click changes nothing until the first pop ends, and then it
  *     plays again, though nothing else redraws the knob then.
  *   - A hover loop on the types that had no states (a Group, a Label, a Meter, a Keyboard), which
@@ -32,7 +32,9 @@ const { page } = kit;
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 
 const GLOW_MS = 800;
-const POP_MS = 400;
+// At 4×, the two real clicks landed 687 ms apart even with a 100 ms wait.
+// Keep the pop alive across both clicks so the second can inherit its pose.
+const POP_MS = 1600;
 const glow = (release, extra = {}) => ({
   _type: 'Animation', name: 'glow', enabled: true, kind: 'keyframes', duration: GLOW_MS, delay: 0, easing: 'linear', iterations: 'infinite',
   direction: 'alternate', release, trigger: { type: 'stateChange', from: ['*'], to: ['hover'] }, targets: [{ path: 'Transform' }],
@@ -143,6 +145,11 @@ try {
           .filter(a => a.animationName?.startsWith('ce-kf-') && a.playState === 'running' && a.effect.getTiming().duration === duration)
           .map(a => ({ name: a.animationName, time: Number(a.currentTime), iterations: a.effect.getTiming().iterations }));
         run.frames.push(active);
+        // Leave 300 ms after the observed pair ends, even on a late release.
+        const finishing = active.find(a => Number.isFinite(a.iterations));
+        if (finishing && !run.checkAfter) {
+          run.checkAfter = performance.now() + finishing.iterations * duration - finishing.time + 300;
+        }
         if (performance.now() - start < 2 * duration) requestAnimationFrame(sample);
         else run.done = true;
       };
@@ -151,7 +158,7 @@ try {
     return run;
   }, GLOW_MS);
   await page.mouse.move(away.x, away.y);
-  await page.waitForFunction(run => run.done, release, { timeout: 5000 });
+  await page.waitForFunction(run => run.done && (!run.checkAfter || performance.now() >= run.checkAfter), release, { timeout: 5000 });
   const recorded = await release.evaluate(run => run.frames);
   await release.dispose();
   const finishing = recorded.find(frame => frame.some(a => Number.isFinite(a.iterations))) ?? [];
@@ -192,12 +199,12 @@ try {
   await page.mouse.move(centre.x, centre.y);
   await wait(200);
   await page.mouse.down(); await page.mouse.up();
-  await wait(100);
+  await wait(POP_MS / 4);
   const first = ofLength(await running(), POP_MS);
   await page.mouse.down(); await page.mouse.up();
   await wait(30);
   const carried = ofLength(await running(), POP_MS);
-  check('Carry on from here: clicked again 100 ms into a pop, it starts again from the scale it had reached', () => {
+  check('Carry on from here: clicked again during a pop, it starts again from the scale it had reached', () => {
     assert.equal(first.length, 1, `first: ${JSON.stringify(first)}`);
     assert.equal(first[0].scale, '1');
     assert.equal(carried.length, 1, `again: ${JSON.stringify(carried)}`);
@@ -205,9 +212,9 @@ try {
     const from = Number(carried[0].scale);
     assert.ok(from > 1.02 && from < 1.2, `from the pose, not from 1: ${carried[0].scale}`);
   });
-  await wait(600);
+  await wait(POP_MS + 200);
 
-  // Finish, then once more. On a pop three times as long as the others: two clicks and two reads took
+  // Finish, then once more. Use a longer pop here too: two clicks and two reads took
   // more than 400 ms on a busy runner, so the first had rightly ended and the second begun before the
   // read that wanted the first still going (CI, 2026-12-10).
   const QUEUE_MS = 1200;
@@ -233,7 +240,7 @@ try {
 
   // A colour on its way to or from the control's own, carried on: it plays on from where it was. On a
   // Button, whose box paints its fill (a knob draws its own and takes no fill frames on the control).
-  // A pop three times as long as the others: read 30 ms after a click that lands past its middle, a
+  // A longer pop here too: read 30 ms after a click that lands past its middle, a
   // 400 ms fill had sometimes reached its end on a busy machine (2026-12-10), and had rightly stopped.
   const LONG_MS = 1200;
   await kit.preview(false);

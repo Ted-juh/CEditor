@@ -24,6 +24,8 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+// Keep the same clock across sections. It runs in real time outside the stepped demo.
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Listbox/', import.meta.url);
@@ -98,7 +100,6 @@ const want = (section) => !ONLY.length || ONLY.includes(section);
 try {
   let ids = {};
   if (want('demo')) {
-    await page.clock.install();
     ids = await open('Demo');
     const editing = await sample([ids.Browse, ids.Jump], 800, 60, onCanvas);
     check('No Demo browses a list on the editor\'s canvas', () => {

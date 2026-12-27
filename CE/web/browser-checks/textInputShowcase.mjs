@@ -21,6 +21,8 @@ import { boot } from './behaviourKit.mjs';
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+// Keep the same clock across sections. It runs in real time outside the stepped demo.
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Text input/', import.meta.url);
@@ -156,7 +158,6 @@ try {
   }
 
   if (want('type')) {
-    await page.clock.install();
     ids = await open('Type');
     await kit.preview(true);
     await kit.settle(300);
@@ -182,8 +183,10 @@ try {
     });
     check('Type: the field flashes as a name lands', () => assert.ok(run[2].some((s) => s.commit > 0.2) && run[2].some((s) => s.commit === 0)));
     await clickInto(ids.KeyFlash);
+    // Watch during typing. By the time the second key returns, its flash can have faded.
+    const typing = sample([ids.KeyFlash], 700, 10);
     await page.keyboard.type('Ab', { delay: 120 });
-    const keyed = await sample([ids.KeyFlash], 200, 10);
+    const keyed = await typing;
     await page.keyboard.press('Enter');
     await wait(400);
     check('Type: a hand\'s keys flash too; its commit is the one thing sent', () => {
