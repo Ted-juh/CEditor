@@ -249,9 +249,8 @@ try {
       assert.ok(run[2].every((s) => s.words.some((w) => /^\d{1,3}$/.test(w) && Number(w) <= 127)), JSON.stringify(run[2][0].words));
     });
     await bend(ids.ValuesThrownMod, -50, { release: false });
-    const throwing = sample([ids.ValuesThrownMod], 700, 20);
-    await page.mouse.up();
-    const thrown = (await throwing)[0].map((s) => s.thrown).filter((y) => y !== null);
+    const throwing = await demoFrames([ids.ValuesThrownMod], 700, () => page.mouse.up());
+    const thrown = throwing[0].map((s) => s.thrown).filter((y) => y !== null);
     await shot('wheel-4-readout');
     check('Readout: the value thrown up as the hand lets go', () => {
       assert.ok(thrown.length > 5 && thrown.at(-1) < thrown[0], thrown.slice(0, 4).join(' '));

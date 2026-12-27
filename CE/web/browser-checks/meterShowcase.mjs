@@ -75,10 +75,10 @@ const centre = (id) => page.evaluate((sel) => {
  * (a transform included) and opacity, and what its level draws: the plain look's position, else the
  * indicator part as drawn (a needle's turn, which lamps are lit).
  */
-const startFrames = (ids, ms) => page.evaluate(({ sels, ms }) => {
+const startFrames = (ids, ms, parts = []) => page.evaluate(({ sels, ms, parts }) => {
   window.__frames = [];
   const t0 = performance.now();
-  const snap = (sel) => {
+  const snap = (sel, index) => {
     const el = document.querySelector(sel);
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -87,6 +87,11 @@ const startFrames = (ids, ms) => page.evaluate(({ sels, ms }) => {
     return {
       x: r.x + r.width / 2, y: r.y + r.height / 2, width: r.width, opacity: Number(getComputedStyle(el).opacity),
       drawn: plain ? Number(plain.dataset.drawn) : null,
+      // Each part alternates animation names on successive bursts. Read the
+      // names on the very frames that also record the shake and flare.
+      animation: parts[index] ? [...new Set([...el.querySelectorAll(
+        `[data-part="${parts[index]}"], [data-part="${parts[index]}"] *`,
+      )].map(e => getComputedStyle(e).animationName).filter(n => n && n !== 'none'))].sort().join(' ') : '',
       indicator: indicator ? indicator.outerHTML.replace(/\s+/g, ' ') : null,
     };
   };
@@ -95,7 +100,7 @@ const startFrames = (ids, ms) => page.evaluate(({ sels, ms }) => {
     if (performance.now() - t0 < ms) requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
-}, { sels: ids.map(inPreview), ms });
+}, { sels: ids.map(inPreview), ms, parts });
 const frames = async (ms) => { await page.waitForTimeout(ms + 80); return page.evaluate(() => window.__frames); };
 const now = async (list) => { await startFrames(list, 0); return (await frames(0)).at(-1).groups; };
 const groupOf = (run, n) => run.filter((f) => f.groups[n]).map((f) => ({ ...f.groups[n], t: f.t }));
@@ -164,7 +169,7 @@ try {
 
   // --- Attention -----------------------------------------------------------------------------------
   ids = await open('Attention');
-  const popIn = await opacityRun(page, inPreview(ids.PopIn), 0.4, () => kit.preview(true));
+  const popIn = await opacityRun(page, inPreview(ids.PopIn), 560, () => kit.preview(true));
   await startFrames([ids.Pulse], 1800);
   const pulse = groupOf(await frames(1800), 0).map(g => g.width);
   check('Attention: Pop in is hidden as the panel opens, then grows in; Pulse swells and settles', () => {
@@ -347,10 +352,13 @@ try {
 
   // Level, on Carbon Pro: a burst every 2.4 s, each one a clip.
   ids = await open('Level');
-  await kit.preview(true);
-  await startFrames([ids.ClipShake, ids.PeakFlare], 5200);
-  const level = await plays([at(ids.ClipFlash, 'indicator'), at(ids.RedWash, 'housing')], 5000);
-  const levelRun = await frames(0);
+  const levelRun = await playFrames(page,
+    (ids, ms) => startFrames(ids, ms, [null, null, 'indicator', 'housing']),
+    [ids.ClipShake, ids.PeakFlare, ids.ClipFlash, ids.RedWash], 5200, () => kit.preview(true));
+  const level = [2, 3].map(index => {
+    const names = groupOf(levelRun, index).map(g => g.animation).filter(Boolean);
+    return names.filter((name, i) => name !== names[i - 1]).length;
+  });
   const shake = groupOf(levelRun, 0).map((g) => g.x);
   const flare = groupOf(levelRun, 1).map((g) => g.width);
   const over = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} *`)].some((e) => !e.children.length && e.textContent === 'OVER'), inPreview(ids.OverThrown));

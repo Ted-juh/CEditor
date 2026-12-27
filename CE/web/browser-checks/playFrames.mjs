@@ -13,34 +13,47 @@ export async function playFrames(page, startFrames, ids, ms, act = () => {}) {
   }
 }
 
-// The first frame after mounting can already be well into the fade. Capture
-// the element as it appears, then every frame through the return to full opacity.
-export async function opacityRun(page, selector, threshold, act) {
-  const run = await page.evaluateHandle(({ sel, threshold }) => {
+// Capture the mount itself, then every frame. Stop on elapsed page time even
+// when the effect never starts or never settles. Assertions own the thresholds.
+export async function opacityRun(page, selector, duration, act) {
+  const run = await page.evaluateHandle(({ selector, duration }) => {
     const values = [];
     const mounting = new MutationObserver(start);
+    let frame;
+    let timer;
+    let resolve;
+    const result = new Promise(done => { resolve = done; });
+    function stop() {
+      mounting.disconnect();
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      resolve(values);
+    }
     function start() {
-      const el = document.querySelector(sel);
+      const el = document.querySelector(selector);
       if (!el) return;
       mounting.disconnect();
-      let dimmed = false;
       const sample = () => {
-        const opacity = Number(getComputedStyle(el).opacity);
-        values.push(opacity);
-        if (opacity < threshold) dimmed = true;
-        if (!dimmed || opacity <= 0.95) requestAnimationFrame(sample);
+        values.push(Number(getComputedStyle(el).opacity));
+        frame = requestAnimationFrame(sample);
       };
       sample();
     }
     mounting.observe(document.body, { childList: true, subtree: true });
     start();
-    return values;
-  }, { sel: selector, threshold });
+    // Allow the action to reach the page before counting the effect and its
+    // final frame. Also bound recording if the action stalls or fails.
+    timer = setTimeout(stop, 10000);
+    return { result, stop, acted() {
+      clearTimeout(timer);
+      timer = setTimeout(stop, duration + 160);
+    } };
+  }, { selector, duration });
   try {
     await act();
-    await page.waitForFunction(({ run, threshold }) => Math.min(...run) < threshold && run.at(-1) > 0.95, { run, threshold });
-    return await run.jsonValue();
+    return await run.evaluate(r => { r.acted(); return r.result; });
   } finally {
+    await run.evaluate(r => r.stop());
     await run.dispose();
   }
 }

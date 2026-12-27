@@ -79,13 +79,16 @@ async function trustScripts() {
  * motion), its label's width, its pieces and its ink. Sampled in the page a frame at a time from
  * `startFrames` till `ms` later; `frames` hands them back.
  */
-const startFrames = (ids, ms, onPress = false) => page.evaluate(({ sels, ms, onPress }) => {
+const startFrames = (ids, ms, { onPress, onMount, groupOnly } = {}) => page.evaluate(({ sels, ms, onPress, onMount, groupOnly }) => {
   window.__frames = [];
   let t0 = performance.now();
   const snap = (sel) => {
     const el = document.querySelector(sel);
     if (!el) return null;
     const r = el.getBoundingClientRect();
+    // Together needs just the group's own box and opacity. Reading every
+    // option's style and geometry on every frame can hide an entire pulse.
+    if (groupOnly) return { width: r.width, opacity: Number(getComputedStyle(el).opacity) };
     const thumb = el.querySelector('[data-choice-thumb]')?.getBoundingClientRect();
     const options = [...el.querySelectorAll('[data-choice-key]')].map((o) => {
       const or = o.getBoundingClientRect();
@@ -105,13 +108,24 @@ const startFrames = (ids, ms, onPress = false) => page.evaluate(({ sels, ms, onP
     window.__frames.push({ t: performance.now() - t0, groups: sels.map(snap) });
     if (window.__frames.at(-1).t < ms) requestAnimationFrame(sample);
   };
-  if (onPress) {
-    window.addEventListener('pointerdown', () => {
-      t0 = performance.now();
-      requestAnimationFrame(sample);
-    }, { once: true, capture: true });
-  } else requestAnimationFrame(sample);
-}, { sels: ids.map(inPreview), ms, onPress });
+  const begin = () => {
+    t0 = performance.now();
+    requestAnimationFrame(sample);
+  };
+  if (onPress) window.addEventListener('pointerdown', begin, { once: true, capture: true });
+  else if (onMount) {
+    const mounting = new MutationObserver(() => {
+      if (!sels.every(sel => document.querySelector(sel))) return;
+      mounting.disconnect();
+      begin();
+    });
+    mounting.observe(document.body, { childList: true, subtree: true });
+  } else begin();
+}, { sels: ids.map(inPreview), ms, onPress, onMount, groupOnly });
+const completedFrames = async ms => {
+  await page.waitForFunction(ms => window.__frames.at(-1)?.t >= ms, ms, { timeout: 10000 });
+  return page.evaluate(() => window.__frames);
+};
 const frames = async (ms) => {
   await page.waitForTimeout(ms + 80);
   return page.evaluate(() => window.__frames);
@@ -155,7 +169,7 @@ try {
   });
 
   const blinkAt = await optionAt(ids.Blink, 'opt_3');
-  const blink = await opacityRun(page, inPreview(ids.Blink), 0.6, () => page.mouse.click(...blinkAt));
+  const blink = await opacityRun(page, inPreview(ids.Blink), 300, () => page.mouse.click(...blinkAt));
   check('Choosing: Blink dims at a new choice and comes back', () => {
     assert.ok(Math.min(...blink) < 0.6, `${blink.map((o) => o.toFixed(2)).join(' ')}`);
     assert.ok(blink.at(-1) > 0.95, fmt(blink));
@@ -170,10 +184,10 @@ try {
 
   // --- Attention ---------------------------------------------------------------------------------
   ids = await open('Attention');
-  const popIn = await opacityRun(page, inPreview(ids.PopIn), 0.4, () => kit.preview(true));
+  const popIn = await opacityRun(page, inPreview(ids.PopIn), 560, () => kit.preview(true));
   check('Attention: Pop in is hidden as the panel opens, then grows in', () => {
     assert.ok(popIn.length > 0 && Math.min(...popIn) < 0.4, `${popIn.map((o) => o.toFixed(2)).join(' ')}`);
-    assert.ok(popIn.at(-1) > 0.95);
+    assert.ok(popIn.at(-1) > 0.95, fmt(popIn));
   });
   const pulse = await watch(ids.Pulse, (b) => b.width, 1700, 50);
   check('Attention: Pulse swells and settles, and keeps on', () => {
@@ -234,12 +248,20 @@ try {
         centres.done = true;
       });
       observer.observe(thumb, { attributes: true, attributeFilter: ['style'] });
-      return centres;
+      return { centres, disconnect: () => observer.disconnect() };
     }, inPreview(ids[name]));
-    await page.mouse.click(target.x, target.y);
-    await page.waitForFunction(run => run.done, travel);
-    const centres = await travel.jsonValue();
-    await travel.dispose();
+    let centres;
+    try {
+      await page.mouse.click(target.x, target.y);
+      await page.waitForFunction(run => run.centres.done, travel, { timeout: 5000 }).catch(error => {
+        if (error.name !== 'TimeoutError') throw error;
+        throw new Error(`${name}: no completed CSS thumb transition within 5 s. Check the thumb's style attribute and transition rules.`);
+      });
+      centres = await travel.evaluate(run => run.centres);
+    } finally {
+      await travel.evaluate(run => run.disconnect());
+      await travel.dispose();
+    }
     const from = (rest.thumb.left + rest.thumb.right) / 2;
     const [start, end] = [target.x - target.width / 2, target.x + target.width / 2];
     check(`Thumb: ${name}'s thumb travels across to the option chosen, through those between`, () => {
@@ -287,11 +309,10 @@ try {
   await page.mouse.move(5, 5);
   const chosenRun = async (name, key, ms = 500) => {
     const [rest] = await now([ids[name]]);
-    await startFrames([ids[name]], ms, true);
+    await startFrames([ids[name]], ms, { onPress: true });
     await page.mouse.click(option(rest, key).x, option(rest, key).y);
     await page.mouse.move(5, 5);
-    await page.waitForFunction(ms => window.__frames.at(-1)?.t >= ms, ms);
-    const run = groupOf(await page.evaluate(() => window.__frames), 0);
+    const run = groupOf(await completedFrames(ms), 0);
     await kit.settle(300);
     return { rest, run };
   };
@@ -416,12 +437,12 @@ try {
   // --- Together ----------------------------------------------------------------------------------
   ids = await open('Together');
   const lane = (key) => [1, 2, 3, 4, 5].map((k) => ids[`${key}${k}`]);
-  await startFrames(lane('CascadeIn'), 2000);
+  await startFrames(lane('CascadeIn'), 2000, { onMount: true, groupOnly: true });
   await kit.preview(true);
-  const cascadeIn = await frames(2000);
-  const groupArrivals = (run, count) => Array.from({ length: count }, (_, n) => run.find((f) => f.groups[n]?.opacity > 0.5)?.t ?? Infinity);
+  const cascadeIn = await completedFrames(2000);
   check('Together: Cascade in brings each group in after the last as the panel opens', () => {
-    const at = groupArrivals(cascadeIn, 5);
+    const at = lane('CascadeIn').map((_, n) => cascadeIn.find(f => f.groups[n]?.opacity > 0.5)?.t ?? Infinity);
+    assert.ok(at.every(Number.isFinite), fmt(at));
     assert.ok(ascending(at) && at[4] - at[0] > 300, fmt(at));
   });
   await startFrames(lane('Wave'), 2700);
@@ -455,10 +476,10 @@ try {
     };
     requestAnimationFrame(look);
   }), `${inPreview(ids.Ripple1)} [data-choice-key="opt_2"]`);
-  await startFrames(lane('Ripple'), 2000);
+  await startFrames(lane('Ripple'), 2000, { onPress: true, groupOnly: true });
   await page.mouse.click(...target);
   await page.mouse.move(5, 5);
-  const ripple = await frames(2000);
+  const ripple = await completedFrames(2000);
   check('Together: Ripple runs a pulse along the row from a choice on the first', () => {
     const peaks = [0, 1, 2, 3, 4].map((n) => {
       const run = groupOf(ripple, n);
