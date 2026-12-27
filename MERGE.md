@@ -39,6 +39,9 @@ Run home checks. Open the editor and the MIDI monitor. **Windows** — run `buil
 - #105 centralizes product names. **Skip this too. It’s in #106.**
 - #106 names the module tabs. **Wait for Codex to refresh it after group 2**, then merge it into main for #101 and #105 together. #113 and #106 both change `docs/api-explorer.html`. Codex will regenerate it with `node tools/scripts/gen-api-explorer.mjs` and refresh generated help.
 
+- #121 fixes unnecessary animation notifications and can merge in any order.
+- Merge #122 before #123. #123 builds on #122. Check the GAIA Script Editor on Windows as described in [CHECKS.md](CHECKS.md).
+
 Run home checks. Compare #97’s counts per [CHECKS.md](CHECKS.md). **Windows** — check MIDI capture in the Designer and labels at 150% scaling.
 
 ## 4. Separate host, then help
