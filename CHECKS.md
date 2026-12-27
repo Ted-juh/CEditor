@@ -98,3 +98,7 @@ In the native INFOrmant window, capture enough messages to scroll. Search for a 
 ## #130
 
 The fixture tests are safe to run with `node CE/web/test/moOldTraces.test.js`. The PowerShell registry reader still needs Windows validation. When ready for the read-only inventory, compare `node tools/scripts/mo-old-traces.mjs` with Installed Apps and add `--json` for structured output. Keep paths private. No removal is implemented. Interim HoSTage builds before #129 may share old identifiers.
+
+## #131
+
+On Windows, from the repository root, run `node --test --test-name-pattern="moves are checked" CE/web/test/renameApply.test.js`. The temporary Git repository should be created and the test should pass. Linux passed with both Git case settings.
