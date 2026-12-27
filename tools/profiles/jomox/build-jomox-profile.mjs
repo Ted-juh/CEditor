@@ -53,7 +53,17 @@ export function buildJomoxProfile(data, layout) {
   const unique = (id) => { let out = id; for (let n = 2; ids.has(out); n++) out = `${id}${n}`; ids.add(out); return out; };
   const pairs = [];
   const noRange = [];
-  const rows = data.rows;
+  // M.Brane 11 pp. 25-26 and Mod.Brane 11 p. 29 repeat the sound
+  // controllers under their snare names. Keep CC 108/111 on M.Brane:
+  // those are separate from its 90/91 and 94/95 high-resolution pairs.
+  const rows = data.rows.filter((r, i) => {
+    if (layout.family !== 'MBrane' || !r.internal?.startsWith('Snare ')) return true;
+    const earlier = data.rows.slice(0, i).find(other => other.cc === r.cc && other.section === r.section
+      && other.name === r.name && other.range === r.range);
+    if (!earlier) return true;
+    notes.push(`Page ${r.page}: ${r.internal} repeats ${r.name} (CC ${r.cc}, page ${earlier.page}).`);
+    return false;
+  });
   for (let k = 0; k < rows.length; k++) {
     const r = rows[k];
     if (ACTION.test(r.name)) { left.push(`${r.name} (CC ${r.cc}, ${r.range})`); continue; }

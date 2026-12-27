@@ -1,0 +1,556 @@
+# Behringer WAVE Manual pp. 34–38. Group Select CC31 targets A, B or both.
+behringer-wave	CC 12 $channel	aAnalog.lfoDelay	bAnalog.lfoDelay
+behringer-wave	CC 13 $channel	aAnalog.lfoShape	bAnalog.lfoShape
+behringer-wave	CC 14 $channel	aAnalog.lfoRate	bAnalog.lfoRate
+behringer-wave	CC 15 $channel	aAnalog.env3Attack	bAnalog.env3Attack
+behringer-wave	CC 16 $channel	aAnalog.env3Decay	bAnalog.env3Decay
+behringer-wave	CC 17 $channel	aAnalog.env3Amount	bAnalog.env3Amount
+behringer-wave	CC 18 $channel	aAnalog.env1Attack	bAnalog.env1Attack
+behringer-wave	CC 19 $channel	aAnalog.env1Decay	bAnalog.env1Decay
+behringer-wave	CC 20 $channel	aAnalog.env1Sustain	bAnalog.env1Sustain
+behringer-wave	CC 21 $channel	aAnalog.env1Release	bAnalog.env1Release
+behringer-wave	CC 22 $channel	aAnalog.env2Attack	bAnalog.env2Attack
+behringer-wave	CC 23 $channel	aAnalog.env2Decay	bAnalog.env2Decay
+behringer-wave	CC 24 $channel	aAnalog.env2Sustain	bAnalog.env2Sustain
+behringer-wave	CC 25 $channel	aAnalog.env2Release	bAnalog.env2Release
+behringer-wave	CC 26 $channel	aAnalog.mainOscWaveTabPosition	bAnalog.mainOscWaveTabPosition
+behringer-wave	CC 27 $channel	aAnalog.subOscWaveTabPosition	bAnalog.subOscWaveTabPosition
+behringer-wave	CC 28 $channel	aAnalog.env1VcfFrequencyMod	bAnalog.env1VcfFrequencyMod
+behringer-wave	CC 29 $channel	aAnalog.presetVolume	bAnalog.presetVolume
+behringer-wave	CC 30 $channel	aAnalog.env1WavePosMod	bAnalog.env1WavePosMod
+behringer-wave	CC 71 $channel	aAnalog.filterResonance	bAnalog.filterResonance
+behringer-wave	CC 74 $channel	aAnalog.filterFrequency	bAnalog.filterFrequency
+# Elektron Digitone and Keys OS 1.44 Appendix B pp. 96–99. Verify on hardware. Track channel shared, FX channel independent.
+elektron-digitone-keys	CC 13 $channel	amp.delaySend	trig.filterTrig
+elektron-digitone-keys	CC 14 $channel	amp.reverbSend	trig.lfoTrig
+elektron-digitone-keys	CC 16 $channel	syn1.ratioB	trig.portamentoOn
+elektron-digitone	CC 13 $channel	amp.delaySend	trig.filterTrig
+elektron-digitone	CC 14 $channel	amp.reverbSend	trig.lfoTrig
+elektron-digitone	CC 16 $channel	syn1.ratioB	trig.portamentoOn
+# Jomox controller tables. Alpha Base mutes and XBASE switches, sample selection and LFOs use separate value bands.
+jomox-alpha-base-mk2	CC 93 16	muteGlobal.ch	muteGlobal.clap	muteGlobal.crash	muteGlobal.fm	muteGlobal.kd	muteGlobal.mb	muteGlobal.oh	muteGlobal.ride	muteGlobal.rim	muteGlobal.x1	muteGlobal.x2
+jomox-alpha-base	CC 93 16	muteGlobal.ch	muteGlobal.clap	muteGlobal.crash	muteGlobal.fm	muteGlobal.kd	muteGlobal.mb	muteGlobal.oh	muteGlobal.ride	muteGlobal.rim	muteGlobal.x1	muteGlobal.x2
+jomox-xbase-888	CC 62 $channel	clap.reverse	crash.reverse	hiHat.hhSource	hiHat.reverse	ride.reverse	rimShot.reverse
+jomox-xbase-888	CC 63 $channel	clap.sampleSelect	crash.sampleSelect	hiHat.sampleSelect	rimShot.sampleSelect
+jomox-xbase-888	CC 75 $channel	lfo1.waveFree	lfo1.waveSync
+jomox-xbase-888	CC 79 $channel	lfo2.waveFree	lfo2.waveSync
+jomox-xbase-888	CC 93 $channel	muteGlobal.bass	muteGlobal.clap	muteGlobal.crash	muteGlobal.hh	muteGlobal.hitom	muteGlobal.lotom	muteGlobal.ride	muteGlobal.rim	muteGlobal.snare
+jomox-xbase-999	CC 62 $channel	clap.reverse	crash.reverse	hiHat.hhSource	hiHat.reverse	ride.reverse	rimShot.reverse
+jomox-xbase-999	CC 63 $channel	clap.sampleSelect	crash.sampleSelect	hiHat.sampleSelect	rimShot.sampleSelect
+jomox-xbase-999	CC 75 $channel	lfo1.waveFree	lfo1.waveSync
+jomox-xbase-999	CC 79 $channel	lfo2.waveFree	lfo2.waveSync
+jomox-xbase-999	CC 93 $channel	filterGlobal.bassFilter	filterGlobal.clapFilter	filterGlobal.crashFilter	filterGlobal.hhFilter	filterGlobal.hitomFilter	filterGlobal.lotomFilter	filterGlobal.rideFilter	filterGlobal.rimFilter	filterGlobal.routing	filterGlobal.snareFilter	filterLeft.filterMode	filterRight.filterMode	muteGlobal.bass	muteGlobal.clap	muteGlobal.crash	muteGlobal.hh	muteGlobal.hitom	muteGlobal.lotom	muteGlobal.ride	muteGlobal.rim	muteGlobal.snare
+# Korg microKORG MIDI Implementation *3. The program selects synth or vocoder mode.
+korg-microkorg	CC 10 $channel	amp.panpot	vocoder.directLevel
+korg-microkorg	CC 18 $channel	osc2.semitone	vocoder.hpfLevel
+korg-microkorg	CC 19 $channel	osc2.tune	vocoder.threshold
+korg-microkorg	CC 74 $channel	filter.cutoff	vocoder.cutoff
+korg-microkorg	CC 83 $channel	filter.type	vocoder.formantShift
+korg-microkorg	CC 85 $channel	filter.kbdTrack	vocoder.eFSense
+# Modal SKULPTsynth SE v2.1 p. 21. Verify on hardware. Source and destination printed on the same CC.
+modal-skulptsynth-se	CC 101 $channel	modMatrix.modSlot1Dest	modMatrix.modSlot1Source
+modal-skulptsynth-se	CC 102 $channel	modMatrix.modSlot2Dest	modMatrix.modSlot2Source
+modal-skulptsynth-se	CC 103 $channel	modMatrix.modSlot3Dest	modMatrix.modSlot3Source
+modal-skulptsynth-se	CC 104 $channel	modMatrix.modSlot4Dest	modMatrix.modSlot4Source
+modal-skulptsynth-se	CC 105 $channel	modMatrix.modSlot5Dest	modMatrix.modSlot5Source
+modal-skulptsynth-se	CC 106 $channel	modMatrix.modSlot6Dest	modMatrix.modSlot6Source
+modal-skulptsynth-se	CC 107 $channel	modMatrix.modSlot7Dest	modMatrix.modSlot7Source
+modal-skulptsynth-se	CC 108 $channel	modMatrix.modSlot8Dest	modMatrix.modSlot8Source
+# Nord manual tables. Verify on hardware. Electro 3 p. 25, Organ 3 p. 33, Wave p. 61, Wave 2 p. 36.
+nord-electro-3	CC 117 $channel	eq.eqMidFreq	vibrato.vibOnOffPreset1LowB3Model
+nord-organ-3	CC 44 $channel	vibrato.vibratoChorusLowerEnable	vibrato.vibratoChorusUpperEnable
+nord-wave-2	CC 94 $channel	delay.delayRate	delay.delayTempoTapSet
+nord-wave	CC 17 $channel	global.monoMode	global.octShift
+# Korg Prog_EXi_Common.txt and Prog_EXi.txt. Verify common output vs SGX-2 on hardware. Both models and slots.
+EXi	03 00 03 00	Output.panpot	Sgx2UserParam.pan
+EXi	03 00 06 00	Output.patchLevel	Sgx2UserParam.patchLevel
+# Korg Prog_EXi.txt. Slot Algorithm Type selects the engine. Both models and slots.
+EXi	06 00 00 00	Al1Lfo1.waveform	Cx3Drawbar.upperDrawbar1Level	Mod7ModMixer3.type	Ms20exModMixer3.type	PolysixexModMixer3.type	Str1ModMixer3.type
+EXi	06 00 01 00	Al1Lfo1.startPhase	Cx3Drawbar.lowerDrawbar1Level	Mod7ModMixer3.sourceA	Ms20exModMixer3.sourceA	PolysixexModMixer3.sourceA	Str1ModMixer3.sourceA
+EXi	06 00 02 00	Al1Lfo1.shape	Cx3Drawbar.drawbarLevelCurve	Mod7ModMixer3.amountA1	Ms20exModMixer3.amountA1	PolysixexModMixer3.amountA1	Str1ModMixer3.amountA1
+EXi	06 00 03 00	Al1Lfo1.shapeModSource	Cx3Drawbar.splitPoint	Mod7ModMixer3.sourceB	Ms20exModMixer3.sourceB	PolysixexModMixer3.sourceB	Str1ModMixer3.sourceB
+EXi	06 00 04 00	Al1Lfo1.shapeModIntensity	Cx3Drawbar.upperOctaveShift	Mod7ModMixer3.amountB	Ms20exModMixer3.amountB	PolysixexModMixer3.amountB	Str1ModMixer3.amountB
+EXi	06 00 05 00	Al1Lfo1.frequency	Cx3Drawbar.lowerOctaveShift
+EXi	06 00 06 00	Al1Lfo1.frequencyFine	Cx3Drawbar.upperDrawbarPreset
+EXi	06 00 07 00	Al1Lfo1.stop	Cx3Drawbar.upperDrawbarPitch1
+EXi	06 00 08 00	Al1Lfo1.offset	Cx3Drawbar.lowerDrawbarPreset
+EXi	06 00 09 00	Al1Lfo1.keySync	Cx3Drawbar.lowerDrawbarPitch1
+EXi	06 00 0A 00	Al1Lfo1.fadeIn	Cx3Percussion.percussionAssign	Mod7ModMixer3.amountA2	Ms20exModMixer3.amountA2	PolysixexModMixer3.amountA2	Str1ModMixer3.amountA2
+EXi	06 00 0B 00	Al1Lfo1.delay	Cx3Percussion.exPercussionDrawbar1Level	Mod7ModMixer3.offset	Ms20exModMixer3.offset	PolysixexModMixer3.offset	Str1ModMixer3.offset
+EXi	06 00 0C 00	Al1Lfo1.frequencyMod1Source	Cx3Basic.gateType
+EXi	06 00 0D 00	Al1Lfo1.frequencyMod1Intensity	Mod7ModMixer3.attack	Ms20exModMixer3.attack	PolysixexModMixer3.attack	Str1ModMixer3.attack
+EXi	06 00 0E 00	Al1Lfo1.frequencyMod1IntModSource	Mod7ModMixer3.decay	Ms20exModMixer3.decay	PolysixexModMixer3.decay	Str1ModMixer3.decay
+EXi	06 00 10 00	Al1Lfo1.frequencyMod2Source	Mod7ModMixer3.shape	Ms20exModMixer3.shape	PolysixexModMixer3.shape	Str1ModMixer3.shape
+EXi	06 00 11 00	Al1Lfo1.frequencyMod2Intensity	Mod7ModMixer3.shapeType	Ms20exModMixer3.shapeType	PolysixexModMixer3.shapeType	Str1ModMixer3.shapeType
+EXi	06 00 13 00	Al1Lfo1.midiSyncBaseNote	Mod7ModMixer3.numberOfSteps	Ms20exModMixer3.numberOfSteps	PolysixexModMixer3.numberOfSteps	Str1ModMixer3.numberOfSteps
+EXi	06 00 14 00	Al1Lfo1.midiSyncTimes	Mod7ModMixer3.source	Ms20exModMixer3.source	PolysixexModMixer3.source	Str1ModMixer3.source
+EXi	06 00 15 00	Mod7ModMixer3.threshold	Ms20exModMixer3.threshold	PolysixexModMixer3.threshold	Str1ModMixer3.threshold
+EXi	06 00 16 00	Mod7ModMixer3.controlAtNoteOnOnly	Ms20exModMixer3.controlAtNoteOnOnly	PolysixexModMixer3.controlAtNoteOnOnly	Str1ModMixer3.controlAtNoteOnOnly
+EXi	06 00 17 00	Mod7ModMixer3.belowThreshold	Ms20exModMixer3.belowThreshold	PolysixexModMixer3.belowThreshold	Str1ModMixer3.belowThreshold
+EXi	06 00 18 00	Mod7ModMixer3.atAboveThreshold	Ms20exModMixer3.atAboveThreshold	PolysixexModMixer3.atAboveThreshold	Str1ModMixer3.atAboveThreshold
+EXi	06 00 1B 00	Mod7ModMixer3.belowFixedValue	Ms20exModMixer3.belowFixedValue	PolysixexModMixer3.belowFixedValue	Str1ModMixer3.belowFixedValue
+EXi	06 00 1C 00	Mod7ModMixer3.atAboveFixedValue	Ms20exModMixer3.atAboveFixedValue	PolysixexModMixer3.atAboveFixedValue	Str1ModMixer3.atAboveFixedValue
+EXi	07 00 00 00	Al1Lfo2.waveform	Mod7ModMixer4.type	Ms20exModMixer4.type	PolysixexModMixer4.type	Str1ModMixer4.type
+EXi	07 00 01 00	Al1Lfo2.startPhase	Mod7ModMixer4.sourceA	Ms20exModMixer4.sourceA	PolysixexModMixer4.sourceA	Str1ModMixer4.sourceA
+EXi	07 00 02 00	Al1Lfo2.shape	Mod7ModMixer4.amountA1	Ms20exModMixer4.amountA1	PolysixexModMixer4.amountA1	Str1ModMixer4.amountA1
+EXi	07 00 03 00	Al1Lfo2.shapeModSource	Mod7ModMixer4.sourceB	Ms20exModMixer4.sourceB	PolysixexModMixer4.sourceB	Str1ModMixer4.sourceB
+EXi	07 00 04 00	Al1Lfo2.shapeModIntensity	Mod7ModMixer4.amountB	Ms20exModMixer4.amountB	PolysixexModMixer4.amountB	Str1ModMixer4.amountB
+EXi	07 00 0A 00	Al1Lfo2.fadeIn	Mod7ModMixer4.amountA2	Ms20exModMixer4.amountA2	PolysixexModMixer4.amountA2	Str1ModMixer4.amountA2
+EXi	07 00 0B 00	Al1Lfo2.delay	Mod7ModMixer4.offset	Ms20exModMixer4.offset	PolysixexModMixer4.offset	Str1ModMixer4.offset
+EXi	07 00 0D 00	Al1Lfo2.frequencyMod1Intensity	Mod7ModMixer4.attack	Ms20exModMixer4.attack	PolysixexModMixer4.attack	Str1ModMixer4.attack
+EXi	07 00 0E 00	Al1Lfo2.frequencyMod1IntModSource	Mod7ModMixer4.decay	Ms20exModMixer4.decay	PolysixexModMixer4.decay	Str1ModMixer4.decay
+EXi	07 00 10 00	Al1Lfo2.frequencyMod2Source	Mod7ModMixer4.shape	Ms20exModMixer4.shape	PolysixexModMixer4.shape	Str1ModMixer4.shape
+EXi	07 00 11 00	Al1Lfo2.frequencyMod2Intensity	Mod7ModMixer4.shapeType	Ms20exModMixer4.shapeType	PolysixexModMixer4.shapeType	Str1ModMixer4.shapeType
+EXi	07 00 13 00	Al1Lfo2.midiSyncBaseNote	Mod7ModMixer4.numberOfSteps	Ms20exModMixer4.numberOfSteps	PolysixexModMixer4.numberOfSteps	Str1ModMixer4.numberOfSteps
+EXi	07 00 14 00	Al1Lfo2.midiSyncTimes	Mod7ModMixer4.source	Ms20exModMixer4.source	PolysixexModMixer4.source	Str1ModMixer4.source
+EXi	07 00 15 00	Mod7ModMixer4.threshold	Ms20exModMixer4.threshold	PolysixexModMixer4.threshold	Str1ModMixer4.threshold
+EXi	07 00 16 00	Mod7ModMixer4.controlAtNoteOnOnly	Ms20exModMixer4.controlAtNoteOnOnly	PolysixexModMixer4.controlAtNoteOnOnly	Str1ModMixer4.controlAtNoteOnOnly
+EXi	07 00 17 00	Mod7ModMixer4.belowThreshold	Ms20exModMixer4.belowThreshold	PolysixexModMixer4.belowThreshold	Str1ModMixer4.belowThreshold
+EXi	07 00 18 00	Mod7ModMixer4.atAboveThreshold	Ms20exModMixer4.atAboveThreshold	PolysixexModMixer4.atAboveThreshold	Str1ModMixer4.atAboveThreshold
+EXi	07 00 1B 00	Mod7ModMixer4.belowFixedValue	Ms20exModMixer4.belowFixedValue	PolysixexModMixer4.belowFixedValue	Str1ModMixer4.belowFixedValue
+EXi	07 00 1C 00	Mod7ModMixer4.atAboveFixedValue	Ms20exModMixer4.atAboveFixedValue	PolysixexModMixer4.atAboveFixedValue	Str1ModMixer4.atAboveFixedValue
+EXi	08 00 00 00	Al1Lfo3.waveform	Mod7ModMixer5.type	Ms20exLfo1.waveform	PolysixexMg.keySync	Str1Lfo1.waveform
+EXi	08 00 01 00	Al1Lfo3.startPhase	Mod7ModMixer5.sourceA	Ms20exLfo1.startPhase	PolysixexMg.frequency	Str1Lfo1.startPhase
+EXi	08 00 02 00	Al1Lfo3.shape	Mod7ModMixer5.amountA	Ms20exLfo1.shape	PolysixexMg.frequencyModSource	Str1Lfo1.shape
+EXi	08 00 03 00	Al1Lfo3.shapeModSource	Mod7ModMixer5.sourceB	Ms20exLfo1.shapeModSource	PolysixexMg.frequencyModIntensity	Str1Lfo1.shapeModSource
+EXi	08 00 04 00	Al1Lfo3.shapeModIntensity	Mod7ModMixer5.amountB	Ms20exLfo1.shapeModIntensity	PolysixexMg.frequencyModIntModSource	Str1Lfo1.shapeModIntensity
+EXi	08 00 05 00	Al1Lfo3.frequency	Ms20exLfo1.frequency	PolysixexMg.frequencyModIntModIntensity	Str1Lfo1.frequency
+EXi	08 00 06 00	Al1Lfo3.frequencyFine	Ms20exLfo1.frequencyFine	PolysixexMg.midiSync	Str1Lfo1.frequencyFine
+EXi	08 00 07 00	Al1Lfo3.stop	Ms20exLfo1.stop	PolysixexMg.baseNote	Str1Lfo1.stop
+EXi	08 00 08 00	Al1Lfo3.offset	Ms20exLfo1.offset	PolysixexMg.times	Str1Lfo1.offset
+EXi	08 00 09 00	Al1Lfo3.keySync	Ms20exLfo1.keySync	PolysixexMg.timesModSource	Str1Lfo1.keySync
+EXi	08 00 0A 00	Al1Lfo3.fadeIn	Ms20exLfo1.fadeIn	PolysixexMg.timesModIntensity	Str1Lfo1.fadeIn
+EXi	08 00 0B 00	Al1Lfo3.delay	Ms20exLfo1.delay	PolysixexMg.timesModIntModSource	Str1Lfo1.delay
+EXi	08 00 0C 00	Al1Lfo3.frequencyMod1Source	Ms20exLfo1.frequencyMod1Source	PolysixexMg.timesModIntModIntensity	Str1Lfo1.frequencyMod1Source
+EXi	08 00 0D 00	Al1Lfo3.frequencyMod1Intensity	Ms20exLfo1.frequencyMod1Intensity	PolysixexMg.delay	Str1Lfo1.frequencyMod1Intensity
+EXi	08 00 0E 00	Al1Lfo3.frequencyMod1IntModSource	Ms20exLfo1.frequencyMod1IntModSource	PolysixexMg.delayModSource	Str1Lfo1.frequencyMod1IntModSource
+EXi	08 00 0F 00	Al1Lfo3.frequencyMod1IntModIntensity	Ms20exLfo1.frequencyMod1IntModIntensity	PolysixexMg.delayModIntensity	Str1Lfo1.frequencyMod1IntModIntensity
+EXi	08 00 10 00	Al1Lfo3.frequencyMod2Source	Ms20exLfo1.frequencyMod2Source	PolysixexMg.delayModIntModSource	Str1Lfo1.frequencyMod2Source
+EXi	08 00 11 00	Al1Lfo3.frequencyMod2Intensity	Ms20exLfo1.frequencyMod2Intensity	PolysixexMg.delayModIntModIntensity	Str1Lfo1.frequencyMod2Intensity
+EXi	08 00 12 00	Al1Lfo3.midiSync	Ms20exLfo1.midiSync	Str1Lfo1.midiSync
+EXi	08 00 13 00	Al1Lfo3.midiSyncBaseNote	Ms20exLfo1.midiSyncBaseNote	Str1Lfo1.midiSyncBaseNote
+EXi	08 00 14 00	Al1Lfo3.midiSyncTimes	Ms20exLfo1.midiSyncTimes	Str1Lfo1.midiSyncTimes
+EXi	09 00 00 00	Al1Lfo4.waveform	Mod7ModMixer6.type	Ms20exLfo2.waveform	PolysixexLfo1.waveform	Str1Lfo2.waveform
+EXi	09 00 01 00	Al1Lfo4.startPhase	Mod7ModMixer6.sourceA	Ms20exLfo2.startPhase	PolysixexLfo1.startPhase	Str1Lfo2.startPhase
+EXi	09 00 02 00	Al1Lfo4.shape	Mod7ModMixer6.amountA	Ms20exLfo2.shape	PolysixexLfo1.shape	Str1Lfo2.shape
+EXi	09 00 03 00	Al1Lfo4.shapeModSource	Mod7ModMixer6.sourceB	Ms20exLfo2.shapeModSource	PolysixexLfo1.shapeModSource	Str1Lfo2.shapeModSource
+EXi	09 00 04 00	Al1Lfo4.shapeModIntensity	Mod7ModMixer6.amountB	Ms20exLfo2.shapeModIntensity	PolysixexLfo1.shapeModIntensity	Str1Lfo2.shapeModIntensity
+EXi	09 00 05 00	Al1Lfo4.frequency	Ms20exLfo2.frequency	PolysixexLfo1.frequency	Str1Lfo2.frequency
+EXi	09 00 06 00	Al1Lfo4.frequencyFine	Ms20exLfo2.frequencyFine	PolysixexLfo1.frequencyFine	Str1Lfo2.frequencyFine
+EXi	09 00 07 00	Al1Lfo4.stop	Ms20exLfo2.stop	PolysixexLfo1.stop	Str1Lfo2.stop
+EXi	09 00 08 00	Al1Lfo4.offset	Ms20exLfo2.offset	PolysixexLfo1.offset	Str1Lfo2.offset
+EXi	09 00 09 00	Al1Lfo4.keySync	Ms20exLfo2.keySync	PolysixexLfo1.keySync	Str1Lfo2.keySync
+EXi	09 00 0A 00	Al1Lfo4.fadeIn	Ms20exLfo2.fadeIn	PolysixexLfo1.fadeIn	Str1Lfo2.fadeIn
+EXi	09 00 0B 00	Al1Lfo4.delay	Ms20exLfo2.delay	PolysixexLfo1.delay	Str1Lfo2.delay
+EXi	09 00 0C 00	Al1Lfo4.frequencyMod1Source	Ms20exLfo2.frequencyMod1Source	PolysixexLfo1.frequencyMod1Source	Str1Lfo2.frequencyMod1Source
+EXi	09 00 0D 00	Al1Lfo4.frequencyMod1Intensity	Ms20exLfo2.frequencyMod1Intensity	PolysixexLfo1.frequencyMod1Intensity	Str1Lfo2.frequencyMod1Intensity
+EXi	09 00 0E 00	Al1Lfo4.frequencyMod1IntModSource	Ms20exLfo2.frequencyMod1IntModSource	PolysixexLfo1.frequencyMod1IntModSource	Str1Lfo2.frequencyMod1IntModSource
+EXi	09 00 0F 00	Al1Lfo4.frequencyMod1IntModIntensity	Ms20exLfo2.frequencyMod1IntModIntensity	PolysixexLfo1.frequencyMod1IntModIntensity	Str1Lfo2.frequencyMod1IntModIntensity
+EXi	09 00 10 00	Al1Lfo4.frequencyMod2Source	Ms20exLfo2.frequencyMod2Source	PolysixexLfo1.frequencyMod2Source	Str1Lfo2.frequencyMod2Source
+EXi	09 00 11 00	Al1Lfo4.frequencyMod2Intensity	Ms20exLfo2.frequencyMod2Intensity	PolysixexLfo1.frequencyMod2Intensity	Str1Lfo2.frequencyMod2Intensity
+EXi	09 00 12 00	Al1Lfo4.midiSync	Ms20exLfo2.midiSync	PolysixexLfo1.midiSync	Str1Lfo2.midiSync
+EXi	09 00 13 00	Al1Lfo4.midiSyncBaseNote	Ms20exLfo2.midiSyncBaseNote	PolysixexLfo1.midiSyncBaseNote	Str1Lfo2.midiSyncBaseNote
+EXi	09 00 14 00	Al1Lfo4.midiSyncTimes	Ms20exLfo2.midiSyncTimes	PolysixexLfo1.midiSyncTimes	Str1Lfo2.midiSyncTimes
+EXi	0A 00 00 00	Al1AmplifierEg.startLevel	Mod7ModMixer7.type	Ms20exLfo3.waveform	PolysixexLfo2.waveform	Str1Lfo3.waveform
+EXi	0A 00 01 00	Al1AmplifierEg.attackTime	Mod7ModMixer7.sourceA	Ms20exLfo3.startPhase	PolysixexLfo2.startPhase	Str1Lfo3.startPhase
+EXi	0A 00 02 00	Al1AmplifierEg.attackTimeEgCurve	Mod7ModMixer7.amountA	Ms20exLfo3.shape	PolysixexLfo2.shape	Str1Lfo3.shape
+EXi	0A 00 03 00	Al1AmplifierEg.levelModSource	Mod7ModMixer7.sourceB	Ms20exLfo3.shapeModSource	PolysixexLfo2.shapeModSource	Str1Lfo3.shapeModSource
+EXi	0A 00 04 00	Al1AmplifierEg.levelModIntensityToStartLevel	Mod7ModMixer7.amountB	Ms20exLfo3.shapeModIntensity	PolysixexLfo2.shapeModIntensity	Str1Lfo3.shapeModIntensity
+EXi	0A 00 05 00	Ms20exLfo3.frequency	PolysixexLfo2.frequency	Str1Lfo3.frequency
+EXi	0A 00 06 00	Ms20exLfo3.frequencyFine	PolysixexLfo2.frequencyFine	Str1Lfo3.frequencyFine
+EXi	0A 00 07 00	Al1AmplifierEg.timeMod1Source	Ms20exLfo3.stop	PolysixexLfo2.stop	Str1Lfo3.stop
+EXi	0A 00 08 00	Al1AmplifierEg.timeMod1IntensityToAttackTime	Ms20exLfo3.offset	PolysixexLfo2.offset	Str1Lfo3.offset
+EXi	0A 00 09 00	Al1AmplifierEg.timeMod2Source	Ms20exLfo3.keySync	PolysixexLfo2.keySync	Str1Lfo3.keySync
+EXi	0A 00 0A 00	Al1AmplifierEg.timeMod2IntensityToAttackTime	Ms20exLfo3.fadeIn	PolysixexLfo2.fadeIn	Str1Lfo3.fadeIn
+EXi	0A 00 0B 00	Al1AmplifierEg.timeMod3Source	Ms20exLfo3.delay	PolysixexLfo2.delay	Str1Lfo3.delay
+EXi	0A 00 0C 00	Al1AmplifierEg.timeMod3IntensityToAttackTime	Ms20exLfo3.frequencyMod1Source	PolysixexLfo2.frequencyMod1Source	Str1Lfo3.frequencyMod1Source
+EXi	0A 00 0D 00	Al1AmplifierEg.resetSource	Ms20exLfo3.frequencyMod1Intensity	PolysixexLfo2.frequencyMod1Intensity	Str1Lfo3.frequencyMod1Intensity
+EXi	0A 00 0E 00	Al1AmplifierEg.resetThreshold	Ms20exLfo3.frequencyMod1IntModSource	PolysixexLfo2.frequencyMod1IntModSource	Str1Lfo3.frequencyMod1IntModSource
+EXi	0A 00 0F 00	Ms20exLfo3.frequencyMod1IntModIntensity	PolysixexLfo2.frequencyMod1IntModIntensity	Str1Lfo3.frequencyMod1IntModIntensity
+EXi	0A 00 10 00	Ms20exLfo3.frequencyMod2Source	PolysixexLfo2.frequencyMod2Source	Str1Lfo3.frequencyMod2Source
+EXi	0A 00 11 00	Ms20exLfo3.frequencyMod2Intensity	PolysixexLfo2.frequencyMod2Intensity	Str1Lfo3.frequencyMod2Intensity
+EXi	0A 00 12 00	Ms20exLfo3.midiSync	PolysixexLfo2.midiSync	Str1Lfo3.midiSync
+EXi	0A 00 13 00	Ms20exLfo3.midiSyncBaseNote	PolysixexLfo2.midiSyncBaseNote	Str1Lfo3.midiSyncBaseNote
+EXi	0A 00 14 00	Ms20exLfo3.midiSyncTimes	PolysixexLfo2.midiSyncTimes	Str1Lfo3.midiSyncTimes
+EXi	0B 00 00 00	Al1Eg1Filter.startLevel	Ep1Osc.pitchSlope	Mod7ModMixer8.type	Ms20exLfo4.waveform	PolysixexEg.attackTime	Str1Lfo4.waveform
+EXi	0B 00 01 00	Al1Eg1Filter.attackTime	Ep1Osc.pitchRibbon	Mod7ModMixer8.sourceA	Ms20exLfo4.startPhase	PolysixexEg.attackTimeModSource	Str1Lfo4.startPhase
+EXi	0B 00 02 00	Al1Eg1Filter.attackTimeEgCurve	Ep1Osc.pitchBendUp	Mod7ModMixer8.amountA	Ms20exLfo4.shape	PolysixexEg.attackTimeModIntensity	Str1Lfo4.shape
+EXi	0B 00 03 00	Al1Eg1Filter.levelModSource	Ep1Osc.pitchBendDown	Mod7ModMixer8.sourceB	Ms20exLfo4.shapeModSource	PolysixexEg.attackTimeModIntModSource	Str1Lfo4.shapeModSource
+EXi	0B 00 04 00	Al1Eg1Filter.levelModIntensityToStartLevel	Ep1Osc.oscLevel	Mod7ModMixer8.amountB	Ms20exLfo4.shapeModIntensity	PolysixexEg.attackTimeModIntModIntensity	Str1Lfo4.shapeModIntensity
+EXi	0B 00 05 00	Ep1Osc.oscLevelAmsSource	Ms20exLfo4.frequency	PolysixexEg.decayTime	Str1Lfo4.frequency
+EXi	0B 00 06 00	Ep1Osc.oscLevelAmsIntensity	Ms20exLfo4.frequencyFine	PolysixexEg.decayTimeModSource	Str1Lfo4.frequencyFine
+EXi	0B 00 07 00	Al1Eg1Filter.timeMod1Source	Ep1Osc.decay	Ms20exLfo4.stop	PolysixexEg.decayTimeModIntensity	Str1Lfo4.stop
+EXi	0B 00 08 00	Al1Eg1Filter.timeMod1IntensityToAttackTime	Ep1Osc.decayAmsSource	Ms20exLfo4.offset	PolysixexEg.decayTimeModIntModSource	Str1Lfo4.offset
+EXi	0B 00 09 00	Al1Eg1Filter.timeMod2Source	Ep1Osc.decayAmsIntensity	Ms20exLfo4.keySync	PolysixexEg.decayTimeModIntModIntensity	Str1Lfo4.keySync
+EXi	0B 00 0A 00	Al1Eg1Filter.timeMod2IntensityToAttackTime	Ep1Osc.release	Ms20exLfo4.fadeIn	PolysixexEg.sustainLevel	Str1Lfo4.fadeIn
+EXi	0B 00 0B 00	Al1Eg1Filter.timeMod3Source	Ep1Osc.releaseAmsSource	Ms20exLfo4.delay	PolysixexEg.sustainLevelModSource	Str1Lfo4.delay
+EXi	0B 00 0C 00	Al1Eg1Filter.timeMod3IntensityToAttackTime	Ep1Osc.releaseAmsIntensity	Ms20exLfo4.frequencyMod1Source	PolysixexEg.sustainLevelModIntensity	Str1Lfo4.frequencyMod1Source
+EXi	0B 00 0D 00	Al1Eg1Filter.resetSource	Ep1Osc.keyDownNoiseLevel	Ms20exLfo4.frequencyMod1Intensity	PolysixexEg.sustainLevelModIntModSource	Str1Lfo4.frequencyMod1Intensity
+EXi	0B 00 0E 00	Al1Eg1Filter.resetThreshold	Ep1Osc.keyDownNoiseLevelAmsSource	Ms20exLfo4.frequencyMod1IntModSource	PolysixexEg.sustainLevelModIntModIntensity	Str1Lfo4.frequencyMod1IntModSource
+EXi	0B 00 0F 00	Ep1Osc.keyDownNoiseLevelAmsIntensity	Ms20exLfo4.frequencyMod1IntModIntensity	PolysixexEg.releaseTime	Str1Lfo4.frequencyMod1IntModIntensity
+EXi	0B 00 10 00	Ep1Osc.keyUpNoiseLevel	Ms20exLfo4.frequencyMod2Source	PolysixexEg.releaseTimeModSource	Str1Lfo4.frequencyMod2Source
+EXi	0B 00 11 00	Ep1Osc.keyUpNoiseLevelAmsSource	Ms20exLfo4.frequencyMod2Intensity	PolysixexEg.releaseTimeModIntensity	Str1Lfo4.frequencyMod2Intensity
+EXi	0B 00 12 00	Ep1Osc.keyUpNoiseLevelAmsIntensity	Ms20exLfo4.midiSync	PolysixexEg.releaseTimeModIntModSource	Str1Lfo4.midiSync
+EXi	0B 00 13 00	Ep1Osc.noiseTone	Ms20exLfo4.midiSyncBaseNote	PolysixexEg.releaseTimeModIntModIntensity	Str1Lfo4.midiSyncBaseNote
+EXi	0B 00 14 00	Ep1Osc.noiseToneAmsSource	Ms20exLfo4.midiSyncTimes	Str1Lfo4.midiSyncTimes
+EXi	0C 00 00 00	Al1Eg2Pitch.startLevel	Ep1EpAmp.level	Mod7Lfo1.waveform	Ms20exEg3.startLevel	PolysixexEg2.startLevel	Sgx2UserParam.transpose	Str1AmplifierEg.startLevel
+EXi	0C 00 00 01	Al1Eg2Pitch.attackLevel	Ms20exEg3.attackLevel	PolysixexEg2.attackLevel	Str1AmplifierEg.attackLevel
+EXi	0C 00 00 02	Al1Eg2Pitch.breakLevel	Ms20exEg3.breakLevel	PolysixexEg2.breakLevel	Str1AmplifierEg.breakLevel
+EXi	0C 00 00 03	Al1Eg2Pitch.sustainLevel	Ms20exEg3.sustainLevel	PolysixexEg2.sustainLevel	Str1AmplifierEg.sustainLevel
+EXi	0C 00 00 04	Al1Eg2Pitch.releaseLevel	Ms20exEg3.releaseLevel	PolysixexEg2.releaseLevel
+EXi	0C 00 01 00	Al1Eg2Pitch.attackTime	Ep1EpAmp.amsSource	Mod7Lfo1.startPhase	Ms20exEg3.attackTime	PolysixexEg2.attackTime	Sgx2UserParam.octave	Str1AmplifierEg.attackTime
+EXi	0C 00 01 01	Al1Eg2Pitch.decayTime	Ms20exEg3.decayTime	PolysixexEg2.decayTime	Str1AmplifierEg.decayTime
+EXi	0C 00 01 02	Al1Eg2Pitch.slopeTime	Ms20exEg3.slopeTime	PolysixexEg2.slopeTime	Str1AmplifierEg.slopeTime
+EXi	0C 00 01 03	Al1Eg2Pitch.releaseTime	Ms20exEg3.releaseTime	PolysixexEg2.releaseTime	Str1AmplifierEg.releaseTime
+EXi	0C 00 02 00	Al1Eg2Pitch.attackTimeEgCurve	Ep1EpAmp.amsIntensity	Mod7Lfo1.shape	Ms20exEg3.attackTimeEgCurve	PolysixexEg2.attackTimeEgCurve	Str1AmplifierEg.attackTimeEgCurve
+EXi	0C 00 02 01	Al1Eg2Pitch.decayTimeEgCurve	Ms20exEg3.decayTimeEgCurve	PolysixexEg2.decayTimeEgCurve	Str1AmplifierEg.decayTimeEgCurve
+EXi	0C 00 02 02	Al1Eg2Pitch.slopeTimeEgCurve	Ms20exEg3.slopeTimeEgCurve	PolysixexEg2.slopeTimeEgCurve	Str1AmplifierEg.slopeTimeEgCurve
+EXi	0C 00 02 03	Al1Eg2Pitch.releaseTimeEgCurve	Ms20exEg3.releaseTimeEgCurve	PolysixexEg2.releaseTimeEgCurve	Str1AmplifierEg.releaseTimeEgCurve
+EXi	0C 00 03 00	Al1Eg2Pitch.levelModSource	Mod7Lfo1.shapeModSource	Ms20exEg3.levelModSource	PolysixexEg2.levelModSource	Str1AmplifierEg.levelModSource
+EXi	0C 00 04 00	Al1Eg2Pitch.levelModIntensityToStartLevel	Mod7Lfo1.shapeModIntensity	Ms20exEg3.levelModIntensityToStartLevel	PolysixexEg2.levelModIntensityToStartLevel	Str1AmplifierEg.levelModIntensityToStartLevel
+EXi	0C 00 04 01	Al1Eg2Pitch.levelModIntensityToAttackLevel	Ms20exEg3.levelModIntensityToAttackLevel	PolysixexEg2.levelModIntensityToAttackLevel	Str1AmplifierEg.levelModIntensityToAttackLevel
+EXi	0C 00 04 02	Al1Eg2Pitch.levelModIntensityToBreakLevel	Ms20exEg3.levelModIntensityToBreakLevel	PolysixexEg2.levelModIntensityToBreakLevel	Str1AmplifierEg.levelModIntensityToBreakLevel
+EXi	0C 00 07 00	Al1Eg2Pitch.timeMod1Source	Mod7Lfo1.stop	Ms20exEg3.timeMod1Source	PolysixexEg2.timeMod1Source	Str1AmplifierEg.timeMod1Source
+EXi	0C 00 08 00	Al1Eg2Pitch.timeMod1IntensityToAttackTime	Mod7Lfo1.offset	Ms20exEg3.timeMod1IntensityToAttackTime	PolysixexEg2.timeMod1IntensityToAttackTime	Str1AmplifierEg.timeMod1IntensityToAttackTime
+EXi	0C 00 08 01	Al1Eg2Pitch.timeMod1IntensityToDecayTime	Ms20exEg3.timeMod1IntensityToDecayTime	PolysixexEg2.timeMod1IntensityToDecayTime	Str1AmplifierEg.timeMod1IntensityToDecayTime
+EXi	0C 00 08 02	Al1Eg2Pitch.timeMod1IntensityToSlopeTime	Ms20exEg3.timeMod1IntensityToSlopeTime	PolysixexEg2.timeMod1IntensityToSlopeTime	Str1AmplifierEg.timeMod1IntensityToSlopeTime
+EXi	0C 00 08 03	Al1Eg2Pitch.timeMod1IntensityToReleaseTime	Ms20exEg3.timeMod1IntensityToReleaseTime	PolysixexEg2.timeMod1IntensityToReleaseTime	Str1AmplifierEg.timeMod1IntensityToReleaseTime
+EXi	0C 00 09 00	Al1Eg2Pitch.timeMod2Source	Mod7Lfo1.keySync	Ms20exEg3.timeMod2Source	PolysixexEg2.timeMod2Source	Str1AmplifierEg.timeMod2Source
+EXi	0C 00 0A 00	Al1Eg2Pitch.timeMod2IntensityToAttackTime	Mod7Lfo1.fadeIn	Ms20exEg3.timeMod2IntensityToAttackTime	PolysixexEg2.timeMod2IntensityToAttackTime	Str1AmplifierEg.timeMod2IntensityToAttackTime
+EXi	0C 00 0A 01	Al1Eg2Pitch.timeMod2IntensityToDecayTime	Ms20exEg3.timeMod2IntensityToDecayTime	PolysixexEg2.timeMod2IntensityToDecayTime	Str1AmplifierEg.timeMod2IntensityToDecayTime
+EXi	0C 00 0A 02	Al1Eg2Pitch.timeMod2IntensityToSlopeTime	Ms20exEg3.timeMod2IntensityToSlopeTime	PolysixexEg2.timeMod2IntensityToSlopeTime	Str1AmplifierEg.timeMod2IntensityToSlopeTime
+EXi	0C 00 0A 03	Al1Eg2Pitch.timeMod2IntensityToReleaseTime	Ms20exEg3.timeMod2IntensityToReleaseTime	PolysixexEg2.timeMod2IntensityToReleaseTime	Str1AmplifierEg.timeMod2IntensityToReleaseTime
+EXi	0C 00 0B 00	Al1Eg2Pitch.timeMod3Source	Mod7Lfo1.delay	Ms20exEg3.timeMod3Source	PolysixexEg2.timeMod3Source	Str1AmplifierEg.timeMod3Source
+EXi	0C 00 0C 00	Al1Eg2Pitch.timeMod3IntensityToAttackTime	Mod7Lfo1.frequencyMod1Source	Ms20exEg3.timeMod3IntensityToAttackTime	PolysixexEg2.timeMod3IntensityToAttackTime	Str1AmplifierEg.timeMod3IntensityToAttackTime
+EXi	0C 00 0C 01	Al1Eg2Pitch.timeMod3IntensityToDecayTime	Ms20exEg3.timeMod3IntensityToDecayTime	PolysixexEg2.timeMod3IntensityToDecayTime	Str1AmplifierEg.timeMod3IntensityToDecayTime
+EXi	0C 00 0C 02	Al1Eg2Pitch.timeMod3IntensityToSlopeTime	Ms20exEg3.timeMod3IntensityToSlopeTime	PolysixexEg2.timeMod3IntensityToSlopeTime	Str1AmplifierEg.timeMod3IntensityToSlopeTime
+EXi	0C 00 0C 03	Al1Eg2Pitch.timeMod3IntensityToReleaseTime	Ms20exEg3.timeMod3IntensityToReleaseTime	PolysixexEg2.timeMod3IntensityToReleaseTime	Str1AmplifierEg.timeMod3IntensityToReleaseTime
+EXi	0C 00 0D 00	Al1Eg2Pitch.resetSource	Mod7Lfo1.frequencyMod1Intensity	Ms20exEg3.resetSource	PolysixexEg2.resetSource	Str1AmplifierEg.resetSource
+EXi	0C 00 0E 00	Al1Eg2Pitch.resetThreshold	Mod7Lfo1.frequencyMod1IntModSource	Ms20exEg3.resetThreshold	PolysixexEg2.resetThreshold	Str1AmplifierEg.resetThreshold
+EXi	0C 00 11 00	Mod7Lfo1.frequencyMod2Intensity	Sgx2UserParam.resonanceOn
+EXi	0C 00 12 00	Mod7Lfo1.midiSync	Sgx2UserParam.resonanceLevel
+EXi	0D 00 00 00	Al1Eg3.startLevel	Mod7Lfo2.waveform	Ms20exEg4.startLevel	PolysixexEg3.startLevel	Str1Eg1Filter.startLevel
+EXi	0D 00 00 01	Al1Eg3.attackLevel	Ms20exEg4.attackLevel	PolysixexEg3.attackLevel	Str1Eg1Filter.attackLevel
+EXi	0D 00 00 02	Al1Eg3.breakLevel	Ms20exEg4.breakLevel	PolysixexEg3.breakLevel	Str1Eg1Filter.breakLevel
+EXi	0D 00 00 03	Al1Eg3.sustainLevel	Ms20exEg4.sustainLevel	PolysixexEg3.sustainLevel	Str1Eg1Filter.sustainLevel
+EXi	0D 00 00 04	Al1Eg3.releaseLevel	Ms20exEg4.releaseLevel	PolysixexEg3.releaseLevel	Str1Eg1Filter.releaseLevel
+EXi	0D 00 01 00	Al1Eg3.attackTime	Mod7Lfo2.startPhase	Ms20exEg4.attackTime	PolysixexEg3.attackTime	Str1Eg1Filter.attackTime
+EXi	0D 00 01 01	Al1Eg3.decayTime	Ms20exEg4.decayTime	PolysixexEg3.decayTime	Str1Eg1Filter.decayTime
+EXi	0D 00 01 02	Al1Eg3.slopeTime	Ms20exEg4.slopeTime	PolysixexEg3.slopeTime	Str1Eg1Filter.slopeTime
+EXi	0D 00 01 03	Al1Eg3.releaseTime	Ms20exEg4.releaseTime	PolysixexEg3.releaseTime	Str1Eg1Filter.releaseTime
+EXi	0D 00 02 00	Al1Eg3.attackTimeEgCurve	Mod7Lfo2.shape	Ms20exEg4.attackTimeEgCurve	PolysixexEg3.attackTimeEgCurve	Str1Eg1Filter.attackTimeEgCurve
+EXi	0D 00 02 01	Al1Eg3.decayTimeEgCurve	Ms20exEg4.decayTimeEgCurve	PolysixexEg3.decayTimeEgCurve	Str1Eg1Filter.decayTimeEgCurve
+EXi	0D 00 02 02	Al1Eg3.slopeTimeEgCurve	Ms20exEg4.slopeTimeEgCurve	PolysixexEg3.slopeTimeEgCurve	Str1Eg1Filter.slopeTimeEgCurve
+EXi	0D 00 02 03	Al1Eg3.releaseTimeEgCurve	Ms20exEg4.releaseTimeEgCurve	PolysixexEg3.releaseTimeEgCurve	Str1Eg1Filter.releaseTimeEgCurve
+EXi	0D 00 03 00	Al1Eg3.levelModSource	Mod7Lfo2.shapeModSource	Ms20exEg4.levelModSource	PolysixexEg3.levelModSource	Str1Eg1Filter.levelModSource
+EXi	0D 00 04 00	Al1Eg3.levelModIntensityToStartLevel	Mod7Lfo2.shapeModIntensity	Ms20exEg4.levelModIntensityToStartLevel	PolysixexEg3.levelModIntensityToStartLevel	Str1Eg1Filter.levelModIntensityToStartLevel
+EXi	0D 00 04 01	Al1Eg3.levelModIntensityToAttackLevel	Ms20exEg4.levelModIntensityToAttackLevel	PolysixexEg3.levelModIntensityToAttackLevel	Str1Eg1Filter.levelModIntensityToAttackLevel
+EXi	0D 00 04 02	Al1Eg3.levelModIntensityToBreakLevel	Ms20exEg4.levelModIntensityToBreakLevel	PolysixexEg3.levelModIntensityToBreakLevel	Str1Eg1Filter.levelModIntensityToBreakLevel
+EXi	0D 00 07 00	Al1Eg3.timeMod1Source	Mod7Lfo2.stop	Ms20exEg4.timeMod1Source	PolysixexEg3.timeMod1Source	Str1Eg1Filter.timeMod1Source
+EXi	0D 00 08 00	Al1Eg3.timeMod1IntensityToAttackTime	Mod7Lfo2.offset	Ms20exEg4.timeMod1IntensityToAttackTime	PolysixexEg3.timeMod1IntensityToAttackTime	Sgx2UserParam.lidPosition	Str1Eg1Filter.timeMod1IntensityToAttackTime
+EXi	0D 00 08 01	Al1Eg3.timeMod1IntensityToDecayTime	Ms20exEg4.timeMod1IntensityToDecayTime	PolysixexEg3.timeMod1IntensityToDecayTime	Str1Eg1Filter.timeMod1IntensityToDecayTime
+EXi	0D 00 08 02	Al1Eg3.timeMod1IntensityToSlopeTime	Ms20exEg4.timeMod1IntensityToSlopeTime	PolysixexEg3.timeMod1IntensityToSlopeTime	Str1Eg1Filter.timeMod1IntensityToSlopeTime
+EXi	0D 00 08 03	Al1Eg3.timeMod1IntensityToReleaseTime	Ms20exEg4.timeMod1IntensityToReleaseTime	PolysixexEg3.timeMod1IntensityToReleaseTime	Str1Eg1Filter.timeMod1IntensityToReleaseTime
+EXi	0D 00 09 00	Al1Eg3.timeMod2Source	Mod7Lfo2.keySync	Ms20exEg4.timeMod2Source	PolysixexEg3.timeMod2Source	Str1Eg1Filter.timeMod2Source
+EXi	0D 00 0A 00	Al1Eg3.timeMod2IntensityToAttackTime	Mod7Lfo2.fadeIn	Ms20exEg4.timeMod2IntensityToAttackTime	PolysixexEg3.timeMod2IntensityToAttackTime	Str1Eg1Filter.timeMod2IntensityToAttackTime
+EXi	0D 00 0A 01	Al1Eg3.timeMod2IntensityToDecayTime	Ms20exEg4.timeMod2IntensityToDecayTime	PolysixexEg3.timeMod2IntensityToDecayTime	Str1Eg1Filter.timeMod2IntensityToDecayTime
+EXi	0D 00 0A 02	Al1Eg3.timeMod2IntensityToSlopeTime	Ms20exEg4.timeMod2IntensityToSlopeTime	PolysixexEg3.timeMod2IntensityToSlopeTime	Str1Eg1Filter.timeMod2IntensityToSlopeTime
+EXi	0D 00 0A 03	Al1Eg3.timeMod2IntensityToReleaseTime	Ms20exEg4.timeMod2IntensityToReleaseTime	PolysixexEg3.timeMod2IntensityToReleaseTime	Str1Eg1Filter.timeMod2IntensityToReleaseTime
+EXi	0D 00 0B 00	Al1Eg3.timeMod3Source	Mod7Lfo2.delay	Ms20exEg4.timeMod3Source	PolysixexEg3.timeMod3Source	Str1Eg1Filter.timeMod3Source
+EXi	0D 00 0C 00	Al1Eg3.timeMod3IntensityToAttackTime	Mod7Lfo2.frequencyMod1Source	Ms20exEg4.timeMod3IntensityToAttackTime	PolysixexEg3.timeMod3IntensityToAttackTime	Str1Eg1Filter.timeMod3IntensityToAttackTime
+EXi	0D 00 0C 01	Al1Eg3.timeMod3IntensityToDecayTime	Ms20exEg4.timeMod3IntensityToDecayTime	PolysixexEg3.timeMod3IntensityToDecayTime	Str1Eg1Filter.timeMod3IntensityToDecayTime
+EXi	0D 00 0C 02	Al1Eg3.timeMod3IntensityToSlopeTime	Ms20exEg4.timeMod3IntensityToSlopeTime	PolysixexEg3.timeMod3IntensityToSlopeTime	Str1Eg1Filter.timeMod3IntensityToSlopeTime
+EXi	0D 00 0C 03	Al1Eg3.timeMod3IntensityToReleaseTime	Ms20exEg4.timeMod3IntensityToReleaseTime	PolysixexEg3.timeMod3IntensityToReleaseTime	Str1Eg1Filter.timeMod3IntensityToReleaseTime
+EXi	0D 00 0D 00	Al1Eg3.resetSource	Mod7Lfo2.frequencyMod1Intensity	Ms20exEg4.resetSource	PolysixexEg3.resetSource	Str1Eg1Filter.resetSource
+EXi	0D 00 0E 00	Al1Eg3.resetThreshold	Mod7Lfo2.frequencyMod1IntModSource	Ms20exEg4.resetThreshold	PolysixexEg3.resetThreshold	Str1Eg1Filter.resetThreshold
+EXi	0D 00 10 00	Ep1IfxVintageFlanger.manualDModIntensity	Mod7Lfo2.frequencyMod2Source
+EXi	0D 00 11 00	Ep1IfxVintageFlanger.lfoResetSource	Mod7Lfo2.frequencyMod2Intensity
+EXi	0D 00 12 00	Ep1IfxVintageFlanger.lfoResetOffset	Mod7Lfo2.midiSync
+EXi	0E 00 00 00	Al1Eg4.startLevel	Mod7Lfo3.waveform	Ms20exEg5.startLevel	PolysixexPitch.bendRange	Str1Eg2Pitch.startLevel
+EXi	0E 00 00 01	Al1Eg4.attackLevel	Ms20exEg5.attackLevel	Str1Eg2Pitch.attackLevel
+EXi	0E 00 00 02	Al1Eg4.breakLevel	Ms20exEg5.breakLevel	Str1Eg2Pitch.breakLevel
+EXi	0E 00 00 03	Al1Eg4.sustainLevel	Ms20exEg5.sustainLevel	Str1Eg2Pitch.sustainLevel
+EXi	0E 00 00 04	Al1Eg4.releaseLevel	Ms20exEg5.releaseLevel	Str1Eg2Pitch.releaseLevel
+EXi	0E 00 01 00	Al1Eg4.attackTime	Mod7Lfo3.startPhase	Ms20exEg5.attackTime	Str1Eg2Pitch.attackTime
+EXi	0E 00 01 01	Al1Eg4.decayTime	Ms20exEg5.decayTime	Str1Eg2Pitch.decayTime
+EXi	0E 00 01 02	Al1Eg4.slopeTime	Ms20exEg5.slopeTime	Str1Eg2Pitch.slopeTime
+EXi	0E 00 01 03	Al1Eg4.releaseTime	Ms20exEg5.releaseTime	Str1Eg2Pitch.releaseTime
+EXi	0E 00 02 00	Al1Eg4.attackTimeEgCurve	Mod7Lfo3.shape	Ms20exEg5.attackTimeEgCurve	Str1Eg2Pitch.attackTimeEgCurve
+EXi	0E 00 02 01	Al1Eg4.decayTimeEgCurve	Ms20exEg5.decayTimeEgCurve	Str1Eg2Pitch.decayTimeEgCurve
+EXi	0E 00 02 02	Al1Eg4.slopeTimeEgCurve	Ms20exEg5.slopeTimeEgCurve	Str1Eg2Pitch.slopeTimeEgCurve
+EXi	0E 00 02 03	Al1Eg4.releaseTimeEgCurve	Ms20exEg5.releaseTimeEgCurve	Str1Eg2Pitch.releaseTimeEgCurve
+EXi	0E 00 03 00	Al1Eg4.levelModSource	Mod7Lfo3.shapeModSource	Ms20exEg5.levelModSource	Str1Eg2Pitch.levelModSource
+EXi	0E 00 04 00	Al1Eg4.levelModIntensityToStartLevel	Mod7Lfo3.shapeModIntensity	Ms20exEg5.levelModIntensityToStartLevel	Str1Eg2Pitch.levelModIntensityToStartLevel
+EXi	0E 00 04 01	Al1Eg4.levelModIntensityToAttackLevel	Ms20exEg5.levelModIntensityToAttackLevel	Str1Eg2Pitch.levelModIntensityToAttackLevel
+EXi	0E 00 04 02	Al1Eg4.levelModIntensityToBreakLevel	Ms20exEg5.levelModIntensityToBreakLevel	Str1Eg2Pitch.levelModIntensityToBreakLevel
+EXi	0E 00 07 00	Al1Eg4.timeMod1Source	Mod7Lfo3.stop	Ms20exEg5.timeMod1Source	Str1Eg2Pitch.timeMod1Source
+EXi	0E 00 08 00	Al1Eg4.timeMod1IntensityToAttackTime	Mod7Lfo3.offset	Ms20exEg5.timeMod1IntensityToAttackTime	Str1Eg2Pitch.timeMod1IntensityToAttackTime
+EXi	0E 00 08 01	Al1Eg4.timeMod1IntensityToDecayTime	Ms20exEg5.timeMod1IntensityToDecayTime	Str1Eg2Pitch.timeMod1IntensityToDecayTime
+EXi	0E 00 08 02	Al1Eg4.timeMod1IntensityToSlopeTime	Ms20exEg5.timeMod1IntensityToSlopeTime	Str1Eg2Pitch.timeMod1IntensityToSlopeTime
+EXi	0E 00 08 03	Al1Eg4.timeMod1IntensityToReleaseTime	Ms20exEg5.timeMod1IntensityToReleaseTime	Str1Eg2Pitch.timeMod1IntensityToReleaseTime
+EXi	0E 00 09 00	Al1Eg4.timeMod2Source	Mod7Lfo3.keySync	Ms20exEg5.timeMod2Source	Str1Eg2Pitch.timeMod2Source
+EXi	0E 00 0A 00	Al1Eg4.timeMod2IntensityToAttackTime	Mod7Lfo3.fadeIn	Ms20exEg5.timeMod2IntensityToAttackTime	Str1Eg2Pitch.timeMod2IntensityToAttackTime
+EXi	0E 00 0A 01	Al1Eg4.timeMod2IntensityToDecayTime	Ms20exEg5.timeMod2IntensityToDecayTime	Str1Eg2Pitch.timeMod2IntensityToDecayTime
+EXi	0E 00 0A 02	Al1Eg4.timeMod2IntensityToSlopeTime	Ms20exEg5.timeMod2IntensityToSlopeTime	Str1Eg2Pitch.timeMod2IntensityToSlopeTime
+EXi	0E 00 0A 03	Al1Eg4.timeMod2IntensityToReleaseTime	Ms20exEg5.timeMod2IntensityToReleaseTime	Str1Eg2Pitch.timeMod2IntensityToReleaseTime
+EXi	0E 00 0B 00	Al1Eg4.timeMod3Source	Mod7Lfo3.delay	Ms20exEg5.timeMod3Source	Str1Eg2Pitch.timeMod3Source
+EXi	0E 00 0C 00	Al1Eg4.timeMod3IntensityToAttackTime	Mod7Lfo3.frequencyMod1Source	Ms20exEg5.timeMod3IntensityToAttackTime	Str1Eg2Pitch.timeMod3IntensityToAttackTime
+EXi	0E 00 0C 01	Al1Eg4.timeMod3IntensityToDecayTime	Ms20exEg5.timeMod3IntensityToDecayTime	Str1Eg2Pitch.timeMod3IntensityToDecayTime
+EXi	0E 00 0C 02	Al1Eg4.timeMod3IntensityToSlopeTime	Ms20exEg5.timeMod3IntensityToSlopeTime	Str1Eg2Pitch.timeMod3IntensityToSlopeTime
+EXi	0E 00 0C 03	Al1Eg4.timeMod3IntensityToReleaseTime	Ms20exEg5.timeMod3IntensityToReleaseTime	Str1Eg2Pitch.timeMod3IntensityToReleaseTime
+EXi	0E 00 0D 00	Al1Eg4.resetSource	Mod7Lfo3.frequencyMod1Intensity	Ms20exEg5.resetSource	Str1Eg2Pitch.resetSource
+EXi	0E 00 0E 00	Al1Eg4.resetThreshold	Mod7Lfo3.frequencyMod1IntModSource	Ms20exEg5.resetThreshold	Str1Eg2Pitch.resetThreshold
+EXi	0F 00 00 00	Al1StepSequence.mode	Mod7Lfo4.waveform	Ms20exEg6.startLevel	PolysixexPitch.octave	Str1Eg3.startLevel
+EXi	0F 00 00 01	Ms20exEg6.attackLevel	Str1Eg3.attackLevel
+EXi	0F 00 00 02	Ms20exEg6.breakLevel	Str1Eg3.breakLevel
+EXi	0F 00 00 03	Ms20exEg6.sustainLevel	Str1Eg3.sustainLevel
+EXi	0F 00 00 04	Ms20exEg6.releaseLevel	Str1Eg3.releaseLevel
+EXi	0F 00 01 00	Al1StepSequence.endStep	Mod7Lfo4.startPhase	Ms20exEg6.attackTime	PolysixexPitch.octaveModSource	Str1Eg3.attackTime
+EXi	0F 00 01 01	Ms20exEg6.decayTime	Str1Eg3.decayTime
+EXi	0F 00 01 02	Ms20exEg6.slopeTime	Str1Eg3.slopeTime
+EXi	0F 00 01 03	Ms20exEg6.releaseTime	Str1Eg3.releaseTime
+EXi	0F 00 02 00	Al1StepSequence.startStep	Mod7Lfo4.shape	Ms20exEg6.attackTimeEgCurve	PolysixexPitch.octaveModIntensity	Str1Eg3.attackTimeEgCurve
+EXi	0F 00 02 01	Ms20exEg6.decayTimeEgCurve	Str1Eg3.decayTimeEgCurve
+EXi	0F 00 02 02	Ms20exEg6.slopeTimeEgCurve	Str1Eg3.slopeTimeEgCurve
+EXi	0F 00 02 03	Ms20exEg6.releaseTimeEgCurve	Str1Eg3.releaseTimeEgCurve
+EXi	0F 00 03 00	Al1StepSequence.startStepModSource	Mod7Lfo4.shapeModSource	Ms20exEg6.levelModSource	PolysixexPitch.transpose	Str1Eg3.levelModSource
+EXi	0F 00 04 00	Al1StepSequence.startStepModIntensity	Mod7Lfo4.shapeModIntensity	Ms20exEg6.levelModIntensityToStartLevel	PolysixexPitch.transposeModSource	Str1Eg3.levelModIntensityToStartLevel
+EXi	0F 00 04 01	Ms20exEg6.levelModIntensityToAttackLevel	Str1Eg3.levelModIntensityToAttackLevel
+EXi	0F 00 04 02	Ms20exEg6.levelModIntensityToBreakLevel	Str1Eg3.levelModIntensityToBreakLevel
+EXi	0F 00 05 00	Al1StepSequence.attack	Mod7Lfo4.frequency	PolysixexPitch.transposeModIntensity
+EXi	0F 00 06 00	Al1StepSequence.keySync	Mod7Lfo4.frequencyFine	PolysixexPitch.transposeModIntModSource
+EXi	0F 00 07 00	Al1StepSequence.resetSource	Mod7Lfo4.stop	Ms20exEg6.timeMod1Source	PolysixexPitch.transposeModIntModIntensity	Str1Eg3.timeMod1Source
+EXi	0F 00 08 00	Al1StepSequence.resetThreshold	Mod7Lfo4.offset	Ms20exEg6.timeMod1IntensityToAttackTime	PolysixexPitch.tune	Str1Eg3.timeMod1IntensityToAttackTime
+EXi	0F 00 08 01	Ms20exEg6.timeMod1IntensityToDecayTime	Str1Eg3.timeMod1IntensityToDecayTime
+EXi	0F 00 08 02	Ms20exEg6.timeMod1IntensityToSlopeTime	Str1Eg3.timeMod1IntensityToSlopeTime
+EXi	0F 00 08 03	Ms20exEg6.timeMod1IntensityToReleaseTime	Str1Eg3.timeMod1IntensityToReleaseTime
+EXi	0F 00 09 00	Al1StepSequence.valueInput	Mod7Lfo4.keySync	Ms20exEg6.timeMod2Source	PolysixexPitch.tuneModSource	Str1Eg3.timeMod2Source
+EXi	0F 00 0A 00	Al1StepSequence.stepValue1	Mod7Lfo4.fadeIn	Ms20exEg6.timeMod2IntensityToAttackTime	PolysixexPitch.tuneModIntensity	Str1Eg3.timeMod2IntensityToAttackTime
+EXi	0F 00 0A 01	Al1StepSequence.stepValue2	Ms20exEg6.timeMod2IntensityToDecayTime	Str1Eg3.timeMod2IntensityToDecayTime
+EXi	0F 00 0A 02	Al1StepSequence.stepValue3	Ms20exEg6.timeMod2IntensityToSlopeTime	Str1Eg3.timeMod2IntensityToSlopeTime
+EXi	0F 00 0A 03	Al1StepSequence.stepValue4	Ms20exEg6.timeMod2IntensityToReleaseTime	Str1Eg3.timeMod2IntensityToReleaseTime
+EXi	0F 00 0B 00	Al1StepSequence.stepDuration1	Mod7Lfo4.delay	Ms20exEg6.timeMod3Source	PolysixexPitch.tuneModIntModSource	Str1Eg3.timeMod3Source
+EXi	0F 00 0C 00	Al1StepSequence.stepTimes1	Mod7Lfo4.frequencyMod1Source	Ms20exEg6.timeMod3IntensityToAttackTime	PolysixexPitch.tuneModIntModIntensity	Str1Eg3.timeMod3IntensityToAttackTime
+EXi	0F 00 0C 01	Al1StepSequence.stepTimes2	Ms20exEg6.timeMod3IntensityToDecayTime	Str1Eg3.timeMod3IntensityToDecayTime
+EXi	0F 00 0C 02	Al1StepSequence.stepTimes3	Ms20exEg6.timeMod3IntensityToSlopeTime	Str1Eg3.timeMod3IntensityToSlopeTime
+EXi	0F 00 0C 03	Al1StepSequence.stepTimes4	Ms20exEg6.timeMod3IntensityToReleaseTime	Str1Eg3.timeMod3IntensityToReleaseTime
+EXi	0F 00 0D 00	Al1StepSequence.decay	Mod7Lfo4.frequencyMod1Intensity	Ms20exEg6.resetSource	PolysixexPitch.vibratoIntensity	Str1Eg3.resetSource
+EXi	0F 00 0E 00	Mod7Lfo4.frequencyMod1IntModSource	Ms20exEg6.resetThreshold	PolysixexPitch.vibratoIntensityModSource	Str1Eg3.resetThreshold
+EXi	0F 00 0F 00	Mod7Lfo4.frequencyMod1IntModIntensity	PolysixexPitch.vibratoIntensityModIntensity
+EXi	0F 00 10 00	Mod7Lfo4.frequencyMod2Source	PolysixexPitch.vibratoIntensityModIntModSource
+EXi	0F 00 11 00	Mod7Lfo4.frequencyMod2Intensity	PolysixexPitch.vibratoIntensityModIntModIntensity
+EXi	0F 00 12 00	Mod7Lfo4.midiSync	PolysixexVco.waveform
+EXi	0F 00 13 00	Mod7Lfo4.midiSyncBaseNote	PolysixexVco.waveformModSource
+EXi	0F 00 14 00	Mod7Lfo4.midiSyncTimes	PolysixexVco.waveformModIntensity
+EXi	10 00 00 00	Al1CommonPitch.pitchSlope	Mod7Eg1.startLevel	Ms20exVco1.waveform	Str1Eg4.startLevel
+EXi	10 00 00 01	Mod7Eg1.attackLevel	Str1Eg4.attackLevel
+EXi	10 00 00 02	Mod7Eg1.breakLevel	Str1Eg4.breakLevel
+EXi	10 00 00 03	Mod7Eg1.sustainLevel	Str1Eg4.sustainLevel
+EXi	10 00 00 04	Mod7Eg1.releaseLevel	Str1Eg4.releaseLevel
+EXi	10 00 01 00	Al1CommonPitch.pitchBendRibbon	Mod7Eg1.attackTime	Ms20exVco1.waveformModSource	Str1Eg4.attackTime
+EXi	10 00 01 01	Mod7Eg1.decayTime	Str1Eg4.decayTime
+EXi	10 00 01 02	Mod7Eg1.slopeTime	Str1Eg4.slopeTime
+EXi	10 00 01 03	Mod7Eg1.releaseTime	Str1Eg4.releaseTime
+EXi	10 00 02 00	Al1CommonPitch.pitchBendJsX	Mod7Eg1.attackTimeEgCurve	Ms20exVco1.waveformModIntensity	Str1Eg4.attackTimeEgCurve
+EXi	10 00 02 01	Mod7Eg1.decayTimeEgCurve	Str1Eg4.decayTimeEgCurve
+EXi	10 00 02 02	Mod7Eg1.slopeTimeEgCurve	Str1Eg4.slopeTimeEgCurve
+EXi	10 00 02 03	Mod7Eg1.releaseTimeEgCurve	Str1Eg4.releaseTimeEgCurve
+EXi	10 00 03 00	Al1CommonPitch.pitchBendJsX2	Mod7Eg1.levelModSource	Ms20exVco1.pulseWidth	Str1Eg4.levelModSource
+EXi	10 00 04 00	Al1CommonPitch.portamentoSwitch	Mod7Eg1.levelModIntensityToStartLevel	Ms20exVco1.scale	Str1Eg4.levelModIntensityToStartLevel
+EXi	10 00 04 01	Mod7Eg1.levelModIntensityToAttackLevel	Str1Eg4.levelModIntensityToAttackLevel
+EXi	10 00 04 02	Mod7Eg1.levelModIntensityToBreakLevel	Str1Eg4.levelModIntensityToBreakLevel
+EXi	10 00 05 00	Al1CommonPitch.portamentoFingered	Mod7Eg1.timeModSource	Ms20exVco1.scaleModSource
+EXi	10 00 06 00	Al1CommonPitch.portamentoMode	Mod7Eg1.timeModIntensityToAttackTime	Ms20exVco1.scaleModIntensity
+EXi	10 00 07 00	Al1CommonPitch.portamentoTimeFactor	Mod7Eg1.resetSource	Ms20exVco2.waveform	Str1Eg4.timeMod1Source
+EXi	10 00 08 00	Al1CommonPitch.portamentoModSource	Mod7Eg1.resetThreshold	Ms20exVco2.waveformModSource	Str1Eg4.timeMod1IntensityToAttackTime
+EXi	10 00 09 00	Al1CommonPitch.portamentoModIntensity	Mod7Eg1.triggerAtNoteOn	Ms20exVco2.waveformModIntensity	Str1Eg4.timeMod2Source
+EXi	10 00 0A 00	Al1CommonPitch.lfoSelect	Ms20exVco2.pitch	Str1Eg4.timeMod2IntensityToAttackTime
+EXi	10 00 0B 00	Al1CommonPitch.lfoIntensity	Ms20exVco2.pitchModSource	Str1Eg4.timeMod3Source
+EXi	10 00 0C 00	Al1CommonPitch.lfoJsYIntensity	Ms20exVco2.pitchModIntensity	Str1Eg4.timeMod3IntensityToAttackTime
+EXi	10 00 0D 00	Al1CommonPitch.lfoIntModSource	Ms20exVco2.pitchModIntModSource	Str1Eg4.resetSource
+EXi	10 00 0E 00	Al1CommonPitch.lfoIntModIntensity	Ms20exVco2.pitchModIntModIntensity	Str1Eg4.resetThreshold
+EXi	11 00 00 00	Al1Osc1Pitch.transpose	Mod7Eg2.startLevel	Ms20exEg2.holdTime	Str1StringTrack.fretPosition
+EXi	11 00 01 00	Al1Osc1Pitch.octave	Mod7Eg2.attackTime	Ms20exEg2.attackTime	Str1StringTrack.fretPositionModSource
+EXi	11 00 02 00	Al1Osc1Pitch.tune	Mod7Eg2.attackTimeEgCurve	Ms20exEg2.decayTime	Str1StringTrack.fretPositionModIntensity
+EXi	11 00 03 00	Al1Osc1Pitch.egSelect	Mod7Eg2.levelModSource	Ms20exEg2.sustainLevel	Str1StringTrack.stringNote1
+EXi	11 00 04 00	Al1Osc1Pitch.egIntensity	Mod7Eg2.levelModIntensityToStartLevel	Ms20exEg2.releaseTime
+EXi	11 00 05 00	Al1Osc1Pitch.egIntModSource	Mod7Eg2.timeModSource	Ms20exEg1.delayTime
+EXi	11 00 06 00	Al1Osc1Pitch.egIntModIntensity	Mod7Eg2.timeModIntensityToAttackTime	Ms20exEg1.attackTime
+EXi	11 00 07 00	Al1Osc1Pitch.mod1Source	Mod7Eg2.resetSource	Ms20exEg1.releaseTime
+EXi	11 00 08 00	Al1Osc1Pitch.mod1Intensity	Mod7Eg2.resetThreshold	Ms20exEg2.holdTimeModSource
+EXi	11 00 09 00	Al1Osc1Pitch.mod1IntModSource	Mod7Eg2.triggerAtNoteOn	Ms20exEg2.holdTimeModIntensity
+EXi	11 00 0A 00	Al1Osc1Pitch.mod1IntModIntensity	Ms20exEg2.holdTimeModIntModSource
+EXi	12 00 00 00	Al1Osc2Pitch.transpose	Mod7Eg3.startLevel	Str1StringTrack1.1
+EXi	12 00 00 01	Mod7Eg3.attackLevel	Str1StringTrack1.2
+EXi	12 00 00 02	Mod7Eg3.breakLevel	Str1StringTrack1.3
+EXi	12 00 00 03	Mod7Eg3.sustainLevel	Str1StringTrack1.4
+EXi	12 00 00 04	Mod7Eg3.releaseLevel	Str1StringTrack1.5
+EXi	12 00 01 00	Al1Osc2Pitch.octave	Mod7Eg3.attackTime
+EXi	12 00 02 00	Al1Osc2Pitch.tune	Mod7Eg3.attackTimeEgCurve
+EXi	12 00 03 00	Al1Osc2Pitch.egSelect	Mod7Eg3.levelModSource
+EXi	12 00 04 00	Al1Osc2Pitch.egIntensity	Mod7Eg3.levelModIntensityToStartLevel
+EXi	12 00 05 00	Al1Osc2Pitch.egIntModSource	Mod7Eg3.timeModSource
+EXi	12 00 06 00	Al1Osc2Pitch.egIntModIntensity	Mod7Eg3.timeModIntensityToAttackTime
+EXi	12 00 07 00	Al1Osc2Pitch.mod1Source	Mod7Eg3.resetSource
+EXi	12 00 08 00	Al1Osc2Pitch.mod1Intensity	Mod7Eg3.resetThreshold
+EXi	12 00 09 00	Al1Osc2Pitch.mod1IntModSource	Mod7Eg3.triggerAtNoteOn
+EXi	13 00 00 00	Al1Osc1.waveform	Mod7Eg4.startLevel	Str1StringTrack2.1
+EXi	13 00 00 01	Mod7Eg4.attackLevel	Str1StringTrack2.2
+EXi	13 00 00 02	Mod7Eg4.breakLevel	Str1StringTrack2.3
+EXi	13 00 00 03	Mod7Eg4.sustainLevel	Str1StringTrack2.4
+EXi	13 00 00 04	Mod7Eg4.releaseLevel	Str1StringTrack2.5
+EXi	13 00 01 00	Al1Osc1.waveMorph	Mod7Eg4.attackTime
+EXi	13 00 02 00	Al1Osc1.waveMorphModSource	Mod7Eg4.attackTimeEgCurve
+EXi	13 00 03 00	Al1Osc1.waveMorphModIntensity	Mod7Eg4.levelModSource
+EXi	13 00 04 00	Al1Osc1.pulseWidth	Mod7Eg4.levelModIntensityToStartLevel
+EXi	13 00 05 00	Al1Osc1.pulseWidthModSource	Mod7Eg4.timeModSource
+EXi	13 00 06 00	Al1Osc1.pulseWidthModIntensity	Mod7Eg4.timeModIntensityToAttackTime
+EXi	13 00 07 00	Al1Osc1.initialPhase	Mod7Eg4.resetSource
+EXi	13 00 08 00	Al1Osc1.frequencyOffset	Mod7Eg4.resetThreshold
+EXi	13 00 09 00	Al1Osc2.waveform	Mod7Eg4.triggerAtNoteOn
+EXi	14 00 00 00	Al1Filter.routing	Mod7Eg5.startLevel	Str1StringPitch.pitchSlope
+EXi	14 00 01 00	Al1FilterA.bypass	Mod7Eg5.attackTime	Str1StringPitch.pitchBendRibbon
+EXi	14 00 02 00	Al1FilterA.filterType	Mod7Eg5.attackTimeEgCurve	Str1StringPitch.pitchBendJsX
+EXi	14 00 03 00	Al1FilterA.trim	Mod7Eg5.levelModSource	Str1StringPitch.pitchBendJsX2
+EXi	14 00 04 00	Al1FilterA.cutoff	Mod7Eg5.levelModIntensityToStartLevel	Str1StringPitch.portamentoSwitch
+EXi	14 00 05 00	Al1FilterA.cutoffFine	Mod7Eg5.timeModSource	Str1StringPitch.portamentoFingered
+EXi	14 00 06 00	Al1FilterA.resonance	Mod7Eg5.timeModIntensityToAttackTime	Str1StringPitch.portamentoMode
+EXi	14 00 07 00	Al1FilterA.resonanceModSource	Mod7Eg5.resetSource	Str1StringPitch.portamentoTimeFactor
+EXi	14 00 08 00	Al1FilterA.resonanceModIntensity	Mod7Eg5.resetThreshold	Str1StringPitch.portamentoModSource
+EXi	14 00 09 00	Al1FilterA.output	Mod7Eg5.triggerAtNoteOn	Str1StringPitch.portamentoModIntensity
+EXi	14 00 0A 00	Al1FilterA.outputModSource	Str1StringPitch.lfoSelect
+EXi	14 00 0B 00	Al1FilterA.outputModIntensity	Str1StringPitch.lfoIntensity
+EXi	14 00 0C 00	Al1FilterA.resonanceBass	Str1StringPitch.lfoJsYIntensity
+EXi	14 00 0D 00	Al1FilterA.keyboardTrack	Str1StringPitch.lfoIntModSource
+EXi	15 00 00 00	Al1Drive.bypass	Mod7Eg6.startLevel	Str1StringPitch.transpose
+EXi	15 00 01 00	Al1Drive.drive	Mod7Eg6.attackTime	Str1StringPitch.octave
+EXi	15 00 02 00	Al1Drive.driveModSource	Mod7Eg6.attackTimeEgCurve	Str1StringPitch.tune
+EXi	15 00 03 00	Al1Drive.driveModIntensity	Mod7Eg6.levelModSource	Str1StringPitch.egSelect
+EXi	15 00 04 00	Al1Drive.boost	Mod7Eg6.levelModIntensityToStartLevel	Str1StringPitch.egIntensity
+EXi	15 00 05 00	Al1Drive.boostModSource	Mod7Eg6.timeModSource	Str1StringPitch.egIntModSource
+EXi	15 00 06 00	Al1Drive.boostModIntensity	Mod7Eg6.timeModIntensityToAttackTime	Str1StringPitch.egIntModIntensity
+EXi	15 00 07 00	Mod7Eg6.resetSource	Str1StringPitch.mod1Source
+EXi	15 00 08 00	Mod7Eg6.resetThreshold	Str1StringPitch.mod1Intensity
+EXi	15 00 09 00	Mod7Eg6.triggerAtNoteOn	Str1StringPitch.mod1IntModSource
+EXi	16 00 00 00	Al1Amplifier.level	Mod7Eg7.startLevel	Str1PcmPitch.pitchSlope
+EXi	16 00 01 00	Al1Amplifier.velocityIntensity	Mod7Eg7.attackTime	Str1PcmPitch.pitchBendRibbon
+EXi	16 00 02 00	Al1Amplifier.mod1Source	Mod7Eg7.attackTimeEgCurve	Str1PcmPitch.pitchBendJsX
+EXi	16 00 02 01	Al1Amplifier.mod2Source	Mod7Eg7.decayTimeEgCurve
+EXi	16 00 03 00	Al1Amplifier.mod1Intensity	Mod7Eg7.levelModSource	Str1PcmPitch.pitchBendJsX2
+EXi	16 00 04 00	Al1Amplifier.mod1IntModSource	Mod7Eg7.levelModIntensityToStartLevel	Str1PcmPitch.portamentoSwitch
+EXi	16 00 04 01	Al1Amplifier.mod2IntModSource	Mod7Eg7.levelModIntensityToAttackLevel
+EXi	16 00 05 00	Al1Amplifier.mod1IntModIntensity	Mod7Eg7.timeModSource	Str1PcmPitch.portamentoFingered
+EXi	16 00 06 00	Mod7Eg7.timeModIntensityToAttackTime	Str1PcmPitch.portamentoMode
+EXi	16 00 07 00	Mod7Eg7.resetSource	Str1PcmPitch.portamentoTimeFactor
+EXi	16 00 08 00	Mod7Eg7.resetThreshold	Str1PcmPitch.portamentoModSource
+EXi	16 00 09 00	Mod7Eg7.triggerAtNoteOn	Str1PcmPitch.portamentoModIntensity
+EXi	17 00 00 00	Mod7Eg8.startLevel	Str1PcmPitch.transpose
+EXi	17 00 01 00	Mod7Eg8.attackTime	Str1PcmPitch.octave
+EXi	17 00 02 00	Mod7Eg8.attackTimeEgCurve	Str1PcmPitch.tune
+EXi	17 00 03 00	Mod7Eg8.levelModSource	Str1PcmPitch.egSelect
+EXi	17 00 04 00	Mod7Eg8.levelModIntensityToStartLevel	Str1PcmPitch.egIntensity
+EXi	17 00 05 00	Mod7Eg8.timeModSource	Str1PcmPitch.egIntModSource
+EXi	17 00 06 00	Mod7Eg8.timeModIntensityToAttackTime	Str1PcmPitch.egIntModIntensity
+EXi	17 00 07 00	Mod7Eg8.resetSource	Str1PcmPitch.mod1Source
+EXi	17 00 08 00	Mod7Eg8.resetThreshold	Str1PcmPitch.mod1Intensity
+EXi	17 00 09 00	Mod7Eg8.triggerAtNoteOn	Str1PcmPitch.mod1IntModSource
+EXi	18 00 00 00	Mod7Eg9.startLevel	Str1NoiseGenerator.noiseSaturation
+EXi	18 00 01 00	Mod7Eg9.attackTime	Str1NoiseGenerator.noiseCutoff
+EXi	18 00 02 00	Mod7Eg9.attackTimeEgCurve	Str1NoiseGenerator.noiseCutoffModSource
+EXi	18 00 03 00	Mod7Eg9.levelModSource	Str1NoiseGenerator.noiseCutoffModIntensity
+EXi	18 00 04 00	Mod7Eg9.levelModIntensityToStartLevel	Str1ExcitationMixer.noiseLevel
+EXi	18 00 05 00	Mod7Eg9.timeModSource	Str1ExcitationMixer.noiseLevelMod1Source
+EXi	18 00 06 00	Mod7Eg9.timeModIntensityToAttackTime	Str1ExcitationMixer.noiseLevelMod1Intensity
+EXi	18 00 06 01	Mod7Eg9.timeModIntensityToDecayTime	Str1ExcitationMixer.noiseLevelMod2Intensity
+EXi	18 00 07 00	Mod7Eg9.resetSource	Str1ExcitationMixer.noiseLevelMod1IntModSource
+EXi	18 00 08 00	Mod7Eg9.resetThreshold	Str1ExcitationMixer.noiseLevelMod1IntModIntensity
+EXi	18 00 09 00	Mod7Eg9.triggerAtNoteOn	Str1ExcitationMixer.noiseLevelUseExcitationFilter
+EXi	19 00 00 00	Mod7AmplifierEg.startLevel	Str1Pcm.highMsType
+EXi	19 00 00 01	Mod7AmplifierEg.attackLevel	Str1Pcm.midHighMsType
+EXi	19 00 00 02	Mod7AmplifierEg.breakLevel	Str1Pcm.midLowMsType
+EXi	19 00 00 03	Mod7AmplifierEg.sustainLevel	Str1Pcm.lowMsType
+EXi	19 00 02 00	Mod7AmplifierEg.attackTimeEgCurve	Str1Pcm.highMsNumber
+EXi	19 00 02 01	Mod7AmplifierEg.decayTimeEgCurve	Str1Pcm.midHighMsNumber
+EXi	19 00 02 02	Mod7AmplifierEg.slopeTimeEgCurve	Str1Pcm.midLowMsNumber
+EXi	19 00 02 03	Mod7AmplifierEg.releaseTimeEgCurve	Str1Pcm.lowMsNumber
+EXi	19 00 03 00	Mod7AmplifierEg.levelModSource	Str1Pcm.highMsStartOffset
+EXi	19 00 04 00	Mod7AmplifierEg.levelModIntensityToStartLevel	Str1Pcm.highMsReverse
+EXi	19 00 04 01	Mod7AmplifierEg.levelModIntensityToAttackLevel	Str1Pcm.midHighMsReverse
+EXi	19 00 04 02	Mod7AmplifierEg.levelModIntensityToBreakLevel	Str1Pcm.midLowMsReverse
+EXi	19 00 04 03	Mod7AmplifierEg.levelModIntensityToSustainLevel	Str1Pcm.lowMsReverse
+EXi	19 00 05 00	Mod7AmplifierEg.timeModSource	Str1Pcm.highMsLevel
+EXi	19 00 06 00	Mod7AmplifierEg.timeModIntensityToAttackTime	Str1Pcm.highMidHighBottomVelocity
+EXi	19 00 06 01	Mod7AmplifierEg.timeModIntensityToDecayTime	Str1Pcm.midHighMidLowBottomVelocity
+EXi	19 00 06 02	Mod7AmplifierEg.timeModIntensityToSlopeTime	Str1Pcm.midLowLowBottomVelocity
+EXi	19 00 07 00	Mod7AmplifierEg.resetSource	Str1Pcm.frequencyOffset
+EXi	1A 00 00 00	Mod7StepSequence.mode	Str1Filter.routing
+EXi	1A 00 01 00	Mod7StepSequence.endStep	Str1FilterA.bypass
+EXi	1A 00 02 00	Mod7StepSequence.startStep	Str1FilterA.filterType
+EXi	1A 00 03 00	Mod7StepSequence.startStepModSource	Str1FilterA.trim
+EXi	1A 00 04 00	Mod7StepSequence.startStepModIntensity	Str1FilterA.cutoff
+EXi	1A 00 05 00	Mod7StepSequence.attack	Str1FilterA.cutoffFine
+EXi	1A 00 06 00	Mod7StepSequence.keySync	Str1FilterA.resonance
+EXi	1A 00 07 00	Mod7StepSequence.resetSource	Str1FilterA.resonanceModSource
+EXi	1A 00 08 00	Mod7StepSequence.resetThreshold	Str1FilterA.resonanceModIntensity
+EXi	1A 00 09 00	Mod7StepSequence.valueInput	Str1FilterA.output
+EXi	1A 00 0A 00	Mod7StepSequence.stepValue1	Str1FilterA.outputModSource
+EXi	1A 00 0B 00	Mod7StepSequence.stepDuration1	Str1FilterA.outputModIntensity
+EXi	1A 00 0C 00	Mod7StepSequence.stepTimes1	Str1FilterA.resonanceBass
+EXi	1A 00 0D 00	Mod7StepSequence.decay	Str1FilterA.keyboardTrack
+EXi	1B 00 00 00	Mod7CommonPitch.pitchSlope	Str1Amplifier.level
+EXi	1B 00 01 00	Mod7CommonPitch.pitchBendRibbon	Str1Amplifier.velocityIntensity
+EXi	1B 00 02 00	Mod7CommonPitch.pitchBendJsX	Str1Amplifier.mod1Source
+EXi	1B 00 03 00	Mod7CommonPitch.pitchBendJsX2	Str1Amplifier.mod1Intensity
+EXi	1B 00 04 00	Mod7CommonPitch.portamentoSwitch	Str1Amplifier.mod1IntModSource
+EXi	1B 00 05 00	Mod7CommonPitch.portamentoFingered	Str1Amplifier.mod1IntModIntensity
+EXi	7F 00 00 00	Al1Osc.delayStart	Cx3Basic.delayStart	Ep1Self.voiceDelay	Mod7Osc.delayStart	Ms20exOsc.delayStart	PolysixexOsc.delayStart	Sgx2UserParam.voiceDelay	Str1Osc.delayStart
+EXi	7F 00 01 00	Cx3Drawbar.drawbarMode	Ep1Self.modelType	Mod7Osc.algorithm	Ms20exMg.keySync	PolysixexVco.pwmSpeed	Sgx2UserParam.pianoType	Str1Feedback.feedbackDistance
+EXi	7F 00 02 00	Cx3Basic.wheelType	Ep1Self.ifxType	Mod7InputJack.osc1In1	Ms20exMg.frequency	PolysixexVco.pwmSpeedModSource	Sgx2UserParam.stPerspective	Str1Feedback.feedbackDistanceModSource
+EXi	7F 00 03 00	Cx3Basic.overtoneLevel	Ep1Self.tinePreAmpVolume	Mod7Pitch.analog	Ms20exMg.frequencyModSource	PolysixexVco.pwmSpeedModIntensity	Sgx2UserParam.sustainPedalNoiseEnable	Str1Feedback.feedbackDistanceModIntensity
+EXi	7F 00 04 00	Cx3Basic.leakageLevel	Ep1Self.tinePreAmpVolumeAmsSource	Mod7Mixer.interMixerLink121	Ms20exMg.frequencyModIntensity	PolysixexVco.pwmSpeedModIntModSource	Sgx2UserParam.sustainPedalNoiseLevel	Str1Feedback.feedbackOrientation
+EXi	7F 00 05 00	Cx3Basic.noiseLevel	Ep1Self.tinePreAmpVolumeAmsIntensity	Mod7Macro.brightness	Ms20exMg.frequencyModIntModSource	PolysixexVco.pwmSpeedModIntModIntensity	Str1Feedback.feedbackOrientationModSource
+EXi	7F 00 06 00	Cx3Basic.wheelBrake	Ep1Self.tineTreble	Mod7Macro.brightnessVelocitySensitivity	Ms20exMg.frequencyModIntModIntensity	PolysixexEffect.mode	Str1Feedback.feedbackOrientationModIntensity
+EXi	7F 00 07 00	Cx3Basic.wheelBrakeModSource	Ep1Self.tineTrebleAmsSource	Mod7Macro.timbre	Ms20exMg.midiSync	PolysixexEffect.modeModSource
+EXi	7F 00 08 00	Cx3Basic.wheelBrakeMode	Ep1Self.tineTrebleAmsIntensity	Mod7Macro.feedback	Ms20exMg.midiSyncBaseNote	PolysixexEffect.modeModIntensity
+EXi	7F 00 09 00	Cx3Basic.wheelBrakeSpeed	Ep1Self.tineBass	Mod7Macro.detune	Ms20exMg.midiSyncTimes	PolysixexEffect.spread
+EXi	7F 00 0A 00	Cx3Basic.pitchBendJsX	Ep1Self.tineBassAmsSource	Mod7Macro.osc1Class	Ms20exMg.midiSyncTimesModSource	PolysixexEffect.spreadModSource
+EXi	7F 00 0B 00	Cx3Basic.pitchBendJsX2	Ep1Self.tineBassAmsIntensity	Ms20exMg.midiSyncTimesModIntensity	PolysixexEffect.spreadModIntensity
+EXi	7F 00 0C 00	Cx3Drawbar.splitEnable	Ep1Self.tineTremoloOnOff	Ms20exMg.midiSyncTimesModIntModSource	PolysixexEffect.spreadModIntModSource
+EXi	7F 00 0D 00	Cx3Drawbar.splitEnableModSource	Ep1Self.tineTremoloOnOffAmsSource	Ms20exMg.midiSyncTimesModIntModIntensity	PolysixexEffect.spreadModIntModIntensity
+EXi	7F 00 0E 00	Cx3Drawbar.splitEnableMode	Ep1Self.tineTremoloOnOffAmsMode	Ms20exMg.waveform	PolysixexEffect.speedIntensity
+EXi	7F 00 0F 00	Cx3Basic.keyOnLevel	Ep1Self.tineTremoloSpeed	Ms20exMg.waveformModSource	PolysixexEffect.speedIntensityModSource	Sgx2UserParam.ampVelInt
+EXi	7F 00 10 00	Cx3Basic.keyOffLevel	Ep1Self.tineTremoloSpeedAmsSource	Ms20exMg.waveformModIntensity	PolysixexEffect.speedIntensityModIntensity	Sgx2UserParam.releaseTime
+EXi	7F 00 11 00	Cx3Percussion.enable	Ep1Self.tineTremoloSpeedAmsIntensity	Ms20exMg.waveformModIntModSource	PolysixexEffect.speedIntensityModIntModSource
+EXi	7F 00 12 00	Cx3Percussion.enableModSource	Ep1Self.tineTremoloIntensity	Ms20exMg.waveformModIntModIntensity	PolysixexEffect.speedIntensityModIntModIntensity
+EXi	7F 00 13 00	Cx3Percussion.enableMode	Ep1Self.tineTremoloIntensityAmsSource	Ms20exOsc.voiceAllocationEg	PolysixexVca.volume
+EXi	7F 00 14 00	Cx3Percussion.level	Ep1Self.tineTremoloIntensityAmsIntensity	PolysixexVca.volumeModSource
+EXi	7F 00 15 00	Cx3Percussion.levelModSource	Ep1Self.tineCabinetOnOff	PolysixexVca.volumeModIntensity
+EXi	7F 00 16 00	Cx3Percussion.levelMode	Ep1Self.tineCabinetOnOffAmsSource	PolysixexVca.volumeModIntModSource
+EXi	7F 00 17 00	Cx3Percussion.loudLevel	Ep1Self.tineCabinetOnOffAmsMode	PolysixexVca.volumeModIntModIntensity
+EXi	7F 00 18 00	Cx3Percussion.softLevel	Ep1Self.tineCabinetDrive	PolysixexArpeggiator.enable
+EXi	7F 00 19 00	Cx3Percussion.loudDrawbarAttenuation	Ep1Self.tineCabinetDriveAmsSource	PolysixexArpeggiator.enableModSource
+EXi	7F 00 1A 00	Cx3Percussion.decay	Ep1Self.tineCabinetDriveAmsIntensity	PolysixexArpeggiator.enableModSwitchMode
+EXi	7F 00 1B 00	Cx3Percussion.decayModSource	Ep1Self.reedVolume	PolysixexArpeggiator.keySync
+EXi	7F 00 1C 00	Cx3Percussion.decayMode	Ep1Self.reedVolumeAmsSource	PolysixexArpeggiator.speed
+EXi	7F 00 1D 00	Cx3Percussion.fastDecayTime	Ep1Self.reedVolumeAmsIntensity	PolysixexArpeggiator.speedModSource
+EXi	7F 00 1E 00	Cx3Percussion.slowDecayTime	Ep1Self.reedVibrato	PolysixexArpeggiator.speedModIntensity
+EXi	7F 00 1F 00	Cx3Percussion.harmonicSwitch	Ep1Self.reedVibratoAmsSource	PolysixexArpeggiator.speedModIntModSource
+EXi	7F 00 20 00	Cx3Percussion.harmonicModSource	Ep1Self.reedVibratoAmsIntensity	PolysixexArpeggiator.speedModIntModIntensity
+EXi	7F 00 21 00	Cx3Percussion.harmonicMode	Ep1Self.reedSpeed	PolysixexArpeggiator.midiSync
+EXi	7F 00 22 00	Cx3VibratoChorus.upperEnable	Ep1Self.reedSpeedAmsSource	PolysixexArpeggiator.baseNote
+EXi	7F 00 23 00	Cx3VibratoChorus.upperEnableModSource	Ep1Self.reedSpeedAmsIntensity	PolysixexArpeggiator.times
+EXi	7F 00 24 00	Cx3VibratoChorus.upperEnableMode	Ep1Self.reedCabinetOnOff	PolysixexArpeggiator.timesModSource
+EXi	7F 00 25 00	Cx3VibratoChorus.lowerEnable	Ep1Self.reedCabinetOnOffAmsSource	PolysixexArpeggiator.timesModIntensity
+EXi	7F 00 26 00	Cx3VibratoChorus.lowerEnableModSource	Ep1Self.reedCabinetOnOffAmsMode	PolysixexArpeggiator.timesModIntModSource
+EXi	7F 00 27 00	Cx3VibratoChorus.lowerEnableMode	Ep1Self.reedCabinetDrive	PolysixexArpeggiator.timesModIntModIntensity
+EXi	7F 00 28 00	Cx3VibratoChorus.trim	Ep1Self.reedCabinetDriveAmsSource	PolysixexArpeggiator.range
+EXi	7F 00 29 00	Cx3VibratoChorus.mode	Ep1Self.reedCabinetDriveAmsIntensity	PolysixexArpeggiator.rangeModSource
+EXi	7F 00 2A 00	Cx3VibratoChorus.type	Ep1Self.ifxOnOff	PolysixexArpeggiator.rangeModIntensity
+EXi	7F 00 2B 00	Cx3VibratoChorus.typeModSource	Ep1Self.tineLowcut1Freq	PolysixexArpeggiator.mode
+EXi	7F 00 2C 00	Cx3VibratoChorus.typeModIntensity	Ep1Self.tineLowcut1OnOff	PolysixexArpeggiator.modeModSource
+EXi	7F 00 2D 00	Cx3VibratoChorus.mix	Ep1Self.tineHighcut1OnOff	PolysixexArpeggiator.modeModIntensity
+EXi	7F 00 2E 00	Cx3VibratoChorus.mixModSource	Ep1Self.tineBassFreq	PolysixexArpeggiator.latch
+EXi	7F 00 2F 00	Cx3VibratoChorus.mixModIntensity	Ep1Self.tineTrebleFreq	PolysixexArpeggiator.latchModSource
+EXi	7F 00 30 00	Cx3VibratoChorus.depth	Ep1Self.tineLowcut2Freq	PolysixexArpeggiator.latchModSwitchMode
+EXi	7F 00 31 00	Cx3VibratoChorus.depthModSource	Ep1Self.tineLowcut2OnOff
+EXi	7F 00 32 00	Cx3VibratoChorus.depthModIntensity	Ep1Self.tineHighcut1Freq
