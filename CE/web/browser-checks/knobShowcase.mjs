@@ -374,7 +374,8 @@ try {
   }, inPreview(ids.RingSweep));
   await kit.preview(true);
   // Done when it has been drawn and has come back to rest at its value.
-  await page.waitForFunction(() => window.__drawn.length > 2 && window.__drawn.at(-1) === 0.4, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => window.__drawn.length > 2 && window.__drawn.at(-1) === 0.4, null, { timeout: 15000 })
+    .catch((error) => { if (error.name !== 'TimeoutError') throw error; }); // a timeout: the checks below say why
   const sweep = await page.evaluate(() => { window.__drawnWatch.disconnect(); return window.__drawn; });
   const handedBack = await drawn(ids.RingSweep);
   check('Attention: Ring sweep draws to full as the panel opens, and hands back to the value', () => {
