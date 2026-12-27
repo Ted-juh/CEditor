@@ -1,5 +1,7 @@
 // MidiSystem.cpp — MidiSystem on libremidi: what MidiInputs.cpp and MidiOutputs.cpp did with it
-// themselves before, moved here unchanged.
+// themselves before, moved here. Two differences: a port's open failure is told in its own words
+// (its error, else what it said), never in the observer's; and a system that cannot start is told by
+// the first error it gave, not the last. What the observer says later is still a note (systemNote).
 
 #include "MidiSystem.h"
 

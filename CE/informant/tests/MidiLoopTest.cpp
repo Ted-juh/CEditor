@@ -79,6 +79,20 @@ static std::vector<Bytes> heardWithin (TestMidiWorld& world, unsigned long long 
     }
 }
 
+// The sender counts a message after the receiver has it: wait (briefly) for the count to catch up.
+static MidiOutputs::Counts countsOnceSettled (const MidiOutputs& outputs, uint64_t atLeast,
+                                              std::chrono::milliseconds within = 2s)
+{
+    const auto until = std::chrono::steady_clock::now() + within;
+    for (;;)
+    {
+        auto c = outputs.thruCounts();
+        if (c.sent + c.failed >= atLeast || std::chrono::steady_clock::now() >= until)
+            return c;
+        std::this_thread::sleep_for (2ms);
+    }
+}
+
 static std::string handleOf (unsigned long long number, const PortName& name)
 {
     return handleFor (number, name.portName);
@@ -267,7 +281,10 @@ int main()
         CHECK (got[0] == Bytes ({ 0xB0, 0x07, 0x64 }));
         CHECK (got[1] == Bytes ({ 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7 }));
     }
-    CHECK (outputs->thruCounts().sent == 2 && outputs->thruCounts().failed == 0 && outputs->thruCounts().dropped == 0);
+    {
+        const auto c = countsOnceSettled (*outputs, 2);
+        CHECK (c.sent == 2 && c.failed == 0 && c.dropped == 0);
+    }
     CHECK (taken (queue).size() == 2);
 
     world->play (other, { 0xB0, 0x07, 0x20 });   // a port that is not open: nothing to pass on
@@ -313,6 +330,17 @@ int main()
 
     // The inputs' and the output's systems are their own: changing one leaves the other working.
     CHECK (inputs->setApi (inputs->currentApiName()).empty());
+    CHECK (outputs->send (note).empty());
+    CHECK (heardWithin (*world, receiver, 1).size() == 1);
+
+    // Both systems started again, and the output chosen by its names alone, as at start-up from
+    // the settings: the one port so named is opened.
+    CHECK (outputs->setApi (inputs->currentApiName()).empty());
+    CHECK (outputs->choose (receiverName).empty());
+    {
+        auto o = find (outputs->ports(), handleOf (receiver, receiverName));
+        CHECK (o && o->chosen && o->open);
+    }
     CHECK (outputs->send (note).empty());
     CHECK (heardWithin (*world, receiver, 1).size() == 1);
 
