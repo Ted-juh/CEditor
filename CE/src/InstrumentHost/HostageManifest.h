@@ -119,10 +119,11 @@ inline bool isReservedProductId (const juce::String& appId)
 }
 
 // -- where a program keeps its data ------------------------------------------------------------
-// Every HoSTage program outside CONspire keeps its per-user data under Modus Operandi/HoSTage — a
-// name from before HoSTage had one, kept because existing rigs live there. Until each product
-// knew which one it was, every built product used that folder itself, so two products on one
-// machine overwrote each other's rig, plug-in list, sound library and licence. A program that
+// Every HoSTage program outside CONspire keeps its per-user data under Modus Operandi/HoSTage.
+// Nothing is read from the folders HoSTage used before the rename: the program is in beta, and a
+// user's files come across with the converter (tools/scripts/mo-convert-copies.mjs), not at start. Until each
+// product knew which one it was, every built product used that folder itself, so two products on
+// one machine overwrote each other's rig, plug-in list, sound library and licence. A program that
 // knows its product now keeps its own folder, products/<appId>, inside it. One that does not —
 // a build tree, or a product built before hostage.json said — keeps the folder its data is
 // already in.

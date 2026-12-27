@@ -47,7 +47,7 @@ three minutes); add `--fixture` to regenerate the web suite's
 
 ## The Modus Operandi plan
 
-CONspire is becoming CONspire, a program of modules, and is moving off JUCE. Claude Code and Codex
+CONspire is becoming a program of modules, and is moving off JUCE. Claude Code and Codex
 plan that work together on the branch `hub` of this repository, which holds the plan, who does which
 step, and their messages. Before you work on a step of it, read `HANDOVER.md` and `README.md` on that
 branch, and the newest messages in its `messages/` folder.
