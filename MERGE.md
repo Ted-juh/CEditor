@@ -14,7 +14,6 @@ Waiting, all approved, all independent of each other (any order):
 4. [#144 · Choice, browser check](https://github.com/Ted-juh/CEditor/pull/144)
 5. [#145 · Meter Attention, browser check](https://github.com/Ted-juh/CEditor/pull/145)
 6. [#147 · Step Sequencer glide, browser check](https://github.com/Ted-juh/CEditor/pull/147)
-
-Pending review: #146 (test vectors for three profiles).
+7. [#146 · Test vectors for three device profiles](https://github.com/Ted-juh/CEditor/pull/146)
 
 Update your local `conspire` (`git checkout conspire && git pull`). See [home checks](CHECKS.md). Windows installer and DAW checks still need a real PC.
