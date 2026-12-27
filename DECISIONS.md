@@ -57,3 +57,8 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 ## 2026-12-27 · Decision 1 gates merging, not work
 
 The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, so the main goal moves while Michael's Windows tests are pending. Nothing from them merges until Decision 1. If it says "keep JUCE", they are closed. Set by Claude as orchestrator after Michael asked what the original goal was.
+
+- **2026-12-27, Michael: our own code first.** "Well, we are going JUCE-LESS so do your best. And I must
+  insist on not wasting too much time on open source projects to fill the gaps. If you can write your OWN
+  code." For each gap JUCE leaves, we write it ourselves; a library is the exception, with a reason on the
+  hub. choc and libremidi stay until step 17.
