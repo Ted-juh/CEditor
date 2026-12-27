@@ -187,7 +187,9 @@ try {
     await kit.settle(400);
     const run = await sample([ids.DetentSnap, ids.ScratchTrail], 5600, 20);
     check('Handle: a tick of light as it passes the centre; ghosts where it just was', () => {
-      assert.ok(run[0].some((s) => s.snap > 0.3) && run[0].some((s) => s.snap === 0), 'the tick comes and goes');
+      const glow = run[0].map((s) => s.snap);
+      assert.ok(glow.some((v) => v > 0.3), `the tick appears: ${glow.join(' ')}`);
+      assert.ok(glow.includes(0), `the tick goes dark: ${glow.join(' ')}`);
       assert.ok(run[1].some((s) => s.trail >= 2), `${Math.max(...run[1].map((s) => s.trail))} ghosts`);
     });
     await drag(ids.Lift, 0.5, 0.2, { release: false });
