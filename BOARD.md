@@ -67,3 +67,13 @@ working, ready for review, merged.
 | - | Windows cross-check `--hostage` | codex | Claude ran the script under Wine with MinGW-w64 POSIX. All eight passed in 25 s | `codex/hostage-cross-check` ready #158 at `04865767` | Approved. Awaiting Michael’s merge. |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
 | 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |
+
+## Step 10 streams (2026-12-27)
+
+| Stream | Who | Branch | State |
+|---|---|---|---|
+| 7: value type | claude | claude/mo-step-7-value (#160) | draft, 814/814 files round-trip |
+| 7.3: compare with old reader | codex | codex/mo-step-7-corpus | started |
+| 10.1: core/base + new CONspire shell | claude | claude/mo-step-10-shell | started |
+| 10.2: DeviceProfile onto cv/std | codex | codex/mo-step-10-deviceprofile | after 7.3 |
+| 10.3: scripting engines, Osc, Licensing, PlayerHost | free | | queued |
