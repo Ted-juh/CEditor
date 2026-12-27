@@ -332,11 +332,13 @@ try {
   const pulse = await page.evaluateHandle(sel => {
     const key = document.querySelector(sel);
     const widths = [];
-    window.addEventListener('pointerdown', () => {
+    // The scene starts on click. Key four starts 270 ms later and plays
+    // for 360 ms. Include the end of the clip and the return to rest.
+    window.addEventListener('click', () => {
       const start = performance.now();
       const frame = () => {
         widths.push(key.getBoundingClientRect().width);
-        if (performance.now() - start < 600) requestAnimationFrame(frame);
+        if (performance.now() - start < 900) requestAnimationFrame(frame);
         else widths.done = true;
       };
       requestAnimationFrame(frame);
