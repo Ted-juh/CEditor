@@ -27,7 +27,7 @@ working, ready for review, merged.
 | - | NRPN and INFOrmant regression tests | codex | merged into #113 via #114, 332,416 messages and Chromium passed | `codex/nrpn-guards` | into #113 |
 | - | Shared message audit | codex | ready #115, approved at `98e8b93`, 2,021 addresses checked | `codex/shared-messages` | hardware questions in CHECKS.md |
 | - | Browser timing | codex | approved at `1ff8b106`, Slider Together passed on main with 3 workers | `codex/check-timing`, ready #118 | 3 workers and 4× CPU slowdown |
-| - | 4× timing checks | codex | investigating Meter, Choice and Wheel on main | `codex/check-throttle` | separate from #118 |
+| - | 4× timing checks | codex | prioritizing Choice Blink and Meter opening, checking Wheel under load | `codex/check-throttle`, draft #119 | separate from #118 |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | #117 ready, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | ready #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
