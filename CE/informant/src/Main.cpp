@@ -99,6 +99,7 @@ public:
             {
                 if (closing)
                     return;
+                --pendingSends;
                 sendError = error;
                 sendState();
             });
@@ -292,7 +293,8 @@ private:
         if (command == "getState")
             return state();
 
-        if (auto result = handleStash (command, argument, dataFolder, queue))
+        if (auto result = handleStash (command, argument, dataFolder, queue,
+                                      [this] (auto bytes) { return queueSend (bytes); }))
             return std::move (*result);
 
         if (command == "readProfile")
@@ -388,6 +390,17 @@ private:
         return bytes;
     }
 
+    std::string queueSend (std::span<const uint8_t> bytes)
+    {
+        auto problem = outputs->send (bytes);
+        if (problem.empty())
+        {
+            ++pendingSends;
+            sendError.clear();
+        }
+        return problem;
+    }
+
     /** The output's commands (MidiOutputs.h):
           setOutput { displayName, portName, deviceName, handle } picks it; { none: true } picks none.
           setThru   { displayName, portName, deviceName, on } marks an input for thru, or unmarks it.
@@ -428,10 +441,9 @@ private:
             std::string error;
             auto bytes = bytesFrom (argument["bytes"], error);
             if (error.empty())
-                error = outputs->send (bytes);
+                error = queueSend (bytes);
             if (! error.empty())
                 return choc::json::create ("error", error);
-            sendError.clear();
             return choc::json::create ("ok", true);   // on its way; the state says if it did not go
         }
 
@@ -492,7 +504,7 @@ private:
                                    "thruSent", static_cast<int64_t> (counts.sent),
                                    "thruFailed", static_cast<int64_t> (counts.failed),
                                    "thruDropped", static_cast<int64_t> (counts.dropped),
-                                   "sendError", sendError);
+                                   "sendError", sendError, "pendingSends", pendingSends);
     }
 
     void sendState()
@@ -540,6 +552,7 @@ private:
     fs::path dataFolder, webRootOnDisk;
     Settings settings;
     std::string settingsProblem, saveProblem;
+    int pendingSends = 0;
     std::string sendError;   // why the last message from the page did not go out
     MessageQueue queue;
     PageDelivery delivery { queue };

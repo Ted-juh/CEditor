@@ -36,9 +36,10 @@ choc::value::Value error (const std::string& text) { return choc::json::create (
 
 std::optional<choc::value::Value> handleStash (const std::string& command,
                                                 const choc::value::ValueView& argument,
-                                                const fs::path& dataFolder, const MessageQueue& queue)
+                                                const fs::path& dataFolder, const MessageQueue& queue,
+                                                const StashSender& send)
 {
-    if (command != "stashList" && command != "stashRead" && command != "stashSave" && command != "stashDelete")
+    if (command != "stashList" && command != "stashRead" && command != "stashSend" && command != "stashSave" && command != "stashDelete")
         return {};
 
     const auto folder = dataFolder / "Stash";
@@ -109,7 +110,7 @@ std::optional<choc::value::Value> handleStash (const std::string& command,
         {
             if (! fs::is_regular_file (fs::symlink_status (file)))
                 return error ("That patch is no longer available.");
-            if (command == "stashRead")
+            if (command == "stashRead" || command == "stashSend")
             {
                 const auto size = fs::file_size (file);
                 if (size > MessageQueue::maxPatch) return error ("Patch must be under 1 MiB.");
@@ -118,6 +119,12 @@ std::optional<choc::value::Value> handleStash (const std::string& command,
                 if (! input.read (reinterpret_cast<char*> (bytes.data()), static_cast<std::streamsize> (size))
                     || input.peek() != EOF || ! complete (bytes))
                     return error ("The file is not one complete SysEx message.");
+                if (command == "stashSend")
+                {
+                    if (! send) return error ("No MIDI output is available.");
+                    if (auto problem = send (bytes); ! problem.empty()) return error (problem);
+                    return choc::json::create ("ok", true);
+                }
                 return choc::json::create ("bytes", choc::value::createArray (static_cast<uint32_t> (size),
                     [&] (uint32_t i) { return static_cast<int32_t> (bytes[i]); }));
             }

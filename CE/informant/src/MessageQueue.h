@@ -59,8 +59,14 @@ public:
     bool getShowClock() const               { std::lock_guard lock (mutex); return showClock; }
     bool getShowActiveSensing() const       { std::lock_guard lock (mutex); return showActiveSensing; }
 
-    /** Called from a MIDI thread. Returns false if the message was filtered out or dropped. */
+    // A borrowed buffer must be copied before it can outlive its caller.
     bool push (int portId, std::span<const uint8_t> bytes)
+    {
+        return push (portId, std::vector<uint8_t> (bytes.begin(), bytes.end()));
+    }
+
+    /** Called from a MIDI thread. Returns false if the message was filtered out or dropped. */
+    bool push (int portId, std::vector<uint8_t>&& bytes)
     {
         if (bytes.empty())
             return false;
@@ -81,8 +87,11 @@ public:
         m.portId = portId;
         m.millis = std::chrono::duration<double, std::milli> (now - start).count();
         m.totalBytes = bytes.size();
-        m.bytes.assign (bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t> (std::min (bytes.size(), maxBytesKept)));
-        if (bytes.size() > maxBytesKept && bytes.size() <= maxPatch && bytes.front() == 0xf0 && bytes.back() == 0xf7)
+        if (bytes.size() <= maxBytesKept)
+            m.bytes = std::move (bytes);
+        else
+            m.bytes.assign (bytes.begin(), bytes.begin() + maxBytesKept);
+        if (m.totalBytes > maxBytesKept && bytes.size() <= maxPatch && bytes.front() == 0xf0 && bytes.back() == 0xf7)
         {
             while (retained + bytes.size() > 8 * maxPatch || captures.size() >= 128)
             {
@@ -90,8 +99,8 @@ public:
                 captures.pop_front();
             }
             m.capture = ++nextCapture;
-            captures.emplace_back (m.capture, std::vector<uint8_t> (bytes.begin(), bytes.end()));
             retained += bytes.size();
+            captures.emplace_back (m.capture, std::move (bytes));
         }
         waiting.push_back (std::move (m));
         return true;

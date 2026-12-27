@@ -147,7 +147,8 @@ static void stashRoundTrip()
     std::vector<uint8_t> dump (5000, 0x12);
     dump[0] = 0xf0;
     dump.back() = 0xf7;
-    push (queue, 3, dump);
+    auto owned = dump;
+    queue.push (3, std::move (owned));
     auto batch = queue.takeBatch();
     CHECK (MessageQueue::toJSON (batch).find ("\"capture\":1") != std::string::npos);
     CHECK (call ("stashSave", R"({"name":"Pad","capture":1})")["ok"].getWithDefault<bool> (false));
@@ -158,6 +159,22 @@ static void stashRoundTrip()
     for (uint32_t i = 0; equal && i < bytes.size(); ++i)
         equal = bytes[i].getWithDefault<int> (-1) == dump[i];
     CHECK (equal);
+    std::vector<uint8_t> sent;
+    const auto send = [&] (std::span<const uint8_t> b)
+    {
+        sent.assign (b.begin(), b.end());
+        return std::string();
+    };
+    auto pad = choc::json::parse (R"({"name":"Pad"})");
+    auto queued = handleStash ("stashSend", pad, root, queue, send).value();
+    CHECK (queued["ok"].getWithDefault<bool> (false) && queued["bytes"].isVoid());
+    CHECK (sent == dump);
+    auto failed = handleStash ("stashSend", pad, root, queue, [] (auto) { return "Output closed"; }).value();
+    CHECK (failed["error"].getWithDefault<std::string> ("") == "Output closed");
+    sent.clear();
+    auto broken = choc::json::parse (R"({"name":"Bass 1"})");
+    CHECK (handleStash ("stashSend", broken, root, queue, send).value()["error"].isString());
+    CHECK (sent.empty());
     for (int n = 0; n < 128; ++n) push (queue, 3, dump);
     CHECK (call ("stashSave", R"({"name":"Stale","capture":1})")["error"].isString());
     CHECK (! fs::exists (root / "Stash/Stale.syx"));

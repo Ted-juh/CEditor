@@ -10,6 +10,7 @@
   let name = $state('');
   let removing = $state('');
   let busy = $state(false);
+  let sending = $state('');
   let error = $state('');
   let message = $state('');
 
@@ -49,11 +50,19 @@
   }
 
   async function send(key) {
-    const handle = output?.handle;
-    const { bytes } = await call('stashRead', { name: key });
-    if (!output || output.handle !== handle) throw new Error('Output changed. Check it and try again.');
-    await call('send', { bytes });
-    message = 'Sent ' + key;
+    sending = key;
+    try {
+      await call('stashSend', { name: key });
+    } catch (e) {
+      sending = '';
+      throw e;
+    }
+  }
+
+  // The output panel reports driver failures. An unrelated port change
+  // while the driver is working must not end the progress indication.
+  export function updateSend(state) {
+    if (state.pendingSends === 0) sending = '';
   }
 
   async function remove(key) {
@@ -84,7 +93,7 @@
           <button disabled={busy} onclick={() => run(() => remove(key))}>Confirm delete</button>
           <button disabled={busy} onclick={() => removing = ''}>Cancel</button>
         {:else}
-          <button disabled={busy || !output} onclick={() => run(() => send(key))}>Send</button>
+          <button disabled={busy || !!sending || !output} onclick={() => run(() => send(key))}>Send</button>
           <button disabled={busy} onclick={() => removing = key}>Delete</button>
         {/if}
       </div>
@@ -93,7 +102,7 @@
     <p>Use Stash on a SysEx message to save a patch.</p>
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
-  <p role="status">{message}</p>
+  <p role="status">{sending ? `Sending ${sending}…` : message}</p>
 </section>
 
 <style>

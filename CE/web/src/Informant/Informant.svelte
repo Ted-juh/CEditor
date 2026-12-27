@@ -193,7 +193,7 @@
   onMount(() => {
     if (!available()) return;
     // The receiver first, then "pageReady": the program holds MIDI back until it hears that.
-    const stop = listen({ onBatch: receive, onState: (s) => (state = s) });
+    const stop = listen({ onBatch: receive, onState: (s) => { state = s; stash?.updateSend(s); } });
     call('pageReady').then((s) => (state = s), (e) => (lastError = e.message));
     return stop;
   });

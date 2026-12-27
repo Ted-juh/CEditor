@@ -27,8 +27,8 @@ try {
     let saved;
     const patches = new Map();
     window.sent = [];
-    window.connect = open => window.informantState({
-      ...state(), outputs: [{ handle: '3', displayName: 'Keys', chosen: true, open }],
+    window.connect = (open, pendingSends = 0, sendError = '') => window.informantState({
+      ...state(), pendingSends, sendError, outputs: [{ handle: '3', displayName: 'Keys', chosen: true, open }],
     });
     const state = (error = '') => structuredClone({ apis: [], ports, error });
     window.informant_call = async (command, args) => {
@@ -39,8 +39,11 @@ try {
         patches.set(args.name, args.capture === 17 ? [240, 65, 2, 247] : args.bytes);
         return { ok: true };
       }
-      if (command === 'stashRead') return { bytes: patches.get(args.name) };
-      if (command === 'send') { window.sent.push(args.bytes); return { ok: true }; }
+      if (command === 'stashSend') {
+        if (Object.keys(args).join() !== 'name') throw new Error('Expected a name only');
+        window.sent.push(patches.get(args.name));
+        return { ok: true };
+      }
       if (command === 'stashDelete') { patches.delete(args.name); return { ok: true }; }
       if (command === 'readProfile') return saved;
       if (command !== 'setPortProfile') throw new Error(command);
@@ -84,8 +87,16 @@ try {
   await stash.getByText('Saved Pad.syx').waitFor();
   await page.evaluate(() => window.connect(true));
   await send.first().click();
+  await stash.getByText('Sending Bass…').waitFor();
+  await page.evaluate(() => window.connect(true, 1));
+  assert.ok(await send.nth(1).isDisabled());
+  await page.evaluate(() => window.connect(true, 0, 'Driver refused the message'));
+  await page.getByText('Driver refused the message').waitFor();
   await send.nth(1).click();
-  await stash.getByText('Sent Pad').waitFor();
+  await stash.getByText('Sending Pad…').waitFor();
+  await page.evaluate(() => window.connect(true));
+  await stash.getByText('Sending Pad…').waitFor({ state: 'hidden' });
+  assert.equal(await page.getByText('Driver refused the message').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.sent), [[240, 65, 0, 247], [240, 65, 2, 247]]);
   await stash.getByText('Delete', { exact: true }).first().click();
   await stash.getByText('Confirm delete').click();
