@@ -7,6 +7,7 @@
  * (test/exportToolsPlainNode.test.js), as animationPresetFormat.js is kept for the same reason.
  */
 import { cleanClip, cleanTrigger, cleanClock } from './sceneFormat.js';
+import { PRODUCT_NAME } from '../product.js';
 
 export const SCENE_PRESET_FORMAT = 'ceditor.scenePreset';
 export const SCENE_PRESET_VERSION = 1;
@@ -84,8 +85,8 @@ export function readScenePresetFile(textValue) {
   let raw;
   try { raw = JSON.parse(source); } catch { return { error: 'This file is not a scene preset: it is not JSON.' }; }
   if (raw?.format !== SCENE_PRESET_FORMAT) return { error: 'This file is not a scene preset.' };
-  if (Number(raw.version) > SCENE_PRESET_VERSION) return { error: 'This scene preset was saved by a newer CEditor.' };
+  if (Number(raw.version) > SCENE_PRESET_VERSION) return { error: `This scene preset was saved by a newer ${PRODUCT_NAME}.` };
   const preset = cleanScenePreset(raw);
-  if (!preset) return { error: 'This scene preset has nothing in it this CEditor can play.' };
+  if (!preset) return { error: `This scene preset has nothing in it this ${PRODUCT_NAME} can play.` };
   return { preset };
 }

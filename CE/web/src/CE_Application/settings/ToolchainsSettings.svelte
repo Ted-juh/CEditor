@@ -8,6 +8,7 @@
     provisionToolchains, removeToolchains, onToolchainProgress, onToolchainDone,
     isJuceAvailable,
   } from '../bridge/bridge.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let languages = $state([]);     // [{ id, label, builtin, installed, toolchains, downloadMB }]
   let busyLang = $state(null);    // id currently provisioning/removing
@@ -55,7 +56,7 @@
   {#if !isJuceAvailable()}
     <div class="note">Toolchain management is only available in the desktop app.</div>
   {:else if nodeMissing}
-    <div class="note">Node.js was not found, so scripting toolchains can’t be managed. Reinstall CEditor
+    <div class="note">Node.js was not found, so scripting toolchains can’t be managed. Reinstall {PRODUCT_NAME}
       (it bundles Node) or install Node.js from nodejs.org, then relaunch.</div>
   {/if}
 

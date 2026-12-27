@@ -7,6 +7,7 @@
   import { normalizeManufacturerCode } from '../stores/runtimePreferences.js';
   import { INTERFACE_ZOOM_CHOICES } from '../utils/pageZoomGuard.js';
   import { systemReducesMotion } from '../utils/motionPreference.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let general = $derived($generalSettings);
   // Said on the row, because a panel that does not move gives no reason why.
@@ -70,7 +71,7 @@
         <strong>Check for Updates on Startup</strong>
         <!-- Said plainly, because the honest description IS the reason this is off by default.
              Help → Check for Updates works whatever this says. -->
-        <span>Ask GitHub once per launch whether a newer CEditor has been released. Off by default:
+        <span>Ask GitHub once per launch whether a newer {PRODUCT_NAME} has been released. Off by default:
           the request tells GitHub this machine's IP address.</span>
       </div>
       <input type="checkbox" checked={general.checkForUpdatesOnStartup} onchange={(event) => setBool('checkForUpdatesOnStartup', event)} />

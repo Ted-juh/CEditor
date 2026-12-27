@@ -616,7 +616,7 @@ No hardware needed: choose Simulated device as the device's output (Settings →
 
 Connected, the editor offers to read the synth when this panel is open: the whole patch, then the system settings, so every control shows what the synth holds. Reading changes nothing on the synth. The pattern grid reads its own, with READ PATTERN.
 
-The library: Roland SH-201 components.json, beside this file. If a knob's Source card (its Properties tab) says "Not in this library", import it: select any knob, press Component Designer, and on the Publish tab under Package & Library press File, choose this file and press Import; then Back to Panel. A copy of this panel passed on with File → Share Panel carries the library with it.
+The library: Roland SH-201 components.json, beside this file. If a knob's Source card (its Properties tab) says "Not in this library", import it: select any knob, press Forger (components), and on the Publish tab under Package & Library press File, choose this file and press Import; then Back to Panel. A copy of this panel passed on with File → Share Panel carries the library with it.
 
 Left out on purpose: the twelve Patch Name characters one by one (the name box sends them), the hold pedal and the All Notes Off, All Sounds Off and Reset All Controllers messages, which are performed rather than set, and the dump requests, which the editor sends itself.`;
 
@@ -638,7 +638,7 @@ Then select all the other sections, in both tones, Patch and System, and make th
 
 4. Lettering. The instrument prints black on silver and white on black, and puts no tabs behind its section names. Double-click a section to reach its title (Esc goes back up), clear the title's fill, and set its text black and bold in the dock's Text tool. Select a section's captions in the component tree (Ctrl+click, or Shift+click for a range) and make them black and bold too. On the black sections, white.
 
-5. The knob, once for all ${knobs} of them. Select any knob and press Component Designer on the canvas. Select the part called face and give it a silver radial gradient, light at the top left (the Gradient tool); make rim almost black, and pointer and the ticks dark. Press Back to Panel. The knob's Source card now says it has edits of its own: press Save to library as 1.1.0… and then Save. Then press Update ${knobs - 1} other copies — every knob on the panel is the new one, each keeping its own range, default and readout, because those are the copy's settings, not the component's.
+5. The knob, once for all ${knobs} of them. Select any knob and press Forger (components) on the canvas. Select the part called face and give it a silver radial gradient, light at the top left (the Gradient tool); make rim almost black, and pointer and the ticks dark. Press Back to Panel. The knob's Source card now says it has edits of its own: press Save to library as 1.1.0… and then Save. Then press Update ${knobs - 1} other copies — every knob on the panel is the new one, each keeping its own range, default and readout, because those are the copy's settings, not the component's.
 
 6. The sections the instrument has. The SH-201 has FILTER ENV and AMP ENV as sections of their own. In FILTER, select the four envelope faders and their captions, press Ctrl+G to put them in a new container, and name it FILTER ENV on its Core tab; the same for AMP ENV. On the instrument the filter envelope's DEPTH is a slider too: delete the ENV DEPTH knob, place an SH-201 Fader from the dock's Library into FILTER ENV, and with it selected click Filter Env Depth, in the Upper Filter Env group, in the dock's Device tab. Then drag the sections into the instrument's order: the silver five and EFFECTS on top; PITCH ENV, LFO 1, LFO 2, FILTER ENV, AMP ENV and PERFORMANCE below. A control dragged onto a container goes inside it; hold Space while dragging to stop that.
 
@@ -662,7 +662,7 @@ This is the answer to Tutorial 1 in Roland SH-201.cepanel's notepad: the same ${
 - Every knob is SH-201 Knob 1.1.0, the silver one: select any knob and its Source card says so. The faders and LED switches are still 1.0.0; they already look like the instrument's.
 - FILTER ENV and AMP ENV are sections of their own, and the filter envelope's DEPTH is a fader, as on the instrument.
 
-The library for this file is Roland SH-201 (hardware look) components.json, beside it. Import it as the draft's note says, from a knob's Component Designer: Publish › Package & Library › File, then Import.
+The library for this file is Roland SH-201 (hardware look) components.json, beside it. Import it as the draft's note says, from a knob's Forger (components): Publish › Package & Library › File, then Import.
 
 No hardware needed: choose Simulated device as the device's output (Settings → MIDI).`;
 

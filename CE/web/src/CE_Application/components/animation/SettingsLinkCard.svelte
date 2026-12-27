@@ -12,6 +12,7 @@
   } from '../../stores/animationPresetLibrary.js';
   import { settingNow } from '../../utils/presetSettings.js';
   import { settingWords } from '../../models/componentMotion.js';
+  import { PRODUCT_NAME } from '../../product.js';
 
   let { control = null, presetId = '', onreport = () => {} } = $props();
 
@@ -65,7 +66,7 @@
     {/if}
     {#if info.source}
       <div class="newer">
-        {$animationPresetLibrary.some((preset) => preset.id === presetId) ? 'Your library' : 'This CEditor'} has version {info.source.revision}.
+        {$animationPresetLibrary.some((preset) => preset.id === presetId) ? 'Your library' : `This ${PRODUCT_NAME}`} has version {info.source.revision}.
         <button type="button" class="tb" onclick={bringIn}>Bring it in</button>
       </div>
     {/if}

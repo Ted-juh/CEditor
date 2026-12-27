@@ -23,6 +23,7 @@ import { unzlibSync } from 'fflate';
 import { cmykToRgb, labToRgb } from './psdAdjustments.js';
 import { readEffectsBlock } from './psdEffects.js';
 import { iccCmykToRgb } from './iccProfile.js';
+import { PRODUCT_NAME } from '../product.js';
 
 // ag-psd makes its pixel arrays through a canvas unless told otherwise — a canvas it borrows from the
 // page in a browser, and has none of in node. A plain array is all `useImageData` needs, is the same
@@ -341,7 +342,7 @@ export function convertedNotice(mode, { inks = false, profile = false } = {}) {
   if (mode === 'CMYK') {
     const how = profile
       ? 'its colours are made RGB through the colour profile it carries, as Photoshop shows them'
-      : 'its colours are made RGB as a standard press profile shows them (U.S. Web Coated SWOP), the file carrying none CEditor can read, so they can differ a little from Photoshop\'s';
+      : `its colours are made RGB as a standard press profile shows them (U.S. Web Coated SWOP), the file carrying none ${PRODUCT_NAME} can read, so they can differ a little from Photoshop's`;
     return `This Photoshop file is in CMYK colour: ${how}; ${inks ? 'it is flattened on its inks, as Photoshop flattens it' : 'its adjustment layers act on the RGB colours'}.`;
   }
   if (mode === 'Lab') {
@@ -670,9 +671,9 @@ export function readPhotoshop(bytes, { composite = false } = {}) {
   } catch (error) {
     const mode = MODES[fileMode];
     if (mode && mode !== 'RGB' && mode !== 'Grayscale' && mode !== 'Bitmap' && mode !== 'Indexed Color') {
-      return { ok: false, error: `This Photoshop file is in ${mode} colour, which CEditor cannot read${converted || CONVERTED.has(fileMode) ? ` (${error?.message ?? error})` : ''}. In Photoshop, choose Image › Mode › RGB Color and save it again.` };
+      return { ok: false, error: `This Photoshop file is in ${mode} colour, which ${PRODUCT_NAME} cannot read${converted || CONVERTED.has(fileMode) ? ` (${error?.message ?? error})` : ''}. In Photoshop, choose Image › Mode › RGB Color and save it again.` };
     }
-    return { ok: false, error: `This is not a Photoshop file CEditor can read (${error?.message ?? error}).` };
+    return { ok: false, error: `This is not a Photoshop file ${PRODUCT_NAME} can read (${error?.message ?? error}).` };
   }
   if (composite && !converted && (fileMode === 3 || fileMode === 1)) extraChannels(psd, view, fileMode === 3 ? 3 : 1);
   // Each knockout's level, where the records and ag-psd's layers line up one for one.

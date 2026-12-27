@@ -12,6 +12,7 @@
   import { buildInfo } from '../buildInfo.js';
   import { LICENCE_NOTICE, SIGNING_NOTICE } from '../utils/legalNotices.js';
   import { runUpdateCheck, updateStatus, updateStatusLine } from '../stores/updateChannel.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let { show = false, onclose = () => {} } = $props();
 
@@ -37,12 +38,12 @@
   <div class="overlay-backdrop" onclick={handleBackdropClick}>
     <div class="overlay-panel">
       <div class="overlay-header">
-        <span class="overlay-title">About CEditor</span>
+        <span class="overlay-title">About {PRODUCT_NAME}</span>
         <button class="close-btn" onclick={onclose}>&times;</button>
       </div>
       <div class="overlay-body">
         <div class="build">
-          <div class="product">CEditor {buildInfo.version}</div>
+          <div class="product">{PRODUCT_NAME} {buildInfo.version}</div>
           <div class="stamp">build {buildInfo.sha} · {buildInfo.branch} · {buildInfo.time}</div>
           <div class="update">
             <span class="update-line">{updateStatusLine($updateStatus)}</span>

@@ -26,7 +26,7 @@ are equally close, the panel's own lines win.
 
 ## States × sizes
 
-In the Component Designer, the **States** strip along the bottom has a **Sizes…** button. It opens
+In Forger (components), the **States** strip along the bottom has a **Sizes…** button. It opens
 a sheet with one row per state (Base first) and one column per size:
 
 | Column | Size |
@@ -70,7 +70,7 @@ top of it, as a placed copy would draw it.
 ## Variants
 
 A variant is a named look for a component, such as Compact, Dark or Light. It is defined in the
-Component Designer under **Publish › Variants**, and each placed copy picks one on its
+Forger (components) under **Publish › Variants**, and each placed copy picks one on its
 **Properties** tab (a script or the published `variant` property can pick one too). The variant is
 the copy's base look: bindings and states still act on top of it.
 

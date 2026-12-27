@@ -543,7 +543,7 @@
 <div class="ad" data-animation-designer={panelId}>
   <header class="head">
     <div class="title">
-      <b>Animation Designer</b>
+      <b>Diversion (animations)</b>
       <span>{panel?.name ?? 'No panel'} · plays here under the playhead; in Preview and the plug-in by itself, when what it waits for happens</span>
     </div>
     <div class="transport">

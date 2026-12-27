@@ -261,7 +261,7 @@ export function meaningLine(arg, { madeBelow = false } = {}) {
       return m.found ? [m.label, kind].filter(Boolean).join(' · ') : '';
     }
     case 'swapEffect': return m.found ? `out on the old words, in on the new` : '';
-    case 'scene': return m.found ? 'a scene of this panel, as in the Animation Designer' : '';
+    case 'scene': return m.found ? 'a scene of this panel, as in Diversion (animations)' : '';
     case 'animTarget': return m.found ? m.label ?? '' : '';
     case 'componentIndex': case 'componentWord': case 'deviceRole': case 'dumpKind': case 'sharedName': case 'presetSlot': case 'componentType': case 'fontAxis': return m.hint ?? '';
     case 'noteList': return m.names?.length ? m.names.join(' ') : '';

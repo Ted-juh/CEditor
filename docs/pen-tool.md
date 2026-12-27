@@ -1,6 +1,6 @@
-# The Pen: drawing your own shapes in the Component Designer
+# The Pen: drawing your own shapes in Forger (components)
 
-The Component Designer's shapes (rectangles, ellipses, rings, arcs, lines and the fixed polygons)
+Forger's shapes (rectangles, ellipses, rings, arcs, lines and the fixed polygons)
 cover a lot, but not a shape of your own: a tapered knob pointer, a notch, a bracket, a logo mark.
 The **Pen** draws any outline point by point, and the result is an ordinary part. It scales with
 its box, takes a fill and a border like any other part, and can be moved, resized, coloured,

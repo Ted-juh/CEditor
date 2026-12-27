@@ -27,6 +27,7 @@
  * Pure: panel + plan in, a list of changes out. stores/svgPanelImportActions.js applies them.
  */
 import { buildSvgImportControls } from './svgPanelImport.js';
+import { PRODUCT_NAME } from '../product.js';
 
 export const ARTWORK_RECORD_VERSION = 1;
 
@@ -225,7 +226,7 @@ export function describeSvgReimport(update) {
   const lines = [head.length ? `This will ${head.join(', ')}, and replace the background.` : 'Only the background changes.'];
   if (update.unchanged) lines.push(`${count(update.unchanged, 'control')} already where the artwork puts ${update.unchanged === 1 ? 'it' : 'them'}.`);
   for (const move of update.moves.filter((entry) => entry.overrodeLocal)) {
-    lines.push(`${move.name} was moved in CEditor and has moved in the artwork too; the artwork wins.`);
+    lines.push(`${move.name} was moved in ${PRODUCT_NAME} and has moved in the artwork too; the artwork wins.`);
   }
   if (update.kept.length) {
     lines.push(`Kept, though their placeholders are gone: ${update.kept.map((entry) => entry.name).join(', ')}.`);

@@ -702,7 +702,7 @@
             data-testid="properties-component-designer-launch"
             onclick={handleOpenComponentDesigner}
           >
-            Open Component Designer
+            Open Forger (components)
           </button>
         {/if}
       </div>

@@ -431,8 +431,8 @@ style. A built-in set can be changed: the first change makes it your own copy. S
 longer offered (Walnut, Kiln, Arcade, Saddle & Brass, Field, Atlas and Spool): a panel or a control
 that uses one keeps its look, and its starter panel is no longer installed.
 
-**A custom component's Pointer, Keyboard, Wheel and Snap switches work.** Every behaviour in the
-Component Designer has them, and nothing read them: a knob with Wheel off turned on the wheel on the
+**A custom component's Pointer, Keyboard, Wheel and Snap switches work.** Every behaviour in
+Forger (components) has them, and nothing read them: a knob with Wheel off turned on the wheel on the
 panel, in the designer's Preview and in an exported plug-in. They apply in all three now. A new
 slider or dial starts with Wheel on, a button, toggle or pad with it off, and the GAIA, AN1x and
 SH-201 panels say Wheel on, so they turn as before. A component you made earlier with Wheel off

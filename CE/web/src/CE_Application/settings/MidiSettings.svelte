@@ -51,6 +51,7 @@
   import { deviceRoleRows, profileForDevice, renameRoleInPanel } from '../utils/deviceRoles.js';
   import DeviceProfileTrigger from '../components/DeviceProfileTrigger.svelte';
   import { identityEventMatches, identityOutcome, identityTestBlocker } from '../utils/deviceIdentity.js';
+  import { PRODUCT_NAME } from '../product.js';
 
   let hasBackend = $state(false);
   let refreshedAt = $state(null);
@@ -240,7 +241,7 @@
         <strong>MIDI is only available in the desktop app.</strong>
         <span>
           This is running in a browser, which has no connection to the audio backend, so no ports can
-          be listed and nothing can be sent. Open the same panel in the CEditor desktop build to
+          be listed and nothing can be sent. Open the same panel in the {PRODUCT_NAME} desktop build to
           reach your instruments.
         </span>
       </div>

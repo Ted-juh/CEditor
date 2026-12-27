@@ -23,6 +23,7 @@
 #if CEDITOR_VALUE_LAYER
  #include "HostMidiInputQueue.h"
 #include "ScriptMidiOutQueue.h"
+#include "../ProductName.h"
  #include "PanelParameters.h"
  #include "ProgramBank.h"
  #include "RestorePolicy.h"
@@ -3564,7 +3565,7 @@ private:
         static const juce::String id = []
         {
             juce::PropertiesFile::Options options;
-            options.applicationName     = "CEditor";
+            options.applicationName     = ceditor::product::name;
             options.filenameSuffix      = ".machine";
             options.folderName          = "CEditor";
             options.osxLibrarySubFolder = "Application Support";

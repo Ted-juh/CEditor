@@ -1020,7 +1020,7 @@
       {/each}
     </div>
     <input data-tour="device-search" value={query} placeholder="Search parameters" oninput={(e) => query = e.target.value} />
-    <button onclick={handleOpenDesigner}>Designer</button>
+    <button onclick={handleOpenDesigner}>Interrogator (device profiles)</button>
     <button data-tour="device-sync" onclick={handlePullFromSynth}>Sync</button>
     <button onclick={handleScanPresets}>Scan presets</button>
     {#if $latestPresetListScan?.running}

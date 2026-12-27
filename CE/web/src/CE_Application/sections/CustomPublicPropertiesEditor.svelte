@@ -264,10 +264,10 @@
       </button>
     </PropertyCell>
   {/if}
-  <PropertyCell label="Designer" span={2} hint="Open the full custom component designer for this placed component.">
+  <PropertyCell label="Designer" span={2} hint="Open Forger (components) for this placed component.">
     <button class="jump-btn" onclick={openDesignerEditor} disabled={!core?.id}>
       <LayoutDashboard size={14} strokeWidth={1.7} />
-      <span>Open Designer</span>
+      <span>Open Forger (components)</span>
     </button>
   </PropertyCell>
   <PropertyCell label="Authoring" span={2} hint="Open the component's Settings tab: the values a panel can use and the settings it can change.">

@@ -18,6 +18,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
+import * as historyService from '../src/CE_Application/stores/history.js';
 
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 import { createPanel } from '../src/CE_Application/stores/panelModel.js';
@@ -57,6 +58,7 @@ function makeDesigner(t, id, model, { active = true, observeOnRestore = true } =
     restores: 0,
   };
   designer.history = createDeviceProfileHistory({
+    history: historyService,
     id,
     isActive: () => designer.active,
     applyModel: (snapshot) => {
