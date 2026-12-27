@@ -316,6 +316,8 @@ if(CONSPIRE_BUILD_APP)
     )
 
     # --- Standalone GUI app ---
+    # BUNDLE_ID is named here and below because JUCE makes one from the company name otherwise, and
+    # "Modus Operandi" has a space, which a bundle identifier may not (CMake warned at every configure).
     juce_add_gui_app(CONspire
         # Off Windows the editor's page runs in the system web view (WebKitGTK on Linux), and JUCE
         # only adds that module's compile and link flags when asked. HoSTage has asked since its
@@ -324,6 +326,7 @@ if(CONSPIRE_BUILD_APP)
         NEEDS_CURL TRUE
         PRODUCT_NAME "CONspire"
         COMPANY_NAME "Modus Operandi"
+        BUNDLE_ID "com.modus-operandi.conspire"
         ICON_BIG   "${CE_ROOT}/include/MainApplication/logo.png"
         ICON_SMALL "${CE_ROOT}/include/MainApplication/logo.png"
     )
@@ -400,6 +403,7 @@ if(CONSPIRE_BUILD_APP)
     juce_add_gui_app(CONspirePlayer
         PRODUCT_NAME "CONspire Player"
         COMPANY_NAME "Modus Operandi"
+        BUNDLE_ID "com.modus-operandi.conspire-player"
     )
 
     target_sources(CONspirePlayer PRIVATE
