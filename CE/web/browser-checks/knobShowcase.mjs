@@ -357,32 +357,6 @@ try {
     assert.equal(within, 0);
   });
 
-  // --- Attention --------------------------------------------------------------------------------
-  ids = await open('Attention');
-  // Every value the ring draws, from before the panel opens: read every 60 ms from after it opened, a
-  // busy page had swept to full and was on its way back before the first read (4x CPU, 2026-12-27:
-  // 0.7778 first, down to 0.4).
-  await page.evaluate((sel) => {
-    window.__drawn = [];
-    const look = () => {
-      const value = document.querySelector(`${sel} svg[data-drawn]`)?.getAttribute('data-drawn');
-      if (value != null && window.__drawn.at(-1) !== Number(value)) window.__drawn.push(Number(value));
-    };
-    window.__drawnWatch = new MutationObserver(look);
-    window.__drawnWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-drawn'] });
-    look();
-  }, inPreview(ids.RingSweep));
-  await kit.preview(true);
-  // Done when it has been drawn and has come back to rest at its value.
-  await page.waitForFunction(() => window.__drawn.length > 2 && window.__drawn.at(-1) === 0.4, null, { timeout: 15000 })
-    .catch((error) => { if (error.name !== 'TimeoutError') throw error; }); // a timeout: the checks below say why
-  const sweep = await page.evaluate(() => { window.__drawnWatch.disconnect(); return window.__drawn; });
-  const handedBack = await drawn(ids.RingSweep);
-  check('Attention: Ring sweep draws to full as the panel opens, and hands back to the value', () => {
-    assert.ok(Math.max(...sweep) > 0.97, `it reaches full: ${sweep.join(" ")}`);
-    assert.equal(handedBack, 0.4);
-  });
-
   // --- Gestures ---------------------------------------------------------------------------------
   ids = await open('Gestures');
   await kit.preview(true);
@@ -485,6 +459,45 @@ try {
 
   if (kit.failures.length) throw new Error(`page errors: ${kit.failures.join('; ')}`);
   console.log('knobShowcase: all checks passed');
+
+  // --- Attention --------------------------------------------------------------------------------
+  // Last: it pauses the page's clock, which stays the page's from then on, and a flick's events are stamped
+  // from the page's clock (pointerGestures.mjs). Ahead of the real one, a busy page's Gestures were stamped
+  // as they came, and a flick read as slow (4x CPU, 2026-12-27).
+  ids = await open('Attention');
+  // Every value the ring draws, from before the panel opens, with the page's clock paused and stepped a
+  // frame at a time from Node. Read every 60 ms from after it opened, a busy page had swept to full and
+  // was on its way back before the first read (4x CPU, 2026-12-27: 0.7778 first, down to 0.4); watched by
+  // an observer on the running clock, a busier one still drew no frame near the top (0.84 first).
+  await page.evaluate((sel) => {
+    window.__drawn = [];
+    const look = () => {
+      const value = document.querySelector(`${sel} svg[data-drawn]`)?.getAttribute('data-drawn');
+      if (value != null && window.__drawn.at(-1) !== Number(value)) window.__drawn.push(Number(value));
+    };
+    window.__drawnWatch = new MutationObserver(look);
+    window.__drawnWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-drawn'] });
+    look();
+  }, inPreview(ids.RingSweep));
+  let sweep;
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    await kit.preview(true);
+    // Done when it has been drawn and has come back to rest at its value; each step is a call of its own,
+    // so the page draws and the observer reads between them. 6 s of the page's time at most.
+    for (let frame = 0; frame < 375; frame++) {
+      await page.clock.runFor(16);
+      if (await page.evaluate(() => window.__drawn.length > 2 && window.__drawn.at(-1) === 0.4)) break;
+    }
+    sweep = await page.evaluate(() => { window.__drawnWatch.disconnect(); return window.__drawn; });
+  } finally {
+    await page.clock.resume();
+  }
+  const handedBack = await drawn(ids.RingSweep);
+  check('Attention: Ring sweep draws to full as the panel opens, and hands back to the value', () => {
+    assert.ok(Math.max(...sweep) > 0.97, `it reaches full: ${sweep.join(" ")}`);
+    assert.equal(handedBack, 0.4);
+  });
 } finally {
   await kit.close();
 }
