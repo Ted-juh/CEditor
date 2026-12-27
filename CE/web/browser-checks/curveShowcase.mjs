@@ -182,7 +182,7 @@ try {
     // 110 ms more, a busy runner's sample began with the curve half let out (CI, 2026-12-17: 0.56 and
     // 0.73). A display is sampled from the first frame it is in Preview; a second more covers the
     // opening the sample now includes.
-    const sampling = sample([ids.DrawOn, ids.Morph, ids.Ghost, ids.LineGlow], 5600, 25);
+    const sampling = sample([ids.DrawOn, ids.Morph, ids.Ghost, ids.LineGlow], 5600, 16);
     await kit.preview(true);
     const opening = await sampling;
     await shot('curve-2-curve');
