@@ -2052,6 +2052,13 @@ add_test(NAME SonicAnalysisWorker
          COMMAND CEditorSonicAnalysisWorkerTests $<TARGET_FILE:CEditorScannerStub>)
 ce_configure_test(CEditorSonicAnalysisWorkerTests)
 
+# Characterise the existing JSON reader and writer without touching saved documents.
+add_executable(MoValueCorpusTests "${CE_ROOT}/tests/MoValueCorpusTests.cpp")
+target_link_libraries(MoValueCorpusTests PRIVATE juce::juce_core)
+ce_configure_test(MoValueCorpusTests)
+add_test(NAME MoValueCorpus COMMAND MoValueCorpusTests)
+set_tests_properties(MoValueCorpus PROPERTIES WORKING_DIRECTORY "${CE_ROOT}")
+
 # The Sound Browser against an actual VST3 rather than the stub. Off by default and NOT a
 # ctest: CI has no plug-ins, and a check that needs one it cannot have would be a red run that
 # means nothing. It is the gate somebody runs by hand — see docs/verify-end-to-end.md — and it
