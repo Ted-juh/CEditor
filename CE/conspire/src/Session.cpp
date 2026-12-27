@@ -132,6 +132,12 @@ void Session::saveSettings()
         if (bridge.log) bridge.log ("settings.json could not be written to " + cb::utf8FromPath (settingsFile));
 }
 
+void Session::setProgramSetting (const std::string& key, cv::Value value)
+{
+    settings.set (key, std::move (value));
+    saveSettings();
+}
+
 cv::Value Session::stringList (const char* key) const
 {
     cv::Array out;

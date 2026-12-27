@@ -18,6 +18,10 @@
 #include "choc/gui/choc_WebView.h"
 
 #include <cstdio>
+
+#if defined(_WIN32)
+ #include <dwmapi.h>
+#endif
 #include <cstdlib>
 #include <memory>
 #include <optional>
@@ -46,6 +50,158 @@ std::string mimeTypeForPage (const fs::path& file)
     if (ext == "txt" || ext == "md") return "text/plain; charset=utf-8";
     return conspire::mimeTypeForData (file);
 }
+
+using Resource = choc::ui::WebView::Options::Resource;
+
+std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& requested, const char* homePage)
+{
+    if (webRoot.empty())
+        return Resource (
+            "<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em'>"
+            "<h2>CONspire could not find its page</h2><p>Build it with <code>npm run build</code> in "
+            "<code>CE/web</code>, or set <code>CONSPIRE_WEB_ROOT</code> to a built <code>dist</code> folder.</p>",
+            "text/html");
+
+    auto path = requested.empty() || requested == "/" ? std::string ("/") + homePage : requested;
+    if (auto query = path.find_first_of ("?#"); query != std::string::npos)
+        path.resize (query);
+
+    auto relative = cb::pathFromUtf8 (path.substr (1)).lexically_normal();
+    if (relative.empty() || *relative.begin() == "..")
+        return {};
+
+    auto bytes = cb::readFile (webRoot / relative);
+    if (! bytes)
+    {
+        log ("not found: " + path);
+        return {};
+    }
+    return Resource (std::move (*bytes), mimeTypeForPage (relative));
+}
+
+std::string percentEncode (const std::string& text)
+{
+    static const char* hex = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : text)
+    {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~')
+            out += char (c);
+        else
+        {
+            out += '%';
+            out += hex[c >> 4];
+            out += hex[c & 15];
+        }
+    }
+    return out;
+}
+
+void darkTitleBar ([[maybe_unused]] void* windowHandle)
+{
+   #if defined(_WIN32)
+    // The editor's dark title bar, so the program's windows read as one.
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute (static_cast<HWND> (windowHandle), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof (dark));
+   #endif
+}
+
+cv::Value boundsValue (choc::ui::Bounds b)
+{
+    return cv::Value (cv::Object { { "x", b.x }, { "y", b.y }, { "width", b.width }, { "height", b.height } });
+}
+
+choc::ui::Bounds boundsFrom (const cv::Value* stored, choc::ui::Bounds fallback)
+{
+    if (stored == nullptr || ! stored->isObject())
+        return fallback;
+    auto get = [&] (const char* key, int otherwise)
+    {
+        auto* v = stored->find (key);
+        return v != nullptr && v->isInt() ? int (v->asInt()) : otherwise;
+    };
+    choc::ui::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
+    return b.width >= 400 && b.height >= 300 ? b : fallback;
+}
+
+// The manual's own window: a second window and web view on the same page files, showing help.html.
+// It shares nothing with the editor's page but the program: its own bridge, for its two events.
+class DocumentationWindow
+{
+public:
+    DocumentationWindow (const fs::path& root, choc::ui::Bounds bounds, std::string doc, std::string anchor,
+                         std::function<void (std::string, std::string)> dockRequested, std::function<void()> closed)
+        : webRoot (root),
+          bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
+                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+    {
+        bridge.log = log;
+        bridge.on ("dockDocumentation", [dock = std::move (dockRequested)] (const cv::Value& p)
+        {
+            auto text = [&] (const char* k) { auto* v = p.find (k); return v && v->isString() ? v->asString() : std::string(); };
+            dock (text ("doc"), text ("anchor"));
+        });
+
+        window = std::make_unique<choc::ui::DesktopWindow> (bounds);
+        window->setWindowTitle ("CONspire Manual");
+        window->setResizable (true);
+        window->setMinimumSize (480, 360);
+        window->windowClosed = std::move (closed);
+        darkTitleBar (window->getWindowHandle());
+
+        choc::ui::WebView::Options options;
+        options.enableDebugMode = std::getenv ("CONSPIRE_DEBUG") != nullptr;
+        options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path, "help.html"); };
+        std::string query;
+        if (! doc.empty()) query += "doc=" + percentEncode (doc);
+        if (! anchor.empty()) query += (query.empty() ? "" : "&") + std::string ("anchor=") + percentEncode (anchor);
+        options.webviewIsReady = [this, query] (choc::ui::WebView& view)
+        {
+            // The page reads its document from its address; it is served at "/", so the address it
+            // reads is set before any of its scripts run.
+            view.addInitScript (conspire::pageShim (cv::Value (cv::Object {}), "conspire_help_native")
+                                + "history.replaceState(null,'','/help.html" + (query.empty() ? "" : "?" + query) + "');");
+            view.bind ("conspire_help_native", [this] (const choc::value::ValueView& args) -> choc::value::Value
+            {
+                if (args.size() >= 2)
+                {
+                    if (! spoke) { spoke = true; bridge.pageReady(); }
+                    bridge.receive (args[0].getWithDefault<std::string> ({}), args[1].getWithDefault<std::string> ({}));
+                }
+                return {};
+            });
+            view.navigate ({});
+        };
+        webview = std::make_unique<choc::ui::WebView> (options);
+        if (webview->loadedOK())
+        {
+            window->setContent (webview->getViewHandle());
+            window->setVisible (true);
+        }
+    }
+
+    ~DocumentationWindow()
+    {
+        bridge.pageGone();
+        webview.reset();
+        window.reset();
+    }
+
+    void show (const std::string& doc, const std::string& anchor)
+    {
+        bridge.emit ("documentationRequest", cv::Value (cv::Object { { "doc", doc }, { "anchor", anchor } }));
+        window->toFront();
+    }
+
+    choc::ui::Bounds bounds() { return window->getBounds(); }
+
+private:
+    fs::path webRoot;
+    conspire::Bridge bridge;
+    std::unique_ptr<choc::ui::DesktopWindow> window;
+    std::unique_ptr<choc::ui::WebView> webview;
+    bool spoke = false;
+};
 
 fs::path findWebRoot()
 {
@@ -90,11 +246,18 @@ public:
             [] (const fs::path& file) { conspire::revealInFileManager (file); },
             [this] (double factor) { if (webview) webview->setZoom (factor); } });
 
-        window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { 60, 60, 1440, 900 });
+        window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));
         window->setWindowTitle ("CONspire");
         window->setResizable (true);
         window->setMinimumSize (900, 600);
         window->windowClosed = [this] { session->requestQuit(); };
+        darkTitleBar (window->getWindowHandle());
+
+        bridge.on ("openDocumentationWindow", [this] (const cv::Value& p)
+        {
+            auto text = [&] (const char* k) { auto* v = p.find (k); return v && v->isString() ? v->asString() : std::string(); };
+            openDocumentation (text ("doc"), text ("anchor"));
+        });
 
         choc::ui::WebView::Options options;
         options.enableDebugMode = std::getenv ("CONSPIRE_DEBUG") != nullptr;
@@ -141,6 +304,9 @@ public:
 
     ~App()
     {
+        closeDocumentation();
+        if (window)
+            session->setProgramSetting ("window", boundsValue (window->getBounds()));
         bridge.pageGone();
         webview.reset();
         window.reset();
@@ -156,6 +322,37 @@ private:
     std::unique_ptr<choc::ui::WebView> webview;
     fs::path webRoot;
     bool pageSpoke = false;
+    std::unique_ptr<DocumentationWindow> documentation;
+
+    void openDocumentation (const std::string& doc, const std::string& anchor)
+    {
+        if (documentation)
+        {
+            documentation->show (doc, anchor);
+            return;
+        }
+        documentation = std::make_unique<DocumentationWindow> (
+            webRoot, boundsFrom (session->programSetting ("documentationWindow"), { 120, 120, 900, 760 }), doc, anchor,
+            [this] (std::string d, std::string a)
+            {
+                // Not from inside the window's own callback: docking destroys that web view.
+                choc::messageloop::postMessage ([this, d, a]
+                {
+                    closeDocumentation();
+                    bridge.emit ("documentationDocked", cv::Value (cv::Object { { "doc", d }, { "anchor", a } }));
+                    window->toFront();
+                });
+            },
+            [this] { choc::messageloop::postMessage ([this] { closeDocumentation(); }); });
+    }
+
+    void closeDocumentation()
+    {
+        if (! documentation)
+            return;
+        session->setProgramSetting ("documentationWindow", boundsValue (documentation->bounds()));
+        documentation.reset();
+    }
 
     static cv::Value initialisationData()
     {
@@ -169,31 +366,7 @@ private:
         return cv::Value (cv::Object { { "platform", platform }, { "program", "CONspire" } });
     }
 
-    std::optional<choc::ui::WebView::Options::Resource> fetch (const std::string& requested)
-    {
-        if (webRoot.empty())
-            return choc::ui::WebView::Options::Resource (
-                "<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em'>"
-                "<h2>CONspire could not find its page</h2><p>Build it with <code>npm run build</code> in "
-                "<code>CE/web</code>, or set <code>CONSPIRE_WEB_ROOT</code> to a built <code>dist</code> folder.</p>",
-                "text/html");
-
-        auto path = requested.empty() || requested == "/" ? std::string ("/index.html") : requested;
-        if (auto query = path.find_first_of ("?#"); query != std::string::npos)
-            path.resize (query);
-
-        auto relative = cb::pathFromUtf8 (path.substr (1)).lexically_normal();
-        if (relative.empty() || *relative.begin() == "..")
-            return {};
-
-        auto bytes = cb::readFile (webRoot / relative);
-        if (! bytes)
-        {
-            log ("not found: " + path);
-            return {};
-        }
-        return choc::ui::WebView::Options::Resource (std::move (*bytes), mimeTypeForPage (relative));
-    }
+    std::optional<Resource> fetch (const std::string& requested) { return fetchFrom (webRoot, requested, "index.html"); }
 };
 
 } // namespace

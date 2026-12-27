@@ -39,6 +39,10 @@ public:
 
     FileAccess& fileAccess() { return access; }
 
+    // A setting of the program's own (window places), kept beside the page's in settings.json.
+    const cv::Value* programSetting (const std::string& key) const { return settings.find (key); }
+    void setProgramSetting (const std::string& key, cv::Value value);
+
     static constexpr int quitAnswerMilliseconds = 4000;
 
 private:
