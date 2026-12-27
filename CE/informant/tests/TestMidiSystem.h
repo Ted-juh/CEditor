@@ -55,7 +55,7 @@ public:
         for (auto& [id, listener] : listeners)
             if (listener.source == source)
             {
-                listener.onMessage (std::span<const uint8_t> (bytes));
+                listener.onMessage (std::vector<uint8_t> (bytes));   // each input its own copy, as from a driver
                 ++reached;
             }
         return reached;

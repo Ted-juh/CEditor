@@ -84,6 +84,7 @@ add_custom_command (
 # ---------------------------------------------------------------------------------------------
 # Everything but main(), so the tests use the same code.
 add_library (informant_core STATIC
+    src/Stash.cpp
     src/MidiInputs.cpp
     src/MidiOutputs.cpp
     src/MidiSystem.cpp

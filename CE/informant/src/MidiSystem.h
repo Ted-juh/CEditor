@@ -49,7 +49,7 @@ public:
         virtual std::string send (std::span<const uint8_t>) = 0;
     };
 
-    using OnMessage = std::function<void (std::span<const uint8_t>)>;   // on a MIDI thread
+    using OnMessage = std::function<void (std::vector<uint8_t>&&)>;     // on a MIDI thread; the bytes are the callee's
 
     virtual ~MidiSystem() = default;
 

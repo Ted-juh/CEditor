@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { available, call, listen } from './bridge.js';
+  import Stash from './Stash.svelte';
   import { appendBatch, filterRows, formatTime } from './midiDescribe.js';
   import { chosenOutput, portKey, tickMessage } from './ports.js';
   import { createNamer, loadProfile } from '../shared/profileNames.js';
@@ -20,6 +21,7 @@
   let follow = $state(true);
   let showAbout = $state(false);
   let lastError = $state('');
+  let stash = $state();
   let list = $state();
   // The device profiles chosen for inputs, by file name: { summary, namer } or { error }. Only the
   // ones chosen are read; the library of every profile is some 400 MB.
@@ -199,7 +201,7 @@
   onMount(() => {
     if (!available()) return;
     // The receiver first, then "pageReady": the program holds MIDI back until it hears that.
-    const stop = listen({ onBatch: receive, onState: (s) => (state = s) });
+    const stop = listen({ onBatch: receive, onState: (s) => { state = s; stash?.updateSend(s); } });
     call('pageReady').then((s) => (state = s), (e) => (lastError = e.message));
     return stop;
   });
@@ -296,6 +298,9 @@
         {/each}
       </ul>
       <button class="link" onclick={refresh}>Look again</button>
+      {#if state}
+        <Stash bind:this={stash} output={state.outputs?.find(o => o.chosen && o.open)} />
+      {/if}
       {#if state?.systemNote}
         <p class="quiet note" data-testid="system-note">{state.systemNote}</p>
       {/if}
@@ -316,7 +321,14 @@
             <span class="time">{formatTime(row.t)}</span>
             <span class="port" title={row.portName}>{row.portName}</span>
             <span class="ch">{row.channel ?? ''}</span>
-            <span class="kind">{row.kind}</span>
+            <span class="kind">{row.kind}
+              {#if row.kind === 'SysEx'}
+                {@const whole = row.capture || (row.hex.endsWith(' F7') && row.hex.split(' ').length === row.length)}
+                <button class="stash" disabled={!whole}
+                        title={whole ? 'Save this patch' : 'Needs a complete SysEx message under 1 MiB'}
+                        onclick={() => stash?.choose(row)}>Stash</button>
+              {/if}
+            </span>
             <span class="detail">{row.detail}</span>
             <span class="parameter" title={row.parameter}>{row.parameter}</span>
             <span class="hex" title={row.hex}>{row.hex}{row.length > row.hex.split(' ').length ? ' …' : ''}</span>
@@ -388,6 +400,7 @@
   .list .row:nth-child(even) { background: #1b1c20; }
   .row.sysex .kind { color: #c4b5fd; }
   .row.system .kind { color: #93c5fd; }
+  button.stash { font-size: 11px; padding: 0 5px; line-height: 15px; vertical-align: middle; }
   .time, .hex { color: #9ca3af; }
   .parameter { color: #fde68a; }
   .row.plumbing { opacity: 0.55; }

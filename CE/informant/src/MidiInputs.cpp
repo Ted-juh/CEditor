@@ -164,11 +164,11 @@ std::string MidiInputs::openPort (const LivePort& port)
     entry->identity = identityOf (port.name);
 
     std::string detail;
-    entry->in = system->openInput (port, [&q = queue, &f = forward, id = entry->id] (std::span<const uint8_t> bytes)
+    entry->in = system->openInput (port, [&q = queue, &f = forward, id = entry->id] (std::vector<uint8_t>&& bytes)
     {
-        q.push (id, bytes);
         if (f)
             f (id, bytes);
+        q.push (id, std::move (bytes));   // the monitor keeps the bytes themselves, not a copy
     }, detail);
 
     if (! entry->in)

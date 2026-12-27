@@ -142,6 +142,7 @@ export function appendBatch(rows, batch, nextNumber, portNames = {}, nameOf = nu
       portName: portNames[m.port] ?? `port ${m.port}`,
       t: Number(m.t) || 0,
       hex: m.hex,
+      ...(m.capture ? { capture: m.capture } : {}),
       length,
       ...describeMidi(bytes, length),
       parameter: named?.name ? (named.value ? `${named.name} = ${named.value}` : named.name) : '',

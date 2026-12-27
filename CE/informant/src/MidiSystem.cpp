@@ -146,7 +146,7 @@ public:
         libremidi::input_configuration config;
         config.on_message = [onMessage = std::move (onMessage)] (libremidi::message&& m)
         {
-            onMessage (std::span<const uint8_t> (m.bytes.data(), m.bytes.size()));
+            onMessage (std::move (m.bytes));
         };
         config.on_error = [said = result->said] (std::string_view text, const libremidi::source_location&) { said->set (text); };
         config.ignore_sysex = false;
