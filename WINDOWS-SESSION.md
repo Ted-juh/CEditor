@@ -32,7 +32,7 @@ Follow [Try by hand](https://github.com/Ted-juh/CEditor/blob/conspire/CE/informa
 
 1. Open the input. Play notes, then use **Profile…** to choose the matching file under `CE\profiles\test`. Turn a mapped knob. Check its name and value. Reconnect the synth and verify the port reopens.
 2. Pick the synth output. **Send a test note** should play middle C. Route a DAW through loopMIDI to the synth. Enable Thru **only on loopMIDI**. Check playback, restart and check the selection. Turn Thru off and confirm forwarding stops.
-3. Send a patch dump over 1,024 bytes from the synth. Save it in Stash. Try the same name again and check the first file survives. Reopen and send to an **isolated MIDI monitor**. Compare the full bytes. Avoid sending a saved dump back to hardware.
+3. Send a patch dump over 1,024 bytes from the synth. Save it in Stash. Try the same name again and check the first file survives. Reopen and send to an **isolated MIDI monitor** first. Compare the full bytes. Send the dump back to the synth only if you know it goes to the edit buffer and leaves memory slots unchanged.
 4. Reselect the synth output. **Who is there?** should show the identity reply. With a supported profile, **Ask for the current patch** should return SysEx. Check the device ID and its source. See [Stash and Interrogate details](CHECKS.md#133--informant-stash).
 
 ## 4. Panel Probe · Decision 1
