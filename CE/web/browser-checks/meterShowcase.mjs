@@ -40,6 +40,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { playFrames, opacityRun } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 import { doubleClick } from './pointerGestures.mjs';
 
@@ -74,10 +75,10 @@ const centre = (id) => page.evaluate((sel) => {
  * (a transform included) and opacity, and what its level draws: the plain look's position, else the
  * indicator part as drawn (a needle's turn, which lamps are lit).
  */
-const startFrames = (ids, ms) => page.evaluate(({ sels, ms }) => {
+const startFrames = (ids, ms, parts = []) => page.evaluate(({ sels, ms, parts }) => {
   window.__frames = [];
   const t0 = performance.now();
-  const snap = (sel) => {
+  const snap = (sel, index) => {
     const el = document.querySelector(sel);
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -86,6 +87,11 @@ const startFrames = (ids, ms) => page.evaluate(({ sels, ms }) => {
     return {
       x: r.x + r.width / 2, y: r.y + r.height / 2, width: r.width, opacity: Number(getComputedStyle(el).opacity),
       drawn: plain ? Number(plain.dataset.drawn) : null,
+      // Each part alternates animation names on successive bursts. Read the
+      // names on the very frames that also record the shake and flare.
+      animation: parts[index] ? [...new Set([...el.querySelectorAll(
+        `[data-part="${parts[index]}"], [data-part="${parts[index]}"] *`,
+      )].map(e => getComputedStyle(e).animationName).filter(n => n && n !== 'none'))].sort().join(' ') : '',
       indicator: indicator ? indicator.outerHTML.replace(/\s+/g, ' ') : null,
     };
   };
@@ -94,7 +100,7 @@ const startFrames = (ids, ms) => page.evaluate(({ sels, ms }) => {
     if (performance.now() - t0 < ms) requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
-}, { sels: ids.map(inPreview), ms });
+}, { sels: ids.map(inPreview), ms, parts });
 const frames = async (ms) => { await page.waitForTimeout(ms + 80); return page.evaluate(() => window.__frames); };
 const now = async (list) => { await startFrames(list, 0); return (await frames(0)).at(-1).groups; };
 const groupOf = (run, n) => run.filter((f) => f.groups[n]).map((f) => ({ ...f.groups[n], t: f.t }));
@@ -117,12 +123,11 @@ const transport = (run) => page.evaluate(async (run) => {
 
 try {
   await kit.fresh();
+  await page.clock.install();
 
   // --- Needle --------------------------------------------------------------------------------------
   let ids = await open('Needle');
-  await startFrames([ids.SelfTest, ids.WakeUp], 2600);
-  await kit.preview(true);
-  const opening = await frames(2600);
+  const opening = await playFrames(page, startFrames, [ids.SelfTest, ids.WakeUp], 2600, () => kit.preview(true));
   const selfTest = groupOf(opening, 0);
   const wakeUp = groupOf(opening, 1);
   check('Needle: Self-test and Wake up move the needle as the panel opens, and hand it back to the level', () => {
@@ -132,10 +137,11 @@ try {
   });
   await kit.settle(400);
   const tapRest = (await now([ids.TapSweep]))[0].indicator;
-  await startFrames([ids.TapSweep], 1100);
-  await page.mouse.click(...(await centre(ids.TapSweep)));
-  await page.mouse.move(5, 5);
-  const tap = groupOf(await frames(1100), 0);
+  const tapAt = await centre(ids.TapSweep);
+  const tap = groupOf(await playFrames(page, startFrames, [ids.TapSweep], 1100, async () => {
+    await page.mouse.click(...tapAt);
+    await page.mouse.move(5, 5);
+  }), 0);
   // Back where it was, waited for rather than read off the recording's last frame: the recording's
   // 1100 ms start before the click, and a click that landed late on a busy runner left the 900 ms
   // sweep a few degrees short when it ended (CI, 2026-12-17). A needle that never returns still fails.
@@ -149,27 +155,23 @@ try {
   });
   await kit.settle(300);
   const dropAt = await centre(ids.DropOut);
-  await startFrames([ids.DropOut], 1300);
-  await doubleClick(page, dropAt);
-  await page.mouse.move(5, 5);
-  const drop = groupOf(await frames(1300), 0);
+  const drop = groupOf(await playFrames(page, startFrames, [ids.DropOut], 1300, async () => {
+    await doubleClick(page, dropAt);
+    await page.mouse.move(5, 5);
+  }), 0);
   check('Needle: a double-click drops Drop out and it climbs back', () => assert.ok(looks(drop) > 6, `${looks(drop)} needles`));
   await startFrames([ids.Shiver], 1200);
   const shiver = groupOf(await frames(1200), 0);
   check('Needle: Shiver never settles', () => assert.ok(looks(shiver) > 6, `${looks(shiver)} needles`));
-  await startFrames([ids.BeatKick], 1400);
-  await transport(true);
-  const kick = groupOf(await frames(1400), 0);
+  const kick = groupOf(await playFrames(page, startFrames, [ids.BeatKick], 1400, () => transport(true)), 0);
   await transport(false);
   check('Needle: Beat kick kicks on the transport\'s beats', () => assert.ok(looks(kick) > 4, `${looks(kick)} needles`));
 
   // --- Attention -----------------------------------------------------------------------------------
   ids = await open('Attention');
-  await startFrames([ids.PopIn, ids.Pulse], 1800);
-  await kit.preview(true);
-  const attention = await frames(1800);
-  const popIn = groupOf(attention, 0).map((g) => g.opacity);
-  const pulse = groupOf(attention, 1).map((g) => g.width);
+  const popIn = await opacityRun(page, inPreview(ids.PopIn), 560, () => kit.preview(true));
+  await startFrames([ids.Pulse], 1800);
+  const pulse = groupOf(await frames(1800), 0).map(g => g.width);
   check('Attention: Pop in is hidden as the panel opens, then grows in; Pulse swells and settles', () => {
     assert.ok(Math.min(...popIn) < 0.4 && popIn.at(-1) > 0.95, fmt(popIn));
     assert.ok(Math.max(...pulse) / Math.min(...pulse) > 1.02, `${Math.min(...pulse)} to ${Math.max(...pulse)}`);
@@ -292,9 +294,7 @@ try {
   // --- Together ------------------------------------------------------------------------------------
   ids = await open('Together');
   const row = (key) => [1, 2, 3, 4, 5, 6].map((k) => ids[`${key}${k}`]);
-  await startFrames(row('PowerOn'), 2400);
-  await kit.preview(true);
-  const power = await frames(2400);
+  const power = await playFrames(page, startFrames, row('PowerOn'), 2400, () => kit.preview(true));
   const firstMove = [0, 1, 2, 3, 4, 5].map((n) => {
     const run = groupOf(power, n);
     return run.find((g, j) => j > 0 && g.indicator !== run[j - 1].indicator)?.t ?? Infinity;
@@ -302,14 +302,11 @@ try {
   check('Together: Power-on reaches each meter of its row in turn', () => {
     assert.ok(firstMove.every((t, k) => k === 0 || t >= firstMove[k - 1]) && firstMove[5] - firstMove[0] > 300, fmt(firstMove));
   });
-  await startFrames([...row('Spectrum'), ...row('Chase')], 2000);
-  const moving = await frames(2000);
+  const moving = await playFrames(page, startFrames, [...row('Spectrum'), ...row('Chase')], 2000);
   check('Together: Spectrum and Chase keep moving', () => {
     for (let n = 0; n < 12; n += 1) assert.ok(looks(groupOf(moving, n)) > 2, `meter ${n + 1}`);
   });
-  await startFrames(row('Bounce'), 1400);
-  await transport(true);
-  const bounce = await frames(1400);
+  const bounce = await playFrames(page, startFrames, row('Bounce'), 1400, () => transport(true));
   await transport(false);
   check('Together: Beat bounce kicks its row on the transport\'s beats', () => {
     for (let n = 0; n < 6; n += 1) assert.ok(looks(groupOf(bounce, n)) > 2, `meter ${n + 1}`);
@@ -355,10 +352,13 @@ try {
 
   // Level, on Carbon Pro: a burst every 2.4 s, each one a clip.
   ids = await open('Level');
-  await kit.preview(true);
-  await startFrames([ids.ClipShake, ids.PeakFlare], 5200);
-  const level = await plays([at(ids.ClipFlash, 'indicator'), at(ids.RedWash, 'housing')], 5000);
-  const levelRun = await frames(0);
+  const levelRun = await playFrames(page,
+    (ids, ms) => startFrames(ids, ms, [null, null, 'indicator', 'housing']),
+    [ids.ClipShake, ids.PeakFlare, ids.ClipFlash, ids.RedWash], 5200, () => kit.preview(true));
+  const level = [2, 3].map(index => {
+    const names = groupOf(levelRun, index).map(g => g.animation).filter(Boolean);
+    return names.filter((name, i) => name !== names[i - 1]).length;
+  });
   const shake = groupOf(levelRun, 0).map((g) => g.x);
   const flare = groupOf(levelRun, 1).map((g) => g.width);
   const over = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} *`)].some((e) => !e.children.length && e.textContent === 'OVER'), inPreview(ids.OverThrown));

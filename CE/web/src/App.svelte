@@ -34,7 +34,7 @@
   import ContextBar from './CE_Application/layout/ContextBar.svelte';
   import CutoutDebugPage from './CE_Application/debug/CutoutDebugPage.svelte';
   import TabBar from './CE_Application/editor/TabBar.svelte';
-  import { initPanelBridge, panels, openSettingsTab, activeEditorTab, flushUnsavedSessionSnapshot, addPanel, activePanel, clearSelection, closeActiveEditorTab, openPanelFromFile, saveActiveEditorDocument, selectComponent, selectedComponentIds } from './CE_Application/stores/panels.js';
+  import { initPanelBridge, restoreSessionFromPreferences, panels, openSettingsTab, activeEditorTab, flushUnsavedSessionSnapshot, addPanel, activePanel, clearSelection, closeActiveEditorTab, openPanelFromFile, saveActiveEditorDocument, selectComponent, selectedComponentIds } from './CE_Application/stores/panels.js';
   import { get } from 'svelte/store';
   import ComponentExportDialog from './CE_Application/layout/ComponentExportDialog.svelte';
   import ApplyControlSetDialog from './CE_Application/layout/ApplyControlSetDialog.svelte';
@@ -55,6 +55,7 @@
   import { setInterfaceZoom } from './CE_Application/bridge/bridge.js';
   import { isEditorShortcutFocus } from './CE_Application/utils/editorShortcutFocus.js';
   import { initScriptWorkspaceBridge } from './CE_Application/stores/scriptWorkspace.js';
+  import { wireDevicePanelPreview } from './CE_Application/utils/wireDevicePanelPreview.js';
   import { initAppSettingsBridge } from './CE_Application/stores/appSettings.js';
   import { initConsoleBridge } from './CE_Application/stores/console.js';
   import { initScriptConsoleBridge } from './CE_Application/stores/scriptConsole.js';
@@ -110,6 +111,7 @@
   ];
 
   if (!isCutoutDebug && !isBehaviorDebug) {
+    wireDevicePanelPreview();
     initPanelBridge();
     initScriptWorkspaceBridge();
     initQuitGuard();   // the program asks before it quits (QuitGate.h): unsaved work is listed
@@ -119,7 +121,7 @@
     initPanelRuntime();
     syncPerfDebugToNative();
     startPerfDebugStallWatch();   // both sides watch, so a frozen window says which side froze
-    initAppSettingsBridge();
+    initAppSettingsBridge(restoreSessionFromPreferences);
     initHistory();
     initPresetChoiceSync(); // preset-sourced selector rows follow scans + profile sources
     initDeviceReadOffer(panels);  // offer to read a synth an open panel uses (the Player reads by itself)

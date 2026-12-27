@@ -130,7 +130,7 @@ async function number(label,value) { const f=props.getByRole('textbox',{name:lab
 const cell = label => props.locator('.property-cell').filter({has:page.getByText(label,{exact:true})});
 async function choose(label,value) { await cell(label).locator('select').selectOption(value); await settle(); }
 async function toggle(label) { await cell(label).getByRole('switch').click(); await settle(); }
-async function reopen(id) {
+async function reopen(id, beforeInsert) {
   if (await props.getByTitle('Exit Preview',{exact:true}).count()) await props.getByTitle('Exit Preview',{exact:true}).click();
   const text = await page.evaluate(async () => {
     const get = store => {let value; store.subscribe(v=>value=v)(); return value;};
@@ -143,6 +143,7 @@ async function reopen(id) {
   // a step in the UI, so it gets the first load's allowance rather than the 6 s default: a busy
   // machine took a reload past 6 s in a case that passes otherwise.
   await page.reload({timeout:DEV_SERVER_FIRST_LOAD_MS}); await page.waitForSelector('.app',{timeout:DEV_SERVER_FIRST_LOAD_MS});
+  if (beforeInsert) await beforeInsert();
   await page.evaluate(async ({text,id}) => {
     const {deserializePanel} = await import('/src/CE_Application/stores/panelModel.js');
     const {addPanel,selectedComponentIds} = await import('/src/CE_Application/stores/panels.js');
@@ -163,6 +164,44 @@ async function check(name,fn) {
   catch(e) { results.push({index,name,status:'fail',error:String(e)}); console.error('FAIL',name,String(e)); await page.screenshot({path:join(out,`${name.replace(/[^a-z0-9]/gi,'-')}.png`)}); }
   finally { await page.mouse.up(); await page.keyboard.up('Space'); await page.evaluate(()=>window.__JUCE__=undefined); }
 }
+// Keep the last frame at maximum and the first falling frame on the same clock as
+// meterPeak. A slow Home key round trip must not use up any of the 150 ms hold.
+let clockInstalled = false;
+async function pauseClock() {
+  if (!clockInstalled) {
+    await page.clock.install();
+    clockInstalled = true;
+  }
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+}
+async function verifyPeak(id, source) {
+  await node(source).focus();
+  await pauseClock();
+  try {
+    const samples = await node(id).evaluateHandle(el => {
+      const run = [];
+      const frame = () => {
+        run.push({ at: Date.now(), peak: parseFloat(el.querySelector('.meter-peak').style.left) / 100 });
+        if (run.length < 32) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      return run;
+    });
+    await page.clock.runFor(16);
+    await page.keyboard.press('Home');
+    await page.clock.runFor(496);
+    const [maximum, ...frames] = await samples.jsonValue();
+    await samples.dispose();
+    assert.ok(maximum.peak > .99, 'linked source at maximum sets the peak');
+    const falling = frames.find(f => f.peak < maximum.peak);
+    assert.ok(falling && falling.at - maximum.at >= 150, 'marker holds after source falls');
+    const decay = frames.at(-1).peak;
+    assert.ok(decay > .70 && decay < .93, `0.5 per second must decay gradually, observed ${decay}`);
+  } finally {
+    await page.clock.resume();
+  }
+}
+
 async function captureMidi() {
   await page.evaluate(()=>{
     window.__behaviorMidi=[];
@@ -486,11 +525,7 @@ try {
     ]);
     const verify=async()=>{
       await props.getByTitle('Enter Preview',{exact:true}).click();await settle();
-      const peak=()=>node(id).evaluate(e=>{const marker=e.querySelector('.meter-peak');return marker?parseFloat(marker.style.left)/100:0;});
-      assert.ok(await peak()>0.99,'linked source at maximum sets the peak');
-      await node('behavior_source').focus();await page.keyboard.press('Home');
-      await page.waitForTimeout(75);assert.ok(await peak()>0.99,'marker holds after source falls');
-      await page.waitForTimeout(400);const value=await peak();assert.ok(value>0.70&&value<0.93,`0.5 per second must decay gradually, observed ${value}`);
+      await verifyPeak(id, 'behavior_source');
       assert.equal(await node(id).locator('.meter-peak').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 0, 0)');
     };await verify();await reopen(id);await verify();
   });
@@ -1019,7 +1054,20 @@ try {
   await check('Slider timed returns follow their curve and a new grab interrupts the spring',async()=>{
     for(const curve of ['linear','exp','ease']){
       const id=await fixture('Slider',{Behavior:{returnMode:'min',returnTime:800,returnCurve:curve,defaultCurrentValue:0.25,step:0.001,precision:3},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const b=await node(id).boundingBox();await page.mouse.move(b.x+275,b.y+80);await page.mouse.down();const from=Number(await node(id).getAttribute('aria-valuenow'));await page.mouse.up();const started=Date.now();await page.waitForTimeout(240);const actual=Number(await node(id).getAttribute('aria-valuenow'));const t=Math.min(1,(Date.now()-started)/800);const shaped=curve==='exp'?1-(1-t)**3:curve==='ease'?(t<.5?2*t*t:1-(-2*t+2)**2/2):t;assert.ok(Math.abs(actual-from*(1-shaped))<.1,`${curve} follows its timed trajectory: ${actual}`);await page.mouse.down();const grabbed=Number(await node(id).getAttribute('aria-valuenow'));await page.waitForTimeout(850);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),grabbed,'a new grab cancels the earlier spring');await page.mouse.up();await page.waitForTimeout(950);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),0);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),0);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const b=await node(id).boundingBox();await page.mouse.move(b.x+275,b.y+80);await page.mouse.down();const from=Number(await node(id).getAttribute('aria-valuenow'));
+        // Advance each frame of the return before grabbing it again. The clock
+        // stays still while Playwright reads the value and delivers the new grab.
+        await pauseClock();
+        try {
+          await page.mouse.up();
+          await page.clock.runFor(240);
+          const actual = Number(await node(id).getAttribute('aria-valuenow'));
+          const t = 240 / 800;
+          const shaped=curve==='exp'?1-(1-t)**3:curve==='ease'?(t<.5?2*t*t:1-(-2*t+2)**2/2):t;assert.ok(Math.abs(actual-from*(1-shaped))<.1,`${curve} follows its timed trajectory: ${actual}`);await page.mouse.down();
+        } finally {
+          await page.clock.resume();
+        }
+        const grabbed=Number(await node(id).getAttribute('aria-valuenow'));await page.waitForTimeout(850);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),grabbed,'a new grab cancels the earlier spring');await page.mouse.up();await page.waitForTimeout(950);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),0);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),0);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider and Knob typed display values map back to the correct wire value',async()=>{
@@ -1264,10 +1312,24 @@ try {
   });
   await check('LCD scrolling direction gap bounce and finite repeats produce the expected moving windows',async()=>{
     for(const scroll of ['left','right'])for(const scrollMode of ['loop','bounce']){
-      const id=await fixture('LcdDisplay',{Display:{cols:4,rows:1,lines:['ABCDEFGH'],layouts:[],scroll,scrollMode,scrollSpeed:12,scrollGap:2,scrollRepeat:1,cursor:'off'}});
+      let id;
+      const create = async () => { id=await fixture('LcdDisplay',{Display:{cols:4,rows:1,lines:['ABCDEFGH'],layouts:[],scroll,scrollMode,scrollSpeed:12,scrollGap:2,scrollRepeat:1,cursor:'off'}});
+      };
       const verify=async()=>{
         const read=async()=>(await node(id).locator('.lcd-char').allTextContents()).join('');
-        const seen=[];for(let i=0;i<9;i++){seen.push(await read());await page.waitForTimeout(90);}
+        const samples = await node(id).evaluateHandle(el => {
+          const windows = [];
+          const start = performance.now();
+          const frame = () => {
+            windows.push(Array.from(el.querySelectorAll('.lcd-char'), c => c.textContent).join(''));
+            if (performance.now() - start < 810) requestAnimationFrame(frame);
+          };
+          frame();
+          return windows;
+        });
+        await page.clock.runFor(816);
+        const seen = await samples.jsonValue();
+        await samples.dispose();
         assert.ok(new Set(seen).size>=3,`${scroll}/${scrollMode} visibly advances`);
         const allowed=scrollMode==='bounce'?['ABCD','BCDE','CDEF','DEFG','EFGH']:Array.from({length:10},(_,i)=>('ABCDEFGH  ABCDEFGH  ').slice(i,i+4));
         assert.ok(seen.every(v=>allowed.includes(v)),`${scroll}/${scrollMode}: ${JSON.stringify(seen)}`);
@@ -1275,8 +1337,12 @@ try {
           const steps=seen.slice(1).map((v,i)=>(allowed.indexOf(v)-allowed.indexOf(seen[i])+10)%10).filter(n=>n!==0);
           assert.ok(steps.filter(n=>scroll==='left'?n<=3:n>=7).length>steps.length/2,`${scroll}: windows advance in the requested direction: ${steps}`);
         }
-        await page.waitForTimeout(450);const settled=await read();await page.waitForTimeout(250);assert.equal(await read(),settled,'finite repeat stays settled');assert.equal(settled,scrollMode==='bounce'&&scroll==='right'?'EFGH':'ABCD');
-      };await verify();await reopen(id);await verify();
+        await page.clock.runFor(450);const settled=await read();await page.clock.runFor(250);assert.equal(await read(),settled,'finite repeat stays settled');assert.equal(settled,scrollMode==='bounce'&&scroll==='right'?'EFGH':'ABCD');
+      };
+      // The one repeat starts when the panel is inserted, including on reload.
+      await pauseClock();
+      try { await create(); await verify(); } finally { await page.clock.resume(); }
+      try { await reopen(id, pauseClock); await verify(); } finally { await page.clock.resume(); }
     }
   });
   await check('LCD cursor row column style and blink affect the actual displayed cell',async()=>{
@@ -1386,7 +1452,7 @@ try {
   await check('Nested Meter keeps linked peak hold and decay after grouping and reopening',async()=>{
     const id=await fixture('Meter',{Meter:{valueSourceId:'nested_meter_source',peakHold:true,peakHoldMs:150,peakDecayPerSec:0.5}},[],[{type:'Slider',sections:{Core:{id:'nested_meter_source'},Transform:{x:50,y:300,width:300,height:60},Behavior:{defaultCurrentValue:1}}}]);
     await page.evaluate(async id=>{const p=await import('/src/CE_Application/stores/panels.js');p.selectedComponentIds.set(new Set([id,'nested_meter_source']));(await import('/src/CE_Application/stores/controls.js')).groupSelectionIntoContainer();p.selectedComponentIds.set(new Set([id]));},id);await settle();
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await settle();const peak=()=>node(id).locator('.meter-peak').evaluate(e=>parseFloat(e.style.left)/100);assert.ok(await peak()>.99);await node('nested_meter_source').focus();await page.keyboard.press('Home');await page.waitForTimeout(75);assert.ok(await peak()>.99);await page.waitForTimeout(400);const level=await peak();assert.ok(level>.70&&level<.93,`nested peak decays at configured rate: ${level}`);};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await settle();await verifyPeak(id, 'nested_meter_source');};await verify();await reopen(id);await verify();
   });
   await check('LCD soft key resolves a grouped value target by authored name and emits the displayed value',async()=>{
     const id=await fixture('LcdDisplay',{Display:{cols:16,rows:2,pages:{defaultLayoutId:'home'},layouts:[{id:'home',name:'Home',zones:[{id:'set',row:1,colStart:1,colEnd:8,show:'static',text:'[SET]',press:{set:'NestedCutoff',to:0.75}}]}]}},[],[{type:'Knob',sections:{Core:{id:'nested_cutoff',name:'NestedCutoff'},Transform:{x:50,y:300,width:160,height:100},Behavior:{min:0,max:1,step:0.01,precision:2,defaultCurrentValue:0},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}}}]);

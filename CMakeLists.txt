@@ -2052,6 +2052,13 @@ add_test(NAME SonicAnalysisWorker
          COMMAND CEditorSonicAnalysisWorkerTests $<TARGET_FILE:CEditorScannerStub>)
 ce_configure_test(CEditorSonicAnalysisWorkerTests)
 
+# Characterise the existing JSON reader and writer without touching saved documents.
+add_executable(MoValueCorpusTests "${CE_ROOT}/tests/MoValueCorpusTests.cpp")
+target_link_libraries(MoValueCorpusTests PRIVATE juce::juce_core)
+ce_configure_test(MoValueCorpusTests)
+add_test(NAME MoValueCorpus COMMAND MoValueCorpusTests)
+set_tests_properties(MoValueCorpus PROPERTIES WORKING_DIRECTORY "${CE_ROOT}")
+
 # The Sound Browser against an actual VST3 rather than the stub. Off by default and NOT a
 # ctest: CI has no plug-ins, and a check that needs one it cannot have would be a red run that
 # means nothing. It is the gate somebody runs by hand — see docs/verify-end-to-end.md — and it
@@ -2452,6 +2459,20 @@ ce_configure_test(CEditorPlayerScriptTests)
     message(STATUS "CEditor: scripting runtime ENABLED (link `ceditor_scripting` into your host target).")
     message(STATUS "CEditor: build target CEditorScriptingTests and run it to verify the engine.")
 endif()
+
+# Characterise JSON precision at existing save boundaries.
+add_executable(MoJsonWriterTests
+    "${CE_ROOT}/src/Performance/PatternModel.cpp"
+    "${CE_ROOT}/src/InstrumentHost/RackModel.cpp"
+    "${CE_ROOT}/src/InstrumentHost/Library.cpp"
+    "${CE_ROOT}/src/InstrumentHost/LibraryStore.cpp"
+    "${CE_ROOT}/tests/MoJsonWriterTests.cpp"
+)
+target_compile_features(MoJsonWriterTests PRIVATE cxx_std_23)
+target_include_directories(MoJsonWriterTests PRIVATE "${CE_ROOT}/src")
+target_link_libraries(MoJsonWriterTests PRIVATE ce_sqlite juce::juce_core juce::juce_cryptography)
+add_test(NAME MoJsonWriters COMMAND MoJsonWriterTests)
+ce_configure_test(MoJsonWriterTests)
 
 if(WIN32 AND TARGET CEHostStandalone AND TARGET CEditorPluginScanner AND TARGET CEditorPluginWorker)
     # Refresh both helpers even on an incremental build that does not relink the host.

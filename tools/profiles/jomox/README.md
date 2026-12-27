@@ -44,6 +44,9 @@ what is committed is what was read from them, with each file's name, SHA-256 and
   values; a range otherwise a number, its internal range or resolution in its description.
 - **An MSB row and the LSB row after it are one value** over both controllers, the MSB first, as the
   manuals ask a sequencer to send them ("define the controllers as 14 bit CCs with MSB and LSB").
+- **Snare aliases** in M.Brane 11 (pp. 25–26) and Mod.Brane 11 (p. 29) repeat a name,
+  controller and range. Keep the first ID and record the alternate label in the authoring notes.
+  M.Brane 11's CC 108 and 111 remain separate from its high-resolution pitch pairs.
 - **Several rows on one controller** (the XBASE's CC 62, 63 and 93: the hi-hat source and each
   instrument's reverse, each its own band of values) are each their own parameter. Read back, the
   controller cannot say which row it is; nothing is read back here.
@@ -59,9 +62,9 @@ what is committed is what was read from them, with each file's name, SHA-256 and
 | `jomox-mod-fm` | 90 | 89 |
 | `jomox-airbase-99` | 52 | 52 |
 | `jomox-sunsyn-mk2` | 50 | 49 |
-| `jomox-mbrane-11` | 36 | 27 |
+| `jomox-mbrane-11` | 36 | 24 |
 | `jomox-moonwind-mk2`, `jomox-moonwind` | 32, 30 | 30, 28 |
-| `jomox-modbrane-11` | 25 | 25 |
+| `jomox-modbrane-11` | 25 | 20 |
 | `jomox-xbase-09` | 21 | 21 |
 | `jomox-modbase-09`, `jomox-modbase-09-mk2` | 20 | 20 |
 | `jomox-mbase-11`, `jomox-mbase-01` | 16, 8 | 16, 8 |

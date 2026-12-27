@@ -97,6 +97,7 @@ const sample = (ids, ms, every = 30, { glowFor = null, until = null, maxMs = ms 
         sig: canvas?.dataset.pxSig ?? '',
         knob: el.getAttribute('aria-valuenow'),
         glowing: Number(canvas?.dataset.pxGlowing ?? 0),
+        powerTime: layer('data-px-power-dim')?.getAnimations()[0]?.currentTime,
         powerDim: layer('data-px-power-dim') ? opacity(layer('data-px-power-dim')) : -1,
         idle: layer('data-px-idle-dim')?.dataset.pxIdleDim ?? '',
         idleDim: opacity(layer('data-px-idle-dim')),
@@ -132,18 +133,19 @@ try {
     });
 
     // --- Power and Backlight -----------------------------------------------------------------------
-    // Warm up lifts its dark over a second, so its run needs a frame drawn inside that second, and
-    // Preview's first frames are busy: with others beside it this machine drew none there, 0.85 and then
-    // 0.00 (2026-12-10). So Preview is opened again, up to three times, until one is drawn there.
+    // A character lasts 45 ms. Under load a single frame can span several characters.
+    // Drive every frame of the opening in page time, then return to real time for the panel.
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1000);
     let power;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (attempt) { await kit.preview(false); await kit.settle(400); }
+    try {
       const opening = sample([ids.PowerOn, ids.SelfTest, ids.WarmUp, ids.CrtOn, ids.BootSplash], 3400, 16);
       await kit.preview(true);
+      await page.clock.runFor(3416);
       power = await opening;
-      const warming = power[2];
-      if (warming.some((s) => s.t - warming[0].t > 300 && s.t - warming[0].t < 700)) break;
-      console.log(`  ..  Power: no frame drawn in Warm up's second (${warming.slice(0, 4).map((s) => s.t - warming[0].t).join(' ')} ms); Preview opened again`);
+    } finally {
+      await page.clock.resume();
     }
     await shot('px-power');
     check('Power: Self-test lights every dot a moment, then the screen', () => {
@@ -168,10 +170,8 @@ try {
       assert.ok(on.some((s) => s.fx.includes('power:fade')), 'rows come on');
       assert.ok(on[0].powerDim > 0.5 && on.at(-1).powerDim < 0.02, `dark ${on[0].powerDim} to ${on.at(-1).powerDim}`);
       const warm = power[2];
-      // Timed from its own first frame, not from when sampling began: the first sample waits for
-      // Preview to come up, which under load can take most of a second, and left the 500-800 ms window
-      // empty (it failed one run in two alone, 2026-11-30).
-      const mid = warm.find((s) => s.t - warm[0].t > 300 && s.t - warm[0].t < 700);
+      // Warm up runs on the CSS timeline, independently of the JS animation clock.
+      const mid = warm.find(s => s.powerTime > 300 && s.powerTime < 700);
       assert.ok(warm[0].powerDim > 0.6 && mid && mid.powerDim > 0.05 && mid.powerDim < warm[0].powerDim && warm.at(-1).powerDim < 0.02, warm.filter((_, i) => i % 10 === 0).map((s) => s.powerDim.toFixed(2)).join(' '));
     });
     // SAVE pressed: the SAVED page comes up, and the backlight flashes.

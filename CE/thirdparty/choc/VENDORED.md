@@ -1,19 +1,37 @@
-# Vendored: choc (three headers)
+# Vendored: choc (nineteen headers)
 
-Three headers from Tracktion's [choc](https://github.com/Tracktion/choc), ISC licence
-(`LICENSE.md` beside this file), for one use: the player plug-in's script-MIDI output queue,
-`CE/src/Player/ScriptMidiOutQueue.h`. Header-only; the root `CMakeLists.txt` exposes them as the
-`ce_choc` interface target. Vendored rather than fetched for the same reason as JUCE and SQLite: the
-build works offline.
+Headers from Tracktion's [choc](https://github.com/Tracktion/choc), ISC licence (`LICENSE.md`
+beside this file). Header-only; the root `CMakeLists.txt` exposes them as the `ce_choc` interface
+target, and INFOrmant (`CE/informant/`) adds `CE/thirdparty/choc` to its include path itself.
+Vendored rather than fetched for the same reason as JUCE and SQLite: the build works offline.
+
+Two uses:
+
+- **The player plug-in's script-MIDI output queue**, `CE/src/Player/ScriptMidiOutQueue.h`:
+  `containers/choc_VariableSizeFIFO.h`, `threading/choc_SpinLock.h`, `platform/choc_Assert.h`.
+- **INFOrmant's window and web view** (Modus Operandi plan, step 3): `gui/choc_DesktopWindow.h`,
+  `gui/choc_WebView.h`, `gui/choc_MessageLoop.h`, and the headers they include
+  (`containers/choc_Value.h`, `math/`, `platform/`, `text/`). `javascript/`, `audio/`, `network/`
+  and `memory/` are left out: nothing here uses them, and `javascript/` alone is 6 MB.
 
 | | |
 | --- | --- |
 | Upstream | `https://github.com/Tracktion/choc`, `VERSION.txt` 1.0.1 |
-| Commit | `9606a6615b592605993d92733cdfd6ca6ecbd825` (2026-08-16) |
-| `choc/threading/choc_SpinLock.h` SHA-256 | `cd1bd0e1599dbc3949d4752dc2ee2a13c4c4ba82728c24f3b3d7bbba86a8f525`, unmodified |
-| `choc/platform/choc_Assert.h` SHA-256 | `3d26633e425cd35f74f740bcbae146a75078d8ffa71b94cc5157078d737fb01e`, unmodified |
-| `choc/containers/choc_VariableSizeFIFO.h` SHA-256, upstream | `6fb4d3ad3ef1be0a6ddd6ed92f9594a87c43926acb74afd645319ab99fd4d8ce` |
+| Commit | `80dac825ed75fc0d44dfe5cf79439f7b5344cbb4` (2026-12-07), all headers but the FIFO |
+| FIFO commit | `9606a6615b592605993d92733cdfd6ca6ecbd825` (2026-08-16), with the patches below |
+| `choc/threading/choc_SpinLock.h` SHA-256 | `cd1bd0e1599dbc3949d4752dc2ee2a13c4c4ba82728c24f3b3d7bbba86a8f525`, unmodified, the same at both commits |
+| `choc/platform/choc_Assert.h` SHA-256 | `3d26633e425cd35f74f740bcbae146a75078d8ffa71b94cc5157078d737fb01e`, unmodified, the same at both commits |
+| `choc/containers/choc_VariableSizeFIFO.h` SHA-256, upstream at the FIFO commit | `6fb4d3ad3ef1be0a6ddd6ed92f9594a87c43926acb74afd645319ab99fd4d8ce` |
 | `choc/containers/choc_VariableSizeFIFO.h` SHA-256, as patched here | `577d4f0cbc31176cd8f3967ebe61da2d277d939a13e631a3410a19ea9022e683` |
+
+**The Windows web view carries Microsoft's WebView2Loader.** `gui/choc_WebView.h` embeds the bytes
+of `WebView2Loader.dll` (so INFOrmant needs no WebView2 SDK), under Microsoft's own BSD-style
+licence, which the header quotes in full near the end. INFOrmant's About panel lists it.
+
+**Two open reports from the plan, checked 2026-12-26 against the commit above.** Keyboard focus in
+the Windows web view (choc pull request 117) is fixed upstream: `f39ff4d`, "Windows WebView: pass
+keyboard focus to the WebView2 control when its host window gets focus" (2026-12-07). Several web
+views opened at the same moment (choc issue 116): no commit names it. INFOrmant opens one.
 
 ## Local patches
 
@@ -36,7 +54,12 @@ first two were found by stress-testing the FIFO under AddressSanitizer before us
 
 ## To update
 
-Copy the three headers and `LICENSE.md` from a new commit, check whether upstream has fixed 1 and 2,
-re-apply what it has not, and update the table. Then run `CEditorScriptMidiOutTests` in a plain
-build and under AddressSanitizer and ThreadSanitizer, and `tools/rtsan/run.sh sysex`, which
-should report nothing.
+Copy the same headers and `LICENSE.md` from a new commit, and update the table.
+
+**The FIFO is kept at its old commit on purpose.** Upstream fixed patch 1 itself in `2d51fb6`
+("Resolve edge case where FIFO can overflow"), differently: it refuses an item that would end
+exactly at `capacity` only while the read position is 0, where patch 1 always wraps it. It also
+enlarged the buffer for patch 2. `<cstring>` (patch 3) is still missing upstream. Taking upstream's
+FIFO changes the player's MIDI queue, so do it as a change of its own: copy it in, re-apply patch 3,
+then run `CEditorScriptMidiOutTests` in a plain build and under AddressSanitizer and
+ThreadSanitizer, and `tools/rtsan/run.sh sysex`, which should report nothing.

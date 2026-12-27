@@ -18,10 +18,12 @@ import {
   bytesToHex,
   clampInt,
   localBuildPresetListScan,
-  localProfileMode,
-  parseProfileSourceText,
   parseRawMidiHexText,
 } from './deviceProfileLocalEngine.js';
+import {
+  localProfileMode,
+  parseProfileSourceText,
+} from './deviceProfileSource.js';
 import { initDeviceProfileBridge } from './deviceProfileSession.js';
 import { DEFAULT_DEVICE_ROLE } from './deviceConstants.js';
 
