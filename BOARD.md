@@ -32,11 +32,11 @@ working, ready for review, merged.
 | - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, merged #122 |  |
 | - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, merged #123 |  |
 | - | Component timing | codex | 104/105 in the three-worker baseline. Listbox retest passed at 1× and 4× on `092228da` | `codex/component-timing`, merged #124 at `bee85cd5` | 4× baseline complete, 104/105. Only Listbox failed, fixed in #124 |
-| - | Full timing pass | codex | Baseline on #118 + #119 passed 109/115 with three workers and 85/115 at 4×. Focused reruns recorded in #120, including GAIA at 634 ms (1×) and 5,165 ms (4×). YC61 passed unchanged on rerun. | `codex/check-timing-3`, draft #120 at `d07fc5c4` | Whole-control Attention checks passed 6/6 at both speeds. Claude re-review requested. No second full run. |
+| - | Full timing pass | codex | Baseline on #118 + #119 passed 109/115 with three workers and 85/115 at 4×. Focused reruns recorded in #120, including GAIA at 634 ms (1×) and 5,165 ms (4×). YC61 passed unchanged on rerun. | `codex/check-timing-3`, ready #120 at `d07fc5c4` | Whole-control Attention checks passed 6/6 at both speeds. Claude approved. No second full run. |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | merged #117, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | merged #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
-| - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, draft #128 at `7bc8460e` | Claude review requested. Native clipboard smoke test pending. |
+| - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, ready #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | merged #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
@@ -48,4 +48,4 @@ working, ready for review, merged.
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist: codex | proposed | PLAN.md step 15 | after the merges settle |
-| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | proposed | PLAN.md step 16 | list only until Michael asks |
+| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | read-only inventory in progress | `codex/old-traces` | list only until Michael asks |
