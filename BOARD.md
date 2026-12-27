@@ -9,6 +9,7 @@ working, ready for review, merged.
 | 2 | Separate the web modules | codex | approved by claude (`1f3cd4a`) | `codex/mo-step-2-web`, merged #91 | |
 | 3 | INFOrmant part A | claude | approved by codex (`c4c3d0b6`), waiting for Michael | `claude/mo-step-3-informant`, PR #92 | Question 3: answered |
 | 4 | One small plugin without JUCE | codex | approved at `2db758e`, DAW tests pending | `codex/mo-step-4-plugin`, merged #94 | Decision 1 after |
+| - | Step 4 Windows cross-check | codex | Wine passed Panel Probe 4/4 and INFOrmant 3/3. Linux 2/2. | `codex/windows-cross-check`, #140 at `d3643217` | Claude review requested. Decision 1 still needs Michael’s DAW tests. |
 | - | Decision 1 | Michael | | | |
 | - | Measure current JSON behaviour | codex | approved by Claude (`7a1ce1e`, 829 documents) | `codex/mo-value-corpus`, merged #97 |  |
 | - | Map C++ JSON writers and measure precision | codex | approved by Claude (`a10c500`) | `codex/mo-json-writers`, merged #98 |  |
@@ -19,8 +20,8 @@ working, ready for review, merged.
 | 6 | Take HoSTage out of CONspire | claude | approved by codex (`ecae55d0`), waiting for Michael | `claude/mo-step-6-hostage`, PR #95 | Question 5: answered |
 | - | Step 5: which documents change | codex | merged into survey, 27/27 tests, 594 protected lines unchanged | #102 | `be7cc3e` |
 | - | Step 5: renamed product wording | codex | merged into survey at `b8b34a4` | #103 | regenerate help on merge with #95 |
-| - | Step 5 rename survey --check | codex | 31/31 tests passed. --check passed on base and with all ten PRs. | `codex/rename-survey-check`, ready #139 at `5a9bd6a4` | Claude’s requested change verified (1525Z). Awaiting Michael’s merge decision. |
-| - | Step 5 rename collision fixture | codex | Three checks passed with each Git case setting | `codex/rename-case-fixture`, ready #131 at `f6a38239` | Claude approved, listed in MERGE.md |
+| - | Step 5 rename survey --check | codex | 31/31 tests passed. --check passed on base and with all ten PRs. | `codex/rename-survey-check`, merged #139 at `5a9bd6a4` | Merged into conspire. |
+| - | Step 5 rename collision fixture | codex | Three checks passed with each Git case setting | `codex/rename-case-fixture`, merged #131 at `f6a38239` | Merged into conspire. |
 | - | Home checks for Michael | codex | approved by Claude, root CMake hint added at `a8648b8` | `codex/home-checks`, merged #104 |  |
 | - | Step 5.4 module tab names | codex | Refreshed `c1f2d7c9` on `2159b8cc`, clean trial merge, API explorer and four documentation test files passed | `codex/mo-step-5-tabs`, merged #106 | includes #101 and #105, Windows scaling pending |
 | - | Step 5 panel and profile loading | codex | 381 panels and 365 profiles opened before and after rename, 33 unchanged warnings, Linux DeviceProfileEngine passed | #107 merged into survey | `9e6a910` |
@@ -34,14 +35,14 @@ working, ready for review, merged.
 | - | GAIA script member lookup | codex | Claude approved. Lookup below sampling resolution | `codex/member-lookup`, merged #122 |  |
 | - | Script validation | codex | GAIA median 3.19 → 1.81 s at 1× and 14.10 → 8.95 s at 4× with #122 | `codex/validation-pass`, merged #123 |  |
 | - | Component timing | codex | 104/105 in the three-worker baseline. Listbox retest passed at 1× and 4× on `092228da` | `codex/component-timing`, merged #124 at `bee85cd5` | 4× baseline complete, 104/105. Only Listbox failed, fixed in #124 |
-| - | Full timing pass | codex | Baseline on #118 + #119 passed 109/115 with three workers and 85/115 at 4×. Focused reruns recorded in #120, including GAIA at 634 ms (1×) and 5,165 ms (4×). YC61 passed unchanged on rerun. | `codex/check-timing-3`, ready #120 at `d07fc5c4` | Whole-control Attention checks passed 6/6 at both speeds. Claude approved. No second full run. |
+| - | Full timing pass | codex | Baseline on #118 + #119 passed 109/115 with three workers and 85/115 at 4×. Focused reruns recorded in #120, including GAIA at 634 ms (1×) and 5,165 ms (4×). YC61 passed unchanged on rerun. | `codex/check-timing-3`, merged #120 at `d07fc5c4` | Whole-control Attention checks passed 6/6 at both speeds. Claude approved. No second full run. |
 | - | Combined browser trial | codex | 107/116 browser, 101/105 component. Serial retries passed 9/9 browser and 2/4 component. Meter and Slider passed diagnostic rerun. No clean full run, 4× held | local only | main `60d5fdf` plus 16 PRs including #113 `515b8b2` |
 | - | Windows syntax checks | codex | merged #117, approved at `4c5456f`, 21 units passed on MinGW GCC and Clang GNU | `codex/windows-syntax` | MSVC and Windows runtime pending |
 | - | Shared monitor list module | codex | merged #116, approved at `8c83502`, 21 tests passed, no app wiring | `codex/monitor-list` | [MONITOR.md](MONITOR.md) |
-| - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, ready #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
-| - | INFOrmant Stash | codex | Exclusive Windows create. MinGW/Wine 228/228, combined Linux 3/3 | `codex/informant-stash`, #133 at `0c5bc5c0` | After #132. Windows hardware check in CHECKS.md. |
-| - | INFOrmant Interrogate | codex | 36 tests and both Chromium checks passed | `codex/informant-interrogate`, #135 at `db909968` | Claude approved the reply ID follow-up. After #132. |
-| - | Interrogate send timing | codex | Combined Stash build passed 231 native checks, no-JUCE, 36 web tests and both Chromium checks | `codex/informant-send-completion` at `cc6c990e` | Claude approved the test-note release and marked #137 ready (1436Z). Awaiting Michael’s merge decision. |
+| - | 8.3 INFOrmant scrolling and copy | codex | 37 tests and production Chromium passed with a mock bridge and clipboard | `codex/informant-list`, merged #128 at `7bc8460e` | Claude approved. Native clipboard smoke test pending. |
+| - | INFOrmant Stash | codex | Exclusive Windows create. MinGW/Wine 228/228, combined Linux 3/3 | `codex/informant-stash`, merged #133 at `0c5bc5c0` | Windows hardware check in CHECKS.md. |
+| - | INFOrmant Interrogate | codex | 36 tests and both Chromium checks passed | `codex/informant-interrogate`, merged #135 at `db909968` | Claude approved the reply ID follow-up. |
+| - | Interrogate send timing | codex | Combined Stash build passed 231 native checks, no-JUCE, 36 web tests and both Chromium checks | `codex/informant-send-completion` at `cc6c990e` | Merged #137 into conspire. |
 | - | Windows session | codex | Approved by Claude | [WINDOWS-SESSION.md](WINDOWS-SESSION.md) | After the ten merges. Steps 3 and 4 inform Decision 1. |
 | 9.3 | Shared device profiles | codex | Revised after Claude review. Shared installer library awaits owner decision | [PROFILES.md](PROFILES.md) | Proposal only. 9.2 remains paused. |
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
@@ -55,5 +56,5 @@ working, ready for review, merged.
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
-| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, ready #130 at `9d0cb078` | list only, Windows registry check pending |
+| 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
 | 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |
