@@ -53,3 +53,7 @@ Newest at the bottom. Each line says who decided, when, and where (a message, or
 - 2026-12-27, in Claude's chat: "if something takes too long to fix or to implement the right way, you
   better write it yourself." Open-source libraries stay the default (step 17 replaces them last), but a
   part of one that turns into a long hunt or a deep patch is replaced by our own code then and there.
+
+## 2026-12-27 · Decision 1 gates merging, not work
+
+The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, so the main goal moves while Michael's Windows tests are pending. Nothing from them merges until Decision 1. If it says "keep JUCE", they are closed. Set by Claude as orchestrator after Michael asked what the original goal was.
