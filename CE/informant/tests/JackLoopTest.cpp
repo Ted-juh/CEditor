@@ -436,6 +436,44 @@ int main()
         CHECK (got.size() == 1 && got[0] == note);
     }
 
+    // libremidi's JACK port, closed and opened again on the same object (the vendored patch closes
+    // an owned client with its port, so the second open must open a client again).
+    if (sender)
+    {
+        std::atomic<int> got { 0 };
+        libremidi::input_configuration inConfig;
+        inConfig.on_message = [&] (libremidi::message&&) { ++got; };
+        libremidi::jack_input_configuration jack;
+        jack.client_name = "Reopen Check";
+        libremidi::midi_in again (inConfig, jack);
+        libremidi::observer_configuration obsConfig;
+        libremidi::jack_observer_configuration obsJack;
+        obsJack.client_name = "Reopen Observer";
+        libremidi::observer seen (obsConfig, obsJack);
+        std::optional<libremidi::input_port> source;
+        for (auto& p : seen.get_input_ports())
+            if (p.port_name.find ("Test Synth") != std::string::npos)
+                source = p;
+        CHECK (source.has_value());
+        if (source)
+        {
+            for (int round = 0; round < 2; ++round)
+            {
+                CHECK (! again.open_port (*source, "in").is_set());
+                const int before = got.load();
+                bool carried = false;
+                for (int i = 0; i < 100 && ! carried; ++i)
+                {
+                    sender->send_message (0xB0, 0x7F, 0x00);
+                    std::this_thread::sleep_for (20ms);
+                    carried = got.load() > before;
+                }
+                CHECK (carried);
+                CHECK (! again.close_port().is_set());
+            }
+        }
+    }
+
     thruTo = nullptr;
     receiver.reset();
     other.reset();
