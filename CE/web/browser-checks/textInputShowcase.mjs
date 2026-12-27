@@ -156,11 +156,22 @@ try {
   }
 
   if (want('type')) {
+    await page.clock.install();
     ids = await open('Type');
     await kit.preview(true);
     await kit.settle(300);
     await kit.forgetSent();
-    const run = await sample([ids.KeyFlash, ids.Count, ids.CommitFlash], 5000, 20);
+    // A slow frame can span the entire bright part of a keystroke.
+    // Run the demo and the sampler on the same clock, then restore real input.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    let run;
+    try {
+      const sampling = sample([ids.KeyFlash, ids.Count, ids.CommitFlash], 5000, 20);
+      await page.clock.runFor(5016);
+      run = await sampling;
+    } finally {
+      await page.clock.resume();
+    }
     await shot('textinput-3-type');
     check('Type: the edge flashes at each key the Demo strikes, and fades', () => {
       const flashes = run[0].filter((s, k) => s.key > 0.8 && !(run[0][k - 1]?.key > 0.8)).length;

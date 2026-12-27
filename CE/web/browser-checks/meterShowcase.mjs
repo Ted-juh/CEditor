@@ -380,12 +380,21 @@ try {
   await kit.preview(true);
   await kit.settle(1200);
   const needles = ['Vu', 'Ppm', 'Bouncy', 'Lazy', 'StickyPeak'];
-  const angles = needles.map(() => []);
-  for (let k = 0; k < 60; k += 1) {
-    const now = await page.evaluate((sels) => sels.map((sel) => Number((/rotate\(([-\d.]+)/.exec(document.querySelector(`${sel} [data-part="indicator"]`)?.getAttribute('transform') ?? '') ?? [])[1])), needles.map((name) => inPreview(ids[name])));
-    now.forEach((a, i) => angles[i].push(a));
-    await page.waitForTimeout(50);
-  }
+  // Compare all five needles over the same three seconds in page time.
+  // A fixed number of Playwright round trips samples very different spans.
+  const angles = await page.evaluate(sels => new Promise(resolve => {
+    const values = sels.map(() => []);
+    const start = performance.now();
+    const frame = () => {
+      sels.forEach((sel, i) => {
+        const transform = document.querySelector(sel + ' [data-part="indicator"]')?.getAttribute('transform') ?? '';
+        values[i].push(Number(/rotate\(([-\d.]+)/.exec(transform)?.[1]));
+      });
+      if (performance.now() - start < 3000) requestAnimationFrame(frame);
+      else resolve(values);
+    };
+    frame();
+  }), needles.map(name => inPreview(ids[name])));
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   check('Ballistics: one signal, five needles, each where its ballistics put it; the PPM reads higher than the lazy needle', () => {
     for (let i = 0; i < needles.length; i += 1) assert.ok(new Set(angles[i]).size > 4, `${needles[i]} moves`);
