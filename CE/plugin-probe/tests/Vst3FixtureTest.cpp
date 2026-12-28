@@ -448,6 +448,26 @@ int main (int argc, char** argv)
         CHECK (std::lround (b.controller->getParamNormalized (1) * 127) == std::atoi (last.c_str() + std::strlen ("perform 1 ")));
         std::fprintf (stderr, "An edit after the last block reached the host, which processed meanwhile\n");
 
+        // A host may round a normalized edit to float before echoing it.
+        // Only that exact round trip should recover the original plain value.
+        const double sent = b.controller->getParamNormalized (1);
+        const double rounded = double (float (sent));
+        CHECK (rounded != sent);
+        Changes echo;
+        auto& q = echo.queues.emplace_back();
+        q.id = 1;
+        auto playback = [&] (double value)
+        {
+            q.points = {{0, value}};
+            CHECK (b.block (32, &echo) == kResultOk);
+            Stream stream;
+            CHECK (b.controller->setComponentState (&stream) == kResultOk);
+            return b.controller->getParamNormalized (1);
+        };
+        CHECK (playback (rounded) == sent);
+        const double nearby = rounded + 1e-10;
+        CHECK (std::abs (playback (nearby) - nearby) < 1e-14);
+
         // NRPN through IMidiMapping: parameter number 99/98, data entry 6/38, then data entry again at
         // the same offset and later. Within one offset the host's queue order is the order.
         Vst::ParamID ids[4];
