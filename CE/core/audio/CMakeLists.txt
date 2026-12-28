@@ -1,5 +1,5 @@
 # ca: the audio device layer our programs share (HoSTage first). ca/AudioSystem.h is the interface;
-# WASAPI (Windows), ALSA (Linux) and a test system of our own fill it. CoreAudio is a stub for now.
+# WASAPI (Windows), ALSA (Linux), CoreAudio (macOS) and a test system of our own fill it.
 #
 # A project of its own, as CE/core/value is:
 #
@@ -8,7 +8,7 @@
 #   ctest --test-dir build/audio --output-on-failure
 #
 # Other projects take it in with add_subdirectory and link ca_audio. On Linux it needs alsa-lib's
-# headers (libasound2-dev).
+# headers (libasound2-dev); on macOS the CoreAudio and CoreFoundation frameworks, which every Mac has.
 
 cmake_minimum_required (VERSION 3.22)
 project (caAudio VERSION 0.1.0 LANGUAGES CXX)
@@ -37,7 +37,8 @@ if (WIN32)
     target_sources (ca_audio PRIVATE src/WasapiAudioSystem.cpp)
     target_link_libraries (ca_audio PRIVATE ole32 avrt)
 elseif (APPLE)
-    target_sources (ca_audio PRIVATE src/CoreAudioStub.cpp)
+    target_sources (ca_audio PRIVATE src/CoreAudioSystem.cpp)
+    target_link_libraries (ca_audio PRIVATE "-framework CoreAudio" "-framework CoreFoundation")
 elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package (ALSA REQUIRED)
     target_sources (ca_audio PRIVATE src/AlsaAudioSystem.cpp)

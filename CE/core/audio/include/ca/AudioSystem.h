@@ -1,7 +1,7 @@
 // ca/AudioSystem.h — the one place a program of ours meets an audio system (HoSTage first).
 //
 // An AudioSystem lists the devices one system of the computer offers (WASAPI on Windows, ALSA on
-// Linux, our own test system anywhere), says when that list changes, and opens a device: an input,
+// Linux, CoreAudio on macOS, our own test system anywhere), says when that list changes, and opens a device: an input,
 // an output or both, at a sample rate and buffer size, with some of their channels on. The open
 // AudioDevice runs one AudioCallback on the system's audio thread, in blocks of exactly the buffer
 // size it reports, with the active channels only, as non-interleaved floats.
@@ -41,7 +41,7 @@ struct DeviceInfo
 /** Everything needed to open a device again. */
 struct AudioSetup
 {
-    std::string system;                 // AudioSystem::name(): "WASAPI", "ALSA", "Test"
+    std::string system;                 // AudioSystem::name(): "WASAPI", "ALSA", "CoreAudio", "Test"
     std::string inputDevice;            // a DeviceInfo::id, or empty for no input
     std::string outputDevice;           // a DeviceInfo::id, or empty for no output
     std::string inputName;              // the names they had, to find them again when an id changed
