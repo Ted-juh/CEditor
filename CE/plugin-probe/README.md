@@ -343,3 +343,16 @@ destination. `ce.midi.route(role, fn)` preserves the requested role for
 diagnostics and leaves the MIDI channel unchanged. Nested calls restore
 the enclosing role even if the callback throws. The native player writes
 non-default route names, rejected sends and script logs to standard error.
+
+## Standalone settings
+
+The standalone player saves exported parameter changes and the panel and
+local script stores in a JSON file per export ID. On Linux the directory is
+`$XDG_CONFIG_HOME/CONspire/Player` (default `~/.config/CONspire/Player`).
+On Windows it is `%APPDATA%\CONspire\Player`. The player batches changes
+for 250 ms and flushes pending changes on normal shutdown. Concurrent
+copies of the same export share a file and the last save wins.
+
+Script storage loads before panel startup. Saved controls are seeded after
+the page requests parameter sync, using matching exported parameter IDs.
+The files beside the executable stay unchanged.

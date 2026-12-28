@@ -76,6 +76,7 @@ const Identity& identity()
 
 std::string document() { return readFile ("panel.conspire"); }
 std::string profiles() { return readFile ("profiles.json"); }
+const char* playerId() { return identity().id.c_str(); }
 const char* title() { return identity().name.c_str(); }
 
 const clap_plugin_descriptor_t* sidecarDescriptor() noexcept
