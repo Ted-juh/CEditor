@@ -251,3 +251,9 @@ Before dump handlers run, decoded values update exported mainSynth controls
 with a matching `deviceParameterId`. Scripts can read the new values with
 `get()`. The player requests a host parameter rescan without transmitting
 the values back to the synth. Pending automation takes precedence.
+
+With the editor closed, `ce.device.applyDump({"filter.cutoff": 42})` fills
+mapped controls immediately without firing dump handlers. Passing a complete
+SysEx byte array or hex string instead uses the mainSynth profile decoder
+and dispatches the same dump and parameter events as a matching device reply.
+It skips raw MIDI handlers. Nested raw applyDump calls are ignored.

@@ -316,22 +316,8 @@ struct Player final : Engines
         return p.constrain (v);
     }
 
-    void receiveDump (const std::vector<int>& raw)
+    void fillControls (const cv::Object& values)
     {
-        auto* profile = devices.find ("mainSynth");
-        if (!profile || !profile->find ("dumpDefinitions") || raw.back() != 0xf7) return;
-        std::string kind;
-        cv::Object values;
-        try
-        {
-            Bytes packet (raw.begin(), raw.end());
-            values = conspire::device::dumpValues (profile->asObject(), packet, &kind);
-        }
-        catch (const std::exception&)
-        {
-            // Unrelated SysEx and failed checksums still reach onSysexIn.
-            return;
-        }
         // Make the whole dump visible to get() before handlers run. Only
         // request a host rescan. Marking a host edit would echo the dump.
         for (auto& p : params)
@@ -346,6 +332,25 @@ struct Player final : Engines
             if (previous != *next && !p.changed.load() && p.value.compare_exchange_strong (previous, *next))
                 scriptWrite = true;
         }
+    }
+
+    void receiveDump (const Bytes& packet)
+    {
+        if (packet.size() < 2 || packet.front() != 0xf0 || packet.back() != 0xf7) return;
+        auto* profile = devices.find ("mainSynth");
+        if (!profile || !profile->find ("dumpDefinitions")) return;
+        std::string kind;
+        cv::Object values;
+        try
+        {
+            values = conspire::device::dumpValues (profile->asObject(), packet, &kind);
+        }
+        catch (const std::exception&)
+        {
+            // Unrelated SysEx and failed checksums still reach onSysexIn.
+            return;
+        }
+        fillControls (values);
         InboundScope inbound (runtime);
         cv::Object info;
         info.set ("role", "mainSynth");
@@ -458,7 +463,19 @@ struct Player final : Engines
         deliverInput (cv::Value (std::move (array)));
     }
 
-    bool feeding = false;
+    // Nested event dispatch clears the caller's script context. Restore it
+    // on exit and suppress recursive calls to the same input API.
+    struct ScriptInputScope
+    {
+        BridgeScriptHost& host;
+        bool& active;
+        ScriptContext caller = host.currentScript();
+
+        ScriptInputScope (BridgeScriptHost& h, bool& flag) : host (h), active (flag) { active = true; }
+        ~ScriptInputScope() { active = false; host.enterScript (caller); }
+    };
+
+    bool feeding = false, applyingDump = false;
     void deliverInput (cv::Value bytes)
     {
         if (!runtime.filterMidi (true, bytes) || !bytes.isArray() || bytes.asArray().empty()) return;
@@ -485,7 +502,7 @@ struct Player final : Engines
         if (raw.front() == 0xf0)
         {
             runtime.dispatchEvent ("onSysexIn", "", bytes);
-            receiveDump (raw);
+            receiveDump (Bytes (raw.begin(), raw.end()));
         }
     }
 
@@ -564,17 +581,18 @@ struct Player final : Engines
         cb.feedMidi = [this] (const cv::Value& bytes)
         {
             if (feeding) return;
-            // Nested event dispatch clears the calling script's context.
-            auto caller = bridge.currentScript();
-            struct Restore
-            {
-                BridgeScriptHost& host;
-                bool& active;
-                decltype (caller)& saved;
-                ~Restore() { active = false; host.enterScript (saved); }
-            } restore { bridge, feeding, caller };
-            feeding = true;
+            ScriptInputScope scope (bridge, feeding);
             deliverInput (bytes);
+        };
+        cb.applyDump = [this] (const cv::Value& dump)
+        {
+            // Decoded maps fill controls directly, without a synthetic MIDI event.
+            if (dump.isObject()) return fillControls (dump.asObject());
+            if (applyingDump || !dump.isArray()) return;
+            Bytes packet;
+            for (auto& byte : dump.asArray()) packet.push_back (uint8_t (byte.asInt()));
+            ScriptInputScope scope (bridge, applyingDump);
+            receiveDump (packet);
         };
         cb.transportState = [this] { return transportInfo(); };
         cb.startTimer = [this] (const std::string& id, int ms) { timers.start (id, ms); };
