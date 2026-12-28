@@ -75,6 +75,54 @@ routing limitations with each result. Use a fresh project and a MIDI monitor dow
    releases Touch mode and the next edit works. In VST3 also deactivate and reactivate mid-drag.
    Record whether automation resumes after releasing the mouse and starting a new drag.
 
+## The VST3 adapter
+
+The plug-in is written once, as CLAP (`src/Plugin.cpp`, entry `src/Entry.cpp`). `src/vst3` is our own
+adapter that makes that CLAP entry a VST3, written on Steinberg's interface headers
+(`CE/thirdparty/vst3sdk/pluginterfaces`) and nothing else of the SDK; `cmake/PanelPlugins.cmake`
+builds both modules.
+
+- One object is the component, the processor and the controller. The CLAP plug-in keeps its
+  parameters, state and editor in one place, so a separate controller would only copy them.
+- The class ID is a name-based (SHA-1) UUID of the CLAP id in a namespace of our own, laid out as
+  INLINE_UID lays out four longs, so a project opens on every platform. **This changed the VST3
+  class IDs of every export (beta break):** a VST3 exported before the adapter has a different ID
+  from the same panel exported now, so a host opening an old project will not find the new export
+  in its place. Keep the old exported binaries installed for existing projects, and use new exports
+  in new ones. The CLAP, LV2 and AU identities did not change.
+- Audio buses are the CLAP audio ports. The CLAP note ports are the event buses: MIDI CC, channel
+  pressure and pitch bend come in through IMidiMapping as hidden parameters (16 channels × 130)
+  and reach the plug-in as MIDI again; MIDI out leaves as note, poly-pressure, legacy-CC and SysEx
+  events. A limit of IMidiMapping: each controller is a parameter queue of its own, so the host's
+  wire order between different controllers at one sample offset is gone before the plug-in sees
+  them. They reach it in the host's queue order (and within one controller in its points' order,
+  repeats included), which for an NRPN (99, 98, 6, 38) at one offset is the order the host's queues
+  happen to have. A host that sends the NRPN's messages at increasing offsets keeps them in order.
+- Host automation arrives as CLAP parameter events at their sample offsets. The plug-in's own edits
+  (gestures and values from the editor) go to the host on the main thread as beginEdit,
+  performEdit and endEdit; while the host is not calling process(), the main thread flushes them.
+  A flush the plug-in asks for stays pending until a block or the main thread serves it (the main
+  thread waits until the host has been quiet for 100 ms), and the host's edit calls are made after
+  the flush has let go of the audio thread, so a host may call process() from inside performEdit.
+- The state is the CLAP plug-in's own bytes, unchanged, so the VST3 and the CLAP save the same.
+- The editor is the CLAP gui in an IPlugView: HWND on Windows, NSView on macOS, an X11 window on
+  Linux. Main-thread callbacks and CLAP timers run on a message-only window (Windows), the main
+  queue and run loop (macOS), or the host's IRunLoop (Linux, from the host context or the editor's
+  frame, with file descriptors too). A Linux host offering neither gets a thread of ours that stands
+  in for the plug-in's main thread: it runs the plug-in's callbacks, timers and file descriptors,
+  but never calls the host, which hears the plug-in's edits, restarts and dirty state when it next
+  calls in on its own thread (saving or loading state, activating, opening the editor). The editor
+  itself needs the host's run loop: without one, IPlugView::attached refuses with a line on stderr
+  rather than show a window nothing updates.
+- The process context becomes CLAP's transport (tempo, signature, beats, bar, loop, play and
+  record). Latency and tail come from the CLAP extensions when the plug-in has them.
+
+On Linux `tests/Vst3HostTest.cpp` is a small GTK host for the built VST3: automation to MIDI,
+state, and with a display the editor on a GLib run loop, edited from its page.
+`tests/Vst3FixtureTest.cpp` drives a CLAP fixture built with the adapter (`vst3-fixture`): a host
+with no run loop (timer, pipe, an edit, the editor refused), an edit right after the last block
+with none after it, and NRPN and repeated data entry through IMidiMapping.
+
 ## Third-party notices
 
 Distribute THIRD_PARTY_NOTICES.txt with test builds. The SDK origins, versions and file selections
@@ -98,7 +146,7 @@ Set PANEL_WEB_DIST to use a different built web directory. The editor needs
 host timer support. The plug-in stores parameter values by authored ID.
 
 Raw bindings use MIDI units. For example, channel 3 CC 21 at 95 sends
-B2 15 5F. The VST3 wrapper converts a host position of 0.75 to 95.25
+B2 15 5F. The VST3 adapter converts a host position of 0.75 to 95.25
 for a 0–127 parameter, so this also sends B2 15 5F. For a 0–1 parameter
 the same position sends B2 15 01. Program change and channel pressure
 use one data byte. RPN and NRPN support 7-bit and 14-bit data entry.
@@ -137,8 +185,8 @@ sources. To use an existing configured build with external SDKs, set
 `CONSPIRE_PLAYER_BUILD_DIR` to its directory. Use a separate directory for
 each concurrent export.
 
-This builds VST3, standalone and optionally CLAP and LV2. The
-wrapper derives the VST3 class ID from the GUID-based CLAP identifier.
+This builds VST3, standalone and optionally CLAP and LV2. The VST3
+adapter derives the class ID from the GUID-based CLAP identifier.
 Reusing a GUID for a different panel will cause a collision. Compatibility
 with legacy template IDs has not been verified. Passing an explicit
 `--templates` selects the installed sidecar workflow.
@@ -172,7 +220,8 @@ named script timers. The shared TimerManager schedules onTimer events. The
 host timer requests the plug-in's main-thread callback so script code stays
 off the audio thread. If the host declines timer registration, a sleeping
 thread requests that same callback. The effective resolution depends on
-the host. The VST3 wrapper clamps timer periods to at least 30 ms.
+the host. The VST3 adapter keeps the period asked for (on Windows at least
+10 ms, the shortest WM_TIMER); on Linux the host's IRunLoop runs it.
 
 Opening the editor stops the native clock so the page handles its own
 timers. On close, elapsed native intervals coalesce into one event per

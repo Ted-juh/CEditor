@@ -93,6 +93,9 @@ if (CE_WINDOW_TESTS)
     enable_testing()
     add_executable (ceWindowTests tests/WindowTests.cpp)
     target_link_libraries (ceWindowTests PRIVATE ce_window)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_libraries (ceWindowTests PRIVATE X11)   # a host's plain window, on its own connection
+    endif()
     add_test (NAME ceWindow COMMAND ceWindowTests)
     # 77: no display to open a window on.
     set_tests_properties (ceWindow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)

@@ -164,7 +164,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
 }
 
 function Copy-PlayerTemplates([string]$BuildDir, [string]$TemplatesDir) {
-    # clap-wrapper puts its Windows outputs in format folders. The other two
+    # The VST3 and CLAP targets put their Windows outputs in format folders. The other two
     # targets write directly to plugins. Keep the VST3 and LV2 bundles intact.
     foreach ($player in @(
         "VST3\ConspireTemplate.vst3",

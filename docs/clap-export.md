@@ -1,7 +1,7 @@
 # Exporting a panel as CLAP
 
 CONspire builds the player in [CE/plugin-probe](../CE/plugin-probe/CMakeLists.txt).
-The CLAP target is `PanelProbe_clap`. The same project builds the VST3 wrapper,
+The CLAP target is `PanelProbe_clap`. The same project builds the VST3 (our own adapter over the same CLAP code),
 the LV2 module and the standalone. HoSTage's ability to host Audio Units on
 macOS is independent of the Windows installer’s four export formats.
 
@@ -12,6 +12,14 @@ The installer builds `ConspireTemplate` once with `CONSPIRE_TEMPLATE_PLAYER=ON`.
 players, writes the panel and identity data, and includes the device profiles.
 The player reads them at load through [Sidecar.cpp](../CE/plugin-probe/src/Sidecar.cpp).
 Keep the panel GUID when updating an instrument that existing sessions use.
+
+**VST3 class IDs changed in the beta.** The VST3 is now made by our own adapter
+([CE/plugin-probe/README.md](../CE/plugin-probe/README.md#the-vst3-adapter)), which derives its
+class ID from the CLAP id differently from the library it replaced. A panel exported before that
+change and the same panel exported now are two different VST3 plug-ins to a host, GUID or not, and
+a project saved with the old one will not load the new one in its place. Keep the old exported
+VST3 installed for existing projects; use new exports in new projects. CLAP, LV2 and AU are not
+affected.
 
 | Format | What to move to the target machine |
 | --- | --- |

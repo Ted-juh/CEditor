@@ -1,4 +1,4 @@
-// The wrapper may ask for descriptors before any instance exists. Resolve
+// A host may ask for descriptors before any instance exists. Resolve
 // relative to this module, never the host executable or its working directory.
 #include <cv/Json.h>
 #include <clap/clap.h>

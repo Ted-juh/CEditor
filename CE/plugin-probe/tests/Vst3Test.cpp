@@ -1,4 +1,5 @@
-// Load the built Windows wrapper without a DAW. Audio and MIDI are exercised by PluginTest.
+// Load the built Windows VST3 without a DAW. Audio and MIDI are exercised by PluginTest
+// (and, on Linux, by Vst3HostTest).
 #include <pluginterfaces/base/ipluginbase.h>
 #include <windows.h>
 #include <cstdlib>

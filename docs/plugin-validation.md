@@ -63,7 +63,7 @@ quirk of the validator.
 | --- | --- | --- |
 | the build itself | No Linux plug-in could be linked: the scripting library and Lua were not position-independent. | `CMakeLists.txt` (`POSITION_INDEPENDENT_CODE`) |
 | clap-validator `state-reproducibility-*` | After a project reload the host was never told to re-read parameter values. A DAW would keep showing defaults over a correctly restored state. | `PluginProcessor.h` `setStateInformation` |
-| clap-validator `param-conversions` | Choice labels with any non-ASCII character (`Up · keep low+high`) converted from text to the first choice. | vendored CLAP wrapper, see its `VENDORED.md` |
+| clap-validator `param-conversions` | Choice labels with any non-ASCII character (`Up · keep low+high`) converted from text to the first choice. | the CLAP-to-VST3 wrapper vendored at the time; the VST3 is now our own adapter, `CE/plugin-probe/src/vst3` |
 | clap-validator `features-categories` | No main CLAP category, which CLAP requires. | `CMakeLists.txt` (`audio-effect`, matching the VST3's `Fx`) |
 | pluginval, LV2 | A crash, and after a first fix a hang. Script engines were created and destroyed on the host's thread and used on the plug-in's message thread, so every JavaScript call failed with "stack overflow" (1.1 million lines in the player log), and teardown raced a timer. | `PluginProcessor.h` `onMessageThread` |
 
@@ -107,6 +107,16 @@ its panel names, two fallbacks and any other a role is mapped to (`DeviceProfile
 panel-document constructor), and the exporter copies only those (`copyPanelProfiles` in
 `tools/scripts/export-panel-template.mjs`). The same `descriptor-consistency` test went from 9.6 s
 to 0.17 s, and the three formats validate in 41 s. pluginval's longer timeout had hidden it for the VST3 and the LV2.
+
+## VST3 class IDs changed (beta break)
+
+The VST3 is made by our own adapter since step 17 of the plan
+([CE/plugin-probe/README.md](../CE/plugin-probe/README.md#the-vst3-adapter)). Its class ID is a
+name-based UUID of the CLAP id, which is not the ID the library before it derived. To a host, an
+export from before the change and the same panel exported now are different plug-ins, so an
+existing project will not open the new export in place of the old one. Keep the old exported
+binaries installed for existing projects, and use new exports for new ones. The validators do not
+see this: each checks one build on its own.
 
 ## What it does not cover
 
