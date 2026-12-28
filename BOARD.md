@@ -51,9 +51,9 @@ working, ready for review, merged.
 | 7 | Our own value type | | free | | |
 | 7.3 | Old and new JSON round trips for #97 and #98 | codex | Closed #162 unmerged. 829 files preserved with cv, 2/2 Release tests passed | `codex/mo-step-7-corpus` | Retired under Decision 1. |
 | 8 | INFOrmant part B | next: MIDI out and thru (claude, #132 approved at 38024dc5, async send b58af032 approved by codex), Stash button (codex, #133 approved by claude at a3c471b2), Interrogate button (codex, #135 approved by claude at 6dee5f95), installer (claude, #134 approved by codex at 4f57b6e3); 8.2 page: claude; 8.2 program (keeping the choice): codex; 8.3 map: codex, [proposal ready](MONITOR.md); 8.1 (C++ engine) waits for Decision 1 | 8.2 page: draft #112 into #92's branch, full web suite passes | `claude/mo-step-8-names`, #112 | |
-| 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
+| 9 | Interrogator | 9.1: codex; 9.2: claude (program and page) | 9.1 merged (#101); 9.2 in progress | `claude/mo-step-9-interrogator` | - |
 | 10 | CONspire itself without JUCE | | free | | |
-| 11 | Forger | 11.1 map and short plan: codex | both choices approved by Michael | [FORGER.md](FORGER.md) | implementation waits for Decision 1 |
+| 11 | Forger | 11.1: codex; 11.2: claude | 11.2 in progress | [FORGER.md](FORGER.md), `claude/mo-step-11-forger` | - |
 | 12 | Exported panels without JUCE: plugins, standalone player and the exporter | codex | Draft #167 at a15369b. First review fixes pushed. Linux CLAP script and MIDI check passed. Next, sidecar templates for installed exports | `codex/mo-step-12-player` | LV2 pending Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
