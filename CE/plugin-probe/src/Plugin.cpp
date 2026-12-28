@@ -310,10 +310,13 @@ const clap_plugin_factory_t factory {
             [] (const clap_plugin_t*) {},
             process, extension, [] (const clap_plugin_t* p)
             {
+               #ifdef BAKED_PANEL
+                instance (p).mainThread();
+               #endif
                 auto* h = instance (p).host;
                 if (auto* ext = static_cast<const clap_host_params_t*> (h->get_extension (h, CLAP_EXT_PARAMS)))
                     ext->request_flush (h);
-                else
+                else if (h->request_process)
                     h->request_process (h);
             }
         };

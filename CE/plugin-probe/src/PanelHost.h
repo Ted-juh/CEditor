@@ -6,6 +6,8 @@
 #include <cv/Json.h>
 #include <clap/clap.h>
 #include <algorithm>
+#include <array>
+#include <memory>
 #include <atomic>
 #include <charconv>
 #include <cmath>
@@ -47,7 +49,11 @@ struct Parameter
     std::atomic<double> value {};
     std::atomic<bool> pending {};
     probe::Edits edits;
-    int channel = 0, cc = -1;
+    std::string path, role, deviceKey, kind;
+    std::atomic<bool> changed {};
+    int channel = 0, cc = -1, msb = 0, lsb = 0;
+    bool wide = false, deselect = false;
+    unsigned resume = 0; // process thread, first unsent packet in a multi-CC write
     static_assert (std::atomic<double>::is_always_lock_free);
 
     explicit Parameter (const cv::Value& v) : key (field (v, "id"))
@@ -63,10 +69,15 @@ struct Parameter
         info.min_value = number (v, "min");
         info.max_value = number (v, "max", 1);
         if (!(info.max_value > info.min_value)) throw std::invalid_argument ("Empty parameter range");
-        auto kind = field (v, "valueKind");
-        if (kind == "choice" || kind == "bool") info.flags |= CLAP_PARAM_IS_STEPPED;
-        if (kind == "bool") labels = {"Off", "On"};
-        if (kind == "choice")
+        path = field (v, "path");
+        if (path.empty()) path = key;
+        role = field (v, "deviceRole");
+        if (role.empty()) role = "mainSynth";
+        deviceKey = field (v, "deviceParameterId");
+        auto valueKind = field (v, "valueKind");
+        if (valueKind == "choice" || valueKind == "bool") info.flags |= CLAP_PARAM_IS_STEPPED;
+        if (valueKind == "bool") labels = {"Off", "On"};
+        if (valueKind == "choice")
             if (auto* names = v.find ("choiceLabels"); names && names->isArray())
                 for (auto& item : names->asArray()) labels.push_back (item.asString());
         info.default_value = constrain (number (v, "defaultValue", info.min_value));
@@ -74,7 +85,12 @@ struct Parameter
         if (auto* binding = v.find ("midiControl"); binding && binding->isObject())
         {
             channel = int (std::clamp (number (*binding, "channel"), 1., 16.)) - 1;
-            if (field (*binding, "kind") == "cc") cc = int (std::clamp (number (*binding, "controller", -1), -1., 127.));
+            kind = field (*binding, "kind");
+            msb = int (std::clamp (number (*binding, "parameterMsb"), 0., 127.));
+            lsb = int (std::clamp (number (*binding, "parameterLsb"), 0., 127.));
+            wide = number (*binding, "valueResolution") == 14;
+            if (auto* n = binding->find ("nullAfterSend")) deselect = n->isBool() && n->asBool();
+            if (kind == "cc") cc = int (std::clamp (number (*binding, "controller", -1), -1., 127.));
         }
         else cc = int (std::clamp (number (v, "midiCC", -1), -1., 127.));
     }
@@ -87,15 +103,48 @@ struct Parameter
 
     void send (const clap_output_events_t* out, uint32_t time)
     {
-        if (cc < 0) return;
-        clap_event_midi_t message {};
-        message.header = {sizeof message, time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0};
-        message.data[0] = uint8_t (0xb0 | channel);
-        message.data[1] = uint8_t (cc);
-        message.data[2] = uint8_t (std::lround (127 * (value.load() - info.min_value) / (info.max_value - info.min_value)));
-        pending.store (!out || !out->try_push (out, &message.header));
+        if (!deviceKey.empty()) return;
+        const int v = int (std::lround (std::clamp (value.load(), 0., wide ? 16383. : 127.)));
+        unsigned packet = 0;
+        auto emit = [&] (int status, int a, int b = 0)
+        {
+            if (packet++ < resume) return true;
+            clap_event_midi_t message {};
+            message.header = {sizeof message, time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0};
+            message.data[0] = uint8_t (status | channel);
+            message.data[1] = uint8_t (a);
+            message.data[2] = uint8_t (b);
+            if (out && out->try_push (out, &message.header)) return true;
+            resume = packet - 1;
+            pending.store (true);
+            return false;
+        };
+        if (kind == "nrpn" || kind == "rpn")
+        {
+            const int select = kind == "rpn" ? 101 : 99;
+            if (!emit (0xb0, select, msb) || !emit (0xb0, select - 1, lsb)
+                || !emit (0xb0, 6, wide ? v >> 7 : v) || (wide && !emit (0xb0, 38, v & 127))) return;
+            if (deselect && (!emit (0xb0, select, 127) || !emit (0xb0, select - 1, 127))) return;
+        }
+        else if (kind == "aftertouch" || kind == "programChange")
+        {
+            if (!emit (kind == "aftertouch" ? 0xd0 : 0xc0, std::min (127, v))) return;
+        }
+        else if (cc >= 0 && !emit (0xb0, cc, std::min (127, v))) return;
+        resume = 0;
+        pending.store (false);
     }
 };
+
+#ifdef PANEL_ENGINES
+struct Engines
+{
+    virtual ~Engines() = default;
+    virtual void dispatch (bool closed) = 0;
+    virtual void drain (const clap_output_events_t*) noexcept = 0;
+    static std::unique_ptr<Engines> create (const cv::Value&, std::deque<Parameter>&);
+};
+#endif
 
 struct Instance
 {
@@ -119,6 +168,26 @@ struct Instance
         return changed;
     }
 
+   #ifdef PANEL_ENGINES
+    std::unique_ptr<Engines> engines;
+   #endif
+
+    void mainThread()
+    {
+       #ifdef PANEL_ENGINES
+        try
+        {
+           #ifdef PROBE_EDITOR
+            engines->dispatch (!editor);
+           #else
+            engines->dispatch (true);
+           #endif
+            if (host->request_process) host->request_process (host);
+        }
+        catch (...) {}
+       #endif
+    }
+
     Instance()
     {
         auto* list = panel.find ("exportParameters");
@@ -128,6 +197,9 @@ struct Instance
             auto& param = parameters.emplace_back (item);
             if (!index.emplace (param.info.id, &param).second) throw std::invalid_argument ("Parameter id collision");
         }
+       #ifdef PANEL_ENGINES
+        engines = Engines::create (panel, parameters);
+       #endif
     }
 
     Parameter* find (clap_id key) const
@@ -138,6 +210,9 @@ struct Instance
 
     void events (const clap_input_events_t* in, const clap_output_events_t* out, uint32_t frames)
     {
+       #ifdef PANEL_ENGINES
+        if (frames && out) engines->drain (out);
+       #endif
         bool retry = false;
         for (auto& param : parameters)
         {
@@ -145,6 +220,8 @@ struct Instance
             {
                 param.value.store (param.constrain (*edit));
                 param.pending.store (true);
+                param.changed.store (true);
+                retry = true;
             }
             retry |= param.edits.needsFlush();
             if (frames && param.pending.exchange (false)) param.send (out, 0);
@@ -162,6 +239,7 @@ struct Instance
             if (!param || !std::isfinite (change->value)) continue;
             auto next = param->constrain (change->value);
             if (param->value.exchange (next) == next) continue;
+            if (!param->changed.exchange (true) && host->request_callback) host->request_callback (host);
             if (h->time < frames) param->send (out, h->time);
             else param->pending.store (true);
         }

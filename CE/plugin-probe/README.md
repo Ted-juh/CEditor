@@ -85,7 +85,16 @@ cmake --build build/player --target PanelProbe_clap PanelProbe_vst3
 
 The plug-in serves player.html and its assets from the binary via choc.
 Set PANEL_WEB_DIST to use a different built web directory. The editor needs
-host timer support. A control with a 0–1 range,
-channel 3 and CC 21 should send B2 15 5F at 0.75. The wrapper exposes that
-as a legacy MIDI CC event in VST3. The plug-in stores parameter values by
-authored ID. Closed-window scripting and profile bindings are still pending.
+host timer support. The plug-in stores parameter values by authored ID.
+
+Raw bindings use MIDI units. For example, channel 3 CC 21 at 95 sends
+B2 15 5F. At 0.75 it sends B2 15 01. Program change and channel pressure
+use one data byte. RPN and NRPN support 7-bit and 14-bit data entry.
+
+The build uses scripting and deviceprofile under PANEL_CORE_DIR (default CE/core).
+Until both are available, CMake warns and builds direct MIDI bindings only.
+PANEL_PROFILE_DIR defaults to CE/profiles/test. The build embeds the profiles
+named by deviceSession.roleMappings. The host must service CLAP main-thread
+callbacks for profile encoding and closed-window script changes. Changes to
+one parameter are coalesced until that callback. MIDI leaves in a later audio
+block. Script reads and writes currently cover exported parameter paths.
