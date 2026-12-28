@@ -63,7 +63,7 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
         target_compile_definitions(probe-core PRIVATE PANEL_SIDECAR=1)
         target_link_libraries(probe-core PRIVATE ${CMAKE_DL_LIBS})
     else()
-        set(PANEL_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../profiles/test" CACHE PATH "Device profiles for this export")
+        set(PANEL_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../profiles/test" CACHE PATH "Device profiles for this export")
         file(GLOB profile_files CONFIGURE_DEPENDS "${PANEL_PROFILE_DIR}/*.mo-device.json")
         add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp"
             COMMAND "${NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.mjs"

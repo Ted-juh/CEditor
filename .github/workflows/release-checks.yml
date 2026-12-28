@@ -1,37 +1,28 @@
 # Release checks: run by hand (Actions > Release checks > Run workflow), never on a push or a PR.
 #
-# Three checks too slow for every PR, each a path a user takes that ci.yml does not:
+# Three checks too slow for ci.yml, each a path a user takes that ci.yml does not:
 #
 #   compiled-handlers  A plug-in with a C++, a C# and a Java handler, exported the way an installed
 #                      CONspire exports one: the toolchains it provisions (the bundled MinGW clang,
 #                      the JDK, .NET), the exporter's own compileNativeHandlers, then loaded by a host
-#                      (pluginval) and checked for every handler having run. ci.yml's verify-all
-#                      builds handler modules with the runner's clang, not the MinGW one users get;
-#                      run on Linux, this check is what found the C++ export failing there.
-#                      The same job then opens that plug-in the way a DAW does, in WebView2, with
-#                      CONspireWebViewEngineProbe: three copies in one process, windows closed and
-#                      reopened, a second process beside them, once sharing one engine per process
-#                      as shipped and once opted out (CONSPIRE_WEBVIEW2_SHARED=0,
-#                      docs/webview2-profiles.md). Every window has to show its panel, and the
-#                      WebView2 engines it owns have to be one per profile folder in use. When a
-#                      run fails, the step prints what the machine was doing (disk, CPU, paging),
-#                      crash and hang reports, and any JVM error file; the probe itself prints the
-#                      stacks of a second process that did not finish. `probe_rounds` repeats it,
-#                      for a failure that only shows now and then.
-#   installer          tools/scripts/package-installer.ps1 end to end: the app and the player
-#                      templates built as shipped, staged, and packed by Inno Setup. The installer
-#                      is uploaded as an artifact.
+#                      (pluginval, in process) and checked for every handler having run. ci.yml's
+#                      verify-all builds handler modules with the runner's clang instead.
+#   installer          tools/scripts/package-installer.ps1 end to end (CONspire and the player
+#                      templates built as shipped, staged, and packed by Inno Setup), and INFOrmant's
+#                      installer (tools/scripts/package-informant.ps1). Both are uploaded.
 #   blender-layers     The Blender add-on (tools/blender/conspire_layers.py) held to Blender's own
-#                      renders: tools/blender/test_conspire_layers.py builds a knob and a fader, writes
-#                      them with the add-on, and checks the layers laid as CONspire lays them against
-#                      Blender rendering the same scene, turned, slid and recoloured. Ubuntu's
-#                      Blender 4.0.2, the version it was measured with; a few minutes on Linux. The
-#                      files it wrote are uploaded when it fails.
+#                      renders: tools/blender/test_conspire_layers.py builds a knob and a fader,
+#                      writes them with the add-on, and checks the layers against Blender rendering
+#                      the same scene. Ubuntu's Blender; a few minutes. What it wrote is uploaded
+#                      when it fails.
 #
-# Agreed with the repository owner in October 2026, as a workflow of its own so PR runs stay as
-# they are (CLAUDE.md: do not widen CI without asking); the engine probe was agreed the same way, and
-# the Blender check in November 2026 (the owner's "do the gaps", one of which was that it ran nowhere
-# but by hand).
+# The two Windows jobs have not yet run on GitHub since the JUCE-free build (2026-12-28). Their
+# build commands were run on Linux with GCC, never with MSVC.
+#
+# The WebView2 engine probe that used to follow the handler check (CONspireWebViewEngineProbe: three
+# copies of the plug-in in one process, one shared WebView2 engine) was part of the JUCE build and is
+# gone with it. The probe_rounds input below is kept so the run form stays as it was; nothing reads
+# it until a probe for the new player exists.
 
 name: Release checks
 
@@ -80,7 +71,7 @@ jobs:
       - name: Provision the export toolchains (MinGW clang, JDK, .NET)
         run: node tools/toolchains/provision.mjs llvm-mingw jdk dotnet
 
-      - name: Set up MSVC environment (Ninja generator)
+      - name: Set up MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -91,14 +82,17 @@ jobs:
       - name: Write the probe panel
         run: node tools/scripts/nativeHandlers/probe-panel.mjs write build/nh-probe/probe.conspire
 
+      # The player (CE/plugin-probe) with the probe panel baked in and the handler loader linked, in
+      # a build folder of its own, as an export builds it (tools/scripts/lib/buildPanel.mjs).
       - name: Build the probe plug-in with the handler loader (VST3)
         run: |
-          cmake --preset native -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_NATIVE_HANDLERS=ON -DCONSPIRE_DEV_MODE=OFF -DCONSPIRE_WEBVIEW_ENGINE_PROBE=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache "-DCE_VST_PANEL_PATH=$((Resolve-Path build/nh-probe/probe.conspire).Path.Replace('\','/'))" "-DCE_VST_PRODUCT_NAME=NH Probe"
+          $panel = (Resolve-Path build/nh-probe/probe.conspire).Path.Replace('\','/')
+          cmake -S CE/plugin-probe -B build/nh-probe/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPANEL_REQUIRE_ENGINES=ON -DCONSPIRE_NATIVE_HANDLERS=ON "-DCE_VST_PANEL_PATH=$panel" "-DPANEL_NAME=NH Probe" -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build --preset native-release --target CONspirePlayerVST_VST3 CONspireWebViewEngineProbe
+          cmake --build build/nh-probe/build --target PanelProbe_vst3
 
       - name: Compile the handler modules into it, as an export does
-        run: node tools/scripts/nativeHandlers/probe-panel.mjs modules build/nh-probe/probe.conspire "build/native/CONspirePlayerVST_artefacts/Release/VST3/NH Probe.vst3/Contents/x86_64-win"
+        run: node tools/scripts/nativeHandlers/probe-panel.mjs modules build/nh-probe/probe.conspire "build/nh-probe/build/plugins/VST3/NH Probe.vst3/Contents/x86_64-win"
 
       - name: Fetch pluginval
         run: |
@@ -106,103 +100,25 @@ jobs:
           Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile $env:RUNNER_TEMP/pluginval.zip
           Expand-Archive $env:RUNNER_TEMP/pluginval.zip -DestinationPath tools/validators -Force
 
-      # pluginval loads the plug-in, which loads its panel and runs the load handlers; each logs a
-      # line to the player's script log in %TEMP%. A handler whose module did not load logs nothing.
+      # pluginval loads the plug-in in its own process, so what the player writes to stderr (each
+      # script's log line, "Panel script: ...") is in pluginval's output, kept in host-output.txt.
+      # Each load handler logs that it ran; a handler whose module did not load logs nothing.
       - name: Load it in pluginval and check every handler ran
         run: |
-          Remove-Item -Force -ErrorAction SilentlyContinue "$env:TEMP/conspire-player-scripts.log"
-          node tools/scripts/validate-plugins.mjs "build/native/CONspirePlayerVST_artefacts/Release/VST3/NH Probe.vst3" --require --skip-gui
+          $plugin = (Resolve-Path "build/nh-probe/build/plugins/VST3/NH Probe.vst3").Path
+          cmd /c "`"tools\validators\pluginval.exe`" --strictness-level 5 --skip-gui-tests --validate-in-process --validate `"$plugin`" > build\nh-probe\host-output.txt 2>&1"
+          $validated = $LASTEXITCODE
+          Get-Content build/nh-probe/host-output.txt | Where-Object { $_ -notmatch '^(Attempting to load VST|Loading LADSPA module)' }
+          node tools/scripts/nativeHandlers/probe-panel.mjs check build/nh-probe/host-output.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tools/scripts/nativeHandlers/probe-panel.mjs check "$env:TEMP/conspire-player-scripts.log"
+          if ($validated) { "pluginval failed (exit $validated)"; exit $validated }
 
-      # Three copies in one process, every window opened, closed and reopened, and a second process
-      # beside them (tests/WebViewEngineProbe.cpp). Each window logs its webview's profile folder and
-      # "panel shown" to the same script log, which is kept below.
-      - name: Open several copies in one process, one WebView2 engine shared and opted out
-        timeout-minutes: 45   # a window that never closes hangs the probe; it should not cost the job
-        run: |
-          $probe = (Get-ChildItem -Recurse build/native -Filter CONspireWebViewEngineProbe.exe | Select-Object -First 1).FullName
-          $plugin = (Resolve-Path "build/native/CONspirePlayerVST_artefacts/Release/VST3/NH Probe.vst3").Path
-          $began = Get-Date
-          $env:CE_HANDLER_LOG = "1"   # the C# handler host logs each start-up (CeHost.c)
-          # Disk, CPU and paging every few seconds, printed if a run fails (the probe samples memory).
-          $sampler = Start-ThreadJob {
-            while ($true) {
-              $c = (Get-Counter '\Processor(_Total)\% Processor Time', '\PhysicalDisk(_Total)\% Disk Time',
-                    '\PhysicalDisk(_Total)\Current Disk Queue Length', '\Memory\Pages/sec' -ErrorAction SilentlyContinue).CounterSamples
-              if ($c) { "{0:HH:mm:ss}  cpu {1,3:N0}%  disk busy {2,4:N0}%  queue {3,4:N1}  pages/s {4,6:N0}" -f (Get-Date), $c[0].CookedValue, $c[1].CookedValue, $c[2].CookedValue, $c[3].CookedValue }
-              Start-Sleep -Seconds 2
-            }
-          }
-          $failed = 0
-          for ($round = 1; $round -le [int]"${{ inputs.probe_rounds }}"; $round++) {
-            "--- shared, as shipped (round $round)"
-            Remove-Item Env:CONSPIRE_WEBVIEW2_SHARED -ErrorAction SilentlyContinue
-            # The first shared run is also watched from inside its pages (tools/scripts/watch-webview-pages.mjs):
-            # WebView2 opens a debugging port of its own choosing (0: no two browsers collide), and the
-            # watcher reports each page's visibility, frames, timers, the events the plug-in pushed in and
-            # the page sent out, its heap, and what allocated, with the time. It is printed after the run.
-            # The switch goes in every way WebView2 documents: the environment variable, and its policy for
-            # extra browser arguments, per user and per machine, for the probe's executable and for any.
-            # Runs #15 and #16 found neither the variable nor the per-user policy on the browser's command
-            # line; the watcher says what reached it.
-            $policies = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments',
-                        'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-            $names = (Split-Path $probe -Leaf), '*'
-            if ($round -eq 1) {
-              $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=0'
-              foreach ($policy in $policies) {
-                New-Item -Path $policy -Force -ErrorAction SilentlyContinue | Out-Null
-                foreach ($name in $names) { New-ItemProperty -Path $policy -Name $name -Value '--remote-debugging-port=0' -PropertyType String -Force -ErrorAction SilentlyContinue | Out-Null }
-                $values = (Get-ItemProperty -Path $policy -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { "$($_.Name)=$($_.Value)" }
-                "  $policy :: $($values -join '; ')"
-              }
-              $watcher = (Resolve-Path tools/scripts/watch-webview-pages.mjs).Path
-              $watch = Start-ThreadJob { node $using:watcher --seconds 300 --root "$env:TEMP/CONspirePlayer_WebView2" 2>&1 }
-            }
-            & $probe $plugin --copies 3 --cycles 3
-            if ($LASTEXITCODE) { $failed++ }
-            if ($round -eq 1) {
-              Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
-              foreach ($policy in $policies) { foreach ($name in $names) { Remove-ItemProperty -Path $policy -Name $name -ErrorAction SilentlyContinue } }
-              "--- inside the pages of that run"
-              Wait-Job $watch -Timeout 60 | Out-Null
-              Stop-Job $watch
-              Receive-Job $watch
-            }
-            "--- opted out, CONSPIRE_WEBVIEW2_SHARED=0 (round $round)"
-            $env:CONSPIRE_WEBVIEW2_SHARED = "0"
-            & $probe $plugin --copies 3 --cycles 3
-            if ($LASTEXITCODE) { $failed++ }
-          }
-          $samples = Receive-Job $sampler
-          Stop-Job $sampler
-          if ($failed) {
-            "--- disk, CPU and paging while the probe ran"
-            $samples
-            "--- crash and hang reports since the step began"
-            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $began } -ErrorAction SilentlyContinue |
-              Where-Object { $_.ProviderName -in 'Application Error', 'Application Hang', 'Windows Error Reporting', '.NET Runtime' } |
-              ForEach-Object { "[{0:HH:mm:ss}] {1}: {2}" -f $_.TimeCreated, $_.ProviderName, (($_.Message -split "`r?`n" | Where-Object { $_ } | Select-Object -First 8) -join ' | ') }
-            # A JVM that fails writes hs_err_pid<pid>.log to its working directory.
-            Get-ChildItem -Path $PWD, $env:TEMP -Filter 'hs_err_pid*.log' -ErrorAction SilentlyContinue |
-              ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -TotalCount 80 }
-            "--- C# handler start-ups"
-            Get-Content "$env:TEMP/ce_handlers_csharp.log" -ErrorAction SilentlyContinue | Select-Object -Last 20
-            "--- Defender real-time protection: $((Get-MpComputerStatus -ErrorAction SilentlyContinue).RealTimeProtectionEnabled)"
-            exit 1
-          }
-
-      - name: Keep the player's script log
-        if: always()
-        run: Copy-Item -ErrorAction SilentlyContinue "$env:TEMP/conspire-player-scripts.log" build/nh-probe/
-
-      - name: Upload the player's script log
+      - name: Upload what the host printed
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: nh-probe-script-log
-          path: build/nh-probe/conspire-player-scripts.log
+          name: nh-probe-host-output
+          path: build/nh-probe/host-output.txt
           if-no-files-found: ignore
 
   installer:
@@ -221,12 +137,17 @@ jobs:
       - name: Install Inno Setup 6
         run: choco install innosetup --no-progress -y
 
-      # The script does everything else itself: npm ci and the bundle, vcvars, the app and template
-      # builds, staging, the private worker symbols, and Inno Setup.
-      - name: Package the installer
+      # The script does everything else itself: npm ci and the pages, vcvars64, the root build with
+      # Ninja Multi-Config (CONspire installed from it), the template player (CE/plugin-probe with
+      # CONSPIRE_TEMPLATE_PLAYER=ON: VST3, CLAP and the standalone), staging, and Inno Setup.
+      - name: Package the CONspire installer
         run: powershell -ExecutionPolicy Bypass -File tools/scripts/package-installer.ps1
 
-      - name: Upload the installer
+      # CE/informant on its own (vcvars64, Ninja), its tests, then Inno Setup.
+      - name: Package the INFOrmant installer
+        run: powershell -ExecutionPolicy Bypass -File tools/scripts/package-informant.ps1
+
+      - name: Upload the installers
         uses: actions/upload-artifact@v7
         with:
           name: conspire-installer

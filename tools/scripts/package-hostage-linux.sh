@@ -15,6 +15,12 @@ mkdir -p "$app/web-libs" "$root/usr/bin" "$root/usr/share/applications" "$root/D
 programs="$build/CE/hostage"
 install -m755 "$programs/HoSTage" "$programs/HoSTagePluginScanner" "$programs/HoSTagePluginWorker" "$app/"
 if [ -d "$programs/Hardware instruments" ]; then cp -R "$programs/Hardware instruments" "$app/"; fi
+if [ -f "$programs/Link-Licenses.txt" ]; then install -m644 "$programs/Link-Licenses.txt" "$app/"; fi
+# The page: HoSTage shows host.html from a web/dist beside it (CE/hostage/src/Main.cpp).
+web="$repo/CE/web/dist"
+test -f "$web/host.html" || { echo "No $web/host.html: run npm run build in CE/web first." >&2; exit 1; }
+mkdir -p "$app/web"
+cp -R "$web" "$app/web/dist"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as src, open(sys.argv[2], 'w') as dest:

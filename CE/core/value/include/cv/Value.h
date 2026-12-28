@@ -49,13 +49,15 @@ public:
     bool contains (std::string_view key) const { return find (key) != nullptr; }
     bool remove (std::string_view key);
 
-    std::size_t size() const { return members.size(); }
-    bool empty() const { return members.empty(); }
+    // Defined after Value, below: Clang with libstdc++ instantiates the vector's members here,
+    // where Value is still incomplete, and refuses (GCC and MSVC wait).
+    std::size_t size() const;
+    bool empty() const;
 
-    auto begin() const { return members.begin(); }
-    auto end() const { return members.end(); }
-    auto begin() { return members.begin(); }
-    auto end() { return members.end(); }
+    std::vector<Member>::const_iterator begin() const;
+    std::vector<Member>::const_iterator end() const;
+    std::vector<Member>::iterator begin();
+    std::vector<Member>::iterator end();
 
     // Order matters: two objects with the same members in another order are not equal, because
     // they are not written the same.
@@ -130,6 +132,13 @@ public:
 private:
     std::variant<std::monostate, bool, std::int64_t, double, std::string, Array, Object, Binary> data;
 };
+
+inline std::size_t Object::size() const { return members.size(); }
+inline bool Object::empty() const { return members.empty(); }
+inline std::vector<Object::Member>::const_iterator Object::begin() const { return members.begin(); }
+inline std::vector<Object::Member>::const_iterator Object::end() const { return members.end(); }
+inline std::vector<Object::Member>::iterator Object::begin() { return members.begin(); }
+inline std::vector<Object::Member>::iterator Object::end() { return members.end(); }
 
 const char* typeName (Value::Type type);
 

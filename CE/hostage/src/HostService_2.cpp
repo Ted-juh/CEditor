@@ -179,12 +179,6 @@ bool updateSharedJsonObject (const fs::path& file, const std::function<void (cv:
     catch (const std::exception&) { return false; }
     return writeTextAtomically (file, text);
 }
-/** The first `count` characters of a text (the old String's substring (0, count): characters,
-    not bytes, so a name is never cut inside a letter). */
-std::string firstCharacters (const std::string& text, std::size_t count)
-{
-    return txt::fromCodePoints (txt::codePoints (text), 0, count);
-}
 /** A fresh seed for a random modulator, 1..0x7ffffffe (the old system random's nextInt
     (0x7ffffffe) + 1; ours is a generator seeded once from the system's entropy). */
 int freshRandomSeed()
