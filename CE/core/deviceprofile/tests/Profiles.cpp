@@ -1,4 +1,6 @@
 #include "Identity.h"
+#include "Dump.h"
+#include "Wire.h"
 #include "ControlChange.h"
 #include "Request.h"
 #include <cv/Json.h>
@@ -91,7 +93,7 @@ try
         throw std::runtime_error ("invalid SysEx accepted");
     }
 
-    size_t files = 0, vectors = 0, identities = 0, requests = 0, controls = 0, writes = 0;
+    size_t files = 0, vectors = 0, identities = 0, requests = 0, controls = 0, writes = 0, dumps = 0, replies = 0;
     for (const auto& entry : fs::recursive_directory_iterator (argv[1]))
     {
         if (!entry.is_regular_file() || !entry.path().filename().u8string().ends_with (u8".mo-device.json")) continue;
@@ -146,15 +148,32 @@ try
                 actual = hex (requestBytes (profile.asObject(), request, vars ? vars->asObject() : cv::Object{}));
                 ++requests;
             }
-            else continue;
+            else if (kind->asString() == "dumpParse" || kind->asString() == "identityReply")
+            {
+                const auto bytes = conspire::device::wire::parseHex (conspire::device::wire::required (test.asObject(), "inputHex").asString());
+                const bool reply = kind->asString() == "identityReply";
+                const auto values = reply ? conspire::device::identityReply (profile.asObject(), bytes)
+                                          : conspire::device::dumpValues (profile.asObject(), bytes);
+                for (const auto& [key, expected] : conspire::device::wire::required (test.asObject(), "expectedValues").asObject())
+                {
+                    const auto* received = values.find (key);
+                    if (!received || *received != expected)
+                        throw std::runtime_error (entry.path().string() + ": wrong decoded field " + key);
+                }
+                std::cout << cv::write (cv::Array { *id, values }) << '\n';
+                if (reply) ++replies; else ++dumps;
+                continue;
+            }
+            else throw std::runtime_error ("Unhandled test kind " + kind->asString());
             const auto* expected = test.asObject().find ("expectedHex");
             if (!expected || actual != expected->asString())
                 throw std::runtime_error (entry.path().string() + ": message mismatch " + actual);
             std::cout << cv::write (cv::Array { *id, actual }) << '\n';
         }
     }
-    std::cerr << files << " profiles, " << vectors << " vectors found, " << identities << " identity and " << requests << " template requests, " << controls << " CCs, " << writes << " SysEx writes checked\n";
-    return identities && requests && controls && writes ? 0 : 1;
+    std::cerr << files << " profiles, " << vectors << " vectors found, " << identities << " identity and " << requests << " template requests, " << controls << " CCs, " << writes << " writes, " << dumps << " dumps, " << replies << " replies checked\n";
+    return identities && requests && controls && writes && dumps && replies &&
+           identities + requests + controls + writes + dumps + replies == vectors ? 0 : 1;
 }
 catch (const std::exception& e)
 {
