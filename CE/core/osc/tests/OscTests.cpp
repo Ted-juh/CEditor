@@ -2,6 +2,7 @@
 
 #include "co/OscCodec.h"
 #include "co/OscService.h"
+#include "co/Tcp.h"
 #include "co/Udp.h"
 
 #include "cb/Files.h"
@@ -280,6 +281,27 @@ int main()
         check (asked == 2 && field (again.command (q ("{\"op\":\"status\"}")), "error") == "refusedByUser", "another panel is asked; its no is a no");
         const auto kept = cb::readFile (grants).value_or ("");
         check (kept.find ("\"p1|") == std::string::npos, "nobody to ask was not taken for an answer");
+    }
+    {
+        // TCP: a server on a free loopback port, a client connecting to it, a line each way.
+        TcpServer server;
+        check (server.listen (0, false) && server.boundPort() > 0, "a TCP server listens on a free loopback port");
+        TcpSocket client;
+        check (client.connect ("127.0.0.1", server.boundPort(), 1000), "  a client connects to it");
+        check (server.waitForConnection (1000), "  the server sees the connection");
+        auto peer = server.accept();
+        check (peer != nullptr && peer->peerHost() == "127.0.0.1", "  and accepts it, from 127.0.0.1");
+        check (client.writeAll ("ping", 4, 1000), "  the client writes");
+        char got[16] = {};
+        check (peer && peer->waitToRead (1000) && peer->read (got, sizeof (got)) == 4 && std::string (got, 4) == "ping", "  the server reads what it wrote");
+        check (peer && peer->writeAll ("pong", 4, 1000) && client.waitToRead (1000) && client.read (got, sizeof (got)) == 4
+               && std::string (got, 4) == "pong", "  and the answer comes back");
+        if (peer) peer->close();
+        check (client.waitToRead (1000) && client.read (got, sizeof (got)) == 0, "  a close reads as 0");
+        const auto port = server.boundPort();
+        server.close();
+        TcpSocket refused;
+        check (! refused.connect ("127.0.0.1", port, 500), "  nothing listening: the connect fails");
     }
     std::error_code ignored;
     std::filesystem::remove (grants, ignored);
