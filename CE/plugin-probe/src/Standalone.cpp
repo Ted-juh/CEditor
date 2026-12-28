@@ -21,7 +21,7 @@
 
 namespace baked
 {
-extern const char name[];
+const char* title();
 std::string document();
 std::string profiles();
 std::string asset (std::string_view, std::string&);
@@ -52,7 +52,7 @@ struct Player
         const auto panel = cv::parse (json);
         window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds {
             60, 60, dimension (panel, "width", 800) + 32, dimension (panel, "height", 600) + 32 });
-        window->setWindowTitle (name);
+        window->setWindowTitle (title());
         window->setResizable (true);
         window->windowClosed = [] { choc::messageloop::stop(); };
 
@@ -133,11 +133,11 @@ int run()
         [] (const std::string& text) { std::fprintf (stderr, "%s\n", text.c_str()); }};
     std::string error;
     auto open = cm::MidiSystem::libremidi();
-    auto midi = open (int (libremidi::midi1::default_api()), name, callbacks, error);
+    auto midi = open (int (libremidi::midi1::default_api()), title(), callbacks, error);
     if (!midi)
     {
         std::fprintf (stderr, "No MIDI backend: %s\n", error.c_str());
-        midi = open (int (libremidi::API::DUMMY), name, {}, error);
+        midi = open (int (libremidi::API::DUMMY), title(), {}, error);
         if (!midi) throw std::runtime_error (error);
     }
     Player player (*midi);
@@ -158,7 +158,7 @@ catch (const std::exception& error)
 {
     std::fprintf (stderr, "%s\n", error.what());
 #ifdef _WIN32
-    MessageBoxA (nullptr, error.what(), baked::name, MB_OK | MB_ICONERROR);
+    MessageBoxA (nullptr, error.what(), "CONspire Player", MB_OK | MB_ICONERROR);
 #endif
     return 1;
 }

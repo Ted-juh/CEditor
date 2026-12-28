@@ -133,21 +133,7 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
 }
 
 function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string]$Configuration) {
-    # The prebuilt player templates -- what makes the installed app able to export with no compiler.
-    #
-    # A template player takes its identity AND its panel from the single .conspire beside it
-    # (CE/src/Export/PanelIdentitySidecar.h), so exporting becomes: copy one of these, write the
-    # panel inside it. The ids it reports are byte-identical to the ones a per-panel relink would
-    # have produced, so a session saved against an older compiled export keeps finding its plugin.
-    #
-    # This is a SECOND build of the player, because the template flag changes how it identifies
-    # itself and the generic player staged above must stay as it is. It costs one more link; the
-    # payoff is that an install without Visual Studio can export at all, which it previously could
-    # not by design.
-    #
-    # One VST3, one CLAP and one LV2 binary serve every panel (CE/src/Export/Vst3SidecarIdentity.h,
-    # ClapSidecarIdentity.h, Lv2SidecarIdentity.h). An LV2 bundle's .ttl manifests carry its identity
-    # on disk; the exporter writes them again per export with juce_lv2_helper, staged below.
+    # Each player reads its identity, panel and profile data at load.
     $vcvars = Find-VcVars64
     $buildDir = Join-Path $RepoRoot "build\package\template"
     $templatesDir = Join-Path $StageDir "templates"
@@ -157,7 +143,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
 
     Push-Location $RepoRoot
     try {
-        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCONSPIRE_DEV_MODE=OFF -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_TEMPLATE_PLAYER=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration --target CONspirePlayerVST_VST3 CONspirePlayerVST_CLAP CONspirePlayerVST_LV2"
+        $cmd = "`"$vcvars`" && cmake -S CE/plugin-probe -B `"$buildDir`" -G Ninja -DCMAKE_BUILD_TYPE=$Configuration -DCONSPIRE_TEMPLATE_PLAYER=ON && cmake --build `"$buildDir`" --target PanelProbe_vst3 PanelProbe_clap PanelPlayer"
         Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
@@ -168,27 +154,19 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
         Pop-Location
     }
 
-    # Copy the artefacts out by extension rather than by name: JUCE names them from
-    # CE_VST_PRODUCT_NAME, and the exporter finds a template by extension anyway.
-    $artefacts = Join-Path $buildDir "CONspirePlayerVST_artefacts\$Configuration"
-    # Only these have the runtime identity hook required for copying a template safely.
-    foreach ($ext in @("vst3", "clap", "lv2")) {
-        $formatDir = Join-Path $artefacts $ext.ToUpperInvariant()
-        $bundles = @(Get-ChildItem -LiteralPath $formatDir -Filter "*.$ext")
-        if ($bundles.Count -ne 1) {
-            throw "Expected one $ext template in $formatDir; found $($bundles.Count)."
-        }
-        $bundles | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $templatesDir $_.Name) -Recurse -Force
-            Write-Host "Staged template: $($_.Name)"
-        }
+    foreach ($ext in @("vst3", "clap", "exe")) {
+        $file = Join-Path $buildDir "plugins\ConspireTemplate.$ext"
+        Copy-Item -LiteralPath $file -Destination $templatesDir -Recurse -Force -ErrorAction Stop
     }
+    $profiles = Join-Path $StageDir "CE\profiles\test"
+    New-Item -ItemType Directory -Path $profiles -Force | Out-Null
+    Copy-Item (Join-Path $RepoRoot "CE\profiles\test\*.mo-device.json") -Destination $profiles -Force
 }
 
 function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
     # Stage the export pipeline + toolchain provisioning SCRIPTS (never the provisioned binaries — those
     # are downloaded on demand). This makes Settings -> Scripting Toolchains work in the installed app and
-    # gives the installer's language components something to provision into. NOTE: a full VST3 export also
+    # gives the installer's language components something to provision into. A source build also
     # needs the C++ build environment (source + CMake + a compiler); that is a separate "developer install"
     # and is not staged here — see docs/design/windows-installer.md.
     $toolsSrc = Join-Path $RepoRoot "tools"
@@ -209,11 +187,6 @@ function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
         Copy-Item -LiteralPath (Join-Path $RepoRoot "CE\web\src\CE_Application\$helper") -Destination $helperDst -Force
     }
     '{"type":"module"}' | Set-Content -LiteralPath (Join-Path $sharedDst "package.json") -Encoding UTF8
-
-    $binDst = Join-Path $toolsDst "bin"
-    New-Item -ItemType Directory -Path $binDst -Force | Out-Null
-    # The LV2 helper writes a copied template's manifests per export (export-panel-template.mjs).
-    Copy-Item -LiteralPath (Join-Path $RepoRoot "JUCE\bin\JUCE-8.0.7\juce_lv2_helper.exe") -Destination $binDst -Force
 
     # Toolchain provisioning scripts only: the top-level files (manifest.json, *.mjs, provision.cmd/.sh,
     # *.cmake, README). Get-ChildItem -File skips the provisioned binary subdirs (llvm-mingw/, dotnet/, ...).

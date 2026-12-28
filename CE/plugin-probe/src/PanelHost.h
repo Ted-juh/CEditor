@@ -24,11 +24,16 @@ namespace baked
 extern const char id[], name[], vendor[], version[];
 std::string document();
 
+#ifdef PANEL_SIDECAR
+const clap_plugin_descriptor_t* sidecarDescriptor() noexcept;
+#else
 inline const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr };
 inline const clap_plugin_descriptor_t descriptor {
     CLAP_VERSION, id, name, vendor, "https://github.com/Ted-juh/CEditor", "", "", version,
     "Exported MIDI panel", features
 };
+
+#endif
 
 inline double number (const cv::Value& v, const char* key, double fallback = 0)
 {

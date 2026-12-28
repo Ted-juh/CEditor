@@ -288,19 +288,28 @@ const void* CLAP_ABI extension (const clap_plugin_t*, const char* id)
     return nullptr;
 }
 
+const clap_plugin_descriptor_t* description() noexcept
+{
+   #ifdef PANEL_SIDECAR
+    return sidecarDescriptor();
+   #else
+    return &descriptor;
+   #endif
+}
+
 const clap_plugin_factory_t factory {
-    [] (const clap_plugin_factory_t*) -> uint32_t { return 1; },
-    [] (const clap_plugin_factory_t*, uint32_t i) { return i == 0 ? &descriptor : nullptr; },
+    [] (const clap_plugin_factory_t*) -> uint32_t { return description() ? 1 : 0; },
+    [] (const clap_plugin_factory_t*, uint32_t i) { return i == 0 ? description() : nullptr; },
     [] (const clap_plugin_factory_t*, const clap_host_t* host, const char* id) -> const clap_plugin_t*
     {
-        if (!host || !clap_version_is_compatible (host->clap_version) || std::strcmp (id, descriptor.id)) return nullptr;
+        if (!host || !clap_version_is_compatible (host->clap_version) || !description() || std::strcmp (id, description()->id)) return nullptr;
         Instance* self = nullptr;
         try { self = new Instance; }
         catch (...) { return nullptr; }
         if (!self) return nullptr;
         self->host = host;
         self->plugin = {
-            &descriptor, self,
+            description(), self,
             [] (const clap_plugin_t*) { return true; },
             [] (const clap_plugin_t* p) { delete &instance (p); },
             [] (const clap_plugin_t*, double, uint32_t, uint32_t) { return true; },

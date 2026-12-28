@@ -4,13 +4,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rm
 import path from 'node:path';
 import { assertExportChild, runCmake, validateBuildIdentity } from './exportSecurity.mjs';
 
-export function panelId(guid) {
-  const key = String(guid ?? '').trim();
-  if (!key) throw new Error('Export requires a persistent panel GUID.');
-  // The wrapper derives its VST3 class ID from the CLAP ID. Neither may
-  // change when a panel gets a new title or publisher.
-  return 'org.conspire.panel.' + Buffer.from(key, 'utf8').toString('hex');
-}
+import { panelId } from './playerData.mjs';
+export { panelId };
 
 // Publish a populated directory atomically. A stale contender can only
 // unlink the exact owner it saw, never a subsequent exporter's marker.

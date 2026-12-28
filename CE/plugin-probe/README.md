@@ -132,3 +132,25 @@ wrapper derives the VST3 class ID from the GUID-based CLAP identifier.
 Reusing a GUID for a different panel will cause a collision. Compatibility
 with legacy template IDs has not been verified. Passing an explicit
 `--templates` selects the installed sidecar workflow.
+
+## Build installed templates
+
+Use a separate Ninja build directory with the same SDK and engine dependencies
+as a source export, and build the player web assets first.
+
+```sh
+cmake -S CE/plugin-probe -B build/templates -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSPIRE_TEMPLATE_PLAYER=ON
+cmake --build build/templates --target PanelProbe_clap PanelProbe_vst3 PanelPlayer
+node tools/scripts/export-panel-template.mjs prepared.conspire GUID --templates build/templates/plugins --out exports
+```
+
+Ship the three ConspireTemplate products in the installation's templates
+directory. The last command only needs Node, the installed scripts and shared
+identity helpers, the templates, the device profiles and a prepared export
+document. Give it a writable output directory separate from source exports.
+It prints a final EXPORT-RESULT line with absolute paths.
+
+Move the whole VST3 bundle, CLAP folder or standalone folder. Each needs
+panel.conspire, identity.json and profiles.json together. The VST3 stores
+these in Contents/Resources. The other two read them beside the binary.
+The source and installed paths derive the same plug-in IDs from the GUID.
