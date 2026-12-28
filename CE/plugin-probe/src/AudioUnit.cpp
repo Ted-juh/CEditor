@@ -2,11 +2,11 @@
 // devices, so its audio input is silence and the host receives silent stereo.
 #include <AudioToolbox/AudioToolbox.h>
 #include "AuPlayer.h"
+#include "AuEvents.h"
 #include "AuCocoa.h"
 #include <AudioUnit/AudioUnitUtilities.h>
 #include <algorithm>
 #include <cstdio>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -75,8 +75,7 @@ struct Unit : AudioComponentPlugInInterface
     UInt32 limit = 4096;
     double rate = 44100;
     std::vector<float> silence;
-    std::array<clap_event_midi_t, 512> midi {};
-    UInt32 queued = 0;
+    au::Events events;
 
     Unit() : AudioComponentPlugInInterface { openUnit, closeUnit, lookup, nullptr } {}
 
@@ -141,7 +140,7 @@ struct Unit : AudioComponentPlugInInterface
             u->player->deactivate (u->player);
             u->active = false;
         }
-        u->queued = 0;
+        u->events.clear();
         return noErr;
     }
 
@@ -162,17 +161,55 @@ struct Unit : AudioComponentPlugInInterface
         return noErr;
     }
 
-    // Immediate changes only. Do not advertise ramp scheduling.
-    static OSStatus writeParameter (Unit* u, UInt32 id, UInt32 scope, UInt32 element, Float32 value, UInt32)
-    {
-        if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
-        if (element) return kAudioUnitErr_InvalidElement;
-        return au::change (u->player, id, value) ? noErr : kAudioUnitErr_InvalidParameter;
-    }
-
     auto control (UInt32 id) const
     {
         return std::find_if (controls.begin(), controls.end(), [id] (const auto& c) { return c.id == id; });
+    }
+
+    static OSStatus validate (Unit* u, UInt32 id, UInt32 scope, UInt32 element, Float32 value, UInt32 offset)
+    {
+        if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+        if (element) return kAudioUnitErr_InvalidElement;
+        if (!std::isfinite (value) || u->control (id) == u->controls.end()) return kAudioUnitErr_InvalidParameter;
+        if (offset >= u->limit) return paramErr;
+        return noErr;
+    }
+
+    static OSStatus writeParameter (Unit* u, UInt32 id, UInt32 scope, UInt32 element, Float32 value, UInt32 offset)
+    {
+        if (auto err = validate (u, id, scope, element, value, offset)) return err;
+        // Zero-offset UI edits must also work while the transport is stopped.
+        if (!offset) return au::change (u->player, id, value) ? noErr : kAudioUnitErr_InvalidParameter;
+        if (!u->active) return kAudioUnitErr_Uninitialized;
+        return u->events.parameter (offset, id, value) ? noErr : kAudioUnitErr_CannotDoInCurrentContext;
+    }
+
+    static OSStatus schedule (Unit* u, const AudioUnitParameterEvent* changes, UInt32 count)
+    {
+        if (!u->active) return kAudioUnitErr_Uninitialized;
+        if (count && !changes) return paramErr;
+        if (count > u->events.available()) return kAudioUnitErr_CannotDoInCurrentContext;
+        // Check the whole batch before publishing any events. No ramp flag is advertised.
+        for (UInt32 i = 0; i < count; ++i)
+        {
+            const auto& c = changes[i];
+            if (c.eventType != kParameterEvent_Immediate) return paramErr;
+            const auto& v = c.eventValues.immediate;
+            if (auto err = validate (u, c.parameter, c.scope, c.element, v.value, v.bufferOffset)) return err;
+        }
+        for (UInt32 i = 0; i < count; ++i)
+        {
+            const auto& v = changes[i].eventValues.immediate;
+            u->events.parameter (v.bufferOffset, changes[i].parameter, v.value);
+        }
+        return noErr;
+    }
+
+    static OSStatus reset (Unit* u, UInt32, UInt32)
+    {
+        u->events.clear();
+        if (u->active) u->player->reset (u->player);
+        return noErr;
     }
 
     OSStatus savePreset (CFPropertyListRef* result)
@@ -341,10 +378,9 @@ struct Unit : AudioComponentPlugInInterface
     static OSStatus message (Unit* u, UInt32 status, UInt32 a, UInt32 b, UInt32 offset)
     {
         if (!u->active) return kAudioUnitErr_Uninitialized;
-        if (u->queued == u->midi.size() || offset >= u->limit) return paramErr;
-        u->midi[u->queued++] = {{sizeof (clap_event_midi_t), offset, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0},
-                                0, {uint8_t (status), uint8_t (a), uint8_t (b)}};
-        return noErr;
+        if (offset >= u->limit) return paramErr;
+        return u->events.midi (offset, uint8_t (status), uint8_t (a), uint8_t (b))
+            ? noErr : kAudioUnitErr_CannotDoInCurrentContext;
     }
 
     static OSStatus render (Unit* u, AudioUnitRenderActionFlags* flags, const AudioTimeStamp*,
@@ -363,11 +399,7 @@ struct Unit : AudioComponentPlugInInterface
             std::memset (buf.mData, 0, buf.mDataByteSize);
             channels[i] = static_cast<float*> (buf.mData);
         }
-        clap_input_events_t input { u,
-            [] (const clap_input_events_t* e) { return static_cast<Unit*> (e->ctx)->queued; },
-            [] (const clap_input_events_t* e, uint32_t i) -> const clap_event_header_t* {
-                return &static_cast<Unit*> (e->ctx)->midi[i].header;
-            } };
+        auto input = u->events.input (frames);
         clap_output_events_t output { nullptr,
             [] (const clap_output_events_t*, const clap_event_header_t*) { return true; } };
         clap_audio_buffer_t stereo { channels, nullptr, 2, 0, 3 };
@@ -379,7 +411,7 @@ struct Unit : AudioComponentPlugInInterface
         block.in_events = &input;
         block.out_events = &output;
         auto result = u->player->process (u->player, &block);
-        u->queued = 0;
+        u->events.advance (frames);
         if (flags) *flags |= kAudioUnitRenderAction_OutputIsSilence;
         return result == CLAP_PROCESS_ERROR ? kAudioUnitErr_CannotDoInCurrentContext : noErr;
     }
@@ -394,6 +426,8 @@ struct Unit : AudioComponentPlugInInterface
             case kAudioUnitGetPropertySelect: return reinterpret_cast<AudioComponentMethod> (get);
             case kAudioUnitSetPropertySelect: return reinterpret_cast<AudioComponentMethod> (set);
             case kAudioUnitGetParameterSelect: return reinterpret_cast<AudioComponentMethod> (readParameter);
+            case kAudioUnitResetSelect: return reinterpret_cast<AudioComponentMethod> (reset);
+            case kAudioUnitScheduleParametersSelect: return reinterpret_cast<AudioComponentMethod> (schedule);
             case kAudioUnitSetParameterSelect: return reinterpret_cast<AudioComponentMethod> (writeParameter);
             case kMusicDeviceMIDIEventSelect: return reinterpret_cast<AudioComponentMethod> (message);
             case kAudioUnitRenderSelect: return reinterpret_cast<AudioComponentMethod> (render);
