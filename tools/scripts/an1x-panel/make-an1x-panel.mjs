@@ -413,7 +413,7 @@ function boxOverflow(box, controls, originX, originY) {
   return out;
 }
 
-function buildStrip(strip, byId, { originX = 0, originY = 0, resolve = (p) => p }) {
+function buildStrip(strip, byId, { originX = 0, originY = 0, resolve = (p) => p, name = (n) => n }) {
   const controls = [];
   const missing = [];
   const overflow = [];
@@ -427,7 +427,7 @@ function buildStrip(strip, byId, { originX = 0, originY = 0, resolve = (p) => p 
       const x = originX + box.x + env.x;
       const y = originY + box.y + CONTENT_TOP + env.y;
       add(placeStatic(gaiaEnvelope({ stages: env.stages, width: env.w, height: env.h }),
-        `env_${env.bind}`, { x, y, w: env.w, h: env.h }));
+        name(`env_${env.bind}`), { x, y, w: env.w, h: env.h }));
     }
 
     if (box.grid) {
@@ -660,6 +660,9 @@ export function buildAn1xPanel() {
         originY: y + 18,
         // The one line that makes two scenes out of one drawing.
         resolve: (id) => (scene === 1 ? id : `scene2.${id}`),
+        // A control's name is its host lane's id: Scene 2's envelopes need names of their own, or
+        // the exported plug-in has two lanes with one id, which the exporter refuses.
+        name: (n) => (scene === 1 ? n : `${n}_scene2`),
       },
     );
     controls.push(...strip.controls);

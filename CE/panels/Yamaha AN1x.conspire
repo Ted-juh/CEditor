@@ -3274,10 +3274,10 @@
       "deviceParameterId": "scCmDepth16"
     },
     {
-      "id": "env_peg.value",
-      "label": "env_peg",
-      "controlName": "env_peg",
-      "path": "env_peg.value",
+      "id": "env_peg_scene2.value",
+      "label": "env_peg_scene2",
+      "controlName": "env_peg_scene2",
+      "path": "env_peg_scene2.value",
       "min": 0,
       "max": 1,
       "defaultValue": 0,
@@ -3894,10 +3894,10 @@
       "deviceParameterId": "scene2.scMixNoise"
     },
     {
-      "id": "env_feg.value",
-      "label": "env_feg",
-      "controlName": "env_feg",
-      "path": "env_feg.value",
+      "id": "env_feg_scene2.value",
+      "label": "env_feg_scene2",
+      "controlName": "env_feg_scene2",
+      "path": "env_feg_scene2.value",
       "min": 0,
       "max": 1,
       "defaultValue": 0,
@@ -4062,10 +4062,10 @@
       "deviceParameterId": "scene2.scFegVelocity"
     },
     {
-      "id": "env_aeg.value",
-      "label": "env_aeg",
-      "controlName": "env_aeg",
-      "path": "env_aeg.value",
+      "id": "env_aeg_scene2.value",
+      "label": "env_aeg_scene2",
+      "controlName": "env_aeg_scene2",
+      "path": "env_aeg_scene2.value",
       "min": 0,
       "max": 1,
       "defaultValue": 0,
@@ -11967,7 +11967,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"env_peg","id":"an1x_env_peg_328","controlType":"CustomComponent"},
+        "Core": {"name":"env_peg_scene2","id":"an1x_env_peg_scene2_328","controlType":"CustomComponent"},
         "Transform": {"x":32,"y":864,"width":92,"height":32},
         "Parts": {
           "_drawing": "a7c474cd"
@@ -13194,7 +13194,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"env_feg","id":"an1x_env_feg_426","controlType":"CustomComponent"},
+        "Core": {"name":"env_feg_scene2","id":"an1x_env_feg_scene2_426","controlType":"CustomComponent"},
         "Transform": {"x":1632,"y":922,"width":190,"height":40},
         "Parts": {
           "_drawing": "9c37eaf5"
@@ -13512,7 +13512,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"env_aeg","id":"an1x_env_aeg_451","controlType":"CustomComponent"},
+        "Core": {"name":"env_aeg_scene2","id":"an1x_env_aeg_scene2_451","controlType":"CustomComponent"},
         "Transform": {"x":2042,"y":922,"width":190,"height":40},
         "Parts": {
           "_drawing": "9c37eaf5"
