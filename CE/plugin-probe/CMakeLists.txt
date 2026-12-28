@@ -85,6 +85,11 @@ if(MINGW)
     set_target_properties(PanelProbe_vst3 PROPERTIES PREFIX "")
 endif()
 
+if(APPLE AND CE_VST_PANEL_PATH)
+    include(cmake/PanelAU.cmake)
+    return()
+endif()
+
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
         set(PANEL_WEB_DIST "${CMAKE_CURRENT_SOURCE_DIR}/../web/dist" CACHE PATH "Built player web files")

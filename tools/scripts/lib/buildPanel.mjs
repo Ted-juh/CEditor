@@ -61,6 +61,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
     ['clap', ['PanelProbe_clap', name + '.clap']],
     ['standalone', ['PanelPlayer', name + (process.platform === 'win32' ? '.exe' : '')]],
   ]);
+  if (process.platform === 'darwin') targets.set('au', ['PanelAU', name + '.component']);
   const selected = [...new Set(formats.map(f => typeof f === 'string' ? f : f.id))];
   if (!selected.length) throw new Error('Select at least one player format.');
   for (const format of selected)
@@ -80,6 +81,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
       '-DCMAKE_BUILD_TYPE=Release', '-DPANEL_REQUIRE_ENGINES=ON',
       '-DCE_VST_PANEL_PATH=' + payload, '-DPANEL_NAME=' + name, '-DPANEL_ID=' + id,
       '-DPANEL_VENDOR=' + vendor, '-DPANEL_VERSION=' + version,
+      ...(selected.includes('au') ? ['-DPANEL_AU_SUBTYPE=' + identity.auSubtype, '-DPANEL_AU_MANUFACTURER=' + manufacturerCode] : []),
       '-DCONSPIRE_PYTHON=' + (embedPython ? 'ON' : 'OFF'),
       '-DCONSPIRE_NATIVE_HANDLERS=' + (compileNative ? 'ON' : 'OFF')];
     runCmake(args, { env });
@@ -93,7 +95,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
       const src = path.join(build, 'plugins', filename);
       const temp = path.join(products, filename);
       const dest = assertExportChild(outDir, path.join(outDir, filename));
-      const bundle = format === 'vst3' || format === 'lv2';
+      const bundle = format === 'vst3' || format === 'lv2' || format === 'au';
       if (existsSync(dest) && statSync(dest).isDirectory() !== bundle)
         throw new Error('A different file or folder already occupies ' + dest);
       cpSync(src, temp, { recursive: bundle });

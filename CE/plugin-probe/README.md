@@ -420,3 +420,34 @@ PanelHost receives the latest position per block.
 With the UI closed, an instance worker dispatches script callbacks off
 the audio thread. MIDI from these scripts reaches a subsequent processing
 block. Opening the editor returns dispatch to the UI idle loop.
+
+## AUv2 on Apple silicon (first draft)
+
+Use the integrated checkout with the shared player engines, the SDKs listed above,
+Xcode command-line tools, CMake, Ninja and Node. From the repository root,
+with CE/web dependencies installed, build a separate test component for QA-08.
+The example uses the test GUID `qa08` and manufacturer `MdOp`.
+
+```sh
+mkdir -p build/au-test
+node tools/scripts/prepare-export-panel.mjs CE/qa/QA-08-export.conspire "$PWD/build/au-test/panel.conspire"
+cmake -S CE/plugin-probe -B build/au-test -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCE_VST_PANEL_PATH="$PWD/build/au-test/panel.conspire" -DPANEL_REQUIRE_ENGINES=ON \
+  -DPANEL_NAME=QA08 -DPANEL_ID=org.conspire.panel.71613038 \
+  -DPANEL_AU_SUBTYPE=E5rD -DPANEL_AU_MANUFACTURER=MdOp
+cmake --build build/au-test --target PanelAU
+codesign --verify --strict build/au-test/plugins/QA08.component
+```
+
+1. Quit the host. Copy the whole QA08.component into
+   `~/Library/Audio/Plug-Ins/Components/`. Keep any existing copy backed up outside that folder.
+2. Run `auval -v aumu E5rD MdOp`. If it is missing, log out and back in and retry.
+   Save the first failing section and the macOS version.
+3. If validation permits, open Logic or GarageBand, add a software instrument track
+   and choose Modus Operandi → QA08. Play a few MIDI notes and remove the instance.
+   This external-device panel produces silent stereo audio.
+
+The source exporter accepts an explicit `formats: ['au']` on macOS and prints the
+matching auval command at link time. This draft covers registration, short MIDI input
+and rendering. Host parameters, state and the Cocoa view are pending. Full validation
+has yet to run on a Mac.
