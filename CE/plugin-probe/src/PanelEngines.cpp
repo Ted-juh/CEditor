@@ -19,7 +19,7 @@ bool enabled (const cv::Value& v, const char* key = "enabled")
     return !flag || (flag->isBool() && flag->asBool());
 }
 
-cv::Array gather (const cv::Value& panel)
+cv::Array gather (const cv::Value& panel, cv::Array& controls)
 {
     cv::Array scripts;
     if (auto* policy = panel.find ("scripting"); policy && (!enabled (*policy) || !enabled (*policy, "runOnExport")))
@@ -42,6 +42,12 @@ cv::Array gather (const cv::Value& panel)
         auto* parts = control.find ("_children");
         if (!parts) return;
         auto* core = parts->find ("Core");
+        if (core)
+        {
+            auto name = field (*core, "name");
+            if (name.empty()) name = field (*core, "id");
+            if (!name.empty()) controls.emplace_back (name);
+        }
         if (auto* section = parts->find ("Scripts"); section && enabled (*section))
             add (*section, core ? field (*core, "id") : "");
         if (auto* children = parts->find ("Children"))
@@ -64,6 +70,7 @@ struct Player final : Engines
     unsigned read = 0;
     cv::Object panelSettings, localSettings;
     cv::Value dawState;
+    cv::Array controls;
     TimerManager timers;
     BridgeScriptHost bridge;
     ScriptRuntime runtime;
@@ -82,7 +89,7 @@ struct Player final : Engines
             event.set ("id", id);
             runtime.dispatchEvent ("onTimer", "", event);
         });
-        runtime.loadScripts (gather (panel));
+        runtime.loadScripts (gather (panel, controls));
         runtime.onPanelLoad();
         runtime.onPanelReady (true);
     }
@@ -124,14 +131,15 @@ struct Player final : Engines
         }
     }
 
-    void enqueue (Bytes bytes)
+    bool enqueue (Bytes bytes)
     {
-        if (bytes.empty() || bytes.front() < 128 || (bytes.size() > 3 && bytes.front() != 240)) return;
+        if (bytes.empty() || bytes.front() < 128 || (bytes.size() > 3 && bytes.front() != 240)) return false;
         unsigned slot = published.load();
-        if (slot - released.load() >= packets.size()) return;
+        if (slot - released.load() >= packets.size()) return false;
         packets[slot % packets.size()] = std::move (bytes);
         published.store (slot + 1);
         outputReady = true;
+        return true;
     }
 
     void drain (const clap_output_events_t* out) noexcept override
@@ -160,32 +168,51 @@ struct Player final : Engines
         }
     }
 
-    void profileWrite (const Parameter& param, double v)
+    // Script writes can address a profile parameter without a corresponding
+    // automatable control. Use the same codec as host automation.
+    bool writeDevice (const std::string& role, const std::string& key, cv::Value value)
     {
-        auto* profile = devices.find (param.role);
-        if (!profile || param.deviceKey.empty()) return;
+        auto* profile = devices.find (role.empty() ? "mainSynth" : role);
+        if (!profile || key.empty()) return false;
         auto* definitions = profile->find ("parameters");
         auto* recipes = profile->find ("messageRecipes");
-        if (!definitions || !recipes) return;
+        if (!definitions || !recipes) return false;
         for (auto& def : definitions->asArray())
         {
-            if (field (def, "id") != param.deviceKey) continue;
-            if (auto* access = def.find ("access"); access && !enabled (*access, "canWrite")) return;
-            cv::Value value (v);
+            if (field (def, "id") != key) continue;
+            if (auto* access = def.find ("access"); access && !enabled (*access, "canWrite")) return false;
             auto type = field (def, "type");
-            if (type == "boolean" || type == "momentary") value = v != 0;
+            if ((type == "boolean" || type == "momentary") && value.isNumber()) value = value.asNumber() != 0;
             for (auto& recipe : recipes->asArray())
             {
                 if (field (recipe, "id") != field (def, "messageRecipe")) continue;
                 using namespace conspire::device;
                 if (field (recipe, "kind") == "sysex")
-                    enqueue (sysexBytes (profile->asObject(), def.asObject(), recipe.asObject(), value));
-                else
-                    for (auto cc : controlChanges (profile->asObject(), def.asObject(), recipe.asObject(), value))
-                        enqueue (Bytes (cc.begin(), cc.end()));
-                return;
+                    return enqueue (sysexBytes (profile->asObject(), def.asObject(), recipe.asObject(), value));
+                auto messages = controlChanges (profile->asObject(), def.asObject(), recipe.asObject(), value);
+                // One producer. Reserve room for the entire paired CC or NRPN transaction.
+                if (messages.empty() || messages.size() > packets.size() - (published.load() - released.load()))
+                    return false;
+                for (auto cc : messages) enqueue (Bytes (cc.begin(), cc.end()));
+                return true;
             }
         }
+        return false;
+    }
+
+    void profileWrite (const Parameter& param, double v)
+    {
+        if (!param.deviceKey.empty()) writeDevice (param.role, param.deviceKey, v);
+    }
+
+    Parameter* resolve (const std::string& path)
+    {
+        for (auto& p : params)
+            if (path == p.path || path == p.key) return &p;
+        const auto full = path + ".value";
+        for (auto& p : params)
+            if (full == p.path || full == p.key) return &p;
+        return nullptr;
     }
 
     int timerPeriod() const override { return timers.isTicking() ? TimerManager::tickMs : 0; }
@@ -236,44 +263,58 @@ struct Player final : Engines
             for (auto& entry : store (scope)) keys.emplace_back (entry.first);
             return keys;
         };
+        cb.panelQuery = [this] (const std::string& kind, const cv::Value&) -> cv::Value
+        {
+            if (kind == "controls") return controls;
+            return {};
+        };
+        cb.deviceWrite = [this] (const std::string& key, const cv::Value& value, const std::string& role)
+        {
+            try { return writeDevice (role, key, value); }
+            catch (const std::exception& e)
+            {
+                std::fprintf (stderr, "Panel device write: %s\n", e.what());
+                return false;
+            }
+        };
+        cb.transmitsTo = [this] (const std::string& path)
+        {
+            auto* p = resolve (path);
+            return p && (!p->deviceKey.empty() || p->cc >= 0 || !p->kind.empty());
+        };
         cb.getValue = [this] (const std::string& path, const std::string& form) -> cv::Value
         {
-            for (auto& p : params)
-                if (path == p.path || path == p.key || p.path == path + ".value")
-                {
-                    double v = p.value.load();
-                    if (form == "normalizedValue") return (v - p.info.min_value) / (p.info.max_value - p.info.min_value);
-                    return v;
-                }
-            return {};
+            auto* p = resolve (path);
+            if (!p) return {};
+            double v = p->value.load();
+            if (form == "normalizedValue") return (v - p->info.min_value) / (p->info.max_value - p->info.min_value);
+            return v;
         };
         cb.setValue = [this] (const std::string& path, const cv::Value& value, bool transmit, const std::string& form)
         {
-            for (auto& p : params)
-                if (path == p.path || path == p.key || p.path == path + ".value")
+            auto* target = resolve (path);
+            if (!target) return;
+            auto& p = *target;
+            double v = doubleOf (value);
+            if (form == "normalizedValue") v = p.info.min_value + v * (p.info.max_value - p.info.min_value);
+            else if (value.isString())
+            {
+                const auto& text = value.asString();
+                auto label = std::find (p.labels.begin(), p.labels.end(), text);
+                if (label != p.labels.end()) v = p.info.min_value + (label - p.labels.begin());
+                else if (text == "on" || text == "true") v = p.info.max_value;
+                else if (text == "off" || text == "false") v = p.info.min_value;
+                else
                 {
-                    double v = doubleOf (value);
-                    if (form == "normalizedValue") v = p.info.min_value + v * (p.info.max_value - p.info.min_value);
-                    else if (value.isString())
-                    {
-                        const auto& text = value.asString();
-                        auto label = std::find (p.labels.begin(), p.labels.end(), text);
-                        if (label != p.labels.end()) v = p.info.min_value + (label - p.labels.begin());
-                        else if (text == "on" || text == "true") v = p.info.max_value;
-                        else if (text == "off" || text == "false") v = p.info.min_value;
-                        else
-                        {
-                            auto end = text.data() + text.size();
-                            auto parsed = std::from_chars (text.data(), end, v);
-                            if (parsed.ec != std::errc{} || parsed.ptr != end) return;
-                        }
-                    }
-                    if (!std::isfinite (v)) return;
-                    v = p.constrain (v);
-                    if (p.value.exchange (v) != v) scriptWrite = true;
-                    if (transmit) { p.pending.store (true); outputReady = true; profileWrite (p, p.value.load()); }
-                    return;
+                    auto end = text.data() + text.size();
+                    auto parsed = std::from_chars (text.data(), end, v);
+                    if (parsed.ec != std::errc{} || parsed.ptr != end) return;
                 }
+            }
+            if (!std::isfinite (v)) return;
+            v = p.constrain (v);
+            if (p.value.exchange (v) != v) scriptWrite = true;
+            if (transmit) { p.pending.store (true); outputReady = true; profileWrite (p, p.value.load()); }
         };
         cb.sendCC = [this] (int ch, int cc, const cv::Value& v)
         { enqueue ({uint8_t (0xaf + ch), uint8_t (cc), uint8_t (doubleOf (v))}); };

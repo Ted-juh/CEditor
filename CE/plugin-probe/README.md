@@ -167,3 +167,16 @@ the host. The VST3 wrapper clamps timer periods to at least 30 ms.
 Opening the editor stops the native clock so the page handles its own
 timers. On close, elapsed native intervals coalesce into one event per
 due timer. Stopping the last timer releases the clock.
+
+## Closed-editor panel and device scripts
+
+The shared script runtime can enumerate named controls in document order,
+including nested controls. Panel snapshots and restores use the values
+exposed as host parameters. A control without an exported value can still
+be enumerated, but its private page state is unavailable to the snapshot.
+
+Scripts can call `ce.device.write(id, value, role)` for a writable parameter
+in a bundled profile even if no panel control is bound to it. The default
+role is mainSynth. The resulting CC or SysEx messages go to the plug-in's
+MIDI output. A successful write means queued for the host, with no hardware
+acknowledgement implied.
