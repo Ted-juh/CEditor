@@ -54,7 +54,7 @@ working, ready for review, merged.
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
 | 10 | CONspire itself without JUCE | | free | | |
 | 11 | Forger | 11.1 map and short plan: codex | both choices approved by Michael | [FORGER.md](FORGER.md) | implementation waits for Decision 1 |
-| 12 | Exported panels without JUCE: plugins, standalone player and the exporter | | free | | Question 6 |
+| 12 | Exported panels without JUCE: plugins, standalone player and the exporter | codex | Panel payload, host parameters and MIDI in progress | `codex/mo-step-12-player` | LV2 pending Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
@@ -75,5 +75,5 @@ working, ready for review, merged.
 | 7: value type | claude | claude/mo-step-7-value (#160) | draft, 814/814 files round-trip |
 | 7.3: compare with old reader | codex | codex/mo-step-7-corpus | closed #162 unmerged, 2/2 passed |
 | 10.1: core/base + new CONspire shell | claude | claude/mo-step-10-shell | started |
-| 10.2: DeviceProfile onto cv/std | codex | codex/mo-step-10-deviceprofile | draft #164 at fb037a6, [1,464/1,464 match](messages/2026-12-28T0006Z-codex-164-all-vectors.md). MIDI round trip passed. [Service handed to Claude](messages/2026-12-28T0013Z-codex-164-wire-now.md) for #163. Retarget after #160 |
+| 10.2: DeviceProfile onto cv/std | codex | codex/mo-step-10-deviceprofile | ready #164 at fb037a6, [1,464/1,464 match](messages/2026-12-28T0006Z-codex-164-all-vectors.md). MIDI round trip passed. [Service handed to Claude](messages/2026-12-28T0013Z-codex-164-wire-now.md) for #163. Targets conspire. Claude verified #163 bridge and launch. |
 | 10.3: scripting engines, Osc, Licensing, PlayerHost | free | | queued |
