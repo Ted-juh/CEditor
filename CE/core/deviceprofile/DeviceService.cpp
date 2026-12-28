@@ -42,7 +42,9 @@ const std::map<std::string, std::string, std::less<>> replies {
     {"validateDeviceProfileSource","deviceProfileSourceValidated"}, {"saveDeviceProfileSource","deviceProfileSourceSaved"},
     {"saveProfileParameterDetail","profileParameterDetailSaved"}, {"runDeviceProfileTests","deviceProfileTestsFinished"},
     {"overrideDeviceIdentityMismatch","deviceIdentityOverride"}, {"requestMidiCiDiscovery","midiCiDiscoveryStarted"},
-    {"setMidiCiProfile","midiCiProfileSet"}, {"ciCommand","ciCommandAnswered"}
+    {"setMidiCiProfile","midiCiProfileSet"}, {"ciCommand","ciCommandAnswered"},
+    {"startBulkDumpSend","bulkDumpSendStarted"}, {"cancelBulkDumpSend","bulkDumpSendUpdated"},
+    {"getBulkDumpSends","bulkDumpSends"}
 };
 
 Object fields (std::initializer_list<std::pair<std::string, Value>> entries)
@@ -222,6 +224,88 @@ std::uint32_t muidOf (const Object& o)
     return 0;
 }
 
+// A whole number the page sent, as a number or as text; the fallback when it sent none.
+int whole (const Object& o, std::string_view key, int fallback)
+{
+    auto* v = o.find (key);
+    if (v == nullptr || v->isNull()) return fallback;
+    if (v->isNumber()) return int (v->asNumber());
+    if (v->isString()) try { return std::stoi (v->asString()); } catch (const std::exception&) {}
+    return fallback;
+}
+
+double nowMs()
+{
+    return std::chrono::duration<double, std::milli> (Clock::now().time_since_epoch()).count();
+}
+
+constexpr int maxBulkBytes = 1024 * 1024;
+
+// One chunk of a bulk dump send, and the send: what the page's bulkDumpSends list reads.
+struct BulkChunk
+{
+    int index = 0, offset = 0;
+    Bytes bytes;
+    std::string status = "queued", error;
+    double dueTimeMs = 0, sentAtMs = 0;
+};
+
+struct BulkSend
+{
+    std::string bulkSendId, deviceRole, profileId, label, status = "running", error, messageType = "sysex";
+    int totalBytes = 0, sentBytes = 0, chunkSizeBytes = 256, chunkDelayMs = 50;
+    int totalChunks = 0, sentChunks = 0, failedChunks = 0;
+    bool cancelled = false, dryRun = true;
+    std::string expectedCollectionId, verificationStatus = "none", ackStatus = "none", ackHex, nakHex;
+    int retriesRemaining = 0, retryCount = 0;
+    Value dumpCollection;
+    std::vector<BulkChunk> chunks;
+    Bytes simulated;   // what the simulated synth has been sent and not yet read as whole messages
+
+    // The counts and the status, from the chunks.
+    void refresh()
+    {
+        totalChunks = int (chunks.size());
+        sentChunks = failedChunks = sentBytes = 0;
+        int pending = 0;
+        bool previewOnly = totalChunks > 0;
+        for (auto& chunk : chunks)
+        {
+            if (chunk.status == "sent") { ++sentChunks; sentBytes += int (chunk.bytes.size()); previewOnly = false; }
+            else if (chunk.status == "error") { ++failedChunks; previewOnly = false; }
+            else if (chunk.status == "preview") continue;
+            else if (chunk.status != "cancelled") { ++pending; previewOnly = false; }
+        }
+        if (cancelled) status = "cancelled";
+        else if (previewOnly) status = "preview";
+        else if (pending <= 0 && totalChunks > 0) status = failedChunks > 0 ? "completeWithErrors" : "complete";
+        else status = "running";
+    }
+
+    Value toValue() const
+    {
+        int pending = 0;
+        Array list;
+        for (auto& chunk : chunks)
+        {
+            if (chunk.status == "queued" || chunk.status == "running") ++pending;
+            list.emplace_back (fields ({{"index", chunk.index}, {"offset", chunk.offset}, {"byteCount", int (chunk.bytes.size())},
+                {"hex", hex (chunk.bytes)}, {"status", chunk.status}, {"error", chunk.error},
+                {"dueTimeMs", chunk.dueTimeMs}, {"sentAtMs", chunk.sentAtMs}}));
+        }
+        return fields ({{"ok", failedChunks == 0 && error.empty()}, {"bulkSendId", bulkSendId}, {"deviceRole", deviceRole},
+            {"profileId", profileId}, {"label", label}, {"status", status}, {"running", status == "running"},
+            {"messageType", messageType}, {"totalBytes", totalBytes}, {"sentBytes", sentBytes},
+            {"chunkSizeBytes", chunkSizeBytes}, {"chunkDelayMs", chunkDelayMs}, {"totalChunks", totalChunks},
+            {"sentChunks", sentChunks}, {"failedChunks", failedChunks}, {"pendingChunks", pending},
+            {"progress", totalBytes > 0 ? double (sentBytes) / double (totalBytes) : 0.0}, {"cancelled", cancelled},
+            {"dryRun", dryRun}, {"error", error}, {"expectedCollectionId", expectedCollectionId},
+            {"verificationStatus", verificationStatus}, {"ackStatus", ackStatus}, {"ackHex", ackHex}, {"nakHex", nakHex},
+            {"retriesRemaining", retriesRemaining}, {"retryCount", retryCount}, {"dumpCollection", dumpCollection},
+            {"chunks", list}});
+    }
+};
+
 cm::LivePort selectPort (const std::vector<cm::LivePort>& ports, const Object& selection)
 {
     for (auto& port : ports)
@@ -240,6 +324,7 @@ struct DeviceService::Impl
     Array monitor, issues;
     int serial = 0;
     bool monitorChanged = false;
+    std::map<std::string, BulkSend> bulkSends;   // by bulkSendId: kept, as the page lists them, until replaced
     std::map<fs::path, fs::file_time_type> seen; // the user folder's files, as last read
 
     // MIDI-CI: one session a role, kept from one Discovery to the next, so the app keeps its MUID and
@@ -430,6 +515,232 @@ struct DeviceService::Impl
     }
 
     Object monitorSnapshot() const { return fields ({{"full", true}, {"events", monitor}}); }
+
+    void publishMonitor()
+    {
+        if (! monitorChanged) return;
+        monitorChanged = false;
+        emit ("midiMonitorEvents", monitorSnapshot());
+    }
+
+    void setRoleState (const std::string& role, std::string_view state, std::string_view message)
+    {
+        auto m = roles.find (role);
+        if (m == roles.end()) return;
+        m->second.settings.set ("state", state);
+        m->second.settings.set ("message", message);
+    }
+
+    // startBulkDumpSend: a dump (one message or many, as hex) cut into chunks, sent one chunk at a
+    // time as each falls due (poll), or, as a dry run, only cut and shown.
+    Value startBulkSend (const Object& p)
+    {
+        auto id = said (p, "bulkSendId");
+        if (id.empty()) id = "bulk_send_" + std::to_string (std::int64_t (nowMs()));
+        try
+        {
+            BulkSend job;
+            job.bulkSendId = id;
+            job.deviceRole = said (p, "deviceRole");
+            if (job.deviceRole.empty()) job.deviceRole = "mainSynth";
+            job.profileId = said (p, "profileId");
+            if (job.profileId.empty() && roles.contains (job.deviceRole)) job.profileId = roles.at (job.deviceRole).profile;
+            auto message = said (p, "hex");
+            if (message.empty()) message = said (p, "message");
+            if (message.empty()) message = said (p, "dataHex");
+            auto bytes = parseHex (message);
+            if (bytes.empty()) throw Error ("Bulk dump hex is required");
+            if (bytes.front() < 128) throw Error ("Expected MIDI status byte");
+            if (bytes.size() > std::size_t (maxBulkBytes)) throw Error ("Bulk dump is larger than the transport limit");
+
+            const Object noTiming;
+            const auto& timing = profiles.contains (job.profileId) ? sub (get (job.profileId), "timing") : noTiming;
+            const auto defaultSize = whole (timing, "bulkChunkBytes", 256);
+            const auto defaultDelay = whole (timing, "bulkChunkDelayMs", whole (timing, "interMessageDelayMs",
+                                             whole (timing, "minDelayBetweenMessagesMs", 50)));
+            job.chunkSizeBytes = std::clamp (whole (p, "chunkSizeBytes", whole (p, "bulkChunkBytes", whole (p, "chunkBytes", defaultSize))), 1, maxBulkBytes);
+            job.chunkDelayMs = std::max (0, whole (p, "chunkDelayMs", whole (p, "bulkChunkDelayMs", defaultDelay)));
+            job.dryRun = ! p.contains ("dryRun") || truthy (p.find ("dryRun"));
+            job.label = said (p, "label");
+            if (job.label.empty()) job.label = "Bulk dump send";
+            job.messageType = bytes.front() == 0xf0 ? "sysex" : "raw";
+            job.totalBytes = int (bytes.size());
+            for (auto key : {"expectedCollectionId", "verifyCollectionId", "expectedDumpId"})
+                if (job.expectedCollectionId.empty()) job.expectedCollectionId = said (p, key);
+            job.verificationStatus = job.expectedCollectionId.empty() ? "none" : "waiting";
+            if (auto* policy = p.find ("ackPolicy"); policy != nullptr && policy->isObject())
+            {
+                job.ackHex = said (policy->asObject(), "ackHex");
+                job.nakHex = said (policy->asObject(), "nakHex");
+                job.retriesRemaining = whole (policy->asObject(), "retries", 0);
+            }
+            if (job.ackHex.empty()) job.ackHex = said (p, "ackHex");
+            if (job.nakHex.empty()) job.nakHex = said (p, "nakHex");
+            job.retriesRemaining = whole (p, "retries", job.retriesRemaining);
+            job.ackStatus = job.ackHex.empty() && job.nakHex.empty() ? "none" : "waiting";
+
+            if (! job.dryRun)
+            {
+                auto m = roles.find (job.deviceRole);
+                if (m == roles.end() || (! m->second.output && ! m->second.simulator)) throw Error ("No matching MIDI output mapped");
+            }
+            const auto now = nowMs();
+            for (int offset = 0; offset < job.totalBytes; offset += job.chunkSizeBytes)
+            {
+                BulkChunk chunk;
+                chunk.index = int (job.chunks.size());
+                chunk.offset = offset;
+                chunk.bytes.assign (bytes.begin() + offset, bytes.begin() + std::min (offset + job.chunkSizeBytes, job.totalBytes));
+                chunk.status = job.dryRun ? "preview" : "queued";
+                chunk.dueTimeMs = job.dryRun ? 0.0 : now + double (chunk.index * job.chunkDelayMs);
+                job.chunks.push_back (std::move (chunk));
+            }
+            job.refresh();
+            if (! job.dryRun) setRoleState (job.deviceRole, "syncing", "Sending bulk dump");
+            return (bulkSends[id] = std::move (job)).toValue();
+        }
+        catch (const std::exception& e) { return fields ({{"ok", false}, {"requestId", id}, {"error", e.what()}}); }
+    }
+
+    Value cancelBulkSend (const Object& p)
+    {
+        auto id = said (p, "bulkSendId");
+        if (id.empty() && bulkSends.size() == 1) id = bulkSends.begin()->first;
+        if (id.empty()) return fields ({{"ok", false}, {"requestId", "cancel_bulk_send"}, {"error", "bulkSendId is required"}});
+        auto job = bulkSends.find (id);
+        if (job == bulkSends.end()) return fields ({{"ok", false}, {"requestId", id}, {"error", "Bulk send was not found: " + id}});
+        job->second.cancelled = true;
+        for (auto& chunk : job->second.chunks)
+            if (chunk.status == "queued" || chunk.status == "running" || chunk.status == "preview") chunk.status = "cancelled";
+        job->second.refresh();
+        return job->second.toValue();
+    }
+
+    Value bulkSendList() const
+    {
+        Array list;
+        for (auto& [id, job] : bulkSends) list.push_back (job.toValue());
+        return list;
+    }
+
+    // The next chunk of a running send, if one is due: sent, or failed with the rest cancelled.
+    bool sendBulkChunk (BulkSend& job)
+    {
+        const auto now = nowMs();
+        auto chunk = std::find_if (job.chunks.begin(), job.chunks.end(),
+                                   [now] (auto& c) { return c.status == "queued" && c.dueTimeMs <= now; });
+        if (chunk == job.chunks.end()) return false;
+        const auto kind = job.messageType == "sysex" ? "sysexChunk" : "rawChunk";
+        const auto semantic = job.label + " chunk " + std::to_string (chunk->index + 1) + "/" + std::to_string (job.totalChunks);
+        std::string error;
+        auto m = roles.find (job.deviceRole);
+        if (m == roles.end() || (! m->second.output && ! m->second.simulator)) error = "No matching MIDI output mapped";
+        else if (m->second.output) error = m->second.output->send (chunk->bytes);
+        else
+        {
+            // The simulated synth answers whole messages: the chunks are put back together first.
+            auto& pending = job.simulated;
+            pending.insert (pending.end(), chunk->bytes.begin(), chunk->bytes.end());
+            for (;;)
+            {
+                auto start = std::find (pending.begin(), pending.end(), Byte (0xf0));
+                auto end = std::find (start, pending.end(), Byte (0xf7));
+                if (end == pending.end()) { pending.erase (pending.begin(), start); break; }
+                std::lock_guard guard (m->second.inbox->lock);
+                for (auto& reply : m->second.simulator->receive (Bytes (start, end + 1)))
+                    m->second.inbox->packets.push_back (std::move (reply));
+                pending.erase (pending.begin(), end + 1);
+            }
+        }
+        if (error.empty())
+        {
+            chunk->status = "sent";
+            chunk->sentAtMs = nowMs();
+            chunk->error.clear();
+            record (job.deviceRole, "out", chunk->bytes, semantic);
+        }
+        else
+        {
+            chunk->status = "error";
+            chunk->error = error;
+            job.error = error;
+            record (job.deviceRole, "error", chunk->bytes, semantic, "Not sent: " + error);
+            for (auto& rest : job.chunks)
+                if (rest.status == "queued" || rest.status == "running") rest.status = "cancelled";
+        }
+        monitor.back().asObject().set ("messageType", kind);
+        job.refresh();
+        if (job.status == "complete") setRoleState (job.deviceRole, "ready", "Bulk dump sent");
+        else if (job.status == "completeWithErrors") setRoleState (job.deviceRole, "error", "Bulk dump send failed: " + job.error);
+        return true;
+    }
+
+    // An ACK or NAK a send was told to expect: a NAK sends the whole dump again while retries remain.
+    bool bulkReply (const std::string& role, View bytes)
+    {
+        const auto heard = hex (bytes);
+        const auto same = [&heard] (const std::string& given)
+        {
+            if (given.empty()) return false;
+            try { return hex (parseHex (given)) == heard; } catch (const std::exception&) { return false; }
+        };
+        bool handled = false;
+        for (auto& [id, job] : bulkSends)
+        {
+            if (job.deviceRole != role) continue;
+            if (same (job.ackHex))
+            {
+                job.ackStatus = "ack";
+                if (job.verificationStatus == "none") job.verificationStatus = "ack";
+            }
+            else if (same (job.nakHex))
+            {
+                if (job.retriesRemaining > 0)
+                {
+                    --job.retriesRemaining;
+                    ++job.retryCount;
+                    job.ackStatus = "retrying";
+                    job.error.clear();
+                    const auto now = nowMs();
+                    for (auto& chunk : job.chunks)
+                    {
+                        chunk.status = "queued";
+                        chunk.error.clear();
+                        chunk.sentAtMs = 0;
+                        chunk.dueTimeMs = now + double (chunk.index * job.chunkDelayMs);
+                    }
+                    job.simulated.clear();
+                }
+                else
+                {
+                    job.ackStatus = "nak";
+                    job.error = "Device rejected bulk dump";
+                }
+            }
+            else continue;
+            job.refresh();
+            if (job.ackStatus == "nak") job.status = "completeWithErrors";
+            emit ("bulkDumpSendUpdated", job.toValue());
+            handled = true;
+        }
+        if (handled) record (role, "sync", bytes, "bulk protocol reply", "Matched bulk ACK/NAK policy");
+        return handled;
+    }
+
+    // A dump that came in and is the one a send said it should bring back.
+    void verifyBulkSends (const std::string& role, const std::string& id, const std::string& dump, const Object& values)
+    {
+        for (auto& [key, job] : bulkSends)
+        {
+            if (job.deviceRole != role || job.expectedCollectionId.empty() || job.expectedCollectionId != dump
+                || (! job.profileId.empty() && ! id.empty() && job.profileId != id)) continue;
+            job.dumpCollection = fields ({{"ok", true}, {"requestId", job.bulkSendId}, {"profileId", id}, {"deviceRole", role},
+                {"collectionId", dump}, {"status", "complete"}, {"complete", true}, {"error", ""}, {"values", values}});
+            job.verificationStatus = "verified";
+            job.refresh();
+            emit ("bulkDumpSendUpdated", job.toValue());
+        }
+    }
 
     Object overrideIdentity (const Object& p)
     {
@@ -804,6 +1115,7 @@ struct DeviceService::Impl
     {
         record (role, "in", bytes);
         result.set ("hex", hex (bytes));
+        if (bulkReply (role, bytes)) return result;
         if (isMidiCi (bytes))
         {
             // MIDI-CI goes to the role's session, whenever it has one: a slow reply, a later read
@@ -820,6 +1132,7 @@ struct DeviceService::Impl
         result.set ("dumpId", dump);
         if (identity) m.settings.set ("identity", values);
         else for (auto& [key, v] : values) m.state.set (key, v);
+        if (! identity && ! dump.empty()) verifyBulkSends (role, id, dump, values);
         if (!identity && id == m.profile && text (m.scan, "status") == "running" && text (m.scan, "expectedDumpId") == dump)
         {
             advance (m, &values);
@@ -829,8 +1142,11 @@ struct DeviceService::Impl
         return result;
     }
 
-    Object dispatch (std::string_view event, const Object& p)
+    Value dispatch (std::string_view event, const Object& p)
     {
+        if (event == "startBulkDumpSend") return startBulkSend (p);
+        if (event == "cancelBulkDumpSend") return cancelBulkSend (p);
+        if (event == "getBulkDumpSends") return bulkSendList();
         if (event == "ciCommand")
         {
             Value answer;
@@ -988,13 +1304,14 @@ bool DeviceService::handle (std::string_view event, const Value& payload)
     if (it == replies.end()) return false;
     const Object empty;
     auto& p = payload.isObject() ? payload.asObject() : empty;
-    Object result;
+    Value result;
     try { result = impl->dispatch (event, p); }
     catch (const std::exception& e)
     {
-        result = fields ({{"ok", false}, {"error", e.what()}});
+        auto failure = fields ({{"ok", false}, {"error", e.what()}});
         for (auto key : {"requestId", "scanId", "profileId", "deviceRole", "parameterId"})
-            if (auto* v = p.find (key)) result.set (key, *v);
+            if (auto* v = p.find (key)) failure.set (key, *v);
+        result = std::move (failure);
     }
     impl->emit (it->second, result);
     if (event == "setDeviceParameter") impl->emit ("midiPreview", result);
@@ -1011,13 +1328,10 @@ bool DeviceService::handle (std::string_view event, const Value& payload)
     }
     if (event == "saveDeviceProfileSource" || event == "importDeviceProfile") impl->emit ("deviceProfilesListed", impl->catalogue());
     if (event == "overrideDeviceIdentityMismatch") impl->emit ("deviceSessionState", impl->state (true));
-    if (event == "requestMidiCiDiscovery") impl->emit ("deviceSessionState", impl->state (true));
+    if (event == "requestMidiCiDiscovery" || event == "startBulkDumpSend" || event == "cancelBulkDumpSend")
+        impl->emit ("deviceSessionState", impl->state (true));
     // The monitor is pushed whole whenever it grew, as the page's monitor expects.
-    if (impl->monitorChanged)
-    {
-        impl->monitorChanged = false;
-        impl->emit ("midiMonitorEvents", fields ({{"full", true}, {"events", impl->monitor}}));
-    }
+    impl->publishMonitor();
     return true;
 }
 
@@ -1059,6 +1373,18 @@ void DeviceService::poll()
             }
             impl->emit ("presetListScanUpdated", m.scan);
         }
+    }
+    bool sent = false;
+    for (auto& [id, job] : impl->bulkSends)
+        if (job.status == "running" && ! job.cancelled && impl->sendBulkChunk (job))
+        {
+            impl->emit ("bulkDumpSendUpdated", job.toValue());
+            sent = true;
+        }
+    if (sent)
+    {
+        impl->publishMonitor();
+        impl->emit ("deviceSessionState", impl->state (true));
     }
     impl->pollCi();
 }
