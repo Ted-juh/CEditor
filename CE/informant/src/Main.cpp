@@ -1,4 +1,4 @@
-// INFOrmant — a MIDI monitor. The first program of the Modus Operandi plan (step 3), on choc and libremidi alone.
+// INFOrmant — a MIDI monitor. The first program of the Modus Operandi plan (step 3), on choc and the native MIDI backend alone.
 //
 // A choc window holds a choc web view, which shows the Svelte page from CE/web (informant.html).
 // The page asks with window.informant_call(command, args); the program answers, and sends

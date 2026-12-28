@@ -1,8 +1,6 @@
 #include "MidiOutputs.h"
 #include "MidiInputs.h"
 
-#include <libremidi/libremidi.hpp>
-
 #include <algorithm>
 #include <variant>
 
@@ -137,7 +135,7 @@ std::string MidiOutputs::sendNow (std::span<const uint8_t> bytes)
         return sink (bytes);
     if (! out)
         return "not open";
-    return out->send (bytes);
+    return out->sendAndWait (bytes);
 }
 
 void MidiOutputs::install (std::unique_ptr<MidiSystem::Output> opened, Sink testSink)
@@ -180,7 +178,7 @@ std::string MidiOutputs::describeHeld (const std::string& label)
            " pick this one if you want it.";
 }
 
-std::string MidiOutputs::setApi (const std::string& name)
+std::string MidiOutputs::setApi (const std::string&)
 {
     close();
     system.reset();
@@ -188,15 +186,8 @@ std::string MidiOutputs::setApi (const std::string& name)
     problem.clear();
     held = false;
 
-    // As MidiInputs::setApi: the one asked for if it is built in; else the usual one; else the first.
-    const auto compiled = libremidi::available_apis();
-    auto isCompiled = [&] (libremidi::API a) { return std::find (compiled.begin(), compiled.end(), a) != compiled.end(); };
-    auto api = name.empty() ? libremidi::API::UNSPECIFIED : libremidi::get_compiled_api_by_name (name);
-    if (! isCompiled (api))
-        api = libremidi::midi1::default_api();
-    if (! isCompiled (api) && ! compiled.empty())
-        api = compiled.front();
-    apiName = std::string (libremidi::get_api_name (api));
+    const auto api = MidiSystem::defaultApi();
+    apiName = MidiSystem::apiName();
 
     MidiSystem::Callbacks callbacks;
     callbacks.outputsChanged = [this] { if (portsChanged) portsChanged(); };
@@ -205,7 +196,7 @@ std::string MidiOutputs::setApi (const std::string& name)
         problem = "it did not start";
     if (! problem.empty())
     {
-        problem = "The MIDI system \"" + std::string (libremidi::get_api_display_name (api))
+        problem = "The MIDI system \"" + MidiSystem::apiDisplayName()
                 + "\" cannot be used for the output: " + problem;
         return problem;
     }

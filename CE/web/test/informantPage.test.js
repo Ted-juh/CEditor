@@ -165,12 +165,11 @@ test("the editor's MIDI readers the page uses import none of the editor's stores
 
 test('the licences are read from the vendored libraries, whole', () => {
   const licences = readInformantLicences();
-  assert.deepEqual(licences.map((l) => l.name), ['choc', 'libremidi', 'WebView2Loader']);
+  assert.deepEqual(licences.map((l) => l.name), ['choc', 'WebView2Loader']);
   assert.match(licences[0].text, /ISC|Permission to use, copy, modify/);
-  assert.match(licences[1].text, /RtMidi/);
-  assert.match(licences[2].text, /^Microsoft WebView2Loader\.dll redistributable file license:/);
-  assert.match(licences[2].text, /POSSIBILITY OF SUCH DAMAGE\.$/);
-  assert.ok(licences[2].text.length < 4000, 'only the licence, not the DLL beside it');
+  assert.match(licences[1].text, /^Microsoft WebView2Loader\.dll redistributable file license:/);
+  assert.match(licences[1].text, /POSSIBILITY OF SUCH DAMAGE\.$/);
+  assert.ok(licences[1].text.length < 4000, 'only the licence, not the DLL beside it');
 });
 
 test("INFOrmant is not one of CONspire's pages", () => {

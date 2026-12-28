@@ -3478,7 +3478,7 @@ cm::MidiSystem* InstrumentHostService::midiDevices()
             });
         };
         std::string problem;
-        midiSystem = cm::MidiSystem::libremidi() (cm::MidiSystem::defaultApi(), "HoSTage", std::move (callbacks), problem);
+        midiSystem = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "HoSTage", std::move (callbacks), problem);
     }
     return midiSystem.get();
 }

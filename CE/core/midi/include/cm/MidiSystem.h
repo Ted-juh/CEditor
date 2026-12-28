@@ -2,12 +2,9 @@
 //
 // MidiInputs and MidiOutputs list ports, hear when ports come and go, open an input that calls back
 // with each message, and open an output to send to. That is all they ask of a MIDI system, and it is
-// all this interface has. MidiSystem.cpp fills it with libremidi (WinMM, ALSA, CoreMIDI);
+// all this interface has. MidiSystem.cpp fills it with native code (WinMM, ALSA, CoreMIDI);
 // cm/TestMidiSystem.h fills it with ports of our own in the same process, so the tests can make
 // ports appear, go and come back, and carry MIDI both ways, on any machine and without timing luck.
-//
-// Which MIDI system ("API") is used is still chosen by name, as libremidi names them (MidiInputs::
-// setApi); a Factory opens the chosen one.
 
 #pragma once
 
@@ -47,6 +44,9 @@ public:
     public:
         virtual ~Output() = default;
         virtual std::string send (std::span<const uint8_t>) = 0;
+        // For callers already on a dedicated send thread that need the driver result.
+        virtual std::string sendAndWait (std::span<const uint8_t> bytes) { return send (bytes); }
+        virtual void cancelSend() {}
     };
 
     using OnMessage = std::function<void (std::vector<uint8_t>&&)>;     // on a MIDI thread; the bytes are the callee's
@@ -61,13 +61,15 @@ public:
     virtual std::unique_ptr<Input> openInput (const LivePort&, OnMessage, std::string& detail) = 0;
     virtual std::unique_ptr<Output> openOutput (const LivePort&, std::string& detail) = 0;
 
-    /** Opens a MIDI system by its libremidi API number. `clientName` is what other programs see.
+    /** Opens a MIDI system by its API number. `clientName` is what other programs see.
         Returns nothing, and `problem` says why, when the system cannot be used. */
     using Factory = std::function<std::unique_ptr<MidiSystem> (int api, const std::string& clientName,
                                                                Callbacks, std::string& problem)>;
 
-    /** The real thing: libremidi. */
-    static Factory libremidi();
+    static Factory native();
+    static std::unique_ptr<MidiSystem> offline();
+    static std::string apiName();
+    static std::string apiDisplayName();
 
     /** The API a program opens when the person has chosen none: the system's usual one. */
     static int defaultApi();

@@ -57,7 +57,7 @@ namespace
             try
             {
                 std::string problem;
-                system = cm::MidiSystem::libremidi() (cm::MidiSystem::defaultApi(), "HoSTage", {}, problem);
+                system = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "HoSTage", {}, problem);
             }
             catch (...) { system.reset(); }
         }
