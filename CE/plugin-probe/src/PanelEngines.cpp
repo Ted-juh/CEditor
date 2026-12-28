@@ -1,3 +1,4 @@
+#include <map>
 #include <optional>
 #include "PanelHost.h"
 #include "BridgeScriptHost.h"
@@ -68,6 +69,9 @@ struct Player final : Engines
 {
     std::deque<Parameter>& params;
     cv::Value devices = cv::parse (profiles());
+    // Native device state is per instance and role, independent of control
+    // defaults and DAW recall. Reads never send a query to the instrument.
+    std::map<std::string, cv::Object> deviceState;
     std::array<Bytes, 512> packets;
     std::atomic<unsigned> published {}, released {};
     unsigned read = 0;
@@ -388,6 +392,8 @@ struct Player final : Engines
             // Unrelated SysEx and failed checksums still reach onSysexIn.
             return;
         }
+        auto& state = deviceState["mainSynth"];
+        for (auto& [key, value] : values) state.set (key, value);
         fillControls (values);
         InboundScope inbound (runtime);
         cv::Object info;
@@ -408,7 +414,8 @@ struct Player final : Engines
     // automatable control. Use the same codec as host automation.
     bool writeDevice (const std::string& role, const std::string& key, cv::Value value)
     {
-        auto* profile = devices.find (role.empty() ? "mainSynth" : role);
+        const auto target = role.empty() ? "mainSynth" : role;
+        auto* profile = devices.find (target);
         if (!profile || key.empty()) return false;
         auto* definitions = profile->find ("parameters");
         auto* recipes = profile->find ("messageRecipes");
@@ -424,12 +431,20 @@ struct Player final : Engines
                 if (field (recipe, "id") != field (def, "messageRecipe")) continue;
                 using namespace conspire::device;
                 if (field (recipe, "kind") == "sysex")
-                    return enqueue (sysexBytes (profile->asObject(), def.asObject(), recipe.asObject(), value));
-                auto messages = controlChanges (profile->asObject(), def.asObject(), recipe.asObject(), value);
-                // One producer. Reserve room for the entire paired CC or NRPN transaction.
-                if (messages.empty() || messages.size() > packets.size() - (published.load() - released.load()))
-                    return false;
-                for (auto cc : messages) enqueue (Bytes (cc.begin(), cc.end()));
+                {
+                    if (!enqueue (sysexBytes (profile->asObject(), def.asObject(), recipe.asObject(), value)))
+                        return false;
+                }
+                else
+                {
+                    auto messages = controlChanges (profile->asObject(), def.asObject(), recipe.asObject(), value);
+                    // Reserve room for the entire paired CC or NRPN transaction.
+                    if (messages.empty() || messages.size() > packets.size() - (published.load() - released.load()))
+                        return false;
+                    for (auto cc : messages)
+                        if (!enqueue (Bytes (cc.begin(), cc.end()))) return false;
+                }
+                deviceState[target].set (key, value);
                 return true;
             }
         }
@@ -656,7 +671,15 @@ struct Player final : Engines
         cb.deviceQuery = [this] (const std::string& query, const cv::Value& payload) -> cv::Value
         {
             auto role = field (payload, "role");
-            auto* profile = devices.find (role.empty() ? "mainSynth" : role);
+            if (role.empty()) role = "mainSynth";
+            if (query == "read")
+            {
+                auto it = deviceState.find (role);
+                if (it == deviceState.end()) return {};
+                auto* value = it->second.find (field (payload, "id"));
+                return value ? *value : cv::Value {};
+            }
+            auto* profile = devices.find (role);
             if (!profile) return {};
             if (query == "parameters" || query == "parameter")
                 return profileParameters (*profile, payload, query == "parameter");
