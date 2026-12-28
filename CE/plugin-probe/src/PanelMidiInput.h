@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <vector>
 
 namespace baked
@@ -35,6 +36,20 @@ class MidiInput
 public:
     bool accept (const clap_event_header_t& h) noexcept
     {
+        // The VST3 wrapper sends note events even on a MIDI 1 port.
+        // Preserve a zero-velocity note-on as a note-on in MIDI 1.
+        if ((h.type == CLAP_EVENT_NOTE_ON || h.type == CLAP_EVENT_NOTE_OFF)
+            && h.size >= sizeof (clap_event_note_t))
+        {
+            auto& note = reinterpret_cast<const clap_event_note_t&> (h);
+            if (note.port_index != 0 || note.channel < 0 || note.channel > 15
+                || note.key < 0 || note.key > 127 || !std::isfinite (note.velocity)) return false;
+            bool on = h.type == CLAP_EVENT_NOTE_ON;
+            auto velocity = std::lround (std::clamp (note.velocity, 0.0, 1.0) * 127);
+            const uint8_t data[] = { uint8_t ((on ? 0x90 : 0x80) | note.channel), uint8_t (note.key),
+                                     uint8_t (on && !velocity ? 1 : velocity) };
+            return push (data, sizeof data);
+        }
         if (h.type == CLAP_EVENT_MIDI && h.size >= sizeof (clap_event_midi_t))
         {
             auto& m = reinterpret_cast<const clap_event_midi_t&> (h);
