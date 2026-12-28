@@ -194,6 +194,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
     result.producesMidi = boolOf (propOr (value, "producesMidi", false));
     result.midiEffect = boolOf (propOr (value, "midiEffect", false));
     result.hasEditor = boolOf (propOr (value, "hasEditor", false));
+    result.editorNote = firstCharacters (textOf (prop (value, "editorNote")), 512);
     result.supportsDouble = boolOf (propOr (value, "doublePrecision", false));
     result.crashDumpsAvailable = boolOf (propOr (value, "crashDumpsAvailable", false));
     result.crashDumpError = firstCharacters (textOf (prop (value, "crashDumpError")), 512);
@@ -1050,13 +1051,14 @@ bool IsolatedPluginProxy::sendEditorOpen (std::int64_t hostWindow)
 bool IsolatedPluginProxy::sendEditorStatus (std::string& stateOut, std::int64_t& nativeHandleOut,
                                             int& widthOut, int& heightOut, int& stallMsOut,
                                             int& workerOpenMsOut, bool& reusedOut,
-                                            int& prewarmMsOut, bool& prewarmedOut)
+                                            int& prewarmMsOut, bool& prewarmedOut, bool* resizableOut)
 {
     stateOut.clear();
     nativeHandleOut = 0;
     widthOut = heightOut = stallMsOut = workerOpenMsOut = prewarmMsOut = 0;
     reusedOut = false;
     prewarmedOut = false;
+    if (resizableOut != nullptr) *resizableOut = false;
     Bytes reply;
     std::string error;
     if (! request (MessageType::editorResize, {}, MessageType::editorResize, reply, 1000, error))
@@ -1076,6 +1078,7 @@ bool IsolatedPluginProxy::sendEditorStatus (std::string& stateOut, std::int64_t&
     reusedOut = boolOf (propOr (json, "reused", false));
     prewarmMsOut = intOf (propOr (json, "prewarmDurationMs", 0));
     prewarmedOut = boolOf (propOr (json, "prewarmed", false));
+    if (resizableOut != nullptr) *resizableOut = boolOf (propOr (json, "resizable", false));
     return true;
 }
 

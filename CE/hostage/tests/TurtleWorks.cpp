@@ -282,12 +282,50 @@ void installed()
 }
 } // namespace
 
+/** What the worker says of an LV2 plug-in whose window it cannot show. */
+void uiRefusals()
+{
+    const std::string ui = lv2::uri::ui;
+   #if defined (_WIN32)
+    const std::string native = ui + "WindowsUI", foreign = ui + "X11UI", foreignName = "X11UI";
+   #elif defined (__APPLE__)
+    const std::string native = ui + "CocoaUI", foreign = ui + "X11UI", foreignName = "X11UI";
+   #else
+    const std::string native = ui + "X11UI", foreign = ui + "WindowsUI", foreignName = "WindowsUI";
+   #endif
+    const auto plugin = [] (std::vector<lv2::UiInfo> uis) { lv2::PluginInfo p; p.uis = std::move (uis); return p; };
+    const auto uiOf = [] (const std::string& type, fs::path binary = {}, std::vector<std::string> required = {})
+    {
+        lv2::UiInfo u;
+        u.type = type;
+        u.binary = std::move (binary);
+        u.requiredFeatures = std::move (required);
+        return u;
+    };
+    // Any file stands in for the UI's library: it is not opened to decide.
+    const auto library = fs::path (__FILE__);
+
+    check (lv2::uiRefusal (plugin ({})).empty(), "a plug-in with no UI is not refused a window: it has none");
+    check (lv2::uiRefusal (plugin ({ uiOf (ui + "GtkUI") })) == "This plug-in's window needs Gtk, which HoSTage does not load",
+           "a Gtk UI is refused, saying so");
+    check (lv2::uiRefusal (plugin ({ uiOf (ui + "Qt5UI"), uiOf (ui + "Gtk3UI") })) == "This plug-in's window needs Gtk or Qt, which HoSTage does not load",
+           "a Qt UI and a Gtk 3 one");
+    check (lv2::uiRefusal (plugin ({ uiOf (foreign, library) })).find (foreignName) != std::string::npos,
+           "another system's UI is named: " + lv2::uiRefusal (plugin ({ uiOf (foreign, library) })));
+    check (lv2::uiRefusal (plugin ({ uiOf (native, library, { "http://example.org/needs#this" }) }))
+               == "This plug-in's window needs http://example.org/needs#this, which HoSTage does not supply",
+           "a UI needing a feature HoSTage lacks names it");
+    check (lv2::uiRefusal (plugin ({ uiOf (ui + "GtkUI"), uiOf (native, library, { ui + "parent", ui + "resize", ui + "portSubscribe" }) })).empty(),
+           "a UI this system shows, beside a Gtk one, is not refused");
+}
+
 int main()
 {
     syntax();
     iris();
     bundle();
     installed();
+    uiRefusals();
     std::printf ("%s\n", failures == 0 ? "all passed" : "FAILED");
     return failures == 0 ? 0 : 1;
 }

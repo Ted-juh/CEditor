@@ -170,6 +170,7 @@ cv::Value createMetadata (HostedPlugin& processor, bool crashDumpsAvailable,
     object.set ("producesMidi", processor.producesMidi());
     object.set ("midiEffect", processor.isMidiEffect());
     object.set ("hasEditor", processor.hasEditor());
+    object.set ("editorNote", firstCharacters (processor.editorUnavailableReason(), 512));
     object.set ("latencySamples", processor.latencySamples());
     object.set ("tailSeconds", processor.tailSeconds());
     object.set ("doublePrecision", processor.supportsDouble());
@@ -596,13 +597,14 @@ public:
 
     /** Control thread. Reads what the message thread last published; never blocks. */
     void status (State& stateOut, std::int64_t& handleOut, int& widthOut, int& heightOut,
-                 int& openDurationOut, bool& reusedOut, int& prewarmDurationOut,
+                 bool& resizableOut, int& openDurationOut, bool& reusedOut, int& prewarmDurationOut,
                  bool& prewarmedOut) const noexcept
     {
         stateOut = state.load (std::memory_order_acquire);
         handleOut = handle.load (std::memory_order_acquire);
         widthOut = width.load (std::memory_order_acquire);
         heightOut = height.load (std::memory_order_acquire);
+        resizableOut = resizable.load (std::memory_order_acquire);
         openDurationOut = openDurationMs.load (std::memory_order_acquire);
         reusedOut = reused.load (std::memory_order_acquire);
         prewarmDurationOut = prewarmDurationMs.load (std::memory_order_acquire);
@@ -664,10 +666,12 @@ public:
     }
 
 private:
-    // The editor's frame: sized BY the editor, never the other way round. A vendor GUI that
-    // resizes itself takes the frame with it and the new size is published for Hostage's
-    // next poll. Hostage may also size the child window directly; the editor is left at its
-    // own size and clipped rather than squeezed.
+    // The editor's frame, sized both ways. A vendor GUI that resizes itself takes the frame with
+    // it, and the new size is published for HoSTage's next poll. A frame sized by someone else
+    // (the user dragging it, or HoSTage sizing the window it sits in) gives that size to a view
+    // that can follow it (HostedEditor::followFrameSize); when the view chooses a size of its own
+    // from it, the frame snaps to that. A view that cannot follow has a frame of a fixed size,
+    // and one sized all the same goes back to the view's size.
     // ported: was a GUI component of the old framework holding the editor component; it is a
     // native window of ours (EditorFrame) holding the plug-in's view now.
     struct Frame
@@ -690,9 +694,11 @@ private:
             editor->size (w, h);
             if (! window.create (parent, w, h, owner.processor.name()))
                 return false;
+            window.onResized = [this] (int width, int height) { hostResized (width, height); };
             if (! editor->attach (window.handle()))
                 return false;
             editor->size (w, h);
+            takeResizable();
             resized (w, h);
             return true;
         }
@@ -705,10 +711,21 @@ private:
                 return false;
             int w = 0, h = 0;
             editor->size (w, h);
+            takeResizable();
             resized (w, h);
             return true;
         }
 
+        /** Whether the user may size the frame: the view's word, asked once it is attached. */
+        void takeResizable()
+        {
+            const bool canResize = editor != nullptr && editor->resizable();
+            window.setResizable (canResize);
+            owner.resizable.store (canResize, std::memory_order_release);
+        }
+
+        // The view asked for a size (VST3's resizeView, CLAP's request_resize, LV2's ui:resize):
+        // the frame takes it. Its own event for that size is not reported back (EditorFrame).
         void resized (int w, int h)
         {
             contentWidth = std::max (1, w);
@@ -717,10 +734,40 @@ private:
             owner.publishSize();
         }
 
+        // The frame was given a size by someone else: the user dragged it, or HoSTage sized the
+        // window it sits in. A view that can follow is given it, and the frame snaps to the size
+        // it chose when that is another; a view that cannot keeps its own, and the frame goes
+        // back to it.
+        void hostResized (int w, int h)
+        {
+            if (editor == nullptr || following || (w == contentWidth && h == contentHeight))
+                return;
+            const int beforeWidth = contentWidth, beforeHeight = contentHeight;
+            int takenWidth = w, takenHeight = h;
+            following = true;
+            const bool follows = window.isResizable() && editor->followFrameSize (takenWidth, takenHeight);
+            following = false;
+            // A view that asked for a size of its own while it took this one (resized() above, from
+            // inside onSize or set_size) has had the frame sized to it already; that one stands.
+            if (contentWidth != beforeWidth || contentHeight != beforeHeight)
+                return;
+            if (! follows)
+            {
+                takenWidth = contentWidth;
+                takenHeight = contentHeight;
+            }
+            contentWidth = std::max (1, takenWidth);
+            contentHeight = std::max (1, takenHeight);
+            if (contentWidth != w || contentHeight != h)
+                window.setSize (contentWidth, contentHeight);   // snapped to the view's choice
+            owner.publishSize();
+        }
+
         WorkerEditorController& owner;
         worker::EditorFrame window;
         std::unique_ptr<worker::HostedEditor> editor;
         int contentWidth = 1, contentHeight = 1;
+        bool following = false;   // inside followFrameSize: a size reported then is the view's own doing
     };
 
     void prewarmOnMessageThread()
@@ -851,6 +898,7 @@ private:
     std::atomic<std::int64_t> handle { 0 };
     std::atomic<int> width { 0 };
     std::atomic<int> height { 0 };
+    std::atomic<bool> resizable { false };
     std::atomic<int> openDurationMs { 0 };
     std::atomic<bool> reused { false };
     std::atomic<int> prewarmDurationMs { 0 };
@@ -1212,7 +1260,12 @@ private:
             const auto hostWindow = jsonError.empty() && json.isObject()
                 ? int64Of (propOr (json, "hostWindow", 0)) : (std::int64_t) 0;
             // The bare acknowledgement means "started"; editorResize reports the outcome.
-            if (! editor.open (hostWindow))
+            if (! processor.hasEditor())
+            {
+                const auto note = processor.editorUnavailableReason();
+                reply = errorReply (generation, requestId, ! note.empty() ? note : "This plug-in has no window of its own");
+            }
+            else if (! editor.open (hostWindow))
                 reply = errorReply (generation, requestId, "no host window to show the editor in");
         }
         else if (message.type == MessageType::editorPrewarm)
@@ -1229,8 +1282,8 @@ private:
             WorkerEditorController::State state {};
             std::int64_t handle = 0;
             int width = 0, height = 0, openDurationMs = 0, prewarmDurationMs = 0;
-            bool reused = false, prewarmed = false;
-            editor.status (state, handle, width, height, openDurationMs, reused,
+            bool resizable = false, reused = false, prewarmed = false;
+            editor.status (state, handle, width, height, resizable, openDurationMs, reused,
                            prewarmDurationMs, prewarmed);
             cv::Object object;
             object.set ("state", state == WorkerEditorController::State::ready   ? "ready"
@@ -1240,6 +1293,7 @@ private:
             object.set ("hwnd", static_cast<long long> (handle));
             object.set ("width", width);
             object.set ("height", height);
+            object.set ("resizable", resizable);
             object.set ("openDurationMs", openDurationMs);
             object.set ("reused", reused);
             object.set ("prewarmDurationMs", prewarmDurationMs);

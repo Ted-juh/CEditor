@@ -37,6 +37,22 @@ bool withoutXErrors (Display* display, Work&& work)
     return lastXError == 0;
 }
 
+/** A window of its own: its smallest and largest size are `width` x `height` when it is a fixed
+    size, which a window manager takes as no border to drag; any size from 1 x 1 when not. */
+void setSizeHints (Display* display, Window window, bool fixed, int width, int height)
+{
+    XSizeHints hints {};
+    hints.flags = PMinSize;
+    hints.min_width = hints.min_height = 1;
+    if (fixed)
+    {
+        hints.flags |= PMaxSize;
+        hints.min_width = hints.max_width = std::max (1, width);
+        hints.min_height = hints.max_height = std::max (1, height);
+    }
+    XSetWMNormalHints (display, window, &hints);
+}
+
 bool windowExists (Display* display, Window window)
 {
     XWindowAttributes attributes {};
@@ -67,14 +83,23 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
     if (made == 0)
         return false;
     window = made;
+    knownWidth = std::max (1, width);
+    knownHeight = std::max (1, height);
+    ownSizes.clear();
+    resizable = false;
+    topLevel = parentWindow == DefaultRootWindow (display);
     XSelectInput (display, made, StructureNotifyMask | ExposureMask);
-    if (parentWindow == DefaultRootWindow (display))
+    if (topLevel)
     {
         XStoreName (display, made, title.c_str());
         auto deleteAtom = XInternAtom (display, "WM_DELETE_WINDOW", False);
         XSetWMProtocols (display, made, &deleteAtom, 1);
     }
-    MessageLoop::instance().watchWindow (made, [] (const XEvent&) {});
+    MessageLoop::instance().watchWindow (made, [this] (const XEvent& event)
+    {
+        if (event.type == ConfigureNotify && event.xconfigure.window == static_cast<Window> (window))
+            sizeChanged (event.xconfigure.width, event.xconfigure.height);
+    });
     XMapWindow (display, made);
     XSync (display, False);
     return true;
@@ -110,11 +135,33 @@ void EditorFrame::setSize (int width, int height)
 {
     auto* display = MessageLoop::instance().display();
     if (window == 0 || display == nullptr) return;
+    width = std::max (1, width);
+    height = std::max (1, height);
+    // X sends a ConfigureNotify only for a size that changes. The size the window will have once
+    // our requests on the way are done (the last of them, or the one it has) asked again would
+    // change nothing, and its entry would wait for an event that never comes, then swallow the
+    // next drag to that size: it is not asked.
+    const auto expected = ownSizes.empty() ? std::pair<int, int> { knownWidth, knownHeight } : ownSizes.back();
+    if (expected == std::pair<int, int> { width, height }) return;
+    // Its ConfigureNotify comes back later, after any other size asked in between; this one is
+    // ours, and is told apart from a size the user or HoSTage gave the window by being on this list.
+    if (ownSizes.size() >= 32) ownSizes.erase (ownSizes.begin());
+    ownSizes.emplace_back (width, height);
     withoutXErrors (display, [&]
     {
-        XResizeWindow (display, static_cast<Window> (window), static_cast<unsigned> (std::max (1, width)),
-                       static_cast<unsigned> (std::max (1, height)));
+        // A fixed size moves with the plug-in's own request; the window manager holds it there.
+        if (topLevel && ! resizable)
+            setSizeHints (display, static_cast<Window> (window), true, width, height);
+        XResizeWindow (display, static_cast<Window> (window), static_cast<unsigned> (width), static_cast<unsigned> (height));
     });
+}
+
+void EditorFrame::setResizable (bool canResize)
+{
+    resizable = canResize;
+    auto* display = MessageLoop::instance().display();
+    if (window == 0 || display == nullptr || ! topLevel) return;
+    withoutXErrors (display, [&] { setSizeHints (display, static_cast<Window> (window), ! canResize, knownWidth, knownHeight); });
 }
 
 void EditorFrame::setVisible (bool visible)
@@ -232,6 +279,9 @@ namespace
 {
 LRESULT CALLBACK frameProc (HWND window, UINT message, WPARAM w, LPARAM l)
 {
+    if (message == WM_SIZE)
+        if (auto* frame = reinterpret_cast<EditorFrame*> (GetWindowLongPtrW (window, GWLP_USERDATA)))
+            frame->sizeChanged (LOWORD (l), HIWORD (l));
     if (message == WM_ERASEBKGND)
     {
         RECT area;
@@ -256,6 +306,17 @@ const wchar_t* frameClass()
     }();
     return name;
 }
+
+/** The window's whole size for an inside of `width` x `height`: a window of its own has a
+    caption and a border around it, a child none. */
+SIZE outerSize (HWND window, int width, int height)
+{
+    RECT r { 0, 0, std::max (1, width), std::max (1, height) };
+    const auto style = static_cast<DWORD> (GetWindowLongPtrW (window, GWL_STYLE));
+    if ((style & WS_CHILD) == 0)
+        AdjustWindowRectEx (&r, style, FALSE, static_cast<DWORD> (GetWindowLongPtrW (window, GWL_EXSTYLE)));
+    return { r.right - r.left, r.bottom - r.top };
+}
 }
 
 bool EditorFrame::create (std::uintptr_t parent, int width, int height, const std::string&)
@@ -266,11 +327,18 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
         parentWindow = nullptr;
     const DWORD style = parentWindow != nullptr ? (WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS)
                                                 : (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN);
-    auto made = CreateWindowExW (0, frameClass(), L"", style, 0, 0, std::max (1, width), std::max (1, height),
+    RECT outside { 0, 0, std::max (1, width), std::max (1, height) };
+    if (parentWindow == nullptr)
+        AdjustWindowRectEx (&outside, style, FALSE, 0);
+    auto made = CreateWindowExW (0, frameClass(), L"", style, 0, 0, outside.right - outside.left, outside.bottom - outside.top,
                                  parentWindow, nullptr, GetModuleHandleW (nullptr), nullptr);
     if (made == nullptr)
         return false;
     window = reinterpret_cast<std::uintptr_t> (made);
+    knownWidth = std::max (1, width);
+    knownHeight = std::max (1, height);
+    resizable = false;
+    SetWindowLongPtrW (made, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (this));
     ShowWindow (made, SW_SHOWNA);
     return true;
 }
@@ -278,7 +346,10 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
 void EditorFrame::destroy()
 {
     if (window != 0 && IsWindow (reinterpret_cast<HWND> (window)))
+    {
+        SetWindowLongPtrW (reinterpret_cast<HWND> (window), GWLP_USERDATA, 0);
         DestroyWindow (reinterpret_cast<HWND> (window));
+    }
     window = 0;
 }
 
@@ -296,8 +367,31 @@ bool EditorFrame::setParent (std::uintptr_t parent)
 void EditorFrame::setSize (int width, int height)
 {
     if (! isValid()) return;
-    SetWindowPos (reinterpret_cast<HWND> (window), nullptr, 0, 0, std::max (1, width), std::max (1, height),
+    const auto outside = outerSize (reinterpret_cast<HWND> (window), width, height);
+    settingSize = true;   // its WM_SIZE comes inside this call, and is ours
+    SetWindowPos (reinterpret_cast<HWND> (window), nullptr, 0, 0, outside.cx, outside.cy,
                   SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    settingSize = false;
+}
+
+void EditorFrame::setResizable (bool canResize)
+{
+    resizable = canResize;
+    if (! isValid()) return;
+    const auto frame = reinterpret_cast<HWND> (window);
+    const auto style = GetWindowLongPtrW (frame, GWL_STYLE);
+    if ((style & WS_CHILD) != 0) return;   // HoSTage's window around it is sized, not this one
+    const auto edges = static_cast<LONG_PTR> (WS_THICKFRAME | WS_MAXIMIZEBOX);
+    const auto wanted = canResize ? (style | edges) : (style & ~edges);
+    if (wanted == style) return;
+    // A border to drag, or none; the inside keeps its size.
+    const int width = knownWidth, height = knownHeight;
+    settingSize = true;
+    SetWindowLongPtrW (frame, GWL_STYLE, wanted);
+    const auto outside = outerSize (frame, width, height);
+    SetWindowPos (frame, nullptr, 0, 0, outside.cx, outside.cy,
+                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    settingSize = false;
 }
 
 void EditorFrame::setVisible (bool visible)
@@ -359,10 +453,23 @@ void EditorFrame::destroy() { window = 0; }
 bool EditorFrame::isValid() const { return false; }
 bool EditorFrame::setParent (std::uintptr_t) { return false; }
 void EditorFrame::setSize (int, int) {}
+void EditorFrame::setResizable (bool canResize) { resizable = canResize; }
 void EditorFrame::setVisible (bool) {}
 void EditorFrame::moveOffscreen() {}
 void EditorFrame::sendInput (const EditorInputEvent&) {}
 
 #endif
+
+void EditorFrame::sizeChanged (int width, int height)
+{
+    const auto own = std::find (ownSizes.begin(), ownSizes.end(), std::pair<int, int> { width, height });
+    const bool ours = settingSize || own != ownSizes.end();
+    if (own != ownSizes.end()) ownSizes.erase (ownSizes.begin(), own + 1);
+    const bool same = width == knownWidth && height == knownHeight;
+    knownWidth = width;
+    knownHeight = height;
+    if (! ours && ! same && width > 0 && height > 0 && onResized != nullptr)
+        onResized (width, height);
+}
 
 } // namespace conspire::host::worker

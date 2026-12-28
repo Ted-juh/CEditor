@@ -89,6 +89,9 @@ public:
     bool supportsDoublePrecisionProcessing() const;
     double getTailLengthSeconds() const;
     bool hasEditor() const;
+    /** Why the plug-in's own window cannot be shown here, when it has one HoSTage cannot show
+        ("This plug-in's window needs Gtk, which HoSTage does not load"); empty otherwise. */
+    const std::string& editorNote() const noexcept { return metadata.editorNote; }
     int getNumPrograms();
     int getCurrentProgram();
     void setCurrentProgram (int);
@@ -122,12 +125,13 @@ public:
 
     // The editor protocol, used by whatever places the worker's editor window. Message thread.
     // Open only STARTS the build in the worker; status reports whether it is there yet, where
-    // and how big.
+    // and how big, and (resizableOut) whether the user may size it: a plug-in view that cannot
+    // follow a new size wants a window of a fixed size around it.
     bool sendEditorOpen (std::int64_t hostWindow);
     bool sendEditorStatus (std::string& stateOut, std::int64_t& nativeHandleOut,
                            int& widthOut, int& heightOut, int& stallMsOut,
                            int& workerOpenMsOut, bool& reusedOut,
-                           int& prewarmMsOut, bool& prewarmedOut);
+                           int& prewarmMsOut, bool& prewarmedOut, bool* resizableOut = nullptr);
     void sendEditorClose() noexcept;
     /** Forwards one input event to the editor (the macOS editor's path). */
     bool sendEditorInput (const cv::Value& event);
@@ -161,6 +165,7 @@ private:
         bool midiEffect = false;
         bool instrument = false;
         bool hasEditor = false;
+        std::string editorNote;
         bool supportsDouble = false;
         bool crashDumpsAvailable = false;
         std::string crashDumpError;

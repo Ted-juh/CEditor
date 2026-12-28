@@ -68,7 +68,7 @@ struct UiInfo
     std::string type;             // the UI class's IRI (ui:X11UI, ui:WindowsUI, ...)
     std::filesystem::path binary;
     std::filesystem::path bundle;
-    std::vector<std::string> requiredFeatures, extensionData;
+    std::vector<std::string> requiredFeatures, optionalFeatures, extensionData;
 };
 
 struct PresetInfo
@@ -118,6 +118,12 @@ PresetData presetDataOf (const ttl::Graph& graph, const ttl::Node& subject, cons
 PresetData loadPreset (const PresetInfo& preset, std::string& error);
 /** A plug-in's default state (state:state on the plug-in itself), if its data has one. */
 PresetData loadDefaultState (const PluginInfo& plugin);
+
+/** Why none of `plugin`'s UIs can be shown in the worker's window on this system, when it has
+    UIs and none can be ("This plug-in's window needs Gtk, which HoSTage does not load"); empty
+    when one can, or when it has none. The worker shows ui:X11UI on Linux, ui:WindowsUI on
+    Windows and ui:CocoaUI on macOS, and loads no toolkit (Lv2Host.cpp). */
+std::string uiRefusal (const PluginInfo& plugin);
 
 /** The folders LV2 bundles are looked for in: LV2_PATH, else the platform's usual ones. */
 std::vector<std::filesystem::path> searchPath();

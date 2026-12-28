@@ -19,6 +19,7 @@ add_library (hostage_plugin_hosting STATIC
     "${HOSTAGE_WORKER_DIR}/Turtle.cpp"
     "${HOSTAGE_WORKER_DIR}/Lv2World.cpp"
     "${HOSTAGE_WORKER_DIR}/Lv2Host.cpp"
+    "${HOSTAGE_WORKER_DIR}/NativeView.cpp"
     "${HOSTAGE_WORKER_DIR}/Description.cpp"
     "${HOSTAGE_WORKER_DIR}/VendorPresetApply.cpp")
 target_include_directories (hostage_plugin_hosting PUBLIC
@@ -51,8 +52,10 @@ elseif (APPLE)
     target_sources (hostage_plugin_hosting PRIVATE
         "${HOSTAGE_WORKER_DIR}/AuHost.cpp"
         "${HOSTAGE_WORKER_DIR}/AuEditor.mm"
-        "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm")
+        "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm"
+        "${HOSTAGE_WORKER_DIR}/NativeViewMac.mm")
     set_source_files_properties ("${HOSTAGE_WORKER_DIR}/AuEditor.mm" "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm"
+                                 "${HOSTAGE_WORKER_DIR}/NativeViewMac.mm"
                                  PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries (hostage_plugin_hosting PUBLIC
         "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio" "-framework CoreAudioKit"
@@ -92,6 +95,14 @@ if (HOSTAGE_TESTS)
     add_test (NAME HoSTageWorkerPrograms
               COMMAND HoSTageWorkerProgramsTests "$<TARGET_FILE:HoSTagePluginScanner>"
                       "$<TARGET_FILE:HoSTagePluginWorker>" "${HOSTAGE_TEST_PLUGIN}" "${HOSTAGE_TEST_PLUGIN_CLASS}")
+
+    # The editor frame hears the sizes it is given and not the ones it sets itself (X11).
+    if (UNIX AND NOT APPLE)
+        add_executable (HoSTageEditorFrameTests "${CMAKE_CURRENT_LIST_DIR}/../tests/EditorFrameWorks.cpp"
+                                                "${HOSTAGE_WORKER_DIR}/EditorFrame.cpp")
+        target_link_libraries (HoSTageEditorFrameTests PRIVATE hostage_plugin_hosting)
+        add_test (NAME HoSTageEditorFrame COMMAND HoSTageEditorFrameTests)
+    endif()
 
     # The Turtle reader LV2 bundles are read with.
     add_executable (HoSTageTurtleTests "${CMAKE_CURRENT_LIST_DIR}/../tests/TurtleWorks.cpp")

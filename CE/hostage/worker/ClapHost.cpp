@@ -223,8 +223,11 @@ class ClapEditor final : public HostedEditor
 public:
     ClapEditor (const clap_plugin_t* p, const clap_plugin_gui_t* g, const char* apiToUse)
         : plugin (p), gui (g), api (apiToUse) {}
+    // Cleared when the editor goes, so a resize the plug-in asks for after its window closed is dropped.
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     ~ClapEditor() override
     {
+        *alive = false;
         if (shown) gui->hide (plugin);
         gui->destroy (plugin);
     }
@@ -250,6 +253,29 @@ public:
         height = std::clamp ((int) h, 1, 8192);
     }
     void setSize (int width, int height) { gui->set_size (plugin, (uint32_t) width, (uint32_t) height); }
+
+    bool resizable() override { return shown && gui->can_resize != nullptr && gui->can_resize (plugin); }
+
+    bool followFrameSize (int& width, int& height) override
+    {
+        if (! resizable() || width <= 0 || height <= 0) return false;
+        // The plug-in may change the size it is offered (adjust_size); it is given the one it
+        // chose, and the frame takes that too.
+        uint32_t w = (uint32_t) std::min (width, 8192), h = (uint32_t) std::min (height, 8192);
+        if (gui->adjust_size != nullptr && ! gui->adjust_size (plugin, &w, &h))
+        {
+            w = (uint32_t) std::min (width, 8192);
+            h = (uint32_t) std::min (height, 8192);
+        }
+        if (w == 0 || h == 0 || ! gui->set_size (plugin, w, h))
+        {
+            // Refused: it keeps the size it has, and the frame goes back to it.
+            if (! gui->get_size (plugin, &w, &h) || w == 0 || h == 0) return false;
+        }
+        width = std::clamp ((int) w, 1, 8192);
+        height = std::clamp ((int) h, 1, 8192);
+        return true;
+    }
 
 private:
     const clap_plugin_t* plugin;
@@ -631,7 +657,13 @@ public:
             return {};
         auto editor = std::make_unique<ClapEditor> (plugin(), gui, windowApi());
         auto* raw = editor.get();
-        resizeRequest = [raw, resized] (int w, int h) { raw->setSize (w, h); if (resized) resized (w, h); };
+        resizeRequest = [raw, resized, alive = std::weak_ptr<bool> (editor->alive)] (int w, int h)
+        {
+            const auto live = alive.lock();
+            if (! live || ! *live) return;
+            raw->setSize (w, h);
+            if (resized) resized (w, h);
+        };
         return editor;
     }
 

@@ -1543,6 +1543,9 @@ private:
     void emitHostProject();
     void showEditorFor (const std::string& partId);
     void hideEditor (const std::string& targetId = {});
+    /** True, and the reason said (emitError), when `processor` has a window of its own that
+        HoSTage cannot show: an LV2 plug-in whose UI needs Gtk or Qt, say. */
+    bool editorCannotBeShown (cr::Processor& processor);
     void startAudio();
     void saveAudioPreferences();
     void refreshListenRoute();

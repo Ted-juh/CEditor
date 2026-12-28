@@ -105,6 +105,15 @@ public:
     virtual bool attach (std::uintptr_t parent) = 0;
     /** The size the view wants, in pixels. */
     virtual void size (int& width, int& height) = 0;
+    /** True when the user may give the view another size by sizing its frame (VST3's canResize,
+        CLAP's can_resize, an LV2 UI with the resize interface that does not say ui:noUserResize
+        or ui:fixedSize). The frame of one that cannot is a fixed size. Asked once it is attached. */
+    virtual bool resizable() { return false; }
+    /** Its frame was given another size (the user sized it, or the window it sits in). True when
+        the view follows it, with `width` and `height` changed to the size it took when that is not
+        the one given (VST3's checkSizeConstraint, CLAP's adjust_size): the frame snaps to it.
+        False (the default) when it keeps its own size; the frame goes back to that. */
+    virtual bool followFrameSize (int& width, int& height) { (void) width; (void) height; return false; }
 };
 
 class HostedPlugin
@@ -121,6 +130,9 @@ public:
     virtual bool producesMidi() const = 0;
     virtual bool isMidiEffect() const { return false; }
     virtual bool hasEditor() const = 0;
+    /** Why a plug-in that has a window of its own cannot show it here ("This plug-in's window
+        needs Gtk, which HoSTage does not load"); empty when it can, or when it has none. */
+    virtual std::string editorUnavailableReason() const { return {}; }
     virtual int latencySamples() const = 0;
     virtual double tailSeconds() const = 0;
     virtual bool supportsDouble() const = 0;
