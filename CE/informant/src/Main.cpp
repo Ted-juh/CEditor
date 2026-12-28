@@ -115,6 +115,16 @@ public:
         window->setResizable (true);
         window->setMinimumSize (520, 360);
         window->windowClosed = [this] { quit(); };
+       #if defined(__linux__)
+        // choc clears the GtkWindow before windowClosed. Capture the size while
+        // the window still exists and let quit() persist it with the port settings.
+        if (auto* native = window->getWindowHandle())
+            g_signal_connect (native, "delete-event", G_CALLBACK (+[] (GtkWidget*, GdkEvent*, gpointer data) -> gboolean
+            {
+                static_cast<App*> (data)->rememberWindowSize();
+                return FALSE;
+            }), this);
+       #endif
 
         choc::ui::WebView::Options options;
         options.enableDebugMode = std::getenv ("INFORMANT_DEBUG") != nullptr;
@@ -566,9 +576,9 @@ private:
         saveProblem = saveSettings (dataFolder, settings);
     }
 
-    void quit()
+    void rememberWindowSize()
     {
-        if (window)
+        if (window && window->getWindowHandle())
         {
             auto b = window->getBounds();
             if (b.width >= 480 && b.height >= 320)
@@ -577,6 +587,11 @@ private:
                 settings.windowHeight = b.height;
             }
         }
+    }
+
+    void quit()
+    {
+        rememberWindowSize();
         saveSoon();
         closing = true;
         choc::messageloop::stop();
