@@ -3,6 +3,7 @@
 #include "Decode.h"
 #include "Dump.h"
 #include "Identity.h"
+#include "MidiCi.h"
 #include "Request.h"
 #include "SimulatedSynth.h"
 #include <cv/Json.h>
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <set>
 
 namespace conspire::device
 {
@@ -38,7 +40,9 @@ const std::map<std::string, std::string, std::less<>> replies {
     {"listProfileParameters","profileParametersListed"}, {"getProfileParameterDetail","profileParameterDetail"},
     {"importDeviceProfile","deviceProfileImported"}, {"getDeviceProfileSource","deviceProfileSource"},
     {"validateDeviceProfileSource","deviceProfileSourceValidated"}, {"saveDeviceProfileSource","deviceProfileSourceSaved"},
-    {"saveProfileParameterDetail","profileParameterDetailSaved"}, {"runDeviceProfileTests","deviceProfileTestsFinished"}
+    {"saveProfileParameterDetail","profileParameterDetailSaved"}, {"runDeviceProfileTests","deviceProfileTestsFinished"},
+    {"overrideDeviceIdentityMismatch","deviceIdentityOverride"}, {"requestMidiCiDiscovery","midiCiDiscoveryStarted"},
+    {"setMidiCiProfile","midiCiProfileSet"}, {"ciCommand","ciCommandAnswered"}
 };
 
 Object fields (std::initializer_list<std::pair<std::string, Value>> entries)
@@ -191,6 +195,33 @@ struct Mapping
     Clock::time_point deadline {};
 };
 
+bool isMidiCi (View bytes)
+{
+    return bytes.size() > 4 && bytes[0] == 0xf0 && bytes[1] == 0x7e && bytes[3] == 0x0d;
+}
+
+// What a page sent, as text: a string as it is, a number or the like as JSON, nothing as "".
+std::string said (const Object& o, std::string_view key)
+{
+    auto* v = o.find (key);
+    if (v == nullptr || v->isNull()) return {};
+    return v->isString() ? v->asString() : cv::write (*v);
+}
+
+bool truthy (const Value* v)
+{
+    return v != nullptr && (v->isBool() ? v->asBool() : v->isNumber() ? v->asNumber() != 0 : v->isString() && ! v->asString().empty());
+}
+
+std::uint32_t muidOf (const Object& o)
+{
+    auto* v = o.find ("muid");
+    if (v == nullptr) return 0;
+    if (v->isNumber()) return std::uint32_t (std::int64_t (v->asNumber()));
+    if (v->isString()) try { return std::uint32_t (std::stoll (v->asString())); } catch (const std::exception&) {}
+    return 0;
+}
+
 cm::LivePort selectPort (const std::vector<cm::LivePort>& ports, const Object& selection)
 {
     for (auto& port : ports)
@@ -210,6 +241,25 @@ struct DeviceService::Impl
     int serial = 0;
     bool monitorChanged = false;
     std::map<fs::path, fs::file_time_type> seen; // the user folder's files, as last read
+
+    // MIDI-CI: one session a role, kept from one Discovery to the next, so the app keeps its MUID and
+    // a device's subscriptions to it, and replies are heard whenever they come. Declared after the
+    // roles, so each session says goodbye (invalidates its MUID) while its output is still open.
+    struct CiDiscovery
+    {
+        Value token;
+        std::string role;
+        Clock::time_point deadline;
+    };
+    std::map<std::string, std::unique_ptr<MidiCiSession>> ci;
+    std::vector<CiDiscovery> ciDiscoveries;
+    std::map<std::string, std::pair<std::string, int>> ciSubscriptions;   // token -> role, subscription
+    int ciNextToken = 1;
+    // The Discovery screen's window (requestMidiCiDiscovery): devices reported once each.
+    std::string ciRole;
+    bool ciActive = false;
+    Clock::time_point ciDeadline {};
+    std::set<std::uint32_t> ciReported;
 
     Impl (cm::MidiSystem& system, Emit callback) : midi (system), emit (std::move (callback)) {}
 
@@ -368,12 +418,297 @@ struct DeviceService::Impl
         roles[role] = std::move (next);
     }
 
-    void record (std::string_view role, std::string_view direction, View bytes)
+    void record (std::string_view role, std::string_view direction, View bytes, std::string_view semantic = {}, std::string_view status = {})
     {
         if (monitor.size() >= 500) monitor.erase (monitor.begin());
-        monitor.emplace_back (fields ({{"id", ++serial}, {"eventId", serial}, {"timestamp", isoNow()}, {"deviceRole", role},
-            {"direction", direction}, {"messageType", messageType (bytes)}, {"hex", hex (bytes)}, {"status", "ok"}}));
+        auto entry = fields ({{"id", ++serial}, {"eventId", serial}, {"timestamp", isoNow()}, {"deviceRole", role},
+            {"direction", direction}, {"messageType", messageType (bytes)}, {"hex", hex (bytes)},
+            {"status", status.empty() ? std::string ("ok") : std::string (status)}});
+        if (! semantic.empty()) entry.set ("semantic", semantic);
+        monitor.emplace_back (entry);
         monitorChanged = true;
+    }
+
+    Object monitorSnapshot() const { return fields ({{"full", true}, {"events", monitor}}); }
+
+    Object overrideIdentity (const Object& p)
+    {
+        auto role = said (p, "deviceRole");
+        if (role.empty()) role = "mainSynth";
+        auto id = said (p, "profileId");
+        auto reason = said (p, "reason");
+        if (reason.empty()) reason = "User accepted identity mismatch";
+        auto m = roles.find (role);
+        if (m == roles.end()) return fields ({{"ok", false}, {"requestId", role}, {"error", "No device role mapping exists for role: " + role}});
+        if (! id.empty() && m->second.profile != id)
+            return fields ({{"ok", false}, {"requestId", role}, {"error", "Role " + role + " is mapped to " + m->second.profile + ", not " + id}});
+        const auto now = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+        auto& s = m->second.settings;
+        s.set ("identityStatus", "overridden");
+        s.set ("identityMessage", reason);
+        s.set ("state", "ready");
+        s.set ("message", "Identity mismatch accepted by user");
+        s.set ("lastIdentityAtMs", std::int64_t (now));
+        s.set ("lastReadyAtMs", std::int64_t (now));
+        record (role, "identity", {}, "override", "Identity mismatch accepted by user");
+        return fields ({{"ok", true}, {"deviceRole", role}, {"profileId", m->second.profile}, {"identityStatus", "overridden"},
+                        {"message", reason}, {"sessionState", state (true)}});
+    }
+
+    MidiCiSession* session (const std::string& role)
+    {
+        auto it = ci.find (role);
+        return it != ci.end() ? it->second.get() : nullptr;
+    }
+
+    MidiCiSession& sessionFor (const std::string& role)
+    {
+        if (auto* existing = session (role)) return *existing;
+        auto s = std::make_unique<MidiCiSession> ([this, role] (const Bytes& bytes)
+        {
+            auto m = roles.find (role);
+            if (m != roles.end() && m->second.output && m->second.output->send (bytes).empty()) record (role, "out", bytes);
+        });
+        s->setEvents ({
+            // A device without property exchange is announced now; one with it once it has said
+            // what it has, so the announcement carries its names.
+            [this, role] (std::uint32_t muid)
+            {
+                auto d = ciDescribe (role, muid);
+                if (d.isObject() && ! d.find ("propertyExchange")->asBool()) emit ("ciDiscovered", d);
+            },
+            // Once a device has said what it can do: what the Discovery screen's draft reads, and,
+            // for a script, the device itself, now with its names.
+            [this, role] (std::uint32_t muid)
+            {
+                if (auto* found = session (role))
+                {
+                    for (auto resource : {"AllCtrlList", "ChCtrlList", "ProgramList"}) found->fetch (muid, resource);
+                    found->inquireProfiles (muid);
+                }
+                emit ("ciDiscovered", ciDescribe (role, muid));
+            },
+            [this, role] (std::uint32_t muid)
+            {
+                emit ("ciDeviceRemoved", fields ({{"muid", std::int64_t (muid)}, {"role", role}}));
+            },
+            [this, role] (std::uint32_t muid, const std::string& id, int channel, bool enabled)
+            {
+                if (ciActive && role == ciRole) ciReported.erase (muid);     // reported again, with its new state
+                emit ("ciProfileChanged", fields ({{"muid", std::int64_t (muid)}, {"id", id},
+                    {"address", channel == 0 ? Value ("device") : Value (channel)}, {"enabled", enabled}}));
+            } });
+        auto* raw = s.get();
+        ci[role] = std::move (s);
+        return *raw;
+    }
+
+    Value ciDescribe (const std::string& role, std::uint32_t muid)
+    {
+        auto* s = session (role);
+        auto d = s != nullptr ? s->describe (muid) : Value();
+        if (! d.isObject()) return {};
+        auto& o = d.asObject();
+        o.set ("role", role);
+        // The synth the role's device profile describes: a Discovery reply carries the codes an
+        // Identity Reply does, so it is matched the same way.
+        bool matches = false;
+        auto m = roles.find (role);
+        if (m != roles.end() && profiles.contains (m->second.profile))
+        {
+            const auto reply = "F0 7E 7F 06 02 " + said (o, "manufacturer") + " " + said (o, "family") + " "
+                             + said (o, "model") + " " + said (o, "version") + " F7";
+            try { identityReply (get (m->second.profile), parseHex (reply)); matches = true; }
+            catch (const std::exception&) {}
+        }
+        o.set ("matchesProfile", matches);
+        return d;
+    }
+
+    std::string ciRoleOf (std::uint32_t muid) const
+    {
+        for (auto& [role, s] : ci)
+        {
+            auto found = s->devices();
+            if (std::find (found.begin(), found.end(), muid) != found.end()) return role;
+        }
+        return {};
+    }
+
+    void ciReply (const Value& token, bool final, const Value& result)
+    {
+        emit ("ciReply", fields ({{"token", token}, {"final", final}, {"result", result}}));
+    }
+
+    // ce.ci: one script command. The answer comes back at once; what the device says follows as
+    // "ciReply" under the command's token.
+    Value ciCommand (const Object& p)
+    {
+        const auto fail = [] (const std::string& error) { return Value (fields ({{"ok", false}, {"error", error}})); };
+        const auto op = said (p, "op");
+        auto role = said (p, "role");
+        const auto muid = muidOf (p);
+        const auto* found = p.find ("opts");
+        const Value opts = found != nullptr ? *found : Value();
+        Value token = p.contains ("token") ? *p.find ("token") : Value();
+        if (token.isNull() || (token.isString() && token.asString().empty())) token = ciNextToken++;
+        const auto started = [&token] { return Value (fields ({{"ok", true}, {"token", token}})); };
+
+        if (op == "discover")
+        {
+            if (role.empty()) role = "mainSynth";
+            auto m = roles.find (role);
+            if (m == roles.end() || ! m->second.output) return fail ("\"" + role + "\" has no hardware MIDI output to ask on");
+            auto& s = sessionFor (role);
+            const auto* t = p.find ("timeoutMs");
+            const auto timeout = std::clamp (t != nullptr && t->isNumber() ? t->asNumber() : 3000.0, 100.0, 60000.0);
+            ciDiscoveries.push_back ({token, role, Clock::now() + std::chrono::milliseconds (std::int64_t (timeout))});
+            s.startDiscovery();
+            return started();
+        }
+        if (op == "devices")
+        {
+            Array out;
+            for (auto& [r, s] : ci)
+            {
+                if (! role.empty() && r != role) continue;
+                for (auto m : s->devices())
+                    if (auto d = ciDescribe (r, m); ! d.isNull()) out.push_back (d);
+            }
+            return out;
+        }
+        if (op == "unsubscribe")
+        {
+            auto it = ciSubscriptions.find (said (p, "id"));
+            if (it == ciSubscriptions.end()) return false;
+            auto [r, id] = it->second;
+            ciSubscriptions.erase (it);
+            auto* s = session (r);
+            return s != nullptr && s->unsubscribe (id);
+        }
+
+        // Everything below is about one device the session has met.
+        const auto deviceRole = ciRoleOf (muid);
+        auto* s = deviceRole.empty() ? nullptr : session (deviceRole);
+        if (s == nullptr) return fail ("no MIDI-CI device " + std::to_string (muid) + " has answered: ce.ci.discover() finds them");
+
+        if (op == "get" || op == "set")
+        {
+            const auto resource = said (p, "resource");
+            if (resource.empty()) return fail ("resource must be named");
+            auto done = [this, token] (const Value& result) { ciReply (token, true, result); };
+            const auto* body = p.find ("body");
+            const bool sent = op == "get" ? s->get (muid, resource, opts, done)
+                                          : s->set (muid, resource, body != nullptr ? *body : Value(), opts, done);
+            if (! sent) return fail ("the device does not support property exchange");
+            return started();
+        }
+        if (op == "subscribe")
+        {
+            const auto resource = said (p, "resource");
+            if (resource.empty()) return fail ("resource must be named");
+            const auto key = token.isString() ? token.asString() : cv::write (token);
+            const auto id = s->subscribe (muid, resource, opts, [this, token, key] (const Value& update)
+            {
+                const bool ended = update.find ("command") != nullptr && update.find ("command")->asString() == "end";
+                if (ended) ciSubscriptions.erase (key);
+                ciReply (token, ended, update);
+            });
+            if (id == 0) return fail ("the device does not support property exchange");
+            ciSubscriptions[key] = {deviceRole, id};
+            return started();
+        }
+        if (op == "profiles")
+        {
+            // Without `ask`, the list as last asked, at once; with it, the device is asked again.
+            if (! truthy (p.find ("ask"))) return s->profiles (muid);
+            s->inquireProfiles (muid, [this, token] (const Value& list) { ciReply (token, true, list); });
+            return started();
+        }
+        if (op == "setProfile")
+        {
+            const auto id = said (p, "id");
+            if (id.empty()) return fail ("the profile must be named, as profiles gives it");
+            const auto* channel = p.find ("channel");
+            s->setProfile (muid, id, truthy (p.find ("on")), channel != nullptr && channel->isNumber() ? int (channel->asNumber()) : 0);
+            return true;
+        }
+        return fail ("\"" + op + "\" is not something ce.ci does");
+    }
+
+    // The Discovery screen: broadcast a Discovery on the role's output, and report each device that
+    // answers once it is described (midiCiDiscovered), for six seconds.
+    Object startMidiCiDiscovery (const Object& p)
+    {
+        auto role = said (p, "deviceRole");
+        if (role.empty()) role = "mainSynth";
+        auto m = roles.find (role);
+        if (m == roles.end() || ! m->second.output)
+            return fields ({{"ok", false}, {"requestId", ""}, {"error", "MIDI-CI discovery needs a hardware MIDI output mapped for " + role}});
+        ciReported.clear();
+        ciRole = role;
+        auto& s = sessionFor (role);
+        ciActive = true;
+        ciDeadline = Clock::now() + std::chrono::seconds (6);
+        s.startDiscovery();
+        record (role, "out", {}, "MIDI-CI discovery", "Broadcast Discovery");
+        return fields ({{"ok", true}, {"deviceRole", role}, {"muid", std::int64_t (s.muid())}, {"status", "discovering"}});
+    }
+
+    Object setMidiCiProfile (const Object& p)
+    {
+        auto* s = session (ciRole);
+        if (s == nullptr) return fields ({{"ok", false}, {"requestId", ""}, {"error", "No active MIDI-CI session \u2014 run discovery first"}});
+        const auto muid = muidOf (p);
+        const auto id = said (p, "profileId");
+        const bool enabled = truthy (p.find ("enabled"));
+        if (id.empty()) return fields ({{"ok", false}, {"requestId", ""}, {"error", "setMidiCiProfile needs a profileId"}});
+        s->setProfile (muid, id, enabled, 0);
+        // A short window again, so the device's report is heard and the device reported anew.
+        ciReported.erase (muid);
+        ciActive = true;
+        ciDeadline = Clock::now() + std::chrono::seconds (3);
+        record (ciRole, "out", {}, enabled ? "MIDI-CI profile enable" : "MIDI-CI profile disable", id);
+        return fields ({{"ok", true}, {"muid", std::int64_t (muid)}, {"profileId", id}, {"enabled", enabled}});
+    }
+
+    void pollCi()
+    {
+        for (auto& [role, s] : ci) s->tick();
+        const auto now = Clock::now();
+        for (auto it = ciDiscoveries.begin(); it != ciDiscoveries.end();)
+        {
+            if (it->deadline > now) { ++it; continue; }
+            const auto done = *it;
+            it = ciDiscoveries.erase (it);
+            Array found;
+            if (auto* s = session (done.role))
+                for (auto muid : s->devices())
+                    if (auto d = ciDescribe (done.role, muid); ! d.isNull()) found.push_back (d);
+            ciReply (done.token, true, found);
+        }
+        auto* s = ciActive ? session (ciRole) : nullptr;
+        if (s == nullptr) return;
+        const bool deadline = now >= ciDeadline;
+        for (auto muid : s->devices())
+        {
+            if (ciReported.contains (muid)) continue;
+            const auto info = s->deviceInfo (muid);
+            const auto controllers = s->fetched (muid, "AllCtrlList");
+            // As soon as a device is fully described (DeviceInfo and its controllers); at the deadline,
+            // anything with at least DeviceInfo, so partial devices still surface.
+            if (info.isNull() || (controllers.isNull() && ! deadline)) continue;
+            ciReported.insert (muid);
+            emit ("midiCiDiscovered", fields ({{"ok", true}, {"deviceRole", ciRole}, {"muid", std::int64_t (muid)},
+                {"deviceInfo", info}, {"channelList", s->channelList (muid)}, {"allCtrlList", controllers},
+                {"programList", s->fetched (muid, "ProgramList")}, {"profiles", s->blockProfiles (muid)}}));
+            record (ciRole, "sync", {}, "MIDI-CI device discovered", "DeviceInfo received");
+        }
+        if (deadline)
+        {
+            ciActive = false;
+            emit ("midiCiDiscoveryComplete", fields ({{"ok", true}, {"deviceRole", ciRole}, {"discovered", int (ciReported.size())}}));
+        }
     }
 
     Object transmit (const std::string& role, const std::string& id, const Packets& packets, bool dry)
@@ -469,6 +804,13 @@ struct DeviceService::Impl
     {
         record (role, "in", bytes);
         result.set ("hex", hex (bytes));
+        if (isMidiCi (bytes))
+        {
+            // MIDI-CI goes to the role's session, whenever it has one: a slow reply, a later read
+            // and a subscription's updates come when they come.
+            if (auto* s = session (role)) s->receive (bytes);
+            return result;
+        }
         if (bytes.empty() || bytes.front() != 240) return result;
         auto& m = roles[role];
         bool identity = bytes.size() > 4 && bytes[1] == 126 && bytes[3] == 6 && bytes[4] == 2;
@@ -489,6 +831,17 @@ struct DeviceService::Impl
 
     Object dispatch (std::string_view event, const Object& p)
     {
+        if (event == "ciCommand")
+        {
+            Value answer;
+            try { answer = ciCommand (p); }
+            catch (const std::exception& e) { answer = fields ({{"ok", false}, {"error", e.what()}}); }
+            auto* id = p.find ("requestId");
+            return fields ({{"requestId", id != nullptr ? *id : Value()}, {"answer", answer}});
+        }
+        if (event == "overrideDeviceIdentityMismatch") return overrideIdentity (p);
+        if (event == "requestMidiCiDiscovery") return startMidiCiDiscovery (p);
+        if (event == "setMidiCiProfile") return setMidiCiProfile (p);
         std::string role (text (p, "deviceRole", text (p, "role", "mainSynth")));
         std::string id (text (p, "profileId"));
         if (id.empty() && roles.contains (role) && event != "setDeviceRoleMapping") id = roles.at (role).profile;
@@ -657,6 +1010,8 @@ bool DeviceService::handle (std::string_view event, const Value& payload)
         handle ("getDeviceDiagnostics", {});
     }
     if (event == "saveDeviceProfileSource" || event == "importDeviceProfile") impl->emit ("deviceProfilesListed", impl->catalogue());
+    if (event == "overrideDeviceIdentityMismatch") impl->emit ("deviceSessionState", impl->state (true));
+    if (event == "requestMidiCiDiscovery") impl->emit ("deviceSessionState", impl->state (true));
     // The monitor is pushed whole whenever it grew, as the page's monitor expects.
     if (impl->monitorChanged)
     {
@@ -677,6 +1032,12 @@ void DeviceService::poll()
         }
         for (auto& bytes : batch)
         {
+            if (isMidiCi (bytes))
+            {
+                impl->record (role, "in", bytes);
+                if (auto* s = impl->session (role)) s->receive (bytes);
+                continue;
+            }
             // What came in, as the page's learn, capture and note input read it; then decoded.
             auto seconds = std::chrono::duration<double> (Clock::now().time_since_epoch()).count();
             impl->emit ("midiInputMessage", fields ({{"ok", true}, {"deviceRole", role}, {"messageType", messageType (bytes)},
@@ -695,5 +1056,6 @@ void DeviceService::poll()
             impl->emit ("presetListScanUpdated", m.scan);
         }
     }
+    impl->pollCi();
 }
 }
