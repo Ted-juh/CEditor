@@ -82,6 +82,8 @@
   let outputRequest = 0;
   let pendingOutput = $state.raw(null);
   let failedOutput = $state.raw(null);
+  let pendingInput = $state.raw(null);
+  let failedInput = $state.raw(null);
   let availableOutputs = $derived(ports.filter((p) => p.type === 'hardwareOutput'
     && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? '')));
   let currentSession = {};
@@ -475,7 +477,7 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
-  function mapRole({ refreshInputs = false } = {}) {
+  function mapRole({ refreshInputs = false, retry = false } = {}) {
     const dest = ports.find((p) => p.id === selectedOut)
       ?? { type: 'previewOnly', id: 'previewOnly', name: 'Preview Only' };
     const input = pairedInput(dest) ?? { type: 'none', id: 'none', name: 'No MIDI Input' };
@@ -485,7 +487,14 @@
       const active = currentSession?.[deviceRole];
       const samePort = (a, b) => a?.type === b.type && a.id === b.id && a.portIdentity === b.portIdentity;
       if (active?.profileId === profileId && samePort(active.midiDestination, dest)
-          && samePort(active.midiInput, input)) return;
+          && samePort(active.midiInput, input)) {
+        failedInput = pendingInput = null;
+        return;
+      }
+      if (samePort(pendingInput?.input, input) || (!retry && samePort(failedInput?.input, input))) return;
+      pendingInput = { input, requestId: 'player-input-' + (++outputRequest) };
+    } else {
+      failedInput = pendingInput = null;
     }
     if (dest.portIdentity && !refreshInputs) {
       pendingOutput = { port: dest, input, requestId: 'player-output-' + (++outputRequest) };
@@ -493,7 +502,7 @@
     // Standalone saves accepted mappings natively. Writing the editor settings
     // here also echoes the request back to the driver, which may be exclusive.
     mapDeviceRole(deviceRole, profileId, {
-      requestId: pendingOutput?.requestId,
+      requestId: pendingOutput?.requestId ?? pendingInput?.requestId,
       midiDestination: dest, midiInput: input, persist: !window.__CE_PLAYER_SESSION__?.outputs,
     });
     // Load this profile's parameter list so resolveParameterSend recognizes the bound params.
@@ -517,6 +526,11 @@
   }
 
   function outputMapped(reply) {
+    if (pendingInput && reply?.requestId === pendingInput.requestId) {
+      failedInput = reply.ok ? null : { input: pendingInput.input, error: reply.error || 'Could not update MIDI input' };
+      pendingInput = null;
+      return;
+    }
     // Preview and input refresh replies can arrive while an output is opening.
     if (!pendingOutput || reply?.requestId !== pendingOutput.requestId) return;
     const { port, input } = pendingOutput;
@@ -881,6 +895,13 @@
 </script>
 
 <div class="player-root">
+  {#if failedInput}
+    <div class="restore-bar output-choice">
+      <span class="restore-text" role="status">{failedInput.input.name} — {failedInput.error}</span>
+      <button class="restore-btn primary" disabled={!!pendingInput}
+        onclick={() => mapRole({ refreshInputs: true, retry: true })}>Retry input</button>
+    </div>
+  {/if}
   <!-- Standalone can retry a failed open or choose another device. -->
   {#if waitingForOutput}
     <div class="restore-bar output-choice">
