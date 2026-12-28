@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Package the release targets from a native Ubuntu build of the root CMakeLists.txt.
 set -euo pipefail
+umask 022
 build=$(realpath "${1:?pass the CMake build directory}")
 out=$(realpath -m "${2:?pass the package output directory}")
 version=${3:-0.1.4~linuxpreview2}
@@ -21,6 +22,8 @@ web="$repo/CE/web/dist"
 test -f "$web/host.html" || { echo "No $web/host.html: run npm run build in CE/web first." >&2; exit 1; }
 mkdir -p "$app/web"
 cp -R "$web" "$app/web/dist"
+# Copied pages and instrument data may have been built under umask 077.
+chmod -R u=rwX,go=rX "$app"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as src, open(sys.argv[2], 'w') as dest:
@@ -35,8 +38,9 @@ cat > "$root/usr/bin/hostage" <<'LAUNCH'
 #!/bin/sh
 # WebKitGTK opens native select lists using GTK's menu palette.
 export GTK_THEME="${GTK_THEME:-Adwaita:dark}"
-export LD_LIBRARY_PATH=/usr/lib/hostage/web-libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-exec /usr/lib/hostage/HoSTage "$@"
+app=$(dirname "$(readlink -f "$0")")/../lib/hostage
+export LD_LIBRARY_PATH="$app/web-libs"${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+exec "$app/HoSTage" "$@"
 LAUNCH
 chmod 755 "$root/usr/bin/hostage"
 install -Dm644 "$repo/tools/installer/hostage.svg" "$root/usr/share/icons/hicolor/scalable/apps/hostage.svg"
