@@ -14,6 +14,7 @@ struct Editor
     static const char* api();
     static bool supports (const char*, bool floating);
     virtual ~Editor() = default;
+    virtual void* nativeWidget (bool gtk) = 0;
     virtual bool attach (const clap_window_t&) = 0;
     virtual void resetDrag() = 0;
     virtual bool show (bool visible) = 0;

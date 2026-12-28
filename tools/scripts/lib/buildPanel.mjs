@@ -57,6 +57,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
   const build = path.resolve(process.env.CONSPIRE_PLAYER_BUILD_DIR || path.join(repo, 'build', 'panel-player'));
   const targets = new Map([
     ['vst3', ['PanelProbe_vst3', name + '.vst3']],
+    ['lv2', ['PanelLV2', name + '.lv2']],
     ['clap', ['PanelProbe_clap', name + '.clap']],
     ['standalone', ['PanelPlayer', name + (process.platform === 'win32' ? '.exe' : '')]],
   ]);
@@ -95,9 +96,10 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
         ?? path.join(build, 'plugins', filename);
       const temp = path.join(products, filename);
       const dest = assertExportChild(outDir, path.join(outDir, filename));
-      if (existsSync(dest) && statSync(dest).isDirectory() !== (format === 'vst3'))
+      const bundle = format === 'vst3' || format === 'lv2';
+      if (existsSync(dest) && statSync(dest).isDirectory() !== bundle)
         throw new Error('A different file or folder already occupies ' + dest);
-      cpSync(src, temp, { recursive: format === 'vst3' });
+      cpSync(src, temp, { recursive: bundle });
       if (format === 'vst3') await prepareVst3(temp, stage);
       files.push({ format, temp, dest });
     }

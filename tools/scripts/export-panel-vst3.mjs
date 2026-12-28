@@ -24,9 +24,8 @@ export async function compilePanel({ panelFile: panel, guid, productName: produc
   const panelDoc = await (await import('./lib/exportDocument.mjs'))
     .exportFormFor(JSON.parse(readFileSync(panel, 'utf8')), path.resolve(panel));
   const es = panelDoc.exportSettings ?? {};
-  formats ??= ['vst3', ...(es.exportClap !== false ? ['clap'] : []), 'standalone'];
-  if (es.exportLv2) log('LV2 is pending a format decision and is excluded from this build.');
-  validateRuntimeFormats({ ...panelDoc, exportSettings: { ...es, exportLv2: false,
+  formats ??= ['vst3', ...(es.exportClap !== false ? ['clap'] : []), ...(es.exportLv2 !== false ? ['lv2'] : []), 'standalone'];
+  validateRuntimeFormats({ ...panelDoc, exportSettings: { ...es, exportLv2: formats.some(f => (f.id ?? f) === 'lv2'),
     exportClap: formats.some(f => (f.id ?? f) === 'clap') } });
   const { productName, vendor, version, manufacturerCode: mfrCode } =
     identityInputsFromPanel(panelDoc, path.basename(panel), { productName: productNameArg });

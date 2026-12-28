@@ -127,7 +127,7 @@ sources. To use an existing configured build with external SDKs, set
 `CONSPIRE_PLAYER_BUILD_DIR` to its directory. Use a separate directory for
 each concurrent export.
 
-This builds VST3, standalone and optionally CLAP. LV2 is excluded. The
+This builds VST3, standalone and optionally CLAP and LV2. The
 wrapper derives the VST3 class ID from the GUID-based CLAP identifier.
 Reusing a GUID for a different panel will cause a collision. Compatibility
 with legacy template IDs has not been verified. Passing an explicit
@@ -140,19 +140,19 @@ as a source export, and build the player web assets first.
 
 ```sh
 cmake -S CE/plugin-probe -B build/templates -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSPIRE_TEMPLATE_PLAYER=ON
-cmake --build build/templates --target PanelProbe_clap PanelProbe_vst3 PanelPlayer
+cmake --build build/templates --target PanelProbe_clap PanelProbe_vst3 PanelLV2 PanelPlayer
 node tools/scripts/export-panel-template.mjs prepared.conspire GUID --templates build/templates/plugins --out exports
 ```
 
-Ship the three ConspireTemplate products in the installation's templates
+Ship the four ConspireTemplate products in the installation's templates
 directory. The last command only needs Node, the installed scripts and shared
 identity helpers, the templates, the device profiles and a prepared export
 document. Give it a writable output directory separate from source exports.
 It prints a final EXPORT-RESULT line with absolute paths.
 
-Move the whole VST3 bundle, CLAP folder or standalone folder. Each needs
+Move the whole VST3 bundle, LV2 bundle, CLAP folder or standalone folder. Each needs
 panel.conspire, identity.json and profiles.json together. The VST3 stores
-these in Contents/Resources. The other two read them beside the binary.
+these in Contents/Resources. The others read them beside the binary.
 The source and installed paths derive the same plug-in IDs from the GUID.
 
 ## Script timers
@@ -388,3 +388,22 @@ replace saved output settings or trigger a loop of automatic retries.
 When an input appears late and is busy, **Retry input** retries the
 pairing without interrupting output. This requires the shared service
 change in #171 (c1e87cc9).
+
+## LV2 player
+
+Install the whole exported .lv2 folder in the host's LV2 search path.
+The module exports the DSP and UI entry points together. Its URI is
+`urn:conspire:` followed by the GUID-derived player ID. Control symbols
+encode parameter IDs in UTF-8 hex, independent of their display names.
+
+The source build runs tools/scripts/lib/lv2.mjs after linking PanelLV2.
+The installed exporter runs the same writer when the template receives
+its panel. Neither path loads the module to generate Turtle. The generic
+ConspireTemplate.lv2 folder itself has no identity and is not installable.
+
+Ports 0–3 pass stereo audio through, 4–5 carry MIDI Atom sequences and
+controls start at 6. Hosts must supply URID mapping. The editor requires
+in-process instance access. GTK3 hosts can use the native GTK widget.
+X11 and Windows hosts need parent embedding and the UI idle interface.
+LV2 state for non-control data, host transport and closed-editor script
+callbacks are still pending.

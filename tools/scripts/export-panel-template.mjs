@@ -6,7 +6,7 @@
 // Both export paths use the persistent panel GUID for host identity.
 import { panelId, playerProfiles } from './lib/playerData.mjs';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { writeLv2 } from './lib/lv2.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validateTemplateScripting } from './exportValidation.mjs';
@@ -50,11 +50,6 @@ export const TEMPLATE_FORMATS = [
   },
   {
     id: 'lv2',
-    // An .lv2 is a folder of its own with the binary at its top, so the panel sits beside the
-    // binary. The bundle's Turtle files are not copied from the template: they are written again
-    // per export by juce_lv2_helper, which loads the copied binary with the panel beside it and
-    // calls the plug-in's own writers, so they carry the panel's URI and parameters. No LV2 template
-    // is built now; this stays for explicit callers until the LV2 decision is made.
     ext: '.lv2',
     bundle: true,
     panelDir: (root) => root,
@@ -141,48 +136,6 @@ export function findTemplate(templatesDir, format) {
   return match ? path.join(templatesDir, match) : null;
 }
 
-/**
- * The LV2 helper, which loads a plug-in binary and has it write its Turtle files: tools/bin in an
- * installation, any build tree on Linux, or CONSPIRE_LV2_HELPER by hand.
- */
-export function findLv2Helper() {
-  if (process.env.CONSPIRE_LV2_HELPER && existsSync(process.env.CONSPIRE_LV2_HELPER)) return process.env.CONSPIRE_LV2_HELPER;
-  // The vendored helper is a Windows build; off Windows only a native one can load a native binary.
-  const name = process.platform === 'win32' ? 'juce_lv2_helper.exe' : 'juce_lv2_helper';
-  const candidates = [path.join(REPO, 'tools/bin', name)];
-  const buildRoot = path.join(REPO, 'build');
-  if (process.platform !== 'win32' && existsSync(buildRoot)) {
-    for (const dir of readdirSync(buildRoot)) candidates.push(path.join(buildRoot, dir, 'juce_lv2_helper'));
-  }
-  return candidates.find((p) => existsSync(p)) ?? null;
-}
-
-/**
- * Write an LV2 bundle's manifest.ttl, dsp.ttl and ui.ttl by running the helper over its binary.
- * The panel is already beside the binary, so the plug-in reports the panel's URI and parameters.
- * Off Windows the helper may need a display (DISPLAY, or Xvfb).
- */
-function writeLv2Manifests(bundle, lv2Helper, log) {
-  const binary = readdirSync(bundle).find((name) => /\.(so|dll)$/i.test(name));
-  // The shipped helper is an executable. A .cmd or .bat stand-in (the test suite's, on Windows) can
-  // only be run through the shell: Node refuses to spawn a batch file directly (EINVAL), and with a
-  // shell nothing is quoted for us.
-  const batch = /\.(cmd|bat)$/i.test(lv2Helper);
-  const quote = (p) => (batch ? `"${p}"` : p);
-  try {
-    execFileSync(quote(lv2Helper), [quote(path.join(bundle, binary))], { stdio: 'pipe', env: process.env, shell: batch });
-  } catch (error) {
-    const detail = String(error.stderr ?? error.message).trim().split('\n').filter(Boolean).pop() ?? '';
-    for (const stale of readdirSync(bundle).filter((f) => f.toLowerCase().endsWith('.ttl'))) rmSync(path.join(bundle, stale));
-    throw new Error(`LV2 manifests could not be written for ${path.basename(bundle)}: ${detail || 'juce_lv2_helper failed'}`);
-  }
-  const written = readdirSync(bundle).filter((f) => f.toLowerCase().endsWith('.ttl')).sort();
-  if (!written.includes('manifest.ttl') || !written.includes('dsp.ttl')) {
-    throw new Error(`juce_lv2_helper wrote ${written.join(', ') || 'nothing'} for ${path.basename(bundle)}; manifest.ttl and dsp.ttl are needed.`);
-  }
-  log(`  lv2: ${written.join(', ')} written from the placed panel`);
-}
-
 export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir, formats, log = console.log }) {
   if (!templatesDir) {
     const { compilePanel } = await import('./export-panel-vst3.mjs');
@@ -203,11 +156,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
     for (const line of formatExportSizeReport(exportSizeReport(panelDoc))) log(line);
   }
   const explicitFormats = formats !== undefined;
-  // Automatic exports use only the new templates. Keep the legacy LV2
-  // utility available to explicit API callers pending the format decision.
-  if (!explicitFormats && panelDoc.exportSettings?.exportLv2)
-    log('LV2 is pending a format decision and is excluded from this build.');
-  formats ??= TEMPLATE_FORMATS.filter(f => f.id !== 'lv2'
+  formats ??= TEMPLATE_FORMATS.filter(f => (f.id !== 'lv2' || panelDoc.exportSettings?.exportLv2 !== false)
     && (f.id !== 'clap' || panelDoc.exportSettings?.exportClap !== false));
   validateTemplateScripting(panelDoc);
   if (panelDoc.controls?.length && !Array.isArray(panelDoc.exportParameters)) {
@@ -223,7 +172,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   // does not come from it -- that is derived from the GUID inside the document -- so renaming an
   // exported plugin cannot change what a host thinks it is.
   const safeName = exportFileName(productName);
-  if (formats.some(f => f.id !== 'lv2')) identity.clapId = panelId(identity.guid);
+  identity.clapId = panelId(identity.guid);
   panelDoc.panelGuid = identity.guid;
 
   log(`Template export: ${safeName}`);
@@ -243,16 +192,6 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   }
   if (missingFormats.length) {
     throw new Error(`Missing player templates for ${missingFormats.map((format) => format.id).join(', ')} in ${templatesDir}. Install those templates or disable those export formats.`);
-  }
-  // An LV2 bundle's Turtle files are written by juce_lv2_helper over the copied binary. Without the
-  // helper the bundle would be a binary with no manifest, which a host does not see, so the format
-  // is refused by name and skipped when it was only implied.
-  const lv2Helper = formats.some(f => f.id === 'lv2') && findLv2Helper();
-  if (!lv2Helper && formats.some((format) => format.id === 'lv2')) {
-    const message = 'juce_lv2_helper was not found (it writes the bundle\'s manifest, dsp and ui Turtle files)';
-    if (explicitFormats) throw new Error(`LV2 cannot be exported: ${message}.`);
-    log(`Warning: LV2 skipped: ${message}.`);
-    formats = formats.filter((format) => format.id !== 'lv2');
   }
   mkdirSync(outDir, { recursive: true });
   const written = [];
@@ -296,18 +235,6 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
         }
       }
 
-      // An LV2's binary is named for the bundle too (libName.so, Name.dll); the manifests the helper
-      // writes name it, so it is renamed before they are. The template's own manifests go: they
-      // describe the template, and a stale one beside a fresh one is two plug-ins in one bundle.
-      if (format.id === 'lv2') {
-        for (const stale of readdirSync(dest).filter((f) => f.toLowerCase().endsWith('.ttl'))) rmSync(path.join(dest, stale));
-        const binaries = readdirSync(dest).filter((name) => /\.(so|dll)$/i.test(name));
-        if (binaries.length !== 1) throw new Error(`Expected one LV2 binary in ${dest}. Reinstall the player template.`);
-        const extension = path.extname(binaries[0]).toLowerCase();
-        const target = path.join(dest, extension === '.so' ? `lib${safeName}.so` : `${safeName}${extension}`);
-        if (path.join(dest, binaries[0]) !== target) renameSync(path.join(dest, binaries[0]), target);
-      }
-
       const panelDir = format.panelDir(dest);
       mkdirSync(panelDir, { recursive: true });
 
@@ -321,15 +248,14 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       // 94 MB where the compact one is 28 MB, and the load parses it three times.
       writeFileSync(path.join(panelDir, 'panel.conspire'), JSON.stringify(panelDoc));
 
-      if (format.id !== 'lv2') {
-        writeFileSync(path.join(panelDir, 'identity.json'), JSON.stringify(identity));
-        writeFileSync(path.join(panelDir, 'profiles.json'), roleProfiles);
-      } else if (existsSync(profiles)) {
-        copyPanelProfiles(panelDoc, profiles, path.join(root, 'CE/profiles/test'));
-      }
-
+      writeFileSync(path.join(panelDir, 'identity.json'), JSON.stringify(identity));
+      writeFileSync(path.join(panelDir, 'profiles.json'), roleProfiles);
       if (format.id === 'vst3') fixVst3Manifest(dest, log);
-      if (format.id === 'lv2') writeLv2Manifests(dest, lv2Helper, log);
+      if (format.id === 'lv2') {
+        const binary = readdirSync(dest).find(f => /^player\.(so|dll)$/.test(f));
+        if (!binary) throw new Error('Missing LV2 player module. Reinstall the player template.');
+        writeLv2(dest, binary, identity.clapId, identity.productName, panelDoc);
+      }
 
       const size = format.bundle || format.folder ? dirSize(root) : statSync(root).size;
       // Finish copying and validating before touching an existing export. Keep a
