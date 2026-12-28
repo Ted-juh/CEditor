@@ -24,8 +24,8 @@ On failure send the first error and the version lines that worked.
 ## 2. Source
 
 ```sh
-git clone --branch conspire https://github.com/Ted-juh/CEditor.git
-cd CEditor
+git clone --branch conspire https://github.com/Ted-juh/CEditor.git CONspire
+cd CONspire
 git log -1 --oneline
 ```
 
