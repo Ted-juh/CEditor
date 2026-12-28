@@ -69,3 +69,9 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
   requests no longer wait for his Windows tests. Each change gets one check that it works; bugs are hunted
   in a debugging round later.
 
+## 2026-12-28 — Michael: keep LV2; JUCE out of the licence text; workflows may be rewritten
+
+- **LV2 stays**, both for exported plug-ins and for hosting in HoSTage ("Rather not drop lv2"). The new code has none yet: the exported player builds CLAP, VST3 and standalone, and HoSTage's worker hosts VST3 and CLAP (LV2 is only scanned). Both get our own LV2 code; LV2 is an open format with plain C headers, so no outside framework is needed.
+- **The licence text may drop JUCE** "if it is completely juceless". Done on #171 (a3b39e60): the notice now says the obligation follows the exported plug-in because the program's player is built into it. The licence itself is unchanged.
+- **The workflow files may be rewritten** for the new build ("Rewrite if necessary"). Their triggers stay as they are: manual only.
+
