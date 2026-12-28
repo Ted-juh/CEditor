@@ -64,6 +64,30 @@ int main()
     };
     settle();
 
+    // GtkPlug leaves mapping to its XEmbed host, even after gtk_widget_show_all.
+    const auto info = XInternAtom (other, "_XEMBED_INFO", False);
+    const auto child = [&] (unsigned long flags)
+    {
+        const auto id = XCreateSimpleWindow (other, frame.handle(), 0, 0, 40, 40, 0, 0, 0);
+        const unsigned long data[] { 1, flags };
+        XChangeProperty (other, id, info, info, 32, PropModeReplace,
+                         reinterpret_cast<const unsigned char*> (data), 2);
+        return id;
+    };
+    const auto shown = child (1);
+    const auto hidden = child (0);
+    settle();
+    frame.setVisible (true);
+    settle();
+    XWindowAttributes attributes {};
+    check (XGetWindowAttributes (other, shown, &attributes) && attributes.map_state != IsUnmapped,
+           "frame maps a plug requesting XEMBED_MAPPED");
+    check (XGetWindowAttributes (other, hidden, &attributes) && attributes.map_state == IsUnmapped,
+           "frame leaves a hidden plug alone");
+    XDestroyWindow (other, shown);
+    XDestroyWindow (other, hidden);
+    settle();
+
     // The size it has already, set as build() does when attaching left it unchanged: X sends no
     // event for it, so nothing may wait for one.
     frame.setSize (320, 240);

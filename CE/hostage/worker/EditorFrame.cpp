@@ -170,7 +170,30 @@ void EditorFrame::setVisible (bool visible)
     if (window == 0 || display == nullptr) return;
     withoutXErrors (display, [&]
     {
-        if (visible) XMapWindow (display, static_cast<Window> (window));
+        if (visible)
+        {
+            XMapWindow (display, window);
+            // GtkPlug sets XEMBED_MAPPED and waits for its embedder to map the child.
+            const auto info = XInternAtom (display, "_XEMBED_INFO", True);
+            Window root {}, parent {};
+            Window* children = nullptr;
+            unsigned count = 0;
+            if (info == None || ! XQueryTree (display, window, &root, &parent, &children, &count)) return;
+            for (unsigned i = 0; i < count; ++i)
+            {
+                Atom type {};
+                int format = 0;
+                unsigned long items = 0, remaining = 0;
+                unsigned char* data = nullptr;
+                if (XGetWindowProperty (display, children[i], info, 0, 2, False, info,
+                                        &type, &format, &items, &remaining, &data) == Success
+                    && type == info && format == 32 && items == 2 && data != nullptr
+                    && (reinterpret_cast<const unsigned long*> (data)[1] & 1UL) != 0)
+                    XMapWindow (display, children[i]);
+                if (data != nullptr) XFree (data);
+            }
+            if (children != nullptr) XFree (children);
+        }
         else XUnmapWindow (display, static_cast<Window> (window));
     });
 }
