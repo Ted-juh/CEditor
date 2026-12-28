@@ -10,13 +10,13 @@
   // Export tab it is about, and it cannot be copied out of on Windows.
 
   import { buildInfo } from '../buildInfo.js';
-  import { LICENCE_NOTICE, SIGNING_NOTICE } from '../utils/legalNotices.js';
+  import { LICENCE_NOTICE, SIGNING_NOTICE, THIRD_PARTY_NOTICE } from '../utils/legalNotices.js';
   import { runUpdateCheck, updateStatus, updateStatusLine } from '../stores/updateChannel.js';
   import { PRODUCT_NAME } from '../product.js';
 
   let { show = false, onclose = () => {} } = $props();
 
-  const NOTICES = [LICENCE_NOTICE, SIGNING_NOTICE];
+  const NOTICES = [LICENCE_NOTICE, SIGNING_NOTICE, THIRD_PARTY_NOTICE];
 
   function handleBackdropClick(e) {
     if (e.target === e.currentTarget) onclose();

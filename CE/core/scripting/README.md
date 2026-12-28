@@ -18,7 +18,7 @@ and its test; `-DCONSPIRE_NATIVE_HANDLERS=ON` adds the native-handler loader and
 | --- | --- | --- |
 | `src/ScriptRuntime.{h,cpp}` | `CE/core/scripting/src/` | The runtime and the host interface (`ScriptHostApi`, `ScriptEngine`). |
 | `src/LuaScriptEngine.cpp` | same | Lua 5.4 through sol2. |
-| `src/JsScriptEngine.cpp` | same | QuickJS, from `CE/thirdparty/choc/choc/javascript/`, by its C API. |
+| `src/JsScriptEngine.cpp` | same | QuickJS-ng, from `CE/thirdparty/quickjs/`, by its C API. |
 | `src/PythonScriptEngine.cpp` | same | CPython; its watchdog is a `std::thread`. |
 | `src/NativeHandlerEngine.cpp`, `NativeHandlerAbi.h`, `NativeHandlerCrashGuard.{c,h}` | same | dlopen/LoadLibrary and `std::filesystem` for the module and its private copy. |
 | `src/TimerManager.h` | same | Driven by the host: see below. |

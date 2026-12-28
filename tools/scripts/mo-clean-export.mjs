@@ -59,7 +59,7 @@ const notices = {
   probe: 'CE/plugin-probe/THIRD_PARTY_NOTICES.txt',
   lv2: 'COPYING',
   'ableton-link': 'Link-Licenses.txt', choc: 'LICENSE.md', clap: 'LICENSE',
-  'clap-wrapper': 'LICENSE',
+  'clap-wrapper': 'LICENSE', quickjs: 'LICENSE',
   vst3sdk: 'LICENSE.txt', sqlite: 'VENDORED.md',
 };
 function licences(files, destination) {

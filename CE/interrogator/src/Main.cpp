@@ -24,6 +24,7 @@
 #include "choc/gui/choc_MessageLoop.h"
 #include "choc/gui/choc_DesktopWindow.h"
 #include "choc/gui/choc_WebView.h"
+#include <cv/ChocWebView.h>
 
 #if defined(_WIN32)
  #include <dwmapi.h>
@@ -158,7 +159,7 @@ public:
         options.webviewIsReady = [this, dev = std::string (devUrl ? devUrl : "")] (choc::ui::WebView& view)
         {
             view.addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
-            view.bind (nativeFunctionName, [this] (const choc::value::ValueView& args) -> choc::value::Value
+            view.bind (nativeFunctionName, cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
             {
                 if (args.size() >= 2)
                 {
@@ -168,10 +169,11 @@ public:
                         bridge.pageReady();
                         log ("page ready");
                     }
-                    bridge.receive (args[0].getWithDefault<std::string> ({}), args[1].getWithDefault<std::string> ({}));
+                    bridge.receive (args[0].isString() ? args[0].asString() : std::string(),
+                                    args[1].isString() ? args[1].asString() : std::string());
                 }
                 return {};
-            });
+            }));
             view.navigate (dev);
         };
 

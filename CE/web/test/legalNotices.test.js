@@ -15,7 +15,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { LICENCE_NOTICE, SIGNING_NOTICE, aboutText } from '../src/CE_Application/utils/legalNotices.js';
+import { LICENCE_NOTICE, SIGNING_NOTICE, THIRD_PARTY, THIRD_PARTY_NOTICE, aboutText }
+  from '../src/CE_Application/utils/legalNotices.js';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '../src');
 const read = (rel) => readFileSync(join(APP, rel), 'utf8');
@@ -49,6 +50,19 @@ test('About reads both notices out of the module rather than restating them', ()
   assert.match(source, /from '\.\.\/utils\/legalNotices\.js'/);
   assert.match(source, /LICENCE_NOTICE/);
   assert.match(source, /SIGNING_NOTICE/);
+  assert.match(source, /THIRD_PARTY_NOTICE/);
+});
+
+test('the third-party notice names QuickJS-ng, its MIT licence and its authors', () => {
+  // The JavaScript engine is vendored in CE/thirdparty/quickjs and built into every program and
+  // exported plugin; the MIT licence asks that its copyright notice go with it.
+  const quickjs = THIRD_PARTY.find((t) => t.name === 'QuickJS-ng');
+  assert.ok(quickjs, 'QuickJS-ng is listed');
+  assert.equal(quickjs.licence, 'MIT');
+  assert.match(quickjs.copyright, /Fabrice Bellard/);
+  assert.match(quickjs.url, /github\.com\/quickjs-ng\/quickjs/);
+  assert.ok(THIRD_PARTY_NOTICE.detail.includes(quickjs.copyright));
+  assert.match(THIRD_PARTY_NOTICE.short, /QuickJS-ng/);
 });
 
 test('the Export tab reads both notices out of the same module', () => {
@@ -73,6 +87,7 @@ test('the About text carries the build stamp and both notices', () => {
   assert.match(text, /abc1234/);
   assert.ok(text.includes(LICENCE_NOTICE.detail));
   assert.ok(text.includes(SIGNING_NOTICE.detail));
+  assert.ok(text.includes(THIRD_PARTY_NOTICE.detail));
 });
 
 test('a missing build stamp degrades to "unknown" rather than "undefined"', () => {

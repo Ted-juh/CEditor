@@ -9,6 +9,7 @@
 #include <choc/gui/choc_MessageLoop.h>
 #include <choc/gui/choc_DesktopWindow.h>
 #include <choc/gui/choc_WebView.h>
+#include <cv/ChocWebView.h>
 #include <cm/MidiSystem.h>
 #include <cv/Json.h>
 #include "DeviceService.h"
@@ -70,23 +71,23 @@ struct Player
         };
         options.webviewIsReady = [this] (View& browser)
         {
-            if (!browser.bind ("standaloneEvent", [this] (const choc::value::ValueView& args) -> choc::value::Value
+            if (!browser.bind ("standaloneEvent", cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
             {
                 if (args.size() != 2 || !args[0].isString() || !args[1].isString()) return {};
-                auto event = args[0].getString();
+                const auto& event = args[0].asString();
                 if (event == "playerReady") { load = true; return {}; }
                 if (event == "paramGesture") return {};
                 if (event == "requestParamSync") { sync = true; return {}; }
                 try
                 {
-                    auto data = cv::parse (args[1].getString());
+                    auto data = cv::parse (args[1].asString());
                     if (event == "scriptSetting" || event == "paramChanged")
                         state.change (event == "paramChanged", data);
                     else devices.handle (event, data);
                 }
                 catch (const std::exception& error) { std::fprintf (stderr, "%s\n", error.what()); }
                 return {};
-            })) return;
+            }))) return;
             browser.navigate ({});
         };
         page = std::make_unique<View> (options);

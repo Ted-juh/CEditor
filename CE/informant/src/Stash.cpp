@@ -1,7 +1,8 @@
 #include "Stash.h"
 #include "MessageQueue.h"
 
-#include <choc/text/choc_JSON.h>
+#include "Json.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -37,13 +38,14 @@ bool complete (const std::vector<uint8_t>& bytes)
         && std::all_of (bytes.begin() + 1, bytes.end() - 1, [] (auto b) { return b < 128; });
 }
 
-choc::value::Value error (const std::string& text) { return choc::json::create ("error", text); }
+cv::Value error (const std::string& text) { return json::error (text); }
+cv::Value ok() { return cv::Object { { "ok", true } }; }
 }
 
-std::optional<choc::value::Value> handleStash (const std::string& command,
-                                                const choc::value::ValueView& argument,
-                                                const fs::path& dataFolder, const MessageQueue& queue,
-                                                const StashSender& send)
+std::optional<cv::Value> handleStash (const std::string& command,
+                                      const cv::Value& argument,
+                                      const fs::path& dataFolder, const MessageQueue& queue,
+                                      const StashSender& send)
 {
     if (command != "stashList" && command != "stashRead" && command != "stashSend" && command != "stashSave" && command != "stashDelete")
         return {};
@@ -66,34 +68,33 @@ std::optional<choc::value::Value> handleStash (const std::string& command,
                             names.push_back (text);
                     }
             std::sort (names.begin(), names.end());
-            auto list = choc::value::createEmptyArray();
-            for (auto& name : names) list.addArrayElement (name);
-            return choc::json::create ("names", list);
+            cv::Array list;
+            for (auto& name : names) list.emplace_back (name);
+            return cv::Value (cv::Object { { "names", std::move (list) } });
         }
 
-        const auto name = argument["name"].getWithDefault<std::string> ({});
+        const auto name = json::text (argument, "name");
         if (! validName (name))
             return error ("Use 1 to 64 letters A-Z, digits, spaces, hyphens or underscores. Avoid reserved device names.");
         const auto file = folder / (name + ".syx");
         if (command == "stashSave")
         {
             std::vector<uint8_t> bytes;
-            if (auto id = argument["capture"]; id.isInt())
+            if (const auto& id = json::member (argument, "capture"); id.isInt())
             {
-                bytes = queue.captured (id.get<int64_t>());
+                bytes = queue.captured (id.asInt());
                 if (bytes.empty()) return error ("This capture expired. Receive the patch again.");
             }
             else
             {
-                auto values = argument["bytes"];
-                if (! values.isArray() || values.size() > MessageQueue::maxPatch)
+                const auto& values = json::member (argument, "bytes");
+                if (! values.isArray() || values.asArray().size() > MessageQueue::maxPatch)
                     return error ("Expected one SysEx message under 1 MiB.");
-                for (uint32_t i = 0; i < values.size(); ++i)
+                for (const auto& b : values.asArray())
                 {
-                    auto b = values[i];
-                    if (! b.isInt() || b.get<int64_t>() < 0 || b.get<int64_t>() > 255)
+                    if (! b.isInt() || b.asInt() < 0 || b.asInt() > 255)
                         return error ("Invalid MIDI byte.");
-                    bytes.push_back (static_cast<uint8_t> (b.get<int64_t>()));
+                    bytes.push_back (static_cast<uint8_t> (b.asInt()));
                 }
             }
             if (! complete (bytes)) return error ("Stash needs one complete SysEx message.");
@@ -141,14 +142,16 @@ std::optional<choc::value::Value> handleStash (const std::string& command,
                 {
                     if (! send) return error ("No MIDI output is available.");
                     if (auto problem = send (bytes); ! problem.empty()) return error (problem);
-                    return choc::json::create ("ok", true);
+                    return ok();
                 }
-                return choc::json::create ("bytes", choc::value::createArray (static_cast<uint32_t> (size),
-                    [&] (uint32_t i) { return static_cast<int32_t> (bytes[i]); }));
+                cv::Array list;
+                list.reserve (bytes.size());
+                for (auto b : bytes) list.emplace_back (static_cast<int> (b));
+                return cv::Value (cv::Object { { "bytes", std::move (list) } });
             }
             if (! fs::remove (file)) return error ("Could not delete this patch.");
         }
-        return choc::json::create ("ok", true);
+        return ok();
     }
     catch (const fs::filesystem_error&)
     {
