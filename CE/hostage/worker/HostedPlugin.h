@@ -1,0 +1,209 @@
+#pragma once
+
+// HostedPlugin — one third-party plug-in as the two worker programs drive it, ours (Modus
+// Operandi plan, step 14). The old programs had the old framework's audio processor here; this
+// is the part of it they used, and two formats implement it on the formats' own interfaces:
+// VST3 (Vst3Host.cpp, on Steinberg's pluginterfaces) and CLAP (ClapHost.cpp, on the CLAP
+// headers).
+//
+// Threads, as before: the plug-in is made, given state, programs and its editor on the message
+// thread (MessageLoop); process() runs on the audio thread under the worker's callback lock;
+// getValue() may be read from any thread.
+
+#include <cr/Midi.h>
+
+#include <atomic>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace conspire::host::worker
+{
+
+using Bytes = std::vector<std::uint8_t>;
+
+/** What a scan learns about one class, and what the live worker reads back to load it. */
+struct ScannedClass
+{
+    std::string format;          // "VST3" or "CLAP"
+    std::string name;
+    std::string vendor;
+    std::string version;
+    std::string category;        // a VST3 class's sub-categories, "Instrument" or "Effect" for CLAP
+    std::string file;            // the module, UTF-8
+    std::string classId;         // VST3: the class id, 32 hex digits; CLAP: the plug-in id
+    std::uint32_t uniqueId = 0;  // the description's uniqueId (see Vst3Host.cpp)
+    bool isInstrument = false;
+    int numInputs = 0;
+    int numOutputs = 0;
+};
+
+struct HostedParameterInfo
+{
+    std::string id;
+    std::string name;
+    std::string label;
+    std::string group;
+    float defaultValue = 0.0f;
+    int steps = 0x7fffffff;      // as many as an int holds: continuous
+    bool discrete = false;
+    bool automatable = true;
+    /** Writing it IS sending a MIDI controller (a VST3 plug-in's controller mapping), whether
+        or not the value is new. */
+    bool midiController = false;
+};
+
+/** One host edit, at a sample of the block. */
+struct ParameterChange
+{
+    std::uint32_t index = 0;
+    std::uint32_t sampleOffset = 0;
+    float value = 0.0f;
+};
+
+/** Where the host's transport is for this block (the shared block header's fields). */
+struct TransportInfo
+{
+    bool playing = false, recording = false, looping = false;
+    bool hasSamplePosition = false, hasPpq = false, hasBpm = false;
+    std::int64_t samplePosition = 0;
+    double ppqPosition = 0.0;
+    double bpm = 0.0;
+};
+
+/** One block. The audio is in place: `channels` rows of `frames` samples, the inputs in the
+    first rows on the way in and the outputs on the way out (rows past what the plug-in writes
+    are left cleared). Exactly one of f32 / f64 is set, as prepare() was told. */
+struct ProcessCall
+{
+    int frames = 0;
+    int channels = 0;
+    float* const* f32 = nullptr;
+    double* const* f64 = nullptr;
+    const cr::MidiEvents* midiIn = nullptr;
+    cr::MidiEvents* midiOut = nullptr;       // cleared and filled by the plug-in's MIDI out
+    std::span<const ParameterChange> parameters;
+    TransportInfo transport;
+};
+
+/** The plug-in's own view, in a native window the worker made for it. */
+class HostedEditor
+{
+public:
+    virtual ~HostedEditor() = default;
+    /** Puts the view inside `parent` (an X11 window id, an HWND) and shows it. */
+    virtual bool attach (std::uintptr_t parent) = 0;
+    /** The size the view wants, in pixels. */
+    virtual void size (int& width, int& height) = 0;
+};
+
+class HostedPlugin
+{
+public:
+    virtual ~HostedPlugin() = default;
+
+    virtual std::string name() const = 0;
+    virtual std::string vendor() const = 0;
+    virtual std::string format() const = 0;
+    virtual int totalInputs() const = 0;
+    virtual int totalOutputs() const = 0;
+    virtual bool acceptsMidi() const = 0;
+    virtual bool producesMidi() const = 0;
+    virtual bool isMidiEffect() const { return false; }
+    virtual bool hasEditor() const = 0;
+    virtual int latencySamples() const = 0;
+    virtual double tailSeconds() const = 0;
+    virtual bool supportsDouble() const = 0;
+
+    virtual int numPrograms() = 0;
+    virtual int currentProgram() = 0;
+    virtual std::string programName (int index) = 0;
+    virtual void setCurrentProgram (int index) = 0;
+    virtual void changeProgramName (int, const std::string&) {}
+    /** A drum map's name for `pitch`, when the plug-in has one. */
+    virtual std::optional<std::string> noteName (int pitch, int channel) { (void) pitch; (void) channel; return std::nullopt; }
+
+    const std::vector<HostedParameterInfo>& parameters() const noexcept { return parameterInfo; }
+    /** Any thread: the parameter's normalised value as the worker last knew it. */
+    float getValue (std::size_t index) const noexcept
+    {
+        return index < values.size() ? values[index].load (std::memory_order_relaxed) : 0.0f;
+    }
+    /** Message thread: the host sets a value (the plug-in's controller and processor both hear). */
+    virtual void setValueFromHost (std::size_t index, float value) = 0;
+    virtual std::string valueText (std::size_t index, float value, int maximumLength) = 0;
+    virtual float valueFromText (std::size_t index, const std::string& text) = 0;
+
+    virtual bool getState (Bytes& out) = 0;
+    virtual bool setState (const std::uint8_t* data, std::size_t size) = 0;
+    /** A preset file: a .vstpreset, or the plug-in's own saved component state. */
+    virtual bool applyPresetFile (const std::filesystem::path& file) = 0;
+    /** The raw component state alone (what a vendor preset adapter hands over). */
+    virtual bool applyComponentState (const Bytes& component) { (void) component; return false; }
+
+    /** Message thread, never during process(). */
+    virtual bool prepare (double sampleRate, int maxBlock, bool doublePrecision) = 0;
+    virtual void release() = 0;
+    virtual void reset() = 0;
+    virtual void setNonRealtime (bool) {}
+    double sampleRate() const noexcept { return currentRate; }
+    bool usesDouble() const noexcept { return processDouble; }
+
+    /** Audio thread, under the worker's callback lock. */
+    virtual void process (ProcessCall& call) = 0;
+
+    /** Message thread, every turn: the plug-in's main-thread requests, values to pass on. */
+    virtual void idle() {}
+
+    /** Message thread. `resized` is called when the view asks to change size. */
+    virtual std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) = 0;
+
+protected:
+    void setParameterInfo (std::vector<HostedParameterInfo> info)
+    {
+        parameterInfo = std::move (info);
+        values = std::vector<std::atomic<float>> (parameterInfo.size());
+        for (std::size_t i = 0; i < parameterInfo.size(); ++i)
+            values[i].store (parameterInfo[i].defaultValue, std::memory_order_relaxed);
+    }
+    void storeValue (std::size_t index, float value) noexcept
+    {
+        if (index < values.size()) values[index].store (value, std::memory_order_relaxed);
+    }
+
+    std::vector<HostedParameterInfo> parameterInfo;
+    std::vector<std::atomic<float>> values;
+    double currentRate = 0.0;
+    bool processDouble = false;
+};
+
+// The formats. Each load runs on the message thread; a failure says why in `error`.
+std::unique_ptr<HostedPlugin> loadVst3 (const std::filesystem::path& module, const std::string& classId,
+                                        std::uint32_t uniqueId, const std::string& name, std::string& error);
+std::vector<ScannedClass> scanVst3Module (const std::filesystem::path& module, std::string& error);
+
+std::unique_ptr<HostedPlugin> loadClap (const std::filesystem::path& module, const std::string& clapId,
+                                        std::string& error);
+std::vector<ScannedClass> scanClapModule (const std::filesystem::path& module, std::string& error);
+
+/** The live worker's load: reads the catalogue's PLUGIN element (format, file, the class) and
+    calls the format's loader. */
+std::unique_ptr<HostedPlugin> loadFromDescription (const std::string& descriptionXml, std::string& error);
+
+/** "VST3-<name>-<hash of the file>-<uniqueId>", the catalogue's identity of a class
+    (PluginCatalog.h); CLAP's is "CLAP-<id>". */
+std::string identifierString (const ScannedClass&);
+
+/** The PLUGIN element the catalogue stores and the worker reads back, as text. */
+std::string descriptionXml (const ScannedClass&, const std::string& snapshot = {});
+
+/** A vendor preset file (.vstpreset, NKS, FXP, SPF2, H2P, raw saved state) put into the plug-in,
+    on its message thread. False when the file is not one this plug-in takes. */
+bool applyVendorPresetInWorker (HostedPlugin& instrument, const std::filesystem::path& file);
+
+} // namespace conspire::host::worker

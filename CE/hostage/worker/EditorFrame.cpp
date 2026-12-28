@@ -1,0 +1,365 @@
+#include "EditorFrame.h"
+#include "MessageLoop.h"
+
+#include <algorithm>
+
+#if defined (_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#elif defined (__linux__)
+ #include <X11/Xlib.h>
+ #include <X11/Xutil.h>
+#endif
+
+namespace conspire::host::worker
+{
+
+#if defined (__linux__)
+namespace
+{
+int lastXError = 0;
+int (*previousHandler) (Display*, XErrorEvent*) = nullptr;
+int recordXError (Display*, XErrorEvent* event) { lastXError = event->error_code; return 0; }
+int ignoreXError (Display*, XErrorEvent*) { return 0; }
+
+/** Runs `work` with X errors recorded rather than fatal; true when none came. */
+template <typename Work>
+bool withoutXErrors (Display* display, Work&& work)
+{
+    XSync (display, False);
+    lastXError = 0;
+    previousHandler = XSetErrorHandler (&recordXError);
+    work();
+    XSync (display, False);
+    XSetErrorHandler (previousHandler);
+    return lastXError == 0;
+}
+
+bool windowExists (Display* display, Window window)
+{
+    XWindowAttributes attributes {};
+    bool exists = false;
+    withoutXErrors (display, [&] { exists = XGetWindowAttributes (display, window, &attributes) != 0; });
+    return exists && lastXError == 0;
+}
+}
+
+void keepWindowSystemErrorsQuiet() { XSetErrorHandler (&ignoreXError); }
+
+bool EditorFrame::create (std::uintptr_t parent, int width, int height, const std::string& title)
+{
+    destroy();
+    auto* display = MessageLoop::instance().display();
+    if (display == nullptr)
+        return false;
+    auto parentWindow = static_cast<Window> (parent);
+    if (parentWindow == 0 || ! windowExists (display, parentWindow))
+        parentWindow = DefaultRootWindow (display);
+    const auto black = BlackPixel (display, DefaultScreen (display));
+    Window made = 0;
+    withoutXErrors (display, [&]
+    {
+        made = XCreateSimpleWindow (display, parentWindow, 0, 0, static_cast<unsigned> (std::max (1, width)),
+                                    static_cast<unsigned> (std::max (1, height)), 0, black, black);
+    });
+    if (made == 0)
+        return false;
+    window = made;
+    XSelectInput (display, made, StructureNotifyMask | ExposureMask);
+    if (parentWindow == DefaultRootWindow (display))
+    {
+        XStoreName (display, made, title.c_str());
+        auto deleteAtom = XInternAtom (display, "WM_DELETE_WINDOW", False);
+        XSetWMProtocols (display, made, &deleteAtom, 1);
+    }
+    MessageLoop::instance().watchWindow (made, [] (const XEvent&) {});
+    XMapWindow (display, made);
+    XSync (display, False);
+    return true;
+}
+
+void EditorFrame::destroy()
+{
+    if (window == 0) return;
+    if (auto* display = MessageLoop::instance().display())
+    {
+        MessageLoop::instance().unwatchWindow (window);
+        withoutXErrors (display, [&] { XDestroyWindow (display, static_cast<Window> (window)); });
+    }
+    window = 0;
+}
+
+bool EditorFrame::isValid() const
+{
+    auto* display = MessageLoop::instance().display();
+    return window != 0 && display != nullptr && windowExists (display, static_cast<Window> (window));
+}
+
+bool EditorFrame::setParent (std::uintptr_t parent)
+{
+    auto* display = MessageLoop::instance().display();
+    if (window == 0 || display == nullptr) return false;
+    auto target = static_cast<Window> (parent);
+    if (target == 0 || ! windowExists (display, target)) target = DefaultRootWindow (display);
+    return withoutXErrors (display, [&] { XReparentWindow (display, static_cast<Window> (window), target, 0, 0); });
+}
+
+void EditorFrame::setSize (int width, int height)
+{
+    auto* display = MessageLoop::instance().display();
+    if (window == 0 || display == nullptr) return;
+    withoutXErrors (display, [&]
+    {
+        XResizeWindow (display, static_cast<Window> (window), static_cast<unsigned> (std::max (1, width)),
+                       static_cast<unsigned> (std::max (1, height)));
+    });
+}
+
+void EditorFrame::setVisible (bool visible)
+{
+    auto* display = MessageLoop::instance().display();
+    if (window == 0 || display == nullptr) return;
+    withoutXErrors (display, [&]
+    {
+        if (visible) XMapWindow (display, static_cast<Window> (window));
+        else XUnmapWindow (display, static_cast<Window> (window));
+    });
+}
+
+void EditorFrame::moveOffscreen() {}
+
+void EditorFrame::sendInput (const EditorInputEvent& input)
+{
+    auto* display = MessageLoop::instance().display();
+    if (window == 0 || display == nullptr) return;
+    withoutXErrors (display, [&]
+    {
+        // The deepest window under the point: the plug-in's own, inside its view.
+        Window target = static_cast<Window> (window), child = 0;
+        int x = static_cast<int> (input.x), y = static_cast<int> (input.y);
+        for (int depth = 0; depth < 16; ++depth)
+        {
+            int cx = 0, cy = 0;
+            if (! XTranslateCoordinates (display, target, target, x, y, &cx, &cy, &child) || child == 0)
+                break;
+            int lx = 0, ly = 0;
+            Window ignored = 0;
+            XTranslateCoordinates (display, target, child, x, y, &lx, &ly, &ignored);
+            target = child;
+            x = lx;
+            y = ly;
+        }
+        int rootX = 0, rootY = 0;
+        Window ignored = 0;
+        XTranslateCoordinates (display, target, DefaultRootWindow (display), x, y, &rootX, &rootY, &ignored);
+
+        XEvent event {};
+        const auto button = input.right ? Button3 : Button1;
+        const auto buttonMask = input.right ? Button3Mask : Button1Mask;
+        if (input.kind == "keyDown" || input.kind == "keyUp")
+        {
+            auto& key = event.xkey;
+            key.type = input.kind == "keyDown" ? KeyPress : KeyRelease;
+            key.display = display;
+            key.window = target;
+            key.root = DefaultRootWindow (display);
+            key.time = CurrentTime;
+            key.x = x; key.y = y; key.x_root = rootX; key.y_root = rootY;
+            key.same_screen = True;
+            KeySym symbol = NoSymbol;
+            if (input.text.size() == 1) symbol = static_cast<KeySym> (static_cast<unsigned char> (input.text[0]));
+            else if (! input.text.empty()) symbol = XStringToKeysym (input.text.c_str());
+            key.keycode = symbol != NoSymbol ? XKeysymToKeycode (display, symbol) : static_cast<unsigned> (input.keyCode);
+            XSendEvent (display, target, True, input.kind == "keyDown" ? KeyPressMask : KeyReleaseMask, &event);
+        }
+        else if (input.kind == "wheel")
+        {
+            const auto steps = static_cast<int> (std::clamp (std::abs (input.dy) / 40.0 + 0.5, 1.0, 10.0));
+            for (int i = 0; i < steps; ++i)
+                for (const auto type : { ButtonPress, ButtonRelease })
+                {
+                    auto& b = event.xbutton;
+                    b = {};
+                    b.type = type;
+                    b.display = display;
+                    b.window = target;
+                    b.root = DefaultRootWindow (display);
+                    b.time = CurrentTime;
+                    b.x = x; b.y = y; b.x_root = rootX; b.y_root = rootY;
+                    b.button = input.dy > 0 ? Button5 : Button4;
+                    b.same_screen = True;
+                    XSendEvent (display, target, True, type == ButtonPress ? ButtonPressMask : ButtonReleaseMask, &event);
+                }
+        }
+        else if (input.kind == "down" || input.kind == "up")
+        {
+            auto& b = event.xbutton;
+            b.type = input.kind == "down" ? ButtonPress : ButtonRelease;
+            b.display = display;
+            b.window = target;
+            b.root = DefaultRootWindow (display);
+            b.time = CurrentTime;
+            b.x = x; b.y = y; b.x_root = rootX; b.y_root = rootY;
+            b.button = static_cast<unsigned> (button);
+            b.state = input.kind == "up" ? static_cast<unsigned> (buttonMask) : 0;
+            b.same_screen = True;
+            XSendEvent (display, target, True, input.kind == "down" ? ButtonPressMask : ButtonReleaseMask, &event);
+        }
+        else
+        {
+            auto& m = event.xmotion;
+            m.type = MotionNotify;
+            m.display = display;
+            m.window = target;
+            m.root = DefaultRootWindow (display);
+            m.time = CurrentTime;
+            m.x = x; m.y = y; m.x_root = rootX; m.y_root = rootY;
+            m.state = input.kind == "drag" ? static_cast<unsigned> (buttonMask) : 0;
+            m.same_screen = True;
+            XSendEvent (display, target, True, PointerMotionMask | ButtonMotionMask, &event);
+        }
+        XFlush (display);
+    });
+}
+
+#elif defined (_WIN32)
+
+void keepWindowSystemErrorsQuiet() {}
+
+namespace
+{
+LRESULT CALLBACK frameProc (HWND window, UINT message, WPARAM w, LPARAM l)
+{
+    if (message == WM_ERASEBKGND)
+    {
+        RECT area;
+        GetClientRect (window, &area);
+        FillRect (reinterpret_cast<HDC> (w), &area, static_cast<HBRUSH> (GetStockObject (BLACK_BRUSH)));
+        return 1;
+    }
+    return DefWindowProcW (window, message, w, l);
+}
+
+const wchar_t* frameClass()
+{
+    static const wchar_t* name = []
+    {
+        WNDCLASSW type {};
+        type.lpfnWndProc = frameProc;
+        type.hInstance = GetModuleHandleW (nullptr);
+        type.lpszClassName = L"HoSTageWorkerEditorFrame";
+        type.hCursor = LoadCursor (nullptr, IDC_ARROW);
+        RegisterClassW (&type);
+        return L"HoSTageWorkerEditorFrame";
+    }();
+    return name;
+}
+}
+
+bool EditorFrame::create (std::uintptr_t parent, int width, int height, const std::string&)
+{
+    destroy();
+    auto parentWindow = reinterpret_cast<HWND> (parent);
+    if (parentWindow != HWND_MESSAGE && (parentWindow == nullptr || ! IsWindow (parentWindow)))
+        parentWindow = nullptr;
+    const DWORD style = parentWindow != nullptr ? (WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS)
+                                                : (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN);
+    auto made = CreateWindowExW (0, frameClass(), L"", style, 0, 0, std::max (1, width), std::max (1, height),
+                                 parentWindow, nullptr, GetModuleHandleW (nullptr), nullptr);
+    if (made == nullptr)
+        return false;
+    window = reinterpret_cast<std::uintptr_t> (made);
+    ShowWindow (made, SW_SHOWNA);
+    return true;
+}
+
+void EditorFrame::destroy()
+{
+    if (window != 0 && IsWindow (reinterpret_cast<HWND> (window)))
+        DestroyWindow (reinterpret_cast<HWND> (window));
+    window = 0;
+}
+
+bool EditorFrame::isValid() const { return window != 0 && IsWindow (reinterpret_cast<HWND> (window)) != FALSE; }
+
+bool EditorFrame::setParent (std::uintptr_t parent)
+{
+    if (! isValid()) return false;
+    const auto target = parent != 0 ? reinterpret_cast<HWND> (parent) : HWND_MESSAGE;
+    SetLastError (ERROR_SUCCESS);
+    const auto previous = SetParent (reinterpret_cast<HWND> (window), target);
+    return previous != nullptr || GetLastError() == ERROR_SUCCESS;
+}
+
+void EditorFrame::setSize (int width, int height)
+{
+    if (! isValid()) return;
+    SetWindowPos (reinterpret_cast<HWND> (window), nullptr, 0, 0, std::max (1, width), std::max (1, height),
+                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void EditorFrame::setVisible (bool visible)
+{
+    if (isValid()) ShowWindow (reinterpret_cast<HWND> (window), visible ? SW_SHOWNA : SW_HIDE);
+}
+
+void EditorFrame::moveOffscreen()
+{
+    if (isValid())
+        SetWindowPos (reinterpret_cast<HWND> (window), nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void EditorFrame::sendInput (const EditorInputEvent& input)
+{
+    if (! isValid()) return;
+    auto target = reinterpret_cast<HWND> (window);
+    POINT point { static_cast<LONG> (input.x), static_cast<LONG> (input.y) };
+    for (int depth = 0; depth < 16; ++depth)
+    {
+        auto child = ChildWindowFromPointEx (target, point, CWP_SKIPINVISIBLE | CWP_SKIPTRANSPARENT);
+        if (child == nullptr || child == target) break;
+        MapWindowPoints (target, child, &point, 1);
+        target = child;
+    }
+    const auto where = MAKELPARAM (point.x, point.y);
+    if (input.kind == "down")
+        PostMessageW (target, input.right ? WM_RBUTTONDOWN : WM_LBUTTONDOWN, input.right ? MK_RBUTTON : MK_LBUTTON, where);
+    else if (input.kind == "up")
+        PostMessageW (target, input.right ? WM_RBUTTONUP : WM_LBUTTONUP, 0, where);
+    else if (input.kind == "drag")
+        PostMessageW (target, WM_MOUSEMOVE, input.right ? MK_RBUTTON : MK_LBUTTON, where);
+    else if (input.kind == "move")
+        PostMessageW (target, WM_MOUSEMOVE, 0, where);
+    else if (input.kind == "wheel")
+    {
+        POINT screen = point;
+        ClientToScreen (target, &screen);
+        PostMessageW (target, WM_MOUSEWHEEL, MAKEWPARAM (0, static_cast<short> (-input.dy * 3)), MAKELPARAM (screen.x, screen.y));
+    }
+    else if (input.kind == "keyDown" || input.kind == "keyUp")
+    {
+        PostMessageW (target, input.kind == "keyDown" ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM> (input.keyCode), 0);
+        if (input.kind == "keyDown" && input.text.size() == 1)
+            PostMessageW (target, WM_CHAR, static_cast<WPARAM> (static_cast<unsigned char> (input.text[0])), 0);
+    }
+}
+
+#else
+
+// ported: macOS showed the editor through a remote layer in HoSTage's window (MacRemoteEditor.h);
+// that is not written on our own code yet, so there is no frame here.
+void keepWindowSystemErrorsQuiet() {}
+bool EditorFrame::create (std::uintptr_t, int, int, const std::string&) { return false; }
+void EditorFrame::destroy() { window = 0; }
+bool EditorFrame::isValid() const { return false; }
+bool EditorFrame::setParent (std::uintptr_t) { return false; }
+void EditorFrame::setSize (int, int) {}
+void EditorFrame::setVisible (bool) {}
+void EditorFrame::moveOffscreen() {}
+void EditorFrame::sendInput (const EditorInputEvent&) {}
+
+#endif
+
+} // namespace conspire::host::worker
