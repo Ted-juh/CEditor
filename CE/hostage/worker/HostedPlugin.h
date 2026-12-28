@@ -4,11 +4,14 @@
 // Operandi plan, step 14). The old programs had the old framework's audio processor here; this
 // is the part of it they used, and three formats implement it on the formats' own interfaces:
 // VST3 (Vst3Host.cpp, on Steinberg's pluginterfaces), CLAP (ClapHost.cpp, on the CLAP headers)
-// and LV2 (Lv2Host.cpp, on the LV2 headers, with our own Turtle reader for its bundles).
+// and LV2 (Lv2Host.cpp, on the LV2 headers, with our own Turtle reader for its bundles). On macOS
+// a fourth: Audio Units, version 2 (AuHost.cpp, on Apple's AudioToolbox; its editor in AuEditor.mm).
 //
 // Threads, as before: the plug-in is made, given state, programs and its editor on the message
 // thread (MessageLoop); process() runs on the audio thread under the worker's callback lock;
 // getValue() may be read from any thread.
+
+#include "AudioUnitModule.h"
 
 #include <cr/Midi.h>
 
@@ -30,13 +33,14 @@ using Bytes = std::vector<std::uint8_t>;
 /** What a scan learns about one class, and what the live worker reads back to load it. */
 struct ScannedClass
 {
-    std::string format;          // "VST3", "CLAP" or "LV2"
+    std::string format;          // "VST3", "CLAP", "LV2" or "AudioUnit"
     std::string name;
     std::string vendor;
     std::string version;
     std::string category;        // a VST3 class's sub-categories, "Instrument" or "Effect" for CLAP and LV2
-    std::string file;            // the module (an LV2 bundle's folder), UTF-8
-    std::string classId;         // VST3: the class id, 32 hex digits; CLAP: the plug-in id; LV2: the plug-in URI
+    std::string file;            // the module (an LV2 bundle's folder; Audio Units: audioUnitModule), UTF-8
+    std::string classId;         // VST3: the class id, 32 hex digits; CLAP: the plug-in id; LV2: the plug-in URI;
+                                 // Audio Unit: type, subtype and manufacturer, 8 hex digits each (auClassId)
     std::uint32_t uniqueId = 0;  // the description's uniqueId (see Vst3Host.cpp)
     bool isInstrument = false;
     int numInputs = 0;
@@ -198,12 +202,35 @@ std::unique_ptr<HostedPlugin> loadLv2 (const std::filesystem::path& bundle, cons
                                        std::string& error);
 std::vector<ScannedClass> scanLv2Bundle (const std::filesystem::path& bundle, std::string& error);
 
+/** Audio Units (macOS). A component is registered with the system, not a file in a folder, so
+    they are all scanned at once, by asking the system for every instrument (aumu), effect (aufx),
+    music effect (aumf) and MIDI processor (aumi); nothing of the vendor's runs to describe them.
+    The catalogue keeps them under one module of its own, audioUnitModule (AudioUnitModule.h). A class is loaded by its
+    component id (auClassId). Defined on macOS only (AuHost.cpp); elsewhere the scanner and the
+    loader say that Audio Units are hosted on macOS only. */
+std::vector<ScannedClass> scanAudioUnits (std::string& error);
+std::unique_ptr<HostedPlugin> loadAu (const std::string& componentId, std::string& error);
+
+/** An Audio Unit's component: type, subtype and manufacturer, as the four-character codes are
+    stored (big-endian: 'aumu' is 0x61756d75). */
+struct AuComponentId
+{
+    std::uint32_t type = 0, subtype = 0, manufacturer = 0;
+};
+/** 24 hex digits: the type's 8, the subtype's, the manufacturer's. */
+std::string auClassId (const AuComponentId&);
+std::optional<AuComponentId> parseAuClassId (const std::string&);
+/** A four-character code as its four characters ("dls "); one with a byte that is not printable
+    ASCII as 8 hex digits instead. */
+std::string auCodeText (std::uint32_t code);
+
 /** The live worker's load: reads the catalogue's PLUGIN element (format, file, the class) and
     calls the format's loader. */
 std::unique_ptr<HostedPlugin> loadFromDescription (const std::string& descriptionXml, std::string& error);
 
 /** "VST3-<name>-<hash of the file>-<uniqueId>", the catalogue's identity of a class
-    (PluginCatalog.h); CLAP's is "CLAP-<id>", LV2's "LV2-<uri>". */
+    (PluginCatalog.h); CLAP's is "CLAP-<id>", LV2's "LV2-<uri>", an Audio Unit's
+    "AU-<type>-<subtype>-<manufacturer>", the four-character codes as text ("AU-aumu-dls -appl"). */
 std::string identifierString (const ScannedClass&);
 
 /** The PLUGIN element the catalogue stores and the worker reads back, as text. */

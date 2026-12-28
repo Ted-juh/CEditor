@@ -3497,6 +3497,8 @@ void InstrumentHostService::pollPluginFolders()
         FolderSnapshot files;
         for (const auto& path : PluginScannerCoordinator::enumerateVst3Candidates(roots))
             files.emplace(path, PluginCatalog::fingerprintFor(cb::pathFromUtf8(path)));
+        for (const auto& module : PluginScannerCoordinator::systemModules())
+            files.emplace(module, PluginScannerCoordinator::fingerprintOf(module));
         return files;
     });
 }
@@ -3515,7 +3517,11 @@ void InstrumentHostService::runScanNow(const std::vector<fs::path>& roots, const
         working = *catalog;
     }
 
-    const auto candidates = selected.empty() ? PluginScannerCoordinator::enumerateVst3Candidates(roots) : selected;
+    auto candidates = selected.empty() ? PluginScannerCoordinator::enumerateVst3Candidates(roots) : selected;
+    // The modules asked of the system rather than found in a folder (macOS: the Audio Units).
+    if (selected.empty())
+        for (const auto& module : PluginScannerCoordinator::systemModules())
+            candidates.push_back(module);
 
     PluginScannerCoordinator::Options scanOptions;
     scanOptions.workerExecutable = options.workerExecutable;

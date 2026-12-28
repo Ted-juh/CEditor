@@ -4,6 +4,7 @@
 // and hands back its state.
 //
 //     HoSTageWorkerProgramsTests <scanner> <worker> <module.vst3 | module.clap | bundle.lv2> [class name or id]
+//     HoSTageWorkerProgramsTests <scanner> <worker> AudioUnit:system "AU-aumu-dls -appl"     (macOS)
 //
 // With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it says so and passes: there is no
 // plug-in in the repository to run.
@@ -24,7 +25,7 @@ int main (int argc, char* argv[])
 {
     if (argc < 4 || std::string (argv[3]).empty())
     {
-        std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2)\n");
+        std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2, or AudioUnit:system)\n");
         return 0;
     }
     int failures = 0;
@@ -52,6 +53,7 @@ int main (int argc, char* argv[])
             if (child.hasTagName ("PLUGIN")
                 && (wanted.empty() || child.getStringAttribute ("name") == wanted || child.getStringAttribute ("ceLv2Uri") == wanted
                     || child.getStringAttribute ("ceClapId") == wanted || child.getStringAttribute ("ceClassId") == wanted
+                    || child.getStringAttribute ("ceAuComponent") == wanted
                     || child.getStringAttribute ("ceId") == wanted))
             { plugin = &child; break; }
     if (! check (plugin != nullptr, "the scanner reports a class: " + output.substr (0, 600)))
@@ -154,9 +156,15 @@ int main (int argc, char* argv[])
     }
 
     // The editor, where there is a display: opened in a window of the worker's own (a host
-    // window that does not exist makes it top-level), reported ready, and pictured.
+    // window that does not exist makes it top-level), reported ready, and pictured. A Mac always
+    // has a display; its picture is not taken yet (EditorSnapshot.cpp has no macOS capture).
+   #if defined (__APPLE__)
+    const bool display = true, pictured = false;
+   #else
+    const bool display = std::getenv ("DISPLAY") != nullptr, pictured = true;
+   #endif
     auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get());
-    if (proxy != nullptr && proxy->hasEditor() && std::getenv ("DISPLAY") != nullptr)
+    if (proxy != nullptr && proxy->hasEditor() && display)
     {
         check (proxy->sendEditorOpen (1), "the editor open is accepted");
         std::string state;
@@ -170,9 +178,12 @@ int main (int argc, char* argv[])
         }
         check (state == "ready" && window != 0, "the editor is ready: " + state + ", window " + std::to_string (window)
                                                     + ", " + std::to_string (width) + "x" + std::to_string (height));
-        std::this_thread::sleep_for (std::chrono::milliseconds (1500));
-        const auto png = proxy->requestEditorSnapshotPng();
-        check (png.size() > 100, "its picture comes back (" + std::to_string (png.size()) + " bytes of PNG)");
+        std::this_thread::sleep_for (std::chrono::milliseconds (pictured ? 1500 : 3000));
+        if (pictured)
+        {
+            const auto png = proxy->requestEditorSnapshotPng();
+            check (png.size() > 100, "its picture comes back (" + std::to_string (png.size()) + " bytes of PNG)");
+        }
         proxy->sendEditorClose();
     }
 

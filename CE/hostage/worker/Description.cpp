@@ -7,7 +7,9 @@
 // `ceClassId` the VST3 class (32 hex digits), which is what the worker now finds the class by.
 // The ceId's middle part was the old framework's string hash of the module path and is FNV-1a 64
 // now (WorkerHash.h), so a catalogue scanned before gets new ceIds once. An LV2 class's `file` is its
-// bundle's folder and `ceLv2Uri` its plug-in URI; its ceId is "LV2-<uri>".
+// bundle's folder and `ceLv2Uri` its plug-in URI; its ceId is "LV2-<uri>". An Audio Unit's `file`
+// is audioUnitModule (it has no file of its own) and `ceAuComponent` its component, 24 hex digits;
+// its ceId is "AU-<type>-<subtype>-<manufacturer>" with the four-character codes as text.
 
 #include "HostedPlugin.h"
 #include "WorkerCommon.h"
@@ -34,8 +36,42 @@ std::uint32_t parseHex (const std::string& text)
 }
 }
 
+std::string auCodeText (std::uint32_t code)
+{
+    std::string text;
+    for (int shift = 24; shift >= 0; shift -= 8)
+    {
+        const auto c = static_cast<char> ((code >> shift) & 0xff);
+        if (c < 0x20 || c > 0x7e)
+            return hexOf (code, 8);
+        text += c;
+    }
+    return text;
+}
+
+std::string auClassId (const AuComponentId& id)
+{
+    return hexOf (id.type, 8) + hexOf (id.subtype, 8) + hexOf (id.manufacturer, 8);
+}
+
+std::optional<AuComponentId> parseAuClassId (const std::string& text)
+{
+    if (text.size() != 24 || text.find_first_not_of ("0123456789abcdefABCDEF") != std::string::npos)
+        return std::nullopt;
+    AuComponentId id;
+    id.type = parseHex (text.substr (0, 8));
+    id.subtype = parseHex (text.substr (8, 8));
+    id.manufacturer = parseHex (text.substr (16, 8));
+    return id;
+}
+
 std::string identifierString (const ScannedClass& c)
 {
+    if (c.format == "AudioUnit")
+    {
+        const auto id = parseAuClassId (c.classId).value_or (AuComponentId {});
+        return "AU-" + auCodeText (id.type) + "-" + auCodeText (id.subtype) + "-" + auCodeText (id.manufacturer);
+    }
     if (c.format == "CLAP" || c.format == "LV2")
         return c.format + "-" + c.classId;
     return c.format + "-" + c.name + "-" + workerHashHex (c.file) + "-" + hexNoZeros (c.uniqueId);
@@ -57,7 +93,8 @@ std::string descriptionXml (const ScannedClass& c, const std::string& snapshot)
     e.setAttribute ("numInputs", std::to_string (c.numInputs));
     e.setAttribute ("numOutputs", std::to_string (c.numOutputs));
     e.setAttribute ("isShell", "0");
-    e.setAttribute (c.format == "CLAP" ? "ceClapId" : c.format == "LV2" ? "ceLv2Uri" : "ceClassId", c.classId);
+    e.setAttribute (c.format == "CLAP" ? "ceClapId" : c.format == "LV2" ? "ceLv2Uri"
+                        : c.format == "AudioUnit" ? "ceAuComponent" : "ceClassId", c.classId);
     e.setAttribute ("ceId", identifierString (c));
     if (! snapshot.empty())
         e.setAttribute ("ceSnapshot", snapshot);
@@ -83,6 +120,15 @@ std::unique_ptr<HostedPlugin> loadFromDescription (const std::string& text, std:
         return loadClap (file, parsed->getStringAttribute ("ceClapId"), error);
     if (format == "LV2")
         return loadLv2 (file, parsed->getStringAttribute ("ceLv2Uri"), error);
+    if (format == "AudioUnit")
+    {
+       #if defined (__APPLE__)
+        return loadAu (parsed->getStringAttribute ("ceAuComponent"), error);
+       #else
+        error = "Audio Units are hosted on macOS only";
+        return {};
+       #endif
+    }
     if (format == "VST3")
         return loadVst3 (file, parsed->getStringAttribute ("ceClassId"),
                          parsed->getStringAttribute ("ceClassId").empty() ? parseHex (parsed->getStringAttribute ("uniqueId")) : 0u,

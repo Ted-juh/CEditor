@@ -346,10 +346,13 @@ void EditorFrame::sendInput (const EditorInputEvent& input)
     }
 }
 
+#elif defined (__APPLE__)
+
+// macOS: EditorFrameMac.mm, a Cocoa window of the worker's own.
+
 #else
 
-// ported: macOS showed the editor through a remote layer in HoSTage's window (MacRemoteEditor.h);
-// that is not written on our own code yet, so there is no frame here.
+// Any other system: no frame.
 void keepWindowSystemErrorsQuiet() {}
 bool EditorFrame::create (std::uintptr_t, int, int, const std::string&) { return false; }
 void EditorFrame::destroy() { window = 0; }

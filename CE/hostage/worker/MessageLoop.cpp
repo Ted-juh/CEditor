@@ -23,6 +23,10 @@
 namespace conspire::host::worker
 {
 
+#if defined (__APPLE__)
+void turnCocoaEvents();   // MessageLoopMac.mm
+#endif
+
 namespace
 {
 double nowMs()
@@ -223,6 +227,10 @@ void MessageLoop::runFor (int maxWaitMs)
    #if defined (__linux__)
     if (xDisplay != nullptr && XPending (xDisplay) > 0)
         wait = 0;
+   #elif defined (__APPLE__)
+    // Cocoa's events do not wake poll(): wait in short steps, so a view's clicks and drawing
+    // are never held back longer than this.
+    wait = std::min (wait, 8);
    #endif
     int ready = 0;
     do { ready = ::poll (fds.data(), static_cast<nfds_t> (fds.size()), wait); }
@@ -248,6 +256,8 @@ void MessageLoop::runFor (int maxWaitMs)
     }
    #if defined (__linux__)
     dispatchX11();
+   #elif defined (__APPLE__)
+    turnCocoaEvents();
    #endif
    #endif
 

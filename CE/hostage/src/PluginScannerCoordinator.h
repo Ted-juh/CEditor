@@ -3,7 +3,8 @@
 #include "PluginCatalog.h"
 #include <functional>
 
-// PluginScannerCoordinator — runs Hostage's out-of-process VST3 scan.
+// PluginScannerCoordinator — runs Hostage's out-of-process VST3 scan (and CLAP, LV2, and on
+// macOS the Audio Units, which are one "module" of their own: audioUnitModule).
 //
 // VST3 modules are third-party executable code, so the editor process never loads one to ask
 // what it contains. The coordinator hands each module to a helper executable
@@ -106,6 +107,16 @@ public:
     /** The standard platform VST3 locations that exist on this machine,
         before any user-added paths. */
     static std::vector<fs::path> defaultVst3Roots();
+
+    /** The modules that are not found in folders but asked of the system: on macOS the one that
+        stands for every Audio Unit (audioUnitModule, AudioUnitModule.h); elsewhere none. A full
+        scan scans them beside the folders' candidates. */
+    static StringList systemModules();
+
+    /** A module's fingerprint (PluginCatalog::fingerprintFor). The Audio Units' module has no
+        file: its fingerprint is the folders components are installed in (and the applications,
+        which carry version 3 units), listed with their times, so installing one rescans it. */
+    static std::string fingerprintOf (const std::string& modulePath);
 
 private:
     Options options;
