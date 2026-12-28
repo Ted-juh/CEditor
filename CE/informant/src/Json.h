@@ -35,7 +35,12 @@ inline bool flag (const cv::Value& v, std::string_view key, bool fallback = fals
 inline std::int64_t whole (const cv::Value& v, std::int64_t fallback)
 {
     if (v.isInt()) return v.asInt();
-    if (v.isDouble()) return static_cast<std::int64_t> (v.asDouble());
+    if (v.isDouble())
+    {
+        // Outside int64's range (or NaN) the cast is undefined; such a number is no whole number.
+        const double d = v.asDouble();
+        if (d >= -0x1p63 && d < 0x1p63) return static_cast<std::int64_t> (d);
+    }
     return fallback;
 }
 

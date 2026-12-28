@@ -195,6 +195,12 @@ static void batchJSONIsWhatThePageReads()
     auto parsed = cv::parse (text);
     CHECK (json::member (parsed, "messages").asArray().size() == 2);
     CHECK (json::whole (parsed, "dropped", 0) == 4);
+    // A number outside int64's range, or at its open upper end, gives the fallback, not an undefined cast.
+    CHECK (json::whole (cv::parse ("1e100"), -1) == -1);
+    CHECK (json::whole (cv::parse ("-1e100"), -1) == -1);
+    CHECK (json::whole (cv::parse ("9223372036854775808.0"), -1) == -1);
+    CHECK (json::whole (cv::parse ("-9223372036854775808.0"), -1) == INT64_MIN);
+    CHECK (json::whole (cv::parse ("42.75"), -1) == 42);
 
     CHECK (MessageQueue::toJSON ({}) == "{\"messages\":[],\"dropped\":0}");
 }
