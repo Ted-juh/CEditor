@@ -29,7 +29,7 @@
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
 
-  import { modelToEmbed } from './dpd/saveEmbed.js';
+  import { modelToEmbed, preserveRecipeNames } from './dpd/saveEmbed.js';
   import { deepClone } from '../utils/deepClone.js';
   import { dumpSources, collectDump } from '../utils/captureDumpSource.js';
   import { isHostAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
@@ -222,6 +222,8 @@
       const plain = $state.snapshot(model);
       const merged = resolveModel(plain, dpdLibrary);
       const legacy = buildLegacyProfile(merged, { legacyId: profileId, embedDpdModel: modelToEmbed({ converted: convertedOpening, openingJson: openingModelJson, model: plain }) });
+      const source = $profileSources?.[profileId]?.source;
+      if (source) preserveRecipeNames(legacy, JSON.parse(source));
       const requestId = `profile_save_${profileId}_${++saveSequence}`;
       pendingSave = { requestId, model: deepClone(plain) };
       saveProfileSource(profileId, JSON.stringify(legacy, null, 2), requestId);
