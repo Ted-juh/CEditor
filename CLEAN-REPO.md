@@ -2,27 +2,30 @@
 
 Michael chooses and creates the destination. This checklist authorizes no transfer. Repeat the rehearsal after the final merges.
 
-## Local rehearsal at ae630da1
+## Local rehearsal at f5bafcb5
 
-Both the conspire script and #179 at f90ca23 produced tree `dd3032ca84a3c0df24d3c78cb1e7e0768058a9a6` with one local commit and no remote. All 6,581 included paths, modes and blob IDs matched. The expanded tracked files total 610,253,840 bytes (582 MiB). The script omitted 217 paths. Profiles stayed expanded.
+Tested #195 (`claude/mo-step17-window`) before merge. In a disposable source repository, the script's local `origin/conspire` ref pointed at that commit. Ran `mo-clean-export.mjs --design-refs=keep15` unchanged.
 
-The original report flagged three obsolete dependency paths. #179 corrects that inventory and checks the embedded WebView2 loader notice in CE/plugin-probe/THIRD_PARTY_NOTICES.txt. All listed notices were present with the updated script. This is a file check only.
+The clean tree `bae7397161b602b791c3a18230b386b649ed6afe` has one local commit, no remote and a clean working directory. All 6,445 included paths, modes and blob IDs matched the source. Expanded size is 641,983,658 bytes (612.24 MiB), with 217 paths omitted. Profiles stayed expanded.
 
-The two HoSTage test files that failed in the previous rehearsal now pass all five checks without docs/design, using existing web dependencies. A fresh dependency install and full application builds remain to be verified. The report lists 55 referenced design records. Its suggested edits were not applied.
+### Changes since ae630da1
 
-The survey found one actionable old directory name in CE/hostage/docs/au-mac-checklist.md at line 36. #180 fixes it and the mismatch in README.md by cloning into CONspire explicitly. The repository URLs still point to the live source.
+- **One new name to fix.** `docs/mac-checklist.md:28` says `cd CEditor`. Clone into `CONspire` explicitly and use `cd CONspire`. The former HoSTage checklist finding is gone.
+- **Five new large files** among 89 total. Under `CE/thirdparty`, these are `webview2/build/native/{arm64,x64,x86}/WebView2LoaderStatic.lib`, `webview2/build/native/include/WebView2.h` and `quickjs/quickjs.c`. The snapshot has 136 fewer files but grew by 31,729,818 bytes.
+- **No new review or missing design flags.** The scanner returned zero review items and 54 referenced design records. No suggested edits were applied.
+- All eight dependency records, the project licence, player notices and embedded WebView2 notice were present. This checks files only. No fresh dependency install, full tests or application builds in this rehearsal.
 
 ## Before the import
 
 - [ ] Record the agreed conspire commit and destination. Use one import commit without old history, branches, hub messages or local Git settings.
 - [ ] Include CE code, tests, profiles, panels, sets, web lockfile and fixtures, build files and presets, scripts, tools, current docs, CONspire.iss and HostProductTemplate.iss. Preserve file modes. Check release and workflow configuration without starting Actions.
-- [ ] Carry LICENSE and all notices unchanged, including plugin-probe and WebView2. Verify the seven top-level dependency records under CE/thirdparty and any nested notices.
+- [ ] Carry LICENSE and all notices unchanged, including plugin-probe and WebView2. Verify the eight top-level dependency records under CE/thirdparty and any nested notices.
 - [ ] Leave out superseded installers, docs/design, .vite/deps and work/component-behavior output. Check dated manuals and any test dependencies before excluding files.
 - [ ] Ask Michael whether comment references should be dropped or replaced with a short reason. See [Claude's analysis](DESIGN-REFS.md). Check generators and tests as well as comments.
 
 ## After import, once the destination is known
 
-- [ ] Update clone URLs and branch instructions in README.md and CE/hostage/docs/au-mac-checklist.md, the release endpoint in CE/web/src/CE_Application/utils/updateCheck.js and the URLs in CE/plugin-probe/src/{AudioUnit.cpp,Lv2.cpp,PanelHost.h,Plugin.cpp,Sidecar.cpp}. Check manuals, release links and downloads against the destination. Leave third-party download addresses intact.
+- [ ] Update clone URLs and branch instructions in README.md, docs/mac-checklist.md and CE/hostage/docs/au-mac-checklist.md, the release endpoint in CE/web/src/CE_Application/utils/updateCheck.js and the URLs in CE/plugin-probe/src/{AudioUnit.cpp,Lv2.cpp,PanelHost.h,Plugin.cpp,Sidecar.cpp}. Check manuals, release links and downloads against the destination. Leave third-party download addresses intact.
 - [ ] Preserve the XMP namespace in scene3dLayers.js and tools/blender/conspire_layers.py. It identifies layer metadata in existing files. Check the Blender PSD fixture. Keep intentional historical strings in migration tests, the converter and the read-only inventory.
 - [ ] Review every remaining old repository reference and document intentional exceptions.
 
