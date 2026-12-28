@@ -1,38 +1,27 @@
 # Windows Installer Setup
 
-This project now has a basic Windows packaging flow for Inno Setup 6.
+Run the Windows packaging scripts from an x64 Visual Studio environment with
+Node, CMake, Ninja and Inno Setup 6. Leave `CONSPIRE_DEV_URL` unset when
+testing. CONspire loads its page from disk. INFOrmant has its own installer
+and embeds its page in `build\informant\INFOrmant.exe`.
 
-## What must be true before an installer works
-
-The installed application cannot rely on the Vite dev server. The native app must be built with:
-
-```powershell
--DCONSPIRE_DEV_MODE=OFF
-```
-
-In that mode `CONspire.exe` serves the frontend from files staged next to the executable under:
-
-```text
-web\dist\
-```
-
-The staged install layout should look like this:
+The CONspire staging folder under `build\package\stage` contains
 
 ```text
 CONspire\
   CONspire.exe
-  web\
-    dist\
-      index.html
-      assets\...
+  web\dist\index.html
+  web\dist\assets\...
+  CE\profiles\test\*.mo-device.json
+  CE\sets\...
+  CE\panels\...
+  tools\node\node.exe
+  tools\scripts\...
+  templates\ConspireTemplate.vst3\Contents\x86_64-win\ConspireTemplate.vst3
+  templates\ConspireTemplate.clap
+  templates\ConspireTemplate.lv2\player.dll
+  templates\ConspireTemplate.exe
 ```
-
-## Files added for packaging
-
-- `tools/installer/CONspire.iss`
-  Inno Setup 6 script.
-- `tools/scripts/package-installer.ps1`
-  Builds the frontend, builds the native app in installed mode, stages files with `cmake --install`, optionally bundles prerequisites, and compiles the installer.
 
 ## Recommended workflow
 
@@ -40,6 +29,7 @@ From the repo root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1
+powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-informant.ps1
 ```
 
 `build-conspire.cmd` at the repository root runs this script and asks first whether to run the
@@ -55,9 +45,11 @@ What the script does:
 1. Runs `npm ci` in `CE/web` when `package-lock.json` has changed since the last install (or
    `node_modules` is missing), then `npm run build`. `tools/scripts/Sync-WebDependencies.ps1` keeps
    the lockfile's hash in `node_modules\.conspire-lockfile.sha256` to tell.
-2. Configures CMake with `CONSPIRE_DEV_MODE=OFF`.
+2. Builds the INFOrmant page and configures the root project with Ninja Multi-Config.
 3. Builds the Release native app.
-4. Stages the install tree into `build\package\stage\CONspire` using `cmake --install`.
+4. Stages the CONspire component with CMake, builds the four players separately
+   with Ninja, then stages the tools and bundled Node. Both `-StageOnly` and the full build
+   check the program, page, sample profile, exporter, Node and four player binaries.
 5. Copies `vc_redist.x64.exe` into the staging folder if Visual Studio provides it locally.
 6. Copies `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` into the staging folder if you placed it in `tools\installer\thirdparty\`.
 7. Compiles `tools/installer/CONspire.iss` with Inno Setup 6 if `ISCC.exe` is installed.
@@ -75,21 +67,11 @@ If you only want the staged files and not the final installer executable:
 powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1 -StageOnly
 ```
 
-## Inno Setup script behavior
-
-`tools/installer/CONspire.iss` installs:
-
-- `CONspire.exe`
-- `web\dist\...`
-- optional `vc_redist.x64.exe`
-- optional `MicrosoftEdgeWebView2RuntimeInstallerX64.exe`
-
-At install time it will:
-
-1. Install the VC++ runtime silently if `vc_redist.x64.exe` is present.
-2. Install the WebView2 runtime silently if `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` is present.
-3. Create Start Menu and optional desktop shortcuts.
-4. Launch CONspire after install unless the user ran the installer silently.
+To compile that stage manually from the repository root with Inno Setup on
+your PATH, run `ISCC.exe tools\installer\CONspire.iss`. Check that the default
+version in the script matches `CE\conspire\CMakeLists.txt` first. The setup
+runs bundled prerequisites silently, creates the Start Menu shortcut and
+offers a desktop shortcut and launch after installation.
 
 ## WebView2 standalone installer
 
@@ -108,51 +90,20 @@ powershell -ExecutionPolicy Bypass -File .\tools\scripts\package-installer.ps1 `
   -WebView2InstallerPath "C:\path\to\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 ```
 
-## Manual build if you do not want to use the helper script
+## Check the package
 
-Build the frontend:
+Run `pwsh -NoProfile -File tools/installer/test-stage.ps1` to check template copying
+and missing or empty files with temporary fixtures on Linux or Windows.
 
-```powershell
-cd CE\web
-npm run build
-cd ..\..
-```
+On Windows, run both packaging scripts above with MSVC and Inno Setup 6.
+Use a clean x64 VM away from the checkout and without system Node.
 
-Configure and build the native app for installed mode:
-
-```powershell
-cmake --preset native -DCONSPIRE_DEV_MODE=OFF
-cmake --build --preset native-release
-cmake --install build/native --config Release --prefix ".\build\package\stage\CONspire"
-```
-
-Compile the Inno installer:
-
-```powershell
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-  "/DMyAppVersion=0.1.0" `
-  "/DMySourceDir=C:\dev\Projects\CONspire\build\package\stage\CONspire" `
-  "/DMyOutputDir=C:\dev\Projects\CONspire\build\package\installer" `
-  "C:\dev\Projects\CONspire\tools\installer\CONspire.iss"
-```
-
-## How to test like an end user
-
-Best option:
-
-1. Test on a clean Windows VM.
-2. Ensure the VM does not already have your local source tree, build tools, or dev server running.
-3. Run the generated installer from `build\package\installer`.
-4. Launch from the Start Menu shortcut, not from your repo folder.
-5. Confirm the UI loads without `localhost:5173`.
-6. Confirm `%APPDATA%\Modus Operandi\CONspire` is created after the first run and settings persist between launches.
-7. Uninstall and confirm the program files are removed from `Program Files`.
-
-Good local smoke test:
-
-1. Run `tools/scripts/package-installer.ps1 -StageOnly`.
-2. Launch `build\package\stage\CONspire\CONspire.exe`.
-3. Verify it opens without the Vite dev server running.
+1. Install each program separately. Check shortcuts, WebView2 setup and first launch.
+2. Open a shipped profile in CONspire, restart and check settings persist.
+3. Export a panel as VST3, CLAP, LV2 and standalone. Load the plug-ins in compatible
+   hosts, launch the standalone and check MIDI on real hardware.
+4. Check INFOrmant opens its embedded page and sees MIDI. Uninstall each program
+   and confirm the other still launches.
 
 ### Off Windows
 
