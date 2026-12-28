@@ -384,3 +384,7 @@ and driver error. Release a busy port in the other application and press
 **Retry**, or choose a different available output. The player waits for
 confirmation before scheduling the startup read. Failed opens do not
 replace saved output settings or trigger a loop of automatic retries.
+
+When an input appears late and is busy, **Retry input** retries the
+pairing without interrupting output. This requires the shared service
+change in #171 (c1e87cc9).
