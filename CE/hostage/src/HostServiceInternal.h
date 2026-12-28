@@ -36,7 +36,7 @@ bool withHardwareClaimLock (const fs::path& file, Callback&& callback)
     const std::scoped_lock inProcessGuard (hardwareClaimMutex());
     auto path = pathText (file);
    #if defined (_WIN32)
-    path = txt::lowerAscii (path);
+    path = txt::toLowerCase (path);
    #endif
     // Ported: the lock's name was the old framework's 64-bit hash of the path; FNV-1a now.
     std::uint64_t hash = 14695981039346656037ull;
