@@ -335,3 +335,11 @@ a saved mapping only when its profile ID matches the embedded profile.
 
 The DAW controls MIDI routing. The plugin reports `state: "unknown"` and
 `connected: false` because saved port names cannot confirm a live device.
+
+## Script routing in the plugin
+
+The plugin sends MIDI on host output 0. The DAW chooses the physical
+destination. `ce.midi.route(role, fn)` preserves the requested role for
+diagnostics and leaves the MIDI channel unchanged. Nested calls restore
+the enclosing role even if the callback throws. The native player writes
+non-default route names, rejected sends and script logs to standard error.
