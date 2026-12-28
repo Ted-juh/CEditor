@@ -421,6 +421,11 @@ struct Win32View final : WebView::Impl
         web->AddScriptToExecuteOnDocumentCreated (win32::wide (bootstrapScript ("window.chrome.webview.postMessage(text)")).c_str(), nullptr);
         resize();
         controller->put_IsVisible (TRUE);
+
+        // The host can receive WM_SETFOCUS before WebView2 finishes starting. Forward it
+        // only if the user hasn't moved focus elsewhere while the controller was created.
+        if (GetFocus() == host)
+            controller->MoveFocus (COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
 
     void serve (ICoreWebView2WebResourceRequestedEventArgs* args)
