@@ -1,6 +1,7 @@
 #pragma once
 //
-// Text.h — what the scripting code does with text, on std::string holding UTF-8.
+// cb/Text.h — what our programs do with text (the scripting runtime first, HoSTage since), on
+// std::string holding UTF-8.
 //
 // Every function here works on bytes, and every rule that looks at characters looks at ASCII ones
 // only (case, digits, spaces). That is all this code ever asks of them: the scripts' paths, ids,

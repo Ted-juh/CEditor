@@ -24,8 +24,8 @@ and its test; `-DCONSPIRE_NATIVE_HANDLERS=ON` adds the native-handler loader and
 | `src/TimerManager.h` | same | Driven by the host: see below. |
 | `src/MidiInDecoder.h`, `src/ScriptColours.h`, `src/BridgeScriptHost.h` | same | |
 | `src/ProfileChecksums.h` | `CE/src/DeviceProfile/` | A copy, until the device-profile port gives it one home. |
-| `src/Text.h` | new | UTF-8 `std::string` helpers, `conspire::txt`. |
-| `src/Values.h` | new | Conversions on `cv::Value` with the old value type's rules (see below). |
+| `../base/include/cb/Text.h` | new | UTF-8 `std::string` helpers, `conspire::txt` (moved to cb, shared with HoSTage). |
+| `../base/include/cb/Values.h` | new | Conversions on `cv::Value` with the old value type's rules (see below); `conspire::values`, seen from `conspire::scripting`. |
 
 ## Conventions the rest of the port should follow
 

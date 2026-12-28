@@ -22,7 +22,7 @@
     one byte, which is what byteCount is for.
 */
 
-#include "Text.h"
+#include <cb/Text.h>
 
 #include <algorithm>
 #include <cstdint>

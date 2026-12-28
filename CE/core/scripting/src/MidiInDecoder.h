@@ -11,7 +11,7 @@
 // value; anything else on that channel first lets what waits go, so nothing is reordered. An NRPN's
 // coarse half waits 5 ms for its fine half. Message thread only.
 
-#include "Values.h"
+#include <cb/Values.h>
 
 #include <cmath>
 #include <map>

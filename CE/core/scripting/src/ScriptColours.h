@@ -40,7 +40,7 @@
 #include <unordered_map>
 #include <vector>
 #include "ScriptColours.generated.h"
-#include "Values.h"
+#include <cb/Values.h>
 
 namespace conspire::scripting::colours
 {
