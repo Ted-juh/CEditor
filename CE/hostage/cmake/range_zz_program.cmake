@@ -24,3 +24,25 @@ endif()
 if (TARGET HoSTageCtrl49Tests)
     target_link_libraries (HoSTageCtrl49Tests PRIVATE hostage_service)
 endif()
+
+# What the program reads from beside itself, copied there after each build: the Link licence text
+# (PlayerCreator.h ships it with a built product) and the hardware catalogue the synth discovery
+# reads (HostService_5.cpp, "Hardware instruments"): a profile and its panel for each synth.
+set (HOSTAGE_CE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
+set (HOSTAGE_CATALOG "$<TARGET_FILE_DIR:HoSTage>/Hardware instruments")
+add_custom_command (TARGET HoSTage POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${HOSTAGE_CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt" "$<TARGET_FILE_DIR:HoSTage>/Link-Licenses.txt"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${HOSTAGE_CATALOG}"
+    VERBATIM)
+foreach (instrument IN ITEMS "roland-sh-201|Roland SH-201" "roland-gaia-sh01|Roland GAIA SH-01" "yamaha-an1x-dpd|Yamaha AN1x")
+    string (REPLACE "|" ";" instrument "${instrument}")
+    list (GET instrument 0 profile)
+    list (GET instrument 1 panel)
+    add_custom_command (TARGET HoSTage POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${HOSTAGE_CE_ROOT}/profiles/test/${profile}.mo-device.json" "${HOSTAGE_CATALOG}/${profile}.mo-device.json"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${HOSTAGE_CE_ROOT}/panels/${panel}.conspire" "${HOSTAGE_CATALOG}/${profile}.conspire"
+        VERBATIM)
+endforeach()

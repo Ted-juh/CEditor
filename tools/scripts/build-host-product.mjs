@@ -274,6 +274,9 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
       addMedia(path.join(stageDir, 'Standalone'));
       if (artifacts.hardwareCatalog)
         ops.push({kind:"copyDir",from:artifacts.hardwareCatalog,to:path.join(stageDir,"Standalone","Hardware instruments")});
+      // The page: the program shows host.html from a web/dist beside it (CE/hostage/src/Main.cpp).
+      if (!artifacts.webDist) missing.push('the page (no host.html in CE/web/dist: npm run build in CE/web)');
+      else ops.push({ kind: 'copyDir', from: artifacts.webDist, to: path.join(stageDir, 'Standalone', 'web', 'dist') });
       if (artifacts.linkLicenses)
         ops.push({ kind: 'copyFile', from: artifacts.linkLicenses, to: path.join(stageDir, 'Standalone', 'Link-Licenses.txt') });
       if (artifacts.scannerExe)
@@ -470,6 +473,8 @@ async function main() {
 
   const candidateDirs = artifactCandidateDirs({ buildDir: args.buildDir, config: args.config });
   const artifacts = resolveArtifacts({ candidateDirs, listDir: realListDir });
+  const webDist = path.join(REPO, 'CE', 'web', 'dist');
+  artifacts.webDist = existsSync(path.join(webDist, 'host.html')) ? webDist : null;
   for (const [kind, found] of Object.entries(artifacts))
     console.log(`  ${kind}: ${found ?? '(not found)'}`);
 
