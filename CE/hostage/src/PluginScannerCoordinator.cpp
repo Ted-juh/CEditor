@@ -273,8 +273,8 @@ StringList PluginScannerCoordinator::enumerateVst3Candidates (const std::vector<
             const bool isDirectory = fs::is_directory (f, entryError);
 
             if (hasExtension (f, "vst3")
-               #if defined (__linux__)
                 || (isDirectory && hasExtension (f, "lv2"))
+               #if defined (__linux__)
                 || (fs::is_regular_file (f, entryError) && hasExtension (f, "clap"))
                #endif
                )
@@ -313,6 +313,22 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
     const auto localAppData = cb::pathFromEnvironment ("LOCALAPPDATA");
     if (! localAppData.empty())
         addIfPresent (localAppData / "Programs" / "Common" / "VST3");
+
+    // LV2's own folders on Windows: the user's under %APPDATA%, everyone's under Common Files.
+    const auto appData = cb::pathFromEnvironment ("APPDATA");
+    if (! appData.empty()) addIfPresent (appData / "LV2");
+    const auto commonFiles = cb::pathFromEnvironment ("COMMONPROGRAMFILES");
+    if (! commonFiles.empty()) addIfPresent (commonFiles / "LV2");
+    else addIfPresent (fs::path (L"C:\\Program Files\\Common Files\\LV2"));
+    // LV2_PATH as wide text, split on ';' (a drive letter's colon is not a separator here).
+    const std::wstring lv2Path = cb::pathFromEnvironment ("LV2_PATH").native();
+    for (std::size_t at = 0; at < lv2Path.size();)
+    {
+        const auto end = std::min (lv2Path.find (L';', at), lv2Path.size());
+        if (const fs::path item (lv2Path.substr (at, end - at)); item.is_absolute())
+            addIfPresent (item);
+        at = end + 1;
+    }
    #elif defined (__linux__)
     const auto home = cb::pathFromEnvironment ("HOME");
     if (! home.empty()) addIfPresent (home / ".vst3");
@@ -335,6 +351,12 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
     const auto home = cb::pathFromEnvironment ("HOME");
     if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/VST3");
     addIfPresent (fs::path ("/Library/Audio/Plug-Ins/VST3"));
+    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/LV2");
+    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/LV2"));
+    if (const auto* value = std::getenv ("LV2_PATH"))
+        for (const auto& path : txt::tokens (value, ":"))
+            if (txt::startsWith (path, '/'))
+                addIfPresent (fs::path (path));
    #endif
     return roots;
 }
