@@ -114,7 +114,7 @@ public:
             const ScopedNoDenormals noDenormals;
             const int inputs=graph.getTotalNumInputChannels(), outputs=graph.getTotalNumOutputChannels();
             cr::AudioBuffer input(std::max(1,inputs),size), output(std::max({16,inputs,outputs}),size);
-            cr::MidiEvents midi(512,2048);
+            auto midi=MidiMessageCollector::makeBlockEvents();
             using Clock=std::chrono::steady_clock;
             const auto interval=std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(size/sampleRate));
             auto deadline=Clock::now();

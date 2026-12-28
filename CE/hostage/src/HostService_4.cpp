@@ -3123,12 +3123,12 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
             const std::scoped_lock lock (guard);
             bool found = false;
             for (auto& slot : slots)
-                if (slot.load (std::memory_order_relaxed) == callback) { slot.store (nullptr, std::memory_order_release); found = true; }
+                if (slot.load (std::memory_order_relaxed) == callback) { slot.store (nullptr); found = true; }   // seq_cst: pairs with process()
             if (! found) return;
             wasRunning = running;
         }
-        while (inProcess.load (std::memory_order_acquire))
-            std::this_thread::yield();
+        while (inProcess.load())   // seq_cst on both sides: a block that began before the slot was
+            std::this_thread::yield();   // cleared is seen here, one that began after cannot see it
         if (wasRunning) callback->stopped();
     }
 
@@ -3150,11 +3150,12 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
 
     void process (const float* const* in, int numIn, float* const* out, int numOut, int numFrames) override
     {
-        inProcess.store (true, std::memory_order_release);
+        inProcess.store (true);
+        struct Leave { std::atomic<bool>& flag; ~Leave() { flag.store (false); } } leave { inProcess };
         bool first = true;
         for (auto& slot : slots)
         {
-            auto* callback = slot.load (std::memory_order_acquire);
+            auto* callback = slot.load();
             if (callback == nullptr) continue;
             if (first)
             {
@@ -3175,7 +3176,6 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
         if (first)
             for (int ch = 0; ch < numOut; ++ch)
                 if (out[ch] != nullptr) std::fill (out[ch], out[ch] + numFrames, 0.0f);
-        inProcess.store (false, std::memory_order_release);
     }
 
     void stopped() override
@@ -3249,7 +3249,7 @@ public:
 private:
     std::atomic<cr::Graph*> graph { nullptr };
     MidiMessageCollector messageCollector;
-    cr::MidiEvents midi { 512, 2048 };
+    cr::MidiEvents midi = MidiMessageCollector::makeBlockEvents();
 };
 
 /** Whether the system names its inputs and outputs apart (ported: the old device type's

@@ -64,7 +64,9 @@ public:
         out.clear();
         std::unique_lock lock (guard, std::try_to_lock);
         if (! lock.owns_lock()) return;   // a producer is copying in: these wait one block
-        take (numSamples, [&out] (int at, const std::uint8_t* data, int size) { out.add (at, data, size); });
+        take (numSamples, [&out, this] (int at, const std::uint8_t* data, int size) {
+            if (! out.add (at, data, size)) droppedCount.fetch_add (1, std::memory_order_relaxed);
+        });
     }
 
     /** The main thread: the same, as a buffer of messages (with their stamps kept). */
@@ -76,7 +78,11 @@ public:
         });
     }
 
-    /** Messages dropped because the storage was full, since the collector was made. */
+    /** What a block's event list needs to take everything one take() can hand over. */
+    static cr::MidiEvents makeBlockEvents() { return cr::MidiEvents ((int) kMaxEvents, (int) kMaxBytes); }
+
+    /** Messages dropped, since the collector was made: the storage was full, or the block's event
+        list could not take them. */
     std::uint64_t dropped() const noexcept { return droppedCount.load (std::memory_order_relaxed); }
 
 private:
