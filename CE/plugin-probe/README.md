@@ -236,3 +236,11 @@ real-time bytes and complete SysEx. A malformed tail or insufficient space in
 the 512-packet queue rejects the entire send before publication. The host may
 consume the packets over several blocks. Direct automation and device profile
 writes do not pass through these script filters.
+
+## Device dump requests
+
+With the editor closed, `requestDump("patch")` sends the request with ID
+`patch` from the mainSynth profile using its variable defaults. Calling
+`requestDump()` selects the first startup sync request. An unknown ID sends
+nothing. Script-defined layouts retain priority. Profile reply decoding and
+completion of callbacks for those replies are still pending.
