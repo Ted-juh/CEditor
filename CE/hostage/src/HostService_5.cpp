@@ -507,10 +507,9 @@ void InstrumentHostService::refreshClockOutput()
         }
     };
     reconnect();
-    // PORT: needs the MIDI system's port-change hook (cm::MidiSystem::Callbacks::outputsChanged)
-    // to keep in clockPortListener; until the service owns a MIDI system, the clock output is
-    // reconnected only here.
-    (void) reconnect;
+    // While this token is held, midiDevices()'s outputsChanged runs this again.
+    clockPortListener = std::make_shared<int> (0);
+    midiDevices();
 }
 
 void InstrumentHostService::refreshHardwarePorts()
@@ -723,13 +722,24 @@ void InstrumentHostService::pollHardwareDiscovery()
    #endif
     if (!fs::is_directory (catalog)) return;
     const auto outputs = listMidiOutputsNow();
-    // PORT: needs the service's MIDI system: the inputs listed now (as MidiSource), and opening
-    // one that is not enabled to hear the identity reply (kept in discoveryInputs, its messages
-    // to discovery->receive). With no inputs listed, no probe starts.
-    const std::vector<MidiSource> inputs;
+    // An input that is not enabled is opened to hear the identity reply, kept in discoveryInputs.
+    const auto inputs = availableMidiInputs();
     const bool changed = discovery->poll(outputs,inputs,catalog,[&](const auto& output,const auto& input)
     {
-        (void) input;
+        const std::string inputId = input;
+        if (! isMidiInputDeviceEnabled (inputId) && ! discoveryInputs.contains (inputId))
+            if (auto* system = midiDevices())
+                for (const auto& port : system->inputs())
+                    if (port.handle == inputId)
+                    {
+                        std::string detail;
+                        auto opened = system->openInput (port, [found = &(*discovery), inputId, token = alive] (std::vector<std::uint8_t>&& bytes)
+                        {
+                            if (! bytes.empty() && token->load()) found->receive (inputId, cm::MidiMessage (std::move (bytes), cb::counterMs() / 1000.0));
+                        }, detail);
+                        if (opened != nullptr) discoveryInputs[inputId] = std::move (opened);
+                        break;
+                    }
         std::string error;
         if (auto sink = openMidiOutputNow(output,error))
         {
@@ -802,9 +812,8 @@ void InstrumentHostService::beginHardwareRead (const cv::Value& payload)
     if (!profile || port == resolvedHardwareOutputs.end())
     { emitError ("Import a device profile and map the part's MIDI output first."); return; }
     const auto input = textOf (prop (payload, "input"));
-    // PORT: needs the service's MIDI system to say whether an input is enabled when the program
-    // gives no midiInputEnabled; until then only the program's answer is taken.
-    if (input.empty() || !(options.midiInputEnabled && options.midiInputEnabled(input)))
+    const bool inputEnabled = options.midiInputEnabled ? options.midiInputEnabled (input) : isMidiInputDeviceEnabled (input);
+    if (input.empty() || ! inputEnabled)
     { emitError ("Choose the synth's enabled MIDI return in Audio & MIDI."); return; }
     const auto dump = textOf (prop (payload, "dump"));
     if (!txt::contains (profile->engine.dumpDefinitionIds(), dump))
@@ -1002,9 +1011,8 @@ void InstrumentHostService::openHardwarePanel (const std::string& partId)
         // ported: a port's identifier is its handle now, its name the name the person sees.
         output.handle = resolved->second;
         output.name.displayName = listMidiOutputsNow()[output.handle];
-        // PORT: needs the service's MIDI system to list the inputs now; with none listed the
-        // panel opens without the synth's return.
-        const std::vector<cm::LivePort> inputs;
+        std::vector<cm::LivePort> inputs;
+        if (auto* system = midiDevices()) inputs = system->inputs();
         int matches = 0;
         for (const auto& port : inputs)
         {
@@ -1211,8 +1219,8 @@ void InstrumentHostService::stopAudio()
     // ported: the old device manager's MIDI input callbacks (midiObserver, playerGate) were
     // removed here, then the gate's audio callback, then the player's processor. With ca the
     // open device stops calling the callback (player, which runs the gate and the rack); it stays
-    // open, as the old device did. PORT: needs the service's MIDI system: the inputs that feed
-    // midiObserver and playerGate are closed by whoever opened them (startAudio, range 4).
+    // open, as the old device did. The MIDI inputs stay open too; with the device stopped,
+    // nothing plays what they hear.
     if (audioDevice != nullptr)
         audioDevice->stop();
     audioRunning = false;

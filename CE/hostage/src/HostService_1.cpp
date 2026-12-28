@@ -2558,9 +2558,10 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             disabledMidiIds.push_back (id);
             midiDisabledAt[id]=cb::iso8601 (cb::nowMs());
         }
-        // PORT: needs the playing MIDI inputs (who opens them: enableAvailableMidiInputs, range 4).
-        // The old device manager opened or closed the input here; disabledMidiIds above is what
-        // the inputs are opened from, so the next enableAvailableMidiInputs() follows it.
+        // Opened or closed now; disabledMidiIds above is what enableAvailableMidiInputs() follows
+        // the next time the device starts.
+        if (! enabled) setMidiInputDeviceEnabled (id, false);
+        else if (audioRunning) enableAvailableMidiInputs();
         if (! enabled)
         {
             {
@@ -2570,9 +2571,13 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             const std::lock_guard lock (midiIngress);
             inputHolds->release (id, [this] (const cr::MidiEvent& m) { sendInputRelease (cm::MidiMessage (m.data, (std::size_t) m.size)); });
         }
-        // PORT: needs the list of MIDI inputs (id and name). The old code found the input's name
-        // here to forget its held notes when it was switched off, and on Linux to keep the
-        // CTRL49's playing input in openedCtrl49Inputs / disabledCtrl49Inputs.
+        // The CTRL49's playing input is remembered by name, since its handle changes on replug.
+        for (const auto& input : availableMidiInputs())
+            if (input.identifier == id && isCtrl49PlayingInput (input.name))
+            {
+                if (enabled) { txt::removeString (disabledCtrl49Inputs, input.name); txt::addIfNotAlreadyThere (openedCtrl49Inputs, id); }
+                else { txt::addIfNotAlreadyThere (disabledCtrl49Inputs, input.name); txt::removeString (openedCtrl49Inputs, id); }
+            }
         saveAudioPreferences();
         emitAudioDevices();
         return true;
