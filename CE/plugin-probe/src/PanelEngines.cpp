@@ -163,15 +163,89 @@ struct Player final : Engines
         }
     }
 
-    bool enqueue (Bytes bytes)
+    // A script send can contain multiple messages (e.g. the four CCs of
+    // sendRPN). Stage them in unused slots and publish only the complete
+    // group. A malformed tail or a full queue must not leave half a write.
+    bool enqueue (const Bytes& bytes)
     {
-        if (bytes.empty() || bytes.front() < 128 || (bytes.size() > 3 && bytes.front() != 240)) return false;
-        unsigned slot = published.load();
-        if (slot - released.load() >= packets.size()) return false;
-        packets[slot % packets.size()] = std::move (bytes);
-        published.store (slot + 1);
+        if (bytes.empty()) return false;
+        auto slot = published.load();
+        const auto start = released.load();
+        auto stage = [&] (Bytes message)
+        {
+            if (slot - start >= packets.size()) return false;
+            packets[slot++ % packets.size()] = std::move (message);
+            return true;
+        };
+
+        Bytes pending;
+        uint8_t running = 0;
+        unsigned length = 0;
+        for (auto b : bytes)
+        {
+            // Real-time bytes can interrupt even a SysEx or a short message.
+            if (b >= 0xf8)
+            {
+                if (!stage ({b})) return false;
+                continue;
+            }
+            if (!pending.empty() && pending.front() == 0xf0)
+            {
+                if (b >= 0x80 && b != 0xf7) return false;
+                pending.push_back (b);
+                if (b != 0xf7) continue;
+            }
+            else
+            {
+                if (b >= 0x80)
+                {
+                    if (!pending.empty() || b == 0xf4 || b == 0xf5 || b == 0xf7) return false;
+                    running = b < 0xf0 ? b : 0;
+                    pending.push_back (b);
+                    if (b == 0xf0) continue;
+                    if (running) length = (b & 0xe0) == 0xc0 ? 2 : 3;
+                    else length = b == 0xf6 ? 1 : b == 0xf2 ? 3 : 2;
+                }
+                else
+                {
+                    if (pending.empty())
+                    {
+                        if (!running) return false;
+                        pending.push_back (running);
+                    }
+                    pending.push_back (b);
+                }
+                if (pending.size() < length) continue;
+            }
+            if (!stage (std::move (pending))) return false;
+            pending.clear();
+        }
+        if (!pending.empty()) return false;
+        published.store (slot);
         outputReady = true;
         return true;
+    }
+
+    // Page sends have already passed through the page's own filters.
+    bool filteringOutput = false;
+    void sendScript (Bytes bytes)
+    {
+        if (filteringOutput || bytes.empty()) return;
+        cv::Array array;
+        for (auto byte : bytes) array.emplace_back (int (byte));
+        cv::Value payload (std::move (array));
+        filteringOutput = true;
+        struct Reset { bool& flag; ~Reset() { flag = false; } } reset { filteringOutput };
+        if (!runtime.filterMidi (false, payload) || !payload.isArray()) return;
+        bytes.clear();
+        for (auto& item : payload.asArray())
+        {
+            if (!item.isNumber()) return;
+            double n = item.asNumber();
+            if (!(n >= 0 && n <= 255) || n != std::floor (n)) return;
+            bytes.push_back (uint8_t (n));
+        }
+        enqueue (bytes);
     }
 
     void drain (const clap_output_events_t* out) noexcept override
@@ -461,15 +535,13 @@ struct Player final : Engines
             if (transmit) { p.pending.store (true); outputReady = true; profileWrite (p, p.value.load()); }
         };
         cb.sendCC = [this] (int ch, int cc, const cv::Value& v)
-        { enqueue ({uint8_t (0xaf + ch), uint8_t (cc), uint8_t (doubleOf (v))}); };
+        { sendScript ({uint8_t (0xaf + ch), uint8_t (cc), uint8_t (doubleOf (v))}); };
         cb.sendNRPN = [this] (int ch, int m, int l, const cv::Value& value)
         {
             auto status = uint8_t (0xaf + ch);
             auto v = int (doubleOf (value));
-            enqueue ({status, 99, uint8_t (m)});
-            enqueue ({status, 98, uint8_t (l)});
-            enqueue ({status, 6, uint8_t (v >> 7)});
-            enqueue ({status, 38, uint8_t (v & 127)});
+            sendScript ({status, 99, uint8_t (m), status, 98, uint8_t (l),
+                         status, 6, uint8_t (v >> 7), status, 38, uint8_t (v & 127)});
         };
         auto send = [this] (const cv::Value& data, bool sysex)
         {
@@ -479,7 +551,7 @@ struct Player final : Engines
             if (bytes.empty()) return;
             if (sysex && bytes.front() != 240) bytes.insert (bytes.begin(), 240);
             if (sysex && bytes.back() != 247) bytes.push_back (247);
-            enqueue (std::move (bytes));
+            sendScript (std::move (bytes));
         };
         cb.sendMidi = [send] (const cv::Value& v) { send (v, false); };
         cb.sendSysex = [send] (const cv::Value& v) { send (v, true); };
