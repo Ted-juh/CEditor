@@ -384,3 +384,11 @@ const void* CLAP_ABI probeFactory (const char* id)
 {
     return std::strcmp (id, CLAP_PLUGIN_FACTORY_ID) == 0 ? &factory : nullptr;
 }
+
+#if defined(PROBE_EDITOR) && defined(BAKED_PANEL)
+void* playerWidget (const clap_plugin_t* p, bool gtk)
+{
+    auto& editor = instance (p).editor;
+    return editor ? editor->nativeWidget (gtk) : nullptr;
+}
+#endif

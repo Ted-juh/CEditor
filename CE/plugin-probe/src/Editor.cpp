@@ -125,6 +125,24 @@ struct Window final : Editor
 #endif
     }
 
+    void* nativeWidget (bool gtk) override
+    {
+       #ifdef _WIN32
+        (void) gtk;
+        return child;
+       #else
+        if (gtk)
+        {
+            child = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+            g_object_ref_sink (child);
+            gtk_widget_set_size_request (child, width, height);
+            gtk_box_pack_start (GTK_BOX (child), GTK_WIDGET (view->getViewHandle()), TRUE, TRUE, 0);
+            return child;
+        }
+        return reinterpret_cast<void*> (gtk_plug_get_id (GTK_PLUG (child)));
+       #endif
+    }
+
     bool show (bool visible) override
     {
         if (!child) return false;

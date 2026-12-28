@@ -143,7 +143,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
 
     Push-Location $RepoRoot
     try {
-        $cmd = "`"$vcvars`" && cmake -S CE/plugin-probe -B `"$buildDir`" -G Ninja -DCMAKE_BUILD_TYPE=$Configuration -DCONSPIRE_TEMPLATE_PLAYER=ON && cmake --build `"$buildDir`" --target PanelProbe_vst3 PanelProbe_clap PanelPlayer"
+        $cmd = "`"$vcvars`" && cmake -S CE/plugin-probe -B `"$buildDir`" -G Ninja -DCMAKE_BUILD_TYPE=$Configuration -DCONSPIRE_TEMPLATE_PLAYER=ON && cmake --build `"$buildDir`" --target PanelProbe_vst3 PanelProbe_clap PanelLV2 PanelPlayer"
         Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
@@ -154,7 +154,7 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
         Pop-Location
     }
 
-    foreach ($ext in @("vst3", "clap", "exe")) {
+    foreach ($ext in @("vst3", "clap", "lv2", "exe")) {
         $file = Join-Path $buildDir "plugins\ConspireTemplate.$ext"
         Copy-Item -LiteralPath $file -Destination $templatesDir -Recurse -Force -ErrorAction Stop
     }

@@ -57,6 +57,7 @@ function snapshot(source, dest, entries) {
 const notices = {
   project: 'LICENSE',
   probe: 'CE/plugin-probe/THIRD_PARTY_NOTICES.txt',
+  lv2: 'COPYING',
   'ableton-link': 'Link-Licenses.txt', choc: 'LICENSE.md', clap: 'LICENSE',
   'clap-juce-extensions': 'LICENSE.md', 'clap-wrapper': 'LICENSE', libremidi: 'LICENSE.md',
   vst3sdk: 'LICENSE.txt', webview2: 'LICENSE.txt', sqlite: 'VENDORED.md',
