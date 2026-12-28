@@ -229,8 +229,11 @@ Groups A–D are in range 1, E–G in 2, H–J in 3, K–L in 4.
 `HostEditHistory.h`, `ListenDevice.h`, `MidiPickup.h`, `SurfaceBrowse.h`, `LineCheck.h`,
 `MackieControl.h`, `RecentPlay.h`, `Ctrl49PresetBrowser.h`, `Ctrl49Protocol.h` (+ .cpp),
 `Ctrl49ScreenLayout.h`, `ActiveHostingMarker.h`, `SafeMode.h`, `SessionRecovery.h`,
-`SoundcheckMeter.h`, `LinkSession.h`; headers only: `PlatformMatrix.h`, `SurfaceProfile.h`,
-`SupportBundle.h`. Licensing is `cl` (`CE/core/licensing`), OSC is `co`.
+`SoundcheckMeter.h`, `LinkSession.h`, `PlatformMatrix.h`, `SurfaceProfile.h` and `SupportBundle.h`
+(each + .cpp; the bundle's zip is `ZipWriter.h`, ours, stored entries), `SurfaceBrowse.cpp`,
+`Ctrl49RackDisplay.h` and `Ctrl49PerformanceDisplay.h` (+ .cpp), `TabletRemote.h` and
+`BandFollower.h` (over `co::TcpServer` / `co::TcpSocket`, `co/Tcp.h`). Licensing is `cl`
+(`CE/core/licensing`), OSC and TCP are `co`.
 
 ## What will be hard
 

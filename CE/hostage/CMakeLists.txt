@@ -30,9 +30,15 @@ add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/licensing" cl_licensing)
 
 # Everything but main(), so the tests use the same code. HostService_<n>.cpp join it as they are
 # ported (PORTING.md, "The ranges").
-add_library (hostage_core STATIC src/Ctrl49Protocol.cpp)
+add_library (hostage_core STATIC src/Ctrl49Protocol.cpp src/Ctrl49RackDisplay.cpp
+            src/Ctrl49PerformanceDisplay.cpp src/SurfaceBrowse.cpp src/SurfaceProfile.cpp src/PlatformMatrix.cpp
+            src/SupportBundle.cpp src/ZipWriter.cpp)
 target_include_directories (hostage_core PUBLIC src)
 target_link_libraries (hostage_core PUBLIC cv_value cb_base co_osc cm_midi cl_licensing)
+if (WIN32)
+    # PlatformMatrix.cpp's Windows readiness rows: the notification state and Windows Update's COM.
+    target_link_libraries (hostage_core PRIVATE ole32 shell32)
+endif()
 if (MSVC)
     target_compile_options (hostage_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)
 else()
@@ -49,6 +55,12 @@ if (HOSTAGE_TESTS)
         target_compile_options (HoSTageHeaderTests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test (NAME HoSTageHeader COMMAND HoSTageHeaderTests)
+
+    # The network and support pieces: tablet remote and band follower over loopback, the support
+    # bundle's zip, the CTRL49 profile's conformance, the platform matrix.
+    add_executable (HoSTageNetAndSupportTests tests/NetAndSupportTests.cpp)
+    target_link_libraries (HoSTageNetAndSupportTests PRIVATE hostage_core)
+    add_test (NAME HoSTageNetAndSupport COMMAND HoSTageNetAndSupportTests)
 
     add_test (NAME HoSTageHasNoJuce
               COMMAND "${CMAKE_COMMAND}" "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}"
