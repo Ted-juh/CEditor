@@ -1648,6 +1648,7 @@ private:
         double deadline = 0;
         std::vector<std::string> fragments;
         size_t bytes = 0;
+        cv::Object collected;   // the values of a dump's messages so far
     } profileRead;
     std::atomic<bool> readingProfile { false };
     std::mutex profileReadLock;

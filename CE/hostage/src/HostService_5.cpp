@@ -877,7 +877,7 @@ void InstrumentHostService::pollHardwareRead()
     {
         const auto hex = hexBytes (message.getRawData(), message.getRawDataSize());
         const auto parsed = profile->engine.parseDumpMessage (hex);
-        if (parsed.dumpId != profileRead.dump || !parsed.ok) continue;
+        if (!parsed.ok || (parsed.dumpId != profileRead.dump && parsed.collectionId != profileRead.dump)) continue;
         cv::Value values = parsed.values;
         if (!parsed.complete)
         {
@@ -885,9 +885,13 @@ void InstrumentHostService::pollHardwareRead()
             if (profileRead.bytes > 1024*1024 || profileRead.fragments.size() >= 128)
             { finish ("The reply exceeded the device read limit."); return; }
             profileRead.fragments.push_back (hex);
-            // PORT: needs the device-profile engine's collectDumpMessages (DeviceProfileEngine.h
-            // answers every message as complete, so this is not reached until it has it).
-            continue;
+            if (parsed.values.isObject())
+                for (const auto& [key, value] : parsed.values.asObject()) profileRead.collected.set (key, value);
+            const bool ended = parsed.endsWith.empty()
+                ? (int) profileRead.fragments.size() >= parsed.expectedMessages
+                : parsed.dumpId == parsed.endsWith;
+            if (!ended) continue;
+            values = cv::Value (profileRead.collected);
         }
         auto updated = part->profileControlValues;
         if (!updated.isObject()) updated = cv::Value (cv::Object());
