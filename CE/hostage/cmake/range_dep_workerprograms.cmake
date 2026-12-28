@@ -96,6 +96,14 @@ if (HOSTAGE_TESTS)
               COMMAND HoSTageWorkerProgramsTests "$<TARGET_FILE:HoSTagePluginScanner>"
                       "$<TARGET_FILE:HoSTagePluginWorker>" "${HOSTAGE_TEST_PLUGIN}" "${HOSTAGE_TEST_PLUGIN_CLASS}")
 
+    # The editor frame hears the sizes it is given and not the ones it sets itself (X11).
+    if (UNIX AND NOT APPLE)
+        add_executable (HoSTageEditorFrameTests "${CMAKE_CURRENT_LIST_DIR}/../tests/EditorFrameWorks.cpp"
+                                                "${HOSTAGE_WORKER_DIR}/EditorFrame.cpp")
+        target_link_libraries (HoSTageEditorFrameTests PRIVATE hostage_plugin_hosting)
+        add_test (NAME HoSTageEditorFrame COMMAND HoSTageEditorFrameTests)
+    endif()
+
     # The Turtle reader LV2 bundles are read with.
     add_executable (HoSTageTurtleTests "${CMAKE_CURRENT_LIST_DIR}/../tests/TurtleWorks.cpp")
     target_link_libraries (HoSTageTurtleTests PRIVATE hostage_plugin_hosting)

@@ -56,6 +56,13 @@ public:
     /** Moves the window into another parent (0: parks it, out of sight, keeping the editor). */
     bool setParent (std::uintptr_t parent);
     void setSize (int width, int height);
+    /** Whether the user may size the window (the plug-in's view can follow it). A window of its
+        own takes it as the window system's word: no border to drag on Windows, the smallest and
+        largest size its current one on X11, no resize corner on macOS. A child of HoSTage's
+        window is sized with that window, which HoSTage makes fixed or not on the same word
+        (the editor status's "resizable"). */
+    void setResizable (bool canResize);
+    bool isResizable() const noexcept { return resizable; }
     void setVisible (bool visible);
     /** Off screen until HoSTage places it (Windows; elsewhere nothing). */
     void moveOffscreen();
@@ -63,8 +70,12 @@ public:
     /** Delivers an input event to the window under its point, inside the plug-in's view. */
     void sendInput (const EditorInputEvent& event);
 
-    /** Called when something other than setSize() gives the window a new size (HoSTage sizing
-        the window it sits in), with that size. X11 and Windows; the macOS window is not resizable. */
+    /** Called when something other than setSize() gives the window a new size, with that size:
+        the user dragging its border, or HoSTage sizing the window it sits in. Its own resize
+        event on each system: ConfigureNotify on X11, WM_SIZE on Windows, the window delegate's
+        windowDidResize on macOS. A size setSize() asked is never reported, so an answer to it
+        (a plug-in that asked for a size, a frame snapped to the size a plug-in chose) does not
+        come back round. */
     std::function<void (int width, int height)> onResized;
 
     /** The window system's word that the window now has this size (EditorFrame.cpp's own event
@@ -75,7 +86,9 @@ private:
     std::uintptr_t window = 0;
     int knownWidth = 0, knownHeight = 0;
     std::vector<std::pair<int, int>> ownSizes;   // X11: sizes asked by setSize() not yet confirmed
-    bool settingSize = false;                    // Windows: inside setSize()
+    bool settingSize = false;                    // Windows, macOS: inside setSize()
+    bool resizable = false;
+    bool topLevel = false;                       // X11: a window of its own, not a child of HoSTage's
 };
 
 } // namespace conspire::host::worker

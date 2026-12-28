@@ -490,7 +490,8 @@ public:
 
     bool attach (std::uintptr_t parent) override;
     void size (int& width, int& height) override;
-    bool followFrameSize (int width, int height) override;
+    bool resizable() override;
+    bool followFrameSize (int& width, int& height) override;
 
     /** Message thread, every turn. */
     void idle();
@@ -498,9 +499,15 @@ public:
     {
         if (descriptor && handle && descriptor->port_event) descriptor->port_event (handle, port, size, format, data);
     }
+    /** Whether the UI hears `port`: it hears every control port and the plug-in's atom output
+        until it unsubscribes from one (ui:portSubscribe), and again once it subscribes. */
+    bool hears (std::uint32_t port) const noexcept { return port >= muted.size() || ! muted[port]; }
 
 private:
     static void write (LV2UI_Controller controller, std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer);
+    /** ui:portSubscribe: float values (protocol 0) on a control port, atom:eventTransfer on an atom
+        port; any other protocol, or port, is declined (nonzero). */
+    static std::uint32_t subscribe (LV2UI_Feature_Handle, std::uint32_t port, std::uint32_t protocol, bool on);
 
     Lv2Plugin& owner;
     const lv2::UiInfo& ui;
@@ -523,11 +530,12 @@ private:
         return 0;
     } };
     LV2UI_Port_Map portMapFeature { this, nullptr };
-    // Every control port's change reaches the UI already (feedEditor), so a subscription asks
-    // for nothing more; it is taken, and an unsubscription too.
+    std::vector<bool> muted;   // by port: the UI unsubscribed from it
     LV2UI_Port_Subscribe subscribeFeature { this,
-        [] (LV2UI_Feature_Handle, std::uint32_t, std::uint32_t, const LV2_Feature* const*) -> std::uint32_t { return 0; },
-        [] (LV2UI_Feature_Handle, std::uint32_t, std::uint32_t, const LV2_Feature* const*) -> std::uint32_t { return 0; } };
+        [] (LV2UI_Feature_Handle h, std::uint32_t port, std::uint32_t protocol, const LV2_Feature* const*) -> std::uint32_t
+        { return subscribe (h, port, protocol, true); },
+        [] (LV2UI_Feature_Handle h, std::uint32_t port, std::uint32_t protocol, const LV2_Feature* const*) -> std::uint32_t
+        { return subscribe (h, port, protocol, false); } };
     LV2UI_Touch touchFeature { this, [] (LV2UI_Feature_Handle, std::uint32_t, bool) {} };
     LV2_Extension_Data_Feature dataAccess {};
     std::vector<LV2_Options_Option> options;
@@ -997,7 +1005,7 @@ public:
         for (std::size_t p = 0; p < info.ports.size(); ++p)
         {
             const auto& port = info.ports[p];
-            if (port.type != PortInfo::Type::control) continue;
+            if (port.type != PortInfo::Type::control || ! e.hears ((std::uint32_t) p)) continue;
             float value;
             if (port.input) value = portParameter[p] >= 0 ? denormalise (port, getValue ((std::size_t) portParameter[p])) : control[p];
             else value = outputValues[p].load (std::memory_order_relaxed);
@@ -1007,7 +1015,13 @@ public:
         }
         const auto events = toUi.take();
         forEachRecord (events, [&e] (std::uint32_t port, const std::uint8_t* data, std::uint32_t size)
-                       { e.portEvent (port, size, urids().eventTransfer, data); });
+                       { if (e.hears (port)) e.portEvent (port, size, urids().eventTransfer, data); });
+    }
+
+    /** The UI subscribed to `port` again: its value is sent at the next feed, seen or not. */
+    void resendToUi (std::uint32_t port)
+    {
+        if (port < sentToUi.size()) sentToUi[port] = std::numeric_limits<float>::quiet_NaN();
     }
 
     /** From the UI: a control value, or an atom for an input port. */
@@ -1421,6 +1435,21 @@ Lv2Editor::~Lv2Editor()
     if (descriptor != nullptr && handle != nullptr && descriptor->cleanup) descriptor->cleanup (handle);
 }
 
+std::uint32_t Lv2Editor::subscribe (LV2UI_Feature_Handle h, std::uint32_t port, std::uint32_t protocol, bool on)
+{
+    auto& e = *static_cast<Lv2Editor*> (h);
+    const auto& ports = e.owner.pluginInfo().ports;
+    if (port >= ports.size()) return 1;
+    const auto type = ports[port].type;
+    const bool supported = (type == PortInfo::Type::control && protocol == 0)
+                        || (type == PortInfo::Type::atom && protocol == urids().eventTransfer);
+    if (! supported) return 1;
+    if (e.muted.size() < ports.size()) e.muted.resize (ports.size(), false);
+    e.muted[port] = ! on;
+    if (on) e.owner.resendToUi (port);
+    return 0;
+}
+
 void Lv2Editor::write (LV2UI_Controller controller, std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)
 {
     static_cast<Lv2Editor*> (const_cast<void*> (controller))->owner.writeFromUi (port, size, protocol, buffer);
@@ -1510,21 +1539,31 @@ void Lv2Editor::size (int& width, int& height)
     height = std::clamp (height, 1, 8192);
 }
 
-bool Lv2Editor::followFrameSize (int width, int height)
+bool Lv2Editor::resizable()
 {
-    if (handle == nullptr || closed || width <= 0 || height <= 0) return false;
+    if (handle == nullptr || closed) return false;
     // A UI that says it has one size, or that only it changes its size, keeps it.
     for (const auto* list : { &ui.requiredFeatures, &ui.optionalFeatures })
         for (const auto& f : *list)
             if (f == LV2_UI__noUserResize || f == LV2_UI__fixedSize) return false;
+    // Any other is told a new size through its own resize interface, or by its window resized.
+    return (uiResize != nullptr && uiResize->ui_resize != nullptr) || widget != nullptr;
+}
+
+bool Lv2Editor::followFrameSize (int& width, int& height)
+{
+    if (width <= 0 || height <= 0 || ! resizable()) return false;
+    width = std::min (width, 8192);
+    height = std::min (height, 8192);
+    // The UI's handle, as the specification says; one that refuses the size keeps its own.
+    if (uiResize != nullptr && uiResize->ui_resize != nullptr && uiResize->ui_resize (handle, width, height) != 0)
+        return false;
     requestedWidth = width;
     requestedHeight = height;
-    if (uiResize != nullptr && uiResize->ui_resize != nullptr)
-        uiResize->ui_resize (handle, width, height);   // the UI's handle, as the specification says
-    else if (widget != nullptr)
+    // Its window is given the size too: a UI that took it has resized it already, and one with no
+    // resize interface of its own learns it that way.
+    if (widget != nullptr)
         nativeView::resize (reinterpret_cast<std::uintptr_t> (widget), width, height);
-    else
-        return false;
     return true;
 }
 

@@ -15,7 +15,10 @@ else()
     find_package (Threads REQUIRED)
     pkg_check_modules (hostage_gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
     pkg_check_modules (hostage_webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
-    target_link_libraries (hostage_choc INTERFACE PkgConfig::hostage_gtk3 PkgConfig::hostage_webkit2 Threads::Threads)
+    # X11 itself too: the editor windows size the worker's X11 frame inside them (src/EditorWindows.cpp).
+    find_package (X11 REQUIRED)
+    target_link_libraries (hostage_choc INTERFACE PkgConfig::hostage_gtk3 PkgConfig::hostage_webkit2 Threads::Threads
+                                                  ${X11_LIBRARIES})
 endif()
 
 add_library (hostage_shell OBJECT src/Main.cpp src/EditorWindows.cpp "${HOSTAGE_CONSPIRE_SRC}/Bridge.cpp" "${HOSTAGE_CONSPIRE_SRC}/Platform.cpp")

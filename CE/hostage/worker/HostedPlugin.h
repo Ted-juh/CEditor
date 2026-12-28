@@ -105,9 +105,15 @@ public:
     virtual bool attach (std::uintptr_t parent) = 0;
     /** The size the view wants, in pixels. */
     virtual void size (int& width, int& height) = 0;
-    /** Its frame was given another size (HoSTage sized the window it sits in). True when the view
-        follows it; false (the default) when it keeps its own size and is clipped. */
-    virtual bool followFrameSize (int width, int height) { (void) width; (void) height; return false; }
+    /** True when the user may give the view another size by sizing its frame (VST3's canResize,
+        CLAP's can_resize, an LV2 UI with the resize interface that does not say ui:noUserResize
+        or ui:fixedSize). The frame of one that cannot is a fixed size. Asked once it is attached. */
+    virtual bool resizable() { return false; }
+    /** Its frame was given another size (the user sized it, or the window it sits in). True when
+        the view follows it, with `width` and `height` changed to the size it took when that is not
+        the one given (VST3's checkSizeConstraint, CLAP's adjust_size): the frame snaps to it.
+        False (the default) when it keeps its own size; the frame goes back to that. */
+    virtual bool followFrameSize (int& width, int& height) { (void) width; (void) height; return false; }
 };
 
 class HostedPlugin

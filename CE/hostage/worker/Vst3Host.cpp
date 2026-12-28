@@ -808,6 +808,23 @@ public:
         height = std::clamp (rect.getHeight(), 1, 16384);
     }
 
+    bool resizable() override { return attached && view->canResize() == kResultTrue; }
+
+    bool followFrameSize (int& width, int& height) override
+    {
+        if (! resizable()) return false;
+        // The view may change the size it is offered (a step, an aspect ratio, a smallest size);
+        // it is given the one it chose, and the frame takes that too.
+        ViewRect rect (0, 0, std::clamp (width, 1, 16384), std::clamp (height, 1, 16384));
+        if (view->checkSizeConstraint (&rect) != kResultTrue)
+            rect = ViewRect (0, 0, std::clamp (width, 1, 16384), std::clamp (height, 1, 16384));
+        if (rect.getWidth() <= 0 || rect.getHeight() <= 0) return false;
+        view->onSize (&rect);
+        width = std::clamp (rect.getWidth(), 1, 16384);
+        height = std::clamp (rect.getHeight(), 1, 16384);
+        return true;
+    }
+
 private:
     IPlugView* view;
     PlugFrame frame;
