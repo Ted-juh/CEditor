@@ -70,10 +70,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#MySourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-; The About button shows all three licences (choc, libremidi and Microsoft's WebView2Loader, which
-; choc builds into the program); the two vendored files go beside the program as well.
+; The About button shows the choc and WebView2Loader licences.
 Source: "..\..\CE\thirdparty\choc\LICENSE.md"; DestDir: "{app}\licences"; DestName: "choc.txt"; Flags: ignoreversion
-Source: "..\..\CE\thirdparty\libremidi\LICENSE.md"; DestDir: "{app}\licences"; DestName: "libremidi.txt"; Flags: ignoreversion
 Source: "{#MyWebView2Installer}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Flags: deleteafterinstall ignoreversion skipifsourcedoesntexist
 
 [Icons]

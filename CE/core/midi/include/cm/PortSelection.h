@@ -3,7 +3,7 @@
 // A port is remembered by three names (PortName): the client that owns it, the system's name for
 // it and the name shown. ALSA gives two programs' ports called "out" the same port and display
 // names, and only the client tells them apart; two identical synths can share even that. So:
-//   - A tick in the page carries the port's live handle (libremidi's port handle, as text): the
+//   - A tick in the page carries the port's live handle (the system's port handle, as text): the
 //     exact input the person clicked is opened, never a namesake. A handle that is no longer
 //     listed with those names opens nothing; the page gets the list afresh.
 //   - At start, and when ports come and go, a remembered input is opened only if exactly one live
@@ -33,7 +33,7 @@ struct LivePort
     PortName name;
 };
 
-/** A live port's handle. libremidi's port number alone is not unique: JACK gives every port 0, and
+/** A live port's handle. the system's port number alone is not unique: JACK gives every port 0, and
     names it uniquely instead ("client:port"); ALSA's number holds client and port; WinMM's is its
     index. Number and system name together are unique on every one of them. */
 inline std::string handleFor (unsigned long long portNumber, const std::string& portName)

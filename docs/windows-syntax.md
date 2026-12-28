@@ -1,6 +1,6 @@
 # Checking the Windows paths from Linux
 
-This checks the C++20 syntax of INFOrmant and Panel Probe. MinGW-w64 provides the Windows headers. Both compilers select the x64 Windows branches themselves. The check covers WinMM, the optional KDMAPI backend built by libremidi, choc’s WebView2 headers and the Windows file paths. INFOrmant disables WinRT and Windows MIDI Services.
+This checks the C++20 syntax of INFOrmant and Panel Probe. MinGW-w64 provides the Windows headers. Both compilers select the x64 Windows branches themselves. The check covers WinMM, choc’s WebView2 headers and the Windows file paths. INFOrmant disables WinRT and Windows MIDI Services.
 
 **Still test on Windows.** Neither pass uses Microsoft’s STL or verifies MSVC, linking, the CLAP/VST3 wrapper builds, installer behavior, WebView2 at runtime, MIDI devices or DAWs. Run the Windows instructions in the two programs’ READMEs. Clang with the GNU target and Microsoft extensions is a second parser. It cannot stand in for the MSVC target.
 
@@ -35,18 +35,14 @@ case ${MODE:-gcc} in
   *) exit 2 ;;
 esac
 compiler+=(-std=c++20 -DNDEBUG -fsyntax-only)
-lib="$I/thirdparty/libremidi/include/libremidi"
-inf=(-I"$I/informant/src" -isystem "$I/thirdparty/choc" -isystem "$lib/.."
-  -DLIBREMIDI_WINMM -DLIBREMIDI_KDMAPI -DLIBREMIDI_NO_BOOST -DUNICODE=1 -D_UNICODE=1)
+inf=(-I"$I/informant/src" -I"$I/core/midi/include" -isystem "$I/thirdparty/choc" -DUNICODE=1 -D_UNICODE=1)
 probe=(-I"$P/plugin-probe/src" -I"$P/thirdparty/clap/include" -I"$out" -isystem "$P/thirdparty/choc")
 
 "${compiler[@]}" "${inf[@]}" '-DINFORMANT_VERSION="0.1.0"' \
   "$I"/informant/src/*.cpp "$I/informant/tests/InformantTests.cpp" "$out/InformantWebResources.cpp"
-"${compiler[@]}" "${inf[@]}" -DLIBREMIDI_EXPORTS \
-  "$lib"/{libremidi,libremidi-c,midi_in,midi_out,observer,reader,writer}.cpp \
-  "$lib"/backends/emscripten/{midi_access,midi_in,midi_out,observer}.cpp
+"${compiler[@]}" "${inf[@]}" "$I"/core/midi/src/{MidiSystem,WinMM}.cpp "$I/core/midi/tests/NativeTest.cpp"
 "${compiler[@]}" "${probe[@]}" -DPROBE_EDITOR=1 "$P"/plugin-probe/src/{Editor,Plugin}.cpp
 "${compiler[@]}" "${probe[@]}" "$P/plugin-probe/src/Entry.cpp" "$P"/plugin-probe/tests/{Knob,Plugin}Test.cpp
 ```
 
-The 21 translation units follow the default targets. Four libremidi Emscripten files are in the source list but their browser code is excluded on Windows. The Linux GTK window test and optional JACK loop test are excluded. The vendored choc library is header-only. Keep the list and definitions aligned with both programs’ CMake files when updating dependencies.
+The vendored choc library is header-only. Keep the list and definitions aligned with both programs’ CMake files when updating dependencies.

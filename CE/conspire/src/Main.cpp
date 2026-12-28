@@ -276,7 +276,7 @@ public:
                 });
             },
             [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); },
-            cm::MidiSystem::libremidi(),
+            cm::MidiSystem::native(),
             findProfiles (webRoot),
             cb::profilesFolder() });
         pollTimer = choc::messageloop::Timer (10, [this] { session->poll(); return true; });

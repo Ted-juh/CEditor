@@ -3,11 +3,11 @@
 A MIDI monitor: choose one or more MIDI inputs and see each message as it arrives, named
 (Note On, C3, velocity 100; CC 74 Cutoff; a Roland SysEx of 412 bytes). It is step 3 of the
 Modus Operandi plan (`docs/design/modus-operandi-modules.md`), and the first of its programs built
-on choc and libremidi alone, apart from CONspire's backend.
+on choc and native MIDI, apart from CONspire's backend.
 
 - **Window and page:** a choc window with a choc web view (WebView2 on Windows, WebKitGTK on
   Linux, WebKit on macOS) showing a Svelte page, `CE/web/informant.html`, built into the program.
-- **MIDI:** libremidi. WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Not JACK: an
+- **MIDI:** WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Not JACK: an
   end-to-end test over a JACK server lost and doubled messages under load, and closing a port
   could crash inside libjack itself (a race in JACK2), so it was dropped (2026-12-27). ALSA ports
   are there under PipeWire and JACK desktops too.
@@ -68,7 +68,7 @@ pixels and built into the program on Windows.
   played before the page listens is kept for it (`PageDelivery.h`), and the MIDI inputs on every
   MIDI system the build has, working or not.
 - `INFOrmantMidiLoop` (`tests/MidiLoopTest.cpp`): the inputs and the output end to end, on a MIDI
-  system of INFOrmant's own (`tests/TestMidiSystem.h`, behind the same `MidiSystem.h` that libremidi
+  system of INFOrmant's own (`tests/TestMidiSystem.h`, behind the same `MidiSystem.h` that the native backend
   fills): an input ticked, carrying a note, a controller and a SysEx, and closed when unticked; a
   synth that goes and comes back, reopened by itself; two programs' ports of the same name, and two
   identical synths; a port another program holds; the output sending, passing a synth on (thru),
@@ -107,9 +107,9 @@ files from disk instead of the copy built in, so a rebuild of the page needs no 
 ## Licences
 
 The About button lists the libraries INFOrmant is built with and their licences, read from the
-vendored copies when the page is built: choc (ISC), libremidi (BSD 2-clause and MIT), and Microsoft's
+vendored copies when the page is built: choc (ISC) and Microsoft's
 WebView2Loader (BSD-style), which choc builds into the program on Windows.
-`CE/thirdparty/choc/VENDORED.md` and `CE/thirdparty/libremidi/VENDORED.md` say what was copied.
+`CE/thirdparty/choc/VENDORED.md` says what was copied.
 
 ## Stash
 

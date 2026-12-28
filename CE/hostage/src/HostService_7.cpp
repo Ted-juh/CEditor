@@ -1749,7 +1749,7 @@ std::vector<std::string> InstrumentHostService::currentMidiPortNames()
     {
         tried = true;
         std::string problem;
-        system = cm::MidiSystem::libremidi() (cm::MidiSystem::defaultApi(), "HoSTage ports", {}, problem);
+        system = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "HoSTage ports", {}, problem);
     }
     std::vector<std::string> names;
     if (system == nullptr)

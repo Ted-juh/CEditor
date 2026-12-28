@@ -8,12 +8,6 @@ replaced by our own code (Modus Operandi plan, step 17): its JSON, values and Ja
 headers, which commits, and the local patches to the FIFO are in
 [`choc/VENDORED.md`](choc/VENDORED.md).
 
-## libremidi
-
-MIDI ports on every system's own MIDI API, BSD 2-clause and MIT. The MIDI ports of every program, through
-CE/core/midi. The release, what was left out and the build options INFOrmant sets are in
-[`libremidi/VENDORED.md`](libremidi/VENDORED.md).
-
 ## quickjs
 
 QuickJS-ng, the JavaScript engine that runs panel scripts, MIT licence, used by its C API from
