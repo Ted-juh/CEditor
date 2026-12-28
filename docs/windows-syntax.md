@@ -1,6 +1,6 @@
 # Checking the Windows paths from Linux
 
-This checks the C++20 syntax of INFOrmant and Panel Probe. MinGW-w64 provides the Windows headers. Both compilers select the x64 Windows branches themselves. The check covers WinMM, choc’s WebView2 headers and the Windows file paths. INFOrmant disables WinRT and Windows MIDI Services.
+This checks the C++20 syntax of INFOrmant and Panel Probe. MinGW-w64 provides the Windows headers. Both compilers select the x64 Windows branches themselves. The check covers WinMM, our window and web view on Win32 and WebView2 (`CE/core/window`), and the Windows file paths. INFOrmant disables WinRT and Windows MIDI Services.
 
 **Still test on Windows.** Neither pass uses Microsoft’s STL or verifies MSVC, linking, the CLAP/VST3 wrapper builds, installer behavior, WebView2 at runtime, MIDI devices or DAWs. Run the Windows instructions in the two programs’ READMEs. Clang with the GNU target and Microsoft extensions is a second parser. It cannot stand in for the MSVC target.
 
@@ -35,14 +35,17 @@ case ${MODE:-gcc} in
   *) exit 2 ;;
 esac
 compiler+=(-std=c++20 -DNDEBUG -fsyntax-only)
-inf=(-I"$I/informant/src" -I"$I/core/midi/include" -isystem "$I/thirdparty/choc" -DUNICODE=1 -D_UNICODE=1)
-probe=(-I"$P/plugin-probe/src" -I"$P/thirdparty/clap/include" -I"$out" -isystem "$P/thirdparty/choc")
+inf=(-I"$I/informant/src" -I"$I/core/midi/include" -I"$I/core/value/include" -I"$I/core/window/include" -DUNICODE=1 -D_UNICODE=1)
+probe=(-I"$P/plugin-probe/src" -I"$P/thirdparty/clap/include" -I"$out" -I"$P/core/value/include" -I"$P/core/window/include")
+win=(-I"$I/core/window/include" -I"$I/core/value/include" -isystem "$I/thirdparty/webview2/build/native/include"
+  -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00)
 
 "${compiler[@]}" "${inf[@]}" '-DINFORMANT_VERSION="0.1.0"' \
   "$I"/informant/src/*.cpp "$I/informant/tests/InformantTests.cpp" "$out/InformantWebResources.cpp"
 "${compiler[@]}" "${inf[@]}" "$I"/core/midi/src/{MidiSystem,WinMM}.cpp "$I/core/midi/tests/NativeTest.cpp"
 "${compiler[@]}" "${probe[@]}" -DPROBE_EDITOR=1 "$P"/plugin-probe/src/{Editor,Plugin}.cpp
 "${compiler[@]}" "${probe[@]}" "$P/plugin-probe/src/Entry.cpp" "$P"/plugin-probe/tests/{Knob,Plugin}Test.cpp
+"${compiler[@]}" "${win[@]}" "$I/core/window/src/WebView.cpp" "$I"/core/window/src/windows/*.cpp
 ```
 
-The vendored choc library is header-only. Keep the list and definitions aligned with both programs’ CMake files when updating dependencies.
+`WebView2.h` includes `EventToken.h`, which MinGW-w64 ships as `eventtoken.h`: on a case-sensitive file system, add a directory holding an `EventToken.h` that includes `<eventtoken.h>`. Keep the list and definitions aligned with both programs’ CMake files when updating dependencies.

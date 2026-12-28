@@ -12,7 +12,7 @@ below. Save the first compiler or host error for each build.
 
 Step 4 of the Modus Operandi plan. This experimental stereo effect passes audio through unchanged.
 Automating Cutoff in a host sends MIDI CC 74 on channel 1. Each instance saves its own value (0–127).
-The fixed 340 × 340 editor uses choc and requires host timer support. It sends the latest knob
+The fixed 340 × 340 editor is a web view of our own (`CE/core/window`) and requires host timer support. It sends the latest knob
 position per host flush or audio block. A drag is one gesture. Each key edit has its own gesture. A stopped host can store
 edits immediately. MIDI goes out when processing resumes.
 
@@ -93,7 +93,7 @@ cmake -S CE/plugin-probe -B build/player -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/player --target PanelProbe_clap PanelProbe_vst3
 ```
 
-The plug-in serves player.html and its assets from the binary via choc.
+The plug-in serves player.html and its assets from the binary through its web view (`CE/core/window`).
 Set PANEL_WEB_DIST to use a different built web directory. The editor needs
 host timer support. The plug-in stores parameter values by authored ID.
 
@@ -121,7 +121,7 @@ cmake --build build/player --target PanelPlayer
 ```
 
 The executable in the build's plugins directory opens the embedded player
-using choc. The page lists the MIDI ports from cm::MidiSystem and uses the
+in a window of our own (`CE/core/window`). The page lists the MIDI ports from cm::MidiSystem and uses the
 same role mapping and connection behaviour as the editor's player. The
 standalone routes device events directly through DeviceService. No DAW or
 local web server is required. Use a virtual MIDI port when checking a panel

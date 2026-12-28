@@ -1,4 +1,4 @@
-# CONspire on choc and our own code
+# CONspire on our own code
 
 Plan step 10: CONspire without JUCE. This program shows the same page as the old one (`CE/web`) and
 answers it over its own bridge, `window.__conspire__` (`src/Bridge.cpp`). Nothing here includes,

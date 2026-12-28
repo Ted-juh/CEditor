@@ -17,7 +17,7 @@ icons="$root/usr/share/icons/hicolor/scalable/apps"
 mkdir -p "$app/web-libs" "$app/web" "$root/usr/bin" "$root/usr/share/applications" \
          "$icons" "$root/DEBIAN" "$stage/debian" "$out"
 
-install -Dm644 "$repo/CE/thirdparty/choc/LICENSE.md" "$root/usr/share/doc/conspire-suite/choc.txt"
+install -Dm644 "$repo/CE/thirdparty/quickjs/LICENSE" "$root/usr/share/doc/conspire-suite/quickjs.txt"
 
 binaries=()
 for name in CONspire INFOrmant Interrogator Forger; do

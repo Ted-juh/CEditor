@@ -20,7 +20,7 @@ add_subdirectory("${SDK_DIR}/clap-wrapper" wrapper)
 add_library(probe-core STATIC src/Plugin.cpp)
 target_include_directories(probe-core PUBLIC src)
 target_link_libraries(probe-core PUBLIC clap)
-# Our value type: the page's calls arrive as cv::Value (cv/ChocWebView.h), panel or not.
+# Our value type: the page's calls arrive as cv::Value (cw::WebView::bind), panel or not.
 if(NOT TARGET cv_value)
     add_subdirectory(../core/value value)
 endif()

@@ -12,7 +12,7 @@
 #                       native handlers end to end, and the exported player with the GAIA panel in
 #                       it through pluginval and clap-validator
 #
-# Nothing here builds or downloads JUCE. The programs use choc, our own code and the SDK headers
+# Nothing here builds or downloads JUCE. The programs use our own code and the SDK headers
 # vendored in CE/thirdparty; FetchContent pulls Lua and sol2 at configure time. pluginval is run as a
 # separate program against our output and is never linked into it.
 

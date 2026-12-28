@@ -83,11 +83,11 @@ if (CONSPIRE_SUITE_PROBE)
     add_subdirectory (CE/plugin-probe)
 endif()
 
-# Every program shows its windows and pages through CE/core/window, not choc's.
-add_test (NAME suiteHasNoChocGui
-          COMMAND "${CMAKE_COMMAND}"
-                  "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}/CE/conspire;${CMAKE_CURRENT_SOURCE_DIR}/CE/hostage;${CMAKE_CURRENT_SOURCE_DIR}/CE/informant;${CMAKE_CURRENT_SOURCE_DIR}/CE/interrogator;${CMAKE_CURRENT_SOURCE_DIR}/CE/forger;${CMAKE_CURRENT_SOURCE_DIR}/CE/plugin-probe;${CMAKE_CURRENT_SOURCE_DIR}/CE/core"
-                  -P "${CMAKE_CURRENT_SOURCE_DIR}/CE/core/window/cmake/CheckNoChocGui.cmake")
+# choc is gone: nothing outside CE/thirdparty may name it again (CE/core/window, CE/core/value and
+# QuickJS-ng took its places).
+add_test (NAME suiteHasNoChoc
+          COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+                  -P "${CMAKE_CURRENT_SOURCE_DIR}/CE/core/window/cmake/CheckNoChoc.cmake")
 
 # Installing CONspire (tools/scripts/package-installer.ps1 runs `cmake --install --component
 # CONspire`): the program, its page and the files it opens. The layout is the one

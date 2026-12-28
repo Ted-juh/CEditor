@@ -45,6 +45,14 @@ export const THIRD_PARTY = [
       + '(c) 2023-2026 Ben Noordhuis, (c) 2023-2026 Saúl Ibarra Corretgé',
     url: 'https://github.com/quickjs-ng/quickjs',
   },
+  {
+    // Built into the Windows programs and plugins: MSVC links it, MinGW builds carry its DLL.
+    name: 'WebView2Loader',
+    use: "Microsoft's loader for the web view on Windows",
+    licence: 'BSD-style',
+    copyright: 'Copyright (C) Microsoft Corporation. All rights reserved',
+    url: 'https://developer.microsoft.com/microsoft-edge/webview2/',
+  },
 ];
 
 export const THIRD_PARTY_NOTICE = {
