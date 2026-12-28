@@ -93,6 +93,9 @@ if (CE_WINDOW_TESTS)
     enable_testing()
     add_executable (ceWindowTests tests/WindowTests.cpp)
     target_link_libraries (ceWindowTests PRIVATE ce_window)
+    if (WIN32)
+        target_link_libraries (ceWindowTests PRIVATE comctl32)   # SetWindowSubclass for focus diagnostics
+    endif()
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries (ceWindowTests PRIVATE X11)   # a host's plain window, on its own connection
     endif()
