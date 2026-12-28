@@ -32,20 +32,30 @@ int main (int argc, char**)
     nativeMidi::Ports last;
     int changes = 0;
     auto notify = [&] { ++changes; };
-    auto endpoint = nativeMidi::port (1, { "out", "out", "first" });
+    auto endpoint = nativeMidi::alsaPort (128, 3, { "out", "out", "first" });
+    if (endpoint.live.handle != "12884902016\nout" || endpoint.address != 0x8003) return 8;
     nativeMidi::update (last, { endpoint }, notify);
     nativeMidi::update (last, { endpoint }, notify);
-    endpoint.name.deviceName = "second";
+    endpoint.live.name.deviceName = "second";
     nativeMidi::update (last, { endpoint }, notify);
     nativeMidi::update (last, {}, notify);
     if (changes != 3 || ! last.empty()) return 7;
 
     struct Fake : nativeMidi::System
     {
-        nativeMidi::Ports scan (bool) const override { return { nativeMidi::port (2, { "a", "b", "c" }) }; }
-        std::unique_ptr<Output> connect (uint32_t) override { throw std::runtime_error ("busy"); }
+        uint32_t address = 2;
+        nativeMidi::Ports scan (bool) const override
+        {
+            return { nativeMidi::corePort (address, -2, { "a", "b", "c" }) };
+        }
+        std::unique_ptr<Output> connect (uint32_t id) override
+        {
+            throw std::runtime_error (id == address ? "busy" : "stale address");
+        }
     } fake;
     auto port = fake.outputs().front();
+    if (port.handle != "4294967294\nb") return 9;
+    fake.address = 77; // CoreMIDI reassigned the endpoint since we listed it.
     std::string problem;
     if (fake.openOutput (port, problem) || problem != "busy") return 2;
     port.name.deviceName = "changed";

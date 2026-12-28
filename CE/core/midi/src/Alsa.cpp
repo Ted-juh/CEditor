@@ -135,7 +135,7 @@ struct Alsa final : System
         observer = std::make_unique<Client> (name, SND_SEQ_PORT_CAP_WRITE);
         check (snd_seq_connect_from (observer->seq.get(), observer->local,
                                      SND_SEQ_CLIENT_SYSTEM, SND_SEQ_PORT_SYSTEM_ANNOUNCE));
-        worker = observer->read ([cb, in = inputs(), out = outputs(), this] (snd_seq_event_t* e) mutable
+        worker = observer->read ([cb, in = scan (true), out = scan (false), this] (snd_seq_event_t* e) mutable
         {
             if (e->type != SND_SEQ_EVENT_PORT_START && e->type != SND_SEQ_EVENT_PORT_EXIT
                 && e->type != SND_SEQ_EVENT_PORT_CHANGE && e->type != SND_SEQ_EVENT_CLIENT_CHANGE) return;
@@ -166,7 +166,7 @@ struct Alsa final : System
                 auto caps = snd_seq_port_info_get_capability (p);
                 if ((caps & need) != need || (caps & SND_SEQ_PORT_CAP_NO_EXPORT)) continue;
                 auto label = snd_seq_port_info_get_name (p);
-                result.push_back (port ((id << 8) | snd_seq_port_info_get_port (p),
+                result.push_back (alsaPort (id, snd_seq_port_info_get_port (p),
                                         { label, label, snd_seq_client_info_get_name (c) }));
             }
         }

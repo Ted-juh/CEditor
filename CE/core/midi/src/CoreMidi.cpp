@@ -121,9 +121,11 @@ struct Core final : System
             SInt32 offline = 0;
             if (! endpoint || (! MIDIObjectGetIntegerProperty (endpoint, kMIDIPropertyOffline, &offline) && offline))
                 continue;
+            SInt32 uid = 0;
+            if (MIDIObjectGetIntegerProperty (endpoint, kMIDIPropertyUniqueID, &uid)) continue;
             auto label = property (endpoint, kMIDIPropertyName);
             auto display = property (endpoint, kMIDIPropertyDisplayName);
-            result.push_back (port (endpoint, { display, label,
+            result.push_back (corePort (endpoint, uid, { display, label,
                                                 property (endpoint, kMIDIPropertyModel) }));
         }
         return result;

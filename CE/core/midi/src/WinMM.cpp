@@ -198,7 +198,7 @@ struct WinMM final : System
             if (input ? midiInGetDevCapsW (i, &in, sizeof in) : midiOutGetDevCapsW (i, &out, sizeof out)) continue;
             auto name = utf8 (input ? in.szPname : out.szPname);
             auto display = name + " " + std::to_string (++occurrences[name]);
-            result.push_back (port (i, { display, name, {} }));
+            result.push_back (port (i, { display, name, {} }, i));
         }
         return result;
     }

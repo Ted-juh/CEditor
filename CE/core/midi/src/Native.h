@@ -5,21 +5,47 @@
 
 namespace cm::nativeMidi
 {
-using Ports = std::vector<LivePort>;
+// HoSTage saves handles across runs. Keep the saved identity separate from
+// the OS address that is valid only for the current enumeration.
+struct Endpoint
+{
+    LivePort live;
+    uint32_t address;
+};
+using Ports = std::vector<Endpoint>;
 using Id = uint32_t;
 using Input = MidiSystem::Input;
 using Output = MidiSystem::Output;
 using Receive = MidiSystem::OnMessage;
 
-inline LivePort port (Id id, PortName name)
+inline Endpoint port (Id address, PortName name, uint64_t identity)
 {
-    return { handleFor (id, name.portName), std::move (name) };
+    return { { handleFor (identity, name.portName), std::move (name) }, address };
+}
+
+inline Endpoint alsaPort (uint32_t client, uint32_t number, PortName name)
+{
+    return port ((client << 8) | number, std::move (name), (uint64_t (number) << 32) | client);
+}
+
+inline Endpoint corePort (Id address, int32_t uid, PortName name)
+{
+    return port (address, std::move (name), static_cast<uint32_t> (uid));
+}
+
+inline std::vector<LivePort> publicPorts (Ports ports)
+{
+    std::vector<LivePort> result;
+    result.reserve (ports.size());
+    for (auto& p : ports) result.push_back (std::move (p.live));
+    return result;
 }
 
 inline void update (Ports& old, Ports now, const std::function<void()>& notify)
 {
     if (std::equal (old.begin(), old.end(), now.begin(), now.end(),
-                    [] (auto& a, auto& b) { return a.handle == b.handle && a.name == b.name; }))
+                    [] (auto& a, auto& b) { return a.address == b.address && a.live.handle == b.live.handle
+                                                 && a.live.name == b.live.name; }))
         return;
     old = std::move (now);
     if (notify) notify();
@@ -28,8 +54,8 @@ inline void update (Ports& old, Ports now, const std::function<void()>& notify)
 class System : public MidiSystem
 {
 public:
-    Ports inputs() const final { return scan (true); }
-    Ports outputs() const final { return scan (false); }
+    std::vector<LivePort> inputs() const final { return publicPorts (scan (true)); }
+    std::vector<LivePort> outputs() const final { return publicPorts (scan (false)); }
     std::unique_ptr<Input> openInput (const LivePort&, Receive, std::string&) final;
     std::unique_ptr<Output> openOutput (const LivePort&, std::string&) final;
 

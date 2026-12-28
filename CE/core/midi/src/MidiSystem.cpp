@@ -10,9 +10,9 @@ static auto checked (const LivePort& wanted, const Ports& live, std::string& det
 {
     detail.clear();
     for (auto& p : live)
-        if (wanted.handle == p.handle && wanted.name == p.name)
+        if (wanted.handle == p.live.handle && wanted.name == p.live.name)
         {
-            try { return open (static_cast<Id> (std::stoul (p.handle))); }
+            try { return open (p.address); }
             catch (const std::exception& e) { detail = e.what(); }
             break;
         }
@@ -21,12 +21,12 @@ static auto checked (const LivePort& wanted, const Ports& live, std::string& det
 
 std::unique_ptr<Input> System::openInput (const LivePort& p, Receive fn, std::string& detail)
 {
-    return checked (p, inputs(), detail, [&] (Id id) { return listen (id, std::move (fn)); });
+    return checked (p, scan (true), detail, [&] (Id id) { return listen (id, std::move (fn)); });
 }
 
 std::unique_ptr<Output> System::openOutput (const LivePort& p, std::string& detail)
 {
-    return checked (p, outputs(), detail, [&] (Id id) { return connect (id); });
+    return checked (p, scan (false), detail, [&] (Id id) { return connect (id); });
 }
 }
 
