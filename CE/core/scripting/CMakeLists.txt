@@ -112,6 +112,25 @@ if (CONSPIRE_SCRIPTING_TESTS)
         add_executable (CONspirePythonScriptCoreTests tests/PythonScriptEngineTests.cpp)
         target_link_libraries (CONspirePythonScriptCoreTests PRIVATE conspire_scripting)
         add_test (NAME PythonScriptEngine COMMAND CONspirePythonScriptCoreTests)
+        # The interpreter needs a stdlib home. Off Windows the dev Python's compiled-in prefix finds
+        # its own; on Windows its runtime folder is the install root (as the root build does it).
+        if (WIN32 AND Python3_RUNTIME_LIBRARY_DIRS)
+            list (GET Python3_RUNTIME_LIBRARY_DIRS 0 _cs_python_home)
+            set_tests_properties (PythonScriptEngine PROPERTIES ENVIRONMENT "CONSPIRE_PYTHONHOME=${_cs_python_home}")
+        endif()
+    endif()
+
+    if (CONSPIRE_NATIVE_HANDLERS)
+        # The loader looks for ce_handlers_<language> beside the binary it is in: put a hand-written
+        # C++ module (tests/native/HandlerModule.cpp) beside the test program.
+        add_library (ce_handlers_cpp MODULE tests/native/HandlerModule.cpp)
+        target_include_directories (ce_handlers_cpp PRIVATE src)
+        set_target_properties (ce_handlers_cpp PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden
+                               LIBRARY_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:CONspireNativeHandlerCoreTests>")
+        add_executable (CONspireNativeHandlerCoreTests tests/NativeHandlerEngineTests.cpp)
+        target_link_libraries (CONspireNativeHandlerCoreTests PRIVATE conspire_scripting)
+        add_dependencies (CONspireNativeHandlerCoreTests ce_handlers_cpp)
+        add_test (NAME NativeHandlerEngine COMMAND CONspireNativeHandlerCoreTests)
     endif()
 
     # Plan 7.1: a test that fails when this target includes, links or mentions the old framework.

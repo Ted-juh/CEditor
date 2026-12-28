@@ -7421,7 +7421,7 @@ state = {}
 -- script scope is a key prefix on the panel store rather than a store of its own: a private setting
 -- should persist and travel exactly like a shared one, and only its visibility differs.
 local __CE_SCOPES = { "panel", "script", "local" }
--- U+0001 and not U+0000: a key travels through std::string, which is NUL-terminated and would
+-- U+0001 and not U+0000: a key travels through C strings, which are NUL-terminated and would
 -- truncate there, and then the editor and the export would disagree about what a private key is
 -- even called. All four runtimes spell the prefix this way.
 local __CE_SCRIPT_PREFIX = "\001script:"

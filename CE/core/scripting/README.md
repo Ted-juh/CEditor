@@ -9,6 +9,8 @@ old framework comes back into a source file, the test program or the build's cac
     ctest --test-dir build/scripting --output-on-failure
 
 The first configure needs the network: FetchContent pulls Lua 5.4 and sol2, as the root build does.
+`-DCONSPIRE_PYTHON=ON` adds the embedded CPython engine (3.12 or later, development files needed)
+and its test; `-DCONSPIRE_NATIVE_HANDLERS=ON` adds the native-handler loader and its test.
 
 ## What is here
 
@@ -17,6 +19,8 @@ The first configure needs the network: FetchContent pulls Lua 5.4 and sol2, as t
 | `src/ScriptRuntime.{h,cpp}` | `CE/src/Scripting/` | The runtime and the host interface (`ScriptHostApi`, `ScriptEngine`). |
 | `src/LuaScriptEngine.cpp` | same | Lua 5.4 through sol2. |
 | `src/JsScriptEngine.cpp` | same | QuickJS, from `CE/thirdparty/choc/choc/javascript/`, by its C API. |
+| `src/PythonScriptEngine.cpp` | same | CPython; its watchdog is a `std::thread`. |
+| `src/NativeHandlerEngine.cpp`, `NativeHandlerAbi.h`, `NativeHandlerCrashGuard.{c,h}` | same | dlopen/LoadLibrary and `std::filesystem` for the module and its private copy. |
 | `src/TimerManager.h` | same | Driven by the host: see below. |
 | `src/MidiInDecoder.h`, `src/ScriptColours.h`, `src/BridgeScriptHost.h` | same | |
 | `src/ProfileChecksums.h` | `CE/src/DeviceProfile/` | A copy, until the device-profile port gives it one home. |
@@ -52,4 +56,13 @@ The first configure needs the network: FetchContent pulls Lua 5.4 and sol2, as t
 - `ScriptSupport` (`tests/SupportTests.cpp`): text and value conversions, JSON, the timers, colours.
 - `MidiInDecoder` (`tests/MidiInDecoderTests.cpp`): the shared fixture
   `CE/tests/fixtures/midiInCases.json`, 10 of 10, as the old test.
+- `PythonScriptEngine` (`tests/PythonScriptEngineTests.cpp`, with `CONSPIRE_PYTHON`): the old
+  `CONspirePythonScriptTests`, 97 of 97, the same checks the old build passes.
+- `NativeHandlerEngine` (`tests/NativeHandlerEngineTests.cpp`, with `CONSPIRE_NATIVE_HANDLERS`): the
+  checks of `tools/scripts/nativeHandlers/cpp/verify-host.mjs`, against `tests/native/HandlerModule.cpp`
+  built beside the test program, 12 of 12. The same program also passes against a module made by
+  the exporter's own generator (`genCpp.mjs`), which was checked by hand on 2026-12-28.
 - `ScriptingHasNoJuce`.
+
+Not checked: MSVC and Windows. The code behind `_WIN32` (module paths, `LoadLibraryW`, the SEH
+crash guard) was not compiled here, and GCC accepts some code MSVC refuses.
