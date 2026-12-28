@@ -45,6 +45,9 @@ if (WIN32)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49WinMmOutput.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49PrivateInput.cpp")
     target_link_libraries (Ctrl49SettingsProbe PRIVATE winmm)
+    if (MINGW)
+        target_link_options (Ctrl49SettingsProbe PRIVATE -municode)   # its entry point is wmain
+    endif()
 elseif (APPLE)
     target_link_libraries (hostage_core PUBLIC "-framework CoreMIDI" "-framework CoreFoundation")
 elseif (UNIX)
