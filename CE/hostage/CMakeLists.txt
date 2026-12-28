@@ -27,12 +27,45 @@ add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/base" cb_base)
 add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/osc" co_osc)
 add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
 add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/licensing" cl_licensing)
+add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/deviceprofile" device_profile)
+
+# SQLite: the sound library's database (LibraryStore). Vendored, public domain, not the old
+# framework's; CE/thirdparty/sqlite/VENDORED.md says where it came from. The same options as the
+# root CMakeLists.txt builds it with: sqlite.org's recommended set, plus SQLITE_OMIT_LOAD_EXTENSION
+# (nothing loads extensions, and leaving it in would need libdl on Linux). Warnings off: upstream
+# code nobody here edits.
+find_package (Threads REQUIRED)
+add_library (hostage_sqlite STATIC "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty/sqlite/sqlite3.c")
+target_include_directories (hostage_sqlite SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty/sqlite")
+target_compile_definitions (hostage_sqlite PRIVATE
+    SQLITE_DQS=0
+    SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
+    SQLITE_LIKE_DOESNT_MATCH_BLOBS
+    SQLITE_MAX_EXPR_DEPTH=0
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_OMIT_LOAD_EXTENSION
+    SQLITE_OMIT_SHARED_CACHE
+    SQLITE_USE_ALLOCA)
+target_compile_options (hostage_sqlite PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+target_link_libraries (hostage_sqlite PUBLIC Threads::Threads)
 
 # Everything but main(), so the tests use the same code. HostService_<n>.cpp join it as they are
 # ported (PORTING.md, "The ranges").
-add_library (hostage_core STATIC src/Ctrl49Protocol.cpp)
+add_library (hostage_core STATIC
+    src/Ctrl49Protocol.cpp
+    src/Library.cpp
+    src/LibraryStore.cpp
+    src/SonicAnalysisJob.cpp
+    src/SonicProbe.cpp
+    src/SpecialFolders.cpp)
 target_include_directories (hostage_core PUBLIC src)
-target_link_libraries (hostage_core PUBLIC cv_value cb_base co_osc cm_midi cl_licensing)
+target_link_libraries (hostage_core PUBLIC cv_value cb_base co_osc cm_midi cl_licensing hostage_sqlite
+                                           conspire_device_profile)
+if (WIN32)
+    # SpecialFolders.cpp: the known folders (shell32, ole32) and the registry (advapi32).
+    target_link_libraries (hostage_core PUBLIC shell32 ole32 advapi32)
+endif()
 if (MSVC)
     target_compile_options (hostage_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)
 else()
@@ -49,6 +82,13 @@ if (HOSTAGE_TESTS)
         target_compile_options (HoSTageHeaderTests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test (NAME HoSTageHeader COMMAND HoSTageHeaderTests)
+
+    # The sound library and the helpers ported with it (LibraryWorks.cpp says what each check is).
+    add_executable (HoSTageLibraryTests tests/LibraryWorks.cpp)
+    target_link_libraries (HoSTageLibraryTests PRIVATE hostage_core)
+    target_compile_definitions (HoSTageLibraryTests PRIVATE
+        "HOSTAGE_PROFILES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/../profiles/test\"")
+    add_test (NAME HoSTageLibrary COMMAND HoSTageLibraryTests)
 
     add_test (NAME HoSTageHasNoJuce
               COMMAND "${CMAKE_COMMAND}" "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}"
