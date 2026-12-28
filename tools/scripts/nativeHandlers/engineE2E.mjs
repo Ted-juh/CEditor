@@ -1,6 +1,6 @@
-// engineE2E.mjs — build the REAL host loader (NativeHandlerEngine) against vendored JUCE into a test
-// program, for the verifiers that drive a generated module through it: verify-host.mjs (C++) and
-// verify-java.mjs. juce_core's object is cached in the OS temp dir between runs (its compile is the slow part).
+// engineE2E.mjs — build the REAL host loader (NativeHandlerEngine, CE/core/scripting) into a test
+// program, for the verifiers that drive a generated module through it: verify-host.mjs (C++),
+// verify-csharp.mjs and verify-java.mjs. It needs only the engine and our value type (CE/core/value).
 //
 // The program is `<work>/e2e` (e2e.exe on Windows), and the engine looks for handler modules beside
 // the binary it is in, so the module under test goes in `work` too. On Windows it is built with
@@ -9,105 +9,84 @@
 // ScriptHostApi that records what reaches it), `onErr` and the engine factory to work with, and
 // returns the exit code.
 import { execSync } from 'node:child_process';
-import { existsSync, writeFileSync, readdirSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
 import { IS_WINDOWS, which } from './toolchain.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
-export const ABI_DIR = path.join(REPO, 'CE/src/Scripting');
-const SRC = path.join(REPO, 'CE/src/Scripting/NativeHandlerEngine.cpp');
+export const ABI_DIR = path.join(REPO, 'CE/core/scripting/src');
+const SRC = path.join(REPO, 'CE/core/scripting/src/NativeHandlerEngine.cpp');
 // The engine runs every dispatch through this guard (a C file: MSVC's __try lives there), so it has
 // to be linked in.
-const GUARD = path.join(REPO, 'CE/src/Scripting/NativeHandlerCrashGuard.c');
-const DEFS = ['-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1', '-DJUCE_STANDALONE_APPLICATION=1', '-DJUCE_USE_CURL=0'];
-
-const q = (s) => `"${s}"`;
-
-/** <repo>/JUCE/include/JUCE-*\/modules, or null. */
-function findJuceModules() {
-  const inc = path.join(REPO, 'JUCE/include');
-  if (!existsSync(inc)) return null;
-  for (const d of readdirSync(inc)) { const m = path.join(inc, d, 'modules'); if (existsSync(path.join(m, 'juce_core/juce_core.h'))) return m; }
-  return null;
-}
+const GUARD = path.join(REPO, 'CE/core/scripting/src/NativeHandlerCrashGuard.c');
+const VALUE_SOURCES = ['Value.cpp', 'Json.cpp'].map((f) => path.join(REPO, 'CE/core/value/src', f));
+const INCLUDES = [ABI_DIR, path.join(REPO, 'CE/core/value/include'), path.join(REPO, 'CE/core/base/include')];
+const q = (p) => `"${p}"`;
 
 /** Why the engine cannot be built here, or null when it can. */
 export function engineE2EUnavailable() {
   if (IS_WINDOWS && !which('cl')) return 'no cl.exe (run it from a Visual Studio Developer environment)';
-  if (!IS_WINDOWS && !['clang++', 'g++', 'c++'].some(which)) return 'no C++ compiler';
-  if (!findJuceModules()) return 'vendored JUCE not found';
+  if (!IS_WINDOWS && !['g++', 'clang++', 'c++'].some(which)) return 'no C++ compiler';
   return null;
 }
 
 /** Builds `<work>/e2e` from the engine and `main`, and returns its path. */
 export function buildEngineE2E({ work, main }) {
-  const JM = findJuceModules();
   const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 
   writeFileSync(path.join(work, 'e2e.cpp'), `
 #include "ScriptRuntime.h"
-#include <juce_core/juce_core.h>
 #include <cstdio>
 #include <map>
+#include <string>
 using namespace conspire::scripting;
+// The engine's log line goes to the runtime's log file; ScriptRuntime.cpp is not built here.
+void conspire::scripting::writeLog(const std::string& line) { std::printf("[log] %s\\n", line.c_str()); }
 struct TestHost : ScriptHostApi {
-  std::map<juce::String,double> vals; int cc=-1; juce::String log_; juce::var logValue; juce::Array<juce::var> sysex;
-  juce::var getValue(const juce::String&, const juce::String&) override { return {}; }
-  void setValue(const juce::String& p, const juce::var& v, const juce::var&) override { vals[p]=(double)v; }
-  void sendCC(int,int c,const juce::var&) override { cc=c; }
-  void sendNRPN(int,int,int,const juce::var&) override {}
-  void sendSysex(const juce::var& b) override { sysex.add(b); }
-  void requestDump(const juce::String&) override {}
-  void applyDump(const juce::var&) override {}
-  void sendDump(const juce::String&) override {}
-  juce::var buildDump(const juce::String&) override { return {}; }
-  juce::var runAction(const juce::String&, const juce::var&) override { return {}; }
-  void emitEvent(const juce::String&, const juce::var&) override {}
-  void log(const juce::String& m, const juce::var& v) override { log_=m; logValue=v; }
+  std::map<std::string,double> vals; int cc=-1; std::string log_; cv::Value logValue; cv::Array sysex;
+  cv::Value getValue(const std::string&, const std::string&) override { return {}; }
+  void setValue(const std::string& p, const cv::Value& v, const cv::Value&) override { vals[p]=doubleOf(v); }
+  void sendCC(int,int c,const cv::Value&) override { cc=c; }
+  void sendNRPN(int,int,int,const cv::Value&) override {}
+  void sendSysex(const cv::Value& b) override { sysex.push_back(b); }
+  void requestDump(const std::string&) override {}
+  void applyDump(const cv::Value&) override {}
+  void sendDump(const std::string&) override {}
+  cv::Value buildDump(const std::string&) override { return {}; }
+  cv::Value runAction(const std::string&, const cv::Value&) override { return {}; }
+  void emitEvent(const std::string&, const cv::Value&) override {}
+  void log(const std::string& m, const cv::Value& v) override { log_=m; logValue=v; }
 };
 int main(){
-  auto onErr = [](const juce::String& id, const juce::String& m){ std::printf("[err %s] %s\\n", id.toRawUTF8(), m.toRawUTF8()); };
+  auto onErr = [](const std::string& id, const std::string& m){ std::printf("[err %s] %s\\n", id.c_str(), m.c_str()); };
 ${main}
 }
 `);
 
-  // juce_core, and the build date it reads, from JUCE's own file: MSVC puts a variable's type in its
-  // symbol name, so a definition here that spelled the type differently from JUCE's declaration
-  // (`const char* const` for `const char*`) linked on Linux and not on Windows.
-  const unit = path.join(work, 'juce_unit.cpp');
-  writeFileSync(unit, '#include <juce_core/juce_core.cpp>\n#include <juce_core/juce_core_CompilationTime.cpp>\n');
+  const sources = [SRC, path.join(work, 'e2e.cpp'), ...VALUE_SOURCES];
   const at = (name) => path.join(work, name);
 
   if (IS_WINDOWS) {
-    // /bigobj for juce_core's section count. JUCE's #pragma comment(lib, ...) lines name most of the
-    // system libraries; shell32 and ole32 (shortcuts, the trash, special folders) it leaves to its
-    // CMake, so they are named here.
-    const cl = `cl /nologo /c /std:c++20 /EHsc /MD /O2 /bigobj /utf-8 /Zc:__cplusplus ${DEFS.map((d) => d.replace(/^-D/, '/D')).join(' ')}`;
-    const juceObj = path.join(tmpdir(), 'ce-nh-juce_core-2.obj');
-    if (!existsSync(juceObj)) {
-      console.log('engine e2e: compiling juce_core (cached after first run)...');
-      run(`${cl} /I ${q(JM)} ${q(unit)} /Fo${q(juceObj)}`);
-    }
-    run(`${cl} /I ${q(ABI_DIR)} /I ${q(JM)} ${q(SRC)} /Fo${q(at('engine.obj'))}`);
-    run(`${cl} /I ${q(ABI_DIR)} /I ${q(JM)} ${q(at('e2e.cpp'))} /Fo${q(at('e2e.obj'))}`);
+    const cl = `cl /nologo /c /std:c++20 /EHsc /MD /O2 /bigobj /utf-8 /Zc:__cplusplus ${INCLUDES.map((d) => `/I ${q(d)}`).join(' ')}`;
+    const objects = sources.map((src, i) => {
+      const obj = at(`unit${i}.obj`);
+      run(`${cl} ${q(src)} /Fo${q(obj)}`);
+      return obj;
+    });
     run(`cl /nologo /c /O2 /MD /I ${q(ABI_DIR)} ${q(GUARD)} /Fo${q(at('guard.obj'))}`);
-    run(`cl /nologo ${q(at('e2e.obj'))} ${q(at('engine.obj'))} ${q(at('guard.obj'))} ${q(juceObj)} /Fe${q(at('e2e.exe'))} shell32.lib ole32.lib oleaut32.lib uuid.lib`);
+    run(`cl /nologo ${[...objects, at('guard.obj')].map(q).join(' ')} /Fe${q(at('e2e.exe'))}`);
     return at('e2e.exe');
   }
 
-  const cxx = ['clang++', 'g++', 'c++'].find(which);
-  // -2: the cached object now carries the build date too; one cached before would not link.
-  const juceObj = path.join(tmpdir(), 'ce-nh-juce_core-2.o');
-  if (!existsSync(juceObj)) {
-    console.log('engine e2e: compiling juce_core (cached after first run)...');
-    run(`${cxx} -c -std=c++20 ${DEFS.join(' ')} -I ${q(JM)} ${q(unit)} -o ${q(juceObj)}`);
-  }
-  run(`${cxx} -c -std=c++20 ${DEFS.join(' ')} -I ${q(ABI_DIR)} -I ${q(JM)} ${q(SRC)} -o ${q(at('engine.o'))}`);
-  run(`${cxx} -c -std=c++20 ${DEFS.join(' ')} -I ${q(ABI_DIR)} -I ${q(JM)} ${q(at('e2e.cpp'))} -o ${q(at('e2e.o'))}`);
+  const cxx = ['g++', 'clang++', 'c++'].find(which);
+  const objects = sources.map((src, i) => {
+    const obj = at(`unit${i}.o`);
+    run(`${cxx} -c -std=c++20 -O1 ${INCLUDES.map((d) => `-I ${q(d)}`).join(' ')} ${q(src)} -o ${q(obj)}`);
+    return obj;
+  });
   run(`${cxx.replace(/\+\+$/, '').replace(/^g$/, 'gcc').replace(/^c$/, 'cc')} -c -I ${q(ABI_DIR)} ${q(GUARD)} -o ${q(at('guard.o'))}`);
-  run(`${cxx} ${q(at('e2e.o'))} ${q(at('engine.o'))} ${q(at('guard.o'))} ${q(juceObj)} -o ${q(at('e2e'))} -ldl -lpthread`);
+  run(`${cxx} ${[...objects, at('guard.o')].map(q).join(' ')} -o ${q(at('e2e'))} -ldl -lpthread`);
   return at('e2e');
 }

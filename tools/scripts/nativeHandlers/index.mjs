@@ -15,7 +15,7 @@ import { cppCompiler, dotnetExe, jdkTools } from '../../toolchains/resolveToolch
 import { cppModuleCommand } from './cpp/moduleCommand.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ABI_DIR = path.resolve(HERE, '../../../CE/src/Scripting'); // holds NativeHandlerAbi.h
+const ABI_DIR = path.resolve(HERE, '../../../CE/core/scripting/src'); // holds NativeHandlerAbi.h
 
 // Native shared-lib extension for the current platform (matches NativeHandlerEngine::moduleFileName).
 function libExt() {

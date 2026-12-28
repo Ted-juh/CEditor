@@ -2,7 +2,7 @@
   "_comment": "Pinned, redistributable build toolchains CONspire provisions so a user can export every language WITHOUT pre-installing Visual Studio / .NET SDK / GraalVM. provision.mjs downloads the entry matching the host platform into tools/toolchains/<id>/. The installer bundles or downloads these (see tools/installer/CONspire.iss). Binaries are gitignored — never committed.",
   "toolchains": {
     "llvm-mingw": {
-      "desc": "Self-contained Clang/LLD C/C++ toolchain (no Visual Studio, no Windows SDK). Builds the JUCE plugin AND the C-ABI handler modules; its lld-link also backs the C# NativeAOT link step.",
+      "desc": "Self-contained Clang/LLD C/C++ toolchain (no Visual Studio, no Windows SDK). Builds the C-ABI handler modules; its lld-link also backs the C# NativeAOT link step.",
       "version": "20260616",
       "license": "Apache-2.0-with-LLVM-exception + permissive mingw-w64",
       "bin": "bin",
@@ -22,7 +22,7 @@
       }
     },
     "ninja": {
-      "desc": "Ninja build tool — the generator used to build the JUCE plugin with the bundled LLVM-MinGW Clang (CMake's MSVC generator isn't available without Visual Studio). Tiny.",
+      "desc": "Ninja build tool — the generator used for builds with the bundled LLVM-MinGW Clang (CMake's MSVC generator isn't available without Visual Studio). Tiny.",
       "version": "1.12.1",
       "license": "Apache-2.0",
       "bin": ".",

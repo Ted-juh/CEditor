@@ -15,7 +15,7 @@ const generated = app + '/generated';
 const scripts = 'tools/scripts';
 const profiles = 'CE/profiles/test';
 const panels = 'CE/panels';
-const cpp = 'CE/src/Scripting';
+const cpp = 'CE/core/scripting/src';
 const boot = ['--import', './test/support/register-svelte.mjs'];
 
 function sources(repo) {

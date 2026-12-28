@@ -1,5 +1,4 @@
 /build/
-/tools/verification/probe-synth/build/
 /CE/web/src/CE_Application/generated/helpDocs.js
 /CE/web/dist/
 /CE/web/dist-embed/
@@ -13,7 +12,6 @@
 /CE/web/node_modules/.vite/
 /CE/web/node_modules/.vite-temp/
 /CE/web/node_modules/.package-lock.json
-# JUCE is vendored with this repository and should be tracked.
 
 # Scratch: QA screenshots, harness scripts, logs, mockups.
 /tmp/
@@ -39,12 +37,6 @@
 /.claude/
 *.cache
 *.exe
-# ...except the vendored JUCE helpers. juceaide and the LV2/VST3 helpers are
-# part of the JUCE 8.0.7 install this repo carries, and find_package(JUCE)
-# hard-fails without them. The blanket *.exe above had been quietly excluding
-# them: JUCE/include and JUCE/lib were committed, JUCE/bin never was, and CI
-# could not configure as a result.
-!JUCE/bin/**
 *.obj
 *.pdb
 *.user

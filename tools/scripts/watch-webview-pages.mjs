@@ -14,7 +14,7 @@
 //
 //   - whether the page is hidden (document.visibilityState) and has focus,
 //   - the frames it asked for and the timers it set since the last line,
-//   - the events the native side pushed in (window.__JUCE__.backend.emitByBackend), by name, with
+//   - the events the native side pushed in (window.__conspire__.backend.emitByBackend), by name, with
 //     their size, and the events the page sent out (backend.emitEvent),
 //   - the JS heap (used and allocated), DOM nodes and listeners, and its task and script time;
 //
@@ -176,7 +176,7 @@ class Page {
 }
 
 // Counters the page keeps for us. Safe to run again: a page that loaded again since (its counters
-// gone) is instrumented afresh, and JUCE's backend is wrapped once it exists.
+// gone) is instrumented afresh, and the program's backend is wrapped once it exists.
 const INSTRUMENT = `(() => {
   let w = window.__probeWatch;
   if (!w) {
@@ -189,7 +189,7 @@ const INSTRUMENT = `(() => {
     window.setInterval = (fn, ms, ...rest) => { w.intervals += 1; return interval(fn, ms, ...rest); };
     document.addEventListener('visibilitychange', () => w.visibility.push(new Date().toISOString().slice(11, 22) + ' ' + document.visibilityState));
   }
-  const backend = window.__JUCE__ && window.__JUCE__.backend;
+  const backend = window.__conspire__ && window.__conspire__.backend;
   if (backend && !backend.__probeWrapped) {
     backend.__probeWrapped = true;
     if (typeof backend.emitByBackend === 'function') {
@@ -214,7 +214,7 @@ const INSTRUMENT = `(() => {
 
 const SNAPSHOT = `(() => {
   const w = window.__probeWatch;
-  if (!w || (window.__JUCE__ && window.__JUCE__.backend && !window.__JUCE__.backend.__probeWrapped)) return null;
+  if (!w || (window.__conspire__ && window.__conspire__.backend && !window.__conspire__.backend.__probeWrapped)) return null;
   return { raf: w.raf, timeouts: w.timeouts, intervals: w.intervals, pushed: w.pushed, sent: w.sent,
            visibility: w.visibility.splice(0), state: document.visibilityState, focus: document.hasFocus() };
 })()`;
@@ -232,9 +232,9 @@ function delta(now, before) {
 async function sample(page) {
   let counts = await page.evaluate(SNAPSHOT);
   if (counts === null) {
-    // Loaded again since it was instrumented, or JUCE's backend arrived since: count from here.
+    // Loaded again since it was instrumented, or the program's backend arrived since: count from here.
     const what = await page.evaluate(INSTRUMENT);
-    say(`${page.name}  instrumented ${what.url.slice(0, 80)}${what.bridge ? ', with JUCE\'s backend' : ', no JUCE backend'}`);
+    say(`${page.name}  instrumented ${what.url.slice(0, 80)}${what.bridge ? ', with the program\'s backend' : ', no program backend'}`);
     page.last = null;
     counts = await page.evaluate(SNAPSHOT);
   }

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const checks = [
   ['C++ ABI round-trip',        'cpp/verify.mjs'],
-  ['C++ host loader (JUCE)',    'cpp/verify-host.mjs'],
+  ['C++ host loader',           'cpp/verify-host.mjs'],
   ['Java vs GraalVM SDK',       'java/verify-java.mjs'],
   ['C# generator conformance',  'csharp/verify-csharp.mjs'],
 ];

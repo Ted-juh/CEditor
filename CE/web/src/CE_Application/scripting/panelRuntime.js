@@ -2617,7 +2617,7 @@ const helpers = {
 
 // @module ce.midi
   // MIDI data encoding — the escape hatch for hand-built SysEx, for the parameters the DPD
-  // doesn't model. Ported byte-for-byte from the Lua/JS/Python preludes in CE/src/Scripting so a
+  // doesn't model. Ported byte-for-byte from the Lua/JS/Python preludes in CE/core/scripting/src so a
   // script packs a value identically whether it runs here or in the shipped plugin.
   // Each answers nothing and says why for a value that does not fit, as the byte lists below do
   // ("the older encoding helpers").

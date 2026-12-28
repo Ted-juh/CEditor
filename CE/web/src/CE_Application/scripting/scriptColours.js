@@ -23,7 +23,7 @@
 //
 // The property rule (panelColour, colourFieldAt, mapColourWrites) holds with the plug-in's window
 // shut as well, where a set() from any engine reaches the C++ panel model instead of this file.
-// CE/src/Scripting/ScriptColours.h is the same rule in C++, in the same words, and reads its tables
+// CE/core/scripting/src/ScriptColours.h is the same rule in C++, in the same words, and reads its tables
 // from ScriptColours.generated.h, which tools/scripts/gen-colour-fields.mjs writes from the exports
 // below (COLOUR_FORMS, COLOUR_FIELDS, PANEL_COLOUR_FIELDS, EFFECT_TYPES, MADE_CHILDREN,
 // CSS_NAMED_COLOURS) and the section templates, so which properties are colours is said once.

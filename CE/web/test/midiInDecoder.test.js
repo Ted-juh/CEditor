@@ -1,5 +1,5 @@
 // The panel view's MIDI input decoder against the table both runtimes are held to
-// (CE/tests/fixtures/midiInCases.json; the plug-in's MidiInDecoder.h runs the same table in C++).
+// (CE/core/scripting/tests/fixtures/midiInCases.json; the plug-in's MidiInDecoder.h runs the same table in C++).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createMidiInDecoder } from '../src/CE_Application/scripting/midiInDecoder.js';
 
-const TABLE = JSON.parse(readFileSync(fileURLToPath(new URL('../../tests/fixtures/midiInCases.json', import.meta.url)), 'utf8'));
+const TABLE = JSON.parse(readFileSync(fileURLToPath(new URL('../../core/scripting/tests/fixtures/midiInCases.json', import.meta.url)), 'utf8'));
 
 /** A case's steps through a decoder: every event, in order, and which messages were taken as MPE timbre. */
 export function runCase(c) {

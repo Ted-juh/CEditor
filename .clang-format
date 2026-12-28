@@ -1,4 +1,4 @@
-# Matches the existing JUCE-style C++ in CE/src (Allman braces, 4-space
+# Matches the existing C++ under CE/ (Allman braces, 4-space
 # indent, space before call parens). Added per the project review so future
 # formatting stays consistent — no mass reformat has been run; apply to new
 # or already-touched code only.

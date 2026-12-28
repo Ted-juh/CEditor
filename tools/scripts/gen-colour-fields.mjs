@@ -4,8 +4,8 @@
 // (CE/web/src/CE_Application/models/sectionDefaults.js), read by scriptColours.js into COLOUR_FIELDS.
 // The WebView runtime imports that directly. With the plug-in's window shut a script's set() reaches
 // the C++ panel model instead, which cannot import anything, so the same rule is ported to
-// CE/src/Scripting/ScriptColours.h and the DATA it needs is generated from the editor's own modules
-// into CE/src/Scripting/ScriptColours.generated.h:
+// CE/core/scripting/src/ScriptColours.h and the DATA it needs is generated from the editor's own modules
+// into CE/core/scripting/src/ScriptColours.generated.h:
 //
 //   - COLOUR_FIELDS, as scriptColours.js builds it: every colour field, by the section type it is
 //     in and its path below it, with whether "" is a value there (`empty`), whether the renderer
@@ -42,7 +42,7 @@ const { BASE_CONTROL_SET, BUILT_IN_CONTROL_SETS, MAX_ALIAS_DEPTH, resolveToken }
 const { COLOUR_FIELDS, COLOUR_FORMS, CSS_NAMED_COLOURS, EFFECT_TYPES, MADE_CHILDREN, PANEL_COLOUR_FIELDS, templateChild }
   = await import(app('scripting/scriptColours.js'));
 
-export const HEADER_FILE = 'CE/src/Scripting/ScriptColours.generated.h';
+export const HEADER_FILE = 'CE/core/scripting/src/ScriptColours.generated.h';
 
 // Windows checkouts can carry CRLF line endings (core.autocrlf); the comparison is over the LF form.
 const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');

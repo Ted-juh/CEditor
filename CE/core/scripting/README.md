@@ -1,6 +1,6 @@
 # The scripting runtime, with no framework under it (Modus Operandi plan, step 10)
 
-The panel-scripting runtime from `CE/src/Scripting/`, ported to the standard library and `cv::Value`
+The panel-scripting runtime from `CE/core/scripting/src/`, ported to the standard library and `cv::Value`
 (`CE/core/value`). It builds as a CMake project of its own, and `ScriptingHasNoJuce` fails if the
 old framework comes back into a source file, the test program or the build's cache.
 
@@ -16,7 +16,7 @@ and its test; `-DCONSPIRE_NATIVE_HANDLERS=ON` adds the native-handler loader and
 
 | File | From | Notes |
 | --- | --- | --- |
-| `src/ScriptRuntime.{h,cpp}` | `CE/src/Scripting/` | The runtime and the host interface (`ScriptHostApi`, `ScriptEngine`). |
+| `src/ScriptRuntime.{h,cpp}` | `CE/core/scripting/src/` | The runtime and the host interface (`ScriptHostApi`, `ScriptEngine`). |
 | `src/LuaScriptEngine.cpp` | same | Lua 5.4 through sol2. |
 | `src/JsScriptEngine.cpp` | same | QuickJS, from `CE/thirdparty/choc/choc/javascript/`, by its C API. |
 | `src/PythonScriptEngine.cpp` | same | CPython; its watchdog is a `std::thread`. |
@@ -55,7 +55,7 @@ and its test; `-DCONSPIRE_NATIVE_HANDLERS=ON` adds the native-handler loader and
   `PanelValueModel`; they use `TestPanelModel`, a stand-in in the test with the three calls they need.
 - `ScriptSupport` (`tests/SupportTests.cpp`): text and value conversions, JSON, the timers, colours.
 - `MidiInDecoder` (`tests/MidiInDecoderTests.cpp`): the shared fixture
-  `CE/tests/fixtures/midiInCases.json`, 10 of 10, as the old test.
+  `CE/core/scripting/tests/fixtures/midiInCases.json`, 10 of 10, as the old test.
 - `PythonScriptEngine` (`tests/PythonScriptEngineTests.cpp`, with `CONSPIRE_PYTHON`): the old
   `CONspirePythonScriptTests`, 97 of 97, the same checks the old build passes.
 - `NativeHandlerEngine` (`tests/NativeHandlerEngineTests.cpp`, with `CONSPIRE_NATIVE_HANDLERS`): the

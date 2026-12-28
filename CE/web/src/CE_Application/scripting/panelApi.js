@@ -16,7 +16,7 @@
 //   • the tree-picker ("This panel" + "Commands"),
 //   • edit-time validation (unknown paths, wrong scope, bad args),
 //   • the generated reference manual,
-//   • (later) the Sol3 (Lua) + juce_javascript (JS) host bindings.
+//   • (later) the Sol3 (Lua) + QuickJS (JS) host bindings.
 //
 // It is DATA, not behaviour — the runtime lives in the C++ host (Model 2).
 // Spec: docs/design/panel-api-spec.md (decisions Q1–Q11). Naming rule throughout:

@@ -53,8 +53,8 @@ export const TEMPLATE_FORMATS = [
     // An .lv2 is a folder of its own with the binary at its top, so the panel sits beside the
     // binary. The bundle's Turtle files are not copied from the template: they are written again
     // per export by juce_lv2_helper, which loads the copied binary with the panel beside it and
-    // calls the plug-in's own writers, so they carry the panel's URI and parameters
-    // (CE/src/Export/Lv2SidecarIdentity.h, JUCE/VENDORED.md patch 4).
+    // calls the plug-in's own writers, so they carry the panel's URI and parameters. No LV2 template
+    // is built now; this stays for explicit callers until the LV2 decision is made.
     ext: '.lv2',
     bundle: true,
     panelDir: (root) => root,
@@ -142,15 +142,14 @@ export function findTemplate(templatesDir, format) {
 }
 
 /**
- * The LV2 helper: JUCE's own, which loads a plug-in binary and has it write its Turtle files. An
- * installation ships the vendored Windows build in tools/bin; a source checkout has it in JUCE/bin
- * on Windows and builds a native one on Linux (any build tree). CONSPIRE_LV2_HELPER names one by hand.
+ * The LV2 helper, which loads a plug-in binary and has it write its Turtle files: tools/bin in an
+ * installation, any build tree on Linux, or CONSPIRE_LV2_HELPER by hand.
  */
 export function findLv2Helper() {
   if (process.env.CONSPIRE_LV2_HELPER && existsSync(process.env.CONSPIRE_LV2_HELPER)) return process.env.CONSPIRE_LV2_HELPER;
   // The vendored helper is a Windows build; off Windows only a native one can load a native binary.
   const name = process.platform === 'win32' ? 'juce_lv2_helper.exe' : 'juce_lv2_helper';
-  const candidates = [path.join(REPO, 'tools/bin', name), path.join(REPO, 'JUCE/bin/JUCE-8.0.7', name)];
+  const candidates = [path.join(REPO, 'tools/bin', name)];
   const buildRoot = path.join(REPO, 'build');
   if (process.platform !== 'win32' && existsSync(buildRoot)) {
     for (const dir of readdirSync(buildRoot)) candidates.push(path.join(buildRoot, dir, 'juce_lv2_helper'));
@@ -161,7 +160,7 @@ export function findLv2Helper() {
 /**
  * Write an LV2 bundle's manifest.ttl, dsp.ttl and ui.ttl by running the helper over its binary.
  * The panel is already beside the binary, so the plug-in reports the panel's URI and parameters.
- * The helper initialises JUCE's GUI, so off Windows it needs a display (DISPLAY, or Xvfb).
+ * Off Windows the helper may need a display (DISPLAY, or Xvfb).
  */
 function writeLv2Manifests(bundle, lv2Helper, log) {
   const binary = readdirSync(bundle).find((name) => /\.(so|dll)$/i.test(name));

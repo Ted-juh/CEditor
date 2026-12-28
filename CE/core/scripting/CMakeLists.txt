@@ -110,7 +110,7 @@ if (CONSPIRE_SCRIPTING_TESTS)
     add_executable (CONspireMidiInDecoderCoreTests tests/MidiInDecoderTests.cpp)
     target_link_libraries (CONspireMidiInDecoderCoreTests PRIVATE conspire_scripting)
     add_test (NAME MidiInDecoder COMMAND CONspireMidiInDecoderCoreTests
-              "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/midiInCases.json")
+              "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/midiInCases.json")
 
     if (CONSPIRE_PYTHON)
         add_executable (CONspirePythonScriptCoreTests tests/PythonScriptEngineTests.cpp)

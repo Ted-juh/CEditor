@@ -5,7 +5,7 @@
   window.panelReceive = (event, data) => {
     for (const [name, fn] of listeners.values()) if (name === event) fn(data);
   };
-  window.__JUCE__ = { backend: {
+  window.__conspire__ = { backend: {
     addEventListener(name, fn) {
       listeners.set(++token, [name, fn]);
       return token;
