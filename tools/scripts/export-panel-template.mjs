@@ -127,6 +127,9 @@ export function copyPanelProfiles(panelDoc, from, to) {
   return missing;
 }
 
+/** The Linux plug-in's editor, beside its binary (CE/plugin-probe/src/EditorLinux.cpp): not the binary. */
+const LINUX_EDITOR_PARTS = ['conspire-editor', 'conspire-editor-gtk.so'];
+
 export function findTemplate(templatesDir, format) {
   if (!existsSync(templatesDir)) return null;
   const current = path.join(templatesDir, 'ConspireTemplate' + format.ext);
@@ -219,7 +222,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       // A Linux CLAP is one file: its editor's module and helper program sit beside it, as they sit
       // beside the binary inside a VST3 or LV2 bundle (CE/plugin-probe/src/EditorLinux.cpp).
       if (format.id === 'clap') {
-        for (const part of ['conspire-editor', 'conspire-editor-gtk.so']) {
+        for (const part of LINUX_EDITOR_PARTS) {
           const from = path.join(path.dirname(template), part);
           if (existsSync(from)) cpSync(from, path.join(path.dirname(dest), part));
         }
@@ -236,7 +239,8 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
           const suffix = Object.keys(moduleExt).find((s) => architecture.endsWith(s));
           if (!suffix) continue;
           const binDir = path.join(contents, architecture);
-          const binaries = readdirSync(binDir).filter((name) => name.toLowerCase().endsWith(moduleExt[suffix]));
+          const binaries = readdirSync(binDir).filter((name) => name.toLowerCase().endsWith(moduleExt[suffix])
+            && !LINUX_EDITOR_PARTS.includes(name));
           if (binaries.length !== 1) throw new Error(`Expected one VST3 binary in ${binDir}. Reinstall the player template.`);
           const target = path.join(binDir, safeName + moduleExt[suffix]);
           if (path.join(binDir, binaries[0]) !== target) renameSync(path.join(binDir, binaries[0]), target);
