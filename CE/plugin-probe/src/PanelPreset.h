@@ -1,7 +1,7 @@
 #pragma once
 #include "PanelHost.h"
 #include "deviceprofile/ProfileChecksums.h"
-#include "Text.h"
+#include <cb/Text.h>
 #include "Request.h"
 
 namespace baked

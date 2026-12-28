@@ -2,6 +2,7 @@
 // No dynamic loading, audio server or display is needed at export time.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { playerDocument } from './playerData.mjs';
 import { pathToFileURL } from 'node:url';
 
 const quote = value => JSON.stringify(String(value)).replaceAll('\\b', '\\u0008').replaceAll('\\f', '\\u000c');
@@ -32,7 +33,7 @@ export function writeLv2(bundle, binary, id, name, panel) {
   for (const dir of ['Input', 'Output'])
     port('lv2:' + dir + 'Port, atom:AtomPort', 'midi_' + dir.toLowerCase(), 'MIDI ' + dir,
       ' ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent' + (dir === 'Input' ? ', time:Position' : ''));
-  for (const param of panel.exportParameters ?? []) {
+  for (const param of playerDocument(panel).exportParameters ?? []) {
     const min = Number(param.min ?? 0), max = Number(param.max ?? 1);
     const value = Math.min(max, Math.max(min, Number(param.defaultValue ?? min)));
     if (!param.id || ![min, max, value].every(Number.isFinite) || max <= min)
