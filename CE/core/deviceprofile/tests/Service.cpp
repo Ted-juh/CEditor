@@ -35,5 +35,15 @@ int main (int argc, char** argv)
     service.poll();
     auto& runtime = replies.at ("deviceRuntimeState");
     std::cout << cv::write (runtime) << '\n';
-    return runtime.find ("mainSynth")->find ("osc.waveform")->asString() == "triangle" ? 0 : 3;
+    if (runtime.find ("mainSynth")->find ("osc.waveform")->asString() != "triangle") return 3;
+
+    // Remapping the role keeps the ports it already has open: with the output now refusing a second
+    // open (as a driver that lets one program hold a port does), the same mapping must still send.
+    const int openBefore = world->openCount();
+    world->setBusy (output, true);
+    service.handle ("setDeviceRoleMapping", mapping);
+    if (world->openCount() != openBefore) return 4;
+    service.handle ("setDeviceParameter", cv::parse (R"({"parameterId":"filter.cutoff","value":65,"dryRun":false})"));
+    if (world->heard (output).empty()) return 5;
+    return 0;
 }

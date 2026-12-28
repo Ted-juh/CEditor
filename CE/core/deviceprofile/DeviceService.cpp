@@ -192,6 +192,7 @@ struct Mapping
     std::shared_ptr<Inbox> inbox = std::make_shared<Inbox>();
     std::unique_ptr<cm::MidiSystem::Input> input;
     std::unique_ptr<cm::MidiSystem::Output> output;
+    std::string inputHandle, outputHandle;   // the live ports those are open on, so a remap can keep them
     // The "Simulated synth" destination: what is sent to it is answered into the inbox.
     std::unique_ptr<SimulatedSynth> simulator;
     Clock::time_point deadline {};
@@ -485,20 +486,51 @@ struct DeviceService::Impl
             if (id.empty()) throw Error ("The simulated synth needs a profile");
             next.simulator = std::make_unique<SimulatedSynth> (get (id));
         }
+        // A port this role already has open on the same live port is kept, not opened again: a driver
+        // that lets one program at a time hold a port refuses a second open of it, so remapping only the
+        // other direction (an input that appeared late) would otherwise lose the port that was working.
+        auto old = roles.find (role);
+        Mapping* previous = old != roles.end() ? &old->second : nullptr;
         if (text (destination, "type") == "hardwareOutput")
         {
-            next.output = midi.openOutput (selectPort (midi.outputs(), destination), error);
+            auto port = selectPort (midi.outputs(), destination);
+            if (previous != nullptr && previous->output && previous->outputHandle == port.handle)
+                next.output = std::move (previous->output);
+            else
+            {
+                if (previous != nullptr) previous->output.reset();
+                next.output = midi.openOutput (port, error);
+            }
             if (!next.output) throw Error ("Cannot open output: " + error);
+            next.outputHandle = port.handle;
         }
         auto& source = sub (p, "midiInput");
         if (text (source, "type") == "hardwareInput")
         {
-            next.input = midi.openInput (selectPort (midi.inputs(), source), [q = next.inbox] (Bytes&& bytes)
+            auto port = selectPort (midi.inputs(), source);
+            if (previous != nullptr && previous->input && previous->inputHandle == port.handle)
             {
-                std::lock_guard guard (q->lock);
-                if (q->packets.size() < 512) q->packets.push_back (std::move (bytes));
-            }, error);
-            if (!next.input) throw Error ("Cannot open input: " + error);
+                // Its callback fills the old inbox, so the inbox goes with it.
+                next.input = std::move (previous->input);
+                next.inbox = previous->inbox;
+            }
+            else
+            {
+                if (previous != nullptr) previous->input.reset();
+                next.input = midi.openInput (port, [q = next.inbox] (Bytes&& bytes)
+                {
+                    std::lock_guard guard (q->lock);
+                    if (q->packets.size() < 512) q->packets.push_back (std::move (bytes));
+                }, error);
+            }
+            if (!next.input)
+            {
+                // Leave the old mapping as it was: the output taken from it goes back.
+                if (previous != nullptr && next.output && previous->outputHandle == next.outputHandle)
+                    previous->output = std::move (next.output);
+                throw Error ("Cannot open input: " + error);
+            }
+            next.inputHandle = port.handle;
         }
         roles[role] = std::move (next);
     }
