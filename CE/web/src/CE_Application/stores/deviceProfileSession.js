@@ -1052,7 +1052,7 @@ export function mapDeviceRole(role, profileId, options = {}) {
     selectedMidiInputId.set(inputId(payload.midiInput));
     selectedSyncDirection.set(payload.syncDirection);
   }
-  persistDeviceSession(payload);
+  if (options.persist !== false) persistDeviceSession(payload);
   setDeviceRoleMapping(payload);
   getDeviceDiagnostics();
 }

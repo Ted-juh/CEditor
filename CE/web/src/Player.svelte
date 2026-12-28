@@ -474,12 +474,23 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
-  function mapRole() {
+  function mapRole({ refreshInputs = false } = {}) {
     const dest = ports.find((p) => p.id === selectedOut)
       ?? { type: 'previewOnly', id: 'previewOnly', name: 'Preview Only' };
     const input = pairedInput(dest) ?? { type: 'none', id: 'none', name: 'No MIDI Input' };
-    // Updates the role mapping AND tells C++ to open the MIDI output + input (setDeviceRoleMapping).
-    mapDeviceRole(deviceRole, profileId, { midiDestination: dest, midiInput: input });
+    // The standalone lists both directions after every device notification.
+    // Compare against the accepted mapping, so a failed open can still retry.
+    if (refreshInputs && dest.portIdentity) {
+      const active = currentSession?.[deviceRole];
+      const samePort = (a, b) => a?.type === b.type && a.id === b.id && a.portIdentity === b.portIdentity;
+      if (active?.profileId === profileId && samePort(active.midiDestination, dest)
+          && samePort(active.midiInput, input)) return;
+    }
+    // Standalone saves accepted mappings natively. Writing the editor settings
+    // here also echoes the request back to the driver, which may be exclusive.
+    mapDeviceRole(deviceRole, profileId, {
+      midiDestination: dest, midiInput: input, persist: !window.__CE_PLAYER_SESSION__?.outputs,
+    });
     // Load this profile's parameter list so resolveParameterSend recognizes the bound params.
     if (profileId) listProfileParameters({ profileId, deviceRole });
     // The startup read runs once the port is open — see the effect above.
@@ -755,7 +766,9 @@
         if (Array.isArray(d) && d.length) inPorts = d;
         // Auto-connect may have mapped the OUTPUT before this input list arrived, leaving no input
         // paired (so the synth's knob couldn't move the panel). Re-pair now that inputs exist.
-        if (mappingAdopted && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) mapRole();
+        if (mappingAdopted && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) {
+          mapRole({ refreshInputs: true });
+        }
       });
       mappingUnsub = onDeviceRoleMappingSet(outputMapped);
       inMsgUnsub = onMidiInputMessage(applyIncomingMidi);   // panel follows synth: incoming CC -> control
