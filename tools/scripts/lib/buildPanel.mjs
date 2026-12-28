@@ -1,6 +1,6 @@
 // Build the embedded player targets in their own tree. A failed build or copy
 // must leave the previously published set of formats together.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, unlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { assertExportChild, runCmake, validateBuildIdentity } from './exportSecurity.mjs';
 
@@ -10,6 +10,48 @@ export function panelId(guid) {
   // The wrapper derives its VST3 class ID from the CLAP ID. Neither may
   // change when a panel gets a new title or publisher.
   return 'org.conspire.panel.' + Buffer.from(key, 'utf8').toString('hex');
+}
+
+// Publish a populated directory atomically. A stale contender can only
+// unlink the exact owner it saw, never a subsequent exporter's marker.
+function acquireBuildLock(build) {
+  const lock = path.join(build, '.exporting');
+  const candidate = mkdtempSync(path.join(build, '.owner-'));
+  const marker = process.pid + '-' + path.basename(candidate);
+  try {
+    writeFileSync(path.join(candidate, marker), '');
+    for (;;) {
+      try {
+        renameSync(candidate, lock);
+        return () => {
+          unlinkSync(path.join(lock, marker));
+          try { rmdirSync(lock); } catch (e) {
+            if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(e.code)) throw e;
+          }
+        };
+      } catch (err) {
+        if (!['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(err.code) || !existsSync(lock)) throw err;
+        try {
+          const owners = readdirSync(lock);
+          if (owners.length) {
+            const match = /^(\d+)-\.owner-/.exec(owners[0]);
+            if (owners.length !== 1 || !match) throw err;
+            try { process.kill(Number(match[1]), 0); } catch (e) {
+              if (e.code !== 'ESRCH') throw e;
+              unlinkSync(path.join(lock, owners[0]));
+              continue;
+            }
+            throw new Error('Panel export already running (PID ' + match[1] + ')');
+          }
+          rmdirSync(lock); // Empty lock from an older exporter on Windows.
+        } catch (e) {
+          if (e.code !== 'ENOENT') throw e;
+        }
+      }
+    }
+  } finally {
+    rmSync(candidate, { recursive: true, force: true });
+  }
 }
 
 export async function buildPanel({ repo, outDir, panelDoc, identity, formats, env, generator,
@@ -29,8 +71,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
     if (!targets.has(format)) throw new Error('Unsupported player format: ' + format);
   mkdirSync(outDir, { recursive: true });
   mkdirSync(build, { recursive: true });
-  const lock = path.join(build, '.exporting');
-  mkdirSync(lock); // A second exporter must never reconfigure this build during packaging.
+  const release = acquireBuildLock(build);
   let stage;
   const backups = [];
   const placed = [];
@@ -87,7 +128,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
     const paths = Object.fromEntries(files.map(({ format, dest }) => [format, dest]));
     return { written: placed, paths, outDir: path.resolve(outDir), identity: { ...identity, clapId: id }, productName: name };
   } finally {
-    rmSync(lock, { recursive: true });
+    release();
     if (stage && !keepStage) rmSync(assertExportChild(outDir, stage), { recursive: true, force: true });
   }
 }

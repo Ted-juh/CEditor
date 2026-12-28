@@ -61,12 +61,17 @@ struct Player final : Engines
     std::array<Bytes, 512> packets;
     std::atomic<unsigned> published {}, released {};
     unsigned read = 0;
+    cv::Object panelSettings, localSettings;
+    cv::Value dawState;
     BridgeScriptHost bridge;
     ScriptRuntime runtime;
 
     Player (const cv::Value& panel, std::deque<Parameter>& parameters)
         : params (parameters), bridge (callbacks()), runtime (bridge)
     {
+        if (auto* scripting = panel.find ("scripting"))
+            if (auto* settings = scripting->find ("settings"); settings && settings->isObject())
+                panelSettings = settings->asObject();
         bridge.attachRuntime (&runtime);
         runtime.setEnabledModules (ScriptRuntime::modulesFromPanel (panel));
         runtime.loadScripts (gather (panel));
@@ -75,6 +80,41 @@ struct Player final : Engines
     }
 
     ~Player() override { runtime.onPanelDestroy(); }
+
+    cv::Object& store (const std::string& scope) { return scope == "local" ? localSettings : panelSettings; }
+
+    cv::Value session() const override
+    {
+        cv::Object storage, result;
+        storage.set ("panel", panelSettings);
+        storage.set ("local", localSettings);
+        result.set ("storage", storage);
+        result.set ("dawState", dawState);
+       #ifdef _WIN32
+        result.set ("hostKeys", true);
+       #endif
+        return result;
+    }
+
+    void receive (std::string_view event, const cv::Value& data) override
+    {
+        if (event == "triggerRawMidiAction")
+        {
+            if (auto* dry = data.find ("dryRun"); dry && dry->asBool()) return;
+            enqueue (conspire::device::wire::parseHex (field (data, "message")));
+        }
+        else if (event == "scriptSetting")
+        {
+            auto& settings = store (field (data, "store"));
+            auto key = field (data, "key");
+            if (auto* forget = data.find ("forget"); forget && forget->asBool()) settings.remove (key);
+            else if (auto* value = data.find ("value")) settings.set (key, *value);
+        }
+        else if (event == "scriptDawState")
+        {
+            if (auto* state = data.find ("state")) dawState = *state;
+        }
+    }
 
     void enqueue (Bytes bytes)
     {
@@ -167,10 +207,23 @@ struct Player final : Engines
     BridgeScriptHost::Callbacks callbacks()
     {
         BridgeScriptHost::Callbacks cb;
+        cb.saveSetting = [this] (auto& key, auto& value, auto& scope) { store (scope).set (key, value); };
+        cb.loadSetting = [this] (auto& key, auto& scope)
+        {
+            auto* value = store (scope).find (key);
+            return value ? *value : cv::Value {};
+        };
+        cb.forgetSetting = [this] (auto& key, auto& scope) { return store (scope).remove (key); };
+        cb.listSettings = [this] (auto& scope) -> cv::Value
+        {
+            cv::Array keys;
+            for (auto& entry : store (scope)) keys.emplace_back (entry.first);
+            return keys;
+        };
         cb.getValue = [this] (const std::string& path, const std::string& form) -> cv::Value
         {
             for (auto& p : params)
-                if (path == p.path || path == p.key)
+                if (path == p.path || path == p.key || p.path == path + ".value")
                 {
                     double v = p.value.load();
                     if (form == "normalizedValue") return (v - p.info.min_value) / (p.info.max_value - p.info.min_value);
@@ -181,12 +234,27 @@ struct Player final : Engines
         cb.setValue = [this] (const std::string& path, const cv::Value& value, bool transmit, const std::string& form)
         {
             for (auto& p : params)
-                if (path == p.path || path == p.key)
+                if (path == p.path || path == p.key || p.path == path + ".value")
                 {
                     double v = doubleOf (value);
                     if (form == "normalizedValue") v = p.info.min_value + v * (p.info.max_value - p.info.min_value);
+                    else if (value.isString())
+                    {
+                        const auto& text = value.asString();
+                        auto label = std::find (p.labels.begin(), p.labels.end(), text);
+                        if (label != p.labels.end()) v = p.info.min_value + (label - p.labels.begin());
+                        else if (text == "on" || text == "true") v = p.info.max_value;
+                        else if (text == "off" || text == "false") v = p.info.min_value;
+                        else
+                        {
+                            auto end = text.data() + text.size();
+                            auto parsed = std::from_chars (text.data(), end, v);
+                            if (parsed.ec != std::errc{} || parsed.ptr != end) return;
+                        }
+                    }
                     if (!std::isfinite (v)) return;
-                    p.value.store (p.constrain (v));
+                    v = p.constrain (v);
+                    if (p.value.exchange (v) != v) scriptWrite = true;
                     if (transmit) { p.pending.store (true); profileWrite (p, p.value.load()); }
                     return;
                 }

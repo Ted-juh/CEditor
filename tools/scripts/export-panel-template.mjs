@@ -383,12 +383,13 @@ async function main() {
     return;
   }
 
-  await exportFromTemplate({
+  const result = await exportFromTemplate({
     panelFile: path.resolve(panelFile),
     guid,
     templatesDir: flag('templates') ? path.resolve(flag('templates')) : undefined,
     outDir: path.resolve(flag('out', path.join(REPO, 'export-out'))),
   });
+  if (result.paths) console.log('EXPORT-RESULT ' + JSON.stringify({ ok: true, outDir: result.outDir, ...result.paths }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

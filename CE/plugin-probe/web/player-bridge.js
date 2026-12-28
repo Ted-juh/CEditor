@@ -16,7 +16,8 @@
         window.standaloneEvent(name, JSON.stringify(data ?? {}));
         return;
       }
-      if (['playerReady', 'requestParamSync', 'paramChanged', 'paramGesture'].includes(name))
+      if (['playerReady', 'requestParamSync', 'paramChanged', 'paramGesture',
+           'triggerRawMidiAction', 'scriptSetting', 'scriptDawState', 'dawCommand', 'hostKey'].includes(name))
         window.panelEvent(name, JSON.stringify(data ?? {}));
     },
   } };

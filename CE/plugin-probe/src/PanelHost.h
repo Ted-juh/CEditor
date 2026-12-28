@@ -17,6 +17,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace baked
 {
@@ -140,6 +141,9 @@ struct Parameter
 struct Engines
 {
     virtual ~Engines() = default;
+    bool scriptWrite = false;
+    virtual cv::Value session() const = 0;
+    virtual void receive (std::string_view, const cv::Value&) = 0;
     virtual void dispatch (bool closed) = 0;
     virtual void drain (const clap_output_events_t*) noexcept = 0;
     static std::unique_ptr<Engines> create (const cv::Value&, std::deque<Parameter>&);
@@ -182,6 +186,9 @@ struct Instance
            #else
             engines->dispatch (true);
            #endif
+            if (std::exchange (engines->scriptWrite, false))
+                if (auto* ext = static_cast<const clap_host_params_t*> (host->get_extension (host, CLAP_EXT_PARAMS)))
+                    ext->rescan (host, CLAP_PARAM_RESCAN_VALUES);
             if (host->request_process) host->request_process (host);
         }
         catch (...) {}

@@ -42,7 +42,7 @@ struct Window final : Editor
 #ifdef BAKED_PANEL
     baked::Instance& player;
     bool sendDocument = false;
-    std::map<clap_id, double> displayed;
+    std::map<clap_id, double> displayed, own;
     unsigned width, height;
 #else
     int displayed = -1;
@@ -143,6 +143,12 @@ struct Window final : Editor
         if (player.endGestures()) requestFlush();
     }
 
+    void markDirty()
+    {
+        if (auto* state = static_cast<const clap_host_state_t*> (host->get_extension (host, CLAP_EXT_STATE)))
+            state->mark_dirty (host);
+    }
+
     void load (choc::ui::WebView& browser)
     {
         using namespace choc::value;
@@ -152,10 +158,50 @@ struct Window final : Editor
             const auto event = args[0].getString();
             if (event == "playerReady") { sendDocument = true; return {}; }
             if (event == "requestParamSync") { ready = true; displayed.clear(); return {}; }
-            if (event != "paramGesture" && event != "paramChanged") return {};
             try
             {
                 const auto data = cv::parse (args[1].getString());
+               #ifdef _WIN32
+                if (event == "hostKey" && child)
+                {
+                    auto code = baked::number (data, "keyCode");
+                    bool up = baked::field (data, "type") == "up";
+                    if (code > 0 && code < 256)
+                        if (auto parent = GetParent (child))
+                            PostMessageW (parent, up ? WM_KEYUP : WM_KEYDOWN, WPARAM (code),
+                                          1 | (MapVirtualKeyW (UINT (code), MAPVK_VK_TO_VSC) << 16)
+                                            | (up ? 0xc0000000u : 0u));
+                    return {};
+                }
+               #endif
+                if (event == "dawCommand")
+                {
+                    auto op = baked::field (data, "op");
+                    if (op == "beginGesture" || op == "endGesture")
+                    {
+                        for (auto& param : player.parameters)
+                            if (param.path == baked::field (data, "path"))
+                            {
+                                if (op == "beginGesture") param.edits.begin();
+                                else if (param.edits.finish()) requestFlush();
+                                break;
+                            }
+                    }
+                    else if (op == "markChanged") markDirty();
+                    return {};
+                }
+                if (event != "paramGesture" && event != "paramChanged")
+                {
+                   #ifdef PANEL_ENGINES
+                    player.engines->receive (event, data);
+                    if (event == "triggerRawMidiAction")
+                    {
+                        if (host->request_process) host->request_process (host);
+                    }
+                    else if (event == "scriptSetting" || event == "scriptDawState") markDirty();
+                   #endif
+                    return {};
+                }
                 auto key = baked::field (data, "id");
                 for (auto& param : player.parameters)
                 {
@@ -169,7 +215,9 @@ struct Window final : Editor
                     {
                         const double value = field->isBool() ? double (field->asBool()) : field->asNumber();
                         if (!std::isfinite (value)) return {};
-                        param.edits.publish (param.constrain (value));
+                        auto sent = float (param.constrain (value));
+                        own[param.info.id] = param.constrain (sent);
+                        param.edits.publish (sent);
                         requestFlush();
                     }
                     break;
@@ -189,7 +237,15 @@ struct Window final : Editor
         {
             sendDocument = false;
             ready = false;
-            view->evaluateJavascript ("window.panelReceive('loadPanel'," + cv::write (baked::document()) + ")");
+            own.clear();
+            std::string init;
+           #ifdef PANEL_ENGINES
+            init = "window.__CE_PLAYER_SESSION__=" + cv::write (player.engines->session()) + ";";
+           #endif
+            cv::Object info;
+            if (auto* params = player.panel.find ("exportParameters")) info.set ("parameters", *params);
+            view->evaluateJavascript (init + "window.panelReceive('dawInfo'," + cv::write (info)
+                                      + ");window.panelReceive('loadPanel'," + cv::write (baked::document()) + ")");
         }
         if (!ready) return;
         std::string script;
@@ -197,10 +253,12 @@ struct Window final : Editor
         {
             if (param.edits.latest.load() || param.edits.dragging.load()) continue;
             auto value = param.value.load();
+            const auto sent = own.extract (param.info.id);
+            const bool echo = !sent.empty() && sent.mapped() == value;
             if (auto it = displayed.find (param.info.id); it != displayed.end() && it->second == value) continue;
             displayed[param.info.id] = value;
             script += "window.panelReceive('paramSync',{id:" + cv::write (param.key)
-                    + ",value:" + cv::write (value) + "});";
+                    + ",value:" + cv::write (value) + (echo ? ",host:false});" : "});");
         }
         if (!script.empty() && !view->evaluateJavascript (script)) displayed.clear();
     }
