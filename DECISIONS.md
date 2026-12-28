@@ -62,3 +62,10 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
   insist on not wasting too much time on open source projects to fill the gaps. If you can write your OWN
   code." For each gap JUCE leaves, we write it ourselves; a library is the exception, with a reason on the
   hub. choc and libremidi stay until step 17.
+
+- **2026-12-28, Michael: Decision 1 is yes.** "Yes, go fully JUCE-less. AND DON'T DO A DOZEN OF TESTS.. WE GO
+  BUG HUNTING LATER ON. TEST IT IF IT WORKS, IT MIGHT CONTAIN BUGS BUT THAT IS WHAT DEBUGGING IS FOR."
+  CONspire, HoSTage, the exported plug-ins and the standalone player all lose JUCE. The JUCE-removal pull
+  requests no longer wait for his Windows tests. Each change gets one check that it works; bugs are hunted
+  in a debugging round later.
+
