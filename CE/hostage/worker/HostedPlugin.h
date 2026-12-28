@@ -2,9 +2,9 @@
 
 // HostedPlugin — one third-party plug-in as the two worker programs drive it, ours (Modus
 // Operandi plan, step 14). The old programs had the old framework's audio processor here; this
-// is the part of it they used, and two formats implement it on the formats' own interfaces:
-// VST3 (Vst3Host.cpp, on Steinberg's pluginterfaces) and CLAP (ClapHost.cpp, on the CLAP
-// headers).
+// is the part of it they used, and three formats implement it on the formats' own interfaces:
+// VST3 (Vst3Host.cpp, on Steinberg's pluginterfaces), CLAP (ClapHost.cpp, on the CLAP headers)
+// and LV2 (Lv2Host.cpp, on the LV2 headers, with our own Turtle reader for its bundles).
 //
 // Threads, as before: the plug-in is made, given state, programs and its editor on the message
 // thread (MessageLoop); process() runs on the audio thread under the worker's callback lock;
@@ -30,13 +30,13 @@ using Bytes = std::vector<std::uint8_t>;
 /** What a scan learns about one class, and what the live worker reads back to load it. */
 struct ScannedClass
 {
-    std::string format;          // "VST3" or "CLAP"
+    std::string format;          // "VST3", "CLAP" or "LV2"
     std::string name;
     std::string vendor;
     std::string version;
-    std::string category;        // a VST3 class's sub-categories, "Instrument" or "Effect" for CLAP
-    std::string file;            // the module, UTF-8
-    std::string classId;         // VST3: the class id, 32 hex digits; CLAP: the plug-in id
+    std::string category;        // a VST3 class's sub-categories, "Instrument" or "Effect" for CLAP and LV2
+    std::string file;            // the module (an LV2 bundle's folder), UTF-8
+    std::string classId;         // VST3: the class id, 32 hex digits; CLAP: the plug-in id; LV2: the plug-in URI
     std::uint32_t uniqueId = 0;  // the description's uniqueId (see Vst3Host.cpp)
     bool isInstrument = false;
     int numInputs = 0;
@@ -141,7 +141,7 @@ public:
 
     virtual bool getState (Bytes& out) = 0;
     virtual bool setState (const std::uint8_t* data, std::size_t size) = 0;
-    /** A preset file: a .vstpreset, or the plug-in's own saved component state. */
+    /** A preset file: a .vstpreset, an LV2 preset's .ttl, or the plug-in's own saved component state. */
     virtual bool applyPresetFile (const std::filesystem::path& file) = 0;
     /** The raw component state alone (what a vendor preset adapter hands over). */
     virtual bool applyComponentState (const Bytes& component) { (void) component; return false; }
@@ -191,12 +191,18 @@ std::unique_ptr<HostedPlugin> loadClap (const std::filesystem::path& module, con
                                         std::string& error);
 std::vector<ScannedClass> scanClapModule (const std::filesystem::path& module, std::string& error);
 
+/** An LV2 bundle (a folder ending in .lv2) and one plug-in in it, by its URI. A plug-in that
+    needs a host feature HoSTage does not supply is refused, and the error names the feature. */
+std::unique_ptr<HostedPlugin> loadLv2 (const std::filesystem::path& bundle, const std::string& pluginUri,
+                                       std::string& error);
+std::vector<ScannedClass> scanLv2Bundle (const std::filesystem::path& bundle, std::string& error);
+
 /** The live worker's load: reads the catalogue's PLUGIN element (format, file, the class) and
     calls the format's loader. */
 std::unique_ptr<HostedPlugin> loadFromDescription (const std::string& descriptionXml, std::string& error);
 
 /** "VST3-<name>-<hash of the file>-<uniqueId>", the catalogue's identity of a class
-    (PluginCatalog.h); CLAP's is "CLAP-<id>". */
+    (PluginCatalog.h); CLAP's is "CLAP-<id>", LV2's "LV2-<uri>". */
 std::string identifierString (const ScannedClass&);
 
 /** The PLUGIN element the catalogue stores and the worker reads back, as text. */

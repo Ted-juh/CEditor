@@ -12,3 +12,9 @@ headers, which commits, and the local patches to the FIFO are in
 MIDI ports on every system's own MIDI API, BSD 2-clause and MIT. The MIDI ports of every program, through
 CE/core/midi. The release, what was left out and the build options INFOrmant sets are in
 [`libremidi/VENDORED.md`](libremidi/VENDORED.md).
+
+## lv2
+
+The C headers of the LV2 plug-in specification, ISC licence. HoSTage's plug-in worker hosts LV2 plug-ins on
+them; the Turtle reader and the hosting are our own code, and no LV2 library (lilv, serd, suil...) is built.
+The release and commit are in [`lv2/VENDORED.md`](lv2/VENDORED.md).

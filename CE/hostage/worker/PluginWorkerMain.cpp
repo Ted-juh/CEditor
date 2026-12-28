@@ -5,7 +5,7 @@
 // named control pipe. One worker per instance makes every death attributable and restartable.
 //
 // ported (Modus Operandi plan, step 14): the program is our own code now. The plug-in is a
-// HostedPlugin (VST3 on the format's interface headers, CLAP on its own), the message thread is
+// HostedPlugin (VST3 on the format's interface headers, CLAP and LV2 on their own), the message thread is
 // MessageLoop, the threads are std::thread, the editor's frame is a native window this process
 // makes (EditorFrame). The command line, the control pipe's messages and the shared mapping are
 // the same, byte for byte, as the proxy (IsolatedPluginProxy) speaks. What changed in kind:
