@@ -223,8 +223,11 @@ class ClapEditor final : public HostedEditor
 public:
     ClapEditor (const clap_plugin_t* p, const clap_plugin_gui_t* g, const char* apiToUse)
         : plugin (p), gui (g), api (apiToUse) {}
+    // Cleared when the editor goes, so a resize the plug-in asks for after its window closed is dropped.
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     ~ClapEditor() override
     {
+        *alive = false;
         if (shown) gui->hide (plugin);
         gui->destroy (plugin);
     }
@@ -654,7 +657,13 @@ public:
             return {};
         auto editor = std::make_unique<ClapEditor> (plugin(), gui, windowApi());
         auto* raw = editor.get();
-        resizeRequest = [raw, resized] (int w, int h) { raw->setSize (w, h); if (resized) resized (w, h); };
+        resizeRequest = [raw, resized, alive = std::weak_ptr<bool> (editor->alive)] (int w, int h)
+        {
+            const auto live = alive.lock();
+            if (! live || ! *live) return;
+            raw->setSize (w, h);
+            if (resized) resized (w, h);
+        };
         return editor;
     }
 
