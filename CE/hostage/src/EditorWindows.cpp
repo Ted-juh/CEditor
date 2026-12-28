@@ -14,6 +14,8 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
+#include <thread>
 #include <cstdint>
 #include <utility>
 
@@ -85,6 +87,42 @@ struct EditorWindows::Window
     int width = 0, height = 0;
     bool wasReady = false;
     bool closing = false;
+
+    // The worker is asked for the editor's state on a thread of its own, one question at a time,
+    // so a worker that is slow to answer never holds up this program's windows. The answer is
+    // read on the main thread by the poll; close() waits for a question still out before the
+    // proxy can go.
+    struct EditorState
+    {
+        bool answered = false;
+        std::string state;
+        std::int64_t handle = 0;
+        int width = 0, height = 0, openMs = 0;
+    };
+    std::thread asking;
+    std::atomic<bool> done { false };
+    EditorState answer;
+
+    void ask()
+    {
+        done = false;
+        asking = std::thread ([this]
+        {
+            EditorState s;
+            int stallMs = 0, prewarmMs = 0;
+            bool reused = false, prewarmed = false;
+            s.answered = proxy->sendEditorStatus (s.state, s.handle, s.width, s.height, stallMs, s.openMs,
+                                                 reused, prewarmMs, prewarmed);
+            answer = s;
+            done = true;
+        });
+    }
+
+    void finishAsking()
+    {
+        if (asking.joinable())
+            asking.join();
+    }
 };
 
 EditorWindows::EditorWindows (std::function<void (const std::string&)> onUserCloseToUse,
@@ -176,38 +214,44 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     }
 
     auto* raw = w.get();
+    raw->ask();
     w->poll = choc::messageloop::Timer (pollIntervalMs, [this, raw]
     {
         if (raw->closing)
             return false;
-        std::string state;
-        std::int64_t handle = 0;
-        int width = 0, height = 0, stallMs = 0, openMs = 0, prewarmMs = 0;
-        bool reused = false, prewarmed = false;
-        if (! raw->proxy->sendEditorStatus (state, handle, width, height, stallMs, openMs, reused, prewarmMs, prewarmed))
-            return true;    // a worker that died is the service's to handle; it closes us
-
-        if (state == "ready")
+        if (! raw->done)
+            return true;    // the last question is still out
+        raw->finishAsking();
+        const auto status = raw->answer;
+        if (! status.answered)
         {
-            if (! raw->wasReady || handle != raw->editorHandle || width != raw->width || height != raw->height)
+            raw->ask();
+            return true;    // a worker that died is the service's to handle; it closes us
+        }
+
+        if (status.state == "ready")
+        {
+            if (! raw->wasReady || status.handle != raw->editorHandle || status.width != raw->width || status.height != raw->height)
             {
                 if (! raw->wasReady)
-                    log ("editor window: " + raw->partId + " ready in " + std::to_string (openMs) + " ms, "
-                         + std::to_string (width) + "x" + std::to_string (height));
+                    log ("editor window: " + raw->partId + " ready in " + std::to_string (status.openMs) + " ms, "
+                         + std::to_string (status.width) + "x" + std::to_string (status.height));
                 raw->wasReady = true;
-                raw->editorHandle = handle;
-                raw->width = width;
-                raw->height = height;
-                fitWindowToEditor (*raw->window, handle, width, height);
+                raw->editorHandle = status.handle;
+                raw->width = status.width;
+                raw->height = status.height;
+                fitWindowToEditor (*raw->window, status.handle, status.width, status.height);
             }
+            raw->ask();
             return true;
         }
-        if (state == "failed" || (state == "idle" && raw->wasReady))
+        if (status.state == "failed" || (status.state == "idle" && raw->wasReady))
         {
-            log ("editor window: the editor of " + raw->partId + " is " + (state == "failed" ? "failed" : "gone"));
+            log ("editor window: the editor of " + raw->partId + " is " + (status.state == "failed" ? "failed" : "gone"));
             userClosed (raw->partId);
             return false;
         }
+        raw->ask();
         return true;    // still opening
     });
 
@@ -250,6 +294,7 @@ void EditorWindows::destroy (std::unique_ptr<Window> w)
 {
     w->closing = true;
     w->poll.clear();
+    w->finishAsking();
     if (w->window != nullptr)
     {
         const auto b = w->window->getBounds();
