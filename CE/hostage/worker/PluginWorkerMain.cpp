@@ -849,6 +849,10 @@ private:
             frame.reset();
             return false;
         }
+       #if defined (__linux__)
+        // The plug-in has now attached its XEmbed child and published its visibility.
+        frame->window.setVisible (true);
+       #endif
         // Off-screen until Hostage places it: the window exists at the plug-in's size
         // the moment it is created, and without this it appeared at the host window's
         // origin for up to a poll tick before jumping to where it belonged.
