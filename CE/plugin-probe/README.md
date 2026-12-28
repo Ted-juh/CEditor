@@ -274,3 +274,14 @@ mainSynth. The query matches part of the name or ID. Group, type and query
 ignore ASCII case. Access accepts `writable`, `readonly` or `realtimeWarning`.
 A positive integer limit caps the filtered profile list. The shared script
 bridge merges script-defined parameters after profile filtering.
+
+## Device values
+
+With the editor closed, `ce.device.read("filter.cutoff", role)` returns the
+last value decoded from a profile dump or successfully queued by a profile
+write. A queued write does not confirm hardware acceptance. Reads send no
+MIDI. Each player instance keeps separate values for each role in memory.
+The default role is mainSynth. Dump handlers can read the new values immediately.
+
+An unseen parameter has no value. Control defaults, DAW recall and applying
+a decoded map directly to the controls do not populate this cache.
