@@ -35,4 +35,4 @@ licence, and then the whole effort is for nothing. So, for every target the plan
   JSON text). That is a test, not a copy.
 - A JUCE-free target gets a test that fails when it includes, links or mentions JUCE.
 
-Code that still uses JUCE today goes on using it until its step in the plan.
+Nothing in the repository uses JUCE any more (since 2026-12-28); keep it that way.
