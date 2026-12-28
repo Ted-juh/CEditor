@@ -2800,10 +2800,7 @@ void InstrumentHostService::routePlayingMidi (const MidiSource* source, const cm
     const auto send = [&] (const cr::MidiEvent& event)
     {
         const cm::MidiMessage passed (event.data, (std::size_t) event.size, message.getTimeStamp());
-        // PORT: needs the player's MIDI collector (the old player's handleIncomingMidiMessage):
-        // `player` is a ca::AudioCallback in the header and has none to reach yet, so what
-        // passes the holds goes nowhere until the player that owns one is ported.
-        unused (passed);
+        if (player != nullptr) playerMidiCollector (*player).addMessageToQueue (passed);
     };
     const cr::MidiEvent event { 0, message.getRawData(), message.getRawDataSize() };
     if (source) inputHolds->route (source->getIdentifier(), event, send);
@@ -2814,9 +2811,7 @@ void InstrumentHostService::sendInputRelease (const cm::MidiMessage& message)
 {
     auto stamped = message;
     stamped.setTimeStamp (cb::counterMs() * 0.001);
-    // PORT: needs the player's MIDI collector (old: player.getMidiMessageCollector()
-    // .addMessageToQueue (stamped)); see routePlayingMidi.
-    unused (stamped);
+    if (player != nullptr) playerMidiCollector (*player).addMessageToQueue (stamped);
 }
 
 void InstrumentHostService::tickMidiHealth()
