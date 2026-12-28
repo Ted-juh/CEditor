@@ -274,6 +274,28 @@ struct Player final : Engines
         }
     }
 
+    void requestDump (std::string kind)
+    {
+        auto* profile = devices.find ("mainSynth");
+        if (!profile) return;
+        // As in startDeviceSync, an empty name selects the first startup request.
+        if (kind.empty())
+        {
+            auto* startup = profile->find ("startup");
+            auto* sync = startup ? startup->find ("sync") : nullptr;
+            if (!sync || !sync->isArray() || sync->asArray().empty()) return;
+            kind = field (sync->asArray().front(), "request");
+        }
+        auto* requests = profile->find ("requests");
+        if (kind.empty() || !requests || !requests->isArray()) return;
+        for (auto& request : requests->asArray())
+        {
+            if (field (request, "id") != kind) continue;
+            enqueue (conspire::device::requestBytes (profile->asObject(), request.asObject()));
+            return;
+        }
+    }
+
     // Script writes can address a profile parameter without a corresponding
     // automatable control. Use the same codec as host automation.
     bool writeDevice (const std::string& role, const std::string& key, cv::Value value)
@@ -505,6 +527,14 @@ struct Player final : Engines
         {
             if (kind == "controls") return controls;
             return {};
+        };
+        cb.requestDump = [this] (const std::string& kind)
+        {
+            try { requestDump (kind); }
+            catch (const std::exception& e)
+            {
+                std::fprintf (stderr, "Panel dump request: %s\n", e.what());
+            }
         };
         cb.deviceWrite = [this] (const std::string& key, const cv::Value& value, const std::string& role)
         {
