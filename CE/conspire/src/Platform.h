@@ -62,7 +62,7 @@ inline DialogRequest saveRequest (std::string title, std::vector<FileFilter> fil
     return r;
 }
 
-// Runs the system's own dialog, modal to `parentWindow` (the window handle choc gives), and returns
+// Runs the system's own dialog, modal to `parentWindow` (cw::AppWindow::nativeHandle()), and returns
 // what the person chose: nothing when they cancelled. A save never asks twice: the system's
 // dialog asks before replacing a file.
 std::vector<std::filesystem::path> runFileDialog (void* parentWindow, const DialogRequest& request);
