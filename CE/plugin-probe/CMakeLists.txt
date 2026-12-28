@@ -47,11 +47,6 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
             add_subdirectory("${PANEL_CORE_DIR}/deviceprofile" deviceprofile)
         endif()
         target_link_libraries(probe-core PRIVATE conspire_scripting conspire_device_profile)
-        # Ardour exports its own Lua API. Bind calls to the player's bundled Lua
-        # so a host with a different Lua ABI never receives our lua_State.
-        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET lua_static)
-            target_link_options(probe-core INTERFACE "LINKER:--exclude-libs,$<TARGET_FILE_NAME:lua_static>")
-        endif()
         target_include_directories(probe-core PRIVATE "${PANEL_CORE_DIR}")
         target_sources(probe-core PRIVATE src/PanelEngines.cpp)
         target_compile_definitions(probe-core PRIVATE PANEL_ENGINES=1)
@@ -95,6 +90,18 @@ make_clapfirst_plugins(
 if(MINGW)
     # The module inside a Windows bundle has the bundle's name, without MinGW's lib prefix.
     set_target_properties(PanelProbe_vst3 PROPERTIES PREFIX "")
+endif()
+
+# Keep bundled runtimes private even when the host exports the same symbols.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    function(panel_exports target symbols)
+        set(map "${CMAKE_CURRENT_BINARY_DIR}/${target}.map")
+        file(GENERATE OUTPUT "${map}" CONTENT "{ global: ${symbols} local: *; };\n")
+        target_link_options(${target} PRIVATE "LINKER:--version-script=${map}")
+        set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${map}")
+    endfunction()
+    panel_exports(PanelProbe_clap "clap_entry;")
+    panel_exports(PanelProbe_vst3 "GetPluginFactory; ModuleEntry; ModuleExit;")
 endif()
 
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND CE_VST_PANEL_PATH))
@@ -166,6 +173,7 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
         endif()
         if(NOT WIN32)
             target_link_libraries(PanelLV2 PRIVATE PkgConfig::WebKit)
+            panel_exports(PanelLV2 "lv2_descriptor; lv2ui_descriptor;")
         endif()
     endif()
     return()
