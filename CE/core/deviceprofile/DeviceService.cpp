@@ -1040,8 +1040,12 @@ void DeviceService::poll()
             }
             // What came in, as the page's learn, capture and note input read it; then decoded.
             auto seconds = std::chrono::duration<double> (Clock::now().time_since_epoch()).count();
-            impl->emit ("midiInputMessage", fields ({{"ok", true}, {"deviceRole", role}, {"messageType", messageType (bytes)},
-                {"hex", hex (bytes)}, {"timestampSeconds", seconds}}));
+            const auto incoming = fields ({{"ok", true}, {"deviceRole", role}, {"messageType", messageType (bytes)},
+                {"hex", hex (bytes)}, {"timestampSeconds", seconds}});
+            impl->emit ("midiInputMessage", incoming);
+            // SysEx also goes out as sysexInputMessage (the Workbench's capture reads that one); the
+            // same timestamp and hex let the page see it is the packet it already followed.
+            if (! bytes.empty() && bytes.front() == 0xF0) impl->emit ("sysexInputMessage", incoming);
             handle ("ingestIncomingMidiMessage", fields ({{"deviceRole", role}, {"hex", hex (bytes)}}));
         }
         if (text (m.scan, "status") == "running" && Clock::now() >= m.deadline)

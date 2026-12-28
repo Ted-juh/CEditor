@@ -26,7 +26,8 @@ int main (int argc, char** argv)
     cv::Object mapping;
     mapping.set ("profileId", "test-sysex-synth");
     mapping.set ("midiInput", replies.at ("midiInputsListed").find ("inputs")->asArray().at (1));
-    mapping.set ("midiDestination", replies.at ("midiDestinationsListed").find ("destinations")->asArray().at (1));
+    for (const auto& port : replies.at ("midiDestinationsListed").find ("destinations")->asArray())   // the test port, not the simulated synth
+        if (port.find ("type") != nullptr && port.find ("type")->asString() == "hardwareOutput") mapping.set ("midiDestination", port);
     service.handle ("setDeviceRoleMapping", mapping);
     service.handle ("setDeviceParameter", cv::parse (R"({"parameterId":"filter.cutoff","value":64,"dryRun":false})"));
     if (world->heard (output).at (0) != std::vector<uint8_t>{0xf0,0x7d,0x10,0x20,0x40,0x60,0xf7}) return 2;
