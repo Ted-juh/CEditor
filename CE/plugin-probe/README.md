@@ -257,3 +257,10 @@ mapped controls immediately without firing dump handlers. Passing a complete
 SysEx byte array or hex string instead uses the mainSynth profile decoder
 and dispatches the same dump and parameter events as a matching device reply.
 It skips raw MIDI handlers. Nested raw applyDump calls are ignored.
+
+Closed-editor scripts can list profile IDs with `ce.device.requests(role)`
+and `ce.device.recipes(role)`. Both default to mainSynth. The script bridge
+also reads dump IDs for validation and supplies the profile layout to
+verification scripts. The default request callback wait covers the profile's
+timeout for all configured attempts plus 500 ms, with a 3 second minimum.
+This adjusts the callback deadline only. The player sends the request once.

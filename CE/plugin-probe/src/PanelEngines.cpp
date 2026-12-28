@@ -617,12 +617,43 @@ struct Player final : Engines
         };
         cb.deviceQuery = [this] (const std::string& query, const cv::Value& payload) -> cv::Value
         {
-            if (query != "answers") return {};
             auto role = field (payload, "role");
             auto* profile = devices.find (role.empty() ? "mainSynth" : role);
             if (!profile) return {};
+            if (query == "dumps" || query == "requests" || query == "recipes")
+            {
+                const char* key = query == "dumps" ? "dumpDefinitions"
+                                : query == "recipes" ? "messageRecipes" : "requests";
+                cv::Array ids;
+                if (auto* entries = profile->find (key); entries && entries->isArray())
+                    for (auto& entry : entries->asArray())
+                        if (auto id = field (entry, "id"); !id.empty()) ids.emplace_back (id);
+                return ids;
+            }
+            if (query == "dumpLayout")
+            {
+                cv::Object layout, encodings;
+                if (auto* dumps = profile->find ("dumpDefinitions")) layout.set ("dumps", *dumps);
+                if (auto* requests = profile->find ("requests")) layout.set ("requests", *requests);
+                if (auto* definitions = profile->find ("parameters"); definitions && definitions->isArray())
+                    for (auto& def : definitions->asArray())
+                        if (auto id = field (def, "id"); !id.empty())
+                            if (auto* encoding = def.find ("encoding")) encodings.set (id, *encoding);
+                layout.set ("encodings", std::move (encodings));
+                if (auto* timing = profile->find ("timing"))
+                    if (auto* gap = timing->find ("minDelayBetweenMessagesMs")) layout.set ("gapMs", *gap);
+                return layout;
+            }
+            if (query != "answers" && query != "answerWaitMs") return {};
             auto* request = profileRequest (*profile, field (payload, "request"));
             if (!request) return {};
+            if (query == "answerWaitMs")
+            {
+                // Allow the profile's full response window plus scheduling slack.
+                auto timeout = std::max (1., number (*request, "timeoutMs", 2000));
+                auto retries = std::max (0., number (*request, "retries"));
+                return std::clamp (timeout * (1 + retries) + 500, 3000., 2147483647.);
+            }
             auto* response = request->find ("response");
             return response ? field (*response, "dump") : field (*request, "expectedDump");
         };
