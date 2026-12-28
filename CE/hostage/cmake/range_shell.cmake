@@ -18,6 +18,8 @@ else()
     target_link_libraries (hostage_choc INTERFACE PkgConfig::hostage_gtk3 PkgConfig::hostage_webkit2 Threads::Threads)
 endif()
 
+include ("${HOSTAGE_CONSPIRE_SRC}/../cmake/MacDialogs.cmake")
 add_library (hostage_shell OBJECT src/Main.cpp src/EditorWindows.cpp "${HOSTAGE_CONSPIRE_SRC}/Bridge.cpp" "${HOSTAGE_CONSPIRE_SRC}/Platform.cpp")
+conspire_mac_dialogs (hostage_shell)
 target_include_directories (hostage_shell PRIVATE "${HOSTAGE_CONSPIRE_SRC}")
 target_link_libraries (hostage_shell PRIVATE hostage_core hostage_choc)
