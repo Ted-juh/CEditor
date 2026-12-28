@@ -624,10 +624,6 @@ struct Player final : Engines
         PresetSlot info (profile, int (slot));
         if (info.hasBanks && !info.bank) return fail ("Slot outside preset banks");
         auto kind = field (*action, "kind");
-        if (kind != "pc" && kind != "bankPc") return fail ("Unsupported preset recall action");
-        auto* vars = profile->find ("variables");
-        auto channel = number (*action, "channel", vars ? number (*vars, "channel", 1) : 1);
-        if (!(channel >= 1 && channel <= 16)) return fail ("Invalid preset channel");
         Bytes transaction;
         cv::Array messages;
         auto add = [&] (Bytes bytes)
@@ -635,17 +631,29 @@ struct Player final : Engines
             messages.emplace_back (midiHex (bytes));
             transaction.insert (transaction.end(), bytes.begin(), bytes.end());
         };
-        if (kind == "bankPc" && info.bank)
+        if (kind == "sysex")
         {
-            auto select = [&] (const char* key, uint8_t cc)
-            {
-                if (auto* v = info.bank->find (key); v && v->isNumber())
-                    add ({uint8_t (0xaf + channel), cc, uint8_t (std::clamp (v->asNumber(), 0., 127.))});
-            };
-            select ("bankMsb", 0);
-            select ("bankLsb", 32);
+            try { add (info.sysex (*profile, *action)); }
+            catch (const std::exception& error) { return fail (error.what()); }
         }
-        add ({uint8_t (0xbf + channel), uint8_t (info.program)});
+        else
+        {
+            if (kind != "pc" && kind != "bankPc") return fail ("Unsupported preset recall action");
+            auto* vars = profile->find ("variables");
+            auto channel = number (*action, "channel", vars ? number (*vars, "channel", 1) : 1);
+            if (!(channel >= 1 && channel <= 16)) return fail ("Invalid preset channel");
+            if (kind == "bankPc" && info.bank)
+            {
+                auto select = [&] (const char* key, uint8_t cc)
+                {
+                    if (auto* v = info.bank->find (key); v && v->isNumber())
+                        add ({uint8_t (0xaf + channel), cc, uint8_t (std::clamp (v->asNumber(), 0., 127.))});
+                };
+                select ("bankMsb", 0);
+                select ("bankLsb", 32);
+            }
+            add ({uint8_t (0xbf + channel), uint8_t (info.program)});
+        }
         if (!enqueueProfile (transaction, role, *profile)) return fail ("Cannot queue preset recall");
         notePreset (role, info, "panel");
         result.set ("ok", true);

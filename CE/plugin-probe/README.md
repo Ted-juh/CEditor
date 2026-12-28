@@ -307,10 +307,16 @@ no gap of its own. A rejected packet stays queued for the next block.
 ## Presets with the editor closed
 
 `ce.device.recallPreset(slot, {role: "mainSynth"})` uses the profile's
-`pc` or `bankPc` action. Slots are zero-based across the device. The player
+`pc`, `bankPc` or `sysex` action. Slots are zero-based across the device. The player
 queues Bank Select MSB and LSB when configured for bankPc, then Program
 Change. Slots outside the declared banks fail without sending MIDI.
-SysEx recall is still pending.
+
+SysEx recall expands profile variables plus `$slot`, `$program`, `$bank`
+(the zero-based index in the profile), `$bankMsb` and `$bankLsb`. The
+`$slot` byte is capped at 127. A checksum can specify inclusive `from`
+and `to` template tokens. The default range starts after `$deviceId`
+(or F0) and ends before `$checksum`. Invalid framing, unsupported checksums
+and empty ranges fail before the player queues a message.
 
 `ce.device.preset(role)` starts at slot -1. A queued recall sets the source
 to `panel`. An incoming Program Change sets it to `device` for mainSynth.
