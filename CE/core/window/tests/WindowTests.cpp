@@ -6,7 +6,8 @@
 //  2. a view closed before it was ready (or before its script's result came): nothing arrives after;
 //     and an answer to a page the view has left is not taken by the page it went to;
 //  3. two EmbeddedViews in windows they do not own, at once, one of them moved to another parent
-//     without being hidden first.
+//     without being hidden first; and on Linux one in a plain X11 window of another X connection,
+//     as most hosts give, which must get the size it was given and follow the window's.
 // Exits 77 when there is no display (or, on Windows, no WebView2 Runtime) to do it on.
 
 #include "cw/MessageLoop.h"
@@ -18,6 +19,7 @@
 
 #ifdef __linux__
  #include <gtk/gtkx.h>
+ #include <X11/Xlib.h>
 #endif
 
 #include <algorithm>
@@ -220,6 +222,66 @@ void twoEmbedded()
     std::printf ("ok   a reply after its view has gone is dropped\n");
 }
 
+#ifdef __linux__
+void plainX11Parent()
+{
+    auto* x = XOpenDisplay (nullptr);
+    if (x == nullptr)
+        return;
+    auto parent = XCreateSimpleWindow (x, DefaultRootWindow (x), 900, 80, 320, 200, 0, 0, 0);
+    XMapWindow (x, parent);
+    XSync (x, False);
+
+    cw::WebView::Options options;
+    options.fetchResource = [] (const std::string& path) -> std::optional<cw::Resource>
+    {
+        if (path != "/") return std::nullopt;
+        return cw::Resource { "<!doctype html><body>plain<script>window.loaded(innerWidth, innerHeight);</script>", "text/html" };
+    };
+    cw::EmbeddedView embedded (options);
+    std::string size;
+    embedded.view().bind ("loaded", [&] (const cv::Value& args)
+    {
+        size = std::to_string (args.asArray().at (0).asInt()) + "x" + std::to_string (args.asArray().at (1).asInt());
+        cw::stop();
+        return cv::Value();
+    });
+    check (embedded.attach (parent, 320, 200), "a view attaches to a plain X11 window");
+    embedded.setVisible (true);
+    embedded.view().navigate ("");
+    {
+        cw::Timer timeout (60000, [] { cw::stop(); return false; });
+        cw::run();
+    }
+    std::printf ("     (the page in the plain window is %s)\n", size.c_str());
+    check (size == "320x200", "and has the size it was given, not 1 x 1");
+
+    // The host makes its window larger; the page follows.
+    XResizeWindow (x, parent, 400, 260);
+    XSync (x, False);
+    std::string after;
+    cw::Timer poll (100, [&]
+    {
+        embedded.view().evaluateJavascript ("innerWidth + 'x' + innerHeight", [&] (const cv::Value& r, const std::string&)
+        {
+            if (r.isString()) after = r.asString();
+            if (after == "400x260") cw::stop();
+        });
+        return true;
+    });
+    {
+        cw::Timer timeout (10000, [] { cw::stop(); return false; });
+        cw::run();
+    }
+    poll.clear();
+    std::printf ("     (after the host's resize: %s)\n", after.c_str());
+    check (after == "400x260", "and follows the window when the host resizes it");
+    embedded.detach();
+    XDestroyWindow (x, parent);
+    XCloseDisplay (x);
+}
+#endif
+
 int main()
 {
     if (! cw::initialise())
@@ -333,6 +395,9 @@ int main()
 
     closedEarly (options);
     answerAfterNavigation();
+   #ifdef __linux__
+    plainX11Parent();
+   #endif
     twoEmbedded();
     std::printf ("%s\n", failures == 0 ? "all passed" : "failed");
     return failures == 0 ? 0 : 1;
