@@ -29,10 +29,20 @@ export function preserveRecipeNames(saved, previous) {
     if (!names.has(recipe.id)) names.set(recipe.id, new Set());
     names.get(recipe.id).add(p.messageRecipe);
   }
+  // A nested action can still use the generated ID after all parameters
+  // switched to authored aliases. Only walk the profile if an ID could disappear.
+  if (Array.from(names).some(([id, ids]) => !ids.has(id))) keepReferencedIds(saved, names);
   saved.messageRecipes = saved.messageRecipes.flatMap(recipe => {
     const ids = names.get(recipe.id);
     return ids ? Array.from(ids, id => ({ ...recipe, id })) : [recipe];
   });
+}
+
+function keepReferencedIds(value, names) {
+  if (!value || typeof value !== 'object') return;
+  const id = value.messageRecipe;
+  if (id) names.get(id)?.add(id);
+  for (const child of Object.values(value)) keepReferencedIds(child, names);
 }
 
 function sameWire(old, recipe) {

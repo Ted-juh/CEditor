@@ -25,8 +25,7 @@ test('editing GAIA keeps the author’s CC recipe name and all references across
     preserveRecipeNames(saved, previous);
     assert.deepEqual(saved.messageRecipes, source.messageRecipes);
     assert.equal(saved.parameters.find(p => p.id === 'master.volume').messageRecipe, 'volumeCc');
-    const ids = new Set(saved.messageRecipes.map(r => r.id));
-    for (const p of saved.parameters) if (p.messageRecipe) assert.ok(ids.has(p.messageRecipe), p.id);
+    checkRecipeReferences(saved);
     previous = saved;
   }
 });
@@ -45,4 +44,34 @@ test('distinct controller aliases survive grouping without redirecting edited or
   preserveRecipeNames(saved, previous);
   assert.deepEqual(saved.parameters.map(p => p.messageRecipe), ['volume', 'level', 'cc8', 'cc9', 'cc7']);
   assert.deepEqual(saved.messageRecipes, [cc('volume', 7), cc('level', 7), cc('cc7', 7), cc('cc8', 8), cc('cc9', 9)]);
+});
+
+function checkRecipeReferences(profile) {
+  const messages = new Set(profile.messageRecipes.map(r => r.id));
+  const requests = new Set((profile.requests ?? []).map(r => r.id));
+  function visit(value, path) {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'messageRecipe') assert.ok(messages.has(child), `${path}.${key} → ${child}`);
+      if (key === 'requestRecipe') assert.ok(requests.has(child), `${path}.${key} → ${child}`);
+      visit(child, `${path}.${key}`);
+    }
+  }
+  visit(profile, 'profile');
+}
+
+test('a nested reference outside parameters keeps the emitted controller ID alive', () => {
+  const wire = { kind: 'cc', controller: 7, value: '$encodedValue' };
+  const previous = {
+    messageRecipes: [{ ...wire, id: 'volumeCc' }],
+    parameters: [{ id: 'master.volume', messageRecipe: 'volumeCc' }],
+  };
+  const saved = {
+    messageRecipes: [{ ...wire, id: 'cc7' }],
+    parameters: [{ id: 'master.volume', messageRecipe: 'cc7' }],
+    master: { actions: [{ messageRecipe: 'cc7' }] },
+  };
+  preserveRecipeNames(saved, previous);
+  assert.equal(saved.parameters[0].messageRecipe, 'volumeCc');
+  checkRecipeReferences(saved);
 });
