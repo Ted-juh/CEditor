@@ -66,6 +66,10 @@ struct Player
     std::unique_ptr<Control[]> controls;
     std::vector<clap_event_param_value_t> changes;
     uint32_t count = 0, capacity = 0;
+    // Allocate once. A shared Atom port holds the input's used length, not
+    // the host's allocation size. Never assume we can write beyond that.
+    alignas(8) unsigned char sharedEvents[1024 * 1024];
+    LV2_Atom_Sequence* eventOutput = nullptr;
     LV2_URID midi = 0, sequence = 0;
     LV2_URID sessionKey = 0, stringType = 0;
     std::string initialSession;
@@ -235,7 +239,7 @@ struct Player
             n = e.size;
         }
         else return true;
-        auto* out = static_cast<LV2_Atom_Sequence*> (ports[5]);
+        auto* out = eventOutput;
         if (!out || n > UINT32_MAX - 7) return false;
         auto padded = lv2_atom_pad_size (n);
         if (uint64_t (out->atom.size) + sizeof (LV2_Atom_Event) + padded > capacity) return false;
@@ -249,12 +253,21 @@ struct Player
 
     void run (uint32_t frames)
     {
+        auto* in = static_cast<const LV2_Atom_Sequence*> (ports[4]);
         auto* out = static_cast<LV2_Atom_Sequence*> (ports[5]);
+        eventOutput = out;
         if (out)
         {
             capacity = out->atom.size;
-            out->atom = {sizeof out->body, sequence};
-            out->body = {};
+            if (started && in == out)
+            {
+                // The core can emit before reading any input. Stage the output
+                // so even large input sequences and borrowed SysEx stay intact.
+                eventOutput = reinterpret_cast<LV2_Atom_Sequence*> (sharedEvents);
+                capacity = std::min<uint32_t> (capacity, sizeof sharedEvents - sizeof (LV2_Atom));
+            }
+            eventOutput->atom = {sizeof eventOutput->body, sequence};
+            eventOutput->body = {};
         }
         if (!started) return;
         changed = events = 0;
@@ -270,7 +283,6 @@ struct Player
             e.value = *value;
         }
         uint32_t offset = 0;
-        auto* in = static_cast<const LV2_Atom_Sequence*> (ports[4]);
         if (in && in->atom.type == sequence && in->atom.size >= sizeof in->body)
         {
             cursor = lv2_atom_sequence_begin (&in->body);
@@ -292,9 +304,24 @@ struct Player
         }};
         float* samples[4];
         for (int i = 0; i < 4; ++i) samples[i] = static_cast<float*> (ports[i]);
+        // A host may reuse the opposite channel. Read both samples before
+        // writing either, then pass the copied pair to the core in place.
+        if (frames && (samples[2] == samples[1] || samples[3] == samples[0]))
+        {
+            for (uint32_t i = 0; i < frames; ++i)
+            {
+                const float left = samples[0][i], right = samples[1][i];
+                samples[2][i] = left;
+                samples[3][i] = right;
+            }
+            samples[0] = samples[2];
+            samples[1] = samples[3];
+        }
         clap_audio_buffer_t audioIn {samples, nullptr, 2, 0, 0}, audioOut {samples + 2, nullptr, 2, 0, 0};
         clap_process_t block {-1, frames, time.snapshot(), &audioIn, &audioOut, 1, 1, &input, &output};
         plugin->process (plugin, &block);
+        if (eventOutput != out)
+            std::memcpy (out, eventOutput, sizeof (LV2_Atom) + eventOutput->atom.size);
         time.advance (frames - offset);
     }
 
