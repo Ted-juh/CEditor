@@ -1,4 +1,5 @@
 #include "QueuedOutput.h"
+#include "AlsaWrite.h"
 #include <map>
 #include <alsa/asoundlib.h>
 #include <poll.h>
@@ -145,6 +146,8 @@ struct Sender final : Output
 {
     decltype (codec()) encoder = codec();
     SysExSend sysex;
+    std::atomic<bool> cancelled { false };
+    void cancelSend() override { cancelled = true; }
 
     Connection connection;
     Sender (std::shared_ptr<Client> owner, const std::string& name, Id id)
@@ -174,8 +177,11 @@ struct Sender final : Output
             snd_seq_ev_set_source (&e, connection.local);
             snd_seq_ev_set_subs (&e);
             snd_seq_ev_set_direct (&e);
-            std::lock_guard guard (connection.client->lock);
-            int rc = snd_seq_event_output_direct (connection.client->seq.get(), &e);
+            const int rc = writeAlsaEvent (cancelled, [&]
+            {
+                std::lock_guard guard (connection.client->lock);
+                return snd_seq_event_output_direct (connection.client->seq.get(), &e);
+            });
             if (rc < 0)
             {
                 sysex.active = false;

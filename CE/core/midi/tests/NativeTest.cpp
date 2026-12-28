@@ -1,10 +1,35 @@
 #include "../src/QueuedOutput.h"
+#ifdef __linux__
+#include "../src/AlsaWrite.h"
+#endif
 #include <iostream>
 #include <thread>
 
 int main (int argc, char**)
 {
     using namespace cm;
+#ifdef __linux__
+    // A temporary full queue must neither skip a fragment nor resend the prefix.
+    std::atomic<bool> cancelled { false };
+    std::vector<int> attempts;
+    for (int part : { 1, 2, 3 })
+    {
+        int rc = nativeMidi::writeAlsaEvent (cancelled, [&]
+        {
+            attempts.push_back (part);
+            return part == 2 && attempts.size() < 4 ? -EAGAIN : 1;
+        });
+        if (rc != 1) return 16;
+    }
+    if (attempts != std::vector<int> { 1, 2, 2, 2, 3 }) return 17;
+    int calls = 0;
+    if (nativeMidi::writeAlsaEvent (cancelled, [&] { ++calls; return -ENODEV; }) != -ENODEV
+        || calls != 1) return 18;
+    if (nativeMidi::writeAlsaEvent (cancelled, [] { return -EAGAIN; },
+                                    std::chrono::milliseconds (0)) != -ETIMEDOUT) return 19;
+    if (nativeMidi::writeAlsaEvent (cancelled, [&] { ++calls; cancelled = true; return -EAGAIN; })
+        != -ECANCELED || calls != 2) return 20;
+#endif
     using Bytes = std::vector<uint8_t>;
     std::vector<Bytes> got;
     nativeMidi::Stream stream ([&] (Bytes&& data) { got.push_back (std::move (data)); });
