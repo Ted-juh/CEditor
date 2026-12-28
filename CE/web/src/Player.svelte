@@ -79,7 +79,9 @@
   let mappingAdopted = false;
   let liveOutput = null;  // standalone only, retained while disconnected
   let waitingForOutput = $state('');
-  let replacingOutput = $state(false);
+  let outputRequest = 0;
+  let pendingOutput = $state.raw(null);
+  let failedOutput = $state.raw(null);
   let availableOutputs = $derived(ports.filter((p) => p.type === 'hardwareOutput'
     && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? '')));
   let currentSession = {};
@@ -485,50 +487,68 @@
       if (active?.profileId === profileId && samePort(active.midiDestination, dest)
           && samePort(active.midiInput, input)) return;
     }
+    if (dest.portIdentity && !refreshInputs) {
+      pendingOutput = { port: dest, input, requestId: 'player-output-' + (++outputRequest) };
+    }
     // Standalone saves accepted mappings natively. Writing the editor settings
     // here also echoes the request back to the driver, which may be exclusive.
     mapDeviceRole(deviceRole, profileId, {
+      requestId: pendingOutput?.requestId,
       midiDestination: dest, midiInput: input, persist: !window.__CE_PLAYER_SESSION__?.outputs,
     });
     // Load this profile's parameter list so resolveParameterSend recognizes the bound params.
     if (profileId) listProfileParameters({ profileId, deviceRole });
     // The startup read runs once the port is open — see the effect above.
-    if (!replacingOutput) portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
+    if (!pendingOutput) portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
   }
   function selectPort(id) {
-    const port = ports.find((p) => p.id === id);
-    if (port?.portIdentity && !replacingOutput) liveOutput = port;
     selectedOut = id;
     mapRole();
   }
 
   function changeOutput(id) {
-    if (!waitingForOutput || replacingOutput || !availableOutputs.some((p) => p.id === id)) return;
-    replacingOutput = true;
+    if (!waitingForOutput || pendingOutput || !availableOutputs.some((p) => p.id === id)) return;
     mappingAdopted = true;
     selectPort(id);
   }
 
+  function stillListed(port) {
+    return availableOutputs.some((p) => p.id === port.id && p.portIdentity === port.portIdentity);
+  }
+
   function outputMapped(reply) {
-    if (!replacingOutput || (reply?.deviceRole ?? reply?.role) !== deviceRole) return;
-    replacingOutput = false;
-    if (reply.ok) {
-      liveOutput = ports.find((p) => p.id === selectedOut);
-      waitingForOutput = '';
-      portOpen = selectedOut;
-    } else {
+    // Preview and input refresh replies can arrive while an output is opening.
+    if (!pendingOutput || reply?.requestId !== pendingOutput.requestId) return;
+    const { port, input } = pendingOutput;
+    pendingOutput = null;
+    if (!reply.ok) {
       mappingAdopted = false;
       selectedOut = 'previewOnly';
-      waitingForOutput = reply.error || 'Could not open MIDI output';
+      portOpen = null;
+      failedOutput = port;
+      waitingForOutput = port.name + ' — ' + (reply.error || 'Could not open MIDI output');
+      return;
     }
+    liveOutput = port;
+    failedOutput = null;
+    waitingForOutput = '';
+    if (!stillListed(port)) { outputsChanged(ports); return; }
+    portOpen = selectedOut;
+    // The input list might have arrived during the open.
+    const paired = pairedInput(port);
+    if ((paired?.id ?? 'none') !== input.id || paired?.portIdentity !== input.portIdentity)
+      mapRole({ refreshInputs: true });
   }
 
   function outputsChanged(list) {
     if (Array.isArray(list) && list.length) ports = list;
+    if (failedOutput && !pendingOutput && !stillListed(failedOutput)) {
+      liveOutput ??= failedOutput;
+      failedOutput = null;
+    }
     // A handle can be reused by an unrelated device. Release both directions
     // before the input-list callback can re-pair using that stale handle.
-    if (liveOutput && mappingAdopted && !replacingOutput
-        && !ports.some((p) => p.id === selectedOut && p.portIdentity === liveOutput.portIdentity)) {
+    if (liveOutput && mappingAdopted && !pendingOutput && !stillListed(liveOutput)) {
       if (synthSyncTimer) clearTimeout(synthSyncTimer);
       synthSyncTimer = 0;
       startupReadPort = null;
@@ -544,7 +564,7 @@
   // load its profile params, WITHOUT calling mapRole (which would re-send the mapping and, with a
   // stale default, clobber it). Retried as the session and the port list arrive (either order).
   function maybeAdoptMapping(session) {
-    if (mappingAdopted || liveOutput || !hasBridge) return;
+    if (mappingAdopted || failedOutput || liveOutput || !hasBridge) return;
     const own = session?.[deviceRole];
     const m = own ?? session?.[DEFAULT_DEVICE_ROLE];
     const dest = m?.midiDestination;
@@ -564,7 +584,7 @@
   // (SH-01 / GAIA / Roland), or the only REAL hardware port. Windows' built-in GS Wavetable / GM
   // synths are ignored so they don't count as "another device". Removes the manual MIDI-out step.
   function autoConnect() {
-    if (!panel || mappingAdopted || !hasBridge) return;
+    if (!panel || mappingAdopted || failedOutput || !hasBridge) return;
     // Real hardware outputs only (ignore Windows' built-in GM/GS synths).
     const hw = availableOutputs;
     // Standalone remembers a successful mapping. Live handles can be reassigned
@@ -765,7 +785,7 @@
         if (Array.isArray(d) && d.length) inPorts = d;
         // Auto-connect may have mapped the OUTPUT before this input list arrived, leaving no input
         // paired (so the synth's knob couldn't move the panel). Re-pair now that inputs exist.
-        if (mappingAdopted && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) {
+        if (mappingAdopted && !pendingOutput && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) {
           mapRole({ refreshInputs: true });
         }
       });
@@ -861,15 +881,19 @@
 </script>
 
 <div class="player-root">
-  <!-- Only standalone sessions with an unavailable saved output need a replacement. -->
+  <!-- Standalone can retry a failed open or choose another device. -->
   {#if waitingForOutput}
     <div class="restore-bar output-choice">
       <span class="restore-text" role="status">{waitingForOutput}</span>
-      {#if availableOutputs.length}
-        <select class="restore-btn" aria-label="Change MIDI output" disabled={replacingOutput}
+      {#if failedOutput && stillListed(failedOutput)}
+        <button class="restore-btn primary" disabled={!!pendingOutput}
+          onclick={() => changeOutput(failedOutput.id)}>Retry</button>
+      {/if}
+      {#if availableOutputs.some((p) => p.id !== failedOutput?.id)}
+        <select class="restore-btn" aria-label="Change MIDI output" disabled={!!pendingOutput}
           onchange={(event) => { changeOutput(event.currentTarget.value); event.currentTarget.selectedIndex = 0; }}>
           <option value="" disabled selected>Use another output…</option>
-          {#each availableOutputs as port}
+          {#each availableOutputs.filter((p) => p.id !== failedOutput?.id) as port}
             <option value={port.id}>{port.name}{availableOutputs.some((p) => p !== port && p.name === port.name) ? ' (' + port.id.replaceAll('\n', ' ') + ')' : ''}</option>
           {/each}
         </select>
