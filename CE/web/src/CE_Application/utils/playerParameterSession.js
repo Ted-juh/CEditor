@@ -29,13 +29,24 @@ export function hostParameterLeaf(param) {
   return path.split('.').slice(1).join('.') || 'value';
 }
 
-export function controlParamValue(session, leaf, choiceParam = null, sectionField = null) {
+/**
+ * Whether `leaf` names one of the control's own value channels (a CustomComponent's), whose value
+ * lives in customValues — also when the channel is called "value", as every GAIA knob's is. Taken
+ * by its leaf alone, such a parameter read and wrote the plain Behavior value, which the knob does
+ * not show: the host's values moved no knob, and a knob turned sent the host nothing.
+ */
+export function isValueChannel(control, leaf) {
+  const channels = control?._children?.ValueChannels?._children;
+  return !!leaf && leaf !== '_removed' && !!channels && typeof channels[leaf] === 'object' && channels[leaf] !== null;
+}
+
+export function controlParamValue(session, leaf, choiceParam = null, sectionField = null, channel = false) {
   if (!session) return undefined;
   if (sectionField) {
     const n = Number(sectionValueOf(session.sectionValues, sectionField.section, sectionField.field));
     return Number.isFinite(n) ? n : undefined;
   }
-  if (leaf && leaf !== 'value') {
+  if (channel || (leaf && leaf !== 'value')) {
     const n = Number(session.customValues?.[leaf]);
     return Number.isFinite(n) ? n : undefined;
   }
@@ -58,7 +69,7 @@ export function hostValuePatch(mapping, hostValue, controlValue, session) {
     const { section, field } = mapping.sectionField;
     return { sectionValues: sectionValuePatch(session?.sectionValues, section, field, hostValue) };
   }
-  if (mapping.leaf && mapping.leaf !== 'value') {
+  if (mapping.channel || (mapping.leaf && mapping.leaf !== 'value')) {
     return { customValues: { [mapping.leaf]: hostValue } };
   }
   if (mapping.valueKind === 'bool') {

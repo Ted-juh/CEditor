@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { choiceValueAt } from '../src/CE_Application/utils/exportParameters.js';
-import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf } from '../src/CE_Application/utils/playerParameterSession.js';
+import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf, isValueChannel } from '../src/CE_Application/utils/playerParameterSession.js';
 
 test('host automation wins over a slider drag that left its role-specific override set', () => {
   const session = {
@@ -44,3 +44,15 @@ test('an export parameter addresses its control\'s value even when the control n
   assert.equal(hostParameterLeaf({ controlName: 'knob', path: 'knob' }), 'value');
 });
 
+
+test('a custom component channel called "value" is read and written as that channel', () => {
+  const knob = { _children: { ValueChannels: { _children: { value: { name: 'value', max: 127 }, _removed: ['mainValue'] } } } };
+  const param = { path: 'tone1_filter_cutoff.value', controlName: 'tone1_filter_cutoff' };
+  const leaf = hostParameterLeaf(param);
+  const channel = isValueChannel(knob, leaf);
+  assert.equal(channel, true);
+  assert.equal(isValueChannel({ _children: {} }, 'value'), false);
+  assert.equal(isValueChannel(knob, '_removed'), false);
+  assert.deepEqual(hostValuePatch({ leaf, channel }, 127, 127, {}), { customValues: { value: 127 } });
+  assert.equal(controlParamValue({ customValues: { value: 64 } }, leaf, null, null, channel), 64);
+});

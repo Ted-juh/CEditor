@@ -32,6 +32,11 @@ ctest --test-dir build/probe --output-on-failure
 ```
 
 The CLAP and VST3 bundles are in `build/probe/plugins`. Copy the complete VST3 folder.
+On Linux a CLAP also needs `conspire-editor` and `conspire-editor-gtk.so` beside it (the VST3 and
+LV2 bundles hold their own): the plug-in binary links no GTK, so that a GTK 2 host such as Ardour
+can load it. The editor is the module, loaded in the host's process when it opens, or in a GTK 2
+host the helper program, which shows the page in a process of its own and embeds it into the
+host's window. `CONSPIRE_EDITOR_OUT_OF_PROCESS=1` makes every host use the helper.
 The build is separate from the root project. It uses the sources under `CE/thirdparty` and
 does not need to fetch SDKs. For development, `-DSDK_DIR=/path/to/sdks` overrides that directory.
 
@@ -209,7 +214,8 @@ document. Give it a writable output directory separate from source exports.
 It prints a final EXPORT-RESULT line with absolute paths.
 
 Move the whole VST3 bundle, LV2 bundle, CLAP folder or standalone folder. Each needs
-panel.conspire, identity.json and profiles.json together. The VST3 stores
+panel.conspire, identity.json and profiles.json together, and on Linux the editor's
+conspire-editor and conspire-editor-gtk.so beside the binary. The VST3 stores
 these in Contents/Resources. The others read them beside the binary.
 The source and installed paths derive the same plug-in IDs from the GUID.
 
