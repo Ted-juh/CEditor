@@ -241,6 +241,9 @@ export function listGenerators(repo = root) {
     'pictureExport previewPerformance previewPreparation');
   exclude(web + '/scripts', 'create-custom-component-showcase-panel embed-web validate-script-exports');
   exclude('tools/profiles', 'crosscheck-midi-guide roland/extract-text roland/parse-address-map');
+  // Build steps that write into a build folder, not the repository.
+  exclude('CE/plugin-probe/cmake', 'embed player-web');
+  exclude(scripts + '/lib', 'buildPanel');
   // Survey reports and one-off migration tools are outside the regeneration plan.
   exclude(scripts, 'rename-apply rename-by-hand rename-run rename-survey mo-convert-copies');
   exclude(scripts, 'build-host-product ctrlr-import displayDemos/inlineStandalone export-panel-template ' +
