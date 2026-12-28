@@ -80,4 +80,16 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
 - He wants AU (Audio Units) as well as LV2: "same goes for AU". He has a macOS virtual machine (Apple silicon) on his Linux PC, so Mac builds and tests are his to run there, later and when he can switch to it. No agent can reach it.
 - AU is written with our own code on Apple's own headers (AudioToolbox / AudioUnit), for exported plug-ins (AUv2 first) and for hosting in HoSTage. Nothing of it can be compiled here, so each piece needs a short build-and-check list for Michael's Mac.
 - AAX: he asked about it too. It needs Avid's developer agreement and kit, and PACE/iLok signing, all in his name. Asked whether he wants that; no answer yet. Nothing is built for AAX until he says.
+- **Step 17 starts now** (Michael, 2026-12-28: "Start step 17 now, write our own code"), before his
+  Windows and Mac checks. The work splits three ways:
+  - **MIDI (Codex):** our own backends in CE/core/midi in place of libremidi: ALSA sequencer on Linux,
+    WinMM on Windows, CoreMIDI on macOS, with hot-plug.
+  - **Window, web view and message loop (Claude):** our own in place of choc::ui and
+    choc::messageloop: GTK and WebKitGTK, Win32 and WebView2, Cocoa and WKWebView.
+  - **Data and JavaScript (Claude):** cv in place of choc::json and choc::value, and our own binding to the
+    QuickJS engine in place of choc::javascript.
+
+  The script engines themselves (QuickJS, Lua, Python) and each platform's own SDKs (WebView2, WebKit,
+  VST3, CLAP, LV2, ALSA) stay: they are language runtimes and system interfaces, not libraries
+  we could sensibly write.
 
