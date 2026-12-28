@@ -220,3 +220,16 @@ and marks the session restored so the page can suppress a startup synth read.
 
 The project state limit is 16 MiB. The format changed during development.
 Earlier parameter-only snapshots cannot be loaded by this version.
+
+## Script MIDI output
+
+With the editor closed, sendCC, sendNRPN, sendMidi and sendSysex pass their
+assembled MIDI 1 bytes through the native outbound script filters. A filter
+can replace or suppress the send. Sends from inside an outbound filter are
+ignored to prevent recursion. Page scripts use the page's own filters.
+
+Each send can contain several packets, including RPN sequences, running status,
+real-time bytes and complete SysEx. A malformed tail or insufficient space in
+the 512-packet queue rejects the entire send before publication. The host may
+consume the packets over several blocks. Direct automation and device profile
+writes do not pass through these script filters.
