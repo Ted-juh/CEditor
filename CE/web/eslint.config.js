@@ -25,7 +25,6 @@ export default [
         ...globals.browser,
         ...globals.node,
         ...globals.worker,
-        __JUCE__: 'readonly',
         __APP_BUILD__: 'readonly',   // vite `define`, see vite.config.js
         ImageDecoder: 'readonly',    // WebCodecs; guarded at the call site
       },
@@ -49,6 +48,6 @@ export default [
   },
   {
     // The scrub components are TypeScript inside Svelte; the parser here is JavaScript only.
-    ignores: ['src/CE_Application/scrub/JuceScrub.svelte', 'src/CE_Application/scrub/ScrubControl.svelte'],
+    ignores: ['src/CE_Application/scrub/ScrubControl.svelte'],
   },
 ];
