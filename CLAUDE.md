@@ -67,7 +67,14 @@ Wine with 64-bit support and Node.js. Run `npm ci` in `CE/web` first. From the r
 `build/windows-cross` for the builds and separate Wine prefix.
 
 Run `bash tools/scripts/windows-cross-check.sh --hostage [output-directory]` to cross-build
-HoSTage's own project and run its tests under Wine (not yet tried since HoSTage left JUCE).
+HoSTage's own project and run its tests under Wine.
+
+The whole root build also cross-compiles for Windows with MinGW (a toolchain file with
+`CMAKE_SYSTEM_NAME Windows` and the `x86_64-w64-mingw32-*-posix` compilers; checked 2026-12-28).
+One trap: Ableton Link's SDK includes `<WinSock2.h>`, `<WS2tcpip.h>` and `<Windows.h>` in mixed
+case. Windows does not mind, but MinGW's headers on Linux are lower case. Put three one-line
+headers that include the lower-case names in a folder, and add it with `-I` to
+`CMAKE_CXX_FLAGS`. MSVC needs none of this.
 
 The Windows tests load the CLAP module, process audio and MIDI, and check the VST3 factory.
 INFOrmant runs its native tests with simulated MIDI. Wine does not cover MSVC, WebView2,
@@ -181,6 +188,12 @@ ctest --test-dir build/native -C Release --output-on-failure -j 8
 The first configure needs the network: FetchContent pulls Lua and sol2 for `CE/core/scripting`
 (`-DCONSPIRE_SUITE_SCRIPTING=OFF` leaves it out). On Windows, configure in an x64 Visual Studio
 Developer shell, or CMake picks up whatever MinGW is on `PATH`.
+
+**Plug-in formats.** The exported player (`CE/plugin-probe`) builds as VST3, CLAP, LV2 and a
+standalone everywhere, and as AU (AUv2) on macOS only. HoSTage hosts VST3, CLAP and LV2 everywhere,
+and AU on macOS. All of it is our own code on each format's own headers (Steinberg's VST3 SDK,
+CLAP's, LV2's in `CE/thirdparty/lv2`, Apple's for AU). Nothing on macOS can be compiled here: Michael
+runs `docs/mac-checklist.md` on his Mac VM.
 
 The template player the installer ships (`CE/plugin-probe` with `-DCONSPIRE_TEMPLATE_PLAYER=ON`)
 and a plug-in with a panel baked in (`-DCE_VST_PANEL_PATH=...`) are built in a build folder of their
