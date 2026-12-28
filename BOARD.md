@@ -68,7 +68,7 @@ working, ready for review, merged.
 | - | Windows cross-check `--hostage` | codex | Claude ran the script under Wine with MinGW-w64 POSIX. All eight passed in 25 s | `codex/hostage-cross-check` merged #158 at `04865767` | Merged into conspire. |
 | 16 | A clean start on the owner's PCs (proposed) | inventory script: codex | six fixtures and rename check passed, Claude approved | `codex/old-traces`, merged #130 at `9d0cb078` | list only, Windows registry check pending |
 | 17 | Our own code in place of choc and libremidi (last) | | after every other step | PLAN.md step 17 | Michael, 2026-12-27 |
-| 17 MIDI | Native ALSA, WinMM and CoreMIDI for all consumers | Codex | Claude approved, ready for Michael to merge first | #193 into conspire at 005a7970, Claude reports 52/52 Linux and clean MinGW build, ALSA retry and concurrent clock simulation passed, shared ALSA reader, bounded queues and SysEx, saved handles fixed. 4 CTests and 25 web tests passed, MinGW/Wine smoke without devices. Mac and hardware checks pending | Michael, 2026-12-28 |
+| 17 MIDI | Native ALSA, WinMM and CoreMIDI for all consumers | Codex | Merged by Michael | #193 merged into conspire, reviewed at 005a7970, Claude reports 52/52 Linux and clean MinGW build, ALSA retry and concurrent clock simulation passed, shared ALSA reader, bounded queues and SysEx, saved handles fixed. 4 CTests and 25 web tests passed, MinGW/Wine smoke without devices. Mac and hardware checks pending | Michael, 2026-12-28 |
 
 ## Step 10 streams (2026-12-27)
 
