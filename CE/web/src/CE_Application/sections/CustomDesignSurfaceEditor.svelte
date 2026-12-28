@@ -16,7 +16,8 @@
   import Ruler from 'lucide-svelte/icons/ruler';
   import Scissors from 'lucide-svelte/icons/scissors';
   import DisplayPanel from '../panels/DisplayPanel.svelte';
-  import { applyControlPatch, getSection, removeControlNode, updateControlProperty } from '../stores/controls.js';
+  import { getSection } from '../stores/controls.js';
+  import { useForgerHost } from '../forgerHost.js';
   import { activateColorTarget } from '../stores/colorTarget.js';
   import { displayTabRequest } from '../stores/displayTab.js';
   import { openFillGradientEditor } from '../stores/gradientTarget.js';
@@ -174,6 +175,11 @@
   } from '../utils/customDesignSurfaceHelpers.js';
 
   let { control = null } = $props();
+
+  // The program this surface is in (forgerHost.js): CONspire's panel and tabs, or Forger's one
+  // component. Every edit the surface makes goes through it.
+  const forgerHost = useForgerHost();
+  const { applyControlPatch, removeControlNode, updateControlProperty } = forgerHost;
 
   let core = $derived(getSection(control, 'Core'));
   let transform = $derived(getSection(control, 'Transform'));

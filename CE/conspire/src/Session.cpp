@@ -1,4 +1,5 @@
 #include "Session.h"
+#include "ComponentLibrary.h"
 
 #include "cb/Files.h"
 #include "cv/Json.h"
@@ -177,6 +178,11 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
     bridge.on ("savePictureAs", [this] (const cv::Value& p) { savePictureAs (p); });
     bridge.on ("browseImage", [this] (const cv::Value& p) { browseImage (p); });
     bridge.on ("importFonts", [this] (const cv::Value&) { importFonts(); });
+    // The component library on disk, which Forger saves to (ComponentLibrary.h).
+    bridge.on ("listComponentLibrary", [this] (const cv::Value&)
+    {
+        bridge.emit ("componentLibrary", listComponentLibrary (componentLibraryFolder (dataFolder)));
+    });
     bridge.on ("revealFile", [this] (const cv::Value& p)
     {
         if (auto file = absolutePath (text (p, "filePath")); ! file.empty() && host.reveal)

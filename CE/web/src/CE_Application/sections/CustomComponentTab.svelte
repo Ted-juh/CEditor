@@ -15,7 +15,7 @@
   import { activePanel } from '../stores/panels.js';
   import { applyControlPatch, getSection, replaceControlsById, updateControlProperty } from '../stores/controls.js';
   import { customComponentLibrary } from '../stores/customComponentLibrary.js';
-  import { openComponentExport } from '../stores/componentExport.js';
+  import { useForgerHost } from '../forgerHost.js';
   import { propertiesTabRequest } from '../stores/propertiesTab.js';
   import PropertySection from '../properties/PropertySection.svelte';
   import PropertyCell from '../properties/PropertyCell.svelte';
@@ -33,6 +33,8 @@
   } from '../utils/customComponentSourceLink.js';
 
   let { control = null } = $props();
+  // The way out (forgerHost.js): CONspire's Export window, or Forger's Save to library.
+  const forgerHost = useForgerHost();
 
   let controlId = $derived(getSection(control, 'Core')?.id ?? '');
   // No picture of the component on its card: the library's renderer (PackageShot), drawing this
@@ -176,7 +178,7 @@
       </span>
     </div>
     {#if standing.state === 'local' || standing.state === 'missing'}
-      <button type="button" class="btn" data-testid="component-tab-export" onclick={() => openComponentExport()}
+      <button type="button" class="btn" data-testid="component-tab-export" onclick={() => forgerHost.files.exportComponent()}
               title="Save it to your library or a file, so other panels can use it">Export…</button>
     {/if}
   </div>

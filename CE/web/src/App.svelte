@@ -71,6 +71,7 @@
   import { initPresetChoiceSync } from './CE_Application/stores/presetChoiceSync.js';
   import { initDeviceReadOffer } from './CE_Application/stores/deviceReadOffer.js';
   import { customComponentLibrary } from './CE_Application/stores/customComponentLibrary.js';
+  import { loadComponentLibraryFolder } from './CE_Application/stores/componentLibraryFolder.js';
   import { installDocumentationWindowEvents, openDocumentation } from './CE_Application/stores/documentation.js';
   import { aboutSignal, documentationSignal, requestFitToWindow, requestZoomStep, requestZoomToSelection } from './CE_Application/stores/editorCommands.js';
   import { componentWorkspaceMode, requestSurfaceZoom } from './CE_Application/stores/componentWorkspace.js';
@@ -125,6 +126,7 @@
     initHistory();
     initPresetChoiceSync(); // preset-sourced selector rows follow scans + profile sources
     initDeviceReadOffer(panels);  // offer to read a synth an open panel uses (the Player reads by itself)
+    loadComponentLibraryFolder();  // what Forger saved to the library since (stores/componentLibraryFolder.js)
   }
 
   function saveActiveTab({ saveAs = false } = {}) {
