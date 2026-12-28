@@ -54,7 +54,7 @@ working, ready for review, merged.
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program and page) | 9.1 merged (#101); 9.2 in progress | `claude/mo-step-9-interrogator` | - |
 | 10 | CONspire itself without JUCE | | free | | |
 | 11 | Forger | 11.1: codex; 11.2: claude | 11.2 in progress | [FORGER.md](FORGER.md), `claude/mo-step-11-forger` | - |
-| 12 | Exported panels without JUCE: plugins, standalone player and the exporter | codex | Draft #167 at f859689. CLAP panel snapshot and device write passed. Standalone input checked with #169 at 36aeeac0. Next, host transport | `codex/mo-step-12-player` | LV2 pending Question 6 |
+| 12 | Exported panels without JUCE: plugins, standalone player and the exporter | codex | Draft #167 at 6e107e0. Linux CLAP host transport passed with editor closed. Standalone input checked with #169 at 36aeeac0. Next, VST3 callbacks | `codex/mo-step-12-player` | LV2 pending Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
