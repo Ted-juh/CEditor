@@ -18,7 +18,7 @@ import { buildEngineE2E, engineE2EUnavailable } from '../engineE2E.mjs';
 import { DL_LIBS, EXE_EXT, LIB_EXT, SHARED_FLAGS, cCompiler, skip, which } from '../toolchain.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ABI_DIR = path.resolve(HERE, '../../../../CE/src/Scripting');
+const ABI_DIR = path.resolve(HERE, '../../../../CE/core/scripting/src');
 const HARNESS = path.join(HERE, '..', 'harness.c');
 
 function rid() {
@@ -96,18 +96,18 @@ try {
   auto b = createNativeHandlerEngine(); b->installApi(hostB);
   ScriptDefinition c; c.id="counter"; c.name="Counter"; c.language="csharp"; c.event="onValueChanged"; c.scope="component";
   const bool loaded = a->loadScript(c, onErr) && b->loadScript(c, onErr);
-  a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
-  a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
-  b->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
+  a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
+  a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
+  b->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
   const bool apart = loaded && hostA.vals["count"] == 2.0 && hostB.vals["count"] == 1.0;
   std::printf("engine: two instances, A counted %.0f, B %.0f -> %s\\n", hostA.vals["count"], hostB.vals["count"], apart ? "PASS" : "FAIL");
   b->reset(); b->loadScript(c, onErr);
-  b->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
-  a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
+  b->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
+  a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
   const bool reload = hostB.vals["count"] == 1.0 && hostA.vals["count"] == 3.0;
   std::printf("engine: B reloaded counts afresh (%.0f), A carries on (%.0f) -> %s\\n", hostB.vals["count"], hostA.vals["count"], reload ? "PASS" : "FAIL");
   b.reset();
-  a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
+  a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
   const bool survives = hostA.vals["count"] == 4.0;
   std::printf("engine: B closed, A counted %.0f -> %s\\n", hostA.vals["count"], survives ? "PASS" : "FAIL");
   return apart && reload && survives ? 0 : 1;

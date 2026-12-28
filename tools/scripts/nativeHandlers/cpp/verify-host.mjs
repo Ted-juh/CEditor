@@ -1,10 +1,9 @@
-// verify-host.mjs — heavier conformance check that builds the REAL host loader (NativeHandlerEngine)
-// against vendored JUCE and dispatches into a generated C++ module end-to-end. This is what proved
-// the loader: it caught a juce::DynamicLibrary move-assignment bug and a dangling-CeStr lifetime bug.
+// verify-host.mjs — heavier conformance check that builds the REAL host loader (NativeHandlerEngine,
+// CE/core/scripting) and dispatches into a generated C++ module end-to-end. This is what proved
+// the loader: it caught a library-handle move-assignment bug and a dangling-CeStr lifetime bug.
 //
 // Run:  node tools/scripts/nativeHandlers/cpp/verify-host.mjs
-// Skips (exit 0) if JUCE isn't vendored or no C++ compiler is present. juce_core.o is cached in the OS
-// temp dir between runs (its compile is the slow part).
+// Skips (exit 0) if no C++ compiler is present.
 import { execSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -51,18 +50,18 @@ try {
   ScriptDefinition d; d.id="knob1"; d.name="Cutoff"; d.language="cpp"; d.event="onValueChanged"; d.scope="component";
   bool loaded = eng->loadScript(d, onErr);
   bool has = eng->hasHandler("knob1","onValueChanged");
-  eng->dispatch("knob1","onValueChanged", juce::var(10.0), onErr);
+  eng->dispatch("knob1","onValueChanged", cv::Value(10.0), onErr);
   bool ok = loaded && has && host.vals["out"]==21.0 && host.log_=="ran";
-  std::printf("loaded=%d has=%d out=%.1f log='%s' -> %s\\n", loaded, has, host.vals["out"], host.log_.toRawUTF8(), ok?"PASS":"FAIL");
+  std::printf("loaded=%d has=%d out=%.1f log='%s' -> %s\\n", loaded, has, host.vals["out"], host.log_.c_str(), ok?"PASS":"FAIL");
 
   ScriptDefinition d2 = d; d2.id="knob2"; d2.name="Values";
   eng->loadScript(d2, onErr);
-  eng->dispatch("knob2","onValueChanged", juce::var(10.0), onErr);
-  const bool list = host.sysex.size() == 2 && host.sysex[0].isArray() && host.sysex[0].size() == 3
-                 && (int) host.sysex[0][0] == 0xF0 && (int) host.sysex[0][1] == 0x7F && (int) host.sysex[0][2] == 0xF7;
-  const bool hex = host.sysex.size() == 2 && host.sysex[1].isString() && host.sysex[1].toString() == "F0 7E F7";
-  const bool values = host.log_ == "v" && host.logValue.isDouble() && (double) host.logValue == 1.5 && list && hex;
-  std::printf("knob2: log('%s', %s) sysex=%s then %s -> %s\\n", host.log_.toRawUTF8(), host.logValue.toString().toRawUTF8(),
+  eng->dispatch("knob2","onValueChanged", cv::Value(10.0), onErr);
+  const bool list = host.sysex.size() == 2 && sizeOf(host.sysex[0]) == 3
+                 && intOf(itemOf(host.sysex[0], 0)) == 0xF0 && intOf(itemOf(host.sysex[0], 1)) == 0x7F && intOf(itemOf(host.sysex[0], 2)) == 0xF7;
+  const bool hex = host.sysex.size() == 2 && textOf(host.sysex[1]) == "F0 7E F7";
+  const bool values = host.log_ == "v" && host.logValue.isDouble() && host.logValue.asDouble() == 1.5 && list && hex;
+  std::printf("knob2: log('%s', %s) sysex=%s then %s -> %s\\n", host.log_.c_str(), textOf(host.logValue).c_str(),
               list ? "[F0,7F,F7]" : "WRONG", hex ? "\\"F0 7E F7\\"" : "WRONG", values ? "PASS" : "FAIL");
   ok = ok && values;
 
@@ -76,13 +75,13 @@ try {
     auto b = createNativeHandlerEngine(); b->installApi(hostB);
     ScriptDefinition c = d; c.id = "counter"; c.name = "Counter";
     a->loadScript(c, onErr); b->loadScript(c, onErr);
-    a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
-    a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
-    b->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
+    a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
+    a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
+    b->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
     const bool apart = hostA.vals["count"] == 2.0 && hostB.vals["count"] == 1.0;
     std::printf("two instances: A counted %.0f, B counted %.0f -> %s\\n", hostA.vals["count"], hostB.vals["count"], apart ? "PASS" : "FAIL");
     b.reset();
-    a->dispatch("counter","onValueChanged", juce::var(1.0), onErr);
+    a->dispatch("counter","onValueChanged", cv::Value(1.0), onErr);
     const bool survives = hostA.vals["count"] == 3.0;
     std::printf("instance B removed: A counted %.0f -> %s\\n", hostA.vals["count"], survives ? "PASS" : "FAIL");
     ok = ok && apart && survives;
@@ -92,7 +91,7 @@ try {
   const out = execSync(q(e2e), { cwd: work, encoding: 'utf8' });
   process.stdout.write(out);
   if (!/PASS/.test(out) || /FAIL/.test(out)) { console.error('verify-host: FAIL'); process.exit(1); }
-  console.log('verify-host: NativeHandlerEngine loads + dispatches a compiled C++ module against real JUCE ✓');
+  console.log('verify-host: NativeHandlerEngine loads + dispatches a compiled C++ module through the real loader ✓');
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

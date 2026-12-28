@@ -16,7 +16,7 @@ import { cppModuleCommand } from './moduleCommand.mjs';
 import { DL_LIBS, EXE_EXT, LIB_EXT, cxxCompiler, skip } from '../toolchain.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ABI_DIR = path.resolve(HERE, '../../../../CE/src/Scripting');
+const ABI_DIR = path.resolve(HERE, '../../../../CE/core/scripting/src');
 
 const SAMPLES = [
   { id: 'knob1', name: 'Cutoff', event: 'onValueChanged',

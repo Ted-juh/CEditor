@@ -49,7 +49,10 @@ int main()
     service.handle ("listMidiDestinations", {});
     cv::Object mapping;
     mapping.set ("midiInput", heard.at ("midiInputsListed").back().find ("inputs")->asArray().at (1));
-    mapping.set ("midiDestination", heard.at ("midiDestinationsListed").back().find ("destinations")->asArray().at (1));
+    // The test world's port, not the simulated synth the list also offers.
+    for (const auto& port : heard.at ("midiDestinationsListed").back().find ("destinations")->asArray())
+        if (port.find ("type") != nullptr && port.find ("type")->asString() == "hardwareOutput")
+            mapping.set ("midiDestination", port);
     service.handle ("setDeviceRoleMapping", mapping);
     service.handle ("requestMidiCiDiscovery", cv::Object { { "deviceRole", "mainSynth" } });
     const auto& started = heard.at ("midiCiDiscoveryStarted").back();

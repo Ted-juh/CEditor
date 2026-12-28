@@ -114,7 +114,7 @@ test('somebody else\'s code: no files, no processes, no precompiled chunks', asy
 test('MemoryBlock, CtrlrMidiMessage and BigInteger behave as CtrlrX binds them', async () => {
   const lua = await standIn();
   try {
-    assert.equal(lua.run('return MemoryBlock({ 0xF0, 0x41, 0x10, 0xF7 }):toHexString(1)'), 'f0 41 10 f7', 'JUCE writes it lower case');
+    assert.equal(lua.run('return MemoryBlock({ 0xF0, 0x41, 0x10, 0xF7 }):toHexString(1)'), 'f0 41 10 f7', 'Ctrlr writes it lower case');
     assert.equal(lua.run('local m = MemoryBlock(3, true) m:setByte(1, 0x7F) return m:toHexString(1)'), '00 7f 00');
     assert.equal(lua.run('local m = MemoryBlock("F04110F7") return m:getRange(1, 2):toHexString(1)'), '41 10');
     assert.equal(lua.run('local m = MemoryBlock({ 0x0F, 0xA0 }) return m:getBitRange(4, 8)'), 0x00, 'bits 4-11, low byte first');
@@ -152,10 +152,10 @@ test('what CtrlrX does not bind is nil, as in Ctrlr: a method that calls it stop
     assert.equal(lua.run('return utils.rotation == nil'), true);
     assert.match(lua.run('local ok, err = pcall(function() utils.rotation(1.57, 0, 0) end) return tostring(err)'), /rotation/);
     assert.equal(lua.run('return panel:getComponent("Lua Mode").getOwnerModulator == nil'), true);
-    assert.equal(lua.run('return panel:getComponent("Lua Mode").getNumItems == nil'), true, 'on the JUCE box, not the component');
+    assert.equal(lua.run('return panel:getComponent("Lua Mode").getNumItems == nil'), true, 'on the inner box, not the component');
     assert.equal(lua.run('return BigInteger(5).getBit == nil'), true);
     assert.equal(lua.run('return panel:getComponent("Lua Mode").noSuchMethod == nil'), true);
-    // What CtrlrX binds is there: the JUCE box inside a combo, with the control's items.
+    // What CtrlrX binds is there: the box inside a combo, with the control's items.
     assert.equal(lua.run('return panel:getComponent("Lua Mode"):getOwnedComboBox():getNumItems()'), 3);
     assert.equal(lua.run('return panel:getComponent("Lua Mode"):getOwnedComboBox():getItemText(1)'), 'Soft');
     assert.equal(lua.run('return panel:getComponent("Lua Mode"):getOwnedComboBox():getText()'), 'Off');
@@ -221,13 +221,13 @@ test('each control runs from the panel as loaded: its own tables are put back to
   } finally { lua.close(); }
 });
 
-test('what else CtrlrX gives a panel: JUCE String and StringArray, its enums, resources, jmax and jmin', async () => {
+test('what else CtrlrX gives a panel: String and StringArray, its enums, resources, jmax and jmin', async () => {
   const lua = await standIn();
   try {
     assert.equal(lua.run('return String("Filter Cutoff"):substring(0, 6)'), 'Filter', 'counted from 0, handed back as a Lua string');
     assert.equal(lua.run('return String("Filter"):startsWith("Fil") and not String("x"):isNotEmpty() == false'), true);
     assert.equal(lua.run('return type(String(1))'), 'table', 'an object, not text');
-    assert.equal(lua.run('return String(1) + String(2.5)'), '12.5', 'JUCE writes a double with %g');
+    assert.equal(lua.run('return String(1) + String(2.5)'), '12.5', 'Ctrlr writes a double with %g');
     assert.equal(lua.run('return String(1.5, 3) + ""'), '1.500');
     assert.equal(lua.run('return String("  42 Hz"):getIntValue()'), 42);
     assert.equal(lua.run('return String("0x7F"):getHexValue32()'), 0x7f);

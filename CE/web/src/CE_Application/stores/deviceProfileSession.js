@@ -1,4 +1,4 @@
-// Bridge wiring + session lifecycle for device profiles: registers all JUCE bridge event
+// Bridge wiring + session lifecycle for device profiles: registers all bridge event
 // listeners (exactly once, guarded by `initialized`), persists/restores the device session
 // via appSettings/projectDeviceSession, and owns role-mapping + profile/source refresh calls.
 import { get } from 'svelte/store';
@@ -1052,7 +1052,7 @@ export function mapDeviceRole(role, profileId, options = {}) {
     selectedMidiInputId.set(inputId(payload.midiInput));
     selectedSyncDirection.set(payload.syncDirection);
   }
-  persistDeviceSession(payload);
-  setDeviceRoleMapping(payload);
+  if (options.persist !== false) persistDeviceSession(payload);
+  setDeviceRoleMapping(options.requestId ? { ...payload, requestId: options.requestId } : payload);
   getDeviceDiagnostics();
 }

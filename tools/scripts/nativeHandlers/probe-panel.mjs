@@ -3,13 +3,14 @@
 //
 //   node tools/scripts/nativeHandlers/probe-panel.mjs write   <out.conspire>
 //   node tools/scripts/nativeHandlers/probe-panel.mjs modules <probe.conspire> <plug-in binary folder>
-//   node tools/scripts/nativeHandlers/probe-panel.mjs check   <conspire-player-scripts.log>
+//   node tools/scripts/nativeHandlers/probe-panel.mjs check   <host output>
 //
 // `write` makes the payload: QA-08, which exports a host parameter for most control types, with
 // its scripts replaced by one onPanelLoad handler per language, each setting a different parameter
 // and logging that it ran. `modules` compiles them beside the built plug-in's binary with the
-// exporter's own compileNativeHandlers. `check` reads the player's script log after a host has
-// loaded the plug-in (pluginval, in the workflow) and fails unless every handler logged.
+// exporter's own compileNativeHandlers. `check` reads what a host printed while it loaded the
+// plug-in (pluginval in process, in the workflow): the player writes each script's log line to
+// stderr as "Panel script: <message>". It fails unless every handler logged.
 //
 // Run by hand on Linux into a VST3 a host loaded, this is what found a C++ handler not exporting
 // there at all; the verifiers, building modules their own way, had passed (cpp/moduleCommand.mjs).
@@ -43,7 +44,8 @@ export async function probePanel() {
 export function languagesThatRan(logText) {
   const ran = new Set();
   for (const line of String(logText).split(/\r?\n/)) {
-    const match = /\[NH Probe [0-9a-f]{4}\]\s+\[script\] nh probe: (cpp|csharp|java) ran/.exec(line);
+    // The player's stderr line; the bracketed form is the old player's script log.
+    const match = /(?:Panel script:|\[NH Probe [0-9a-f]{4}\]\s+\[script\]) nh probe: (cpp|csharp|java) ran/.exec(line);
     if (match) ran.add(match[1]);
   }
   return ran;

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
 
 import {
-  setRuntimeHost, setLiveEnabled, scriptApiForTesting, midiInputForTesting, midiInFlushForTesting, clearDeviceRuntimeDefinitions,
+  setRuntimeHost, setLiveEnabled, scriptApiForTesting, deliverSysexForTesting, midiInputForTesting, midiInFlushForTesting, clearDeviceRuntimeDefinitions,
 } from '../src/CE_Application/scripting/panelRuntime.js';
 import { scriptTrace, clearScriptTrace } from '../src/CE_Application/stores/scriptConsole.js';
 
@@ -96,7 +96,7 @@ test('ce.mpe plays through the panel\'s send path, and the panel closing ends it
     assert.equal(api.ce.mpe.zone({ members: 2, send: false }), true);
     const id = api.ce.mpe.noteOn('C4', 100);
     assert.equal(id, 1);
-    assert.deepEqual(sent().map((m) => m.replace(/\s+\(no JUCE host.*$/, '')), [
+    assert.deepEqual(sent().map((m) => m.replace(/\s+\(no program to send it.*$/, '')), [
       '→ mpe: E1 00 40', '→ mpe: B1 4A 40', '→ mpe: D1 00', '→ mpe: 91 3C 64',
     ]);
     assert.deepEqual(api.ce.mpe.notes().map((n) => [n.id, n.note, n.channel]), [[1, 60, 2]]);
@@ -105,5 +105,24 @@ test('ce.mpe plays through the panel\'s send path, and the panel closing ends it
   // The panel went: a new one starts with no zone and no notes.
   await withPanel(async (api) => {
     assert.deepEqual(api.ce.mpe.notes(), []);
+  });
+});
+
+test('one host block delivers raw and decoded CC, note and SysEx in order', async () => {
+  await withPanel(async (api) => {
+    const seen = [];
+    for (const [event, field] of [['onMidiIn', 'status'], ['onCcIn', 'value'], ['onNoteIn', 'note'], ['onSysexIn', 2]]) {
+      api.on('*', event, (message) => seen.push([event, message[field]]));
+    }
+    midiInputForTesting({ hex: 'B2 4A 5F', messageType: 'cc' });
+    midiInputForTesting({ hex: '92 3C 50', messageType: 'noteOn' });
+    const dump = { hex: 'F0 7D 42 F7', messageType: 'sysex' };
+    midiInputForTesting(dump);
+    deliverSysexForTesting(dump);
+    await settle();
+    assert.deepEqual(seen, [
+      ['onMidiIn', 178], ['onCcIn', 95], ['onMidiIn', 146], ['onNoteIn', 60],
+      ['onMidiIn', 240], ['onSysexIn', 66],
+    ]);
   });
 });

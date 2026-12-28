@@ -92,7 +92,7 @@ test('read is per role, and defaults to the main synth', () => {
 /* --------------------------------------------------------------------------------- write */
 
 test('write without a device host reports itself rather than lying', () => {
-  // There is no JUCE bridge in a test, which is the same situation as a plain browser. Encoding a
+  // There is no program's bridge in a test, which is the same situation as a plain browser. Encoding a
   // parameter is the device profile's codec and it runs in the host — so this cannot pretend.
   withApi((api) => {
     assert.equal(api.deviceWrite('cutoff', 100), false);

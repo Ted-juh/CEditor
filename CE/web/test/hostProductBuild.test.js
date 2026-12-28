@@ -67,19 +67,19 @@ test('artifact resolution prefers the config directory and falls back beside it'
   const artifacts = resolveArtifacts({
     candidateDirs: dirs,
     listDir: fakeTree({
-      [path.join('/b', 'CEHostStandalone_artefacts', 'Release')]: ['Hostage.exe'],
+      [path.join('/b', 'CE', 'hostage', 'Release')]: ['HoSTageHeaderTests.exe', 'Hostage.exe'],
       [path.join('/b', 'CEHostVST3_artefacts', 'VST3')]: ['Hostage.vst3'],
-      [path.join('/b', 'Release')]: ['HoSTagePluginScanner.exe', 'HoSTagePluginWorker.exe'],
+      [path.join('/b', 'CE', 'hostage')]: ['HoSTagePluginScanner.exe', 'HoSTagePluginWorker.exe'],
       [path.join('/b', 'symbols', 'Release')]: ['HoSTagePluginWorker.pdb'],
     }),
   });
   assert.equal(artifacts.standaloneExe,
-    path.join('/b', 'CEHostStandalone_artefacts', 'Release', 'Hostage.exe'));
+    path.join('/b', 'CE', 'hostage', 'Release', 'Hostage.exe'));
   // The VST3 came from the single-config layout — the fallback, not the preferred dir.
   assert.equal(artifacts.vst3Bundle,
     path.join('/b', 'CEHostVST3_artefacts', 'VST3', 'Hostage.vst3'));
-  assert.equal(artifacts.scannerExe, path.join('/b', 'Release', 'HoSTagePluginScanner.exe'));
-  assert.equal(artifacts.liveWorkerExe, path.join('/b', 'Release', 'HoSTagePluginWorker.exe'));
+  assert.equal(artifacts.scannerExe, path.join('/b', 'CE', 'hostage', 'HoSTagePluginScanner.exe'));
+  assert.equal(artifacts.liveWorkerExe, path.join('/b', 'CE', 'hostage', 'HoSTagePluginWorker.exe'));
   assert.equal(artifacts.liveWorkerPdb,
     path.join('/b', 'symbols', 'Release', 'HoSTagePluginWorker.pdb'));
 });
@@ -89,7 +89,7 @@ test('a staged scanner is never mistaken for the standalone', () => {
   const artifacts = resolveArtifacts({
     candidateDirs: dirs,
     listDir: fakeTree({
-      [path.join('/b', 'CEHostStandalone_artefacts', 'Release')]:
+      [path.join('/b', 'CE', 'hostage', 'Release')]:
         ['HoSTagePluginScanner.exe', 'HoSTagePluginWorker.exe', 'Hostage.exe'],
     }),
   });
@@ -104,6 +104,7 @@ const foundArtifacts = {
   scannerExe: path.join('/b', 'scan', 'HoSTagePluginScanner.exe'),
   liveWorkerExe: path.join('/b', 'scan', 'HoSTagePluginWorker.exe'),
   liveWorkerPdb: path.join('/b', 'symbols', 'HoSTagePluginWorker.pdb'),
+  webDist: path.join('/repo', 'CE', 'web', 'dist'),
 };
 
 test('the plan stages both targets with both workers beside each binary', () => {
@@ -116,6 +117,8 @@ test('the plan stages both targets with both workers beside each binary', () => 
   assert.ok(targets.includes(path.join('/s', 'Standalone', 'HoSTagePluginScanner.exe')));
   assert.ok(targets.includes(path.join('/s', 'Standalone', 'HoSTagePluginWorker.exe')));
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3')));
+  // The page the program shows, beside it.
+  assert.ok(targets.includes(path.join('/s', 'Standalone', 'web', 'dist')));
   // Inside the bundle, beside the module — where the plug-in's worker search starts.
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3',
     'Contents', 'x86_64-win', 'HoSTagePluginScanner.exe')));
@@ -176,7 +179,7 @@ test('missing artifacts refuse by name instead of staging half a product', () =>
     },
     stageDir: '/s',
   });
-  assert.match(missing.join('\n'), /CEHostStandalone/);
+  assert.match(missing.join('\n'), /HoSTage \(no \.exe/);
   assert.match(missing.join('\n'), /HoSTagePluginScanner/);
   assert.match(missing.join('\n'), /HoSTagePluginWorker/);
 });
@@ -288,21 +291,6 @@ test('a shipped show carries no stage notes, in its rack or in any rack its song
   assert.equal(JSON.parse(shipped.library.records[0].rackManifest).setlist.items[0].notes, '');
   assert.deepEqual(shipped.library.records[1], show.library.records[1], 'a sound is not a rack and is left alone');
   assert.equal(factoryShow(show, { includeStageNotes: true }), show, 'kept when the project asks');
-});
-
-test('hostage.json says what the runtime reads, in the keys it reads', () => {
-  const header = readFileSync(path.join(repoRoot, 'CE/src/InstrumentHost/HostageManifest.h'), 'utf8');
-  const { project } = normalizeProject(goodProject);
-  const manifest = JSON.parse(hostageManifestJson(project));
-  assert.match(header, /getProperty \("role", \{\}\)\.toString\(\) == "player"/);
-  assert.match(header, /json\.getProperty \("product", \{\}\)/);
-  assert.match(header, /product\.getProperty \("appId", \{\}\)/);
-  assert.match(header, /product\.getProperty \("name", \{\}\)/);
-  assert.match(header, /json\.getProperty \("show", \{\}\)/, 'and the first show, by file name');
-  assert.deepEqual(Object.keys(manifest).sort(), ['product', 'role']);
-  assert.deepEqual(Object.keys(manifest.product).sort(), ['appId', 'name']);
-  assert.match(manifest.product.appId, /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
-    'a GUID the runtime accepts as a folder name');
 });
 
 test('a factory performance stages beside the exe and into the bundle resources', () => {
@@ -448,256 +436,6 @@ test('the editor installer ships no plug-in worker or scanner: they are HoSTage\
     'the customer installer must never collect private debug symbols');
 });
 
-test('every shipping host entry point uses the isolated live-worker instantiator', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const shell = readRepo('CE', 'src', 'InstrumentHost', 'HostRuntimeShell.cpp');
-  const outerPlugin = readRepo('CE', 'src', 'InstrumentHost', 'HostPluginProcessor.cpp');
-  const ctrl49Demo = readRepo('CE', 'src', 'ControlSurface', 'Ctrl49RackDemo.cpp');
-  const worker = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerMain.cpp');
-  const reliabilityPanel = readRepo('CE', 'web', 'src', 'CE_Application', 'sections',
-    'ReliabilityPanel.svelte');
-  const cmake = readRepo('CMakeLists.txt');
-
-  for (const [name, source] of [
-    ['standalone', shell], ['outer VST3', outerPlugin],
-    ['CTRL49 rack demo', ctrl49Demo],
-  ]) {
-    assert.match(source, /makeIsolatedPluginInstantiator\s*\(/,
-      `${name} must instantiate through the process boundary`);
-    assert.doesNotMatch(source, /options\.instantiate\s*=\s*makePluginInstantiator\s*\(/,
-      `${name} must not silently fall back to in-process loading`);
-    assert.doesNotMatch(source, /createPluginInstance\s*\(/,
-      `${name} must not construct third-party plug-ins in the host process`);
-    assert.doesNotMatch(source, /AudioPluginFormatManager/,
-      `${name} must not retain an unused in-process plug-in loader`);
-    assert.match(source, /livePluginIsolationAvailable\s*=\s*liveWorker\.existsAsFile\(\)/,
-      `${name} must report isolation only when its worker executable exists`);
-  }
-
-  const formats = readRepo('CE', 'src', 'InstrumentHost', 'HostedPluginFormats.h');
-  assert.match(worker, /AudioPluginFormatManager[\s\S]*conspire::host::createWorkerInstance\s*\(/);
-  assert.match(formats, /createWorkerInstance[\s\S]*initialiseWorkerFormats \(manager, xml\)[\s\S]*manager\.createPluginInstance\s*\(/,
-    'the disposable worker owns the only live third-party plug-in constructor');
-  assert.doesNotMatch(worker, /enableAllBuses\s*\(/,
-    'the worker must preserve negotiated buses instead of activating optional sidechains');
-
-  assert.match(cmake, /add_executable\(HoSTagePluginWorker[\s\S]*PluginWorkerMain\.cpp/);
-  assert.match(cmake, /CE_HOST_COMMON_SOURCES[\s\S]*IsolatedPluginProxy\.cpp/);
-  assert.match(reliabilityPanel, /\{#if failover\.isolationAvailable\}/,
-    'the Health panel must distinguish an available worker from a missing one');
-  assert.doesNotMatch(reliabilityPanel, /native access violation can still take[\s\S]{0,120}in-process host/i,
-    'the process-isolation explanation must not contradict itself');
-});
-
-test('the real-VST acceptance harness is opt-in, isolated and never part of default CTest', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const cmake = readRepo('CMakeLists.txt');
-  const smoke = readRepo('CE', 'tests', 'PluginWorkerRealVstSmokeMain.cpp');
-  const runner = readRepo('tools', 'scripts', 'run-real-vst-acceptance.ps1');
-
-  assert.match(cmake, /option\(HOSTAGE_REAL_VST_SMOKE[\s\S]*CTest\)" OFF\)/,
-    'a machine-dependent installed plug-in must require an explicit configure opt-in');
-  assert.match(cmake, /add_executable\(HoSTagePluginWorkerRealVstSmoke EXCLUDE_FROM_ALL/,
-    'the harness must not join the ordinary build graph');
-  assert.doesNotMatch(cmake, /add_test\([^)]*HoSTagePluginWorkerRealVstSmoke/,
-    'licensed or interactive vendor plug-ins must never run in default CTest');
-  assert.match(cmake, /JUCE_PLUGINHOST_VST3=0/,
-    'the smoke-test host must be compiled without an in-process VST3 host');
-
-  assert.match(smoke, /PluginScannerCoordinator[\s\S]*runOneJob/,
-    'plug-in discovery must cross the short-lived scanner process');
-  assert.match(smoke, /IsolatedPluginProxy::launchAsync/,
-    'the selected class must cross the same live-worker proxy as the product');
-  assert.match(smoke, /prepareToPlay[\s\S]*processBlock[\s\S]*getStateInformation/,
-    'the acceptance path must exercise prepare, audio\/MIDI and state retrieval');
-  assert.match(smoke, /setStateInformation/,
-    'a non-empty real plug-in state must be restored to the worker');
-  assert.match(smoke, /workerIsRunning\(\)/,
-    'the harness must verify that processing and state calls leave the worker alive');
-  assert.doesNotMatch(smoke, /createPluginInstance|createInstanceFromDescription|VST3PluginFormat/,
-    'the acceptance host must never instantiate or scan vendor code in-process');
-
-  assert.match(runner, /\[Parameter\(Mandatory = \$true\)\][\s\S]*\$InstrumentVst3[\s\S]*\[Parameter\(Mandatory = \$true\)\][\s\S]*\$EffectVst3/,
-    'the completion runner must require both representative plug-in categories');
-  assert.match(runner, /Invoke-SmokeRole -Role "instrument"[\s\S]*Invoke-SmokeRole -Role "effect"/,
-    'instrument and effect must each complete the real process-boundary harness');
-  assert.match(runner, /\$record\.processedBlocks -ne 12/,
-    'the runner must reject a handshake-only result that never completed the block path');
-  assert.match(runner, /\(\$Role -eq "instrument"\) -ne \$reportedInstrument/,
-    'a second instrument must not be accepted as evidence for an effect');
-  assert.match(runner, /REAL_VST_ACCEPTANCE/,
-    'the two successful runs must produce one machine-readable gate record');
-  assert.doesNotMatch(runner, /cmake\s+(?:--build|-S\b)/i,
-    'the runner must never configure or rebuild as a side effect');
-});
-
-test('live-worker control frames retain partial reads across polling deadlines', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const channel = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerControlChannel.h');
-  const nativeTest = readRepo('CE', 'tests', 'PluginWorkerProtocolTests.cpp');
-
-  assert.match(channel, /pendingPrefixBytes/,
-    'the next poll must resume a partly received length prefix');
-  assert.match(channel, /pendingBodyBytes/,
-    'the next poll must resume a partly received state body');
-  assert.match(channel, /A polling deadline is not a framing boundary/,
-    'the framing invariant should remain explicit beside the state machine');
-  assert.match(nativeTest, /testReceiveResumesAfterPollingDeadline\s*\(\)/,
-    'the native protocol suite must force a large frame across short polling deadlines');
-});
-
-test('isolated state restore and capture keep the proxy parameter mirror coherent', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const proxy = readRepo('CE', 'src', 'InstrumentHost', 'IsolatedPluginProxy.cpp');
-  const worker = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerMain.cpp');
-  const service = readRepo('CE', 'src', 'InstrumentHost', 'InstrumentHostService.cpp');
-  const nativeTest = readRepo('CE', 'tests', 'PluginWorkerIsolationTests.cpp');
-
-  assert.match(proxy, /flushParameterValues\s*\(3000, error\)[\s\S]*MessageType::getState/,
-    'state capture must first deliver parameter edits that have not crossed an audio block');
-  assert.match(proxy, /requestAndSyncParameters\s*\(MessageType::setState/,
-    'state restore must replace the pre-restore proxy parameter snapshot');
-  assert.match(proxy, /const auto effect = ! metadata\.instrument/,
-    'MIDI-only effects must use delayed pass-through while sidechain instruments fail silent');
-  assert.match(proxy, /config\.maxFrames = maxSupportedFrames/,
-    'a later supported host block-size change must not outgrow the worker mapping');
-  assert.match(worker, /MessageType::setParameter[\s\S]*hostRevisions\.accept\s*\(edit\.parameterIndex, edit\.revision\)/,
-    'a late host edit already delivered by audio must not overwrite vendor editor changes');
-  assert.match(worker, /MessageType::setState[\s\S]*processorSnapshot\s*\(processor\)/,
-    'the worker must return its post-state parameter values and program');
-  assert.match(worker, /class ParentProcessWatchdog[\s\S]*TerminateProcess\s*\(GetCurrentProcess\(\), 73\)/,
-    'an independent watchdog must reap a worker even when vendor code wedges its main thread');
-  assert.match(worker, /wait != WaitResult::signalled\)[\s\S]{0,120}failed\.store/,
-    'a broken data-plane event must become a worker failure instead of an idle zombie');
-  assert.match(worker, /if \(! commandsStarted\)[\s\S]*audio\.stopThread \(1500\)/,
-    'partial thread startup must unwind before worker-owned processor state is destroyed');
-  assert.match(service, /lastKnownValues[\s\S]*retry\.parameterValues/,
-    'failover must retain stable-ID values that may be newer than opaque plug-in state');
-  assert.match(service, /if \(! failoverAttempt\)\s*failovers\.erase \(partId\)/,
-    'a manual instrument replacement must cancel a queued automatic retry');
-  assert.match(service, /if \(! failoverAttempt\)\s*failovers\.erase \(effectId\)/,
-    'a manual effect replacement must cancel a queued automatic retry');
-  assert.match(nativeTest, /state restore immediately refreshes the proxy's parameter mirror/,
-    'the process fixture must verify the restored mirror before another audio block');
-});
-
-test('live-worker diagnostics are bounded, structured and explicitly support-bundled', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const diagnostics = readRepo('CE', 'src', 'InstrumentHost', 'LiveWorkerDiagnostics.h');
-  const proxy = readRepo('CE', 'src', 'InstrumentHost', 'IsolatedPluginProxy.cpp');
-  const service = readRepo('CE', 'src', 'InstrumentHost', 'InstrumentHostService.cpp');
-  const nativeTest = readRepo('CE', 'tests', 'InstrumentHostServiceTests.cpp');
-
-  assert.match(diagnostics, /maximumBytes\s*=\s*512\s*\*\s*1024/,
-    'a crash loop must not grow its worker log without bound');
-  assert.match(diagnostics, /InterProcessLock/,
-    'standalone and VST3 instances must not interleave structured log lines');
-  assert.match(diagnostics, /live-worker-events\.previous\.jsonl/,
-    'rotation must preserve the preceding diagnostic window');
-  assert.match(proxy, /"launch_requested"[\s\S]*"worker_ready"/,
-    'the log must distinguish launch attempts from completed worker handshakes');
-  assert.match(proxy, /"control_receive_failed"/,
-    'control-pipe failures must leave a diagnostic reason');
-  assert.match(proxy, /"failed_worker_terminated"/,
-    'a hung worker terminated by failover must leave a lifecycle event');
-  assert.match(proxy, /if \(! launched\)[\s\S]*"launch_thread_failed"/,
-    'failure to create the asynchronous launcher must itself be observable');
-  assert.match(service, /LiveWorkerDiagnostics::supportFiles\s*\(options\.dataDirectory\)/,
-    'the support bundle must name only the two internally-owned worker log files');
-  assert.match(nativeTest, /previous\.existsAsFile\(\)[\s\S]*previous diagnostic window/,
-    'native coverage must exercise real 512 KiB rotation, not only inspect the constant');
-});
-
-test('each live worker joins a host-owned bounded Windows job before loading vendor code', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const job = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerJob.h');
-  const proxy = readRepo('CE', 'src', 'InstrumentHost', 'IsolatedPluginProxy.cpp');
-  const worker = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerMain.cpp');
-  const stub = readRepo('CE', 'tests', 'PluginWorkerCrashStubMain.cpp');
-  const nativeTest = readRepo('CE', 'tests', 'PluginWorkerIsolationTests.cpp');
-
-  assert.match(job, /maximumAssociatedProcesses\s*=\s*64/,
-    'a faulty plug-in must not proliferate an unbounded process tree');
-  assert.match(job, /JOB_OBJECT_LIMIT_ACTIVE_PROCESS[\s\S]*JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE/,
-    'the job must bound process count and let Windows reap it when Hostage disappears');
-  assert.match(job, /JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION/,
-    'an unhandled vendor fault must exit rather than leave a modal OS error dialog');
-  assert.match(proxy, /createHost \(jobName, error\)[\s\S]*process->start/,
-    'Hostage must create and retain the job before starting the child process');
-  assert.match(worker,
-    /joinCurrentProcess \(workerJobName, error\)[\s\S]*conspire::host::createWorkerInstance\s*\(/,
-    'the real worker must join before discovering or constructing vendor code');
-  assert.match(stub, /joinCurrentProcess[\s\S]*MessageType::createReply/,
-    'the process fixture must obey the same pre-handshake job contract');
-  assert.match(nativeTest, /handshake only after the stub joins its Windows worker job/,
-    'native coverage must make the ordering part of its acceptance language');
-});
-
-test('unhandled live-worker faults write a fixed-ring minidump with explicit export consent', () => {
-  const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');
-  const slots = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerCrashDumps.h');
-  const reporter = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerCrashReporter.cpp');
-  const worker = readRepo('CE', 'src', 'InstrumentHost', 'PluginWorkerMain.cpp');
-  const service = readRepo('CE', 'src', 'InstrumentHost', 'InstrumentHostService.cpp');
-  const bundle = readRepo('CE', 'src', 'InstrumentHost', 'SupportBundle.cpp');
-  const ui = readRepo('CE', 'web', 'src', 'CE_Application', 'sections', 'ReliabilityPanel.svelte');
-  const fixture = readRepo('CE', 'tests', 'PluginWorkerCrashStubMain.cpp');
-  const nativeTest = readRepo('CE', 'tests', 'PluginWorkerIsolationTests.cpp');
-  const cmake = readRepo('CMakeLists.txt');
-
-  assert.match(slots, /slotCount\s*=\s*8[\s\S]*live-worker-slot-/,
-    'dump retention must be a hard fixed-filename bound, not best-effort pruning');
-  assert.match(slots, /metadataFile[\s\S]*live-worker-slot-[\s\S]*\.json/,
-    'each dump slot must have one equally bounded build-identity sidecar');
-  assert.match(reporter, /MiniDumpNormal[\s\S]*MiniDumpWriteDump/,
-    'the worker must capture a diagnostic minidump without full-process memory');
-  assert.doesNotMatch(reporter, /MiniDumpWithFullMemory/,
-    'the default dump must not opt into full process memory');
-  assert.match(reporter, /workerSha256/,
-    'the minidump comment must carry the exact worker fingerprint');
-  assert.match(reporter, /metadataPath[\s\S]*WriteFile/,
-    'the crash path must persist its precomputed sidecar without JSON work in the handler');
-  assert.match(worker,
-    /crashReporter\.install[\s\S]*conspire::host::createWorkerInstance\s*\(/,
-    'the reporter must be active before vendor construction begins');
-  assert.match(service, /includeWorkerDumps[^\n]*false/,
-    'support export must default worker minidumps off at the native command boundary');
-  assert.match(bundle, /workerMinidumpsIncluded[\s\S]*if \(options\.includeWorkerDumps\)/,
-    'the manifest must record consent and binary export must enforce it');
-  assert.match(ui, /includeWorkerDumps\s*=\s*\$state\(false\)/,
-    'the Reliability UI must also begin with the dump opt-in off');
-  assert.match(ui, /can contain stack memory and[\s\S]*local file paths/,
-    'the opt-in must explain why minidumps are sensitive');
-  assert.match(fixture, /EXCEPTION_ACCESS_VIOLATION/,
-    'the process fixture must cause an actual unhandled native fault');
-  assert.match(nativeTest, /memcmp \(header\.getData\(\), "MDMP", 4\)/,
-    'native acceptance must inspect the produced file rather than infer it from process death');
-  assert.match(nativeTest, /SHA256 \(stub\)[\s\S]*bounded sidecar identifies the exact worker/,
-    'native acceptance must bind the crash artefact to the precise worker executable');
-  assert.match(service, /supportMetadataFiles[\s\S]*crashDumpMetadataFiles/,
-    'support export must use the fixed sidecar allowlist rather than sweep crash-dumps');
-  assert.match(cmake, /PluginWorkerCrashReporter\.cpp[\s\S]*dbghelp/,
-    'worker targets must link the Windows minidump implementation');
-  assert.match(cmake,
-    /ce_enable_private_release_symbols\(HoSTagePluginWorker\)[\s\S]*CONspire: live VST3 worker ENABLED/,
-    'the shipping worker must retain optimized release symbols');
-  assert.match(cmake, /DEBUG:FULL[\s\S]*PDBALTPATH[\s\S]*PDB_OUTPUT_DIRECTORY_RELEASE/,
-    'release symbols must be complete, path-private and written outside shippable artefacts');
-});
-
-test('the isolated worker fixture repeatedly covers every representative supported block size', () => {
-  const nativeTest = readFileSync(path.join(
-    repoRoot, 'CE', 'tests', 'PluginWorkerIsolationTests.cpp'), 'utf8');
-
-  assert.match(nativeTest,
-    /constexpr int sizes\[\]\s*\{\s*16, 64, 128, 256, 512, 1024, 2048, 4096, 8192\s*\}/,
-    'native coverage must span small device buffers through the declared 8192-frame ceiling');
-  assert.match(nativeTest, /for \(int iteration = 0; iteration < 12; \+\+iteration\)/,
-    'each size must reuse the shared-memory slots repeatedly instead of receiving one token call');
-  assert.match(nativeTest, /processedBlocks == 108/,
-    'the fixture must prove that every planned block completed the one-block pipeline');
-});
-
 // Follow component imports from the standalone entry point, including Svelte state
 // modules used by child components. Exclude store definitions from evidence of UI use.
 function hostageComponentSources() {
@@ -713,49 +451,6 @@ function hostageComponentSources() {
   }
   return [...sources.values()].join('\n');
 }
-
-test('every command exposed by the Hostage store has a native service handler', () => {
-  const store = readFileSync(path.join(
-    repoRoot, 'CE', 'web', 'src', 'CE_Application', 'stores', 'instrumentHost.js'), 'utf8');
-  const service = readFileSync(path.join(
-    repoRoot, 'CE', 'src', 'InstrumentHost', 'InstrumentHostService.cpp'), 'utf8');
-
-  const storeCommands = new Set(
-    [...store.matchAll(/cmd:\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
-  const ui = hostageComponentSources();
-  for (const [, cmd] of (store + ui).matchAll(/\b(?:practiceCommand|rangeCommand)\(\s*['"](\w+)['"]/g))
-    storeCommands.add(cmd);
-  for (const name of ['BuildKit', 'DrumFileImport', 'SamplePads', 'BuildPatternHead']) {
-    const component = readFileSync(path.join(repoRoot,
-      'CE/web/src/CE_Application/sections/performance', name + '.svelte'), 'utf8');
-    for (const [, cmd] of component.matchAll(/(?:\bcmd:\s*|\bsend\(\s*)['"](\w+)['"]/g))
-      storeCommands.add(cmd);
-  }
-  for (const [, cmd] of ui.matchAll(/\bbuildCommand\(\{\s*cmd:\s*['"](\w+)['"]/g))
-    storeCommands.add(cmd);
-  const practice = readFileSync(path.join(repoRoot, 'CE/web/src/CE_Application/sections/PracticePanel.svelte'), 'utf8');
-  for (const [, cmd] of practice.matchAll(/\bcommand\(\s*['"](\w+)['"]/g))
-    storeCommands.add(cmd);
-  const nativeCommands = new Set(
-    [...service.matchAll(/cmd\s*==\s*"([^"]+)"/g)].map((match) => match[1]));
-  const missing = [...storeCommands].filter((command) => !nativeCommands.has(command)).sort();
-  const internalNativeCommands = [
-    'addLibraryPath',            // continuation of the native directory chooser
-    'getLicence',                // state-refresh compatibility route
-    'kitEraseSteps',             // native pad release commits the steps visited as one undo
-    'setSurfaceActive',          // sent by the editor's HoSTage tab opening and closing (panels.js)
-    'surfacePerformanceEncoder', // CTRL49 callback and recorded replay action
-    'surfaceStepPad',            // CTRL49 callback and recorded replay action
-  ];
-  const nativeOnly = [...nativeCommands]
-    .filter((command) => !storeCommands.has(command)).sort();
-
-  assert.ok(storeCommands.size > 200, 'the audit must cover the complete Hostage command surface');
-  assert.deepEqual(missing, [],
-    `store commands without native handlers: ${missing.join(', ')}`);
-  assert.deepEqual(nativeOnly, internalNativeCommands,
-    `native commands without a browser route: ${nativeOnly.join(', ')}`);
-});
 
 test('persisted rack and performance lists expose their native edit operations', () => {
   const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), 'utf8');

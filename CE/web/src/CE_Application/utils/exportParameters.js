@@ -378,8 +378,7 @@ export function deriveExportParameters(panel) {
  *
  * Create Component from Selection turns knob `cutoff` (host id `cutoff.value`) into channel `cutoff`
  * of component `Filter`, whose own id would be `Filter.cutoff`. The plug-in names its parameters by
- * id — juce::ParameterID in PanelParameters.h — and a DAW saves automation lanes and the plug-in's
- * state (the APVTS) against that id. So the placed copy records what the knob was
+ * id, and a DAW saves automation lanes and the plug-in's state against that id. So the placed copy records what the knob was
  * (`Core.hostParameters[channel] = { id, label }`) and the channel exports under it; `path`, which is
  * how the player finds the value, is the channel's.
  *

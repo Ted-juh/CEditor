@@ -16,7 +16,7 @@ hostState.set(normalizeHostState(state));
 const listeners = new Map();
 window.mixerCommands = [];
 window.mixerStatePushes = 0;
-window.__JUCE__ = { backend: {
+window.__conspire__ = { backend: {
   addEventListener(name, callback) { listeners.set(name, callback); return name; },
   removeEventListener(name) { listeners.delete(name); },
   emitEvent(event, command) {

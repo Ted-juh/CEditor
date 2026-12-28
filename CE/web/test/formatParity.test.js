@@ -17,7 +17,7 @@ import { FORMAT_CASES } from './support/formatCases.mjs';
 import { formatPreludeBlock, BEGIN, END } from '../../../tools/scripts/gen-format-prelude.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 
 function extractRawString(file, tag) {
   const source = readFileSync(join(scriptingDir, file), 'utf8').replace(/\r\n/g, '\n');

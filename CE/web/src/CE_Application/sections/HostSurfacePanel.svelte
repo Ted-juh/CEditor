@@ -336,7 +336,7 @@
 
   // Keep drags within the embedded view. Native GTK drag-and-drop can hand the
   // pointer to the parent window before the encoder gets a browser drop event.
-  const usePointerDrag = ((hostInitialisationData().platform ?? hostInitialisationData().__juce__platform?.[0])
+  const usePointerDrag = ((hostInitialisationData().platform)
     ?? globalThis.navigator?.platform ?? '').toLowerCase().includes('linux');
   let pointerDrag = null;
   let dragPoint = $state(null);

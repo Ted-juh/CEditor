@@ -1,0 +1,524 @@
+#pragma once
+
+#include "PluginWorkerDataPlane.h"
+#include <algorithm>
+#include <atomic>
+#include <cr/Audio.h>
+#include <string>
+#include <utility>
+#include <vector>
+
+// The proxy-side real-time bridge. It is intentionally unaware of processes and Windows
+// handles: callbacks inject a zero-time output poll and an input signal. This keeps the audio
+// policy independently testable and prevents an accidental blocking wait from being introduced
+// into the processor's process().
+//
+// ported: the block is the rack's (cr::AudioBlock, float; the old framework's buffers came in
+// float and double, and the double path had no caller left), and MIDI is cr::MidiEvents. The
+// MIDI queued between blocks is kept in a byte pool sized once (it was a list of the old
+// framework's MIDI messages), so nothing here allocates on the audio thread either.
+
+namespace conspire::host::plugin_worker
+{
+
+class PluginWorkerBlockBridge
+{
+public:
+    enum class FailureReason : int
+    {
+        none = 0,
+        unavailableDataPlane,
+        slotStillOwned,
+        invalidInputBlock,
+        inputSignalFailed,
+        processorException,
+        invalidWorkerBlock,
+        missedDeadline
+    };
+
+    static std::string failureReasonText (FailureReason reason)
+    {
+        switch (reason)
+        {
+            case FailureReason::none:                 return "none";
+            case FailureReason::unavailableDataPlane: return "unavailable_data_plane";
+            case FailureReason::slotStillOwned:       return "slot_still_owned";
+            case FailureReason::invalidInputBlock:    return "invalid_input_block";
+            case FailureReason::inputSignalFailed:    return "input_signal_failed";
+            case FailureReason::processorException:   return "processor_exception";
+            case FailureReason::invalidWorkerBlock:   return "invalid_worker_block";
+            case FailureReason::missedDeadline:       return "missed_deadline";
+        }
+
+        return "unknown";
+    }
+
+    struct ChannelCounts
+    {
+        std::uint32_t inputs = 0;
+        std::uint32_t outputs = 0;
+    };
+
+    struct TransportState
+    {
+        std::uint32_t flags = 0;
+        std::int64_t samplePosition = 0;
+        double ppqPosition = 0.0;
+        double bpm = 0.0;
+        std::uint16_t timeSigNumerator = 4, timeSigDenominator = 4;   // with transportTimeSignatureValid
+    };
+
+    struct Result
+    {
+        std::uint64_t publishedSequence = 0;
+        std::uint64_t renderedSequence = 0;
+        bool workerOutputUsed = false;
+        bool fallbackUsed = false;
+        bool inputMidiOverflow = false;
+        bool inputParameterOverflow = false;
+        std::uint32_t outputParameterEvents = 0;
+        bool workerFailed = false;
+        FailureReason failureReason = FailureReason::none;
+    };
+
+    PluginWorkerBlockBridge (DataPlaneView planeToUse, bool effectToUse,
+                             int missedBlocksBeforeFailureToUse = 4) noexcept
+        : PluginWorkerBlockBridge (planeToUse, effectToUse, capacityOf (planeToUse),
+                                   missedBlocksBeforeFailureToUse)
+    {
+    }
+
+    PluginWorkerBlockBridge (DataPlaneView planeToUse, bool effectToUse,
+                             ChannelCounts activeChannelsToUse,
+                             int missedBlocksBeforeFailureToUse = 4) noexcept
+        : plane (planeToUse), effect (effectToUse),
+          missedBlocksBeforeFailure (std::max (1, missedBlocksBeforeFailureToUse))
+    {
+        if (plane)
+        {
+            const auto& config = plane.getHeader()->config;
+            activeChannels.inputs = std::min (activeChannelsToUse.inputs,
+                                               config.maxInputChannels);
+            activeChannels.outputs = std::min (activeChannelsToUse.outputs,
+                                                config.maxOutputChannels);
+            fifoCapacity = config.maxFrames;
+            fifoChannels = config.maxOutputChannels;
+            audioFifo.assign (static_cast<size_t> (fifoCapacity) * fifoChannels, 0.0);
+            queuedMidi.reserve (config.maxMidiBytes);
+            // Every queued byte arrived in one decoded block or another, and at most one block
+            // of latency plus one block in flight is queued: twice a block's MIDI is the most.
+            queuedMidiBytes.reserve (static_cast<size_t> (config.maxMidiBytes) * 2);
+            // A decoded event is at least nine bytes on the wire (eight of header, one of data).
+            decodeScratch.reserve (static_cast<int> (config.maxMidiBytes / 9 + 1),
+                                   static_cast<int> (config.maxMidiBytes));
+            setPipelineLatency (fifoCapacity);
+        }
+    }
+
+    /** Resets the bridge to one prepared-block of latency. Call only while audio processing is
+        stopped, immediately after the worker accepts prepareToPlay. */
+    void setFailSilent (bool silent) noexcept { failSilent.store (silent); }
+
+    void setPipelineLatency (std::uint32_t frames) noexcept
+    {
+        if (fifoCapacity == 0)
+            return;
+
+        frames = std::clamp<std::uint32_t> (frames, 1, fifoCapacity);
+        std::fill (audioFifo.begin(), audioFifo.end(), 0.0);
+        queuedMidi.clear();
+        queuedMidiBytes.clear();
+        fifoReadFrame = 0;
+        fifoWriteFrame = frames % fifoCapacity;
+        fifoFrames = frames;
+        fifoReadPosition = 0;
+        fifoWritePosition = frames;
+    }
+
+    bool hasFailed() const noexcept { return failed.load (std::memory_order_acquire); }
+
+    bool takeFailure() noexcept
+    {
+        return failurePending.exchange (false, std::memory_order_acq_rel);
+    }
+
+    /** Processes exactly one host block without waiting. `pollOutput` MUST be a zero-time poll;
+        when it returns true it also supplies the acquire barrier paired with the worker event.
+        `signalInput` publishes the slot after a release fence. */
+    template <typename PollOutput, typename SignalInput>
+    Result process (const cr::AudioBlock& audio, cr::MidiEvents& midi,
+                    PollOutput&& pollOutput, SignalInput&& signalInput) noexcept
+    {
+        return process (audio, midi, std::span<const ParameterEvent>(),
+                        TransportState {},
+                        std::forward<PollOutput> (pollOutput),
+                        std::forward<SignalInput> (signalInput));
+    }
+
+    template <typename PollOutput, typename SignalInput>
+    Result process (const cr::AudioBlock& audio, cr::MidiEvents& midi,
+                    std::span<const ParameterEvent> parameterEvents,
+                    const TransportState& transport,
+                    PollOutput&& pollOutput, SignalInput&& signalInput) noexcept
+    {
+        Result result;
+        if (! plane)
+        {
+            trip (FailureReason::unavailableDataPlane);
+            applyImmediateFailure (audio, midi);
+            result.fallbackUsed = true;
+            result.workerFailed = true;
+            result.failureReason = currentFailureReason();
+            return result;
+        }
+
+        if (failed.load (std::memory_order_acquire))
+        {
+            applyImmediateFailure (audio, midi);
+            result.fallbackUsed = true;
+            result.workerFailed = true;
+            result.failureReason = currentFailureReason();
+            return result;
+        }
+
+        // Poll BEFORE waking the worker for this block. Otherwise an exceptionally fast worker
+        // could make one auto-reset event acknowledge block N while we are still rendering N-1.
+        const bool outputSignal = static_cast<bool> (pollOutput());
+        if (outputSignal)
+            std::atomic_thread_fence (std::memory_order_acquire);
+
+        const auto sequence = ++nextSequence;
+        result.publishedSequence = sequence;
+        const auto current = plane.slotForSequence (sequence);
+        const auto& config = plane.getHeader()->config;
+        // Two slots are sufficient only while a slot is never reused under a worker that still
+        // owns its earlier sequence. If the worker is more than one full block behind, fail it
+        // here and leave that memory untouched; the service will terminate/recreate the process.
+        // This check is what turns a worker hang into bypass/silence instead of shared-memory
+        // corruption.
+        if (const auto* reused = current.getHeader(); reused != nullptr)
+        {
+            const auto oldInput = reused->inputSequence.load (std::memory_order_acquire);
+            const auto oldOutput = reused->outputSequence.load (std::memory_order_acquire);
+            if (oldInput != 0 && oldOutput != oldInput)
+            {
+                trip (FailureReason::slotStillOwned);
+                applyImmediateFailure (audio, midi);
+                result.fallbackUsed = true;
+                result.workerFailed = true;
+                result.failureReason = currentFailureReason();
+                return result;
+            }
+        }
+        if (! current.beginInput (sequence, static_cast<std::uint32_t> (audio.frames()),
+                                  activeChannels.inputs, activeChannels.outputs))
+        {
+            trip (FailureReason::invalidInputBlock);
+            applyImmediateFailure (audio, midi);
+            result.fallbackUsed = true;
+            result.workerFailed = true;
+            result.failureReason = currentFailureReason();
+            return result;
+        }
+
+        copyInputAudio (audio, current);
+        const auto encodedMidi = encodeMidiKeepingReleases (midi, current.inputMidiCapacity());
+        current.getHeader()->inputMidiBytes = encodedMidi.bytes;
+        result.inputMidiOverflow = encodedMidi.overflow;
+        auto parameterCapacity = current.inputParameterCapacity();
+        const auto parameterCount = std::min (parameterCapacity.size(), parameterEvents.size());
+        std::copy_n (parameterEvents.begin(), parameterCount, parameterCapacity.begin());
+        current.getHeader()->inputParameterEvents = static_cast<std::uint32_t> (parameterCount);
+        result.inputParameterOverflow = parameterCount != parameterEvents.size();
+        current.getHeader()->transportFlags = transport.flags;
+        current.getHeader()->timeSignature = static_cast<std::uint32_t> (transport.timeSigNumerator)
+                                           | (static_cast<std::uint32_t> (transport.timeSigDenominator) << 16);
+        current.getHeader()->samplePosition = transport.samplePosition;
+        current.getHeader()->ppqPosition = transport.ppqPosition;
+        current.getHeader()->bpm = transport.bpm;
+
+        plane.getHeader()->latestInputSequence.store (sequence, std::memory_order_release);
+        std::atomic_thread_fence (std::memory_order_release);
+        if (! static_cast<bool> (signalInput()))
+        {
+            trip (FailureReason::inputSignalFailed);
+            applyImmediateFailure (audio, midi);
+            result.fallbackUsed = true;
+            result.workerFailed = true;
+            result.failureReason = currentFailureReason();
+            return result;
+        }
+
+        const auto expected = sequence - 1;
+        bool rendered = false;
+        if (expected != 0 && outputSignal)
+        {
+            const auto previous = plane.slotForSequence (expected);
+            const auto* header = previous.getHeader();
+            if (header != nullptr
+                && header->inputSequence.load (std::memory_order_acquire) == expected
+                && header->outputSequence.load (std::memory_order_acquire) == expected)
+            {
+                const auto status = static_cast<BlockStatus> (
+                    header->status.load (std::memory_order_acquire));
+                if (status == BlockStatus::processed
+                    || status == BlockStatus::processedMidiOverflow)
+                {
+                    rendered = queueWorkerOutput (previous, config);
+                    if (rendered)
+                    {
+                        result.renderedSequence = expected;
+                        result.workerOutputUsed = true;
+                        result.outputParameterEvents = std::min (
+                            header->outputParameterEvents, config.maxParameterEvents);
+                        consecutiveMisses = 0;
+                    }
+                }
+                else if (status == BlockStatus::processorException)
+                {
+                    trip (FailureReason::processorException);
+                }
+                else if (status == BlockStatus::invalidBlock)
+                {
+                    trip (FailureReason::invalidWorkerBlock);
+                }
+            }
+        }
+
+        if (! rendered)
+        {
+            queueDelayedFallback (expected, config);
+            result.renderedSequence = expected;
+            result.fallbackUsed = true;
+            if (expected != 0 && ! failed.load (std::memory_order_acquire)
+                && ++consecutiveMisses >= missedBlocksBeforeFailure)
+                trip (FailureReason::missedDeadline);
+        }
+
+        popQueuedOutput (audio, midi);
+
+        result.workerFailed = failed.load (std::memory_order_acquire);
+        result.failureReason = currentFailureReason();
+        return result;
+    }
+
+private:
+    static void copyInputAudio (const cr::AudioBlock& audio,
+                                const BlockView& block) noexcept
+    {
+        const auto frames = static_cast<size_t> (audio.frames());
+        const auto activeInputs = block.getHeader() != nullptr
+                                ? block.getHeader()->numInputChannels : 0;
+        for (std::uint32_t channel = 0; channel < activeInputs; ++channel)
+        {
+            auto* destination = block.inputChannel (channel);
+            if (channel < static_cast<std::uint32_t> (audio.channels()))
+                for (size_t frame = 0; frame < frames; ++frame)
+                    destination[frame] = static_cast<double> (audio.channel (
+                        static_cast<int> (channel))[frame]);
+            else
+                std::fill_n (destination, frames, 0.0);
+        }
+    }
+
+    bool queueWorkerOutput (const BlockView& block, const DataPlaneConfig& config) noexcept
+    {
+        const auto* header = block.getHeader();
+        if (header == nullptr || header->numFrames > config.maxFrames
+            || header->numOutputChannels > config.maxOutputChannels
+            || header->outputMidiBytes > config.maxMidiBytes)
+            return false;
+
+        const auto midiBytes = static_cast<size_t> (header->outputMidiBytes);
+        auto& decoded = decodeScratch;
+        if (! decodeMidi ({ block.outputMidiCapacity().data(), midiBytes }, decoded,
+                          header->numFrames))
+            return false;
+
+        return queueFrames (header->numFrames, header->numOutputChannels,
+                            [&] (std::uint32_t channel, std::uint32_t frame)
+                            {
+                                return block.outputChannel (channel)[frame];
+                            }, decoded);
+    }
+
+    void queueDelayedFallback (std::uint64_t expected,
+                               const DataPlaneConfig& config) noexcept
+    {
+        if (expected == 0)
+            return;
+
+        const auto previous = plane.slotForSequence (expected);
+        const auto* header = previous.getHeader();
+        if (header == nullptr
+            || header->inputSequence.load (std::memory_order_acquire) != expected
+            || header->numFrames > config.maxFrames)
+            return;
+
+        if (! effect || failSilent.load (std::memory_order_relaxed))
+        {
+            queueSilence (header->numFrames);
+            return;
+        }
+
+        const auto midiBytes = std::min (header->inputMidiBytes, config.maxMidiBytes);
+        auto& decoded = decodeScratch;
+        if (! decodeMidi ({ previous.inputMidiCapacity().data(), midiBytes }, decoded,
+                          header->numFrames))
+            decoded.clear();
+
+        if (! queueFrames (header->numFrames, header->numInputChannels,
+                           [&] (std::uint32_t channel, std::uint32_t frame)
+                           {
+                               return previous.inputChannel (channel)[frame];
+                           }, decoded))
+            queueSilence (header->numFrames);
+    }
+
+    template <typename ReadSample>
+    bool queueFrames (std::uint32_t frames, std::uint32_t channels,
+                      ReadSample&& readSample, const cr::MidiEvents& midi) noexcept
+    {
+        if (frames > fifoCapacity || fifoFrames + frames > fifoCapacity)
+            return false;
+
+        for (std::uint32_t frame = 0; frame < frames; ++frame)
+        {
+            for (std::uint32_t channel = 0; channel < fifoChannels; ++channel)
+                audioFifo[static_cast<size_t> (channel) * fifoCapacity + fifoWriteFrame]
+                    = channel < channels ? readSample (channel, frame) : 0.0;
+            fifoWriteFrame = (fifoWriteFrame + 1) % fifoCapacity;
+        }
+
+        for (const auto metadata : midi)
+        {
+            if (queuedMidi.size() == queuedMidi.capacity()
+                || queuedMidiBytes.size() + static_cast<size_t> (metadata.size) > queuedMidiBytes.capacity())
+                break;  // never grow on the audio thread; a full queue drops the rest of this block's MIDI
+            queuedMidi.push_back ({ fifoWritePosition + metadata.time,
+                                    static_cast<std::uint32_t> (queuedMidiBytes.size()),
+                                    static_cast<std::uint32_t> (metadata.size) });
+            queuedMidiBytes.insert (queuedMidiBytes.end(), metadata.data, metadata.data + metadata.size);
+        }
+        fifoWritePosition += frames;
+        fifoFrames += frames;
+        return true;
+    }
+
+    void queueSilence (std::uint32_t frames) noexcept
+    {
+        static const cr::MidiEvents noMidi;
+        queueFrames (frames, 0, [] (std::uint32_t, std::uint32_t) { return 0.0; }, noMidi);
+    }
+
+    void popQueuedOutput (const cr::AudioBlock& audio, cr::MidiEvents& midi) noexcept
+    {
+        const auto frames = static_cast<std::uint32_t> (audio.frames());
+        midi.clear();
+        for (std::uint32_t frame = 0; frame < frames; ++frame)
+        {
+            const bool available = fifoFrames > 0;
+            for (int channel = 0; channel < audio.channels(); ++channel)
+            {
+                const auto value = available && channel < static_cast<int> (fifoChannels)
+                    ? audioFifo[static_cast<size_t> (channel) * fifoCapacity + fifoReadFrame]
+                    : 0.0;
+                audio.channel (channel)[frame] = static_cast<float> (value);
+            }
+            if (available)
+            {
+                fifoReadFrame = (fifoReadFrame + 1) % fifoCapacity;
+                --fifoFrames;
+            }
+        }
+
+        const auto endPosition = fifoReadPosition + frames;
+        size_t consumedMidi = 0;
+        while (consumedMidi < queuedMidi.size()
+               && queuedMidi[consumedMidi].position < endPosition)
+        {
+            const auto& event = queuedMidi[consumedMidi++];
+            if (event.position >= fifoReadPosition)
+                midi.add (static_cast<int> (event.position - fifoReadPosition),
+                          queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+        }
+        if (consumedMidi != 0)
+        {
+            // The pool is in queue order, so the consumed events' bytes are its front.
+            const auto consumedBytes = consumedMidi < queuedMidi.size()
+                                         ? static_cast<size_t> (queuedMidi[consumedMidi].offset)
+                                         : queuedMidiBytes.size();
+            queuedMidi.erase (queuedMidi.begin(),
+                              queuedMidi.begin() + static_cast<std::ptrdiff_t> (consumedMidi));
+            queuedMidiBytes.erase (queuedMidiBytes.begin(),
+                                   queuedMidiBytes.begin() + static_cast<std::ptrdiff_t> (consumedBytes));
+            for (auto& remaining : queuedMidi)
+                remaining.offset -= static_cast<std::uint32_t> (consumedBytes);
+        }
+        fifoReadPosition = endPosition;
+    }
+
+    void applyImmediateFailure (const cr::AudioBlock& audio, cr::MidiEvents& midi) const noexcept
+    {
+        if (! effect || failSilent.load (std::memory_order_relaxed))
+        {
+            audio.clear();
+            midi.clear();
+        }
+        // An effect that has crossed the failure threshold is removed from the pipeline
+        // immediately: its current input is already the correct dry/bypassed block.
+    }
+
+    FailureReason currentFailureReason() const noexcept
+    {
+        return static_cast<FailureReason> (failureReason.load (std::memory_order_acquire));
+    }
+
+    void trip (FailureReason reason) noexcept
+    {
+        bool expected = false;
+        if (failed.compare_exchange_strong (expected, true, std::memory_order_acq_rel))
+        {
+            failureReason.store (static_cast<int> (reason), std::memory_order_release);
+            failurePending.store (true, std::memory_order_release);
+        }
+    }
+
+    static ChannelCounts capacityOf (DataPlaneView source) noexcept
+    {
+        if (! source)
+            return {};
+        const auto& config = source.getHeader()->config;
+        return { config.maxInputChannels, config.maxOutputChannels };
+    }
+
+    DataPlaneView plane;
+    const bool effect = false;
+    std::atomic<bool> failSilent { false };
+    const int missedBlocksBeforeFailure = 4;
+    ChannelCounts activeChannels;
+    struct QueuedMidiEvent
+    {
+        std::int64_t position = 0;
+        std::uint32_t offset = 0;   // into queuedMidiBytes
+        std::uint32_t size = 0;
+    };
+    std::vector<double> audioFifo;
+    std::vector<QueuedMidiEvent> queuedMidi;
+    std::vector<std::uint8_t> queuedMidiBytes;
+    cr::MidiEvents decodeScratch;
+    std::uint32_t fifoCapacity = 0;
+    std::uint32_t fifoChannels = 0;
+    std::uint32_t fifoReadFrame = 0;
+    std::uint32_t fifoWriteFrame = 0;
+    std::uint32_t fifoFrames = 0;
+    std::int64_t fifoReadPosition = 0;
+    std::int64_t fifoWritePosition = 0;
+    std::uint64_t nextSequence = 0;
+    int consecutiveMisses = 0;
+    std::atomic<bool> failed { false };
+    std::atomic<int> failureReason { static_cast<int> (FailureReason::none) };
+    std::atomic<bool> failurePending { false };
+};
+
+} // namespace conspire::host::plugin_worker

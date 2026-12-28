@@ -626,7 +626,7 @@ function expandControlWith(sparse, sharing) {
  *
  * It is most of the file. A part's section defaults were 26 MB of the AN1x's 35 MB payload and
  * 18.5 of GAIA's 29, and the plug-in parses that file three times while it starts and keeps one
- * juce::var copy for its lifetime: 101 MB for the AN1x, against 42 MB with sparse parts.
+ * parsed copy for its lifetime: 101 MB for the AN1x, against 42 MB with sparse parts.
  *
  * What it gives up, said rather than found later: a window-closed script that addresses a part by
  * path now reads the saved form, so a property still at its default reads as nothing, and a write

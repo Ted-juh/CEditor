@@ -5,7 +5,7 @@
 // ported from the C++ preludes, checksum honouring its `type` argument, and panic emitting the
 // right CC sequence in the right order.
 //
-// Values are asserted against the C++ preludes in CE/src/Scripting, which are the reference: a
+// Values are asserted against the C++ preludes in CE/core/scripting/src, which are the reference: a
 // script that packs a value here and unpacks it in the shipped plugin has to get the same number.
 
 import test from 'node:test';
@@ -103,7 +103,7 @@ test('a Roland checksum makes the data sum to zero mod 128', () => {
 /* --------------------------------------------------------------------------------- panic */
 
 test('panic sends all-sound-off before all-notes-off, on every channel', () => {
-  // No JUCE host in a test run, so sends are traced rather than transmitted. Assert the shape
+  // No program in a test run, so sends are traced rather than transmitted. Assert the shape
   // through the trace console.
   assert.equal(typeof api.panic, 'function');
   assert.doesNotThrow(() => api.panic());
@@ -246,7 +246,7 @@ test('the message verbs are bound and assemble without throwing', () => {
     'sendPitchBend', 'sendAftertouch', 'sendClock', 'sendTransport']) {
     assert.equal(typeof api[name], 'function', `${name} should be bound`);
   }
-  // No JUCE host in a test run, so sends are traced rather than transmitted.
+  // No program in a test run, so sends are traced rather than transmitted.
   assert.doesNotThrow(() => api.sendNote(1, 60, 100));
   assert.doesNotThrow(() => api.sendNote(1, 'C4', 100), 'a note name should resolve');
   assert.doesNotThrow(() => api.sendProgramChange(1, 7, 2, 3));
@@ -315,14 +315,14 @@ test('middle C is C4, and the docs now say so', () => {
 });
 
 test('the note verbs build the bytes the MIDI spec calls for', () => {
-  // Without a JUCE host the bytes reach the trace console, so this asserts what would go out. It
+  // Without the program the bytes reach the trace console, so this asserts what would go out. It
   // used to match the runtime's source text, which pinned how the bytes were written rather than
   // what they were. The C++ suite asserts the player's wire bytes.
   const sent = (call) => {
     clearScriptTrace();
     call();
     return get(scriptTrace).filter((e) => e.kind === 'midi')
-      .map((e) => e.message.replace(/^→ \S+: /, '').replace(/ {2}\(no JUCE host — not sent\)$/, ''));
+      .map((e) => e.message.replace(/^→ \S+: /, '').replace(/ {2}\(no program to send it — not sent\)$/, ''));
   };
   assert.deepEqual(sent(() => api.sendNote(2, 60, 100)), ['91 3C 64'], 'note on is 0x90');
   assert.deepEqual(sent(() => api.sendNoteOff(2, 60, 10)), ['81 3C 0A'], 'note off is 0x80');
@@ -361,7 +361,7 @@ test('a channel message that would go out wrong is refused, and nothing goes out
   api.sendCC(1, 7, 128);
   api.sendSysex(['F0', '41', 'F7']);
   api.sendTransport('STOP');
-  assert.deepEqual(midi().map((m) => m.replace(/^→ \S+: /, '').replace(/ {2}\(no JUCE host — not sent\)$/, '')),
+  assert.deepEqual(midi().map((m) => m.replace(/^→ \S+: /, '').replace(/ {2}\(no program to send it — not sent\)$/, '')),
     ['B0 07 7F', 'F0 41 F7', 'FC']);
 });
 

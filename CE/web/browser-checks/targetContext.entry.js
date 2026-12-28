@@ -26,7 +26,7 @@ hostState.set(normalizeHostState(state));
 hostSurfaceLayout.set(normalizeSurfaceLayout(mockSurfaceLayout()));
 window.deliverParameters = partId => hostParameters.set(normalizeHostParameters({ partId,
   parameters: [{ id: 'cutoff', name: `Cutoff for ${partId}`, value: .5 }] }));
-window.__JUCE__ = { backend: { addEventListener() { return 1; }, removeEventListener() {},
+window.__conspire__ = { backend: { addEventListener() { return 1; }, removeEventListener() {},
   emitEvent(event, command) {
     if (event !== 'instrumentHost') return;
     window.targetCommands.push(command);

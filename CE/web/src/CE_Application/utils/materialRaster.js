@@ -4,9 +4,9 @@
  * WHY. A material is an SVG filter (utils/materialFilter.js): noise, read as a height map, lit by a
  * lamp. Left live, the engine runs it again for every region it repaints, and anything that moves
  * (a meter, a playhead, a knob being turned) repaints a region every frame. WebKitGTK without
- * compositing re-runs the whole chain for each of those regions, and that is how the app runs off
- * Windows for everyone, not only under software rendering: JUCE's Linux webview sets WebKit's
- * hardware acceleration policy to "never" (juce_WebBrowserComponent_linux.cpp). Measured on
+ * compositing re-runs the whole chain for each of those regions, and that is how the app ran off
+ * Windows for everyone when this was measured, not only under software rendering: the Linux webview
+ * it had then set WebKit's hardware acceleration policy to "never". Measured on
  * 2026-11-29, four bars sweeping a 1200×600 Laboratory panel (hammer, strength 80) drew 6 frames in
  * 3 s, the same panel on Gemstone (no finish) 185; with one Laboratory section on it, 6 again once
  * the panel was fixed. The finish never changes while things move over it, so it is drawn once.

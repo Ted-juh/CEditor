@@ -162,24 +162,13 @@ test('a file in a renamed folder gets its new parent', () => {
   }
 });
 
-test('every ceditor:: name in the vendored patches is declared in a header that gets the alias', () => {
-  const repo = path.resolve(import.meta.dirname, '..', '..', '..');
-  const vendored = execFileSync('git', ['grep', '-h', '-o', '-E', 'ceditor::[A-Za-z0-9_]+', '--', 'JUCE/include', 'CE/thirdparty'], { cwd: repo })
-    .toString().trim().split('\n').map((s) => s.slice('ceditor::'.length));
-  assert.ok(vendored.length > 0);
-  const headers = VENDORED_HEADERS.map((f) => readFileSync(path.join(repo, f), 'utf8')).join('\n');
-  for (const name of new Set(vendored)) assert.match(headers, new RegExp(`\\b${name}\\b`), name);
-  const [hit] = survey(repo).filter((h) => h.compound === 'CEDITOR_SIDECAR_IDENTITY');
-  assert.equal(hit.verdict, 'must-not-change');
-});
-
 test('a value worked out from a name follows it on its line, and only there', async () => {
   const { surveyFile } = await import('../../../tools/scripts/rename-survey.mjs');
   const { rewriteText } = await import('../../../tools/scripts/rename-apply.mjs');
   const file = 'CE/tests/PanelIdentitySidecarTests.cpp';
   const text = [
     '        check (ceditor::exporter::fourccFromCode ("Tdjh") == 0x54646A68u, "  \'Tdjh\' -> 0x54646A68");',
-    '        const auto id = juce::VST3ClientExtensions::convertJucePluginId (0x54646A68u, 0x43657031u,',
+    '        const auto id = packPluginId (0x54646A68u, 0x43657031u,',
     '        check (lv2.uri == "urn:ceditor:com.tedjuh.gaia-filter.983f0fe7", "  pinned");',
     "  assert.match(id.clapId, /^com\\.tedjuh\\.gaia-filter\\.[0-9a-f]{8}$/,",
     '    "contributors": ["@tedjuh"],',

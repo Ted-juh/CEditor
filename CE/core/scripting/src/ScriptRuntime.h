@@ -23,7 +23,7 @@
 // Text is std::string holding UTF-8, values are cv::Value (CE/core/value). Values.h has the loose
 // reads (textOf, doubleOf, ...) the code makes of what scripts send.
 
-#include "Values.h"
+#include <cb/Values.h>
 
 #include <array>
 #include <chrono>

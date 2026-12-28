@@ -9,7 +9,7 @@
 #include "MidiInDecoder.h"
 #include "ScriptColours.h"
 #include "TimerManager.h"
-#include "Values.h"
+#include <cb/Values.h>
 
 #include <cmath>
 #include <iostream>

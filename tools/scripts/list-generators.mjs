@@ -15,7 +15,7 @@ const generated = app + '/generated';
 const scripts = 'tools/scripts';
 const profiles = 'CE/profiles/test';
 const panels = 'CE/panels';
-const cpp = 'CE/src/Scripting';
+const cpp = 'CE/core/scripting/src';
 const boot = ['--import', './test/support/register-svelte.mjs'];
 
 function sources(repo) {
@@ -241,6 +241,9 @@ export function listGenerators(repo = root) {
     'pictureExport previewPerformance previewPreparation');
   exclude(web + '/scripts', 'create-custom-component-showcase-panel embed-web validate-script-exports');
   exclude('tools/profiles', 'crosscheck-midi-guide roland/extract-text roland/parse-address-map');
+  // Build steps that write into a build folder, not the repository.
+  exclude('CE/plugin-probe/cmake', 'au-plist embed player-web');
+  exclude(scripts + '/lib', 'buildPanel lv2');
   // Survey reports and one-off migration tools are outside the regeneration plan.
   exclude(scripts, 'rename-apply rename-by-hand rename-run rename-survey mo-convert-copies');
   exclude(scripts, 'build-host-product ctrlr-import displayDemos/inlineStandalone export-panel-template ' +

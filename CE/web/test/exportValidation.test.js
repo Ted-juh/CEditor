@@ -40,20 +40,29 @@ test('compiler-free exports refuse unavailable runtimes and honor explicit off s
   })), /python runtime support/);
 });
 
+function checkPlayerFiles(dir, profileId) {
+  const identity = JSON.parse(readFileSync(path.join(dir, 'identity.json'), 'utf8'));
+  assert.equal(identity.productName, 'Validation');
+  assert.equal(identity.clapId, 'org.conspire.panel.' + Buffer.from('validation-guid').toString('hex'));
+  const profiles = JSON.parse(readFileSync(path.join(dir, 'profiles.json'), 'utf8'));
+  assert.deepEqual(Object.keys(profiles), ['mainSynth']);
+  assert.equal(profiles.mainSynth.id, profileId);
+}
+
 test('template validation protects a previous export, then a supported panel exports normally', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'conspire-export-test-'));
   try {
     const templatesDir = path.join(root, 'templates');
     const outDir = path.join(root, 'output');
     const panelFile = path.join(root, 'panel.conspire');
-    const template = path.join(templatesDir, 'Player.vst3', 'Contents', 'Resources');
+    const template = path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'Resources');
     mkdirSync(template, { recursive: true });
-    const templateBin = path.join(templatesDir, 'Player.vst3', 'Contents', 'x86_64-win');
+    const templateBin = path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'x86_64-win');
     mkdirSync(templateBin, { recursive: true });
-    writeFileSync(path.join(templateBin, 'Player.vst3'), 'test DLL placeholder');
-    const templateLinuxBin = path.join(templatesDir, 'Player.vst3', 'Contents', 'x86_64-linux');
+    writeFileSync(path.join(templateBin, 'ConspireTemplate.vst3'), 'test DLL placeholder');
+    const templateLinuxBin = path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'x86_64-linux');
     mkdirSync(templateLinuxBin, { recursive: true });
-    writeFileSync(path.join(templateLinuxBin, 'Player.so'), 'test shared object placeholder');
+    writeFileSync(path.join(templateLinuxBin, 'ConspireTemplate.so'), 'test shared object placeholder');
     writeFileSync(path.join(template, 'moduleinfo.json'), '{"stale":true}');
     mkdirSync(outDir);
     const previous = path.join(outDir, 'keep.txt');
@@ -64,16 +73,12 @@ test('template validation protects a previous export, then a supported panel exp
     assert.equal(readFileSync(previous, 'utf8'), 'previous export');
     assert.equal(existsSync(path.join(outDir, 'Validation.vst3')), false);
 
-    // Every format asked for by name, with no CLAP template and no LV2 helper in this fixture:
+    // Every format asked for by name, with no CLAP template in this fixture:
     // refused before anything is written, naming the missing piece.
-    writeFileSync(panelFile, JSON.stringify(scripted('javascript')));
-    const noHelper = process.env.CONSPIRE_LV2_HELPER;
-    process.env.CONSPIRE_LV2_HELPER = path.join(root, 'no-such-helper');
-    try {
-      await assert.rejects(exportFromTemplate({ ...options, formats: TEMPLATE_FORMATS }), /LV2 cannot be exported: juce_lv2_helper was not found|Missing player templates for clap/);
-    } finally {
-      if (noHelper === undefined) delete process.env.CONSPIRE_LV2_HELPER; else process.env.CONSPIRE_LV2_HELPER = noHelper;
-    }
+    writeFileSync(panelFile, JSON.stringify(scripted('javascript', {
+      requiredProfiles: [{ role: 'mainSynth', profileId: 'generic-cc-dpd' }],
+    })));
+    await assert.rejects(exportFromTemplate({ ...options, formats: TEMPLATE_FORMATS }), /Missing player templates for clap/);
     assert.equal(existsSync(path.join(outDir, 'Validation.vst3')), false);
 
     const result = await exportFromTemplate(options);
@@ -81,14 +86,14 @@ test('template validation protects a previous export, then a supported panel exp
     // Named after the panel, not after the file it was saved in. Checked on every platform: the
     // Windows-only binary check below was the only thing that noticed when this broke.
     assert.equal(path.basename(result.written[0]), 'Validation.vst3');
-    assert.equal(JSON.parse(readFileSync(path.join(result.written[0], 'Contents/CE/profiles/test/generic-cc-dpd.mo-device.json'), 'utf8')).id, 'generic-cc-dpd');
     const resources = path.join(result.written[0], 'Contents', 'Resources');
+    checkPlayerFiles(resources, 'generic-cc-dpd');
     // The module inside is renamed to match the bundle, on every architecture the bundle carries:
     // a VST3 host looks for Contents/<arch>/<bundle name>.vst3 (Windows) or .so (Linux).
     assert.equal(readFileSync(path.join(result.written[0], 'Contents/x86_64-win/Validation.vst3'), 'utf8'), 'test DLL placeholder');
-    assert.equal(existsSync(path.join(result.written[0], 'Contents/x86_64-win/Player.vst3')), false);
+    assert.equal(existsSync(path.join(result.written[0], 'Contents/x86_64-win/ConspireTemplate.vst3')), false);
     assert.equal(readFileSync(path.join(result.written[0], 'Contents/x86_64-linux/Validation.so'), 'utf8'), 'test shared object placeholder');
-    assert.equal(existsSync(path.join(result.written[0], 'Contents/x86_64-linux/Player.so')), false);
+    assert.equal(existsSync(path.join(result.written[0], 'Contents/x86_64-linux/ConspireTemplate.so')), false);
     assert.equal(JSON.parse(readFileSync(path.join(resources, 'panel.conspire'), 'utf8')).panelGuid, 'validation-guid');
     assert.equal(existsSync(path.join(resources, 'moduleinfo.json')), false);
   } finally {
@@ -96,47 +101,32 @@ test('template validation protects a previous export, then a supported panel exp
   }
 });
 
-test('an LV2 is exported as its own bundle, binary renamed, panel beside it, manifests written by the helper', async () => {
+test('LV2 export writes metadata without loading the binary', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'conspire-export-lv2-'));
-  const helperWas = process.env.CONSPIRE_LV2_HELPER;
   try {
     const templatesDir = path.join(root, 'templates');
-    const template = path.join(templatesDir, 'Player.lv2');
+    const template = path.join(templatesDir, 'ConspireTemplate.lv2');
     mkdirSync(template, { recursive: true });
-    writeFileSync(path.join(template, 'libPlayer.so'), 'test shared object placeholder');
-    writeFileSync(path.join(template, 'manifest.ttl'), '<urn:conspire:default> a lv2:Plugin .');
-    writeFileSync(path.join(template, 'dsp.ttl'), 'template dsp');
-
-    // A stand-in for juce_lv2_helper: it writes the three files beside the binary it is given, and
-    // records what it was given, so the test can see the renamed binary and the panel beside it.
-    const helper = path.join(root, process.platform === 'win32' ? 'helper.cmd' : 'helper.sh');
-    const record = path.join(root, 'helper-args.txt');
-    if (process.platform === 'win32') {
-      writeFileSync(helper, `@echo off\r\necho %1> "${record}"\r\nfor %%f in (manifest dsp ui) do echo written > "%~dp1%%f.ttl"\r\n`);
-    } else {
-      writeFileSync(helper, `#!/bin/sh\nprintf '%s' "$1" > "${record}"\nd=$(dirname "$1"); for f in manifest dsp ui; do echo written > "$d/$f.ttl"; done\n`, { mode: 0o755 });
-    }
-    process.env.CONSPIRE_LV2_HELPER = helper;
-
+    writeFileSync(path.join(template, 'player.so'), 'not a loadable library');
+    writeFileSync(path.join(template, 'manifest.ttl'), '<urn:stale> a lv2:Plugin .');
     const panelFile = path.join(root, 'panel.conspire');
-    writeFileSync(panelFile, JSON.stringify(scripted('lua', { exportSettings: { exportClap: false, exportLv2: true } })));
+    writeFileSync(panelFile, JSON.stringify(scripted('lua', {
+      exportSettings: { exportClap: false, exportLv2: true },
+      exportParameters: [{ id: 'gain', label: 'Gain', min: 0, max: 10, defaultValue: 3 }],
+    })));
     const outDir = path.join(root, 'output');
-    const lines = [];
-    const result = await exportFromTemplate({ panelFile, templatesDir, outDir, formats: [TEMPLATE_FORMATS.find((f) => f.id === 'lv2')], log: (line) => lines.push(line) });
-
+    const result = await exportFromTemplate({ panelFile, templatesDir, outDir, log: () => {} });
     const bundle = path.join(outDir, 'Validation.lv2');
     assert.deepEqual(result.written, [bundle]);
-    const helperBinary = readFileSync(record, 'utf8').trim().replace(/^"|"$/g, '');
-    assert.equal(path.basename(helperBinary), 'libValidation.so', 'the helper ran over the renamed binary');
-    assert.equal(path.basename(path.dirname(helperBinary)), 'Validation.lv2');
-    assert.ok(path.relative(outDir, helperBinary).startsWith('.conspire-export-'), 'validation completed in staging before replacement');
-    assert.deepEqual(readdirSync(bundle).filter((f) => !f.startsWith('CE')).sort(), ['dsp.ttl', 'libValidation.so', 'manifest.ttl', 'panel.conspire', 'ui.ttl']);
-    assert.equal(readFileSync(path.join(bundle, 'manifest.ttl'), 'utf8').trim(), 'written', 'the template\'s own manifest did not survive');
-    assert.equal(JSON.parse(readFileSync(path.join(bundle, 'panel.conspire'), 'utf8')).panelGuid, 'validation-guid');
-    assert.ok(existsSync(path.join(bundle, 'CE/profiles/test')), 'device profiles beside the binary');
-    assert.ok(lines.some((line) => /lv2: dsp.ttl, manifest.ttl, ui.ttl written from the placed panel/.test(line)), lines.join('\n'));
+    const read = name => readFileSync(path.join(bundle, name), 'utf8');
+    const identity = JSON.parse(read('identity.json'));
+    assert.equal(JSON.parse(read('panel.conspire')).panelGuid, 'validation-guid');
+    assert.ok(read('manifest.ttl').includes('<urn:conspire:' + identity.clapId + '> a lv2:Plugin'));
+    assert.match(read('manifest.ttl'), /lv2:binary <player.so>/);
+    assert.match(read('ui.ttl'), /ui:idleInterface/);
+    assert.match(read('dsp.ttl'), /lv2:index 6 .*lv2:symbol "p_6761696e".*lv2:default 3/);
+    assert.ok(existsSync(path.join(bundle, 'profiles.json')));
   } finally {
-    if (helperWas === undefined) delete process.env.CONSPIRE_LV2_HELPER; else process.env.CONSPIRE_LV2_HELPER = helperWas;
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -178,12 +168,15 @@ test('a CLAP is exported into a folder of its own, with its panel and device pro
   const root = mkdtempSync(path.join(tmpdir(), 'conspire-export-clap-'));
   try {
     const templatesDir = path.join(root, 'templates');
-    mkdirSync(path.join(templatesDir, 'Player.vst3', 'Contents', 'Resources'), { recursive: true });
-    writeFileSync(path.join(templatesDir, 'Player.vst3', 'Contents', 'Resources', 'moduleinfo.json'), '{}');
-    writeFileSync(path.join(templatesDir, 'Player.clap'), 'CLAP placeholder');
+    mkdirSync(path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'Resources'), { recursive: true });
+    writeFileSync(path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'Resources', 'moduleinfo.json'), '{}');
+    writeFileSync(path.join(templatesDir, 'ConspireTemplate.clap'), 'CLAP placeholder');
     const outDir = path.join(root, 'output');
     const panelFile = path.join(root, 'panel.conspire');
-    writeFileSync(panelFile, JSON.stringify(scripted('lua', { exportSettings: { exportClap: true, exportLv2: false } })));
+    writeFileSync(panelFile, JSON.stringify(scripted('lua', {
+      deviceSession: { roleMappings: { mainSynth: { profileId: 'test-cc-synth' } } },
+      exportSettings: { exportClap: true, exportLv2: false },
+    })));
     const lines = [];
 
     const result = await exportFromTemplate({ panelFile, templatesDir, outDir, log: (line) => lines.push(line) });
@@ -192,11 +185,7 @@ test('a CLAP is exported into a folder of its own, with its panel and device pro
     assert.equal(readFileSync(path.join(folder, 'Validation.clap'), 'utf8'), 'CLAP placeholder', 'the template, renamed');
     assert.equal(JSON.parse(readFileSync(path.join(folder, 'panel.conspire'), 'utf8')).panelGuid, 'validation-guid',
       'the one panel the plug-in reads its identity from, beside it');
-    assert.ok(existsSync(path.join(folder, 'CE/profiles/test/generic-cc-dpd.mo-device.json')),
-      'the device profiles where the plug-in looks for them');
-    assert.deepEqual(readdirSync(path.join(folder, 'CE/profiles/test')).sort(),
-      ['generic-cc-dpd.mo-device.json', 'test-cc-synth.mo-device.json'],
-      'only what the plug-in reads: this panel names no profile, so the two fallbacks, not the library');
+    checkPlayerFiles(folder, 'test-cc-synth');
     assert.ok(result.written.some((p) => p.endsWith('Validation.vst3')), 'and the VST3 as before');
     assert.ok(lines.some((line) => /install the whole "Validation" folder/.test(line)), 'the log says to keep the folder together');
 
@@ -206,7 +195,7 @@ test('a CLAP is exported into a folder of its own, with its panel and device pro
     assert.deepEqual(readdirSync(folder).filter((f) => f.endsWith('.conspire')), ['panel.conspire']);
 
     // A CLAP asked for by name, with no CLAP template installed, is refused rather than skipped.
-    rmSync(path.join(templatesDir, 'Player.clap'));
+    rmSync(path.join(templatesDir, 'ConspireTemplate.clap'));
     await assert.rejects(exportFromTemplate({ panelFile, templatesDir, outDir, formats: [TEMPLATE_FORMATS[1]], log: () => {} }),
       /Missing player templates for clap/);
   } finally {
@@ -235,7 +224,7 @@ test('the staged Windows exporter works away from the checkout with bundled Node
     writeFileSync(panelFile, JSON.stringify(scripted('lua', {
       exportSettings: { exportClap: false, exportLv2: false },
     })));
-    const template = path.join(root, 'templates/Player.vst3/Contents/Resources');
+    const template = path.join(root, 'templates/ConspireTemplate.vst3/Contents/Resources');
     mkdirSync(template, { recursive: true });
     writeFileSync(path.join(template, 'moduleinfo.json'), '{}');
     const run = () => execFileSync(path.join(root, 'tools/node/node.exe'), [
@@ -257,9 +246,9 @@ test('the staged Windows exporter works away from the checkout with bundled Node
       exportSettings: { exportClap: true, exportLv2: true },
     }));
     writeFileSync(panelFile, legacyPanel);
-    // This install has no CLAP template and no LV2 template: both are skipped and said, VST3 exports.
+    // Only VST3 is installed.
     const log = run().toString();
-    assert.match(log, /CLAP and LV2 skipped: no player template for it is installed|LV2 skipped: juce_lv2_helper was not found/);
+    assert.match(log, /CLAP and STANDALONE and LV2 skipped: no player template/);
     assert.equal(readFileSync(panelFile, 'utf8'), legacyPanel);
     assert.deepEqual(JSON.parse(readFileSync(exportedPanel)).exportSettings, {
       exportClap: true, exportLv2: true,

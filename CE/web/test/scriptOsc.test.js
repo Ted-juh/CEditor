@@ -17,7 +17,7 @@ async function withBridge(run) {
   const sent = [];
   const listeners = {};
   globalThis.window = {
-    __JUCE__: { backend: {
+    __conspire__: { backend: {
       emitEvent: (name, payload) => sent.push([name, payload]),
       addEventListener: (name, fn) => { listeners[name] = fn; return name; },
       removeEventListener: () => {},

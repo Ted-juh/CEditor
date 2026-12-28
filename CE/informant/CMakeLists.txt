@@ -7,9 +7,9 @@
 #   ctest --test-dir build/informant --output-on-failure
 #
 # (On Windows, build-informant.cmd at the repository root does all three.) The root CMakeLists.txt
-# does not add this folder: INFOrmant shares no target with CONspire, and keeping it out of the root
-# build is the first half of the proof that it needs nothing from CONspire's backend. The second half
-# is the test below (cmake/CheckNoJuce.cmake), which searches the sources, the build and the program.
+# adds this folder too, beside the other programs, but INFOrmant shares no target with CONspire: it
+# builds on its own as above, and the test below (cmake/CheckNoJuce.cmake) searches its sources, its
+# build and the program for anything of the old backend.
 #
 # The page is built first, by `npm run build:informant` in CE/web, into CE/web/dist-informant/,
 # and cmake/EmbedWeb.cmake bakes those files into the program.
@@ -46,10 +46,14 @@ set (LIBREMIDI_DOWNLOAD_CPPWINRT OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_EXAMPLES OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_TESTS OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_NO_JACK ON CACHE BOOL "" FORCE)
-add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
+if (NOT TARGET libremidi)
+    add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
+endif()
 
 # The MIDI seam shared with CONspire (CE/core/midi); it finds the libremidi above.
-add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
+if (NOT TARGET cm_midi)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
+endif()
 
 # ---------------------------------------------------------------------------------------------
 # The window and the web view: choc, header-only.

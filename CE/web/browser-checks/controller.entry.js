@@ -24,7 +24,7 @@ hostParameters.set(normalizeHostParameters({ partId: state.rack.focusedPartId,
     })) }));
 const listeners = new Map();
 window.controllerEvent = (name, payload) => { for (const callback of listeners.get(name) ?? []) callback(payload); };
-window.__JUCE__ = { backend: {
+window.__conspire__ = { backend: {
   addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) ?? []), callback]); return callback; }, removeEventListener() {},
   emitEvent(event, command) {
     if (event !== 'instrumentHost') return;

@@ -12,7 +12,7 @@
  * this side of the line: a meter on a test signal, clipping every 2.4 s and playing everything the
  * Level presets play, sends nothing either.
  *
- * Every message out goes through `window.__JUCE__.backend.emitEvent` (bridge/bridge.js). There is
+ * Every message out goes through `window.__conspire__.backend.emitEvent` (bridge/bridge.js). There is
  * no backend in a browser, so one is stood in, as behaviourKit's `wire()` does, and it keeps
  * every event it is handed.
  *
@@ -67,7 +67,7 @@ try {
   await kit.wire();
   await page.evaluate(() => {
     window.__backendEvents = [];
-    const backend = window.__JUCE__.backend;
+    const backend = window.__conspire__.backend;
     const keep = backend.emitEvent.bind(backend);
     backend.emitEvent = (name, payload) => { window.__backendEvents.push({ name, payload }); keep(name, payload); };
   });

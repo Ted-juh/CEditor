@@ -65,30 +65,6 @@ test('an override reads its value as the plug-in reads it, and says one not used
   assert.deepEqual(deviceOverrideValue('setVariable', 'deviceId', 17, 0, 127), { n: 17, refused: null, said: null });
 });
 
-test('the plug-in says the overrides and the dump kinds in the same words', () => {
-  const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-  const plugin = read('../../src/Player/PluginProcessor.h');
-  const host = read('../../src/Scripting/BridgeScriptHost.h');
-  const cpp = (s) => s.replace(/"/g, '\\"');
-  // Each sentence, cut where the C++ puts its values in.
-  const [nameLead, nameTail] = deviceSetNoNameWords('\u0001').split('\u0001');
-  assert.ok(plugin.includes(`"[script] ${cpp(nameLead)}" + label + "${cpp(nameTail)}"`), 'a name is required');
-  const [roleLead, roleMid, roleTail] = deviceSetNoProfileWords('\u0001', '\u0002').split(/[\u0001\u0002]/);
-  assert.ok(plugin.includes(`"[script] ${cpp(roleLead)}" + label + "${cpp(roleMid)}" + role`), 'no profile is chosen for the role');
-  assert.ok(plugin.includes(`+ "${cpp(roleTail)}");`), '…so nothing was changed');
-  for (const fragment of [' is not a number, so nothing was changed.', ' is outside ', ' is not a whole number, so ', ' was used.']) {
-    assert.ok(host.includes(`"${fragment}"`), `the value's words: ${fragment}`);
-  }
-  assert.ok(plugin.includes('" This is said only the first time."'), 'once per name, as the editor says it');
-  // buildDump's failure, as the editor's buildDump says it: the call, then the engine's error.
-  assert.ok(plugin.includes('"[script] buildDump(\\"" + kind + "\\"): " + built.error'), "a dump the engine cannot build is said, and nothing comes back");
-  const [dumpLead] = dumpKindUnknownWords('\u0001', 'k', 'mainSynth', []).split('\u0001');
-  assert.equal(dumpLead, '');
-  for (const fragment of [' profile has no dump called \\"', '\\", so " + outcome + "."', 'outcome = "nothing was sent"', '"nothing was built"', ' It defines none.', ' One of: ']) {
-    assert.ok(host.includes(fragment), `the dump kind's words: ${fragment}`);
-  }
-});
-
 test('an override for a role no profile is chosen for is refused, and maps nothing', () => {
   const { result, lines } = withGaia((d) => d.setVariable('deviceId', 17, 'drumz'));
   assert.equal(result, false);

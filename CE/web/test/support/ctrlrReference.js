@@ -11,7 +11,7 @@
 //   CtrlrSysexProcessor::sysexMessageFromString       one byte per token: getHexValue32, capped at 255
 //   CtrlrSysexProcessor::sysExIdentifyToken / sysExProcessToken / the five checksum functions
 //   CtrlrUtilities midiMessageExfromString            a Multi list's parts
-//   juce::MidiMessage::controllerEvent                status | channel, number & 127, value & 127
+//   Ctrlr's controller message                        status | channel, number & 127, value & 127
 //
 // The formula evaluator and the value-list reader are shared with the importer (expression.js,
 // harvest.js readValueList): both are direct ports with tests of their own. Everything about BYTES
@@ -29,8 +29,8 @@ const number = (node, name, fallback) => {
   return text === '' || !Number.isFinite(value) ? fallback : value;
 };
 
-/** JUCE StringArray::addTokens: empty tokens between consecutive break characters are KEPT. */
-function juceTokens(text, breaks) {
+/** Ctrlr's StringArray::addTokens: empty tokens between consecutive break characters are KEPT. */
+function ctrlrTokens(text, breaks) {
   const out = [];
   if (!text) return out;
   let current = '';
@@ -45,7 +45,7 @@ function juceTokens(text, breaks) {
   return out;
 }
 
-/** JUCE String::getHexValue32: every hex digit in the string, others ignored. */
+/** Ctrlr's String::getHexValue32: every hex digit in the string, others ignored. */
 function hexValue32(text) {
   let value = 0;
   for (const c of text) {
@@ -56,7 +56,7 @@ function hexValue32(text) {
   return value;
 }
 
-/** JUCE String::getIntValue. */
+/** Ctrlr's String::getIntValue. */
 const intValue = (text) => {
   const match = /^\s*([-+]?\d+)/.exec(text);
   return match ? Number.parseInt(match[1], 10) : 0;
@@ -101,12 +101,12 @@ function rolandSplit(value, byteNum) {
 
 /** A SysEx formula, a value and a channel → the bytes, as CtrlrSysexProcessor writes them. */
 export function sysexBytes(formula, value, channel, globals = []) {
-  // Trimmed: a formula typed with a trailing space gives JUCE's tokenizer an empty last token, and
+  // Trimmed: a formula typed with a trailing space gives Ctrlr's tokenizer an empty last token, and
   // Ctrlr then sends a stray 00 AFTER the F7. It is not part of the message, and a profile should
   // not reproduce it. (Doubled spaces inside a formula are kept: those zeros are inside it.)
   const text = String(formula ?? '').trim();
-  const bytes = juceTokens(text, ' ;:').map((t) => Math.min(hexValue32(t), 255));
-  const tokens = juceTokens(text, ' :;').map(identify);
+  const bytes = ctrlrTokens(text, ' ;:').map((t) => Math.min(hexValue32(t), 255));
+  const tokens = ctrlrTokens(text, ' :;').map(identify);
   if (tokens.length !== bytes.length) return bytes;
   const ch = Math.min(15, Math.max(0, channel - 1));
   tokens.forEach(([type, extra], i) => {

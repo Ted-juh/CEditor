@@ -1,54 +1,20 @@
-# CONspire CI — Windows build + full test suite.
+# CONspire CI: the web suites and the C++ build of every program, on Windows.
 #
-# Everything the build needs is in the repo (vendored JUCE 8.0.7 install, WebView2 SDK in
-# CE/thirdparty), except Lua/sol2 which FetchContent pulls at configure time.
+# Started by hand only (Actions > CI > Run workflow). A push or a pull request starts nothing, and
+# agents never start a run (CLAUDE.md, "Tests and CI").
 #
-# "Vendored JUCE install" means all three parts: JUCE/include, JUCE/lib AND the helper
-# executables in JUCE/bin/JUCE-8.0.7 (juceaide, juce_lv2_helper, juce_vst3_helper). That last
-# part was missing for a long stretch — a blanket `*.exe` in .gitignore kept it out — and this
-# comment used to claim it was present while configure failed on every run. .gitignore now has
-# an explicit exception for JUCE/bin, CMakeLists checks for the files before find_package, and
-# CE/web/test/vendoredJuceHelpers.test.js fails if the ignore rule creeps back.
-# The web bundle must be built BEFORE CMake configure: CMakeLists globs CE/web/dist-embed, which the
-# build writes, into PlayerWebData (the embedded player UI).
+# Four jobs side by side, each on a runner of its own, so a run takes as long as the longest:
+#   web-tests           the node suite and the script-export validation
+#   browser-checks      Playwright over the scenery pages and the editor's dev server, only the
+#                       checks something they read has changed for (browser-checks/checkDeps.mjs)
+#   component-behavior  the component acceptance harness (browser-checks/componentBehavior.mjs)
+#   windows             the root CMake build of every program with MSVC and Ninja, CTest, the
+#                       native handlers end to end, and the exported player with the GAIA panel in
+#                       it through pluginval and clap-validator
 #
-# The player plug-in is built with the GAIA panel in it and put through the hosts' conformance
-# suites: pluginval for the VST3 and the LV2, clap-validator for the CLAP. docs/plugin-validation.md
-# has what the first runs found. The installer is packaged by hand, in release-checks.yml.
-#
-# FOUR JOBS, SIDE BY SIDE. Until October 2026 all of this was one job, and a run took thirty minutes:
-# the web tests (9.5 min) and the browser checks (8 min) ran one after the other before the C++ build
-# started, though neither uses anything the build makes, nor the build anything of theirs. Each now
-# has a runner of its own (standard runners cost nothing on a public repository), and a
-# run takes as long as the longest of them. Measured on the first run (39043706780), with a warm
-# compiler cache, against 30 min before:
-#   web-tests       10.5 min  the node suite and the script-export validation
-#   browser-checks   7 min    the web bundle, and Playwright over it
-#   windows         12 min    the web bundle again (CMake embeds it), the C++ build with every engine
-#                             on, CTest, the native handlers end to end, and the plug-in through the
-#                             validators; 1.3 min of it fetching those, which later runs restore
-# A fourth joined them on 2026-10-26, at the owner's word, and is now the longest:
-#   component-behavior 16 min  the component acceptance harness, 95 cases: 15.6 min of them, on its
-#                             first run (40361234538), where browser-checks took 13 and web-tests 13
-# The browser checks grew to 106 and past their thirty minutes (run 48519437995 was 99 checks in when
-# it was stopped). Since 2026-12-10 the job runs only the checks something they read has changed for,
-# keeping each pass in the cache with what it read (browser-checks/checkDeps.mjs), and starts no
-# check after 40 minutes, three at a time. (It was 25 of the job's 30 until 2026-12-14. A change to what
-# every editor check runs makes all of them due, and by then they no longer fitted: runs 49163656574 and
-# 49187799979 each spent the budget, 26.6 and 26.5 minutes, and failed for the checks it never reached,
-# though every check passed where all of them were run.)
-# All of them run on Windows, as the one job did, so nothing that was checked there moved off it. The
-# bundle is built by both jobs that use it rather than handed from one to the other: under a minute
-# each, in parallel, where an artifact would make one job wait on the other.
-#
-# STARTED BY HAND ONLY, since 2026-12-26 (the Modus Operandi plan, step 1). A push or a
-# pull request starts nothing; Michael starts a run from the Actions tab, and agents never do
-# (CLAUDE.md, "Tests and CI"). Until then it ran on every pull request and every push to main.
-#
-# The optional script engines are on too: embedded CPython (CONSPIRE_PYTHON) and the loader for
-# compiled-at-export C++/C#/Java handlers (CONSPIRE_NATIVE_HANDLERS). Both are what an export with
-# such scripts ships, and neither had been compiled by MSVC or tested on Windows before. The
-# handlers themselves are built and run by tools/scripts/nativeHandlers/verify-all.mjs.
+# Nothing here builds or downloads JUCE. The programs use choc, our own code and the SDK headers
+# vendored in CE/thirdparty; FetchContent pulls Lua and sol2 at configure time. pluginval is run as a
+# separate program against our output and is never linked into it.
 
 name: CI
 
@@ -73,8 +39,8 @@ jobs:
           cache-dependency-path: CE/web/package-lock.json
 
       # The script-export validation runs each language's export through its own toolchain where it
-      # finds one and skips it where it does not, so this job sets up the same ones the build job
-      # does: Python 3.13, JDK 21 and .NET 10 (see there). Without them it would pass on skips.
+      # finds one and skips it where it does not, so this job sets up the same ones as the windows
+      # job: Python 3.13, JDK 21 and .NET 10. Without them it would pass on skips.
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -84,13 +50,8 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # A download Microsoft refuses does not stop the run. On 2026-10-25 every attempt at 10.0.403
-      # (and the 10.0.14 runtime) came back HTTP 409 from dotnetorigin.blob.core.windows.net, for an
-      # hour and more, and the job failed here before anything was built or tested. The runner image
-      # carries .NET SDKs of its own, and both C# checks take the newest SDK there is when 10 is not
-      # (verify-csharp.mjs, validate-script-exports.mjs), so the step after this one lists them and
-      # fails only when there is no .NET at all; a fallback is said in the run's annotations. When
-      # the download works again the next run is on 10.0.x with nothing to undo.
+      # A refused .NET download does not stop the run: the runner image has SDKs of its own, and both
+      # C# checks take the newest SDK there is. The next step fails only when there is no .NET at all.
       - uses: actions/setup-dotnet@v6
         id: dotnet
         continue-on-error: true
@@ -110,9 +71,7 @@ jobs:
         working-directory: CE/web
         run: npm ci
 
-      # The spec reporter, not the TAP one a non-terminal gets by default: it ends with a list of the
-      # failing tests and their errors. With TAP a failure sits wherever it ran, among some 34,000
-      # lines of "ok", and the log's tail says only "fail 1" (run 291).
+      # The spec reporter ends with a list of the failing tests and their errors.
       - name: Web tests (node --test + script-export validation)
         working-directory: CE/web
         run: |
@@ -136,12 +95,10 @@ jobs:
         working-directory: CE/web
         run: npm ci
 
-      # No web bundle here: no browser check reads dist/ or dist-embed/ (their recorded inputs say so,
-      # browser-checks/.state), and test:browser builds the scenery pages they do load. The windows
-      # job builds the bundle it embeds.
+      # No web bundle here: no browser check reads dist/, and test:browser builds the scenery pages
+      # the checks load.
 
-      # Only the checks something they read has changed for (browser-checks/checkDeps.mjs). Each
-      # pass is kept with a fingerprint of every file the check read, in the cache under this
+      # Each pass is kept with a fingerprint of every file the check read, in the cache under this
       # branch's name; a branch with none yet starts from main's. A check none of whose inputs has
       # changed is skipped, and named as skipped.
       - name: Restore what the checks last passed on
@@ -153,17 +110,10 @@ jobs:
             browser-checks-${{ github.head_ref || github.ref_name }}-
             browser-checks-main-
 
-      # The browser checks: Playwright driving the built pages, and Vite dev servers for the editor's
-      # docks and the host. The image has Chrome (Edge failing that); CHROMIUM_PATH points every check
-      # at it. browser-checks/runAll.mjs runs them and names every failure, not just the first.
-      # Three workers on the runner's four cores, where the default is half (parallelSlots.mjs): the
-      # checks wait on animations far more than they compute. All 106 took 28.2 min on two workers
-      # here, 20.6 on three and 17.2 on four, where four failed for want of CPU (2026-12-10).
-      # --budget-min: no check starts after 40 of the job's 45 minutes (under 2 go on the steps before,
-      # the longest check is under 2 and starts first), so the job ends in time to save what passed. All
-      # 112 need more than the 25 minutes this was at first. A check the
-      # budget did not reach fails the run if something it read changed, and is carried over to the
-      # next run if it was only due a refresh (a new runner image, a pass a week old).
+      # Chrome (Edge failing that) through CHROMIUM_PATH. Three workers on the runner's four cores
+      # (browser-checks/parallelSlots.mjs). --budget-min: no check starts after 40 of the job's 45
+      # minutes, so the job ends in time to save what passed; a check the budget did not reach fails
+      # the run if something it read changed.
       - name: Browser checks (Playwright)
         working-directory: CE/web
         run: |
@@ -181,14 +131,9 @@ jobs:
           path: CE/web/browser-checks/.state/state.json
           key: browser-checks-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # The component acceptance harness, browser-checks/componentBehavior.mjs: 95 cases, each a control
-  # edited through the real inspector and driven by the pointer and the keys, saved, reloaded and
-  # checked again. Sixteen minutes on its first run, which the browser-checks job has not the time
-  # for (it stops at thirty), so it has a runner of its own. Since 2026-11-23 it splits itself over
-  # half the runner's cores (two here), as runAll.mjs does the browser checks: browser-checks/
-  # parallelSlots.mjs. No bundle: it runs the editor in a Vite dev
-  # server, which compiles the modules as they are asked for. What a failing case saw (a screenshot
-  # each, and results.json) is kept as an artifact.
+  # Each case is a control edited through the real inspector, driven by the pointer and the keys,
+  # saved, reloaded and checked again. It runs the editor in a Vite dev server, so no bundle. What a
+  # failing case saw (a screenshot each, and results.json) is kept as an artifact.
   component-behavior:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -223,20 +168,15 @@ jobs:
           path: ${{ runner.temp }}/component-behavior/
           if-no-files-found: ignore
 
+  # NOT YET RUN ON GITHUB. Written on 2026-12-28 for the JUCE-free build; its commands were run on
+  # Linux with GCC (the root build, CTest, the GAIA player, pluginval and clap-validator), never with
+  # MSVC. Code behind `#if _WIN32` and MSVC's own errors are first seen here.
   windows:
     runs-on: windows-latest
-    # 120, not 90: a cold build (empty compiler cache) takes about an hour, and plug-in validation
-    # adds the clap-validator build and two conformance suites on top.
     timeout-minutes: 120
-    # sccache keeps compiled objects in the GitHub Actions cache between runs, so a run recompiles
-    # only the translation units whose inputs changed — JUCE's modules, Lua and QuickJS are the bulk
-    # of a cold build and almost never change. It works with MSVC because Release objects carry
-    # their debug info inline (/Z7, see ce_enable_private_release_symbols in CMakeLists.txt); /Zi
-    # would write a shared PDB that sccache cannot cache. `sccache --show-stats` at the end says how
-    # many hits a run got.
-    #
-    # The validators are pinned here, and the cache that keeps them between runs is keyed on these,
-    # so a new version is fetched once and then kept.
+    # sccache keeps compiled objects in the Actions cache between runs. MSVC Release objects carry no
+    # PDB (CMake's default flags, and /Z7 for the plug-in worker), which sccache needs.
+    # The validators are pinned, and the cache that keeps them is keyed on the pins.
     env:
       SCCACHE_GHA_ENABLED: "true"
       PLUGINVAL_VERSION: v1.0.4
@@ -251,28 +191,19 @@ jobs:
           cache: npm
           cache-dependency-path: CE/web/package-lock.json
 
-      # 3.13, the version the exporter bundles; CONSPIRE_PYTHON needs 3.12 or later. setup-python's
-      # Windows install carries the headers and python313.lib that find_package's Development.Embed
-      # wants, and puts python313.dll on PATH for the tests and the plug-in validators.
+      # CONSPIRE_PYTHON embeds CPython 3.12 or later. setup-python's Windows install carries the
+      # headers and python313.lib, and puts python313.dll on PATH for the tests.
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
-      # The native-handler checks below build and run real Java and C# handler modules: JDK 21 for
-      # javac, jar and jlink (the image's default Java is older and has no jlink), and .NET 10, the
-      # generator's target framework.
+      # The native-handler checks build and run real Java and C# handler modules: JDK 21 for javac,
+      # jar and jlink, and .NET 10, the generator's target framework.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      # A download Microsoft refuses does not stop the run. On 2026-10-25 every attempt at 10.0.403
-      # (and the 10.0.14 runtime) came back HTTP 409 from dotnetorigin.blob.core.windows.net, for an
-      # hour and more, and the job failed here before anything was built or tested. The runner image
-      # carries .NET SDKs of its own, and both C# checks take the newest SDK there is when 10 is not
-      # (verify-csharp.mjs, validate-script-exports.mjs), so the step after this one lists them and
-      # fails only when there is no .NET at all; a fallback is said in the run's annotations. When
-      # the download works again the next run is on 10.0.x with nothing to undo.
       - uses: actions/setup-dotnet@v6
         id: dotnet
         continue-on-error: true
@@ -292,14 +223,17 @@ jobs:
         working-directory: CE/web
         run: npm ci
 
-      - name: Build web bundle (required by CMake PlayerWebData glob)
+      # Before CMake: INFOrmant bakes CE/web/dist-informant in and its configure stops without it,
+      # and the player plug-in embeds CE/web/dist. The other programs read their pages from disk.
+      - name: Build the pages (CONspire's and INFOrmant's)
         working-directory: CE/web
-        run: npm run build
+        run: |
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build:informant
 
-      # The one action still declared for Node 20, so GitHub runs it on Node 24 and says so in every
-      # log. It has had no release since v1.13.0 (March 2024) and none for Node 24; it runs green on
-      # Node 24 as it is, which is cheaper to keep than a hand-written vcvars step only CI can test.
-      - name: Set up MSVC environment (Ninja generator)
+      # cl.exe, the Windows SDK and Ninja on PATH, for the Ninja generator.
+      - name: Set up MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -307,43 +241,45 @@ jobs:
       - name: Compiler cache (sccache)
         uses: mozilla-actions/sccache-action@v0.0.11
 
-      # The plug-in is built with a real panel in it, so the validation below exercises the scripts
-      # too: the script-threading defects in docs/plugin-validation.md only showed with scripts
-      # loaded, and GAIA is the heaviest panel in the tree (230 scripts). It goes in through the
-      # one configure rather than a second build, because the panel path is a compile definition on
-      # the whole plug-in target. The saved .conspire is completed first, exactly as the app does
-      # before an export; a saved file stores only what differs from the defaults, which the
-      # plug-in cannot fill back in. Forward slashes: the path becomes a C string literal.
-      - name: Prepare the GAIA panel for the plug-in
-        run: |
-          New-Item -ItemType Directory -Force build | Out-Null
-          node tools/scripts/prepare-export-panel.mjs "CE/panels/Roland GAIA SH-01.conspire" build/gaia-export.conspire
-          "CE_GAIA_PANEL=$(($env:GITHUB_WORKSPACE -replace '\\','/') + '/build/gaia-export.conspire')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      # Python3_ROOT_DIR: the interpreter setup-python installed, not whichever else the image has.
-      - name: Configure (scripting ON with Python and native handlers, dev-mode OFF, GAIA panel in the plug-in)
-        run: cmake --preset native -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_PYTHON=ON -DCONSPIRE_NATIVE_HANDLERS=ON "-DPython3_ROOT_DIR=$env:pythonLocation" -DCONSPIRE_DEV_MODE=OFF -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache "-DCE_VST_PANEL_PATH=$env:CE_GAIA_PANEL" "-DCE_VST_PRODUCT_NAME=GAIA Validate"
+      # The root CMakeLists.txt: CE/core, CONspire, HoSTage with its scanner and worker, INFOrmant,
+      # Interrogator, Forger and the plug-in probe. Both optional script engines are on: embedded
+      # CPython and the loader for compiled-at-export C++, C# and Java handlers.
+      # Python3_ROOT_DIR: the interpreter setup-python installed, not another one on the image.
+      - name: Configure (Python and native handlers on)
+        run: cmake --preset native -DCONSPIRE_PYTHON=ON -DCONSPIRE_NATIVE_HANDLERS=ON "-DPython3_ROOT_DIR=$env:pythonLocation" -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build (Release, all targets)
         run: cmake --build --preset native-release
 
-      # Side by side, one per core: two tests (DeviceProfileEngine, InstrumentHostService) take most of
-      # the time, so the step lasts as long as the longer of them. On a 32-core machine on 2026-11-23,
-      # all 46 passed both ways: 45 s side by side, 103 s one after another.
+      # Every library's and program's tests, and each one's check that it holds no JUCE.
       - name: C++ tests (CTest)
-        run: ctest --test-dir build/native -C Release --output-on-failure -j $env:NUMBER_OF_PROCESSORS
+        run: ctest --preset native-release -j $env:NUMBER_OF_PROCESSORS
 
-      # Compiled-at-export handlers, end to end, built as an export builds them: C++ through the flat
-      # ABI and through the real loader, and Java and C# through their shims with two instances of a
-      # panel and two different panels in one process. The loader is built with cl, the modules and
-      # shims with LLVM's clang (on the image's PATH); both need the MSVC environment set up above.
-      # --require: a check that cannot run fails instead of skipping.
+      # Compiled-at-export handlers end to end: C++ through the flat ABI and through the real loader
+      # (CE/core/scripting), Java and C# through their shims. The loader is built with cl, the
+      # modules with LLVM's clang from the image's PATH. --require: a check that cannot run fails.
       - name: Native handlers (C++, Java, C#) end to end
         run: node tools/scripts/nativeHandlers/verify-all.mjs --require
 
-      # Fetching them was a minute and a half of every run, most of it building clap-validator, for
-      # two binaries that change only when the pins above do. They are kept in the Actions cache under
-      # those pins, and saved as soon as they are fetched, so a run whose validation fails keeps them.
+      # The player plug-in (CE/plugin-probe) with the GAIA panel baked in, built in a folder of its
+      # own as an export builds it (tools/scripts/lib/buildPanel.mjs). GAIA is the heaviest panel in
+      # the tree, so the validation exercises its scripts too. The saved .conspire is completed
+      # first, as the app does before an export. Forward slashes: the path goes into CMake.
+      - name: Prepare the GAIA panel for the player
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          node tools/scripts/prepare-export-panel.mjs "CE/panels/Roland GAIA SH-01.conspire" build/gaia-export.conspire
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "CE_GAIA_PANEL=$(($env:GITHUB_WORKSPACE -replace '\\','/') + '/build/gaia-export.conspire')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build the player with the GAIA panel (VST3, CLAP, standalone)
+        run: |
+          cmake -S CE/plugin-probe -B build/gaia -G Ninja -DCMAKE_BUILD_TYPE=Release -DPANEL_REQUIRE_ENGINES=ON "-DCE_VST_PANEL_PATH=$env:CE_GAIA_PANEL" "-DPANEL_NAME=GAIA Validate" -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build/gaia --target PanelProbe_vst3 PanelProbe_clap PanelLV2 PanelPlayer
+
+      # Kept in the Actions cache under the pins above, and saved as soon as they are fetched, so a
+      # run whose validation fails keeps them.
       - name: Restore plug-in validators
         id: validators
         uses: actions/cache/restore@v6
@@ -351,9 +287,8 @@ jobs:
           path: tools/validators
           key: plugin-validators-${{ runner.os }}-pluginval-${{ env.PLUGINVAL_VERSION }}-clap-validator-${{ env.CLAP_VALIDATOR_REV }}
 
-      # Pinned, so a new validator release cannot turn this red on its own. pluginval is its
-      # release binary; clap-validator is built from the commit of its 0.4.1 release, which needs
-      # Rust 1.95 or later, hence the update.
+      # pluginval is its release binary; clap-validator is built from the commit of its 0.4.1
+      # release, which needs a recent stable Rust, hence the update.
       - name: Fetch plug-in validators
         if: steps.validators.outputs.cache-hit != 'true'
         run: |
@@ -371,12 +306,12 @@ jobs:
           path: tools/validators
           key: ${{ steps.validators.outputs.cache-primary-key }}
 
-      # --require: a validator that did not run fails the step rather than passing it. GUI tests are
-      # skipped; they open the WebView editor, which is not what this step checks.
-      # The LV2 is built here anyway (CONSPIRE_LV2 is on everywhere) and goes through pluginval like
-      # the VST3; until October 2026 it was validated on Linux only.
+      # --require: a validator that did not run fails the step. GUI tests are skipped; they open the
+      # WebView editor, which is not what this step checks. On Windows the bundles land in
+      # plugins/VST3 and plugins/CLAP; the LV2 bundle (PanelLV2) in plugins/ itself. pluginval checks
+      # the VST3 and the LV2, clap-validator the CLAP.
       - name: Validate the player plug-in (pluginval, clap-validator)
-        run: node tools/scripts/validate-plugins.mjs "build/native/CONspirePlayerVST_artefacts/Release/VST3/GAIA Validate.vst3" "build/native/CONspirePlayerVST_artefacts/Release/CLAP/GAIA Validate.clap" "build/native/CONspirePlayerVST_artefacts/Release/LV2/GAIA Validate.lv2" --require --skip-gui --report build/validation/report.json
+        run: node tools/scripts/validate-plugins.mjs "build/gaia/plugins/VST3/GAIA Validate.vst3" "build/gaia/plugins/CLAP/GAIA Validate.clap" "build/gaia/plugins/GAIA Validate.lv2" --require --skip-gui --report build/validation/report.json
 
       - name: Upload the validation report
         if: always()
@@ -386,14 +321,12 @@ jobs:
           path: build/validation/
           if-no-files-found: ignore
 
-      # always(), to show the hit rate of a build that failed — but only once sccache exists: a run
-      # that fails before the cache step would otherwise add a second, misleading error here.
+      # Only once sccache exists: a run that fails before the cache step would otherwise add a second,
+      # misleading error here. A new runner image (a new cl.exe) is a cold cache.
       - name: Compiler cache statistics
         if: always()
         run: |
           if (-not (Get-Command sccache -ErrorAction SilentlyContinue)) { "sccache was not set up in this run."; exit 0 }
           sccache --show-stats
-          # A cache key includes the compiler, so a new runner image (and with it a new cl.exe) is a
-          # cold cache. Printed beside the hit rate so a sudden 0% explains itself.
           $cl = (Get-Command cl.exe -ErrorAction SilentlyContinue).Source
           "Runner image $env:ImageOS $env:ImageVersion; cl.exe $(if ($cl) { (Get-FileHash $cl).Hash.Substring(0, 16) } else { 'not found' })"

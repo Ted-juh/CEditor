@@ -29,7 +29,7 @@ function withBridge(fn) {
   let token = 0;
   globalThis.window = {
     ...(previous ?? {}),
-    __JUCE__: { backend: {
+    __conspire__: { backend: {
       emitEvent: (name, payload) => sent.push({ name, payload }),
       addEventListener: (name, callback) => { listeners.set(name, [...(listeners.get(name) ?? []), callback]); return ++token; },
       removeEventListener: () => {},

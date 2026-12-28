@@ -1,4 +1,4 @@
-# co: Open Sound Control for ce.osc: the codec, our own UDP sockets and the service, with no framework.
+# co: Open Sound Control for ce.osc: the codec, our own UDP and TCP sockets and the service, with no framework.
 # A project of its own, as CE/core/value is:
 #
 #   cmake -S CE/core/osc -B build/osc -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -23,7 +23,7 @@ if (NOT TARGET cb_base)
 endif()
 find_package (Threads REQUIRED)
 
-add_library (co_osc STATIC src/OscCodec.cpp src/Udp.cpp src/OscService.cpp)
+add_library (co_osc STATIC src/OscCodec.cpp src/Udp.cpp src/Tcp.cpp src/OscService.cpp)
 target_include_directories (co_osc PUBLIC include)
 target_compile_features (co_osc PUBLIC cxx_std_20)
 target_link_libraries (co_osc PUBLIC cv_value cb_base PRIVATE Threads::Threads)

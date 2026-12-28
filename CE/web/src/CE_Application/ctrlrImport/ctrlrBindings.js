@@ -1,6 +1,6 @@
 // ctrlrBindings.js: what CtrlrX lets a panel's Lua call on the objects the stand-in draws but does not
-// reproduce (components, the canvas and its layers, the panel editor, a combo box's JUCE box, the
-// panel's resources, bubbles and animators), and on JUCE's String and StringArray.
+// reproduce (components, the canvas and its layers, the panel editor, a combo box's inner box, the
+// panel's resources, bubbles and animators), and on Ctrlr's String and StringArray.
 //
 // A method Ctrlr binds and the stand-in leaves undone is absorbed: it draws, shows or colours, and
 // nothing it does reaches the bytes, or, if it reads or moves a value (CTRLR_VALUE_METHODS) or works
@@ -12,7 +12,7 @@
 // each class_<...>("Name") and its .def / .property names, bases followed.
 
 export const CTRLR_BOUND = {
-  // juce::Component, as CtrlrX binds it (Source/Lua/JuceClasses/LComponents.cpp): every component,
+  // Component, as CtrlrX binds it (its Lua component bindings, LComponents.cpp): every component,
   // canvas, layer and combo box has these.
   component: [
     "addAndMakeVisible", "addChildAndSetID", "addChildComponent", "addComponentListener",
@@ -74,7 +74,7 @@ export const CTRLR_BOUND = {
     "setSourceSamplesPerThumbnailSample", "setStart", "setText", "setToggleState", "setValue",
     "setVerticalZoomFactor", "showTextEditor", "updateContent",
   ],
-  // juce::ComboBox beyond Component: what a combo's getOwnedComboBox() returns.
+  // ComboBox beyond Component: what a combo's getOwnedComboBox() returns.
   comboBox: [
     "addItem", "addItemList", "addListener", "addSectionHeading", "addSeparator", "changeItemText",
     "clear", "getItemId", "getItemText", "getJustificationType", "getNumItems", "getSelectedId",
@@ -114,7 +114,7 @@ export const CTRLR_BOUND = {
   bubble: [
     "getContentSize", "showAt",
   ],
-  // juce::String, as CtrlrX binds it (Source/Lua/JuceClasses/LCore.cpp). Text is data: a method
+  // String, as CtrlrX binds it (its Lua core bindings, LCore.cpp). Text is data: a method
   // the stand-in leaves undone is not reproduced, never drawing.
   string: [
     "append", "compare", "compareIgnoreCase", "compareNatural", "contains", "containsAnyOf",
@@ -131,7 +131,7 @@ export const CTRLR_BOUND = {
     "toLowerCase", "toUTF8", "toUpperCase", "trim", "trimCharactersAtEnd", "trimCharactersAtStart",
     "trimEnd", "unquoted", "upToFirstOccurrenceOf", "upToLastOccurrenceOf",
   ],
-  // juce::StringArray, the same way.
+  // StringArray, the same way.
   stringArray: [
     "add", "addArray", "addIfNotAlreadyThere", "addLines", "addTokens", "appendNumbersToDuplicates",
     "clear", "contains", "get", "indexOf", "insert", "joinIntoString", "minimiseStorageOverheads",

@@ -19,7 +19,7 @@ import { PROFILE, PARAMETERS, KNOWN, PATCH_SECTION, CALLS } from './support/patc
 import { patchPreludeBlock, BEGIN, END, COMMANDS } from '../../../tools/scripts/gen-patch-prelude.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 const NOW = '2026-10-27T20:00:00Z';
 const FLAT = Object.fromEntries(COMMANDS.map(([flat, command]) => [command, flat]));
 

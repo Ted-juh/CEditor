@@ -1,7 +1,7 @@
 // midiSettings.test.js — the MIDI page, and the reason it had to exist.
 //
-// The MIDI plumbing was never missing. DeviceProfileServiceMidiIO enumerates real ports with
-// juce::MidiOutput::getAvailableDevices(), opens them and sends. What was missing was any way to
+// The MIDI plumbing was never missing. The C++ device service lists the real ports (through
+// libremidi), opens them and sends. What was missing was any way to
 // reach it: three unlabelled dropdowns in the Device tab's toolbar, which did not work there
 // either. initDeviceProfileBridge registers the listener for the port-list reply and never asks for
 // the list; only Player.svelte ever called listMidiDestinations()/listMidiInputs(). So in the editor
@@ -24,7 +24,7 @@ import { readText } from './support/readText.mjs';
 import { fileURLToPath } from 'node:url';
 
 test('with no audio backend, the page says so instead of blaming the hardware', () => {
-  // Server-rendered, there is no window.__JUCE__ — the same situation as any browser build, where
+  // Server-rendered, there is no window.__conspire__ — the same situation as any browser build, where
   // every bridge call returns immediately and no port can ever be listed however much hardware is
   // attached. Reporting "no MIDI devices found" there would be a claim about the user's studio.
   const { body } = render(MidiSettings, { props: {} });

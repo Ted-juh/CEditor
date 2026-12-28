@@ -373,12 +373,12 @@ class Kit {
    * `notes()` taps `sendNoteBytes`, and `noteOutputFromBytes` publishes note-on and note-off and
    * nothing else — so a Panic button's CC 120/123/121, a Transport's clock, a Setlist's program
    * change and a Zone Splitter's controller forwarding all pass through that funnel INVISIBLY. The
-   * door they do all go through is `triggerRawMidiAction`, which hands bytes to the JUCE backend.
+   * door they do all go through is `triggerRawMidiAction`, which hands bytes to the program.
    * In a browser there is no backend and the call returns early, so one is stood in here and keeps
    * what it is handed. The same stub `browser-checks/midi.entry.js` has always used.
    *
    * Two conditions have to hold or the door never opens, and both are the product's rules rather
-   * than the harness's: JUCE has to look available, and the panel has to name EXACTLY ONE device
+   * than the harness's: the program has to look available, and the panel has to name EXACTLY ONE device
    * role — `resolveClockDevice` refuses to guess between two, and sends nothing at all if it
    * cannot tell. So a plain Slider carrying one binding is inserted to name the role, which is
    * also the honest setup: a panel that names no device has nowhere to send.
@@ -391,7 +391,7 @@ class Kit {
       'DeviceBindings.bindings': [{ id: 'wire0', deviceRole: role, parameterId: '', portId: '' }] });
     await this.page.evaluate(() => {
       window.__midiOut = [];
-      window.__JUCE__ = {
+      window.__conspire__ = {
         backend: {
           emitEvent(name, payload) { if (name === 'triggerRawMidiAction') window.__midiOut.push(payload); },
           addEventListener() { return 0; },
@@ -453,7 +453,7 @@ class Kit {
   /** Take the backend away again. `reopen()` reloads the page, which removes it anyway; this is for
    *  checks that carry on afterwards and should not be running against a half-real bridge. */
   async unwire() {
-    await this.page.evaluate(() => { delete window.__JUCE__; window.__midiOut = []; });
+    await this.page.evaluate(() => { delete window.__conspire__; window.__midiOut = []; });
     await this.settle(120);
   }
 

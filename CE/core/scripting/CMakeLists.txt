@@ -30,6 +30,10 @@ set (THIRDPARTY "${CMAKE_CURRENT_SOURCE_DIR}/../../thirdparty")
 if (NOT TARGET cv_value)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../value" value)
 endif()
+# cb/Text.h and cb/Values.h, shared with HoSTage.
+if (NOT TARGET cb_base)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../base" base)
+endif()
 
 # ---------------------------------------------------------------------------------------------
 # Lua 5.4 and sol2, fetched as the root CMakeLists.txt fetches them (same sources, same tags).
@@ -69,7 +73,7 @@ add_library (conspire_scripting STATIC
 target_include_directories (conspire_scripting PUBLIC src)
 target_compile_features (conspire_scripting PUBLIC cxx_std_20)
 target_compile_definitions (conspire_scripting PUBLIC CONSPIRE_SCRIPTING=1 SOL_ALL_SAFETIES_ON=1)
-target_link_libraries (conspire_scripting PUBLIC cv_value sol2::sol2 lua_static PRIVATE conspire_scripting_choc)
+target_link_libraries (conspire_scripting PUBLIC cv_value cb_base sol2::sol2 lua_static PRIVATE conspire_scripting_choc)
 find_package (Threads REQUIRED)
 target_link_libraries (conspire_scripting PUBLIC Threads::Threads)
 if (MSVC)
@@ -106,7 +110,7 @@ if (CONSPIRE_SCRIPTING_TESTS)
     add_executable (CONspireMidiInDecoderCoreTests tests/MidiInDecoderTests.cpp)
     target_link_libraries (CONspireMidiInDecoderCoreTests PRIVATE conspire_scripting)
     add_test (NAME MidiInDecoder COMMAND CONspireMidiInDecoderCoreTests
-              "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/midiInCases.json")
+              "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/midiInCases.json")
 
     if (CONSPIRE_PYTHON)
         add_executable (CONspirePythonScriptCoreTests tests/PythonScriptEngineTests.cpp)

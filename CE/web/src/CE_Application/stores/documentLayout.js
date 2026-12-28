@@ -28,7 +28,7 @@
 //
 // Everything outside `controls` and `drawings` keeps JSON.stringify's own layout, byte for byte. Readers are not
 // affected at all: this is whitespace, and every reader — deserializePanel, the exporters, the
-// plug-in's juce::JSON::parse — skips it.
+// plug-in's JSON parser — skips it.
 
 const INDENT = '  ';
 

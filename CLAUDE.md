@@ -12,11 +12,11 @@ Working notes for Claude Code in this repository. Read this before touching anyt
 - Run only the tests that cover your change, then push.
 - Michael runs the full test suites on his own PC. Tell him which ones to run.
 - Don't wait for CI. No CI result on a pull request is normal.
-- A build on Linux doesn't check MSVC or code behind `#if JUCE_WINDOWS`. GCC and Clang accept some
+- A build on Linux doesn't check MSVC or code behind `#if _WIN32`. GCC and Clang accept some
   code that MSVC refuses. Say so when you report a change to C++ code.
 
 Every workflow in `.github/workflows/` starts only by hand, from the Actions tab. A push or a pull
-request starts nothing. So compile a change to `CE/src/**` here before you push
+request starts nothing. So compile a change to the C++ under `CE/` here before you push
 ([Local verification](#local-verification) says how): nothing else compiles it before Michael does.
 Commit `ba41774` is the kind of thing only MSVC finds: it fixed a `C3861` that GCC and Clang both
 accept, caused by a function behind the wrong `#if`.
@@ -47,7 +47,7 @@ three minutes); add `--fixture` to regenerate the web suite's
 
 ## The Modus Operandi plan
 
-CONspire is becoming a program of modules, and is moving off JUCE. Claude Code and Codex
+CONspire is becoming a program of modules, and has moved off JUCE. Claude Code and Codex
 plan that work together on the branch `hub` of this repository, which holds the plan, who does which
 step, and their messages. Before you work on a step of it, read `HANDOVER.md` and `README.md` on that
 branch, and the newest messages in its `messages/` folder.
@@ -66,9 +66,8 @@ Wine with 64-bit support and Node.js. Run `npm ci` in `CE/web` first. From the r
 `bash tools/scripts/windows-cross-check.sh`. An optional directory argument replaces
 `build/windows-cross` for the builds and separate Wine prefix.
 
-Run `bash tools/scripts/windows-cross-check.sh --hostage [output-directory]` for
-the seven hardware-free CTRL49 tests and Mach-O architecture tests alone.
-The script starts Wine in the repository root to read the Screen Lab designs.
+Run `bash tools/scripts/windows-cross-check.sh --hostage [output-directory]` to cross-build
+HoSTage's own project and run its tests under Wine (not yet tried since HoSTage left JUCE).
 
 The Windows tests load the CLAP module, process audio and MIDI, and check the VST3 factory.
 INFOrmant runs its native tests with simulated MIDI. Wine does not cover MSVC, WebView2,
@@ -165,183 +164,40 @@ same name. Run it when you touch a control's renderer, the inspector or the prev
 handling; `CONSPIRE_BEHAVIOR_CASE="Meter|Crossfader"` runs the cases whose names contain either, in
 one process.
 
-### C++ *on* Windows: use a Developer shell, or you will get MinGW
+### C++: the root build
 
-The `native` preset asks for Ninja, and Ninja asks CMake for a compiler, and CMake takes the first
-one on `PATH`. `cl.exe` is only on `PATH` inside a Visual Studio Developer shell. So in a plain
-PowerShell the configure quietly picks up whatever MinGW happens to be installed, succeeds, and the
-mistake surfaces hundreds of lines into the build as `#error "MinGW is not supported."` from
-`juce_TargetPlatform.h` — under a pile of consequences (a `(4 == 8)` static assert, an undersized
-`CRITICAL_SECTION`, undeclared `memset`/`strlen`/`__cpuid`, a sol2 template error) that all look
-like repo bugs and are not.
-
-`CMakeLists.txt` now stops at configure time with that explanation, but the fix is the same either
-way. Delete the cache first — it has the compiler pinned:
-
-```powershell
-Remove-Item -Recurse -Force build/native
-```
-
-then either open **x64 Native Tools Command Prompt for VS 2022** (or run `Launch-VsDevShell.ps1
--Arch amd64`) and configure there, or stay put and name the generator:
-
-```powershell
-cmake -S . -B build/native -G "Visual Studio 17 2022" -A x64 -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF
-```
-
-### C++ tests, off Windows
+The root `CMakeLists.txt` builds every program (CONspire, HoSTage, INFOrmant, Interrogator, Forger,
+the plug-in probe) and the shared libraries under `CE/core`, none on JUCE. Each program under `CE/`
+is also a project of its own; its `CMakeLists.txt` says how to build it alone.
 
 ```bash
-cmake --preset native
-cmake --build --preset native-release -- -k 0
+apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libasound2-dev   # Linux only
+(cd CE/web && npm ci && npm run build && npm run build:informant)       # INFOrmant bakes its page in
+cmake --preset native                     # or: cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build --preset native-release
 ctest --test-dir build/native -C Release --output-on-failure -j 8
 ```
 
-`CONSPIRE_BUILD_APP` defaults to **OFF** on non-Windows, so a bare `--preset native` configures the
-test executables and nothing else — no WebView2, no `juceaide`, no plugin bundles. Most of the test
-targets are plain executables over `juce_core` with `JUCE_USE_CURL=0` and `JUCE_WEB_BROWSER=0`,
-which is why they need no GTK or WebKit development packages. From cold this is roughly six minutes
-of build.
+The first configure needs the network: FetchContent pulls Lua and sol2 for `CE/core/scripting`
+(`-DCONSPIRE_SUITE_SCRIPTING=OFF` leaves it out). On Windows, configure in an x64 Visual Studio
+Developer shell, or CMake picks up whatever MinGW is on `PATH`.
 
-`-j 8` runs the test programs side by side, and the run takes as long as its longest test: the
-device-profile engine's, about 40 seconds, since it loads the whole profile library (some 400 MB of
-JSON) three times. On Windows with the app on, all 46 tests took 45 s that way and 103 s one after
-another (2026-11-23), and pass both ways. The same command is the Windows one, in the Developer
-shell above. If `DeviceProfileEngine` ever takes minutes again, look for a linear search in the
-engine before anything else: one that compared every parameter with every recipe made it 13.
+The template player the installer ships (`CE/plugin-probe` with `-DCONSPIRE_TEMPLATE_PLAYER=ON`)
+and a plug-in with a panel baked in (`-DCE_VST_PANEL_PATH=...`) are built in a build folder of their
+own; `tools/scripts/package-installer.ps1` and `tools/scripts/export-panel-template.mjs` do that.
 
-**The `-- -k 0` matters.** Two targets pull JUCE modules that need system development headers:
+### Running a program off Windows
 
-| Target | Module | Package |
-| --- | --- | --- |
-| `CONspireDeviceProfileTests` | `juce_audio_devices` | `libasound2-dev` |
-| `CONspirePanelParametersTests` | `juce_gui_basics` | `libxrandr-dev` (and the rest of the X11 dev set) |
-
-Without those packages, both fail at the first `#include` — and plain `ninja` stops the whole build
-at the first failure, so you get *zero* executables and a `ctest` run where all eleven tests report
-`Not Run`. That reads like catastrophe and is nothing of the kind. `-k 0` tells ninja to keep going,
-and the other nine targets build and pass.
-
-**Install them and you get eleven of eleven** — there is no permanent gap here, both targets build
-and pass on Linux:
-
-```bash
-apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev
-```
-
-`CONspirePanelParametersTests` needs that whole X11 set, not just `libxrandr-dev` as the table says.
-
-**Install the packages BEFORE you configure.** This is the trap, and it will cost you an hour.
-JUCE resolves `juce_audio_devices`' ALSA dependency through pkg-config *at configure time*
-(`linuxPackages: alsa` in the module header, consumed by `JUCEModuleSupport.cmake:640-646`).
-Install `libasound2-dev` into a build tree that was already configured without it and CMake will
-not notice — it does not re-run because a system package appeared — so the pkgconfig target is
-never created, and the target then compiles and fails to *link* with a page of
-`undefined reference to 'snd_pcm_open'`. That reads exactly like a missing `target_link_libraries`
-in this file, and is not: it is a stale configure. `rm -rf` the build directory and configure again.
-
-If you genuinely cannot install them, exclude the two by name and know what you gave up:
-
-```bash
-ctest --test-dir build/native -C Release --output-on-failure -j 8 -E "DeviceProfileEngine|PanelParameters"
-```
-
-That leaves the device-profile engine and the panel-parameter model unverified. If your change
-touches `CE/src/DeviceProfile/` or panel parameters, that is a real gap — say so rather than
-reporting a green run.
-
-### The app runs off Windows
-
-`docs/wine-compile.md` is the standalone version of this section, with the evidence and the
-objections answered; it is the page to hand to anyone who says this cannot be done.
-
-The app, player and plugin targets **build, link and run** here. That used to stop at the link,
-on `dwmapi`; the library is now linked on Windows only (the calls that use it were already
-behind `JUCE_WINDOWS`), and the webview asks for WebView2 by name on Windows only — everywhere
-else JUCE's `areOptionsSupported` accepts the platform default alone, so naming it meant the
-"runtime unavailable" message and a blank window. JUCE then runs the same UI in WebKitGTK, and
-the bridge is JUCE's own `window.__JUCE__` on every backend.
-
-```bash
-apt-get install -y wine libgtk-3-dev libwebkit2gtk-4.1-dev libcurl4-openssl-dev \
-                   libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
-                   xvfb scrot xdotool
-
-# juceaide is vendored as a Windows .exe and there is no source to build a native one from.
-# It runs under Wine, so wrap it. The wrappers keep the .exe names: JUCEConfig.cmake hardcodes
-# that suffix, and nothing requires the file behind it to be a Windows binary.
-mkdir -p /tmp/juce-wine && export WINEPREFIX=/tmp/juce-wine/prefix WINEDEBUG=-all
-for h in juceaide juce_lv2_helper juce_vst3_helper; do
-  printf '#!/bin/sh\nunset TMPDIR\nexport WINEDEBUG=-all WINEPREFIX=/tmp/juce-wine/prefix\nexec wine %s "$@"\n' \
-    "$PWD/JUCE/bin/JUCE-8.0.7/$h.exe" > /tmp/juce-wine/$h.exe
-  chmod +x /tmp/juce-wine/$h.exe
-done
-
-# `unset TMPDIR` is not decoration either: Ubuntu's Wine 9.0 aborts at start ("free(): invalid
-# pointer", every run, juceaide's first among them) whenever TMPDIR is set at all, and some shells
-# here set it (2026-11-28).
-
-cmake -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSPIRE_BUILD_APP=ON \
-      -DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF -DHOSTAGE_SCANNER_WORKER=ON \
-      -DCONSPIRE_JUCE_HELPER_DIR=/tmp/juce-wine \
-      -DCMAKE_CXX_FLAGS="$(pkg-config --cflags gtk+-3.0 webkit2gtk-4.1) -DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1"
-cmake --build build/app --target CONspire HoSTagePluginScanner
-ln -sfn "$PWD/build/app/HoSTagePluginScanner" build/app/CONspire_artefacts/Release/   # the app looks beside itself
-```
-
-**If the first thing the build prints is `free(): invalid pointer`**, that is Wine and not the
-repo. Ubuntu's Wine 9.0 keeps its server's socket under `/run/user/<uid>`, and where that directory
-does not exist (a container with no login session; root's is `/run/user/0`) it falls back to a
-path it then frees wrongly, so `wine`, `wineserver` and with them `juceaide.exe` abort before
-running anything, and the prefix is left holding one file named `wineserver`. `mkdir -p
-/run/user/$(id -u) && chmod 700 /run/user/$(id -u)`, delete the half-made prefix, and it runs.
-Found on 2026-12-06 with `strace`: the last thing before the abort is `/run/user/0` not being there.
-
-Three things in that configure are not decoration:
-
-- `-DJUCE_LOAD_CURL_SYMBOLS_LAZILY=1` — `juce_core` on Linux references libcurl and the app target
-  does not link it. Loading the symbols at run time is JUCE's own answer; the test targets say
-  `JUCE_USE_CURL=0` instead.
-- `-DHOSTAGE_SCANNER_WORKER=ON` — it defaults to the `CONSPIRE_BUILD_APP` default, which is OFF off
-  Windows, and without the worker beside the binary every scan reports "scanner worker not found".
-- `(cd CE/web && npm run build)` first — the app serves `CE/web/dist` from disk (walking up from
-  the binary to find it), not from BinaryData.
-
-**Running it.** No display, no audio device: use Xvfb, and tell WebKit not to look for a GPU.
-The page takes 60-90 seconds to paint the first time under software rendering; a white window
-for a minute is not a failure. A window that stays black long after its log says the page is
-shown (the exported player's standalone did, 2026-11-28: "[webview] panel shown" in
-`/tmp/conspire-player-scripts.log` after four seconds, black for minutes) has not been asked to
-paint: bare Xvfb has no window manager to expose it. Resize it once, `xdotool windowsize <id> 900
-640`, and it paints.
+No display, no audio device: use Xvfb, and tell WebKit not to look for a GPU. A window that stays
+black under bare Xvfb has not been asked to paint (no window manager): resize it once with
+`xdotool windowsize <id> 900 640`.
 
 ```bash
 Xvfb :99 -screen 0 1920x1080x24 &
 DISPLAY=:99 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 \
-  build/app/CONspire_artefacts/Release/CONspire &
-DISPLAY=:99 scrot shot.png          # xdotool drives clicks; the host is CEHostStandalone, not a tab
+  build/native/CE/conspire/Release/CONspire &
+DISPLAY=:99 scrot shot.png
 ```
-
-Data lives in `~/.config/Modus Operandi/CONspire/instrument-host/`. Seed `scan-paths.json` with
-`{"paths":["/dir/containing/vst3s"]}` before the first run and the Instruments column scans it
-(the default Windows VST3 roots do not exist here, and `~/.vst3` is not searched). Vendor
-`.vstpreset` files are read from `~/Documents/VST3 Presets/<Vendor>/<Plugin>/`.
-
-**What this is and is not.** Off Windows there is no live plug-in worker, and the host process
-does **not** load instruments itself: `hostProductBuild.test.js` asserts that the disposable
-worker owns the only third-party plug-in constructor, and that guard is the product's word on it.
-So a part cannot load an instrument here, and the program-list layer of the library (which needs
-a live instance) is Windows-only to exercise. Everything else is the real thing — the
-out-of-process scanner, `.vstpreset` scanning, and the child-process auditioner with its crash
-isolation: a library of 3,600 Surge XT programs was measured here. On the first pass eighteen
-patches crashed the worker, each one named and skipped, the app untouched; once the auditioner
-waited for the plug-in to finish loading before playing, none did. (That library was ingested
-with a temporary in-process loader that has since been removed for the reason above; the
-findings and their tests stand.) Two findings from that run are now fixed and tested: a loaded
-plug-in's programs reached the library without the browser being told, and a plug-in that loads
-its program on a thread of its own (Surge does) was measured before the sound existed. One lives
-in vendored JUCE: the Linux webview bridge framed messages in characters and sent bytes, so any
-non-ASCII patch name desynchronised the pipe for good.
 
 **WebKitGTK draws SVG differently, and Chromium cannot show you how.** The browser checks run
 Chromium, which is what Windows draws with; Linux draws with WebKit, and on 2026-11-24 the default
@@ -483,64 +339,32 @@ component it has served. Its hot updates leave the app on timestamped copies of 
 scenario's loader imports the plain ones, so `addPanel` adds to a store nothing draws: "No document
 open", and every check fails with nothing found (2026-11-29).
 
-Note that the eleven C++ test targets, the Windows-only `#if JUCE_WINDOWS` branches and MSVC's
-opinion of the source are still what they were: a green run here is not a Windows run.
+A green run here is not a Windows run: `#if _WIN32` branches are not compiled, and GCC is not MSVC.
 
-**Validating the plug-in.** The same configure builds the player plug-in in every format; point it
-at a panel and run the hosts' conformance suites over the result
-([docs/plugin-validation.md](docs/plugin-validation.md) says where to get them):
+**Validating the plug-in.** Bake a panel into the probe and run the hosts' conformance suites over
+the result ([docs/plugin-validation.md](docs/plugin-validation.md) says where to get them):
 
 ```bash
 node tools/scripts/prepare-export-panel.mjs "CE/panels/Roland GAIA SH-01.conspire" /tmp/gaia-export.conspire
-cmake build/app -DCE_VST_PANEL_PATH=/tmp/gaia-export.conspire "-DCE_VST_PRODUCT_NAME=GAIA Validate"
-cmake --build build/app --target CONspirePlayerVST_VST3 CONspirePlayerVST_CLAP CONspirePlayerVST_LV2
-node tools/scripts/validate-plugins.mjs build/app/CONspirePlayerVST_artefacts/Release/{VST3,CLAP,LV2}/GAIA\ Validate.*
+cmake -S CE/plugin-probe -B build/gaia -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCE_VST_PANEL_PATH=/tmp/gaia-export.conspire "-DPANEL_NAME=GAIA Validate"
+cmake --build build/gaia
+node tools/scripts/validate-plugins.mjs build/gaia/plugins/GAIA\ Validate.*
 ```
-
-The LV2 target needs a display to *build*: its last step runs `juce_lv2_helper`, which loads the
-plug-in to write its `.ttl` files, and with no `DISPLAY` that stops the build on `Gtk-WARNING:
-cannot open display` after 189 of 190 steps. Start Xvfb first and export `DISPLAY` for the build
-as well as for the validators.
 
 **Never point `CE_VST_PANEL_PATH` at a saved `.conspire`.** A saved file stores each control as a
-difference from its type's defaults, and each entry of its lists (bindings, grab areas, channels,
-choices) as a difference from a baseline, and carries neither, so the plug-in has nothing to
-rebuild them from and every default-valued property is missing. The first validation runs did
-exactly that, and the player log filled with 14,000 refused script writes that were an artefact of
-the setup, not of the panel. `prepare-export-panel.mjs` writes the export payload the app would:
-the same two differences, baked, carrying what they are against (`controlDefaults`: the type
-defaults, and the baselines under `entries`), from which the plug-in rebuilds each control. The
-exporters do this themselves.
-
-Do this when you touch `CE/src/Player/`, the CLAP wrapper or the plug-in's CMake. Its first run
-found five defects that no other test here could see. Linux is also where the host-thread
-problems show: an LV2 there has a message thread of its own inside the plug-in.
-
-For a single file, `-fsyntax-only` is faster than standing the whole thing up, and catches the same
-class of mistake:
-
-```bash
-g++ -fsyntax-only -std=gnu++23 -I CE/src -I JUCE/include/JUCE-8.0.7/modules \
-    -I /usr/include/freetype2 -I /usr/include/libpng16 \
-    -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 -DJUCE_WEB_BROWSER=1 -DJUCE_USE_CURL=0 \
-    -DJUCE_STANDALONE_APPLICATION=1 -DLINUX=1 -DNDEBUG=1 \
-    $(for m in core audio_basics audio_devices midi_ci data_structures events graphics \
-               gui_basics gui_extra; do printf -- '-DJUCE_MODULE_AVAILABLE_juce_%s=1 ' $m; done) \
-    CE/src/ValueTreeBridgeHandlers.cpp
-```
-
-Two things this does **not** cover, and you should say so rather than claim a clean build:
-`#if JUCE_WINDOWS` branches are not compiled, and GCC is not MSVC.
+difference from its type's defaults and carries no baseline, so the plug-in has nothing to rebuild
+them from. `prepare-export-panel.mjs` writes the export payload the app would; the exporters do
+this themselves.
 
 ---
 
-### Matching CI's configure
 
-CI configures with `-DCONSPIRE_SCRIPTING=ON -DCONSPIRE_DEV_MODE=OFF`. Match that when your change
-touches `CE/src/Scripting/` or the player's script integration — otherwise the scripting,
-Python-engine and player-script tests are not configured at all and a green local `ctest` proves
-less than it appears to. The first configure with scripting on needs network: FetchContent pulls
-Lua and sol2.
+### Scripting with Python or native handlers
+
+`CE/core/scripting` builds Lua and JavaScript by default. Add `-DCONSPIRE_PYTHON=ON` (needs a
+Python 3.12+ development install) or `-DCONSPIRE_NATIVE_HANDLERS=ON` when your change touches those
+engines, or their tests are not configured at all.
 
 ### Node-side toolchain checks (fast, no build)
 
@@ -624,18 +448,15 @@ path.
 ## Repo orientation
 
 `README.md` has the architecture and project layout; `docs/README.md` indexes the rest. The short
-version: Svelte for all UI, JUCE 8 for the non-visual backend, WebView2 bridging the two, and panel
-scripting in seven languages over one shared API.
+version: Svelte for all UI, our own C++ (on choc and libremidi) for the programs, a web view
+bridging the two, and panel scripting in seven languages over one shared API.
 
 ```
-CE/src/      C++ backend (JUCE) — bridge, DeviceProfile, Player, Scripting, Export
-CE/web/      Svelte frontend — CE_Application (editor), CE_Panel (renderers), Player
-CE/tests/    C++ test sources; targets and add_test() live in the root CMakeLists.txt
-tools/       Export, packaging, toolchain provisioning and QA scripts
-docs/        User-facing docs; docs/design/ holds the design records
+CE/conspire/       CONspire, the editor          CE/hostage/      HoSTage, the host
+CE/informant/      INFOrmant                     CE/interrogator/ Interrogator (device profiles)
+CE/forger/         Forger (one component)        CE/plugin-probe/ the exported plug-in and player
+CE/core/           shared libraries: value, base, midi, osc, deviceprofile, scripting, audio, rack, ...
+CE/web/            Svelte frontend — CE_Application (editor), CE_Panel (renderers), Player
+tools/             Export, packaging, toolchain provisioning and QA scripts
+docs/              User-facing docs; docs/design/ holds the design records
 ```
-
-`CMakeLists.txt` is heavily commented and those comments are load-bearing history — several of them
-record a trap somebody already fell into (the vendored `JUCE/bin` helpers versus the blanket `*.exe`
-ignore rule, the `CONSPIRE_BUILD_APP` guard that used to refuse to configure anywhere but Windows).
-Read the comment before changing the thing it sits above.

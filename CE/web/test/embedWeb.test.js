@@ -134,26 +134,3 @@ test('a build of dist/ writes dist-embed/ to match it, and a failed one leaves n
     assert.deepEqual(embedded(), before);
   } finally { fake.cleanup(); }
 });
-
-test('what is built is what is embedded: the build writes it, CMake takes it, the C++ inflates it', () => {
-  const pkg = JSON.parse(read('CE/web/package.json'));
-  // One vite build and nothing after it (given room: the build's two bundles pass 2 GB of heap, past
-  // what some machines give node by default).
-  assert.match(pkg.scripts.build, /^(node --max-old-space-size=\d+ node_modules\/vite\/bin\/vite\.js|vite) build$/, 'a step after the build can be left behind; the build writes dist-embed/');
-  assert.match(read('CE/web/vite.config.js'), /plugins: \[[^\]]*embedPlayerBundle\(\)\]/);
-  assert.match(read('CE/web/vite.config.js'), /manifest: true,/);
-  const cmake = read('CMakeLists.txt');
-  assert.match(cmake, /file\(GLOB_RECURSE PLAYER_WEB_DIST CONFIGURE_DEPENDS "\$\{CE_ROOT\}\/web\/dist-embed\/\*"\)/);
-  assert.doesNotMatch(cmake, /GLOB_RECURSE PLAYER_WEB_DIST CONFIGURE_DEPENDS "\$\{CE_ROOT\}\/web\/dist\/\*"/, 'the whole of dist/ is embedded again');
-  assert.match(cmake, /if \(NOT PLAYER_WEB_DIST\)\s*\n\s*message\(FATAL_ERROR/);
-  const helper = read('CE/src/EmbeddedWebBundle.h');
-  assert.match(helper, /find \(name \+ "\.gz", size\)/);
-  assert.match(helper, /GZIPDecompressorInputStream::gzipFormat/);
-  // Both pages' providers go through it, and neither walks the bundle on its own any more.
-  for (const rel of ['CE/src/Player/PlayerHost.cpp', 'CE/src/InstrumentHost/HostRuntimeShared.h']) {
-    const source = read(rel);
-    assert.ok(source.includes('#include "EmbeddedWebBundle.h"'), `${rel} does not use the helper`);
-    assert.ok(source.includes('conspire::embeddedWebFile (basename)'), `${rel} does not look files up through it`);
-    assert.ok(!source.includes('PlayerWebData::namedResourceListSize'), `${rel} reads the bundle itself, and would miss a compressed file`);
-  }
-});

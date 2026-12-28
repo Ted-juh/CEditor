@@ -96,10 +96,10 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('CMakeLists.txt', 'project(CEditor VERSION 0.3.2)').group, 'version');
   assert.equal(one('CE/web/vite.config.js', String.raw`cmake.match(/project\s*\(\s*CEditor\s+VERSION\s+([0-9.]+)\s*\)/)`).group, 'version');
   assert.equal(one('tools/scripts/package-installer.ps1', String.raw`-Pattern 'project\s*\(\s*CEditor\s+VERSION'`).group, 'version');
-  assert.equal(one('CE/src/Export/PanelIdentitySidecar.h', 'juce::String vendor = "Tedjuh";').group, 'plugin-identity');
+  assert.equal(one('CE/src/Export/PanelIdentitySidecar.h', 'std::string vendor = "Tedjuh";').group, 'plugin-identity');
   assert.equal(one('CE/web/src/CE_Application/utils/exportIdentity.js', "const VENDOR = 'Tedjuh';").group, 'plugin-identity');
   assert.equal(one('tools/installer/CEditor.iss', 'AppId={{CEditor-1234}').group, 'installer-appid');
-  assert.equal(one('CE/src/Main.cpp', 'getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("CEditor")').group, 'data-folders');
+  assert.equal(one('CE/src/Main.cpp', 'auto dir = dataRoot().getChildFile ("CEditor")').group, 'data-folders');
   assert.equal(one('.github/workflows/ci.yml', '$env:CEDITOR_TEST_JOBS = 3').group, 'workflows');
   const line = '         COMMAND CEditorInstrumentHostServiceTests $<TARGET_FILE:CEditorScannerStub>)';
   assert.ok(surveyFile('CMakeLists.txt', line).every((h) => h.group !== 'data-folders'), 'a target named after the host is not its folder');
@@ -109,7 +109,7 @@ test('each kind of place gets the verdict the plan gives it', () => {
   assert.equal(one('CE/web/src/x.js', "type: 'ceditor-controlset'").group, 'file-format');
   const worker = one('CMakeLists.txt', 'add_executable(CEditorPluginWorkerProtocolTests');
   assert.deepEqual([worker.verdict, worker.group], ['cant-tell', 'hostage-only']);
-  assert.equal(one('CMakeLists.txt', 'juce_add_gui_app(CEditor').verdict, 'must-change');
+  assert.equal(one('CMakeLists.txt', 'add_executable(CEditor').verdict, 'must-change');
   assert.equal(one('LICENSE', 'Copyright (c) Tedjuh').verdict, 'cant-tell');
   assert.equal(one('CE/web/scripts/festivalKit.js', "export const FILM_KIND = Object.freeze({ seed: 'ceditor-film', script: 'film' });").verdict,
     'must-not-change', 'a hash seed keeps every id made from it');
@@ -138,11 +138,11 @@ test('the summary counts a form found escaped under its plain spelling', () => {
   assert.doesNotMatch(out, /\\\./, 'no escaped form in the table');
 });
 
-test('the survey of the repository finds no hit in JUCE or third-party code, and no reserved name', () => {
+test('the survey of the repository finds no hit in third-party code, and no reserved name', () => {
   const hits = survey(repo);
   // After the rename only the protected hits remain (the address, the rename tools), so: some.
   assert.ok(hits.length > 0, 'it does find the old names');
-  assert.ok(hits.every((h) => !/^(JUCE|CE\/thirdparty)\//.test(h.file)));
+  assert.ok(hits.every((h) => !/^CE\/thirdparty\//.test(h.file)));
   assert.deepEqual(hits.filter((h) => h.reserved).map((h) => h.renamed), []);
   assert.ok(hits.every((h) => ['must-change', 'must-not-change', 'cant-tell'].includes(h.verdict) && h.reason),
     'every hit has a verdict and a reason');
@@ -200,7 +200,7 @@ test('dated records keep the old data folder while current instructions and code
 
 test('the six HoSTage references to the old product survive the rename', () => {
   for (const [file, sentence] of [
-    ['CE/src/InstrumentHost/HostageManifest.h', 'the HoSTage inside CEditor shipped with, so the old one can be found'],
+    ['CE/hostage/src/HostageManifest.h', 'the HoSTage inside CEditor shipped with, so the old one can be found'],
     ['CE/web/test/hostageCreator.test.js', 'The HoSTage that left CEditor (Modus Operandi step 6) installs as a new program'],
     ['CE/web/test/hostageCreator.test.js', 'not the id the HoSTage inside CEditor shipped with'],
     ['tools/installer/HostProductTemplate.iss', 'not where the HoSTage inside CEditor did, so neither'],

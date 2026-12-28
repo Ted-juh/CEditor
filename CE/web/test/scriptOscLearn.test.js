@@ -16,7 +16,7 @@ import { oscControlBinding, parseOscTargets } from '../src/CE_Application/utils/
 
 async function withPanel(run, binding = {}) {
   const sent = [];
-  globalThis.window = { __JUCE__: { backend: {
+  globalThis.window = { __conspire__: { backend: {
     emitEvent: (name, payload) => sent.push([name, payload]),
     addEventListener: () => 0, removeEventListener: () => {},
   } } };

@@ -40,7 +40,7 @@
   import { activeMidiControlBindings, matchesMidiControl, midiControlValue } from './CE_Application/utils/midiControlBindings.js';
   import { EMPTY_NRPN_STATE, applyNrpnEvents } from './CE_Application/utils/nrpn.js';
   import { expressionEventsFromHex } from './CE_Application/utils/midiNoteInput.js';
-  import { getDeviceSessionState } from './CE_Application/bridge/bridge.js';
+  import { getDeviceSessionState, onDeviceRoleMappingSet } from './CE_Application/bridge/bridge.js';
   import { listMidiDestinations, listMidiInputs, listDeviceProfiles, listProfileParameters, onMidiInputMessage, onSysexInputMessage, triggerRawMidiAction } from './CE_Application/bridge/bridge.js';
   // The GAIA-specific inbound maps this used to decode with. Now only a fallback for the window
   // before the profile source arrives — see the index below, which covers any profile.
@@ -78,6 +78,15 @@
   // BEFORE the window opens. On open we ADOPT that restored port (show it in the dropdown, don't
   // re-map) so the SH-01 selection survives a project reload instead of resetting to Preview Only.
   let mappingAdopted = false;
+  let liveOutput = null;  // standalone only, retained while disconnected
+  let waitingForOutput = $state('');
+  let outputRequest = 0;
+  let pendingOutput = $state.raw(null);
+  let failedOutput = $state.raw(null);
+  let pendingInput = $state.raw(null);
+  let failedInput = $state.raw(null);
+  let availableOutputs = $derived(ports.filter((p) => p.type === 'hardwareOutput'
+    && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? '')));
   let currentSession = {};
 
   // --- Total Recall S2: the restore question ---
@@ -452,34 +461,125 @@
     }, 600);
   });
 
-  function mapRole() {
+  function pairedInput(dest) {
+    if (dest.type !== 'hardwareOutput') return null;
+    const inputs = inPorts.filter((p) => p.type === 'hardwareInput');
+    const similar = (p) => p.name && dest.name && (p.name.includes(dest.name) || dest.name.includes(p.name));
+    // Plugin hosts supply display names only. Preserve their existing matching order.
+    if (!dest.portIdentity) return inputs.find((p) => p.name === dest.name) ?? inputs.find(similar);
+
+    // Standalone clients can publish identical display names. Never open a different
+    // client's input or guess between equally good candidates. WinMM client names
+    // can be empty, in which case only port and display names distinguish inputs.
+    const candidates = inputs.filter((p) => p.portIdentity && p.portDevice === dest.portDevice);
+    let matches = candidates.filter((p) => p.portIdentity === dest.portIdentity);
+    if (!matches.length) matches = candidates.filter((p) => p.name === dest.name);
+    if (!matches.length) matches = candidates.filter(similar);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  function mapRole({ refreshInputs = false, retry = false } = {}) {
     const dest = ports.find((p) => p.id === selectedOut)
       ?? { type: 'previewOnly', id: 'previewOnly', name: 'Preview Only' };
-    // Pair the matching hardware INPUT (same device name) so the panel can follow the synth
-    // (bidirectional): turning a knob on the hardware sends MIDI back in on this port.
-    const input = (dest.type === 'hardwareOutput'
-      ? inPorts.find((p) => p.type === 'hardwareInput' && p.name === dest.name)
-        ?? inPorts.find((p) => p.type === 'hardwareInput'
-          && (p.name?.includes(dest.name) || dest.name?.includes(p.name)))
-      : null)
-      ?? { type: 'none', id: 'none', name: 'No MIDI Input' };
-    // Updates the role mapping AND tells C++ to open the MIDI output + input (setDeviceRoleMapping).
-    mapDeviceRole(deviceRole, profileId, { midiDestination: dest, midiInput: input });
+    const input = pairedInput(dest) ?? { type: 'none', id: 'none', name: 'No MIDI Input' };
+    // The standalone lists both directions after every device notification.
+    // Compare against the accepted mapping, so a failed open can still retry.
+    if (refreshInputs && dest.portIdentity) {
+      const active = currentSession?.[deviceRole];
+      const samePort = (a, b) => a?.type === b.type && a.id === b.id && a.portIdentity === b.portIdentity;
+      if (active?.profileId === profileId && samePort(active.midiDestination, dest)
+          && samePort(active.midiInput, input)) {
+        failedInput = pendingInput = null;
+        return;
+      }
+      if (samePort(pendingInput?.input, input) || (!retry && samePort(failedInput?.input, input))) return;
+      pendingInput = { input, requestId: 'player-input-' + (++outputRequest) };
+    } else {
+      failedInput = pendingInput = null;
+    }
+    if (dest.portIdentity && !refreshInputs) {
+      pendingOutput = { port: dest, input, requestId: 'player-output-' + (++outputRequest) };
+    }
+    // Standalone saves accepted mappings natively. Writing the editor settings
+    // here also echoes the request back to the driver, which may be exclusive.
+    mapDeviceRole(deviceRole, profileId, {
+      requestId: pendingOutput?.requestId ?? pendingInput?.requestId,
+      midiDestination: dest, midiInput: input, persist: !window.__CE_PLAYER_SESSION__?.outputs,
+    });
     // Load this profile's parameter list so resolveParameterSend recognizes the bound params.
     if (profileId) listProfileParameters({ profileId, deviceRole });
     // The startup read runs once the port is open — see the effect above.
-    portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
+    if (!pendingOutput) portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
   }
   function selectPort(id) {
     selectedOut = id;
     mapRole();
   }
 
+  function changeOutput(id) {
+    if (!waitingForOutput || pendingOutput || !availableOutputs.some((p) => p.id === id)) return;
+    mappingAdopted = true;
+    selectPort(id);
+  }
+
+  function stillListed(port) {
+    return availableOutputs.some((p) => p.id === port.id && p.portIdentity === port.portIdentity);
+  }
+
+  function outputMapped(reply) {
+    if (pendingInput && reply?.requestId === pendingInput.requestId) {
+      failedInput = reply.ok ? null : { input: pendingInput.input, error: reply.error || 'Could not update MIDI input' };
+      pendingInput = null;
+      return;
+    }
+    // Preview and input refresh replies can arrive while an output is opening.
+    if (!pendingOutput || reply?.requestId !== pendingOutput.requestId) return;
+    const { port, input } = pendingOutput;
+    pendingOutput = null;
+    if (!reply.ok) {
+      mappingAdopted = false;
+      selectedOut = 'previewOnly';
+      portOpen = null;
+      failedOutput = port;
+      waitingForOutput = port.name + ' — ' + (reply.error || 'Could not open MIDI output');
+      return;
+    }
+    liveOutput = port;
+    failedOutput = null;
+    waitingForOutput = '';
+    if (!stillListed(port)) { outputsChanged(ports); return; }
+    portOpen = selectedOut;
+    // The input list might have arrived during the open.
+    const paired = pairedInput(port);
+    if ((paired?.id ?? 'none') !== input.id || paired?.portIdentity !== input.portIdentity)
+      mapRole({ refreshInputs: true });
+  }
+
+  function outputsChanged(list) {
+    if (Array.isArray(list) && list.length) ports = list;
+    if (failedOutput && !pendingOutput && !stillListed(failedOutput)) {
+      liveOutput ??= failedOutput;
+      failedOutput = null;
+    }
+    // A handle can be reused by an unrelated device. Release both directions
+    // before the input-list callback can re-pair using that stale handle.
+    if (liveOutput && mappingAdopted && !pendingOutput && !stillListed(liveOutput)) {
+      if (synthSyncTimer) clearTimeout(synthSyncTimer);
+      synthSyncTimer = 0;
+      startupReadPort = null;
+      mappingAdopted = false;
+      selectedOut = 'previewOnly';
+      mapRole();
+    }
+    maybeAdoptMapping(currentSession);
+    autoConnect();
+  }
+
   // Adopt a hardware port the processor restored from plugin state: reflect it in the dropdown and
   // load its profile params, WITHOUT calling mapRole (which would re-send the mapping and, with a
   // stale default, clobber it). Retried as the session and the port list arrive (either order).
   function maybeAdoptMapping(session) {
-    if (mappingAdopted || !hasBridge) return;
+    if (mappingAdopted || failedOutput || liveOutput || !hasBridge) return;
     const own = session?.[deviceRole];
     const m = own ?? session?.[DEFAULT_DEVICE_ROLE];
     const dest = m?.midiDestination;
@@ -499,13 +599,27 @@
   // (SH-01 / GAIA / Roland), or the only REAL hardware port. Windows' built-in GS Wavetable / GM
   // synths are ignored so they don't count as "another device". Removes the manual MIDI-out step.
   function autoConnect() {
-    if (!panel || mappingAdopted || !hasBridge) return;
+    if (!panel || mappingAdopted || failedOutput || !hasBridge) return;
     // Real hardware outputs only (ignore Windows' built-in GM/GS synths).
-    const hw = ports.filter((p) => p.type === 'hardwareOutput'
-      && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? ''));
-    if (hw.length === 0) return;   // nothing plugged in yet — retry when ports update
-    // Prefer a name match for this panel's synth; otherwise just take the first real port.
-    const match = hw.find((p) => /SH-?01|GAIA|Roland/i.test(p.name ?? '')) ?? hw[0];
+    const hw = availableOutputs;
+    // Standalone remembers a successful mapping. Live handles can be reassigned
+    // between launches, so wait for a unique match on all three native names.
+    const saved = liveOutput
+      ? { profileId, identity: liveOutput.portIdentity, name: liveOutput.name }
+      : window.__CE_PLAYER_SESSION__?.outputs?.[deviceRole];
+    let match;
+    if (saved?.profileId === profileId && saved.identity) {
+      const matches = hw.filter((p) => p.portIdentity === saved.identity);
+      if (matches.length !== 1) {
+        waitingForOutput = matches.length ? 'Multiple MIDI outputs match ' + saved.name : 'Waiting for MIDI output ' + saved.name;
+        return;
+      }
+      match = matches[0];
+    } else {
+      match = hw.find((p) => /SH-?01|GAIA|Roland/i.test(p.name ?? '')) ?? hw[0];
+    }
+    if (!match) return;
+    waitingForOutput = '';
     mappingAdopted = true;
     selectPort(match.id);          // opens the port + loads params + RQ1 sync
   }
@@ -661,6 +775,7 @@
     let portsUnsub = null;
     let inputsUnsub = null;
     let inMsgUnsub = null;
+    let mappingUnsub = null;
     let sysexUnsub = null;
     let sessionsUnsub = null;
     let paramSyncToken = null;
@@ -680,13 +795,16 @@
       getDeviceSessionState();     // fetch any port restored from plugin state (project reload)
       // Adopt a restored hardware port as soon as both the session state and the port list exist.
       deviceUnsub = deviceSessionState.subscribe((s) => { currentSession = s ?? {}; maybeAdoptMapping(currentSession); autoConnect(); });
-      portsUnsub = midiDestinations.subscribe((d) => { if (Array.isArray(d) && d.length) ports = d; maybeAdoptMapping(currentSession); autoConnect(); });
+      portsUnsub = midiDestinations.subscribe(outputsChanged);
       inputsUnsub = midiInputs.subscribe((d) => {
         if (Array.isArray(d) && d.length) inPorts = d;
         // Auto-connect may have mapped the OUTPUT before this input list arrived, leaving no input
         // paired (so the synth's knob couldn't move the panel). Re-pair now that inputs exist.
-        if (mappingAdopted && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) mapRole();
+        if (mappingAdopted && !pendingOutput && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) {
+          mapRole({ refreshInputs: true });
+        }
       });
+      mappingUnsub = onDeviceRoleMappingSet(outputMapped);
       inMsgUnsub = onMidiInputMessage(applyIncomingMidi);   // panel follows synth: incoming CC -> control
       sysexUnsub = onSysexInputMessage(applyIncomingSysex); // panel follows synth: incoming DT1 SysEx -> control
       // Host parameter <-> control (M2 two-way): user moves a control -> emitChangedParams records
@@ -714,7 +832,9 @@
       // A project restored while the window is open: the page's scripts hear it as the window-shut
       // engines do (the processor sends the store after its own engines have had it).
       dawRestoreToken = backend.addEventListener('scriptDawRestore', (payload) => {
-        if (payload?.state && typeof payload.state === 'object') raiseDawRestoreState(payload.state);
+        if (payload?.storage) instanceStorage?.restore(payload.storage);
+        const state = payload?.dawState ?? payload?.state;
+        if (state && typeof state === 'object') raiseDawRestoreState(state);
       });
       sessionToken = backend.addEventListener('sessionRestored', () => {
         sessionRestored = true;
@@ -761,6 +881,7 @@
       if (portsUnsub) portsUnsub();
       if (inputsUnsub) inputsUnsub();
       if (inMsgUnsub) inMsgUnsub();
+      mappingUnsub?.();
       if (sysexUnsub) sysexUnsub();
       if (sessionsUnsub) sessionsUnsub();
       // A press the page never finished must not hold a DAW parameter in touch mode (the processor
@@ -775,7 +896,32 @@
 </script>
 
 <div class="player-root">
-  <!-- No MIDI-out picker: the plugin auto-connects to the synth's hardware port (see autoConnect). -->
+  {#if failedInput}
+    <div class="restore-bar output-choice">
+      <span class="restore-text" role="status">{failedInput.input.name} — {failedInput.error}</span>
+      <button class="restore-btn primary" disabled={!!pendingInput}
+        onclick={() => mapRole({ refreshInputs: true, retry: true })}>Retry input</button>
+    </div>
+  {/if}
+  <!-- Standalone can retry a failed open or choose another device. -->
+  {#if waitingForOutput}
+    <div class="restore-bar output-choice">
+      <span class="restore-text" role="status">{waitingForOutput}</span>
+      {#if failedOutput && stillListed(failedOutput)}
+        <button class="restore-btn primary" disabled={!!pendingOutput}
+          onclick={() => changeOutput(failedOutput.id)}>Retry</button>
+      {/if}
+      {#if availableOutputs.some((p) => p.id !== failedOutput?.id)}
+        <select class="restore-btn" aria-label="Change MIDI output" disabled={!!pendingOutput}
+          onchange={(event) => { changeOutput(event.currentTarget.value); event.currentTarget.selectedIndex = 0; }}>
+          <option value="" disabled selected>Use another output…</option>
+          {#each availableOutputs.filter((p) => p.id !== failedOutput?.id) as port}
+            <option value={port.id}>{port.name}{availableOutputs.some((p) => p !== port && p.name === port.name) ? ' (' + port.id.replaceAll('\n', ' ') + ')' : ''}</option>
+          {/each}
+        </select>
+      {/if}
+    </div>
+  {/if}
   {#if restorePromptDevice}
     <!-- A bar rather than a modal: the panel behind it is the thing the question is about, and a
          modal over a plugin window in a DAW is a good way to lose a take. -->
@@ -862,6 +1008,8 @@
     font-size: 12px;
     color: #D6DDE4;
   }
+  .output-choice { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .output-choice select { max-width: 100%; }
   .restore-text { flex: 1; }
   .restore-text strong { color: #FFF; }
   .restore-btn {

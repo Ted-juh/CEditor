@@ -20,7 +20,7 @@ window.__CE_PLAYER_SESSION__ = { restored };
 const listeners = new Map();
 const sent = [];
 let nextToken = 1;
-window.__JUCE__ = {
+window.__conspire__ = {
   backend: {
     emitEvent(name, payload) { sent.push({ name, payload: JSON.parse(JSON.stringify(payload ?? {})), at: performance.now() }); },
     addEventListener(name, fn) {

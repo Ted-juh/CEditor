@@ -19,7 +19,7 @@
  *   rgb()/rgba()          → `rgb(24, 32, 40)`, `rgba(24 32 40 / 0.5)`
  *
  * Note the alpha-first order. CSS's 8-digit hex is #RRGGBBAA; this app's
- * stored colours are AARRGGBB (JUCE order) everywhere else, and a field that
+ * stored colours are AARRGGBB (alpha first) everywhere else, and a field that
  * disagreed with the value it displays would be worse than one that disagrees
  * with CSS.
  */

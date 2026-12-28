@@ -4,7 +4,7 @@ import { queueContinuousParameterSend, discardPendingParameterSends } from '../s
 
 test('a final destination commit supersedes queued drag values without dropping other destinations', async () => {
   const sent = [], frames = [];
-  globalThis.window = { __JUCE__: { backend: { emitEvent: (name, payload) => sent.push({ name, payload }) } } };
+  globalThis.window = { __conspire__: { backend: { emitEvent: (name, payload) => sent.push({ name, payload }) } } };
   globalThis.requestAnimationFrame = fn => { frames.push(fn); return frames.length; };
   try {
     const queue = (control, deviceRole, parameterId, value) => queueContinuousParameterSend({

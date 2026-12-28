@@ -3,7 +3,7 @@
 // The MIDI a device sends, decoded once for every script in an exported plug-in with its window shut:
 // the C++ twin of the panel view's midiInDecoder.js (docs/design/midi-input-and-mpe.md). Bends,
 // pressure, program changes with their bank select, NRPNs and RPNs put together, transport from a
-// device, and MPE read back into notes. Both are held to CE/tests/fixtures/midiInCases.json.
+// device, and MPE read back into notes. Both are held to CE/core/scripting/tests/fixtures/midiInCases.json.
 //
 // feed (role, bytes, now) gives the events one message raises; flush (now) the thinned ones whose
 // time has come; nextDue() when the next one will. A bend, a pressure or an MPE expression is raised
@@ -11,7 +11,7 @@
 // value; anything else on that channel first lets what waits go, so nothing is reordered. An NRPN's
 // coarse half waits 5 ms for its fine half. Message thread only.
 
-#include "Values.h"
+#include <cb/Values.h>
 
 #include <cmath>
 #include <map>

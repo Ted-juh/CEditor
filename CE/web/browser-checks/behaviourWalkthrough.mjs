@@ -202,7 +202,7 @@ try {
   await kit.page.evaluate(async ({ path, port }) => {
     // A tap on the package door, layered over the MIDI one `kit.wire()` installed in step three.
     window.__pkgOut = [];
-    const backend = window.__JUCE__.backend;
+    const backend = window.__conspire__.backend;
     const inner = backend.emitEvent.bind(backend);
     backend.emitEvent = (name, payload) => {
       if (name === 'savePanelPackageAs') window.__pkgOut.push(payload);

@@ -10,13 +10,13 @@
 
 import { PRODUCT_NAME } from '../product.js';
 
-/** The AGPL obligation, which follows an exported plugin because JUCE is linked into it. */
+/** The AGPL obligation, which follows an exported plugin because the program's player is built into it. */
 export const LICENCE_NOTICE = {
   title: 'AGPL-3.0',
-  short: `${PRODUCT_NAME} is AGPL-3.0. Exported plugins link JUCE and inherit the obligation.`,
+  short: `${PRODUCT_NAME} is AGPL-3.0. Exported plugins carry its player and inherit the obligation.`,
   detail:
     `${PRODUCT_NAME} is licensed under the GNU Affero General Public License v3.0. A plugin you export `
-    + 'links the JUCE framework and this program\'s player, so it carries the same licence: if you '
+    + 'is built on this program\'s player, so it carries the same licence: if you '
     + 'distribute the plugin, you must make its corresponding source available to whoever receives '
     + 'it. Panels you design are your own work — the obligation is on the built plugin, not on the '
     + '.conspire document.',

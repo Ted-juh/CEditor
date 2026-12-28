@@ -30,10 +30,12 @@ test('both notices say what they are, briefly and at length', () => {
 
 test('the licence notice says the obligation follows the exported plugin', () => {
   // The whole point. "CONspire is AGPL" alone would let someone conclude their exported plugin is
-  // theirs to close, and JUCE is linked into it.
+  // theirs to close, and the program's player is built into it.
   assert.match(LICENCE_NOTICE.detail, /export/i);
   assert.match(LICENCE_NOTICE.detail, /source/i);
-  assert.match(LICENCE_NOTICE.detail, /JUCE/);
+  assert.match(LICENCE_NOTICE.detail, /player/);
+  // The programs no longer use JUCE, so the notice must not say they do.
+  assert.doesNotMatch(`${LICENCE_NOTICE.short} ${LICENCE_NOTICE.detail}`, /JUCE/);
 });
 
 test('the signing notice says the warning is expected, not a fault', () => {

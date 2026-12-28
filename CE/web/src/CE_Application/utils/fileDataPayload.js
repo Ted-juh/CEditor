@@ -6,11 +6,12 @@
  * and the 790 KB GAIA profile then took 55,298 ms to cross the bridge, with the window unresponsive
  * for two minutes at a time.
  *
- * JUCE's emitEvent embeds the payload in a JavaScript source string and escapes it with
- * `String::replace`, which is O(occurrences x length). JSON::toString turns every quote in the text
- * into \", so that profile's 77,554 quotes made the escape run 77,554 times over 790 KB: 61.3
+ * The bridge the program had then embedded the payload in a JavaScript source string and escaped
+ * it with a replace that was O(occurrences x length). Writing the JSON turned every quote in the
+ * text into \", so that profile's 77,554 quotes made the escape run 77,554 times over 790 KB: 61.3
  * billion character operations. Base64 contains no backslash and no apostrophe, so the same escape
- * finds nothing and returns after one scan.
+ * found nothing and returned after one scan. Today's bridge (conspire's Bridge.cpp) escapes the
+ * payload once, with its own JSON writer; files still come as base64.
  *
  * So the encoding is not the transport being naive — it is the transport's constraint. The helpers
  * here still read a plain `text` field as well, because the C++ and the frontend ship separately and

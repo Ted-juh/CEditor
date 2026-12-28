@@ -59,7 +59,7 @@ test('Save, with it in front, saves its panel — the one nobody can see behind 
   openAnimationDesigner(id);
   const emitted = [];
   const previousWindow = globalThis.window;
-  globalThis.window = { __JUCE__: { backend: { emitEvent: (name, payload) => emitted.push({ name, payload }) } } };
+  globalThis.window = { __conspire__: { backend: { emitEvent: (name, payload) => emitted.push({ name, payload }) } } };
   try {
     saveActiveEditorDocument();
     saveActiveEditorDocument({ saveAs: true });

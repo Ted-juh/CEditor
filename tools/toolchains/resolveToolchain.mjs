@@ -34,7 +34,7 @@ export function toolchainDir(id) {
   return null;
 }
 
-/** The C/C++ compiler to build the handler module (and, on Windows, the JUCE plugin). Prefers the
+/** The C/C++ compiler to build the handler module. Prefers the
  *  bundled self-contained LLVM-MinGW Clang (NO Visual Studio / Windows SDK needed). The triple wrapper
  *  targets Windows x64 on any host; on a Windows export host that's a native .dll. */
 export function cppCompiler() {

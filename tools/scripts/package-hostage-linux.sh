@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package the release targets from a native Ubuntu build.
+# Package the release targets from a native Ubuntu build of the root CMakeLists.txt.
 set -euo pipefail
 build=$(realpath "${1:?pass the CMake build directory}")
 out=$(realpath -m "${2:?pass the package output directory}")
@@ -11,9 +11,16 @@ trap 'rm -rf -- "$stage"' EXIT
 root="$stage/package"
 app="$root/usr/lib/hostage"
 mkdir -p "$app/web-libs" "$root/usr/bin" "$root/usr/share/applications" "$root/DEBIAN" "$stage/debian" "$out"
-install -m755 "$build/CEHostStandalone_artefacts/Release/HoSTage" "$build/HoSTagePluginScanner" "$build/HoSTagePluginWorker" "$app/"
-install -m644 "$build/CEHostStandalone_artefacts/Release/Link-Licenses.txt" "$app/"
-cp -R "$build/CEHostStandalone_artefacts/Release/Hardware instruments" "$app/"
+# The root build's CE/hostage: the program, its scanner and its worker side by side.
+programs="$build/CE/hostage"
+install -m755 "$programs/HoSTage" "$programs/HoSTagePluginScanner" "$programs/HoSTagePluginWorker" "$app/"
+if [ -d "$programs/Hardware instruments" ]; then cp -R "$programs/Hardware instruments" "$app/"; fi
+if [ -f "$programs/Link-Licenses.txt" ]; then install -m644 "$programs/Link-Licenses.txt" "$app/"; fi
+# The page: HoSTage shows host.html from a web/dist beside it (CE/hostage/src/Main.cpp).
+web="$repo/CE/web/dist"
+test -f "$web/host.html" || { echo "No $web/host.html: run npm run build in CE/web first." >&2; exit 1; }
+mkdir -p "$app/web"
+cp -R "$web" "$app/web/dist"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as src, open(sys.argv[2], 'w') as dest:

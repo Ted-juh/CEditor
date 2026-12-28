@@ -18,7 +18,7 @@ import { serializePanelForExport } from '../src/CE_Application/stores/panels.js'
 
 const listeners = new Map();
 let nextToken = 1;
-window.__JUCE__ = {
+window.__conspire__ = {
   backend: {
     emitEvent() {},
     addEventListener(name, fn) {

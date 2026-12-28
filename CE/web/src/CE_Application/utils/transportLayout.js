@@ -260,7 +260,7 @@ export function formatCountIn(beatsLeft, beatsPerBar = 4) {
 }
 
 // --- Host playhead -----------------------------------------------------------
-// What a DAW gives an exported plugin, via juce::AudioPlayHead. This is a
+// What a DAW gives an exported plugin, via the format's transport. This is a
 // BETTER clock than incoming MIDI clock in one specific way: the host reports a
 // POSITION (ppqPosition — quarter notes since the start of the song), not a
 // stream of pulses we have to count. Counting pulses means one dropped byte

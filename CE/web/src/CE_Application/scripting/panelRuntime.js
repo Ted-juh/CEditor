@@ -350,6 +350,7 @@ function noteEditorScriptTouchedControl(id) {
  * Seeds value/session snapshots so the first change after install is measured against current state.
  */
 export function setRuntimeHost(h) {
+  live.pendingMidi = [];
   host = h ?? null;
   // A host means the player, which owns its document: its panel is loaded from the .conspire and
   // reloaded when it changes, so there is nothing to put back and nothing to rehearse. The editor
@@ -1165,7 +1166,7 @@ export function readWatch(path) {
 // script-drawn highlight sits a shade off the one beside it.
 //
 // One accepted input, three forms out, and the difference matters. The app STORES colours as
-// AARRGGBB (JUCE's order — '66FFFFFF' is a 40%-opaque white in every panel document). CSS and SVG
+// AARRGGBB (alpha first — '66FFFFFF' is a 40%-opaque white in every panel document). CSS and SVG
 // want #RRGGBB or #RRGGBBAA — the SAME four bytes in a DIFFERENT order, which is the trap this
 // pair of formats sets. So: everything takes what a colour property takes, everything returns
 // "#RRGGBB" which both CSS and a panel property accept, and ONE verb — alpha() — returns the
@@ -2617,7 +2618,7 @@ const helpers = {
 
 // @module ce.midi
   // MIDI data encoding — the escape hatch for hand-built SysEx, for the parameters the DPD
-  // doesn't model. Ported byte-for-byte from the Lua/JS/Python preludes in CE/src/Scripting so a
+  // doesn't model. Ported byte-for-byte from the Lua/JS/Python preludes in CE/core/scripting/src so a
   // script packs a value identically whether it runs here or in the shipped plugin.
   // Each answers nothing and says why for a value that does not fit, as the byte lists below do
   // ("the older encoding helpers").
@@ -2655,8 +2656,8 @@ helpers.to14Bit = helpers.to14bit;
 // @module ce.midi
 /* ------------------------------------------------------------------- MIDI out (real) */
 // Scripts emit MIDI through the same device bridge the player/DPD use: raw bytes go via
-// triggerRawMidiAction (needs a hardware output selected on the 'mainSynth' role). With no JUCE
-// host (e.g. a plain browser tab) the call is a no-op and we trace what *would* have gone out.
+// triggerRawMidiAction (needs a hardware output selected on the 'mainSynth' role). With no program
+// to send it (e.g. a plain browser tab) the call is a no-op and we trace what *would* have gone out.
 // Origin/transmit gating for shipped panels is owned by the C++ runtime (Model 2).
 
 const DEFAULT_ROLE = DEFAULT_DEVICE_ROLE;
@@ -2732,7 +2733,7 @@ function toHexMessage(bytes) {
 }
 
 /* ------------------------------------------------------------------- byte lists */
-// What JUCE's MemoryBlock does, over the plain lists scripts already pass bytes in
+// What a block of bytes offers, over the plain lists scripts already pass bytes in
 // (docs/design/script-bytes.md): bit fields and multi-byte values read and written at an offset, a
 // pattern found, a run cut out or written in, and a list turned into hex or base64 text and back.
 // Lists rather than a block object, because only plain data crosses between scripts and languages
@@ -3178,7 +3179,7 @@ function sendRawMidi(bytes, actionId) {
     triggerRawMidiAction({ deviceRole: role, actionId, message, dryRun: false });
     addScriptTrace('midi', '', `→ ${actionId}: ${message}${role === DEFAULT_ROLE ? '' : `  [${role}]`}`);
   } else {
-    addScriptTrace('midi', '', `→ ${actionId}: ${message}  (no JUCE host — not sent)`);
+    addScriptTrace('midi', '', `→ ${actionId}: ${message}  (no program to send it — not sent)`);
   }
 }
 
@@ -9761,6 +9762,7 @@ export function clearDeviceRuntimeDefinitions() {
   for (const role of Object.keys(verifyJobs)) delete verifyJobs[role];
   forgetChosenFiles();
   ciBridge.reset();   // …and a device's answer to a panel that is gone reaches nobody
+  live.pendingMidi = [];
   midiInDecode.reset();     // …and a bend half way through its thinning belongs to no panel
   mpeShared = null;         // …and a new panel sets its own zone
   dawPageGestures.clear();  // …and the plug-in ended the window's gestures with it
@@ -9849,9 +9851,9 @@ function storageScopeOf(opts, scriptId, verb) {
 /** The key a scope actually stores under. Script scope carries the owner in the key; the prefix is
  *  chosen to be one a hand-written key could not collide with by accident.
  *
- *  U+0001 rather than U+0000, and the same in all four runtimes: the C++ engines pass a key through
- *  juce::String, which is NUL-terminated, so a NUL in a key would truncate it there and the editor
- *  and the export would disagree about what a private key is even called.
+ *  U+0001 rather than U+0000, and the same in all four runtimes: a key may pass through C strings on
+ *  the C++ side, which end at a NUL, so a NUL in a key could truncate it there and the editor and
+ *  the export would disagree about what a private key is even called.
  */
 const SCRIPT_KEY_PREFIX = '\u0001script:';
 
@@ -12025,6 +12027,7 @@ const live = {
   readyFired: new Set(),   // panelIds that already saw onPanelReady (firstTime tracking)
   prevPreviewOn: false,
   dispatching: false,
+  pendingMidi: [],
   interactions: [],        // transient UI events arriving while an earlier batch runs
   unsubs: [],
 };
@@ -12258,8 +12261,18 @@ function scriptMatchesControl(script, controlName) {
 // inside these handlers is silent by default. The depth has to be held across the AWAIT — an RAII
 // wrapper around the call would pop it the moment dispatchEvents returned its promise, i.e. before
 // a single handler had run, and every write would go out loud.
-function drainInteractionEvents() {
-  if (live.dispatching || !live.interactions.length) return;
+function drainInteractionEvents(wasInbound) {
+  if (live.dispatching) return;
+  // Alternate when both queues are busy so sustained MIDI cannot starve UI events.
+  if (live.pendingMidi.length && (!wasInbound || !live.interactions.length)) {
+    const events = live.pendingMidi;
+    live.pendingMidi = [];
+    if (live.enabledGlobal) {
+      dispatchEvents(events, { inbound: true });
+      return;
+    }
+  }
+  if (!live.interactions.length) return;
   const pending = live.interactions.splice(0);
   const panelId = String(livePanel()?.id ?? live.activePanelId);
   const current = [];
@@ -12271,6 +12284,8 @@ function drainInteractionEvents() {
     dispatchEvents(current.map((entry) => entry.event)).then(
       (answers) => { current.forEach((entry, i) => entry.resolve(entry.answer ? answers?.[i] === true : undefined)); },
       (error) => { for (const entry of current) entry.reject(error); });
+  } else if (live.pendingMidi.length) {
+    drainInteractionEvents(false);
   }
 }
 
@@ -12333,11 +12348,11 @@ async function dispatchEvents(events, { inbound = false } = {}) {
         Promise.resolve().then(() => {
           if (epoch !== executionEpoch) return;
           onPreviewSessionsChanged(get(panelPreviewSessions));
-          drainInteractionEvents();
+          drainInteractionEvents(inbound);
         });
       } else {
         seedSessionSnapshot();   // absorb the preview-overlay writes our scripts just made
-        drainInteractionEvents();
+        drainInteractionEvents(inbound);
       }
     }
   }
@@ -12803,7 +12818,7 @@ function onDumpParsed(payload) {
   }
   // Inbound origin: set()s inside these handlers are silent by default, or filling the panel from a
   // dump echoes the entire dump straight back at the synth.
-  dispatchEvents(events, { inbound: true });
+  dispatchMidiEvents(events);
   // …and only then the callbacks requestDump(kind, fn) registered. AFTER the declared events, so
   // "the dump arrived" and "the dump I asked for arrived" cannot observe the panel in two different
   // states — the same ordering rule after() follows inside a timer tick.
@@ -12860,6 +12875,20 @@ const midiInDecode = createMidiInDecoder();
 let midiInTimer = null;
 const midiInNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+// A host block can deliver many packets in one turn. The first dispatch
+// awaits the script engines, so keep subsequent events in wire order until
+// its finally block drains them. Keep device origin separate from UI writes.
+function dispatchMidiEvents(events) {
+  if (!live.enabledGlobal || !events.length) return;
+  if (!live.dispatching && !live.pendingMidi.length) {
+    dispatchEvents(events, { inbound: true });
+    return;
+  }
+  // Bound the backlog if the script engine stalls. Drop whole event groups.
+  if (live.pendingMidi.length + events.length <= 4096)
+    live.pendingMidi.push(...events);
+}
+
 function scheduleMidiInFlush() {
   if (midiInTimer !== null) return;
   const due = midiInDecode.nextDue();
@@ -12867,7 +12896,7 @@ function scheduleMidiInFlush() {
   midiInTimer = setTimeout(() => {
     midiInTimer = null;
     const events = midiInDecode.flush(midiInNow()).map((e) => ({ event: e.event, controlName: null, payload: e.payload }));
-    if (events.length && !live.dispatching && live.enabledGlobal) dispatchEvents(events, { inbound: true });
+    dispatchMidiEvents(events);
     scheduleMidiInFlush();
   }, Math.max(1, Math.ceil(due - midiInNow())));
 }
@@ -13269,11 +13298,11 @@ function dawHostFor(scriptId) {
 export function midiInputForTesting(payload) { onMidiInputMessage(payload); }
 export function midiInFlushForTesting(now) {
   const events = midiInDecode.flush(now).map((e) => ({ event: e.event, controlName: null, payload: e.payload }));
-  if (events.length) dispatchEvents(events, { inbound: true });
+  dispatchMidiEvents(events);
 }
 
 function onMidiInputMessage(payload) {
-  if (live.dispatching || !live.enabledGlobal) return;
+  if (!live.enabledGlobal) return;
   if (!payload) return;
   const bytes = hexToBytes(payload.hex);
   if (!bytes.length) return;
@@ -13290,7 +13319,7 @@ function onMidiInputMessage(payload) {
       payload: { channel: bytes[0] & 0x0f, cc: bytes[1], value: bytes[2], from } });
   }
   for (const e of decoded.events) events.push({ event: e.event, controlName: null, payload: e.payload });
-  dispatchEvents(events, { inbound: true });
+  dispatchMidiEvents(events);
   if (!Number.isFinite(payload.atForTesting)) scheduleMidiInFlush();
 
   // A Program Change is the instrument saying which preset it is on. Raised AFTER the events above
@@ -13303,11 +13332,11 @@ function onMidiInputMessage(payload) {
 }
 
 function onSysexInputMessage(payload) {
-  if (live.dispatching || !live.enabledGlobal) return;
+  if (!live.enabledGlobal) return;
   if (!payload) return;
   const bytes = hexToBytes(payload.hex);
   if (!bytes.length) return;
-  dispatchEvents([{ event: 'onSysexIn', controlName: null, payload: bytes }], { inbound: true });  // bare byte array
+  dispatchMidiEvents([{ event: 'onSysexIn', controlName: null, payload: bytes }]);  // bare byte array
 
   // …and then the layouts the SCRIPT declared. onSysexIn fires either way: a declared layout adds
   // a decoded reading of the message, it does not take the raw one away, and a panel that handles
@@ -13482,6 +13511,7 @@ export function initPanelRuntime() {
 /** Pause/resume all live dispatch (the editor's "Live" toggle). */
 export function setLiveEnabled(on) {
   live.enabledGlobal = !!on;
+  if (!on) live.pendingMidi = [];
   if (on) { snapshotValues(); seedSessionSnapshot(); }   // ignore changes made while paused
 }
 

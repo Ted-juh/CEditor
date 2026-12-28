@@ -89,8 +89,8 @@ test('a value that is not a finite number is refused', () => {
   }
 });
 
-test('a value is read as a number the way JUCE reads one', () => {
-  // `(double) juce::var`: what C++ then range-checks. An absent value and a word are 0 there, not
+test('a value is read as a number the way the C++ engine reads one', () => {
+  // The number C++ then range-checks. An absent value and a word are 0 there, not
   // refusals, so they must not be refusals here either, or the two disagree the other way.
   const p = param({ range: { min: 0, max: 20 } });
   assert.deepEqual(encodeParameterValue(p, '12').bytes, [12]);
@@ -183,7 +183,7 @@ test('a choice that is not one, or whose wire value is not a data byte, is refus
   assert.equal(encodeParameterValue(choice, 'wide').error, 'Choice encoded value outside MIDI data byte range for c');
 });
 
-test('the range in a refusal is written as juce::String writes a double', () => {
+test('the range in a refusal is written as C++ writes a double', () => {
   assert.equal(encodeParameterValue(param({ range: { min: 0.5, max: 1000000 } }), 0).error,
     'Value outside range 0.5-1e+06 for p');
   assert.equal(encodeParameterValue(param({ range: { min: -64, max: 63 } }), 64).error,

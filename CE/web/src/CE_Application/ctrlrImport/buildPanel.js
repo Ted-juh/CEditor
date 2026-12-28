@@ -44,7 +44,7 @@ function applyText(control, text, { caption = false } = {}) {
   if (text.content !== undefined) set(control, 'Text.content', text.content);
   if (text.colour) set(control, 'Text.Fill.colour', text.colour);
   if (text.font) {
-    // JUCE's font height is the line's, a little more than a CSS font size.
+    // Ctrlr's font height is the line's, a little more than a CSS font size.
     set(control, 'Text.Font.size', Math.max(6, Math.round(text.font.size * 0.85)));
     if (!text.font.generic && text.font.family) set(control, 'Text.Font.family', text.font.family);
     if (text.font.bold) { set(control, 'Text.Font.weight', 'Bold'); set(control, 'Text.Font.weightValue', 700); }

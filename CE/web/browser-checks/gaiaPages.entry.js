@@ -17,7 +17,7 @@ import { deviceParameterValues } from '../src/CE_Application/stores/deviceParame
 import { initDeviceProfileBridge, mapDeviceRole } from '../src/CE_Application/stores/deviceProfileSession.js';
 import { gaiaExpectedArpValues } from '../src/CE_Application/utils/gaiaSyncStatus.js';
 import { sceneryMarkupStats } from '../src/CE_Application/utils/sceneryMarkupCache.js';
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 // Checks written against the drawn boxes, by the name of the section each became.
 const SECTION_NAMES = {
   'box_ARPEGGIO': 'arp_arpeggio',
@@ -97,7 +97,7 @@ window.__gaia = {
   installFeedbackTestBackend() {
     const listeners = new Map(), sent = [];
     // Isolated browser fixture only. Nothing here connects to physical MIDI.
-    window.__JUCE__ = { backend: {
+    window.__conspire__ = { backend: {
       addEventListener(name, fn) { const list = listeners.get(name) ?? []; list.push(fn); listeners.set(name, list); return { name, fn }; },
       removeEventListener(token) { listeners.set(token.name, (listeners.get(token.name) ?? []).filter(fn => fn !== token.fn)); },
       emitEvent(name, payload) { sent.push({ name, payload }); window.__gaia.onFeedbackSend?.(name, payload); },

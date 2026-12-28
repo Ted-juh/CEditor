@@ -15,7 +15,7 @@ import { buildSolidStyle, buildGradientStyle } from '../src/CE_Application/utils
 import { pictureSurface, renderFilmstrip, renderPanelPicture } from '../src/CE_Application/stores/pictureExport.js';
 import { flatControls } from '../src/CE_Application/utils/containment.js';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 
 function pixels(canvas) {
   const ctx = canvas.getContext('2d');

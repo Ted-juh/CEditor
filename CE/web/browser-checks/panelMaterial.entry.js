@@ -15,7 +15,7 @@ import { setMaterialRasterEnabled } from '../src/CE_Application/utils/materialRa
 import { pictureOfElement, svgOfElement } from '../src/CE_Application/utils/domPicture.js';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 
 let mounted = null;
 let movers = [];

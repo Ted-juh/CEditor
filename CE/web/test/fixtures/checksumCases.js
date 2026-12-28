@@ -7,7 +7,7 @@
 //
 // So both sides answer this fixture. The web suite asserts it directly; DeviceProfileEngineTests.cpp
 // asserts the same numbers from the C++ side. The values below were produced by RUNNING both — the
-// JS table, and the real ProfileChecksums.h compiled against minimal JUCE shims — and diffing them,
+// JS table, and the real ProfileChecksums.h compiled against minimal shims — and diffing them,
 // rather than by anybody computing them by hand.
 //
 // The four CRCs additionally match the published check values for "123456789" from the CRC

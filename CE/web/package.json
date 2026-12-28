@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "node --max-old-space-size=4096 node_modules/vite/bin/vite.js build",
     "build:informant": "vite build --config vite.informant.config.js",
+    "build:forger": "node --max-old-space-size=4096 node_modules/vite/bin/vite.js build --config vite.forger.config.js",
+    "build:interrogator": "vite build --config vite.interrogator.config.js",
     "check": "svelte-check --config ./svelte.config.js --tsconfig ./jsconfig.json",
     "preview": "vite preview",
     "pretest": "npm run docs:help",

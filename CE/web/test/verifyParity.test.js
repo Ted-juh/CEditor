@@ -18,7 +18,7 @@ import { PARAMETERS, LAYOUT, START, CALLS } from './support/verifyScenario.mjs';
 import { verifyPreludeBlock, BEGIN, END, COMMANDS } from '../../../tools/scripts/gen-verify-prelude.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 const FLAT = Object.fromEntries(COMMANDS.map(([flat, command]) => [command, flat]));
 const flatCalls = () => CALLS.map(([command, args]) => [command.startsWith('__') ? command : FLAT[command], args]);
 

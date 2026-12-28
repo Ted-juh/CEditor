@@ -15,7 +15,7 @@ import { customComponentLibrary } from '../src/CE_Application/stores/customCompo
 import { planComponentFromSelection } from '../src/CE_Application/utils/customComponentFromControls.js';
 import { createComponentFromSelection, measureLabelText } from '../src/CE_Application/stores/componentFromSelectionActions.js';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 window.__qa = {
   async run(file) {
     const panel = deserializePanel(await (await fetch(`/qa/${file}`)).text(), file, 'qa');

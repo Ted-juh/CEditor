@@ -31,7 +31,7 @@ import {
 } from './fixtures/jsonCases.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 
 function findPython3(spawnSync) {
   // Windows commonly installs Python 3 as python.exe, without a python3 alias.

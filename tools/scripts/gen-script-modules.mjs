@@ -484,9 +484,9 @@ export const COST_SHARED = '-';
 // engines that is the prelude's raw string literal — the rest of the .cpp is host binding code,
 // not script surface. For the WebView it is the runtime module itself.
 const COST_SOURCES = [
-  { language: 'lua', file: 'CE/src/Scripting/LuaScriptEngine.cpp', open: 'R"LUA(', close: ')LUA";' },
-  { language: 'javascript', file: 'CE/src/Scripting/JsScriptEngine.cpp', open: 'R"JS(', close: ')JS";' },
-  { language: 'python', file: 'CE/src/Scripting/PythonScriptEngine.cpp', open: 'R"PY(', close: ')PY";' },
+  { language: 'lua', file: 'CE/core/scripting/src/LuaScriptEngine.cpp', open: 'R"LUA(', close: ')LUA";' },
+  { language: 'javascript', file: 'CE/core/scripting/src/JsScriptEngine.cpp', open: 'R"JS(', close: ')JS";' },
+  { language: 'python', file: 'CE/core/scripting/src/PythonScriptEngine.cpp', open: 'R"PY(', close: ')PY";' },
   { language: 'webview', file: 'CE/web/src/CE_Application/scripting/panelRuntime.js' },
 ];
 
@@ -863,9 +863,9 @@ export function cppAnimBlock() {
   return `// ${ANIM_BEGIN} — tools/scripts/gen-script-modules.mjs. Do not edit by hand.
 // The Properties panel's named easings, as the cubic-bezier control points it stores. Generated so
 // the host engine, the three preludes and the WebView all animate along ONE set of numbers.
-static const std::map<juce::String, std::array<double, 4>>& animEasings()
+static const std::map<std::string, std::array<double, 4>>& animEasings()
 {
-    static const std::map<juce::String, std::array<double, 4>> table = {
+    static const std::map<std::string, std::array<double, 4>> table = {
 ${rows}
     };
     return table;
@@ -1161,36 +1161,36 @@ del __ceOptionId
 // WHERE it sits matters (the uiDialog override below it depends on running afterwards) and a
 // generator that guessed the position would put it somewhere subtly wrong.
 const TARGETS = [
-  { file: 'CE/src/Scripting/LuaScriptEngine.cpp', block: luaBlock, end: ')LUA";' },
-  { file: 'CE/src/Scripting/JsScriptEngine.cpp', block: jsBlock, end: ')JS";' },
-  { file: 'CE/src/Scripting/PythonScriptEngine.cpp', block: pythonBlock, end: ')PY";' },
+  { file: 'CE/core/scripting/src/LuaScriptEngine.cpp', block: luaBlock, end: ')LUA";' },
+  { file: 'CE/core/scripting/src/JsScriptEngine.cpp', block: jsBlock, end: ')JS";' },
+  { file: 'CE/core/scripting/src/PythonScriptEngine.cpp', block: pythonBlock, end: ')PY";' },
 ];
 
 const STUB_TARGETS = [
-  { file: 'CE/src/Scripting/LuaScriptEngine.cpp', block: luaStubBlock },
-  { file: 'CE/src/Scripting/JsScriptEngine.cpp', block: jsStubBlock },
-  { file: 'CE/src/Scripting/PythonScriptEngine.cpp', block: pythonStubBlock },
+  { file: 'CE/core/scripting/src/LuaScriptEngine.cpp', block: luaStubBlock },
+  { file: 'CE/core/scripting/src/JsScriptEngine.cpp', block: jsStubBlock },
+  { file: 'CE/core/scripting/src/PythonScriptEngine.cpp', block: pythonStubBlock },
 ];
 
 const MUSIC_TARGETS = [
-  { file: 'CE/src/Scripting/LuaScriptEngine.cpp', block: luaMusicBlock },
-  { file: 'CE/src/Scripting/JsScriptEngine.cpp', block: jsMusicBlock },
-  { file: 'CE/src/Scripting/PythonScriptEngine.cpp', block: pythonMusicBlock },
+  { file: 'CE/core/scripting/src/LuaScriptEngine.cpp', block: luaMusicBlock },
+  { file: 'CE/core/scripting/src/JsScriptEngine.cpp', block: jsMusicBlock },
+  { file: 'CE/core/scripting/src/PythonScriptEngine.cpp', block: pythonMusicBlock },
 ];
 
 // Marked by hand, like the stub list, because where it sits matters: after every member it wraps is
 // defined, and before the namespace block captures them.
 const OPTION_TARGETS = [
-  { file: 'CE/src/Scripting/LuaScriptEngine.cpp', block: luaOptionBlock },
-  { file: 'CE/src/Scripting/JsScriptEngine.cpp', block: jsOptionBlock },
-  { file: 'CE/src/Scripting/PythonScriptEngine.cpp', block: pythonOptionBlock },
+  { file: 'CE/core/scripting/src/LuaScriptEngine.cpp', block: luaOptionBlock },
+  { file: 'CE/core/scripting/src/JsScriptEngine.cpp', block: jsOptionBlock },
+  { file: 'CE/core/scripting/src/PythonScriptEngine.cpp', block: pythonOptionBlock },
 ];
 
 // Marked by hand too: inside each prelude's ce.math region, before the colour readers use it.
 const COLOUR_TARGETS = [
-  { file: 'CE/src/Scripting/LuaScriptEngine.cpp', block: luaColourBlock },
-  { file: 'CE/src/Scripting/JsScriptEngine.cpp', block: jsColourBlock },
-  { file: 'CE/src/Scripting/PythonScriptEngine.cpp', block: pythonColourBlock },
+  { file: 'CE/core/scripting/src/LuaScriptEngine.cpp', block: luaColourBlock },
+  { file: 'CE/core/scripting/src/JsScriptEngine.cpp', block: jsColourBlock },
+  { file: 'CE/core/scripting/src/PythonScriptEngine.cpp', block: pythonColourBlock },
 ];
 
 /** Replace an existing generated block, or append one just before the prelude's closing delimiter. */
@@ -1210,7 +1210,7 @@ function splice(source, block, endDelimiter, begin = BEGIN, end = END) {
   return `${source.slice(0, closeAt)}\n${block}\n${source.slice(closeAt)}`;
 }
 
-const ANIM_TARGET = { file: 'CE/src/Scripting/ScriptRuntime.cpp', block: cppAnimBlock };
+const ANIM_TARGET = { file: 'CE/core/scripting/src/ScriptRuntime.cpp', block: cppAnimBlock };
 
 function run() {
   const mode = process.argv[2] ?? '--print';

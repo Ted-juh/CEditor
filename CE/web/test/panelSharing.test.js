@@ -68,7 +68,7 @@ test('an asset the backend never answers for times out into missing, not into a 
 
 test('the dev-mode path fallback is never mistaken for image bytes', async () => {
   // Found by the timeout test above failing for the wrong reason, and worth its own case because it
-  // is silent: with no JUCE backend, fileCache.loadFile stores the PATH under the path so a view can
+  // is silent: with no program, fileCache.loadFile stores the PATH under the path so a view can
   // try it as a URL. Packaging read that back and embedded the string "C:/pics/x.png" as if it were
   // the image — a package that validates, opens, and shows nothing at all.
   fileCache.set({ 'C:/pics/bg.png': 'C:/pics/bg.png' });

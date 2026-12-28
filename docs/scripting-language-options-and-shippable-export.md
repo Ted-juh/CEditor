@@ -14,7 +14,7 @@ These two are intertwined: language selection only matters once the installed ap
 - **Python** ships an embedded CPython (provisioned `python-embed`, bundled into the plugin). No
   *compile* toolchain at export — the exporter just copies the runtime in.
 - **C++ / C# / Java** are compiled at export into native handler modules, each needing a toolchain
-  (verified, hosted-runtime model — see `CE/src/Scripting/native-handlers-design.md`).
+  (verified, hosted-runtime model — see `CE/core/scripting/src/native-handlers-design.md`).
 - The **installed app cannot export**. The installer (`tools/installer/CONspire.iss`) stages only
   `CONspire.exe` + a prebuilt `web/dist`. Export (`tools/scripts/export-panel-vst3.mjs`) runs from a
   **source checkout**: it does a `vite build` of the web bundle **and** a CMake build of the native

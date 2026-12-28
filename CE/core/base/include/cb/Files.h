@@ -29,8 +29,15 @@ fs::path pathFromEnvironment (const char* name);
 // When the variable named by overrideVariable is set, its path is used instead (for tests).
 fs::path dataFolder (std::string_view program, const char* overrideVariable = nullptr);
 
+// The device profiles every program shares (PROFILES.md on the plan's hub): "Profiles" beside the
+// programs' own folders, so %APPDATA%\Modus Operandi\Profiles or ~/.config/Modus Operandi/Profiles.
+// Interrogator saves there; CONspire and INFOrmant read from there.
+fs::path profilesFolder();
+
 // The folder the running program's file is in.
 fs::path programFolder();
+// The running program's own file.
+fs::path programFile();
 
 // Reads a whole file. nullopt when it cannot be read.
 std::optional<std::string> readFile (const fs::path& file);

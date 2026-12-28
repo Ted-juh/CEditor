@@ -116,7 +116,7 @@ try {
   // A stand-in native side, from here on: only what the manual's two events need.
   await page.evaluate(() => {
     window.__sent = [];
-    window.__JUCE__ = { backend: {
+    window.__conspire__ = { backend: {
       emitEvent: (name, payload) => window.__sent.push({ name, payload }),
       addEventListener: () => 0,
       removeEventListener: () => {},
@@ -137,7 +137,7 @@ try {
   assert.equal(sent[0].payload.doc, 'editor-manual');
   assert.ok(sent[0].payload.anchor, 'the window should open on the section the tab was showing');
   assert.equal(await page.$('.tab:has(.tab-name:text-is("Documentation"))'), null, 'the tab should close');
-  await page.evaluate(() => { delete window.__JUCE__; });
+  await page.evaluate(() => { delete window.__conspire__; });
 
   const helpUrl = new URL(`help.html?doc=${sent[0].payload.doc}&anchor=${sent[0].payload.anchor}`, page.url()).href;
   const windowPage = await page.context().browser().newPage();

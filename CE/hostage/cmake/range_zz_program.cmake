@@ -1,0 +1,48 @@
+# The service (its eight parts) as one library, and the HoSTage program: its window (hostage_shell)
+# on that library. Named range_zz_ so the glob includes it after every range_<n>.cmake.
+set (HOSTAGE_SERVICE_OBJECTS)
+foreach (n RANGE 1 8)
+    if (TARGET hostage_range_${n})
+        list (APPEND HOSTAGE_SERVICE_OBJECTS $<TARGET_OBJECTS:hostage_range_${n}>)
+    endif()
+endforeach()
+add_library (hostage_service STATIC ${HOSTAGE_SERVICE_OBJECTS})
+target_link_libraries (hostage_service PUBLIC hostage_core)
+# A range's own links do not travel with its objects: the service's system libraries go here.
+if (WIN32)
+    target_link_libraries (hostage_service PUBLIC ws2_32)
+endif()
+
+add_executable (HoSTage WIN32 $<TARGET_OBJECTS:hostage_shell>)
+target_link_libraries (HoSTage PRIVATE hostage_service hostage_choc hostage_link)
+if (TARGET hostage_pipewire)
+    target_link_libraries (HoSTage PRIVATE hostage_pipewire)
+    target_compile_definitions (hostage_shell PRIVATE HOSTAGE_PIPEWIRE_LISTEN=1)
+endif()
+
+# The CTRL49 test drives the broker against the real service.
+if (TARGET HoSTageCtrl49Tests)
+    target_link_libraries (HoSTageCtrl49Tests PRIVATE hostage_service)
+endif()
+
+# What the program reads from beside itself, copied there after each build: the Link licence text
+# (PlayerCreator.h ships it with a built product) and the hardware catalogue the synth discovery
+# reads (HostService_5.cpp, "Hardware instruments"): a profile and its panel for each synth.
+set (HOSTAGE_CE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
+set (HOSTAGE_CATALOG "$<TARGET_FILE_DIR:HoSTage>/Hardware instruments")
+add_custom_command (TARGET HoSTage POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${HOSTAGE_CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt" "$<TARGET_FILE_DIR:HoSTage>/Link-Licenses.txt"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${HOSTAGE_CATALOG}"
+    VERBATIM)
+foreach (instrument IN ITEMS "roland-sh-201|Roland SH-201" "roland-gaia-sh01|Roland GAIA SH-01" "yamaha-an1x-dpd|Yamaha AN1x")
+    string (REPLACE "|" ";" instrument "${instrument}")
+    list (GET instrument 0 profile)
+    list (GET instrument 1 panel)
+    add_custom_command (TARGET HoSTage POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${HOSTAGE_CE_ROOT}/profiles/test/${profile}.mo-device.json" "${HOSTAGE_CATALOG}/${profile}.mo-device.json"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${HOSTAGE_CE_ROOT}/panels/${panel}.conspire" "${HOSTAGE_CATALOG}/${profile}.conspire"
+        VERBATIM)
+endforeach()

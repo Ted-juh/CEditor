@@ -4,7 +4,7 @@
 // canvas, without what only the editor shows there — the grid, guides, selection, hover and
 // hidden controls — and at 1 to 4 times its size, text re-rendered at that size. A filmstrip is the
 // selected control drawn at each of its values (utils/filmstripFrames.js, editor/PictureFrame.svelte)
-// and stacked into one picture, the format JUCE, HISE and KnobMan read.
+// and stacked into one picture, the format plug-in frameworks, HISE and KnobMan read.
 //
 // The file is written by the app's save dialog (bridge `savePictureAs`); in a plain browser, where
 // there is no app, it is downloaded instead.
@@ -279,7 +279,7 @@ function selectionName(panel, ids = []) {
  * A filmstrip of one control: every frame drawn by PictureFrame, off screen, and stacked.
  *
  *   frames       how many, for a control with a range (a switch has two, a list one per entry)
- *   orientation  'vertical' (frames one under another, as JUCE and KnobMan expect) | 'horizontal'
+ *   orientation  'vertical' (frames one under another, as most plug-in frameworks and KnobMan expect) | 'horizontal'
  *   scale        1..4
  *   margin       panel pixels around the control in each frame
  *

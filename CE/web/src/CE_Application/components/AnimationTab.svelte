@@ -94,9 +94,9 @@
   import { bodyPartOf, bodyPartLabel } from '../utils/partsBody.js';
   import { activePanel, selectedComponentIds, openAnimationDesigner } from '../stores/panels.js';
   import Maximize2 from 'lucide-svelte/icons/maximize-2';
-  import { updateControlProperty, removeControlNode, getSection, applyControlPatch } from '../stores/controls.js';
+  import { getSection } from '../stores/controls.js';
+  import { useForgerHost } from '../forgerHost.js';
   import { ANIMATION_PRESETS, PRESET_BY_ID, presetPatch, presetBlockedBecause } from '../utils/animationPresets.js';
-  import { beginHistoryTransaction, commitHistoryTransaction } from '../stores/history.js';
   import { flatControls } from '../utils/containment.js';
   import {
     editorTarget,
@@ -160,13 +160,24 @@
     animationDebugPayload,
   } from '../utils/animationModel.js';
 
+  // The program this tab is in (forgerHost.js). In Forger it always targets the one component open
+  // there; in CONspire it stays on the control it was armed with, on the panel.
+  const forgerHost = useForgerHost();
+  const { updateControlProperty, removeControlNode, applyControlPatch } = forgerHost;
+  const beginHistoryTransaction = forgerHost.beginUndoGroup;
+  const commitHistoryTransaction = forgerHost.commitUndoGroup;
+  const followsControl = forgerHost.animationFollowsControl === true;
+  const hostControl = forgerHost.currentControl;
+
   let mine = $derived(targetOfKind($editorTarget, 'animation'));
   let panelControls = $derived(flatControls($activePanel?.controls ?? []));
 
   let control = $derived(
-    mine?.controlId
-      ? panelControls.find((entry) => entry._children?.Core?.id === mine.controlId) ?? null
-      : null
+    followsControl
+      ? $hostControl ?? null
+      : mine?.controlId
+        ? panelControls.find((entry) => entry._children?.Core?.id === mine.controlId) ?? null
+        : null
   );
 
   let controlId = $derived(control?._children?.Core?.id ?? '');
@@ -334,7 +345,7 @@
   // A target of another kind means another tab is being opened right now, and stealing it is how
   // the properties panel's opener buttons looked broken. See stores/editorTarget.js.
 onMount(() => {
-    if (mine) return;
+    if (followsControl || mine) return;
     const first = [...($selectedComponentIds ?? [])][0];
     if (first) armEditorTargetIfIdle('animation', first);
   });
@@ -1017,7 +1028,9 @@ onMount(() => {
       <strong>{controlName} has no animations{motion.count ? ', and moves by its own motion' : ''}.</strong>
       <p>This tab edits a control's Animations section. A Label starts without one: give it one to put a text effect or an animation preset on its words.</p>
       <button type="button" class="arm" data-give-animations onclick={giveAnimations}>Give it animations</button>
-      <button type="button" class="arm" onclick={armFromSelection}>Use the selection</button>
+      {#if !followsControl}
+        <button type="button" class="arm" onclick={armFromSelection}>Use the selection</button>
+      {/if}
       {#if hasMotion}
         <div class="emptymotion" data-motion-column>
           <MotionBlock {control} onreport={(text) => { presetReport = text; }} />
@@ -1032,9 +1045,10 @@ onMount(() => {
         <div class="who" class:counted={motion.count > 0}>
           <b title={controlName}>{controlName}</b>
           <em data-animation-count>{countWords}</em>
-          {#if !($selectedComponentIds?.has?.(controlId))}
+          {#if !followsControl && !($selectedComponentIds?.has?.(controlId))}
             <i class="stale" title="Not the control that is selected now — the tab stays where you opened it">not selected</i>
           {/if}
+          {#if !followsControl}
           <span class="headtools">
             <!-- The full editor, its own tab: scenes across controls, a timeline, the stage. -->
             <button type="button" class="ic" data-open-designer disabled={$activePanel?.id == null}
@@ -1045,6 +1059,7 @@ onMount(() => {
                     title="Use selection: point this tab at the control that is selected now" aria-label="Use selection"><Crosshair size={14} /></button>
             <button type="button" class="ic" onclick={clearEditorTarget} title="Clear: stop editing this control" aria-label="Clear"><X size={14} /></button>
           </span>
+          {/if}
         </div>
         {#if deadCount || clashes.length || unknownCount || $panelLoopSummary.over}
           <div class="alarms">

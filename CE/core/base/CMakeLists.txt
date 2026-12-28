@@ -1,5 +1,5 @@
-# cb: paths, files, base64 and times for the programs of the Modus Operandi plan, with no
-# framework. A project of its own, as CE/core/value is:
+# cb: paths, files, base64, times, text, loose value reads and a lock between processes, for the
+# programs of the Modus Operandi plan, with no framework. A project of its own, as CE/core/value is:
 #
 #   cmake -S CE/core/base -B build/base -G Ninja -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build/base && ctest --test-dir build/base --output-on-failure
@@ -15,7 +15,7 @@ endif()
 
 option (CB_BASE_TESTS "Build the base library's tests" ${PROJECT_IS_TOP_LEVEL})
 
-add_library (cb_base STATIC src/Files.cpp src/Process.cpp)
+add_library (cb_base STATIC src/Files.cpp src/ProcessLock.cpp src/Process.cpp)
 target_include_directories (cb_base PUBLIC include)
 target_compile_features (cb_base PUBLIC cxx_std_20)
 if (WIN32)

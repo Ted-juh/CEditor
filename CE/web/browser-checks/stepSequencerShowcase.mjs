@@ -178,7 +178,7 @@ try {
     await kit.wire();
     await page.evaluate(() => {
       window.__backendEvents = [];
-      const backend = window.__JUCE__.backend;
+      const backend = window.__conspire__.backend;
       const keep = backend.emitEvent.bind(backend);
       backend.emitEvent = (name, payload) => { window.__backendEvents.push({ name, payload }); keep(name, payload); };
     });

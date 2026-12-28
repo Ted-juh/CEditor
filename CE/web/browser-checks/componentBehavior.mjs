@@ -90,7 +90,7 @@ const node = id => page.locator('.canvas-viewport').last().locator(`.canvas-cont
 // readout of its own; its value shows on a Label beside it (utils/labelShows.js).
 const valueText = async id => String(await node(id).getAttribute('aria-valuetext') ?? '').trim();
 async function fixture(type, sections = {}, children = [], siblings = []) {
-  await page.evaluate(()=>window.__JUCE__=undefined);
+  await page.evaluate(()=>window.__conspire__=undefined);
   if (await props.getByTitle('Exit Preview', { exact: true }).count()) await props.getByTitle('Exit Preview', { exact: true }).click();
   const id = await page.evaluate(async ({type, sections, children, siblings}) => {
     const { createControl } = await import('/src/CE_Application/models/componentTypes.js');
@@ -162,7 +162,7 @@ async function check(name,fn) {
   const before=errors.length;
   try { await fn(); assert.deepEqual(errors.slice(before),[]); results.push({index,name,status:'pass'}); console.log('PASS',name); }
   catch(e) { results.push({index,name,status:'fail',error:String(e)}); console.error('FAIL',name,String(e)); await page.screenshot({path:join(out,`${name.replace(/[^a-z0-9]/gi,'-')}.png`)}); }
-  finally { await page.mouse.up(); await page.keyboard.up('Space'); await page.evaluate(()=>window.__JUCE__=undefined); }
+  finally { await page.mouse.up(); await page.keyboard.up('Space'); await page.evaluate(()=>window.__conspire__=undefined); }
 }
 // Keep the last frame at maximum and the first falling frame on the same clock as
 // meterPeak. A slow Home key round trip must not use up any of the 150 ms hold.
@@ -206,7 +206,7 @@ async function captureMidi() {
   await page.evaluate(()=>{
     window.__behaviorMidi=[];
     // Observe the actual frontend/native boundary; never send bytes to hardware.
-    window.__JUCE__={backend:{addEventListener:()=>0,removeEventListener:()=>{},emitEvent:(name,payload)=>window.__behaviorMidi.push({name,payload})}};
+    window.__conspire__={backend:{addEventListener:()=>0,removeEventListener:()=>{},emitEvent:(name,payload)=>window.__behaviorMidi.push({name,payload})}};
   });
 }
 async function paintedPixels(id, points, padding = 0) {
@@ -335,7 +335,7 @@ try {
       await press('↵'); const output=await sent();
       assert.equal(output.length,1,'committed Numpad must send once through its binding');
       assert.equal(output[0].message,'B2 4A 0B');
-      await page.evaluate(()=>window.__JUCE__=undefined);
+      await page.evaluate(()=>window.__conspire__=undefined);
     };
     await verify(); await reopen(id); await verify();
   });
@@ -348,7 +348,7 @@ try {
       const b=await node(id).boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await settle();
       assert.equal((await sent()).length,1,'onPressStart must fire while still held');
       await page.mouse.up();await settle();assert.equal((await sent()).length,1,'onPressStart must not fire again on release');
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     };
     await verify();await reopen(id);await verify();
     await tab('Behavior');await choose('Subtype','repeating');await number('Delay',80);await number('Intvl',50);
@@ -363,7 +363,7 @@ try {
       await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await click();await click();
       assert.equal((await sent()).length,1,'one shot must not fire a second time');
       assert.equal(await node(id).getAttribute('aria-disabled'),'true','used one-shot is visibly disabled');
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     };
     await verify();await reopen(id);await verify();await tab('Behavior');await number('Lock',300);
     await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await click();await page.waitForTimeout(340);await click();assert.equal((await sent()).length,2,'temporary lockout allows reuse after its duration');
@@ -570,7 +570,7 @@ try {
       assert.ok(Math.abs(values.a-gain)<0.0001&&Math.abs(values.b-gain)<0.0001,`${law} sends the promised A/B gains`);assert.equal(values.mix,0.5);
       const bars=await node(id).locator('svg.xfader > rect[height="3"]').evaluateAll(es=>es.map(e=>Number(e.getAttribute('width'))));assert.ok(bars.every(w=>Math.abs(w-136*gain)<0.01),'gain bars match output');
       await page.mouse.click(b.x+156,b.y+80);await settle();assert.ok(Math.abs(await mixPosition()-0.5)<0.0001,'detent catches nearby pointer');
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     }
     await tab('Crossfader');await toggle('Bipolar');
     // The A and B words are Labels of their own (decision 11 in changeable-control-sets.md): the
@@ -617,7 +617,7 @@ try {
       await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:80,y:45}});await settle();
       const values=await page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));
       for(const[key,value]of Object.entries({x:-0.5,y:0.5,cornerTL:0.5625,cornerTR:0.1875,cornerBL:0.1875,cornerBR:0.0625}))assert.ok(Math.abs(values[key]-value)<0.00001,`${key} must emit ${value}, observed ${values[key]}`);
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     };await verify();await reopen(id);await verify();await tab('Joystick');await toggle('Bipolar');await choose('On release','rest');await number('Rest',0.2);await number('Time (ms)',0);await choose('Axes','x');
     await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:234,y:38}});await settle();assert.equal(await puck().getAttribute('cx'),'66');assert.ok(Math.abs(Number(await puck().getAttribute('cy'))-38)<0.00001);
     const outputs=await page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));assert.ok(Math.abs(outputs.x-0.2)<0.00001&&Math.abs(outputs.y-0.8)<0.00001,'only X returns and both outputs match visible position');
@@ -680,7 +680,7 @@ try {
         assert.equal(mine.at(-1).phase,'commit',`the ${parameter} knob's last send is the release`);
         assert.ok(mine.at(-1).value>=mine[0].value&&mine.at(-1).value===mine.at(-2).value,`${parameter} rose, and the release repeats the last value: ${JSON.stringify(mine)}`);
       }
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     };
     await verify();await reopen(id);await tab('Curve');await verify();
   });
@@ -724,7 +724,7 @@ try {
         assert.ok(mine.length>1&&mine.at(-1).phase==='commit',`the ${parameter} knob sent, ending on a commit: ${JSON.stringify(sent)}`);
         assert.ok(mine.at(-1).value>=mine[0].value,`${parameter} rose: ${JSON.stringify(mine)}`);
       }
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
     };
     await verify();await reopen(id);await tab('Curve');await verify();
   });
@@ -760,7 +760,7 @@ try {
       await key('Home');assert.equal((await at()).x,10,'Home to the left');
       assert.equal((await at()).y,c.y,'neither moves the second value');
       assert.deepEqual(await sends(),[],'nothing is linked, so nothing is sent');
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
       // Linked: the knob moves by at least one of its steps, and sends a commit a press.
       await props.locator('select[data-curve-field="cutoffSourceId"]').selectOption({label:'Cutoff'});await settle();
       await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
@@ -769,7 +769,7 @@ try {
       assert.ok(f.x>e.x&&f.x-e.x<8,`Right moves the linked knob a step: ${e.x} -> ${f.x}`);
       const sent=await sends();
       assert.deepEqual(sent,[{id:'cutoff',phase:'commit'}],`one press, one committed send: ${JSON.stringify(sent)}`);
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
       // An equaliser: the arrows move band 1 until a number chooses another; [ and ] are a bell's width.
       await props.locator('select[data-curve-field="mode"]').selectOption('eq');await settle();
       await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await settle();
@@ -787,7 +787,7 @@ try {
       assert.notEqual(await line(),narrow,'] widens the bell: the curve changes');
       assert.deepEqual(await at(dots().nth(2)),moved,'and its dot stays where it is');
       assert.equal(await key('9'),undefined);assert.deepEqual(await at(dots().nth(2)),moved,'a number with no band does nothing');
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
     };
     await verify();await reopen(id);await verify();
   });
@@ -860,7 +860,7 @@ try {
       await page.mouse.move(box.x+40,box.y+120);await page.mouse.down();await page.mouse.move(box.x+90,box.y+60,{steps:4});await page.mouse.up();await settle();
       assert.deepEqual([await at(1),await at(3),await at(5)],untouched,'a press on no dot moves no band');
       // Preview is a rehearsal: leaving it puts the panel back as it was drawn.
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();await settle();
       assert.deepEqual(await at(4),own.from,'leaving Preview restores the band the drag moved');
     };
     await verify();await reopen(id);await tab('Curve');await verify();
@@ -943,7 +943,7 @@ try {
     await page.evaluate(()=>{delete document.hasFocus;});
     await page.mouse.up();await settle();
     assert.equal((await notes()).length,afterBlur.length,'the late pointerup must not send a second note-off');
-    await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+    await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
   });
   await check('Ribbon caption and value are Labels, and wheel styles honour Touch glow off',async()=>{
     const id=await fixture('Ribbon',{Ribbon:{label:'Pitch',value:0.75,bipolar:true,showGlow:false,glowColour:'FFFF0000'}});
@@ -979,7 +979,7 @@ try {
         const output=()=>page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));
         let values=await output();assert.equal(values.value,0.5,`${type} 0.75 emits bipolar 0.5`);assert.ok(values.touch===1||values.touch===true,'touch gate is high while held');
         await page.mouse.up();await settle();values=await output();assert.equal(values.value,0,'return sends bipolar centre');assert.ok(values.touch===0||values.touch===false,'touch gate clears on release');
-        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+        await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
       };await verify();await reopen(id);await verify();
     }
   });
@@ -1001,14 +1001,14 @@ try {
   });
   await check('Toggle Allow Off prevents unchecking and default state survives reopening',async()=>{
     const id=await fixture('ToggleButton',{Behavior:{defaultValue:true,allowUncheck:false},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'state',deviceRole:'mainSynth',parameterId:'state',dryRun:true}]}});
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.equal(await node(id).getAttribute('aria-checked'),'true');await node(id).click();await settle();assert.equal(await node(id).getAttribute('aria-checked'),'true','Allow Off off keeps an active toggle on');assert.ok(!(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter'))).some(e=>e.payload.value===false),'cannot emit an off value');await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();await tab('Behavior');await toggle('Allow Off');await props.getByTitle('Enter Preview',{exact:true}).click();await node(id).click();assert.equal(await node(id).getAttribute('aria-checked'),'false');
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.equal(await node(id).getAttribute('aria-checked'),'true');await node(id).click();await settle();assert.equal(await node(id).getAttribute('aria-checked'),'true','Allow Off off keeps an active toggle on');assert.ok(!(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter'))).some(e=>e.payload.value===false),'cannot emit an off value');await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();await tab('Behavior');await toggle('Allow Off');await props.getByTitle('Enter Preview',{exact:true}).click();await node(id).click();assert.equal(await node(id).getAttribute('aria-checked'),'false');
   });
   await check('Radio group multi-select and deselect change visible items and emitted value sets',async()=>{
     const rows=['Alpha','Beta','Gamma'].map((label,i)=>({id:label,displayText:label,internalValue:label,enabled:true,selectedByDefault:i===0}));
     const id=await fixture('RadioButtonGroup',{Behavior:{selectionMode:'multi',allowDeselect:true,defaultValue:'Alpha'},Value:{rows},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'selectedChoice',deviceRole:'mainSynth',parameterId:'choices',dryRun:true}]}});
     const selected=()=>node(id).locator('.radio-group-item.selected .radio-group-label').allTextContents();
     const click=async label=>{const b=await node(id).locator('.radio-group-label').filter({hasText:new RegExp(`^${label}$`)}).boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await settle();};
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await click('Beta');assert.deepEqual((await selected()).sort(),['Alpha','Beta'],'multi-select retains the earlier active choice');let output=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value);assert.deepEqual(output,['Alpha','Beta']);await click('Alpha');assert.deepEqual(await selected(),['Beta']);await click('Beta');assert.deepEqual(await selected(),[],'deselecting the last choice must not restore a default visually');await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await click('Beta');assert.deepEqual((await selected()).sort(),['Alpha','Beta'],'multi-select retains the earlier active choice');let output=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value);assert.deepEqual(output,['Alpha','Beta']);await click('Alpha');assert.deepEqual(await selected(),['Beta']);await click('Beta');assert.deepEqual(await selected(),[],'deselecting the last choice must not restore a default visually');await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('ScrollArea reaches children above the origin and reports its actual child count',async()=>{
     const id=await fixture('ScrollArea',{ScrollArea:{direction:'vertical',scrollMode:'smooth'},Children:{padding:0}},[
@@ -1020,7 +1020,7 @@ try {
   await check('Number bounds step direct entry cancellation and emitted value agree after reopen',async()=>{
     const id=await fixture('Number',{Behavior:{min:10,max:20,step:2,defaultValue:14},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
     await tab('Behavior');await number('Size',20);
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const input=node(id).locator('input');assert.equal(await input.inputValue(),'14');await input.focus();await page.keyboard.press('ArrowUp');await settle();assert.equal(await input.inputValue(),'16');assert.equal(await node(id).getAttribute('aria-valuenow'),'16');await input.fill('99');await input.press('Enter');await settle();assert.equal(await input.inputValue(),'20','direct entry clamps to maximum');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),20);await input.fill('12');await input.press('Escape');await settle();assert.equal(await input.inputValue(),'20','Escape restores the committed value');await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const input=node(id).locator('input');assert.equal(await input.inputValue(),'14');await input.focus();await page.keyboard.press('ArrowUp');await settle();assert.equal(await input.inputValue(),'16');assert.equal(await node(id).getAttribute('aria-valuenow'),'16');await input.fill('99');await input.press('Enter');await settle();assert.equal(await input.inputValue(),'20','direct entry clamps to maximum');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),20);await input.fill('12');await input.press('Escape');await settle();assert.equal(await input.inputValue(),'20','Escape restores the committed value');await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Range spinner low and high fields enforce their bounds and show both values after reopen',async()=>{
     const id=await fixture('Range',{Behavior:{min:0,max:100,step:5,defaultStartValue:20,defaultEndValue:80}});
@@ -1029,7 +1029,7 @@ try {
   await check('Slider and Knob readout accessible value and output match authored defaults and navigation',async()=>{
     for(const type of ['Slider','Knob']){
       const id=await fixture(type,{Behavior:{min:-10,max:10,step:0.5,precision:1,defaultCurrentValue:2.5},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.equal(Number(await valueText(id)),2.5);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),2.5,'accessible value must match the displayed default');await node(id).focus();await page.keyboard.press('ArrowUp');await settle();assert.equal(Number(await valueText(id)),3);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),3);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),3);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.equal(Number(await valueText(id)),2.5);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),2.5,'accessible value must match the displayed default');await node(id).focus();await page.keyboard.press('ArrowUp');await settle();assert.equal(Number(await valueText(id)),3);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),3);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),3);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Macro curves depth range and lanes match the bound outputs and persisted gesture',async()=>{
@@ -1038,7 +1038,7 @@ try {
     const exercise=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const b=await node(id).boundingBox();await page.mouse.move(b.x+80,b.y+110);await page.mouse.down();await page.mouse.move(b.x+80,b.y+35,{steps:10});await page.mouse.up();await settle();
     const values=await page.evaluate(()=>Object.fromEntries(window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value])));
     const verifyLanes=async()=>{const bars=await node(id).locator('svg.macro > rect[height="8"]').evaluateAll(es=>es.map(e=>Number(e.getAttribute('width'))));for(let i=0;i<slots.length;i++)assert.ok(Math.abs(bars[i*2+1]/bars[i*2]-slots[i].expected)<0.0001,`${slots[i].curve} lane matches mapped value`);assert.ok((await node(id).locator('svg.macro text').allTextContents()).includes('75'));};
-    for(let i=0;i<slots.length;i++)assert.ok(Math.abs(values[`macro${i}`]-slots[i].expected)<0.0001,`${slots[i].curve} emitted mapped output`);await verifyLanes();await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await exercise();await reopen(id);assert.ok((await node(id).locator('svg.macro text').allTextContents()).includes('25'),'preview rehearsal preserves the authored value');await exercise();await tab('Macro');await toggle('Lanes');assert.equal(await node(id).locator('svg.macro > rect[height="8"]').count(),0);await toggle('Values');assert.equal(await node(id).locator('svg.macro text').count(),1);await toggle('Editable');await props.getByTitle('Enter Preview',{exact:true}).click();const before=await node(id).locator('svg.macro > line').getAttribute('x2');await node(id).click({position:{x:150,y:60}});assert.equal(await node(id).locator('svg.macro > line').getAttribute('x2'),before);
+    for(let i=0;i<slots.length;i++)assert.ok(Math.abs(values[`macro${i}`]-slots[i].expected)<0.0001,`${slots[i].curve} emitted mapped output`);await verifyLanes();await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await exercise();await reopen(id);assert.ok((await node(id).locator('svg.macro text').allTextContents()).includes('25'),'preview rehearsal preserves the authored value');await exercise();await tab('Macro');await toggle('Lanes');assert.equal(await node(id).locator('svg.macro > rect[height="8"]').count(),0);await toggle('Values');assert.equal(await node(id).locator('svg.macro text').count(),1);await toggle('Editable');await props.getByTitle('Enter Preview',{exact:true}).click();const before=await node(id).locator('svg.macro > line').getAttribute('x2');await node(id).click({position:{x:150,y:60}});assert.equal(await node(id).locator('svg.macro > line').getAttribute('x2'),before);
   });
   await check('Multiple Macro instances use their own label clips at different sizes',async()=>{
     const id=await fixture('Macro',{},[],[{type:'Macro',sections:{Core:{id:'other_macro'},Transform:{x:400,y:60,width:400,height:240}}}]);
@@ -1072,12 +1072,12 @@ try {
   });
   await check('Slider return to rest moves the visible handle and emits its final value on release',async()=>{
     const id=await fixture('Slider',{Behavior:{returnMode:'center',returnTime:0,defaultCurrentValue:0.25},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:275,y:80}});await settle();assert.equal(Number(await valueText(id)),0.5,'release returns the handle to centre');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),0.5,'final output matches the resting handle');await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click({position:{x:275,y:80}});await settle();assert.equal(Number(await valueText(id)),0.5,'release returns the handle to centre');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),0.5,'final output matches the resting handle');await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Numeric wrapper typing commits only on Enter and Escape keeps the previous output',async()=>{
     for(const type of ['Number','Slider','Knob']){
       const id=await fixture(type,{Behavior:{min:0,max:100,step:1,precision:0,defaultValue:40,defaultCurrentValue:40},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).focus();await page.keyboard.type('23');await settle();assert.equal(Number(await node(id).getAttribute('aria-valuenow')),40,`${type} draft must not change the committed handle`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),0,'uncommitted typing must not reach the device');await page.keyboard.press('Escape');assert.equal(Number(await node(id).getAttribute('aria-valuenow')),40);await page.keyboard.type('26');await page.keyboard.press('Enter');await settle();assert.equal(Number(await node(id).getAttribute('aria-valuenow')),26);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),26);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).focus();await page.keyboard.type('23');await settle();assert.equal(Number(await node(id).getAttribute('aria-valuenow')),40,`${type} draft must not change the committed handle`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),0,'uncommitted typing must not reach the device');await page.keyboard.press('Escape');assert.equal(Number(await node(id).getAttribute('aria-valuenow')),40);await page.keyboard.type('26');await page.keyboard.press('Enter');await settle();assert.equal(Number(await node(id).getAttribute('aria-valuenow')),26);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),26);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider timed returns follow their curve and a new grab interrupts the spring',async()=>{
@@ -1105,13 +1105,13 @@ try {
         } finally {
           await page.clock.resume();
         }
-        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+        await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider and Knob typed display values map back to the correct wire value',async()=>{
     for(const type of ['Slider','Knob']){
       const id=await fixture(type,{Behavior:{min:61,max:67,step:1,precision:0,displayMin:-3,displayMax:3,defaultCurrentValue:64},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'octave',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.equal(Number(await valueText(id)),0);await node(id).focus();await page.keyboard.type('-2');await page.keyboard.press('Enter');await settle();assert.equal(Number(await valueText(id)),-2,'typed display value must survive commit');assert.equal(Number(await node(id).getAttribute('aria-valuenow')),62);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),62);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.equal(Number(await valueText(id)),0);await node(id).focus();await page.keyboard.type('-2');await page.keyboard.press('Enter');await settle();assert.equal(Number(await valueText(id)),-2,'typed display value must survive commit');assert.equal(Number(await node(id).getAttribute('aria-valuenow')),62);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),62);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('ProgressBar shows its reading on its value Label and changing progress changes the actual fill after reopen',async()=>{
@@ -1125,7 +1125,7 @@ try {
     for(const wrapBehavior of [false,true]){
       const rows=[{id:'a',internalValue:10,displayText:'Alpha',enabled:true},{id:'b',internalValue:20,displayText:'Blocked',enabled:false},{id:'c',internalValue:30,displayText:'Gamma',enabled:true}];
       const id=await fixture('CyclicButton',{Behavior:{defaultValue:10,wrapBehavior},Value:{rows},Text:{content:'{valueDisplay}'},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'selectedChoice',deviceRole:'mainSynth',parameterId:'choice',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click();await settle();assert.match(await node(id).textContent(),/Gamma/);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),30);await node(id).click();await settle();assert.match(await node(id).textContent(),wrapBehavior?/Alpha/:/Gamma/);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),wrapBehavior?10:30);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).click();await settle();assert.match(await node(id).textContent(),/Gamma/);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),30);await node(id).click();await settle();assert.match(await node(id).textContent(),wrapBehavior?/Alpha/:/Gamma/);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),wrapBehavior?10:30);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Leaving Preview cancels an unfinished numeric return and stops its output',async()=>{
@@ -1135,7 +1135,7 @@ try {
   await check('Number and Range Display mode blocks native input edits and outbound values',async()=>{
     for(const type of ['Number','Range']){
       const id=await fixture(type,{Behavior:{valueFlow:'display',min:0,max:100,defaultValue:40,defaultStartValue:20,defaultEndValue:80},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const input=node(id).locator('input').first();const before=await input.inputValue();await input.focus();await page.keyboard.press('Control+A');await page.keyboard.type('33');await page.keyboard.press('Enter');await page.keyboard.press('ArrowUp');await settle();assert.equal(await input.inputValue(),before,`${type} Display is read-only through its real inline field`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),0);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const input=node(id).locator('input').first();const before=await input.inputValue();await input.focus();await page.keyboard.press('Control+A');await page.keyboard.type('33');await page.keyboard.press('Enter');await page.keyboard.press('ArrowUp');await settle();assert.equal(await input.inputValue(),before,`${type} Display is read-only through its real inline field`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').length),0);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Container and Group fit contents padding and minimum size match their actual child geometry',async()=>{
@@ -1146,7 +1146,7 @@ try {
   });
   await check('Range Home and End never send a value beyond the other handle',async()=>{
     const id=await fixture('Range',{Behavior:{min:0,max:100,step:1,defaultStartValue:20,defaultEndValue:80},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const inputs=node(id).locator('input');await inputs.last().focus();await inputs.last().press('Home');await settle();assert.deepEqual(await inputs.evaluateAll(es=>es.map(e=>e.value)),['20','20'],'high Home clamps to low');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),20,'outbound must equal the clamped visible high handle');await inputs.first().focus();await inputs.first().press('End');await settle();assert.deepEqual(await inputs.evaluateAll(es=>es.map(e=>e.value)),['20','20']);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),20);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const inputs=node(id).locator('input');await inputs.last().focus();await inputs.last().press('Home');await settle();assert.deepEqual(await inputs.evaluateAll(es=>es.map(e=>e.value)),['20','20'],'high Home clamps to low');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),20,'outbound must equal the clamped visible high handle');await inputs.first().focus();await inputs.first().press('End');await settle();assert.deepEqual(await inputs.evaluateAll(es=>es.map(e=>e.value)),['20','20']);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),20);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Container and Group clipping actually hides overflowing child pixels and can be turned off',async()=>{
     for(const type of ['Container','Group']){
@@ -1170,7 +1170,7 @@ try {
   });
   await check('Slider band handles enforce neighbours for keyboard entry and show the value they send',async()=>{
     const id=await fixture('Slider',{Behavior:{valueMode:'band',min:0,max:100,step:1,precision:0,defaultStartValue:20,defaultCurrentValue:50,defaultEndValue:80,showHandleLabels:true,allowHandleCross:false},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const handles=node(id).locator('.slider-svg > circle[fill="none"]');assert.equal(await handles.count(),3);const pick=async index=>{const b=await handles.nth(index).boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);};await pick(0);await page.keyboard.press('End');await settle();assert.equal((await valueText(id)),'50 | 50 | 80');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),50);await pick(2);await page.keyboard.press('Home');await settle();assert.equal((await valueText(id)),'50 | 50 | 50');await page.keyboard.type('5');await page.keyboard.press('Enter');await settle();assert.equal((await valueText(id)),'50 | 50 | 50','typing into end cannot cross current');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),50);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const handles=node(id).locator('.slider-svg > circle[fill="none"]');assert.equal(await handles.count(),3);const pick=async index=>{const b=await handles.nth(index).boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);};await pick(0);await page.keyboard.press('End');await settle();assert.equal((await valueText(id)),'50 | 50 | 80');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),50);await pick(2);await page.keyboard.press('Home');await settle();assert.equal((await valueText(id)),'50 | 50 | 50');await page.keyboard.type('5');await page.keyboard.press('Enter');await settle();assert.equal((await valueText(id)),'50 | 50 | 50','typing into end cannot cross current');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),50);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Background glow follows a rounded silhouette instead of the rectangular component bounds',async()=>{
     const id=await fixture('Label',{Transform:{width:160,height:160},Text:{content:''},Background:{_children:{Fill:{solidEnabled:true,colour:'FF804010'},Border:{enabled:false},Corners:{radius:80},Effects:{_children:{Shadows:{items:[{enabled:true,type:'outer-glow',colour:'FF00FF00',blur:8,spread:0}]}}}}}});
@@ -1224,7 +1224,7 @@ try {
       // the control's size (e0fcf6a4), which only a change between the two would not.
       const id=await fixture(geometry==='Linear'?'Slider':'Knob',{Behavior:{min:0,max:100,step:1,precision:0,rangeSeparator:' - ',bandSeparator:' | '},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});await tab(geometry==='Linear'?'Slider':'Knob');const start=await node(id).boundingBox();await cell(geometry).getByRole('button',{name:preset,exact:true}).click();await settle();
       const index=['Single','Bipolar','Range','Band'].indexOf(preset),dimensions=[start.width,start.height];
-      const verify=async()=>{const box=await node(id).boundingBox();assert.ok(Math.abs(box.width-dimensions[0])<1&&Math.abs(box.height-dimensions[1])<1,`${geometry}/${preset} dimensions ${box.width}x${box.height}`);assert.equal(await node(id).locator('.slider-svg > [data-pointer]').count(),[1,1,2,3][index],`${geometry}/${preset} handles`);await props.getByTitle('Enter Preview',{exact:true}).click();assert.equal((await valueText(id)),['50','0.00','25 - 75','25 | 50 | 75'][index],`${geometry}/${preset} value`);await captureMidi();await node(id).focus();await page.keyboard.press('End');await settle();const expected=[100,1,75,75][index];assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),expected,`${geometry}/${preset} emits its reachable endpoint`);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{const box=await node(id).boundingBox();assert.ok(Math.abs(box.width-dimensions[0])<1&&Math.abs(box.height-dimensions[1])<1,`${geometry}/${preset} dimensions ${box.width}x${box.height}`);assert.equal(await node(id).locator('.slider-svg > [data-pointer]').count(),[1,1,2,3][index],`${geometry}/${preset} handles`);await props.getByTitle('Enter Preview',{exact:true}).click();assert.equal((await valueText(id)),['50','0.00','25 - 75','25 | 50 | 75'][index],`${geometry}/${preset} value`);await captureMidi();await node(id).focus();await page.keyboard.press('End');await settle();const expected=[100,1,75,75][index];assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),expected,`${geometry}/${preset} emits its reachable endpoint`);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider settings: Snap to ticks aligns pointer keyboard and output with displayed stops',async()=>{
@@ -1246,7 +1246,7 @@ try {
         if(config.snapToTicks)assert.ok(Math.abs(Number(await node(id).locator('.slider-svg > circle[fill="none"]').first().getAttribute('cx'))-ticks[1])<.1,'the handle sits on the drawn quarter tick');
         await page.keyboard.press('ArrowRight');await settle();
         assert.equal((await valueText(id)),config.snapToTicks?'50':'38','keyboard advances by the enabled stop spacing');
-        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+        await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
       };
       await verify();await reopen(id);await verify();
     }
@@ -1254,13 +1254,13 @@ try {
   await check('Slider settings: fractional steps below one hundredth remain usable and emit the shown value',async()=>{
     for(const type of ['Slider','Knob']){
       const id=await fixture(type,{Behavior:{min:0,max:1,step:.001,precision:3,defaultCurrentValue:.5},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).focus();await page.keyboard.press('ArrowRight');await settle();assert.equal((await valueText(id)),'0.501',`${type} honours step 0.001`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),.501);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).focus();await page.keyboard.press('ArrowRight');await settle();assert.equal((await valueText(id)),'0.501',`${type} honours step 0.001`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),.501);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider settings: reversed mouse changes drag and wheel direction without mirroring the artwork',async()=>{
     for(const type of ['Slider','Knob']){
       const id=await fixture(type,{Behavior:{min:0,max:1,step:.01,precision:2,defaultCurrentValue:.5,reverseMouseDirection:true,wheelEnabled:true,circularDragMode:'knob',circularDragSensitivity:1},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const pointer=node(id).locator('.slider-svg > [data-pointer="current"]').first(),start=await pointer.boundingBox();if(type==='Slider'){const b=await node(id).boundingBox();await page.mouse.click(b.x+b.width*.75,b.y+b.height/2);}else{await page.mouse.move(start.x+start.width/2,start.y+start.height/2);await page.mouse.down();await page.mouse.move(start.x+start.width/2,start.y+start.height/2-50,{steps:8});await page.mouse.up();}await settle();assert.equal((await valueText(id)),type==='Slider'?'0.25':'0.30',`${type} reversed drag decreases its value`);if(type==='Slider')assert.ok((await pointer.boundingBox()).x<start.x,'lower value still draws on the normal left-hand side');await node(id).hover();await page.mouse.wheel(0,-100);await settle();assert.equal((await valueText(id)),type==='Slider'?'0.24':'0.29',`${type} wheel follows the reversed direction too`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),type==='Slider'?.24:.29);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();const pointer=node(id).locator('.slider-svg > [data-pointer="current"]').first(),start=await pointer.boundingBox();if(type==='Slider'){const b=await node(id).boundingBox();await page.mouse.click(b.x+b.width*.75,b.y+b.height/2);}else{await page.mouse.move(start.x+start.width/2,start.y+start.height/2);await page.mouse.down();await page.mouse.move(start.x+start.width/2,start.y+start.height/2-50,{steps:8});await page.mouse.up();}await settle();assert.equal((await valueText(id)),type==='Slider'?'0.25':'0.30',`${type} reversed drag decreases its value`);if(type==='Slider')assert.ok((await pointer.boundingBox()).x<start.x,'lower value still draws on the normal left-hand side');await node(id).hover();await page.mouse.wheel(0,-100);await settle();assert.equal((await valueText(id)),type==='Slider'?'0.24':'0.29',`${type} wheel follows the reversed direction too`);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),type==='Slider'?.24:.29);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider rotary and knob drag modes honour direction sensitivity and painted handle position',async()=>{
@@ -1281,7 +1281,7 @@ try {
         const after=await pointer.boundingBox(),angle=(config.direction==='cw'?1:-1)*config.want*Math.PI*2;
         assert.ok(Math.hypot(after.x+after.width/2-(cx+Math.cos(angle)*radius),after.y+after.height/2-(cy+Math.sin(angle)*radius))<1,'handle paints at the corresponding authored angle');
         assert.equal(await node(id).locator('.slider-label').count(),0,'a knob draws no text of its own');
-        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+        await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
       };
       await verify();await reopen(id);await verify();
     }
@@ -1331,7 +1331,7 @@ try {
       assert.ok((await label.textContent()).includes('ABX'),'bound Label paints the edited string');assert.ok((await node('edit_choice').textContent()).includes('Beta'),'bound Combobox paints the selected option');
       assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),'Beta','screen choice skips disabled row and sends the source output');
       await page.keyboard.press('Shift+Tab');await page.keyboard.press('Backspace');await page.keyboard.press('Escape');await settle();assert.ok((await label.textContent()).includes('ABX'),'Escape restores the value at re-entry');
-      await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+      await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
     };await verify();await reopen(id);await verify();
   });
   await check('Slider multiple handles respect active policy crossing and circular wrap in painted values and output',async()=>{
@@ -1345,7 +1345,7 @@ try {
     ];
     for(const c of cases){
       const id=await fixture('Slider',{Behavior:{valueMode:'band',geometry:c.geometry??'linear',min:0,max:100,step:1,precision:0,defaultStartValue:20,defaultCurrentValue:50,defaultEndValue:80,activeHandlePolicy:c.policy,allowHandleCross:c.cross===true,allowWrapAround:c.wrap===true,bandSeparator:' | '},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'value',deviceRole:'mainSynth',parameterId:'cutoff',dryRun:true}]}});
-      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).focus();await page.keyboard.press(c.key);await settle();assert.equal((await valueText(id)),c.want,JSON.stringify(c));assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),c.out);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+      const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node(id).focus();await page.keyboard.press(c.key);await settle();assert.equal((await valueText(id)),c.want,JSON.stringify(c));assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),c.out);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('LCD scrolling direction gap bounce and finite repeats produce the expected moving windows',async()=>{
@@ -1430,13 +1430,13 @@ try {
         else{const labelClass=type==='Listbox'?'.lb-label':'.radio-group-label';assert.deepEqual(await node(id).locator(labelClass).allTextContents(),['B1','B2','Shared']);assert.deepEqual(await node(id).locator(type==='Listbox'?'.listbox-row.selected .lb-label':'.radio-group-item.selected .radio-group-label').allTextContents(),[want]);}
         const after=await sent();assert.equal(after.at(-1)?.payload.value,want,`${type}/reset=${reset}: output agrees with visible selection`);assert.equal(after.length,before.length+(reset?1:0),'automatic reset emits once; retaining a valid value emits nothing');
         const ordered=await page.evaluate(n=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').slice(n).map(e=>[e.payload.parameterId,e.payload.value]),sendCount);assert.deepEqual(ordered,reset?[['bankChoice','B'],['childChoice','B1']]:[['bankChoice','B']],'parent output precedes dependent output');
-        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
+        await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();
       };await verify();await reopen(id);await verify();
     }
   });
   await check('Inbound bank changes update dependent choices without echoing values back to the device',async()=>{
     const id=await fixture('Combobox',{Behavior:{defaultValue:'A1'},Value:{dependsOn:'inbound_bank',rows:[{id:'A1',internalValue:'A1',displayText:'Alpha preset',parentValue:'0',enabled:true},{id:'B1',internalValue:'B1',displayText:'Beta preset',parentValue:'127',enabled:true}]},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'selectedChoice',deviceRole:'mainSynth',parameterId:'childChoice',dryRun:true}]}},[],[{type:'Combobox',sections:{Core:{id:'inbound_bank'},Transform:{x:50,y:300,width:260,height:48},Behavior:{defaultValue:'0'},Value:{rows:[{id:'0',internalValue:'0',displayText:'Bank A',enabled:true},{id:'127',internalValue:'127',displayText:'Bank B',enabled:true}]},DeviceBindings:{enabled:true,bindings:[{kind:'midiControl',message:'cc',port:'selectedChoice',channel:1,controller:16,deviceRole:'mainSynth',feedback:{receiveUpdates:true},dryRun:true}]}}}]);
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await page.evaluate(async()=>{const {latestMidiInputMessage}=await import('/src/CE_Application/stores/deviceProfileStores.js');latestMidiInputMessage.set({hex:'B0107F',messageType:'midi',at:Date.now()});});await settle();assert.ok((await node('inbound_bank').textContent()).includes('Bank B'));assert.ok((await node(id).textContent()).includes('Beta preset'));assert.equal(await page.evaluate(()=>window.__behaviorMidi.length),0,'inbound feedback must update both controls without outbound echo');await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await page.evaluate(async()=>{const {latestMidiInputMessage}=await import('/src/CE_Application/stores/deviceProfileStores.js');latestMidiInputMessage.set({hex:'B0107F',messageType:'midi',at:Date.now()});});await settle();assert.ok((await node('inbound_bank').textContent()).includes('Bank B'));assert.ok((await node(id).textContent()).includes('Beta preset'));assert.equal(await page.evaluate(()=>window.__behaviorMidi.length),0,'inbound feedback must update both controls without outbound echo');await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Nested dependent selectors send bank before program even when canvas order puts the program first',async()=>{
     const rows=(prefix,parents)=>['A','B'].map((s,i)=>({id:prefix+s,internalValue:prefix+s,displayText:prefix+s,enabled:true,selectedByDefault:i===0,...(parents?{parentValue:parents+s}:{})}));
@@ -1445,14 +1445,14 @@ try {
       {type:'Combobox',sections:{Core:{id:'chain_bank'},Transform:{x:50,y:250,width:260,height:48},Behavior:{defaultValue:'BankA'},Value:{dependsOn:'chain_family',rows:rows('Bank','Family')},DeviceBindings:binding('bank')}},
       {type:'Combobox',sections:{Core:{id:'chain_family'},Transform:{x:50,y:400,width:260,height:48},Behavior:{defaultValue:'FamilyA'},Value:{rows:rows('Family')},DeviceBindings:binding('family')}},
     ]);
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node('chain_family').click();await page.locator('.panel-combobox-menu').getByRole('option',{name:'FamilyB',exact:true}).click();await settle();assert.ok((await node('chain_bank').textContent()).includes('BankB'));assert.ok((await node(id).textContent()).includes('ProgramB'));const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value]));assert.deepEqual(sent,[['family','FamilyB'],['bank','BankB'],['program','ProgramB']]);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();await node('chain_family').click();await page.locator('.panel-combobox-menu').getByRole('option',{name:'FamilyB',exact:true}).click();await settle();assert.ok((await node('chain_bank').textContent()).includes('BankB'));assert.ok((await node(id).textContent()).includes('ProgramB'));const sent=await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').map(e=>[e.payload.parameterId,e.payload.value]));assert.deepEqual(sent,[['family','FamilyB'],['bank','BankB'],['program','ProgramB']]);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Listbox multi-select respects its authored default and pointer and keyboard toggles after reopen',async()=>{
     const rows=['Alpha','Beta','Gamma'].map((v,i)=>({id:v,internalValue:v,displayText:v,enabled:true,selectedByDefault:i===0}));
     const id=await fixture('Listbox',{Behavior:{defaultValue:'Alpha'},Value:{rows},Listbox:{multiSelect:true,selectionStyle:'check',rowHeight:40},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'selectedChoice',deviceRole:'mainSynth',parameterId:'choice',dryRun:true}]}});
     const selected=()=>node(id).locator('.listbox-row.selected .lb-label').allTextContents();
     const click=async label=>{const b=await node(id).locator('.lb-label').filter({hasText:new RegExp(`^${label}$`)}).boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await settle();};
-    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.deepEqual(await selected(),['Alpha'],'authored default is selected on entry');await click('Beta');assert.deepEqual(await selected(),['Alpha','Beta']);assert.equal(await node(id).locator('.lb-checkbox.on').count(),2);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),'Beta');await click('Alpha');assert.deepEqual(await selected(),['Beta']);await page.keyboard.press('Home');await page.keyboard.press('Space');await settle();assert.deepEqual(await selected(),['Alpha','Beta'],'keyboard toggles the focused row without dropping other selections');await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.deepEqual(await selected(),['Alpha'],'authored default is selected on entry');await click('Beta');assert.deepEqual(await selected(),['Alpha','Beta']);assert.equal(await node(id).locator('.lb-checkbox.on').count(),2);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),'Beta');await click('Alpha');assert.deepEqual(await selected(),['Beta']);await page.keyboard.press('Home');await page.keyboard.press('Space');await settle();assert.deepEqual(await selected(),['Alpha','Beta'],'keyboard toggles the focused row without dropping other selections');await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     await tab('Value');const defaults=props.locator('.row-card').getByRole('switch',{name:'Default',exact:true});await defaults.nth(1).click();await settle();assert.equal(await defaults.nth(0).getAttribute('aria-checked'),'true','adding a second multi-select default retains the first');assert.equal(await defaults.nth(1).getAttribute('aria-checked'),'true');await reopen(id);await props.getByTitle('Enter Preview',{exact:true}).click();assert.deepEqual(await selected(),['Alpha','Beta'],'both defaults remain selected after saving and reopening');
   });
   await check('Listbox row height selection styles rich content and empty text change the visible rows',async()=>{
@@ -1485,7 +1485,7 @@ try {
     const rows=[{id:'header',displayText:'SECTION',isHeader:true,enabled:true},{id:'disabled',internalValue:'disabled',displayText:'Unavailable',enabled:false},...['Alpha','Beta','Gamma'].map(v=>({id:v,internalValue:v,displayText:v,enabled:true}))];
     const id=await fixture('Listbox',{Transform:{height:96},Behavior:{defaultValue:'missing'},Value:{rows},Listbox:{rowHeight:32,keyboardNav:true,scrollIntoView:true},DeviceBindings:{enabled:true,bindings:[{kind:'deviceParameter',port:'selectedChoice',deviceRole:'mainSynth',parameterId:'choice',dryRun:true}]}});
     const selected=()=>node(id).locator('.listbox-row.selected .lb-label').allTextContents();
-    const verify=async()=>{assert.deepEqual(await selected(),['Alpha'],'design default is the first enabled option, never a header');await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.deepEqual(await selected(),['Alpha']);await node(id).locator('[role="listbox"]').focus();await page.keyboard.press('End');await settle();assert.deepEqual(await selected(),['Gamma']);const b=await node(id).boundingBox();const row=await node(id).locator('.listbox-row.selected').boundingBox();assert.ok(row.y>=b.y&&row.y+row.height<=b.y+b.height,'End scrolls the selected row into view');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),'Gamma');await page.keyboard.press('Home');await settle();assert.deepEqual(await selected(),['Alpha']);await page.keyboard.press('ArrowDown');await settle();assert.deepEqual(await selected(),['Beta']);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+    const verify=async()=>{assert.deepEqual(await selected(),['Alpha'],'design default is the first enabled option, never a header');await props.getByTitle('Enter Preview',{exact:true}).click();await captureMidi();assert.deepEqual(await selected(),['Alpha']);await node(id).locator('[role="listbox"]').focus();await page.keyboard.press('End');await settle();assert.deepEqual(await selected(),['Gamma']);const b=await node(id).boundingBox();const row=await node(id).locator('.listbox-row.selected').boundingBox();assert.ok(row.y>=b.y&&row.y+row.height<=b.y+b.height,'End scrolls the selected row into view');assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),'Gamma');await page.keyboard.press('Home');await settle();assert.deepEqual(await selected(),['Alpha']);await page.keyboard.press('ArrowDown');await settle();assert.deepEqual(await selected(),['Beta']);await page.evaluate(()=>window.__conspire__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
   });
   await check('Nested Meter keeps linked peak hold and decay after grouping and reopening',async()=>{
     const id=await fixture('Meter',{Meter:{valueSourceId:'nested_meter_source',peakHold:true,peakHoldMs:150,peakDecayPerSec:0.5}},[],[{type:'Slider',sections:{Core:{id:'nested_meter_source'},Transform:{x:50,y:300,width:300,height:60},Behavior:{defaultCurrentValue:1}}}]);

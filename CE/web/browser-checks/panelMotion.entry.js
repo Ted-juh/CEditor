@@ -28,7 +28,7 @@ import { animationsPatch } from '../src/CE_Application/utils/animationModel.js';
 import { nameValueSwapPatch, newTextEffectShape } from '../src/CE_Application/utils/textEffects.js';
 import { addPatternPatch } from '../src/CE_Application/utils/patternLayers.js';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 
 function place(control, id, x, y, w, h) {
   control._children.Core.id = id;

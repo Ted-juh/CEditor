@@ -1,5 +1,5 @@
 // The plug-in's MIDI input decoder against the table both runtimes are held to
-// (CE/tests/fixtures/midiInCases.json; the panel view's midiInDecoder.js runs the same table).
+// (CE/core/scripting/tests/fixtures/midiInCases.json; the panel view's midiInDecoder.js runs the same table).
 // The same test as CE/tests/MidiInDecoderTests.cpp, on cv::Value.
 #include "MidiInDecoder.h"
 

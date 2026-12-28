@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CORE = join(root, 'CE/web/src/CE_Application/scripting/formatCore.js');
-const ENGINE = join(root, 'CE/src/Scripting/JsScriptEngine.cpp');
+const ENGINE = join(root, 'CE/core/scripting/src/JsScriptEngine.cpp');
 export const BEGIN = '// BEGIN GENERATED ce.format — tools/scripts/gen-format-prelude.mjs, from formatCore.js. Do not edit by hand.';
 export const END = '// END GENERATED ce.format';
 
@@ -91,10 +91,10 @@ function main() {
   } else {
     next = source.slice(0, from) + formatPreludeBlock() + source.slice(to + END.length);
   }
-  if (next === source) { console.log('unchanged CE/src/Scripting/JsScriptEngine.cpp'); return; }
-  if (!process.argv.includes('--write')) { console.error('CE/src/Scripting/JsScriptEngine.cpp: the ce.format block is stale (run with --write)'); process.exit(1); }
+  if (next === source) { console.log('unchanged CE/core/scripting/src/JsScriptEngine.cpp'); return; }
+  if (!process.argv.includes('--write')) { console.error('CE/core/scripting/src/JsScriptEngine.cpp: the ce.format block is stale (run with --write)'); process.exit(1); }
   writeFileSync(ENGINE, next);
-  console.log('wrote CE/src/Scripting/JsScriptEngine.cpp');
+  console.log('wrote CE/core/scripting/src/JsScriptEngine.cpp');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

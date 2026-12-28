@@ -14,7 +14,7 @@
 //
 // The C++ side is pinned by the declared tests in CE/profiles/test/test-nrpn-synth.conspire-device
 // .json, which DeviceProfileEngineTests runs. This file is the local engine, which has to build the
-// same bytes: it runs when the JUCE bridge is absent or a draft is being edited, and a fallback
+// same bytes: it runs when the program's bridge is absent or a draft is being edited, and a fallback
 // engine that disagrees with the real one is worse than no fallback, because you would "fix" a
 // working profile to match a broken picture of it.
 

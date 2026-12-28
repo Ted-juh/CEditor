@@ -16,7 +16,7 @@ import { buildSolidStyle, buildGradientStyle } from '../src/CE_Application/utils
 import { pictureSurface } from '../src/CE_Application/stores/pictureExport.js';
 import { measureTextContrast } from '../src/CE_Application/stores/accessibilityCheckRun.js';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 
 const label = (id, x, y, width, height, words, text, plate, size = 14, weight = 400) => createControl('Label', {
   Core: { id, name: id },

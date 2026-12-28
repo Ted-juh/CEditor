@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CORE = join(root, 'CE/web/src/CE_Application/scripting/patchCore.js');
-const ENGINE = join(root, 'CE/src/Scripting/JsScriptEngine.cpp');
+const ENGINE = join(root, 'CE/core/scripting/src/JsScriptEngine.cpp');
 export const BEGIN = '// BEGIN GENERATED ce.patch — tools/scripts/gen-patch-prelude.mjs, from patchCore.js. Do not edit by hand.';
 export const END = '// END GENERATED ce.patch';
 const AFTER = '// END GENERATED ce.format\n';
@@ -100,10 +100,10 @@ function main() {
   } else {
     next = source.slice(0, from) + patchPreludeBlock() + source.slice(to + END.length);
   }
-  if (next === source) { console.log('unchanged CE/src/Scripting/JsScriptEngine.cpp'); return; }
-  if (!process.argv.includes('--write')) { console.error('CE/src/Scripting/JsScriptEngine.cpp: the ce.patch block is stale (run with --write)'); process.exit(1); }
+  if (next === source) { console.log('unchanged CE/core/scripting/src/JsScriptEngine.cpp'); return; }
+  if (!process.argv.includes('--write')) { console.error('CE/core/scripting/src/JsScriptEngine.cpp: the ce.patch block is stale (run with --write)'); process.exit(1); }
   writeFileSync(ENGINE, next);
-  console.log('wrote CE/src/Scripting/JsScriptEngine.cpp');
+  console.log('wrote CE/core/scripting/src/JsScriptEngine.cpp');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

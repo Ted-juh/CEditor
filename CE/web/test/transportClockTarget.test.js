@@ -45,7 +45,7 @@ test('transport messages are addressed to the chosen device, and to no other', a
   // without running the clock's timers.
   const sent = [];
   globalThis.window = {
-    __JUCE__: { backend: { emitEvent: (name, payload) => sent.push({ name, payload }) } },
+    __conspire__: { backend: { emitEvent: (name, payload) => sent.push({ name, payload }) } },
   };
 
   const transport = await import('../src/CE_Application/stores/transport.js');

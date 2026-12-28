@@ -3,9 +3,9 @@
  *
  * In a DAW on Windows the plug-in's window is a webview, and while it has keyboard focus every key
  * goes to the page: Space does not start the transport and the host's shortcuts are dead until the
- * user clicks outside the plug-in (docs/known-issues.md). JUCE hands a key its own components do not
- * use to the host's window; a key inside the webview never reaches that code. So the page says which
- * keys it did not use, and PlayerHost posts each one to the host's window as that key.
+ * user clicks outside the plug-in (docs/known-issues.md). A key inside the webview never reaches
+ * the host's window. So the page says which keys it did not use (the `hostKey` event), and the
+ * plug-in's editor posts each one to the host's window as that key.
  *
  * "Did not use" is decided after every other handler has had the key: the decision is a listener
  * added to the window while the key is on its way in (the capture phase), which puts it at the end

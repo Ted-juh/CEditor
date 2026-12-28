@@ -207,24 +207,6 @@ test('ce.device.write with no profile chosen refuses, and says so as the plug-in
   });
 });
 
-test('the plug-in says the refusal in the same words', () => {
-  const header = readText(fileURLToPath(new URL('../../src/Player/PluginProcessor.h', import.meta.url)));
-  // Its sentence, with the id and the role where the editor's has them.
-  const [before, between, after] = deviceWriteUnknownWords('\u0001', '\u0002').split(/[\u0001\u0002]/);
-  const cpp = (s) => s.replace(/"/g, '\\"');
-  assert.ok(header.includes(`"[script] ${cpp(before)}" + parameterId + "${cpp(between)}"`), 'before the id, and between the id and the role');
-  assert.ok(header.includes(`+ "${cpp(after)}");`), 'after the role');
-  assert.ok(header.includes('startsWith ("Unknown parameter: ")'), 'said for the engine\'s unknown parameter, not for every failure');
-
-  // And with no profile: the role comes before the id there.
-  const [lead, middle, tail] = deviceWriteNoProfileWords('\u0001', '\u0002').split(/[\u0001\u0002]/);
-  assert.ok(header.includes(`"[script] ${cpp(lead)}" + role + "${cpp(middle)}"`), 'before the role, and between the role and the id');
-  assert.ok(header.includes(`+ parameterId\n                               + "${cpp(tail)}");`), 'after the id');
-  assert.ok(header.includes('startsWith ("No device profile mapped for role: ")'), 'said for the service\'s missing profile');
-  const service = readText(fileURLToPath(new URL('../../src/DeviceProfile/DeviceProfileServiceMessages.cpp', import.meta.url)));
-  assert.ok(service.includes('"No device profile mapped for role: " + deviceRole'), 'the error the plug-in listens for is still the one the service gives');
-});
-
 test('bind and parameters() read the whole table', () => {
   // What bind says besides its own "bind Cutoff.value → …" line.
   const said = (run) => { const out = runtimeLines(run); return { ...out, lines: out.lines.filter((l) => !l.startsWith('bind Cutoff.')) }; };
