@@ -39,8 +39,10 @@ public:
     bool loadedOK() const { return webView != nullptr && webView->loadedOK(); }
 
     // Puts the view into `parent`: an HWND on Windows, an X11 window id on Linux, an NSView* on
-    // macOS, sized `width` by `height` (pixels on Windows, logical units elsewhere; on macOS it
-    // fills the parent). False when it cannot go there.
+    // macOS, sized `width` by `height`. False when it cannot go there. The sizes here and in
+    // setSize are what a plug-in host gives: pixels on Windows, the X window's pixels on Linux
+    // (whatever GTK's scale; on Linux the view then follows the parent's size), and on macOS it
+    // fills the parent. For gtkWidget() on Linux, setSize is in GTK's logical units.
     bool attach (std::uintptr_t parent, int width, int height);
     void detach();
     bool isAttached() const;

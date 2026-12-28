@@ -223,6 +223,24 @@ void twoEmbedded()
 }
 
 #ifdef __linux__
+// The size of the first window inside `parent`, as the X server has it: what the host sees.
+std::string childSize (Display* x, ::Window parent)
+{
+    XSync (x, False);
+    ::Window root, up, *children = nullptr;
+    unsigned count = 0;
+    std::string result = "none";
+    if (XQueryTree (x, parent, &root, &up, &children, &count) && count > 0)
+    {
+        XWindowAttributes a {};
+        XGetWindowAttributes (x, children[0], &a);
+        result = std::to_string (a.width) + "x" + std::to_string (a.height);
+    }
+    if (children != nullptr) XFree (children);
+    return result;
+}
+
+// Sizes are X pixels; the page measures in GTK's logical units, pixels over its scale (GDK_SCALE).
 void plainX11Parent()
 {
     auto* x = XOpenDisplay (nullptr);
@@ -253,8 +271,12 @@ void plainX11Parent()
         cw::Timer timeout (60000, [] { cw::stop(); return false; });
         cw::run();
     }
-    std::printf ("     (the page in the plain window is %s)\n", size.c_str());
-    check (size == "320x200", "and has the size it was given, not 1 x 1");
+    const int scale = std::max (1, gtk_widget_get_scale_factor (static_cast<GtkWidget*> (embedded.nativeHandle())));
+    auto logical = [&] (int w, int h) { return std::to_string (w / scale) + "x" + std::to_string (h / scale); };
+    std::printf ("     (at scale %d, the page in the plain window is %s, its window %s)\n", scale, size.c_str(),
+                 childSize (x, parent).c_str());
+    check (size == logical (320, 200), "and has the size it was given, not 1 x 1");
+    check (childSize (x, parent) == "320x200", "and its window is the parent's size in pixels, at any scale");
 
     // The host makes its window larger; the page follows.
     XResizeWindow (x, parent, 400, 260);
@@ -265,7 +287,7 @@ void plainX11Parent()
         embedded.view().evaluateJavascript ("innerWidth + 'x' + innerHeight", [&] (const cv::Value& r, const std::string&)
         {
             if (r.isString()) after = r.asString();
-            if (after == "400x260") cw::stop();
+            if (after == logical (400, 260)) cw::stop();
         });
         return true;
     });
@@ -274,8 +296,9 @@ void plainX11Parent()
         cw::run();
     }
     poll.clear();
-    std::printf ("     (after the host's resize: %s)\n", after.c_str());
-    check (after == "400x260", "and follows the window when the host resizes it");
+    std::printf ("     (after the host's resize: the page %s, its window %s)\n", after.c_str(), childSize (x, parent).c_str());
+    check (after == logical (400, 260), "and follows the window when the host resizes it");
+    check (childSize (x, parent) == "400x260", "its window too, in pixels");
     embedded.detach();
     XDestroyWindow (x, parent);
     XCloseDisplay (x);
