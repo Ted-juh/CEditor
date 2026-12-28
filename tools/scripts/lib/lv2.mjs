@@ -51,7 +51,7 @@ ${gtk ? gtk + ' a ui:Gtk3UI ; ui:binary <player.so> ; rdfs:seeAlso <ui.ttl> .' :
   writeFileSync(join(bundle, 'dsp.ttl'), prefixes + `
 ${plugin} a lv2:UtilityPlugin ; doap:name ${quote(name)} ;
   doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
-  lv2:requiredFeature urid:map, lv2:inPlaceBroken ;
+  lv2:requiredFeature urid:map ;
   lv2:extensionData state:interface ;
   ui:ui ${gtk ? gtk + ', ' : ''}${ui} ;
   lv2:port ${ports.join(',\n    ')} .
