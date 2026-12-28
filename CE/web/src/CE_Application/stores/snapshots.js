@@ -19,7 +19,7 @@ import { get, writable } from 'svelte/store';
 
 import { collectExportParameters } from '../utils/exportParameters.js';
 import { deepClone } from '../utils/deepClone.js';
-import { controlIdForParameter, readParameterValue, writeParameterPatch } from '../utils/panelValueAccess.js';
+import { controlForParameter, controlIdForParameter, readParameterValue, writeParameterPatch } from '../utils/panelValueAccess.js';
 import {
   captureValues, diffSnapshots, makeSnapshot, morphSendPlan, morphSnapshots, morphWeighted,
 } from '../utils/snapshotModel.js';
@@ -58,8 +58,8 @@ export function readPanelValues(panel, parameters = null) {
   const sessions = get(panelPreviewSessions) ?? {};
   const list = parameters ?? snapshotParameters(panel);
   return captureValues(list, (parameter) => {
-    const controlId = controlIdForParameter(parameter, panel);
-    return readParameterValue(sessions[controlId], parameter);
+    const control = controlForParameter(parameter, panel);
+    return readParameterValue(sessions[control?._children?.Core?.id], parameter, control);
   });
 }
 
@@ -78,8 +78,8 @@ export function captureSnapshot({ name = 'Snapshot', scope = null, scopeName = '
   const parameters = snapshotParameters(panel);
   const sessions = get(panelPreviewSessions) ?? {};
   const values = captureValues(parameters, (parameter) => {
-    const controlId = controlIdForParameter(parameter, panel);
-    return readParameterValue(sessions[controlId], parameter);
+    const control = controlForParameter(parameter, panel);
+    return readParameterValue(sessions[control?._children?.Core?.id], parameter, control);
   }, scope);
 
   if (Object.keys(values).length === 0) {
@@ -126,10 +126,11 @@ export function applyValues(values, { panel = null, parameters = null } = {}) {
   for (const [id, value] of Object.entries(values ?? {})) {
     const parameter = byId.get(id);
     if (!parameter) continue;
-    const controlId = controlIdForParameter(parameter, target);
+    const control = controlForParameter(parameter, target);
+    const controlId = String(control?._children?.Core?.id ?? '');
     if (!controlId) continue;
     const previous = working.get(controlId) ?? sessions[controlId] ?? {};
-    const patch = writeParameterPatch(parameter, value, previous);
+    const patch = writeParameterPatch(parameter, value, previous, control);
     const next = {
       ...previous,
       ...patch,

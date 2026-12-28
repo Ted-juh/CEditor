@@ -11,7 +11,7 @@ import {
 } from '../src/CE_Application/stores/interactionPreview.js';
 import {
   applyValues, beginSnapshotValueHistory, captureSnapshot, commitSnapshotValueHistory,
-  recallSnapshot,
+  readPanelValues, recallSnapshot,
 } from '../src/CE_Application/stores/snapshots.js';
 import {
   canUndo, initHistory, pushSnapshot, redo, resetHistoryBaseline, undo,
@@ -109,4 +109,26 @@ test('the active note index is view state and survives an unrelated content undo
   undo();
   assert.equal(get(panels)[0].notepad.notes[0].content, '');
   assert.equal(get(panels)[0].notepad.activeNoteIndex, 1);
+});
+
+test('snapshot reads and writes a dotted knob’s value channel and a plain Behavior independently', () => {
+  const panel = setupPanel('Knobs');
+  panel.controls = [
+    { _children: { Core: { id: 'k', name: 'tone.filter' }, ValueChannels: { _children: { value: {} } } } },
+    { _children: { Core: { id: 'p', name: 'tone.level' } } },
+  ];
+  const params = ['tone.filter', 'tone.level'].map((controlName, i) => ({
+    id: i ? 'level' : 'cutoff', controlName, path: controlName + '.value', min: 0, max: 127,
+  }));
+  panelPreviewSessions.set({
+    k: { customValues: { value: 39, other: 2 }, valueOverrideEnabled: true, valueOverride: 8 },
+    p: { valueOverrideEnabled: true, valueOverride: 21 },
+  });
+  assert.deepEqual(readPanelValues(panel, params), { cutoff: 39, level: 21 });
+  assert.equal(applyValues({ cutoff: 73, level: 51 }, { panel, parameters: params }), 2);
+  const { k, p } = get(panelPreviewSessions);
+  assert.deepEqual(k.customValues, { value: 73, other: 2 });
+  assert.equal(k.valueOverride, 8);
+  assert.equal(p.valueOverride, 51);
+  assert.deepEqual(readPanelValues(panel, params), { cutoff: 73, level: 51 });
 });
