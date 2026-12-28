@@ -445,6 +445,7 @@ inline const clap_plugin_state_t state {
            #ifdef PANEL_ENGINES
             self.engines->restoreScripts (*scripts);
             self.engines->notifyPage = self.pageOpen();
+            if (!self.pageOpen()) self.engines->resumeScripts();
             self.requestTick();
            #endif
             if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))

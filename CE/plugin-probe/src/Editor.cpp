@@ -266,8 +266,7 @@ struct Window final : Editor
        #ifdef PANEL_ENGINES
         if (player.engines->notifyPage)
         {
-            script += "window.panelReceive('sessionRestored',{});window.panelReceive('scriptDawRestore',"
-                    + cv::write (player.engines->session()) + ");";
+            script += "window.panelReceive('sessionRestored',{});";
             clearDisplay();
             own.clear();
         }
@@ -289,6 +288,11 @@ struct Window final : Editor
             script += "window.panelReceive('paramSync',{id:" + cv::write (param.key)
                     + ",value:" + cv::write (value) + (echo ? ",host:false});" : "});");
         }
+       #ifdef PANEL_ENGINES
+        // Restore handlers can read controls, so send the parameter values first.
+        if (player.engines->notifyPage)
+            script += "window.panelReceive('scriptDawRestore'," + cv::write (player.engines->session()) + ");";
+       #endif
         if (!script.empty() && !view->evaluateJavascript (script)) clearDisplay();
        #ifdef PANEL_ENGINES
         else player.engines->notifyPage = false;
