@@ -1,4 +1,8 @@
 #include "cb/Files.h"
+#include "cb/Process.h"
+
+#include <chrono>
+#include <thread>
 
 #include <cstdio>
 #include <string>
@@ -56,6 +60,26 @@ int main()
 
     check (! cb::programFolder().empty(), "program folder found");
     check (cb::dataFolder ("CONspire").filename() == "CONspire", "data folder ends in the program");
+
+    {
+        // A program run and read to its end: output from both streams, and its exit code.
+       #if defined(_WIN32)
+        std::vector<std::string> command { "cmd", "/c", "echo out& echo err 1>&2& exit 3" };
+       #else
+        std::vector<std::string> command { "/bin/sh", "-c", "echo out; echo err 1>&2; exit 3" };
+       #endif
+        cb::ChildProcess child;
+        check (child.start (command), "child started");
+        std::string text;
+        for (int i = 0; i < 500 && child.isRunning(); ++i) { text += child.read(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        text += child.read();
+        check (text.find ("out") != std::string::npos && text.find ("err") != std::string::npos, "both streams read: " + text);
+        check (child.exitCode() == 3, "exit code 3");
+        cb::ChildProcess missing;
+        const bool started = missing.start ({ "/no/such/program-here" });
+        for (int i = 0; i < 200 && started && missing.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (5));
+        check (! started || missing.exitCode() != 0, "a missing program fails");
+    }
 
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

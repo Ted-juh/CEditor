@@ -9,6 +9,7 @@
 #include "Bridge.h"
 #include "FileAccess.h"
 #include "ScriptFiles.h"
+#include "Exports.h"
 
 #include "DeviceService.h"
 #include "cm/MidiSystem.h"
@@ -56,7 +57,7 @@ public:
     FileAccess& fileAccess() { return access; }
 
     // Called often on the main thread (every 10 ms): drains MIDI into the device service.
-    void poll() { if (devices) devices->poll(); }
+    void poll() { if (devices) devices->poll(); exports.poll(); }
 
     // A setting of the program's own (window places), kept beside the page's in settings.json.
     const cv::Value* programSetting (const std::string& key) const { return settings.find (key); }
@@ -77,6 +78,7 @@ private:
     std::unique_ptr<cm::MidiSystem> midi;
     std::unique_ptr<device::DeviceService> devices;
     bool perfDebug = false;
+    Exports exports { bridge };
 
     int quitGeneration = 0;
     bool quitPending = false;
