@@ -88,13 +88,31 @@ Set PANEL_WEB_DIST to use a different built web directory. The editor needs
 host timer support. The plug-in stores parameter values by authored ID.
 
 Raw bindings use MIDI units. For example, channel 3 CC 21 at 95 sends
-B2 15 5F. At 0.75 it sends B2 15 01. Program change and channel pressure
+B2 15 5F. The VST3 wrapper converts a host position of 0.75 to 95.25
+for a 0–127 parameter, so this also sends B2 15 5F. For a 0–1 parameter
+the same position sends B2 15 01. Program change and channel pressure
 use one data byte. RPN and NRPN support 7-bit and 14-bit data entry.
 
 The build uses scripting and deviceprofile under PANEL_CORE_DIR (default CE/core).
 Until both are available, CMake warns and builds direct MIDI bindings only.
 PANEL_PROFILE_DIR defaults to CE/profiles/test. The build embeds the profiles
-named by deviceSession.roleMappings. The host must service CLAP main-thread
+named by requiredProfiles and deviceSession.roleMappings. The host must service CLAP main-thread
 callbacks for profile encoding and closed-window script changes. Changes to
 one parameter are coalesced until that callback. MIDI leaves in a later audio
 block. Script reads and writes currently cover exported parameter paths.
+
+## Standalone
+
+With the shared MIDI and device engines present, build the same prepared
+panel as a desktop application on Windows or Linux:
+
+```sh
+cmake --build build/player --target PanelPlayer
+```
+
+The executable in the build's plugins directory opens the embedded player
+using choc. The page lists the MIDI ports from cm::MidiSystem and uses the
+same role mapping and connection behaviour as the editor's player. The
+standalone routes device events directly through DeviceService. No DAW or
+local web server is required. Use a virtual MIDI port when checking a panel
+that sends startup requests.

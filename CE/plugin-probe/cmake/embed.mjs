@@ -23,7 +23,16 @@ function embed(fn, json) {
 }
 embed('document', json);
 const profiles = Object.create(null);
-for (const [role, mapping] of Object.entries(panel.deviceSession?.roleMappings ?? {})) {
+// Match playerDeviceTarget: explicit requirements take priority over saved mappings.
+// Earlier documents stored each role directly under deviceSession.
+const session = panel.deviceSession ?? {};
+const roles = new Map(Object.entries(session).filter(([, value]) => value?.profileId));
+for (const [role, mapping] of Object.entries(session.roleMappings ?? {}))
+  if (mapping?.profileId) roles.set(role, mapping);
+for (const required of [...(panel.requiredProfiles ?? [])].reverse())
+  if (required?.role && required.profileId) roles.set(required.role, required);
+if (!roles.size) roles.set('mainSynth', { profileId: 'roland-gaia' });
+for (const [role, mapping] of roles) {
   const id = mapping?.profileId;
   if (!profileDir || !id || !/^[a-z0-9._-]+$/i.test(id)) continue;
   const path = join(profileDir, id + '.mo-device.json');

@@ -12,6 +12,10 @@
     },
     removeEventListener(key) { listeners.delete(key); },
     emitEvent(name, data) {
+      if (typeof window.standaloneEvent === 'function') {
+        window.standaloneEvent(name, JSON.stringify(data ?? {}));
+        return;
+      }
       if (['playerReady', 'requestParamSync', 'paramChanged', 'paramGesture'].includes(name))
         window.panelEvent(name, JSON.stringify(data ?? {}));
     },
