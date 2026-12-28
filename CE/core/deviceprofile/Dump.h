@@ -5,6 +5,6 @@
 
 namespace conspire::device
 {
-// Decode one complete message. No state is published on failure.
+// Decode a full dump or an addressed Roland DT1 update. Only a full dump sets a nonempty matchedId.
 cv::Object dumpValues (const cv::Object& profile, std::span<const std::uint8_t> message, std::string* matchedId = nullptr);
 }

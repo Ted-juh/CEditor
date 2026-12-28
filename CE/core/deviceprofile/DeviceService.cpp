@@ -1158,7 +1158,7 @@ struct DeviceService::Impl
         if (identity) m.settings.set ("identity", values);
         else for (auto& [key, v] : values) m.state.set (key, v);
         if (! identity && ! dump.empty()) verifyBulkSends (role, id, dump, values);
-        if (!identity && id == m.profile && text (m.scan, "status") == "running" && text (m.scan, "expectedDumpId") == dump)
+        if (!identity && !dump.empty() && id == m.profile && text (m.scan, "status") == "running" && text (m.scan, "expectedDumpId") == dump)
         {
             advance (m, &values);
             emit ("presetListScanUpdated", m.scan);
