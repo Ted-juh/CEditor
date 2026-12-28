@@ -94,7 +94,8 @@ View selectRecord (const std::vector<Record>& rows, const cv::Object& mapping)
     return {};
 }
 
-cv::Object readMappings (const cv::Object& profile, const cv::Object& dump, View body)
+cv::Object readMappings (const cv::Object& profile, const cv::Object& dump, View body,
+                         std::size_t first = 0, bool partial = false)
 {
     const auto& payload = required (dump, "payload").asObject();
     const auto* format = payload.find ("records");
@@ -109,7 +110,9 @@ cv::Object readMappings (const cv::Object& profile, const cv::Object& dump, View
         const auto& m = entry.asObject();
         if (const auto* when = m.find ("when"))
         {
-            const auto byte = slice (body, indexOf (when->asObject(), "offset", body.size()), 1).front();
+            const auto offset = indexOf (when->asObject(), "offset", SIZE_MAX);
+            if (partial && (offset < first || offset - first >= body.size())) continue;
+            const auto byte = slice (body, offset - first, 1).front();
             if (byte != integer (when->asObject(), "value", -1)) continue;
         }
         View field;
@@ -121,8 +124,9 @@ cv::Object readMappings (const cv::Object& profile, const cv::Object& dump, View
         else
         {
             const auto at = indexOf (m, "offset");
-            if (at >= body.size()) throw Error ("Mapping outside payload");
-            field = body.subspan (at);
+            if (partial && (at < first || at - first >= body.size())) continue;
+            if (at - first >= body.size()) throw Error ("Mapping outside payload");
+            field = body.subspan (at - first);
         }
         const auto& key = required (m, "parameter").asString();
         const auto found = parameters.find (key);
@@ -133,6 +137,45 @@ cv::Object readMappings (const cv::Object& profile, const cv::Object& dump, View
     }
     return values;
 }
+
+// A Roland DT1 can carry just part of an addressed block. Its address is a
+// base-128 number, and its checksum covers the actual address and data.
+std::uint32_t address (View bytes)
+{
+    std::uint32_t value = 0;
+    for (auto byte : bytes) value = (value << 7) | dataByte (byte);
+    return value;
+}
+
+cv::Object partialDt1 (const cv::Object& profile, View message)
+{
+    if (message.size() < 8 || message[0] != 0xf0 || message[1] != 0x41 || message.back() != 0xf7) return {};
+    for (const auto& def : required (profile, "dumpDefinitions").asArray())
+    {
+        const auto& dump = def.asObject();
+        const auto* checksum = dump.find ("checksum");
+        if (!checksum || text (checksum->asObject(), "type") != "roland-7bit") continue;
+        const auto prefix = pattern (profile, required (dump, "matcher").asObject().find ("prefix"));
+        const auto header = indexOf (checksum->asObject(), "fromOffset");
+        if (header < 4 || header >= prefix.size() || prefix.size() - header > 4
+            || prefix[header - 1] != 0x12 || message.size() <= prefix.size() + 2
+            || !std::ranges::equal (View (prefix).first (header), message.first (header))) continue;
+        const auto& payload = required (dump, "payload").asObject();
+        if (indexOf (payload, "offset", prefix.size()) != prefix.size()
+            || payload.contains ("records") || payload.contains ("pack")) continue;
+        const auto base = address (View (prefix).subspan (header));
+        const auto start = address (message.subspan (header, prefix.size() - header));
+        const auto body = message.subspan (prefix.size(), message.size() - prefix.size() - 2);
+        const auto size = indexOf (payload, "size");
+        if (start < base || body.size() >= size || start - base > size - body.size()) continue;
+        for (auto byte : body) dataByte (byte);
+        const auto sum = checksums::toBytes ("roland-7bit", message.subspan (header, message.size() - header - 2), 0);
+        if (sum.size() != 1 || sum.front() != message[message.size() - 2]) throw Error ("DT1 checksum mismatch");
+        return readMappings (profile, dump, body, start - base, true);
+    }
+    return {};
+}
+
 }
 
 cv::Object dumpValues (const cv::Object& profile, View message, std::string* matchedId)
@@ -175,6 +218,10 @@ cv::Object dumpValues (const cv::Object& profile, View message, std::string* mat
         }
         return readMappings (profile, dump, size ? slice (body, 0, size) : body);
     }
-    throw Error ("No matching dump");
+    // Never acknowledge a scan or bulk verification with a partial reply.
+    auto values = partialDt1 (profile, message);
+    if (values.empty()) throw Error ("No matching dump");
+    if (matchedId) matchedId->clear();
+    return values;
 }
 }
