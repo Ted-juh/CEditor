@@ -31,6 +31,8 @@ fs::path dataFolder (std::string_view program, const char* overrideVariable = nu
 
 // The folder the running program's file is in.
 fs::path programFolder();
+// The running program's own file.
+fs::path programFile();
 
 // Reads a whole file. nullopt when it cannot be read.
 std::optional<std::string> readFile (const fs::path& file);

@@ -1,0 +1,377 @@
+// HoSTage, on choc and our own code: a window, a web view showing host.html, and the service behind
+// it (HostService.h), with the page's commands in and its events out through the Bridge CONspire
+// uses. Plan step 13. Ported from the old HostRuntimeMain.cpp and HostRuntimeShell.cpp.
+//
+// The page comes from disk: HOSTAGE_WEB_ROOT if set, else the first web/dist folder (holding
+// host.html) found beside the program or above it. HOSTAGE_DEV_URL shows the Vite dev server instead.
+// HOSTAGE_LOG=1 writes what happens to stderr.
+
+#include "HostRuntime.h"
+
+#include "Bridge.h"     // CE/conspire/src: the page bridge both programs use
+#include "Platform.h"   // CE/conspire/src: file dialogs and questions
+
+#include "cb/Files.h"
+#include "cv/Json.h"
+
+// The message loop first: on Linux it brings in GTK, which the window needs.
+#include "choc/gui/choc_MessageLoop.h"
+#include "choc/gui/choc_DesktopWindow.h"
+#include "choc/gui/choc_WebView.h"
+
+#if defined(_WIN32)
+ #include <dwmapi.h>
+#endif
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+
+#ifndef HOSTAGE_PRODUCT_NAME
+ #define HOSTAGE_PRODUCT_NAME "HoSTage"
+#endif
+
+namespace
+{
+namespace fs = std::filesystem;
+using namespace conspire::host;
+
+const char* const nativeFunctionName = "conspire_native";
+
+void log (const std::string& text)
+{
+    static const bool enabled = std::getenv ("HOSTAGE_LOG") != nullptr;
+    if (enabled)
+        std::fprintf (stderr, "[HoSTage] %s\n", text.c_str());
+}
+
+std::string mimeTypeForPage (const fs::path& file)
+{
+    const auto ext = cb::lowerExtension (file);
+    if (ext == "html") return "text/html";
+    if (ext == "js" || ext == "mjs") return "text/javascript";
+    if (ext == "css") return "text/css";
+    if (ext == "json") return "application/json";
+    if (ext == "wasm") return "application/wasm";
+    if (ext == "svg") return "image/svg+xml";
+    if (ext == "png") return "image/png";
+    if (ext == "woff2") return "font/woff2";
+    if (ext == "jpg" || ext == "jpeg") return "image/jpeg";
+    if (ext == "gif") return "image/gif";
+    if (ext == "ttf") return "font/ttf";
+    if (ext == "txt" || ext == "md") return "text/plain; charset=utf-8";
+    return "application/octet-stream";
+}
+
+using Resource = choc::ui::WebView::Options::Resource;
+
+fs::path findWebRoot()
+{
+    if (auto root = cb::pathFromEnvironment ("HOSTAGE_WEB_ROOT"); ! root.empty())
+        return root;
+    std::error_code error;
+    for (auto folder = cb::programFolder(); ! folder.empty(); folder = folder.parent_path())
+    {
+        for (auto candidate : { folder / "web" / "dist", folder / "CE" / "web" / "dist" })
+            if (fs::is_regular_file (candidate / "host.html", error))
+                return candidate;
+        if (folder == folder.parent_path())
+            break;
+    }
+    return {};
+}
+
+std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& requested)
+{
+    if (webRoot.empty())
+        return Resource ("<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em'>"
+                         "<h2>HoSTage could not find its page</h2><p>Build it with <code>npm run build</code> in "
+                         "<code>CE/web</code>, or set <code>HOSTAGE_WEB_ROOT</code> to a built <code>dist</code> folder.</p>",
+                         "text/html");
+    auto path = requested.empty() || requested == "/" ? std::string ("/host.html") : requested;
+    if (auto query = path.find_first_of ("?#"); query != std::string::npos)
+        path.resize (query);
+    auto relative = cb::pathFromUtf8 (path.substr (1)).lexically_normal();
+    if (relative.empty() || *relative.begin() == "..")
+        return {};
+    auto bytes = cb::readFile (webRoot / relative);
+    if (! bytes)
+    {
+        log ("not found: " + path);
+        return {};
+    }
+    return Resource (std::move (*bytes), mimeTypeForPage (relative));
+}
+
+void darkTitleBar ([[maybe_unused]] void* windowHandle)
+{
+   #if defined(_WIN32)
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute (static_cast<HWND> (windowHandle), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof (dark));
+   #endif
+}
+
+choc::ui::Bounds boundsFrom (const std::optional<std::string>& text, choc::ui::Bounds fallback)
+{
+    if (! text) return fallback;
+    try
+    {
+        const auto v = cv::parse (*text);
+        auto get = [&] (const char* key, int otherwise)
+        {
+            auto* f = v.find (key);
+            return f != nullptr && f->isInt() ? int (f->asInt()) : otherwise;
+        };
+        choc::ui::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
+        return b.width >= 400 && b.height >= 300 ? b : fallback;
+    }
+    catch (...) { return fallback; }
+}
+
+std::string boundsText (choc::ui::Bounds b)
+{
+    return cv::write (cv::Value (cv::Object { { "x", b.x }, { "y", b.y }, { "width", b.width }, { "height", b.height } }));
+}
+
+// The chooser's text filter ("*.png;*.jpg") as the dialog's suffix list.
+std::vector<conspire::FileFilter> filtersFrom (const std::string& pattern)
+{
+    conspire::FileFilter f { "Files", {} };
+    std::string current;
+    auto flush = [&]
+    {
+        auto s = conspire::txt::trim (current);
+        if (s.rfind ("*", 0) == 0) s = s.substr (1);
+        if (! s.empty() && s != ".*") f.suffixes.push_back (s);
+        current.clear();
+    };
+    for (char c : pattern)
+        if (c == ';' || c == ',') flush(); else current += c;
+    flush();
+    if (f.suffixes.empty()) return {};
+    return { f };
+}
+
+class App
+{
+public:
+    App()
+        : bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
+                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+    {
+        bridge.log = log;
+        bridge.traceEvents = std::getenv ("HOSTAGE_TRACE_EVENTS") != nullptr;
+        webRoot = findWebRoot();
+        log ("page from " + (webRoot.empty() ? std::string ("nowhere: no web/dist with host.html found") : cb::utf8FromPath (webRoot)));
+
+        InstrumentHostService::Options options;
+        const auto manifest = configureForThisProgram (options);
+        productName = manifest.productName.empty() ? std::string (HOSTAGE_PRODUCT_NAME) : manifest.productName;
+        log ("data in " + cb::utf8FromPath (options.dataDirectory));
+        keyboardViewFile = options.dataDirectory / "keyboard-view.json";
+        windowStateFile = options.dataDirectory / "window-state.json";
+        options.confirmRackChangesOnClose = true;
+
+        options.askCueNetwork = [this] (const std::string& question, std::function<void (bool)> answer)
+        {
+            ask ("Allow OSC output?", question, "Allow", "Don't allow", std::move (answer));
+        };
+        options.askLinkNetwork = [this] (std::function<void (bool)> answer)
+        {
+            ask ("Allow Ableton Link?",
+                 "HoSTage will discover music apps on your local network and share tempo and beat. Remember this permission on this computer.",
+                 "Allow", "Don't allow", std::move (answer));
+        };
+        options.workerExecutable = findHostScannerWorker ({ options.dataDirectory });
+        options.factoryPerformanceFile = findFactoryPerformance();
+
+        options.emit = [this] (const std::string& eventName, const cv::Value& payload)
+        {
+            // May fire from the scan thread: the bridge sends from the main thread.
+            bridge.emit (eventName, payload);
+        };
+        options.post = [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); };
+        options.postAfter = [] (int ms, std::function<void()> work)
+        {
+            choc::messageloop::setTimeout (ms, [work = std::move (work)] { work(); });
+        };
+        // The auditioner's rule: destroying a plug-in and writing to the library happen on the
+        // main thread, never on its own.
+        options.onControlThread = [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); };
+
+        options.pickDirectory = [this] (std::function<void (const std::string&)> done)
+        {
+            done (pick (conspire::folderRequest ("Add VST3 Scan Folder")));
+        };
+        options.pickImage = [this] (std::function<void (const std::string&)> done)
+        {
+            done (pick (conspire::openRequest ("Choose a picture for this plug-in",
+                                               { { "Pictures", { ".png", ".jpg", ".jpeg", ".gif" } } })));
+        };
+        options.pickDocumentFile = [this] (bool saving, const std::string& title, const std::string& filter,
+                                           const std::string& suggestedName, std::function<void (const std::string&)> done)
+        {
+            conspire::DialogRequest request;
+            request.save = saving;
+            request.title = title;
+            request.filters = filtersFrom (filter);
+            request.suggestedName = suggestedName;
+            done (pick (request));
+        };
+        options.pickFolder = [this] (const std::string& title, std::function<void (const std::string&)> done)
+        {
+            done (pick (conspire::folderRequest (title)));
+        };
+
+        options.livePluginIsolationAvailable = fs::is_regular_file (findHostLiveWorker ({ options.dataDirectory }));
+        // options.instantiate: the live plug-in worker's proxy (step 13, worker side) sets it.
+        options.enableAudio = true;   // this program is the Performance Runtime: it owns the device
+
+        service = std::make_unique<InstrumentHostService> (std::move (options));
+
+        bridge.on ("instrumentHost", [this] (const cv::Value& payload) { if (service) service->handleCommand (payload); });
+        bridge.on ("saveHostKeyboardView", [this] (const cv::Value& view)
+        {
+            cb::writeFileAtomically (keyboardViewFile, cv::write (view));
+        });
+
+        // 30 Hz, as before: parameter changes go to the page in batches.
+        tick = choc::messageloop::Timer (33, [this]
+        {
+            if (service) service->drainParameterEvents();
+            return true;
+        });
+
+        window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (cb::readFile (windowStateFile), { 80, 80, 1100, 700 }));
+        window->setWindowTitle (productName);
+        window->setResizable (true);
+        window->setMinimumSize (800, 500);
+        window->windowClosed = [this] { requestClose(); };
+        darkTitleBar (window->getWindowHandle());
+
+        choc::ui::WebView::Options webOptions;
+        webOptions.enableDebugMode = std::getenv ("HOSTAGE_DEBUG") != nullptr;
+        webOptions.enableDefaultClipboardKeyShortcutsInSafari = true;
+        const auto devUrl = std::getenv ("HOSTAGE_DEV_URL");
+        if (devUrl == nullptr || *devUrl == 0)
+            webOptions.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
+
+        webOptions.webviewIsReady = [this, dev = std::string (devUrl ? devUrl : "")] (choc::ui::WebView& view)
+        {
+            view.addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
+            view.bind (nativeFunctionName, [this] (const choc::value::ValueView& args) -> choc::value::Value
+            {
+                if (args.size() >= 2)
+                {
+                    if (! pageSpoke) { pageSpoke = true; bridge.pageReady(); }
+                    bridge.receive (args[0].getWithDefault<std::string> ({}), args[1].getWithDefault<std::string> ({}));
+                }
+                return {};
+            });
+            view.navigate (dev.empty() ? std::string() : dev + "/host.html");
+        };
+
+        webview = std::make_unique<choc::ui::WebView> (webOptions);
+        if (! webview->loadedOK())
+        {
+            std::fprintf (stderr, "HoSTage could not create its web view, so it cannot show its window.\n");
+            failedToStart = true;
+            return;
+        }
+        window->setContent (webview->getViewHandle());
+        window->setVisible (true);
+    }
+
+    ~App()
+    {
+        if (window)
+            cb::writeFileAtomically (windowStateFile, boundsText (window->getBounds()));
+        bridge.pageGone();
+        webview.reset();
+        window.reset();
+        service.reset();
+    }
+
+    bool failedToStart = false;
+
+private:
+    conspire::Bridge bridge;
+    std::unique_ptr<InstrumentHostService> service;
+    choc::messageloop::Timer tick;
+    std::unique_ptr<choc::ui::DesktopWindow> window;
+    std::unique_ptr<choc::ui::WebView> webview;
+    fs::path webRoot, keyboardViewFile, windowStateFile;
+    std::string productName;
+    bool pageSpoke = false;
+    bool closeAsked = false;
+
+    void* handle() { return window ? window->getWindowHandle() : nullptr; }
+
+    std::string pick (const conspire::DialogRequest& request)
+    {
+        auto chosen = conspire::runFileDialog (handle(), request);
+        return chosen.empty() ? std::string() : cb::utf8FromPath (chosen.front());
+    }
+
+    // Asked after the event that wants it has been handled, not inside it.
+    void ask (std::string title, std::string question, std::string yes, std::string no, std::function<void (bool)> answer)
+    {
+        choc::messageloop::postMessage ([this, title, question, yes, no, answer = std::move (answer)]
+        {
+            answer (conspire::askYesNo (handle(), title, question, yes, no));
+        });
+    }
+
+    // The window's X: a rack with changes asks first, as before. The system's two-button question
+    // has no Cancel, so closing the window means close: save the changes, or restore the rack it
+    // started with.
+    void requestClose()
+    {
+        if (closeAsked || ! service)
+            return;
+        closeAsked = true;
+        auto finish = [this] (bool keep)
+        {
+            const auto result = service->finishRackClose (keep);
+            if (! result.wasOk())
+                log ("rack did not close cleanly: " + result.getErrorMessage());
+            choc::messageloop::stop();
+        };
+        if (! service->rackChangedForClose())
+            return finish (false);
+        finish (conspire::askYesNo (handle(), "Save rack changes?",
+                                    "Save to reopen this rack with its current plug-in settings. Discard to restore the rack you started with.",
+                                    "Save rack", "Discard"));
+    }
+
+    cv::Value initialisationData()
+    {
+       #if defined(_WIN32)
+        const char* platform = "windows";
+       #elif defined(__APPLE__)
+        const char* platform = "macos";
+       #else
+        const char* platform = "linux";
+       #endif
+        cv::Value keyboardView;
+        if (auto text = cb::readFile (keyboardViewFile))
+            try { keyboardView = cv::parse (*text); } catch (...) {}
+        return cv::Value (cv::Object { { "platform", platform }, { "program", "HoSTage" },
+                                       { "hostKeyboardView", keyboardView } });
+    }
+};
+
+} // namespace
+
+int main()
+{
+    choc::ui::setWindowsDPIAwareness();
+    choc::messageloop::initialise();
+    {
+        App app;
+        if (app.failedToStart)
+            return 1;
+        choc::messageloop::run();
+    }
+    return 0;
+}
