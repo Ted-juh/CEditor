@@ -65,6 +65,7 @@ public:
         std::int64_t samplePosition = 0;
         double ppqPosition = 0.0;
         double bpm = 0.0;
+        std::uint16_t timeSigNumerator = 4, timeSigDenominator = 4;   // with transportTimeSignatureValid
     };
 
     struct Result
@@ -230,6 +231,8 @@ public:
         current.getHeader()->inputParameterEvents = static_cast<std::uint32_t> (parameterCount);
         result.inputParameterOverflow = parameterCount != parameterEvents.size();
         current.getHeader()->transportFlags = transport.flags;
+        current.getHeader()->timeSignature = static_cast<std::uint32_t> (transport.timeSigNumerator)
+                                           | (static_cast<std::uint32_t> (transport.timeSigDenominator) << 16);
         current.getHeader()->samplePosition = transport.samplePosition;
         current.getHeader()->ppqPosition = transport.ppqPosition;
         current.getHeader()->bpm = transport.bpm;

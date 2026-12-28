@@ -70,10 +70,11 @@ struct ParameterChange
 struct TransportInfo
 {
     bool playing = false, recording = false, looping = false;
-    bool hasSamplePosition = false, hasPpq = false, hasBpm = false;
+    bool hasSamplePosition = false, hasPpq = false, hasBpm = false, hasTimeSignature = false;
     std::int64_t samplePosition = 0;
     double ppqPosition = 0.0;
     double bpm = 0.0;
+    int timeSigNumerator = 4, timeSigDenominator = 4;   // 4/4 when the host gave none
 };
 
 /** One block. The audio is in place: `channels` rows of `frames` samples, the inputs in the

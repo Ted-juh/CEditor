@@ -1188,8 +1188,9 @@ public:
         if (t.hasSamplePosition) context.projectTimeSamples = t.samplePosition;
         if (t.hasPpq) { context.projectTimeMusic = t.ppqPosition; context.state |= Vst::ProcessContext::kProjectTimeMusicValid; }
         if (t.hasBpm) { context.tempo = t.bpm; context.state |= Vst::ProcessContext::kTempoValid; }
-        context.timeSigNumerator = 4;
-        context.timeSigDenominator = 4;
+        context.timeSigNumerator = t.timeSigNumerator;
+        context.timeSigDenominator = t.timeSigDenominator;
+        if (t.hasTimeSignature) context.state |= Vst::ProcessContext::kTimeSigValid;
         context.continousTimeSamples = continuousSamples;
         context.state |= Vst::ProcessContext::kContTimeValid;
 

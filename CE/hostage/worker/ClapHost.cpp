@@ -591,6 +591,12 @@ public:
             transport.flags |= CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
             transport.song_pos_beats = (clap_beattime) std::llround (t.ppqPosition * CLAP_BEATTIME_FACTOR);
         }
+        if (t.hasTimeSignature)
+        {
+            transport.flags |= CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
+            transport.tsig_num = (uint16_t) t.timeSigNumerator;
+            transport.tsig_denom = (uint16_t) t.timeSigDenominator;
+        }
         if (t.hasSamplePosition && currentRate > 0)
         {
             transport.flags |= CLAP_TRANSPORT_HAS_SECONDS_TIMELINE;

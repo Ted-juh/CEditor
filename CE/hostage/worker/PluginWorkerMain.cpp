@@ -229,6 +229,17 @@ worker::TransportInfo transportOf (const BlockHeader& block, int offset = 0, dou
         next.hasBpm = true;
         next.bpm = block.bpm;
     }
+    if ((flags & transportTimeSignatureValid) != 0)
+    {
+        const auto numerator = static_cast<int> (block.timeSignature & 0xffffu);
+        const auto denominator = static_cast<int> (block.timeSignature >> 16);
+        if (numerator > 0 && denominator > 0)
+        {
+            next.hasTimeSignature = true;
+            next.timeSigNumerator = numerator;
+            next.timeSigDenominator = denominator;
+        }
+    }
     next.playing = (flags & transportPlaying) != 0;
     next.recording = (flags & transportRecording) != 0;
     next.looping = (flags & transportLooping) != 0;
