@@ -46,6 +46,7 @@ try
         throw std::runtime_error ("invalid identity accepted");
     }
     using conspire::device::requestBytes;
+    using conspire::device::sysexBytes;
     const auto defaults = cv::parse (R"({"variables":{"id":3}})");
     const auto request = cv::parse (R"({"template":["F0","$id","F7"]})");
     const auto overrides = cv::parse (R"({"id":9})");
@@ -75,7 +76,22 @@ try
         throw std::runtime_error ("invalid controller or byte reference accepted");
     }
 
-    size_t files = 0, vectors = 0, identities = 0, requests = 0, controls = 0;
+    // Only expanded fields count towards the checksum, not the header or device id.
+    const auto addressed = cv::parse (R"({"type":"integer","encoding":{"type":"nibbled","nibbles":2},"address":"01 02"})");
+    const auto write = cv::parse (R"({"template":["F0","41","$id","$address","$encodedValue","$checksum","F7"],
+                                      "checksum":{"type":"roland-7bit"}})");
+    if (hex (sysexBytes (defaults.asObject(), addressed.asObject(), write.asObject(), 42)) != "F0 41 03 01 02 02 0A 71 F7")
+        throw std::runtime_error ("SysEx checksum coverage");
+    for (const auto* bad : { R"({"template":["F0","$encodedValue"]})",
+                             R"({"template":["F0","80","$encodedValue","F7"]})",
+                             R"({"template":["F0","$checksum","F7"],"checksum":{"type":"unknown"}})" })
+    {
+        try { (void) sysexBytes (defaults.asObject(), addressed.asObject(), cv::parse (bad).asObject(), 1); }
+        catch (const std::invalid_argument&) { continue; }
+        throw std::runtime_error ("invalid SysEx accepted");
+    }
+
+    size_t files = 0, vectors = 0, identities = 0, requests = 0, controls = 0, writes = 0;
     for (const auto& entry : fs::recursive_directory_iterator (argv[1]))
     {
         if (!entry.is_regular_file() || !entry.path().filename().u8string().ends_with (u8".mo-device.json")) continue;
@@ -101,15 +117,22 @@ try
                 const auto* protocol = recipe.find ("kind");
                 if (!protocol) throw std::runtime_error ("recipe without kind");
                 const auto& name = protocol->asString();
-                if (name != "cc" && name != "nrpn" && name != "rpn" && name != "ccSequence") continue;
                 const auto* value = test.asObject().find ("value");
                 if (!value) throw std::runtime_error ("missing parameter value");
-                for (const auto& cc : conspire::device::controlChanges (profile.asObject(), parameter, recipe, *value))
+                if (name == "sysex")
                 {
-                    if (!actual.empty()) actual += '\n';
-                    actual += hex (cc);
+                    actual = hex (conspire::device::sysexBytes (profile.asObject(), parameter, recipe, *value));
+                    ++writes;
                 }
-                ++controls;
+                else
+                {
+                    for (const auto& cc : conspire::device::controlChanges (profile.asObject(), parameter, recipe, *value))
+                    {
+                        if (!actual.empty()) actual += '\n';
+                        actual += hex (cc);
+                    }
+                    ++controls;
+                }
             }
             else if (kind->asString() == "identityRequest")
             {
@@ -130,8 +153,8 @@ try
             std::cout << cv::write (cv::Array { *id, actual }) << '\n';
         }
     }
-    std::cerr << files << " profiles, " << vectors << " vectors found, " << identities << " identity and " << requests << " template requests, " << controls << " CC cases checked\n";
-    return identities && requests && controls ? 0 : 1;
+    std::cerr << files << " profiles, " << vectors << " vectors found, " << identities << " identity and " << requests << " template requests, " << controls << " CCs, " << writes << " SysEx writes checked\n";
+    return identities && requests && controls && writes ? 0 : 1;
 }
 catch (const std::exception& e)
 {
