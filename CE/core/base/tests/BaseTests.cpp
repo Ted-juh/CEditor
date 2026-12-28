@@ -1,0 +1,62 @@
+#include "cb/Files.h"
+
+#include <cstdio>
+#include <string>
+
+namespace
+{
+int failures = 0, checks = 0;
+void check (bool ok, const std::string& what)
+{
+    ++checks;
+    if (! ok) { ++failures; std::printf ("FAIL %s\n", what.c_str()); }
+}
+}
+
+int main()
+{
+    // Base64: RFC 4648's examples, every byte value, and refusals.
+    const char* plain[] = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
+    const char* coded[] = { "", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy" };
+    for (int i = 0; i < 7; ++i)
+    {
+        check (cb::toBase64 (plain[i]) == coded[i], std::string ("base64 of ") + plain[i]);
+        check (cb::fromBase64 (coded[i]) == std::string (plain[i]), std::string ("base64 back to ") + plain[i]);
+    }
+    std::string all;
+    for (int b = 0; b < 256; ++b) all += char (b);
+    check (cb::fromBase64 (cb::toBase64 (all)) == all, "every byte round-trips");
+    check (! cb::fromBase64 ("Zm9"), "length not a multiple of 4 refused");
+    check (! cb::fromBase64 ("Zm=v"), "padding in the middle refused");
+    check (! cb::fromBase64 ("Zm9*"), "foreign character refused");
+
+    // Paths keep UTF-8 whole.
+    const std::string name = "Synth \xE2\x99\xAF \xC3\xA9t\xC3\xA9 \xF0\x9F\x8E\xB9.conspire";
+    check (cb::utf8FromPath (cb::pathFromUtf8 (name)) == name, "UTF-8 path round trip");
+    check (cb::lowerExtension (cb::pathFromUtf8 ("A/B.PNG")) == "png", "lower extension");
+    check (cb::lowerExtension (cb::pathFromUtf8 ("noext")).empty(), "no extension");
+
+    // Files: written whole, read back, replaced, times.
+    const auto folder = std::filesystem::temp_directory_path() / cb::pathFromUtf8 ("cb-tests \xE2\x99\xAF");
+    std::filesystem::remove_all (folder);
+    const auto file = folder / cb::pathFromUtf8 ("sub/" + name);
+    check (cb::writeFileAtomically (file, "first"), "write makes folders");
+    check (cb::readFile (file) == std::string ("first"), "read back");
+    check (cb::writeFileAtomically (file, std::string ("second\0bytes", 12)), "replace");
+    check (cb::readFile (file) == std::string ("second\0bytes", 12), "replaced whole, with a zero byte");
+    int leftovers = 0;
+    for (auto& e : std::filesystem::directory_iterator (file.parent_path()))
+        if (e.path() != file) ++leftovers;
+    check (leftovers == 0, "no temporary file left beside it");
+    const auto when = cb::modifiedTimeIso (file);
+    check (when && when->size() == 24 && (*when)[10] == 'T' && when->back() == 'Z', "ISO time " + when.value_or ("none"));
+    check (! cb::readFile (folder / "missing"), "missing file reads as nothing");
+    check (! cb::writeFileAtomically (file / "inside-a-file", "x"), "a file cannot be a folder");
+    std::filesystem::remove_all (folder);
+
+    check (! cb::programFolder().empty(), "program folder found");
+    check (cb::dataFolder ("CONspire").filename() == "CONspire", "data folder ends in the program");
+
+    std::printf ("%d checks, %d failed\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}
