@@ -66,6 +66,9 @@ if (CONSPIRE_TESTS)
     add_executable (CONspireBridgeTests tests/BridgeTests.cpp)
     target_link_libraries (CONspireBridgeTests PRIVATE conspire_core)
     add_test (NAME CONspireBridge COMMAND CONspireBridgeTests)
+    add_executable (CONspireMidiCiTests tests/MidiCiTests.cpp)
+    target_link_libraries (CONspireMidiCiTests PRIVATE conspire_core)
+    add_test (NAME CONspireMidiCi COMMAND CONspireMidiCiTests)
 
     add_test (NAME CONspireHasNoJuce
               COMMAND "${CMAKE_COMMAND}" "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}"
