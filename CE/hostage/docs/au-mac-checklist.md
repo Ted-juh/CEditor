@@ -32,9 +32,8 @@ brew install cmake ninja node   # with Homebrew (https://brew.sh)
 ## 2. The code
 
 ```bash
-git clone https://github.com/Ted-juh/CEditor.git
-cd CEditor
-git checkout conspire
+git clone --branch conspire https://github.com/Ted-juh/CEditor.git CONspire
+cd CONspire
 ```
 
 (Already have a clone: `git fetch origin && git checkout conspire && git pull`.) Everything is on

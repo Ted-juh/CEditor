@@ -64,7 +64,7 @@ not in a folder of its own.
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Ted-juh/CEditor.git
+git clone --branch conspire https://github.com/Ted-juh/CEditor.git CONspire
 cd CONspire
 
 # 2. Install the Svelte/Vite frontend dependencies
