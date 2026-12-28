@@ -852,8 +852,11 @@ void Plugin::collect (Vst::ProcessData& data, uint32_t frames)
                 e.param.param_id = id;
                 e.param.cookie = p->info.cookie;
                 e.param.note_id = e.param.port_index = e.param.channel = e.param.key = -1;
-                // The host's echo of the plug-in's own edit is the plug-in's value, to the last bit.
-                e.param.value = p->echoNormalized.load() == value ? p->echoPlain.load() : toPlain (*p, value);
+                // Carla stores normalized edits as floats. Accept only the exact
+                // echo or its float round trip, keeping nearby automation distinct.
+                const double echo = p->echoNormalized.load();
+                e.param.value = echo >= 0 && (value == echo || value == double (float (echo)))
+                              ? p->echoPlain.load() : toPlain (*p, value);
             }
         }
     if (auto* events = data.inputEvents)
