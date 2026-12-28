@@ -1,6 +1,7 @@
 // Platform.h — what CONspire asks of the operating system beyond its window: file dialogs,
 // showing a file in the file manager, and the person's usual folders. Written against each
-// system's own interface (Windows' shell COM dialogs, GTK on Linux), with no framework.
+// system's own interface (Windows' shell COM dialogs and GTK on Linux in Platform.cpp, AppKit's
+// panels on macOS in PlatformMac.mm), with no framework.
 
 #pragma once
 

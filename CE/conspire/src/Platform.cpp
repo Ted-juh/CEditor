@@ -10,7 +10,7 @@
  #include <shlobj.h>
  #include <shobjidl.h>
 #elif defined(__APPLE__)
- // macOS comes later in the plan; the dialogs answer "cancelled" until then.
+ // macOS: PlatformMac.mm, in Objective-C++ (cmake/MacDialogs.cmake adds it).
 #else
  #include <gtk/gtk.h>
 #endif
@@ -171,14 +171,7 @@ bool askYesNo (void* parentWindow, const std::string& title, const std::string& 
 
 #elif defined(__APPLE__)
 
-fs::path userFolder (StartFolder which)
-{
-    return cb::pathFromEnvironment ("HOME") / (which == StartFolder::pictures ? "Pictures" : "Documents");
-}
-
-std::vector<fs::path> runFileDialog (void*, const DialogRequest&) { return {}; }
-void revealInFileManager (const fs::path&) {}
-bool askYesNo (void*, const std::string&, const std::string&, const std::string&, const std::string&) { return false; }
+// All four are in PlatformMac.mm.
 
 #else
 

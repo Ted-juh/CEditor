@@ -157,3 +157,8 @@ if (INFORMANT_TESTS)
                       "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
 endif()
+
+if (APPLE)
+    include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
+    ce_mac_bundle (INFOrmant org.conspire.informant)
+endif ()

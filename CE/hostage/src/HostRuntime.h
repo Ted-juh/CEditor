@@ -89,13 +89,12 @@ inline player::Template findPlayerTemplate (const HostageManifest& manifest, boo
         found.webRoot = root;
     for (auto folder = module.parent_path(); found.webRoot.empty() && ! folder.empty(); folder = folder.parent_path())
     {
-        for (const auto& candidate : { folder / "web" / "dist", folder / "CE" / "web" / "dist" })
+        for (const auto& candidate : { folder / "Resources" / "web" / "dist", folder / "web" / "dist", folder / "CE" / "web" / "dist" })
             if (fs::is_regular_file (candidate / "host.html", e)) { found.webRoot = candidate; break; }
         if (folder == folder.parent_path())
             break;
     }
-    if (const auto catalogue = module.parent_path() / "Hardware instruments"; fs::is_directory (catalogue, e))
-        found.hardwareCatalogue = catalogue;
+    found.hardwareCatalogue = findShippedBesideProgram ("Hardware instruments", true);
     return found;
 }
 

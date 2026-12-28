@@ -17,7 +17,7 @@ set (found "")
 
 set (conspire "${SOURCES}/../conspire/src")
 file (GLOB_RECURSE own LIST_DIRECTORIES false
-      "${SOURCES}/*.h" "${SOURCES}/*.cpp" "${SOURCES}/*.txt" "${SOURCES}/*.cmake"
+      "${SOURCES}/*.h" "${SOURCES}/*.cpp" "${SOURCES}/*.mm" "${SOURCES}/*.txt" "${SOURCES}/*.cmake"
       "${conspire}/Bridge.*" "${conspire}/FileAccess.*" "${conspire}/ComponentLibrary.*" "${conspire}/Platform.*"
       "${SOURCES}/../web/src/Forger/*" "${SOURCES}/../web/forger.html" "${SOURCES}/../web/vite.forger.config.js")
 foreach (file IN LISTS own)

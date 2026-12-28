@@ -25,6 +25,7 @@ endif()
 
 set (THIRDPARTY "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty")
 set (CONSPIRE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../conspire/src")
+include ("${CONSPIRE_SRC}/../cmake/MacDialogs.cmake")   # the dialogs' macOS half
 if (NOT TARGET cv_value)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/value" cv_value)
 endif()
@@ -52,6 +53,7 @@ add_executable (Forger WIN32 MACOSX_BUNDLE
     "${CONSPIRE_SRC}/FileAccess.cpp"
     "${CONSPIRE_SRC}/ComponentLibrary.cpp"
     "${CONSPIRE_SRC}/Platform.cpp")
+conspire_mac_dialogs (Forger)
 target_include_directories (Forger PRIVATE "${CONSPIRE_SRC}")
 target_link_libraries (Forger PRIVATE cv_value cb_base forger_choc)
 if (MSVC)
@@ -69,3 +71,8 @@ if (FORGER_TESTS)
                       "-DPROGRAM=$<TARGET_FILE:Forger>" "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
 endif()
+
+if (APPLE)
+    include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
+    ce_mac_bundle (Forger org.conspire.forger web/dist-forger)
+endif ()

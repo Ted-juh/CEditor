@@ -13,7 +13,7 @@ if (WIN32)
     target_link_libraries (hostage_service PUBLIC ws2_32)
 endif()
 
-add_executable (HoSTage WIN32 $<TARGET_OBJECTS:hostage_shell>)
+add_executable (HoSTage WIN32 MACOSX_BUNDLE $<TARGET_OBJECTS:hostage_shell>)
 target_link_libraries (HoSTage PRIVATE hostage_service hostage_choc hostage_link)
 if (TARGET hostage_pipewire)
     target_link_libraries (HoSTage PRIVATE hostage_pipewire)
@@ -29,10 +29,21 @@ endif()
 # (PlayerCreator.h ships it with a built product) and the hardware catalogue the synth discovery
 # reads (HostService_5.cpp, "Hardware instruments"): a profile and its panel for each synth.
 set (HOSTAGE_CE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
-set (HOSTAGE_CATALOG "$<TARGET_FILE_DIR:HoSTage>/Hardware instruments")
+set (hostage_resources "$<TARGET_FILE_DIR:HoSTage>")
+if (APPLE)
+    set (hostage_resources "$<TARGET_BUNDLE_CONTENT_DIR:HoSTage>/Resources")
+    foreach (helper IN ITEMS HoSTagePluginScanner HoSTagePluginWorker)
+        add_dependencies (HoSTage ${helper})
+        set_property (TARGET HoSTage APPEND PROPERTY LINK_DEPENDS "$<TARGET_FILE:${helper}>")
+        add_custom_command (TARGET HoSTage POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:${helper}>" "$<TARGET_FILE_DIR:HoSTage>"
+            VERBATIM)
+    endforeach()
+endif()
+set (HOSTAGE_CATALOG "${hostage_resources}/Hardware instruments")
 add_custom_command (TARGET HoSTage POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-            "${HOSTAGE_CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt" "$<TARGET_FILE_DIR:HoSTage>/Link-Licenses.txt"
+            "${HOSTAGE_CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt" "${hostage_resources}/Link-Licenses.txt"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${HOSTAGE_CATALOG}"
     VERBATIM)
 foreach (instrument IN ITEMS "roland-sh-201|Roland SH-201" "roland-gaia-sh01|Roland GAIA SH-01" "yamaha-an1x-dpd|Yamaha AN1x")

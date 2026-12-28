@@ -25,6 +25,7 @@ endif()
 
 set (THIRDPARTY "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty")
 set (CONSPIRE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../conspire/src")
+include ("${CONSPIRE_SRC}/../cmake/MacDialogs.cmake")   # the dialogs' macOS half
 if (NOT TARGET cv_value)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/value" cv_value)
 endif()
@@ -54,6 +55,7 @@ endif()
 
 # What Interrogator shares with CONspire's program: the page's bridge and the system's dialogs.
 add_library (interrogator_shell STATIC "${CONSPIRE_SRC}/Bridge.cpp" "${CONSPIRE_SRC}/Platform.cpp")
+conspire_mac_dialogs (interrogator_shell)
 target_include_directories (interrogator_shell PUBLIC "${CONSPIRE_SRC}")
 target_link_libraries (interrogator_shell PUBLIC cv_value cb_base interrogator_choc)
 
@@ -83,3 +85,8 @@ if (INTERROGATOR_TESTS)
                       "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
 endif()
+
+if (APPLE)
+    include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
+    ce_mac_bundle (Interrogator org.conspire.interrogator web/dist-interrogator profiles)
+endif ()

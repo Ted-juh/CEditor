@@ -1,5 +1,6 @@
 // AudioTests.cpp — does it run: a device opens, the callback comes with the buffer size and sample
-// rate asked for, and a removed device is reported lost. On Linux the same over ALSA's "null" PCM.
+// rate asked for, and a removed device is reported lost. On Linux the same over ALSA's "null" PCM, on macOS
+// over the default CoreAudio device.
 
 #include "ca/AudioSystem.h"
 
@@ -104,6 +105,50 @@ int main()
             std::printf ("     %d blocks of %d frames\n", c.blocks.load(), c.frames.load());
             check (c.blocks > 0 && c.frames == 256 && c.ins > 0 && c.outs > 0, "ALSA calls back with 256-frame blocks, in and out");
             check (! device->isLost(), "ALSA device still there");
+        }
+    }
+#endif
+
+#if defined(__APPLE__)
+    // CoreAudio: list what the Mac has, then run its default output (or, with none, its default
+    // input) for a moment at 256 frames. Silence is written; nothing is heard. A Mac with no audio
+    // device at all lists none and skips the rest.
+    {
+        auto system = ca::AudioSystem::create ("CoreAudio");
+        check (system != nullptr && system->unavailable().empty(), "CoreAudio is there");
+        const auto list = system->devices();
+        std::printf ("     CoreAudio lists %zu devices\n", list.size());
+        const ca::DeviceInfo* chosen = nullptr;
+        for (const auto& d : list)
+        {
+            std::printf ("       %s (%s): %d in, %d out, %g Hz, %d frames%s%s\n", d.name.c_str(), d.id.c_str(),
+                         d.inputChannels, d.outputChannels, d.defaultSampleRate, d.defaultBufferSize,
+                         d.isDefaultInput ? ", default input" : "", d.isDefaultOutput ? ", default output" : "");
+            if (d.isDefaultOutput || (chosen == nullptr && d.isDefaultInput))
+                chosen = &d;
+        }
+        if (chosen != nullptr)
+        {
+            ca::AudioSetup setup;
+            setup.system = "CoreAudio";
+            (chosen->isDefaultOutput ? setup.outputDevice : setup.inputDevice) = chosen->id;
+            setup.bufferSize = 256;
+            std::string error;
+            auto device = system->open (setup, error);
+            check (device != nullptr, ("open the default CoreAudio device: " + error).c_str());
+            if (device != nullptr)
+            {
+                const auto info = device->info();
+                std::printf ("     %s: %g Hz, %d frames, latency in %d out %d, %zu in, %zu out\n", chosen->name.c_str(),
+                             info.sampleRate, info.bufferSize, info.inputLatency, info.outputLatency,
+                             info.activeInputs.size(), info.activeOutputs.size());
+                Counter c;
+                runFor (*device, c, 300);
+                std::printf ("     %d blocks of %d frames, %d xruns\n", c.blocks.load(), c.frames.load(), device->xruns());
+                check (c.started && c.ended, "CoreAudio: aboutToStart and stopped called");
+                check (c.blocks > 0 && c.frames == info.bufferSize, "CoreAudio calls back in blocks of the size it reports");
+                check (! device->isLost(), "CoreAudio device still there");
+            }
         }
     }
 #endif
