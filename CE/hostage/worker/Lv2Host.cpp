@@ -7,9 +7,14 @@
 // under the worker's callback lock, its UI a view in the worker's own window.
 //
 // - Parameters are the control input ports, in port order, normalised from their range (an
-//   enumeration by its scale points, a logarithmic port on a log scale). A host edit applies at
-//   the start of the block it arrives in (LV2's control ports have no sample offset).
+//   enumeration by its scale points, a logarithmic port on a log scale). A control port holds one
+//   value for a whole run, so a block whose host edits fall inside it is run in pieces, split at
+//   their samples, each edit landing where the host put it.
 // - MIDI goes in and out through the atom sequence ports that carry midi:MidiEvent.
+// - The transport reaches a plug-in as a time:Position object, at the start of a block, on the
+//   atom input that declares it supports time:Position (the MIDI input, where that is the one).
+//   It is sent when the plug-in could not have followed by itself: the first block after it is
+//   activated, and whenever play, the tempo, the meter or the position (a jump) changes.
 // - State is ours: the control inputs' values by symbol, and the properties the plug-in's state
 //   interface stores, each by its key and type URI (see getState). Presets are LV2 presets
 //   (pset:Preset) and are the plug-in's programs.
@@ -113,6 +118,10 @@ struct Urids
     LV2_URID nominalBlock = urid (LV2_BUF_SIZE__nominalBlockLength), sequenceSize = urid (LV2_BUF_SIZE__sequenceSize);
     LV2_URID sampleRate = urid (LV2_PARAMETERS__sampleRate), uiScale = urid (LV2_UI__scaleFactor);
     LV2_URID logError = urid (LV2_LOG__Error), logWarning = urid (LV2_LOG__Warning);
+    LV2_URID object = urid (LV2_ATOM__Object), atomLong = urid (LV2_ATOM__Long), atomDouble = urid (LV2_ATOM__Double);
+    LV2_URID position = urid (LV2_TIME__Position), frame = urid (LV2_TIME__frame), speed = urid (LV2_TIME__speed);
+    LV2_URID bpm = urid (LV2_TIME__beatsPerMinute), bar = urid (LV2_TIME__bar), barBeat = urid (LV2_TIME__barBeat);
+    LV2_URID beat = urid (LV2_TIME__beat), beatsPerBar = urid (LV2_TIME__beatsPerBar), beatUnit = urid (LV2_TIME__beatUnit);
 };
 const Urids& urids()
 {
@@ -233,6 +242,32 @@ template <class Fn> void forEachEvent (const void* buffer, std::uint32_t capacit
         at += lv2_atom_pad_size ((std::uint32_t) sizeof (LV2_Atom_Event) + event->body.size);
     }
 }
+
+/** An atom:Object's body (its id and type, then key-value properties), built in a fixed buffer. */
+class ObjectBody
+{
+public:
+    explicit ObjectBody (LV2_URID type)
+    {
+        const LV2_Atom_Object_Body body { 0, type };
+        std::memcpy (bytes, &body, sizeof (body));
+        used = sizeof (body);
+    }
+    template <class T> void add (LV2_URID key, LV2_URID type, T value)
+    {
+        const LV2_Atom_Property_Body property { key, 0, { (std::uint32_t) sizeof (T), type } };
+        if (used + sizeof (property) + lv2_atom_pad_size (sizeof (T)) > sizeof (bytes)) return;
+        std::memcpy (bytes + used, &property, sizeof (property));
+        std::memcpy (bytes + used + sizeof (property), &value, sizeof (T));
+        used += (std::uint32_t) (sizeof (property) + lv2_atom_pad_size (sizeof (T)));
+    }
+    const void* data() const noexcept { return bytes; }
+    std::uint32_t size() const noexcept { return used; }
+
+private:
+    alignas (8) std::uint8_t bytes[256] {};
+    std::uint32_t used = 0;
+};
 
 char* copyText (const std::string& text)
 {
@@ -520,6 +555,20 @@ public:
             if (port.type == PortInfo::Type::control && ! port.input && port.reportsLatency) latencyPort = (int) p;
         }
 
+        // The transport's port: an atom input for time:Position alone, else the MIDI input when it
+        // takes time:Position too. A plug-in that declares neither is sent none.
+        for (int pass = 0; pass < 2 && timePort < 0; ++pass)
+            for (std::size_t p = 0; p < info.ports.size(); ++p)
+            {
+                const auto& port = info.ports[p];
+                if (port.type == PortInfo::Type::atom && port.input && port.timePosition && (pass == 1 || ! port.midi))
+                {
+                    timePort = (int) p;
+                    break;
+                }
+            }
+        timedIn.assign (parameterPort.size(), 0);
+
         if (std::find (info.requiredFeatures.begin(), info.requiredFeatures.end(), LV2_STATE__loadDefaultState) != info.requiredFeatures.end())
             defaultState = lv2::loadDefaultState (info);
 
@@ -716,6 +765,7 @@ public:
         maxBlock = block;
         if (descriptor->activate) descriptor->activate (instance);
         active = true;
+        positionDue = true;
         return true;
     }
     void release() override
@@ -729,6 +779,7 @@ public:
         if (! active) return;
         if (descriptor->deactivate) descriptor->deactivate (instance);
         if (descriptor->activate) descriptor->activate (instance);
+        positionDue = true;
     }
     void setNonRealtime (bool offline) override { freeWheeling = offline ? 1.0f : 0.0f; }
 
@@ -748,13 +799,14 @@ public:
             return;
         }
 
-        if (worker) worker->deliverResponses();
-
-        // Control inputs: the host's edits for this block, then every parameter's value.
+        // Control inputs. A parameter with a timed edit in this block gets it at its sample, below;
+        // any other whose value has moved (the UI, the message thread) takes it from the start.
+        ++blockCount;
         for (const auto& change : call.parameters)
-            if (change.index < parameterPort.size()) storeValue (change.index, std::clamp (change.value, 0.0f, 1.0f));
+            if (change.index < parameterPort.size()) timedIn[change.index] = blockCount;
         for (std::size_t i = 0; i < parameterPort.size(); ++i)
         {
+            if (timedIn[i] == blockCount) continue;
             const auto v = getValue (i);
             if (v != applied[i])
             {
@@ -772,7 +824,7 @@ public:
             else if (port.designation == LV2_TIME__speed) control[p] = call.transport.playing ? 1.0f : 0.0f;
         }
 
-        // Audio and CV inputs; atom inputs get the UI's messages and the block's MIDI.
+        // Audio and CV inputs; atom inputs get the transport, the UI's messages and the block's MIDI.
         int inputRow = 0;
         for (std::size_t p = 0; p < info.ports.size(); ++p)
         {
@@ -792,6 +844,7 @@ public:
                 else resetOutputSequence (atoms[p].data(), atomCapacity (p));
             }
         }
+        sendPosition (call.transport, frames);
         fromUi.drain ([this] (std::uint32_t port, const std::uint8_t* data, std::uint32_t size)
         {
             if (port >= info.ports.size() || info.ports[port].type != PortInfo::Type::atom || ! info.ports[port].input || size < sizeof (LV2_Atom)) return;
@@ -804,32 +857,67 @@ public:
                 appendEvent (atoms[(std::size_t) midiInPort].data(), atomCapacity ((std::size_t) midiInPort),
                              std::clamp (event.time, 0, frames - 1), urids().midiEvent, event.data, (std::uint32_t) event.size);
 
-        descriptor->run (instance, (std::uint32_t) frames);
-        if (worker) worker->endRun();
+        // The runs: one for the block, or one from each sample a timed edit falls on. Each run sees
+        // the audio from its own first sample, and the atom events that fall within it.
+        const auto last = (std::uint32_t) frames - 1;
+        bool split = false;
+        for (const auto& change : call.parameters)
+            if (change.index < parameterPort.size() && change.sampleOffset > 0) split = true;
+        if (split)
+            for (std::size_t p = 0; p < info.ports.size(); ++p)
+                if (info.ports[p].type == PortInfo::Type::atom && info.ports[p].input)
+                    std::copy (atoms[p].begin(), atoms[p].end(), atomStage[p].begin());
 
-        // Audio outputs to the call's rows; MIDI out; output controls for the UI and the latency.
+        if (call.midiOut) call.midiOut->clear();
+        const bool uiOpen = editorOpen.load (std::memory_order_relaxed);
+        for (std::uint32_t start = 0; start < (std::uint32_t) frames;)
+        {
+            auto end = (std::uint32_t) frames;
+            for (const auto& change : call.parameters)
+            {
+                if (change.index >= parameterPort.size()) continue;
+                const auto at = std::min (change.sampleOffset, last);
+                if (at == start)
+                {
+                    const auto v = std::clamp (change.value, 0.0f, 1.0f);
+                    storeValue (change.index, v);
+                    applied[change.index] = v;
+                    control[parameterPort[change.index]] = denormalise (info.ports[parameterPort[change.index]], v);
+                }
+                else if (at > start) end = std::min (end, at);
+            }
+            if (split) connectRun (start, end);
+
+            if (worker) worker->deliverResponses();
+            descriptor->run (instance, end - start);
+            if (worker) worker->endRun();
+
+            // MIDI out; output controls for the UI and the latency; atom outputs for the UI.
+            for (std::size_t p = 0; p < info.ports.size(); ++p)
+            {
+                const auto& port = info.ports[p];
+                if (port.type == PortInfo::Type::control && ! port.input)
+                    outputValues[p].store (control[p], std::memory_order_relaxed);
+                if (port.type != PortInfo::Type::atom || port.input) continue;
+                forEachEvent (atoms[p].data(), atomCapacity (p), [&] (const LV2_Atom_Event& event)
+                {
+                    if (event.body.type == urids().midiEvent && call.midiOut != nullptr && event.body.size > 0)
+                        call.midiOut->add ((int) std::clamp<std::int64_t> (event.time.frames + start, 0, last),
+                                           reinterpret_cast<const std::uint8_t*> (&event.body + 1), (int) event.body.size);
+                    if (uiOpen)
+                        toUi.push ((std::uint32_t) p, &event.body, (std::uint32_t) (sizeof (LV2_Atom) + event.body.size), true);
+                });
+            }
+            start = end;
+        }
+        if (split) connectRun (0, 0);
+
+        // Audio outputs to the call's rows.
         int outputRow = 0;
         for (std::size_t p = 0; p < info.ports.size() && outputRow < call.channels; ++p)
             if (info.ports[p].type == PortInfo::Type::audio && ! info.ports[p].input)
                 std::copy_n (audio[p].data(), frames, call.f32[outputRow++]);
         for (; outputRow < call.channels; ++outputRow) std::fill_n (call.f32[outputRow], frames, 0.0f);
-        if (call.midiOut) call.midiOut->clear();
-        const bool uiOpen = editorOpen.load (std::memory_order_relaxed);
-        for (std::size_t p = 0; p < info.ports.size(); ++p)
-        {
-            const auto& port = info.ports[p];
-            if (port.type == PortInfo::Type::control && ! port.input)
-                outputValues[p].store (control[p], std::memory_order_relaxed);
-            if (port.type != PortInfo::Type::atom || port.input) continue;
-            forEachEvent (atoms[p].data(), atomCapacity (p), [&] (const LV2_Atom_Event& event)
-            {
-                if (event.body.type == urids().midiEvent && call.midiOut != nullptr && event.body.size > 0)
-                    call.midiOut->add ((int) std::clamp<std::int64_t> (event.time.frames, 0, frames - 1),
-                                       reinterpret_cast<const std::uint8_t*> (&event.body + 1), (int) event.body.size);
-                if (uiOpen)
-                    toUi.push ((std::uint32_t) p, &event.body, (std::uint32_t) (sizeof (LV2_Atom) + event.body.size), true);
-            });
-        }
     }
 
     std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) override
@@ -1016,6 +1104,72 @@ private:
         return status == LV2_STATE_SUCCESS;
     }
 
+    /** A split block's run from `start` to `end`: the audio and CV ports moved on to `start`, the
+        atom inputs given the staged events that fall in the run (in its own time), the atom
+        outputs emptied. connectRun (0, 0) puts the audio ports back at their buffers' starts. */
+    void connectRun (std::uint32_t start, std::uint32_t end)
+    {
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type == PortInfo::Type::audio || port.type == PortInfo::Type::cv)
+                descriptor->connect_port (instance, port.index, audio[p].data() + start);
+            else if (port.type == PortInfo::Type::atom && end > start)
+            {
+                if (! port.input) { resetOutputSequence (atoms[p].data(), atomCapacity (p)); continue; }
+                resetInputSequence (atoms[p].data());
+                forEachEvent (atomStage[p].data(), atomCapacity (p), [&] (const LV2_Atom_Event& event)
+                {
+                    if (event.time.frames >= (std::int64_t) start && event.time.frames < (std::int64_t) end)
+                        appendEvent (atoms[p].data(), atomCapacity (p), event.time.frames - start,
+                                     event.body.type, &event.body + 1, event.body.size);
+                });
+            }
+        }
+    }
+
+    /** The transport into the time port, as a time:Position at the block's start, when it has
+        changed from what the plug-in would have worked out by counting samples. */
+    void sendPosition (const TransportInfo& t, int frames)
+    {
+        if (timePort < 0) return;
+        const auto numerator = std::max (1, t.timeSigNumerator), denominator = std::max (1, t.timeSigDenominator);
+        bool due = positionDue || t.playing != sent.playing || t.hasBpm != sent.hasBpm || (t.hasBpm && t.bpm != sent.bpm)
+                || numerator != sent.numerator || denominator != sent.denominator
+                || t.hasPpq != sent.hasPpq || t.hasSamplePosition != sent.hasSample;
+        // A jump: the position is not where the last one, run on, would be (to within a sample).
+        if (! due && t.hasSamplePosition && t.samplePosition != sent.nextSample) due = true;
+        if (! due && t.hasPpq)
+        {
+            const auto sampleInQuarters = t.hasBpm && instanceRate > 0 ? t.bpm / (60.0 * instanceRate) : 0.0;
+            if (std::abs (t.ppqPosition - sent.nextPpq) > sampleInQuarters + 1.0e-9) due = true;
+        }
+
+        const auto quartersPerBlock = t.playing && t.hasBpm && instanceRate > 0 ? frames * t.bpm / (60.0 * instanceRate) : 0.0;
+        sent = { t.playing, t.hasBpm, t.hasPpq, t.hasSamplePosition, t.bpm, numerator, denominator,
+                 t.ppqPosition + quartersPerBlock, t.samplePosition + (t.playing ? frames : 0) };
+        if (! due) return;
+        positionDue = false;
+
+        const auto& u = urids();
+        ObjectBody position (u.position);
+        if (t.hasSamplePosition) position.add<std::int64_t> (u.frame, u.atomLong, t.samplePosition);
+        position.add<float> (u.speed, u.atomFloat, t.playing ? 1.0f : 0.0f);
+        if (t.hasBpm) position.add<float> (u.bpm, u.atomFloat, (float) t.bpm);
+        if (t.hasPpq)
+        {
+            // The host counts quarter notes; LV2 counts beats of the meter's unit, and bars of them.
+            const auto beats = t.ppqPosition * denominator / 4.0;
+            const auto bar = std::floor (beats / numerator);
+            position.add<std::int64_t> (u.bar, u.atomLong, (std::int64_t) bar);
+            position.add<float> (u.barBeat, u.atomFloat, (float) (beats - bar * numerator));
+            position.add<double> (u.beat, u.atomDouble, beats);
+        }
+        position.add<float> (u.beatsPerBar, u.atomFloat, (float) numerator);
+        position.add<std::int32_t> (u.beatUnit, u.atomInt, denominator);
+        appendEvent (atoms[(std::size_t) timePort].data(), atomCapacity ((std::size_t) timePort), 0, u.object, position.data(), position.size());
+    }
+
     // -- The instance --------------------------------------------------------------------------
 
     void instantiate (double rate, int block)
@@ -1059,6 +1213,7 @@ private:
         control.assign (info.ports.size(), 0.0f);
         audio.assign (info.ports.size(), {});
         atoms.assign (info.ports.size(), {});
+        atomStage.assign (info.ports.size(), {});
         for (std::size_t p = 0; p < info.ports.size(); ++p)
         {
             const auto& port = info.ports[p];
@@ -1076,6 +1231,7 @@ private:
                     break;
                 case PortInfo::Type::atom:
                     atoms[p].assign ((std::max (atomBufferBytes, port.minimumSize) + 7) / 8, 0);
+                    if (port.input) atomStage[p].assign (atoms[p].size(), 0);
                     if (port.input) resetInputSequence (atoms[p].data());
                     else resetOutputSequence (atoms[p].data(), atomCapacity (p));
                     buffer = atoms[p].data();
@@ -1086,6 +1242,7 @@ private:
             descriptor->connect_port (instance, port.index, buffer);
         }
         std::fill (applied.begin(), applied.end(), -1.0f);
+        positionDue = true;
 
         if (descriptor->extension_data)
             if (const auto* iface = static_cast<const LV2_Worker_Interface*> (descriptor->extension_data (LV2_WORKER__interface)); iface && iface->work)
@@ -1183,7 +1340,21 @@ private:
     std::vector<int> portParameter;                   // by port: its parameter, or -1
     std::vector<std::size_t> parameterPort;           // by parameter: its port
     std::vector<float> applied;                       // by parameter: the value last put in its port
-    int audioIn = 0, audioOut = 0, midiInPort = -1, midiOutPort = -1, latencyPort = -1;
+    std::vector<std::uint32_t> timedIn;               // by parameter: the last block it had a timed edit in
+    std::vector<std::vector<std::uint64_t>> atomStage;  // by port: an atom input's whole block, while it is run in pieces
+    std::uint32_t blockCount = 0;
+    int audioIn = 0, audioOut = 0, midiInPort = -1, midiOutPort = -1, latencyPort = -1, timePort = -1;
+
+    // The transport as last sent, and where it would be by the next block had nothing changed.
+    struct SentPosition
+    {
+        bool playing = false, hasBpm = false, hasPpq = false, hasSample = false;
+        double bpm = 0.0;
+        int numerator = 4, denominator = 4;
+        double nextPpq = 0.0;
+        std::int64_t nextSample = 0;
+    } sent;
+    bool positionDue = true;
     int program = 0;
 
     Lv2Editor* editor = nullptr;
