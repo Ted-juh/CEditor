@@ -21,14 +21,14 @@ function Get-RepoRoot {
 }
 
 function Get-ProjectVersion {
-    $cmakeLists = Join-Path (Get-RepoRoot) "CMakeLists.txt"
-    $match = Select-String -Path $cmakeLists -Pattern 'project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)'
+    $cmakeLists = Join-Path (Get-RepoRoot) "CE\conspire\CMakeLists.txt"
+    $match = Select-String -Path $cmakeLists -Pattern 'project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)'
 
     if ($match -and $match.Matches.Count -gt 0) {
         return $match.Matches[0].Groups[1].Value
     }
 
-    throw "Could not determine the project version from CMakeLists.txt."
+    throw "Could not determine the project version from CE\conspire\CMakeLists.txt."
 }
 
 function Find-VcVars64 {
@@ -100,6 +100,11 @@ function Build-Frontend([string]$RepoRoot) {
         if ($LASTEXITCODE -ne 0) {
             throw "Frontend build failed."
         }
+        # The root build also builds INFOrmant, which bakes its own page in at configure time.
+        Invoke-Logged 'npm run build:informant'
+        if ($LASTEXITCODE -ne 0) {
+            throw "INFOrmant page build failed."
+        }
     }
     finally {
         Pop-Location
@@ -115,10 +120,11 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
 
     Push-Location $RepoRoot
     try {
-        # CE_VST_GENERIC_PLAYER: the installer ships the player without a panel baked in — the
-        # export pipeline bakes one per panel later. Saying so turns the no-panel warning into a
-        # status line, so a packaging run that warns is a run worth reading.
-        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCONSPIRE_DEV_MODE=OFF -DCONSPIRE_SCRIPTING=ON -DCE_VST_GENERIC_PLAYER=ON && cmake --build `"$buildDir`" --config $Configuration && cmake --install `"$buildDir`" --config $Configuration --component CONspire --prefix `"$StageDir`""
+        # The root CMakeLists.txt builds every program; only CONspire is installed here. The
+        # exported player ships as ready-built templates (Build-And-Stage-Templates, below).
+        # With checks on, everything is built so ctest has every test to run.
+        $target = if ($Checks -eq "None") { "--target CONspire" } else { "" }
+        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" && cmake --build `"$buildDir`" --config $Configuration $target && cmake --install `"$buildDir`" --config $Configuration --component CONspire --prefix `"$StageDir`""
         Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {
@@ -270,7 +276,7 @@ function Compile-InnoInstaller([string]$RepoRoot, [string]$StageDir, [string]$Ou
 
 $repoRoot = Get-RepoRoot
 # All installer-pipeline artifacts live under build\package\ (kept apart from build\native, the dev tree):
-#   build\package\build          - the cmake/compiler work tree (DEV_MODE=OFF; wiped each run)
+#   build\package\build          - the cmake/compiler work tree (wiped each run)
 #   build\package\stage\CONspire  - the assembled install tree (exactly what ships)
 #   build\package\installer      - the final CONspire-Setup-<ver>.exe
 $stageDir = Join-Path $repoRoot "build\package\stage\CONspire"

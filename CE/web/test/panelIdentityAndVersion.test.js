@@ -76,11 +76,11 @@ test('the status bar reads its version rather than hardcoding one', () => {
 });
 
 test('vite injects the version from the same line the installer script reads', () => {
-  const cmake = readFileSync(join(repoRoot, 'CMakeLists.txt'), 'utf8');
+  const cmake = readFileSync(join(repoRoot, 'CE/conspire/CMakeLists.txt'), 'utf8');
   const viteConfig = readFileSync(join(repoRoot, 'CE/web/vite.config.js'), 'utf8');
   const installer = readFileSync(join(repoRoot, 'tools/scripts/package-installer.ps1'), 'utf8');
 
-  const version = cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)/)?.[1];
+  const version = cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)/)?.[1];
   assert.ok(version, 'CMakeLists project(CONspire VERSION x.y.z) is gone or reshaped');
 
   // Both readers must still be looking at it, or one of them silently goes stale.
@@ -89,9 +89,9 @@ test('vite injects the version from the same line the installer script reads', (
 });
 
 test('package.json does not contradict the product version', () => {
-  const cmake = readFileSync(join(repoRoot, 'CMakeLists.txt'), 'utf8');
+  const cmake = readFileSync(join(repoRoot, 'CE/conspire/CMakeLists.txt'), 'utf8');
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'CE/web/package.json'), 'utf8'));
-  const version = cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)/)?.[1];
+  const version = cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)/)?.[1];
   assert.equal(pkg.version, version,
     'CE/web/package.json disagrees with CMakeLists. Nothing displays it, but a second number in '
     + 'the repo is the thing that made the first one wrong.');

@@ -4,7 +4,7 @@
 //        [--config Release] [--out <dir>] [--iscc <ISCC.exe>] [--stage-only] [--prerequisites-dir <dir>]
 //        [--official-hostage]   (HoSTage's own packaging only: its reserved appId and includeCreatorTools)
 //
-// WHAT THIS DOES AND DOES NOT DO. The C++ targets (CEHostStandalone, CEHostVST3, the scan and
+// WHAT THIS DOES AND DOES NOT DO. The C++ targets (HoSTage, the scan and
 // live-processing workers) are already built by CMake; this script finds them and stages them
 // laid out the way the installer wants, and compiles tools/installer/HostProductTemplate.iss
 // with the Host Project's manifest as /D switches. It does not compile C++ — per-product binary
@@ -182,17 +182,18 @@ export function sanitizeBaseName(productName) {
 export function artifactCandidateDirs({ buildDir, config }) {
   const cfg = config || 'Release';
   return {
+    // CE/hostage in the root build (HoSTage, its scanner and its worker side by side).
     standalone: [
-      path.join(buildDir, 'CEHostStandalone_artefacts', cfg),
-      path.join(buildDir, 'CEHostStandalone_artefacts'),
+      path.join(buildDir, 'CE', 'hostage', cfg),
+      path.join(buildDir, 'CE', 'hostage'),
     ],
     vst3: [
       path.join(buildDir, 'CEHostVST3_artefacts', cfg, 'VST3'),
       path.join(buildDir, 'CEHostVST3_artefacts', 'VST3'),
     ],
     scanner: [
-      path.join(buildDir, cfg),
-      buildDir,
+      path.join(buildDir, 'CE', 'hostage', cfg),
+      path.join(buildDir, 'CE', 'hostage'),
     ],
     symbols: [
       path.join(buildDir, 'symbols', cfg),
@@ -215,11 +216,8 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
   };
 
   return {
-    standaloneExe: firstMatch(candidateDirs.standalone, (n) => {
-      const lower = n.toLowerCase();
-      return lower.endsWith('.exe') && !lower.includes('scanner')
-        && lower !== 'hostagepluginworker.exe';
-    }),
+    // The tests and probes are built beside it, so the program is found by its name.
+    standaloneExe: firstMatch(candidateDirs.standalone, (n) => n.toLowerCase() === 'hostage.exe'),
     hardwareCatalog: firstMatch(candidateDirs.standalone, (n) => n === "Hardware instruments"),
     linkLicenses: firstMatch(candidateDirs.standalone, (n) => n === 'Link-Licenses.txt'),
     vst3Bundle: firstMatch(candidateDirs.vst3, (n) => n.toLowerCase().endsWith('.vst3')),
@@ -270,7 +268,7 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
     }
   };
   if (project.includeStandalone) {
-    if (!artifacts.standaloneExe) missing.push('CEHostStandalone (no .exe under its artefacts directory)');
+    if (!artifacts.standaloneExe) missing.push('HoSTage (no .exe in the build folder\'s CE/hostage)');
     else {
       ops.push({ kind: 'copyFile', from: artifacts.standaloneExe, to: path.join(stageDir, 'Standalone', path.basename(artifacts.standaloneExe)) });
       addMedia(path.join(stageDir, 'Standalone'));
@@ -554,7 +552,7 @@ async function main() {
   const allMissing = [...missing, ...symbolPlan.missing];
   if (allMissing.length > 0) {
     for (const m of allMissing) console.error(`MISSING: ${m}`);
-    console.error('Build the C++ targets first (cmake --build build/native --target CEHostStandalone CEHostVST3 HoSTagePluginScanner HoSTagePluginWorker).');
+    console.error('Build the C++ targets first (cmake --build build/native --target HoSTage HoSTagePluginScanner HoSTagePluginWorker).');
     process.exit(3);
   }
 

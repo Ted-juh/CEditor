@@ -1,10 +1,8 @@
 param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Debug",
-    # The app embeds CE\web\dist at build time, so a native build without a fresh web bundle
-    # ships whatever bundle was last built — which is how a pulled UI fix "did not show up"
-    # after a green native build. The bundle is rebuilt here by default; -SkipWeb is for the
-    # case where you just built it yourself and know it.
+    # The programs show CE\web\dist, and INFOrmant bakes in CE\web\dist-informant, so both are
+    # rebuilt here by default; -SkipWeb is for when you just built them yourself.
     [switch]$SkipWeb,
     [switch]$HoSTageOnly
 )
@@ -65,6 +63,8 @@ if (-not $SkipWeb) {
         Write-Host "Building the web bundle (npm run build)..."
         Invoke-Logged 'npm run build'
         if ($LASTEXITCODE -ne 0) { throw "Web bundle build failed." }
+        Invoke-Logged 'npm run build:informant'
+        if ($LASTEXITCODE -ne 0) { throw "INFOrmant page build failed." }
     }
     finally {
         Pop-Location
@@ -91,9 +91,8 @@ try { $sha = (& git -C $repoRoot rev-parse --short HEAD) } catch { }
 Write-Host ""
 Write-Host "Native build succeeded ($Configuration, source $sha)."
 if ($HoSTageOnly) {
-    Write-Host "HoSTage and its helpers: $repoRoot\build\hostage-windows\CEHostStandalone_artefacts\Release"
+    Write-Host "HoSTage and its helpers: $repoRoot\build\hostage-windows\CE\hostage\Release"
     return
 }
-Write-Host "Editor:  $repoRoot\build\native\CONspire_artefacts\$Configuration\CONspire.exe"
-Write-Host "Hostage: $repoRoot\build\native\CEHostStandalone_artefacts\$Configuration\Hostage.exe"
-Write-Host "Help > About in either should read build $sha."
+Write-Host "CONspire: $repoRoot\build\native\CE\conspire\$Configuration\CONspire.exe"
+Write-Host "HoSTage:  $repoRoot\build\native\CE\hostage\$Configuration\HoSTage.exe"

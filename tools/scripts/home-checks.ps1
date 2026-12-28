@@ -67,11 +67,11 @@ function Add-ReleaseHints {
     $base = 'origin/main'
     git rev-parse --verify --quiet refs/remotes/origin/main *> $null
     if ($LASTEXITCODE -ne 0) { $base = 'main' }
-    $paths = @(git -c core.quotePath=false diff --no-renames --name-only "$base...$commit" -- CMakeLists.txt CE/src CE/web/src tools)
+    $paths = @(git -c core.quotePath=false diff --no-renames --name-only "$base...$commit" -- CMakeLists.txt CE/core CE/plugin-probe CE/web/src tools)
     if ($LASTEXITCODE -ne 0) { throw "Cannot compare with $base. Fetch main and retry." }
     $summary.Add("Release checks against $base (manual):")
     $rules = [ordered]@{
-        'Handler export' = '^(CE/src/(Export/|Scripting/NativeHandler)|CE/web/src/.*/[^/]*export[^/]*$|tools/scripts/(nativeHandlers/|(?:lib/)?[^/]*export[^/]*$))'
+        'Handler export' = '^(CE/(plugin-probe/|core/scripting/src/NativeHandler)|CE/web/src/.*/[^/]*export[^/]*$|tools/scripts/(nativeHandlers/|(?:lib/)?[^/]*export[^/]*$))'
         'Installer' = '^CMakeLists\.txt$|^tools/(installer/|scripts/package-(installer|hostage)\.ps1$)'
         'Blender' = '^tools/blender/'
     }
@@ -91,7 +91,7 @@ try {
     Get-Command git -CommandType Application -ErrorAction Stop | Out-Null
     if (!$WhatIf) {
         if (!(Get-Command cl.exe -CommandType Application -ErrorAction SilentlyContinue)) {
-            throw 'Open a Visual Studio x64 Developer shell first. Without cl.exe on PATH, Ninja can select MinGW, which JUCE does not support. A previous configure may have pinned MinGW in build/native. See CLAUDE.md before retrying.'
+            throw 'Open a Visual Studio x64 Developer shell first. Without cl.exe on PATH, Ninja can select MinGW instead of MSVC. A previous configure may have pinned MinGW in build/native. See CLAUDE.md before retrying.'
         }
         foreach ($tool in 'node','npm','cmake','ctest') {
             Get-Command $tool -CommandType Application -ErrorAction Stop | Out-Null
@@ -113,9 +113,10 @@ try {
         Invoke-HomeStep 'Web dependencies' $web npm @('ci')
         Invoke-HomeStep 'Web tests' $web npm @('run','test:all')
         Invoke-HomeStep 'Web build' $web npm @('run','build')
+        Invoke-HomeStep 'INFOrmant page build' $web npm @('run','build:informant')
     }
     if ('cxx' -in $parts) {
-        Invoke-HomeStep 'C++ configure' $root cmake @('--preset','native','-DCONSPIRE_SCRIPTING=ON','-DCONSPIRE_DEV_MODE=OFF')
+        Invoke-HomeStep 'C++ configure' $root cmake @('--preset','native')
         Invoke-HomeStep 'C++ build' $root cmake @('--build','build/native','--config','Release')
         Invoke-HomeStep 'C++ tests' $root ctest @('--test-dir','build/native','-C','Release','--output-on-failure','-j','8','--no-tests=error')
     }

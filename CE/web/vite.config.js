@@ -26,7 +26,7 @@ function buildStamp() {
   };
 }
 
-// The product version, read from the one place that already decides it: CMakeLists' project().
+// The product version, read from the one place that already decides it: CE/conspire/CMakeLists' project().
 // package-installer.ps1 greps the same line to name CONspire-Setup-<version>.exe, so the number in
 // the status bar and the number on the installer cannot drift.
 //
@@ -34,8 +34,8 @@ function buildStamp() {
 // a string nobody remembers to edit, disagreeing with the artifact users actually download.
 function projectVersion() {
   try {
-    const cmake = readFileSync(fileURLToPath(new URL('../../CMakeLists.txt', import.meta.url)), 'utf8');
-    return cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\)/)?.[1] ?? '0.0.0';
+    const cmake = readFileSync(fileURLToPath(new URL('../conspire/CMakeLists.txt', import.meta.url)), 'utf8');
+    return cmake.match(/project\s*\(\s*CONspire\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)/)?.[1] ?? '0.0.0';
   } catch {
     return '0.0.0';
   }
