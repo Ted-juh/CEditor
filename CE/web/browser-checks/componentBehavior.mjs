@@ -1093,10 +1093,19 @@ try {
           const actual = Number(await node(id).getAttribute('aria-valuenow'));
           const t = 240 / 800;
           const shaped=curve==='exp'?1-(1-t)**3:curve==='ease'?(t<.5?2*t*t:1-(-2*t+2)**2/2):t;assert.ok(Math.abs(actual-from*(1-shaped))<.1,`${curve} follows its timed trajectory: ${actual}`);await page.mouse.down();
+          // Keep the same clock through the hold and second release so a busy
+          // page still draws the final frame before we check the value and MIDI.
+          const grabbed = Number(await node(id).getAttribute('aria-valuenow'));
+          await page.clock.runFor(850);
+          assert.equal(Number(await node(id).getAttribute('aria-valuenow')), grabbed, 'a new grab cancels the earlier spring');
+          await page.mouse.up();
+          await page.clock.runFor(950);
+          assert.equal(Number(await node(id).getAttribute('aria-valuenow')), 0);
+          assert.equal(await page.evaluate(() => window.__behaviorMidi.filter(e => e.name === 'setDeviceParameter').at(-1)?.payload.value), 0);
         } finally {
           await page.clock.resume();
         }
-        const grabbed=Number(await node(id).getAttribute('aria-valuenow'));await page.waitForTimeout(850);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),grabbed,'a new grab cancels the earlier spring');await page.mouse.up();await page.waitForTimeout(950);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),0);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),0);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider and Knob typed display values map back to the correct wire value',async()=>{
