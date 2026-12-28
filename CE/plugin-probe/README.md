@@ -373,3 +373,8 @@ handle, the player releases the output and paired input and cancels any
 pending startup read. It waits for the original identity to return or
 for a replacement selection. A device with identical native names cannot
 be distinguished from the original by name alone.
+
+Unrelated device notifications leave an accepted standalone MIDI pairing
+open. The player compares both handles and native identities before
+requesting another mapping. A changed input still requires the shared
+device service to update the mapping.
