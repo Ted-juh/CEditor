@@ -6,6 +6,7 @@
 /CE/web/dist-scenery/
 /CE/web/dist-acceptance/
 /CE/web/dist-informant/
+/CE/web/dist-interrogator/
 /CE/web/node_modules/
 /CE/web/vite*.log
 /CE/web/node_modules/.vite/

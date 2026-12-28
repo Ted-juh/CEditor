@@ -57,7 +57,7 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
         devices = std::make_unique<device::DeviceService> (*midi, [this] (const std::string& name, const cv::Value& value)
                                                            { bridge.emit (name, value); });
         devices->loadProfiles (host.bundledProfiles);
-        const auto userProfiles = dataFolder / "profiles";
+        const auto userProfiles = host.userProfiles.empty() ? dataFolder / "profiles" : host.userProfiles;
         devices->setUserProfilesFolder (userProfiles);
         devices->loadProfiles (userProfiles);
         for (auto& name : device::DeviceService::events())

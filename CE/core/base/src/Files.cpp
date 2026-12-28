@@ -74,6 +74,11 @@ fs::path dataFolder (std::string_view program, const char* overrideVariable)
    #endif
 }
 
+fs::path profilesFolder()
+{
+    return dataFolder ("Profiles");
+}
+
 fs::path programFolder()
 {
    #if defined(_WIN32)

@@ -46,6 +46,9 @@ public:
         cm::MidiSystem::Factory midi;
         // The device profiles that ship with the program.
         std::filesystem::path bundledProfiles;
+        // Where the person's own profiles are read and saved: the folder every program shares
+        // (cb::profilesFolder()). Unset: "profiles" in the data folder (the tests).
+        std::filesystem::path userProfiles;
     };
 
     Session (Bridge& bridge, std::filesystem::path dataFolder, Host host);

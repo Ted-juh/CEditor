@@ -275,7 +275,8 @@ public:
             },
             [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); },
             cm::MidiSystem::libremidi(),
-            findProfiles (webRoot) });
+            findProfiles (webRoot),
+            cb::profilesFolder() });
         pollTimer = choc::messageloop::Timer (10, [this] { session->poll(); return true; });
 
         window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));
