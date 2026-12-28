@@ -222,6 +222,14 @@ async function paintedPixels(id, points, padding = 0) {
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`, {waitUntil:'networkidle',timeout:DEV_SERVER_FIRST_LOAD_MS});
   await page.waitForSelector('.app');
+  // CONSPIRE_CPU_THROTTLE=4 runs the page's CPU four times slower from here, after the first load, as
+  // behaviourKit.mjs does for the browser checks. Until 2026-12-27 this harness ignored it, so a "4x"
+  // run of these cases ran at full speed. The rate is the page's, and stays through its reloads.
+  const throttle = Number(process.env.CONSPIRE_CPU_THROTTLE);
+  if (throttle > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+  }
   await check('Meter bar thickness controls the visible bar after reopening',async()=>{
     const id=await fixture('Meter',{Meter:{value:0.5}}); await tab('Meter'); await number('Thick',12);
     const verify=async()=>assert.ok(Math.abs((await node(id).locator('.meter-track').boundingBox()).height-12)<1,'horizontal bar must be 12px thick');
@@ -1085,10 +1093,19 @@ try {
           const actual = Number(await node(id).getAttribute('aria-valuenow'));
           const t = 240 / 800;
           const shaped=curve==='exp'?1-(1-t)**3:curve==='ease'?(t<.5?2*t*t:1-(-2*t+2)**2/2):t;assert.ok(Math.abs(actual-from*(1-shaped))<.1,`${curve} follows its timed trajectory: ${actual}`);await page.mouse.down();
+          // Keep the same clock through the hold and second release so a busy
+          // page still draws the final frame before we check the value and MIDI.
+          const grabbed = Number(await node(id).getAttribute('aria-valuenow'));
+          await page.clock.runFor(850);
+          assert.equal(Number(await node(id).getAttribute('aria-valuenow')), grabbed, 'a new grab cancels the earlier spring');
+          await page.mouse.up();
+          await page.clock.runFor(950);
+          assert.equal(Number(await node(id).getAttribute('aria-valuenow')), 0);
+          assert.equal(await page.evaluate(() => window.__behaviorMidi.filter(e => e.name === 'setDeviceParameter').at(-1)?.payload.value), 0);
         } finally {
           await page.clock.resume();
         }
-        const grabbed=Number(await node(id).getAttribute('aria-valuenow'));await page.waitForTimeout(850);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),grabbed,'a new grab cancels the earlier spring');await page.mouse.up();await page.waitForTimeout(950);assert.equal(Number(await node(id).getAttribute('aria-valuenow')),0);assert.equal(await page.evaluate(()=>window.__behaviorMidi.filter(e=>e.name==='setDeviceParameter').at(-1)?.payload.value),0);await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
+        await page.evaluate(()=>window.__JUCE__=undefined);await props.getByTitle('Exit Preview',{exact:true}).click();};await verify();await reopen(id);await verify();
     }
   });
   await check('Slider and Knob typed display values map back to the correct wire value',async()=>{

@@ -18,11 +18,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sampleDemo } from './playFrames.mjs';
 import { boot } from './behaviourKit.mjs';
 
 const SHOTS = process.argv[2] ?? '';
 const kit = await boot({ width: 2100, height: 1100 });
 const { page } = kit;
+await page.clock.install();
 const check = (name, fn) => { fn(); console.log(`  ok  ${name}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PANELS = new URL('../../panels/Components/Progress bar/', import.meta.url);
@@ -98,10 +100,8 @@ try {
       for (const run of editing) assert.ok(run.length > 5 && distinct(run, 'pos') === 1, JSON.stringify(run[0]));
     });
     await kit.wire();
-    await kit.preview(true);
-    await kit.settle(300);
-    await kit.forgetSent();
-    const run = await sample([ids.Load, ids.Stages], 8000, 40);
+    // The hold is measured in 40 ms samples. A busy page can skip those ticks.
+    const run = await sampleDemo(kit, sample, [ids.Load, ids.Stages], 8000, 40);
     await shot('progress-1-demo');
     const sent = await kit.sent();
     check('Demo: Load fills from empty to full, holds, starts again', () => {

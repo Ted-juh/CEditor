@@ -165,8 +165,10 @@ try {
 
   if (want('page')) {
     ({ ids, pageOf } = await open('Page'));
-    await kit.preview(true);
-    const run = await sample([ids.SlideIn, ids.FadeIn, ids.Name, ids.Dots], pageOf, 6200, 25);
+    // The dots follow the page two frames after the children mount. Step the
+    // tour while sampling so a busy mount cannot skip a page between reads.
+    const pages = (controls, ms, interval) => sample(controls, pageOf, ms, interval);
+    const run = await sampleDemo(kit, pages, [ids.SlideIn, ids.FadeIn, ids.Name, ids.Dots], 6200, 25);
     await shot('tab-2-page');
     check('Page: the page coming in from the side it went', () => {
       const moved = run[0].filter((s) => s.dx !== 0);
@@ -189,7 +191,8 @@ try {
       // The marks follow the page once it is drawn, two frames on: they lag it only that long.
       const lagging = run[3].filter((s) => s.shown !== s.page).length;
       assert.ok(lagging <= run[3].length / 10, `${lagging} of ${run[3].length} samples behind the page`);
-      assert.ok(new Set(run[3].map((s) => s.dotOn)).size === 3);
+      const seen = [...new Set(run[3].map((s) => s.dotOn))];
+      assert.equal(seen.length, 3, `active dots: ${seen.join(' ')}`);
     });
   }
 
