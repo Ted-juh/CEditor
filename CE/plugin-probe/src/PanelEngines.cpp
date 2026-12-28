@@ -368,7 +368,12 @@ struct Player final : Engines
     {
         cv::Array array;
         for (auto b : packet) array.emplace_back (int (b));
-        cv::Value bytes (std::move (array));
+        deliverInput (cv::Value (std::move (array)));
+    }
+
+    bool feeding = false;
+    void deliverInput (cv::Value bytes)
+    {
         if (!runtime.filterMidi (true, bytes) || !bytes.isArray() || bytes.asArray().empty()) return;
         std::vector<int> raw;
         for (auto& item : bytes.asArray())
@@ -465,6 +470,21 @@ struct Player final : Engines
     BridgeScriptHost::Callbacks callbacks()
     {
         BridgeScriptHost::Callbacks cb;
+        cb.feedMidi = [this] (const cv::Value& bytes)
+        {
+            if (feeding) return;
+            // Nested event dispatch clears the calling script's context.
+            auto caller = bridge.currentScript();
+            struct Restore
+            {
+                BridgeScriptHost& host;
+                bool& active;
+                decltype (caller)& saved;
+                ~Restore() { active = false; host.enterScript (saved); }
+            } restore { bridge, feeding, caller };
+            feeding = true;
+            deliverInput (bytes);
+        };
         cb.transportState = [this] { return transportInfo(); };
         cb.startTimer = [this] (const std::string& id, int ms) { timers.start (id, ms); };
         cb.stopTimer = [this] (const std::string& id) { timers.stop (id); };
