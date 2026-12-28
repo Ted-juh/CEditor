@@ -1,3 +1,4 @@
+import { validateExportControlNames } from '../../../../../tools/scripts/lib/exportControlNames.mjs';
 import { deriveExportParameters } from '../utils/exportParameters.js';
 import { panelModules, CE_API_VERSION } from '../scripting/panelApiRuntime.js';
 import { extensionsToBundle } from '../scripting/extensionModules.js';
@@ -59,6 +60,7 @@ export async function preparePanelForExport(serialized) {
   else delete panel.renderedLookImages;
   if (looks.failed) console.warn(`[export] ${looks.failed} rendered look image(s) could not be made; those parts draw their plain fill in the plug-in.`);
   panel.exportParameters = deriveExportParameters(panel);
+  validateExportControlNames(panel);
   // Last, because everything above reads whole controls (exportFormDocument says why).
   return JSON.stringify(exportFormDocument(panel));
 }
