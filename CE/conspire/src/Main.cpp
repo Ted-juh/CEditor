@@ -312,6 +312,7 @@ public:
                     {
                         pageSpoke = true;
                         bridge.pageReady();
+                        log ("page ready");
                     }
                     bridge.receive (args[0].getWithDefault<std::string> ({}), args[1].getWithDefault<std::string> ({}));
                 }
