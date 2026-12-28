@@ -70,7 +70,8 @@ struct Player final : Engines
     std::atomic<unsigned> published {}, released {};
     unsigned read = 0;
     cv::Object panelSettings, localSettings;
-    cv::Value dawState;
+    cv::Value dawState { cv::Object {} };
+    bool pageWroteState = false;
     cv::Array controls;
     Position position;
     double lastBeat = -1, lastBar = -1;
@@ -101,6 +102,29 @@ struct Player final : Engines
 
     cv::Object& store (const std::string& scope) { return scope == "local" ? localSettings : panelSettings; }
 
+    void snapshotScripts() override
+    {
+        cv::Value snapshot = cv::Object {};
+        runtime.onDawSaveState (snapshot);
+        dawState = std::move (snapshot);
+    }
+
+    void restoreScripts (const cv::Value& sessionData) override
+    {
+        auto& storage = *sessionData.find ("storage");
+        panelSettings = storage.find ("panel")->asObject();
+        localSettings = storage.find ("local")->asObject();
+        dawState = *sessionData.find ("dawState");
+        restored = true;
+        pageWroteState = false;
+        runtime.onDawRestoreState (dawState);
+    }
+
+    void resumeScripts() override
+    {
+        if (std::exchange (pageWroteState, false)) runtime.onDawRestoreState (dawState);
+    }
+
     cv::Value session() const override
     {
         cv::Object storage, result;
@@ -130,7 +154,11 @@ struct Player final : Engines
         }
         else if (event == "scriptDawState")
         {
-            if (auto* state = data.find ("state")) dawState = *state;
+            if (auto* state = data.find ("state"); state && state->isObject())
+            {
+                dawState = *state;
+                pageWroteState = true;
+            }
         }
     }
 

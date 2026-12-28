@@ -90,6 +90,10 @@ export function createInstanceStorage(initial, send) {
   return {
     /** The live map for a store: read it, never write to it — write() and forget() say so to the instance. */
     read: (store) => maps[scope(store)],
+    restore(storage) {
+      maps.panel = { ...storage.panel };
+      maps.local = { ...storage.local };
+    },
     write(store, key, value) {
       const s = scope(store);
       const stored = asStored(value);

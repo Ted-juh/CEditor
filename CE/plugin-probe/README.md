@@ -209,3 +209,14 @@ dispatches onMidiIn and routes CC, SysEx and decoded events to panel scripts.
 The shared timer also releases deferred decoder events. With the editor open,
 the page consumes the queue through midiInputMessage and sysexInputMessage.
 Scripts can send a response in a later block. There is no automatic MIDI thru.
+
+## DAW project recall
+
+CLAP and VST3 save parameter values by authored ID, plus the instance's
+panel and local script settings and the object returned by onDawSaveState.
+An open page supplies its latest snapshot. With the editor closed, the native
+runtime supplies it. Restore installs the settings before onDawRestoreState
+and marks the session restored so the page can suppress a startup synth read.
+
+The project state limit is 16 MiB. The format changed during development.
+Earlier parameter-only snapshots cannot be loaded by this version.
