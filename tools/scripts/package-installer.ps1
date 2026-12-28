@@ -160,16 +160,41 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
         Pop-Location
     }
 
-    foreach ($ext in @("vst3", "clap", "lv2", "exe")) {
-        # On Windows the CLAP and the VST3 land in plugins\CLAP and plugins\VST3; the LV2 bundle and the
-        # program in plugins\.
-        $file = Join-Path $buildDir "plugins\$($ext.ToUpper())\ConspireTemplate.$ext"
-        if (-not (Test-Path -LiteralPath $file)) { $file = Join-Path $buildDir "plugins\ConspireTemplate.$ext" }
-        Copy-Item -LiteralPath $file -Destination $templatesDir -Recurse -Force -ErrorAction Stop
+    Copy-PlayerTemplates -BuildDir $buildDir -TemplatesDir $templatesDir
+}
+
+function Copy-PlayerTemplates([string]$BuildDir, [string]$TemplatesDir) {
+    # clap-wrapper puts its Windows outputs in format folders. The other two
+    # targets write directly to plugins. Keep the VST3 and LV2 bundles intact.
+    foreach ($player in @(
+        "VST3\ConspireTemplate.vst3",
+        "CLAP\ConspireTemplate.clap",
+        "ConspireTemplate.lv2",
+        "ConspireTemplate.exe"
+    )) {
+        Copy-Item -LiteralPath (Join-Path $BuildDir "plugins\$player") -Destination $TemplatesDir -Recurse -Force -ErrorAction Stop
     }
-    $profiles = Join-Path $StageDir "CE\profiles\test"
-    New-Item -ItemType Directory -Path $profiles -Force | Out-Null
-    Copy-Item (Join-Path $RepoRoot "CE\profiles\test\*.mo-device.json") -Destination $profiles -Force
+}
+
+function Assert-InstallerStage([string]$StageDir) {
+    # CMake installs the profiles and page. Check the installed tree, without
+    # letting a checkout or an empty bundle hide a missing file.
+    foreach ($relative in @(
+        "CONspire.exe",
+        "web\dist\index.html",
+        "CE\profiles\test\test-cc-synth.mo-device.json",
+        "tools\node\node.exe",
+        "tools\scripts\export-panel-template.mjs",
+        "templates\ConspireTemplate.vst3\Contents\x86_64-win\ConspireTemplate.vst3",
+        "templates\ConspireTemplate.clap",
+        "templates\ConspireTemplate.lv2\player.dll",
+        "templates\ConspireTemplate.exe"
+    )) {
+        $file = Join-Path $StageDir $relative
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) {
+            throw "Missing or empty installer file: $file"
+        }
+    }
 }
 
 function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
@@ -299,6 +324,8 @@ Build-And-Stage-Templates -RepoRoot $repoRoot -StageDir $stageDir -Configuration
 Stage-ExportPipeline -RepoRoot $repoRoot -StageDir $stageDir
 Stage-NodeRuntime -StageDir $stageDir
 Copy-OptionalPrerequisites -RepoRoot $repoRoot -StageDir $stageDir -WebView2InstallerPath $WebView2InstallerPath
+
+Assert-InstallerStage -StageDir $stageDir
 
 if ($StageOnly) {
     Write-Host "Staged install files at: $stageDir"
