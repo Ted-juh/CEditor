@@ -131,30 +131,7 @@ perf::MidiMessage perfMessage (const cm::MidiMessage& m)
     return perf::MidiMessage (m.getRawData(), m.getRawDataSize(), m.getTimeStamp());
 }
 
-/** ported: the old framework's processor player — the device callback that ran the rack's graph
-    with the MIDI its collector gathered. The service's `player` is one (makeRackPlayer). */
-class RackPlayer final : public ca::AudioCallback
-{
-public:
-    RackPlayer() : midi (2048, 65536) {}
-    // As the old player did: the processor is prepared for the stream, and the collector starts
-    // over at its rate.
-    void aboutToStart (const ca::StreamInfo& info) override
-    {
-        collector.reset (info.sampleRate);
-        if (auto* graph = processor.load())
-            graph->prepareToPlay (info.sampleRate, info.bufferSize, (int) info.activeInputs.size());
-    }
-    void process (const float* const* in, int numIn, float* const* out, int numOut, int numFrames) override
-    {
-        collector.removeNextBlockOfMessages (midi, numFrames);
-        if (auto* graph = processor.load())
-            graph->process (in, numIn, out, numOut, midi, numFrames);
-    }
-    MidiMessageCollector collector;
-    std::atomic<cr::Graph*> processor { nullptr };
-    cr::MidiEvents midi;
-};
+// The player (RackPlayer) is HostService_4.cpp's: makeRackPlayer, setPlayerGraph, playerMidiCollector.
 
 // -- audio_gap_1: what the old device manager and its open device answered, from ca -------------
 
@@ -238,18 +215,6 @@ std::string reopenAudio (ca::AudioSystem* system, std::unique_ptr<ca::AudioDevic
     return {};
 }
 } // namespace
-
-std::unique_ptr<ca::AudioCallback> makeRackPlayer() { return std::make_unique<RackPlayer>(); }
-
-MidiMessageCollector& playerCollector (ca::AudioCallback& player)
-{
-    return static_cast<RackPlayer&> (player).collector;
-}
-
-void setPlayerProcessor (ca::AudioCallback& player, cr::Graph* graph)
-{
-    static_cast<RackPlayer&> (player).processor.store (graph);
-}
 
 cr::MidiEvents midiEventsOf (const cm::MidiBuffer& buffer)
 {
@@ -2445,10 +2410,9 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             clockOutputId = id;
             if (! options.dataDirectory.empty())
             {
-                xml::Element setting;
-                setting.tag = "ClockOutput";
-                setting.attributes.emplace_back ("port", id);
-                if (! writeTextAtomically (options.dataDirectory / "midi-clock.xml", xml::toString (setting)))
+                cv::Value setting;
+                setting.asObject().set ("port", cv::Value (id));
+                if (! writeTextAtomically (options.dataDirectory / "midi-clock.json", cv::write (setting)))
                     emitError ("Could not remember the MIDI clock output.");
             }
             refreshClockOutput();
@@ -2635,7 +2599,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         auto message = on ? cm::MidiMessage::noteOn (channel, note, (std::uint8_t) velocity)
                           : cm::MidiMessage::noteOff (channel, note);
         message.setTimeStamp (cb::counterMs() * 0.001);
-        playerCollector (*player).addMessageToQueue (message);
+        playerMidiCollector (*player).addMessageToQueue (message);
         recentPlay.add (nowBeats(), message);
         if (practiceListening && on)
         {

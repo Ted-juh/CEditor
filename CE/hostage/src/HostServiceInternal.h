@@ -66,13 +66,7 @@ std::vector<std::pair<int, double>> auditionPhraseNotes (const PresetAuditionSet
 // == Additions by the eight range ports: each under its own marker ==
 
 // -- range 1 additions --
-// The service's `player` (was the old framework's processor player): a device callback that runs
-// the rack's graph with what its MIDI collector gathered. HostService_1.cpp defines it; these reach
-// what the old player's methods did (getMidiMessageCollector, setProcessor).
-class MidiMessageCollector;
-std::unique_ptr<ca::AudioCallback> makeRackPlayer();
-MidiMessageCollector& playerCollector (ca::AudioCallback& player);
-void setPlayerProcessor (ca::AudioCallback& player, cr::Graph* graph);
+// (the player's helpers are under range 4)
 /** A buffer of messages as the rack's event list (what rack->sendPartMidi and friends take). */
 cr::MidiEvents midiEventsOf (const cm::MidiBuffer& buffer);
 
