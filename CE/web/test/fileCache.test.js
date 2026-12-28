@@ -6,7 +6,7 @@ import { fileCache, loadFile, getFileUrl } from '../src/CE_Application/stores/fi
 test('inline shared-panel artwork loads in the native editor without filesystem requests', (t) => {
   const previousWindow = globalThis.window;
   const requests = [];
-  globalThis.window = { __JUCE__: { backend: {
+  globalThis.window = { __conspire__: { backend: {
     emitEvent: (...args) => requests.push(args),
     addEventListener: () => {},
   } } };

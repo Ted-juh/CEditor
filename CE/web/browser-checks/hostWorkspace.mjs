@@ -711,7 +711,7 @@ try {
   await page.getByRole('button', {name:'Rack',exact:true}).first().click();
   await page.evaluate(async () => {
     const s=await import('/src/CE_Application/stores/instrumentHost.js');
-    window.__JUCE__={backend:{emitEvent:(name,payload)=>{
+    window.__conspire__={backend:{emitEvent:(name,payload)=>{
       if(payload.cmd==='finishPluginSwap') window.submittedSwap=payload;
     }}};
     s.hostState.update(state=>({...state,swapReview:{partId:state.rack.focusedPartId,token:'review01',from:'Old synth',to:'New synth',

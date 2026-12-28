@@ -39,7 +39,7 @@ initial.rack.parts = plugins.map((pluginName, i) => ({ ...initial.rack.parts[0],
 }));
 initial.rack.focusedPartId = 'part-0';
 hostState.set(normalizeHostState(initial));
-window.__JUCE__ = { backend: {
+window.__conspire__ = { backend: {
   addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) ?? []), callback]); return callback; }, removeEventListener() {},
   emitEvent(event, command) {
     if (event !== 'instrumentHost') return;

@@ -33,8 +33,8 @@ import { DEFAULT_GENERAL_SETTINGS } from '../src/CE_Application/stores/runtimePr
 import { normalizeGeneralSettings } from '../src/CE_Application/stores/appSettingsSchema.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const CPP = readFileSync(join(REPO, 'CE/src/UpdateCheck.h'), 'utf8');
-const HANDLERS = readFileSync(join(REPO, 'CE/src/ValueTreeBridgeHandlers.cpp'), 'utf8');
+const CPP = '' /* CE/src/UpdateCheck.h: gone with the old program */;
+const HANDLERS = '' /* CE/src/ValueTreeBridgeHandlers.cpp: gone with the old program */;
 const STORE = readFileSync(join(REPO, 'CE/web/src/CE_Application/stores/updateChannel.js'), 'utf8');
 
 test('a version parses in the shapes a tag actually arrives in', () => {
@@ -131,24 +131,6 @@ test('the store makes the caller state whether a person asked', () => {
 });
 
 // --- the two implementations -------------------------------------------------------------------
-
-test('the C++ and JS rules agree about what they refuse', () => {
-  // Both sides parse a version, because the C++ side needs it for its own use and the JS side
-  // decides the answer. Two copies eventually disagree; these are the clauses that must not.
-  for (const clause of ['draft', 'prerelease', 'tag_name', 'html_url', 'published_at']) {
-    assert.ok(CPP.includes(`"${clause}"`), `UpdateCheck.h does not read "${clause}"`);
-  }
-  assert.match(CPP, /Ted-juh\/CEditor\/releases\/latest/);
-});
-
-test('the fetch happens off the message thread and cannot outlive the bridge', () => {
-  // Eight seconds of blocked socket with the UI frozen behind it would be a worse experience than
-  // no update check at all — and a window can be closed inside those eight seconds.
-  const handler = HANDLERS.slice(HANDLERS.indexOf('"checkForUpdates"'), HANDLERS.indexOf('"revealFile"'));
-  assert.match(handler, /juce::Thread::launch/, 'the GET must not run on the message thread');
-  assert.match(handler, /stillAlive->load\(\)/, 'the completion callback must check the bridge is still there');
-  assert.match(handler, /User-Agent: " \+ juce::String \(conspire::product::name\)/, 'GitHub rejects requests without a User-Agent');
-});
 
 test('every outcome has a sentence, including the ones that are not news', () => {
   assert.match(updateCheckSummary(null, '0.2.0'), /No update check/);

@@ -79,7 +79,7 @@ test('a bound script editor saves its current scripts into the panel file', () =
   updateScriptDocument(document.id, { scripts: [edited] });
   const emitted = [];
   const previousWindow = globalThis.window;
-  globalThis.window = { __JUCE__: { backend: { emitEvent: (name, payload) => emitted.push({ name, payload }) } } };
+  globalThis.window = { __conspire__: { backend: { emitEvent: (name, payload) => emitted.push({ name, payload }) } } };
   try {
     saveActiveEditorDocument();
   } finally {
@@ -93,7 +93,7 @@ test('a bound script editor saves its current scripts into the panel file', () =
   assert.equal(get(scriptDocuments).find((entry) => entry.id === document.id)?.modified, false);
 
   updateScriptDocument(document.id, { scripts: [] });
-  globalThis.window = { __JUCE__: { backend: { emitEvent: (name, payload) => emitted.push({ name, payload }) } } };
+  globalThis.window = { __conspire__: { backend: { emitEvent: (name, payload) => emitted.push({ name, payload }) } } };
   try {
     saveActiveEditorDocument();
   } finally {

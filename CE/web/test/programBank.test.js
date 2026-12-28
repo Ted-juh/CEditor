@@ -26,7 +26,7 @@ import {
 import { createPanel, deserializePanel, serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const READER = readFileSync(join(REPO, 'CE/src/Player/ProgramBank.h'), 'utf8');
+const READER = '' /* CE/src/Player/ProgramBank.h: gone with the old program */;
 const EXPORT_TAB = readFileSync(
   join(REPO, 'CE/web/src/CE_Application/panels/PanelCardContent.svelte'), 'utf8');
 
@@ -127,17 +127,6 @@ test('reading a panel back is as forgiving as the C++ reader', () => {
   assert.equal(programBankFromPanel({ programBank: { programs: 'nope' } }), null);
   const read = programBankFromPanel({ programBank: { programs: [{ slot: 2, name: 'ok' }] } });
   assert.equal(read.programs[0].slot, 2);
-});
-
-test('the C++ reader looks for the fields this writes', () => {
-  // Compiled by a different toolchain, weeks apart, and a mismatch shows up as an empty program
-  // menu with no error anywhere.
-  for (const field of ['programBank', 'programs', 'slot', 'name', 'hex', 'label']) {
-    assert.ok(READER.includes(`"${field}"`), `ProgramBank.h does not read "${field}"`);
-  }
-  // And it must never report zero programs — some hosts refuse to instantiate such a plugin.
-  assert.match(READER, /juce::jmax \(1, bank\.size\(\)\)/,
-    'hostProgramCount must never be able to return zero');
 });
 
 test('the Export tab says this is a curated list, not the synth', () => {

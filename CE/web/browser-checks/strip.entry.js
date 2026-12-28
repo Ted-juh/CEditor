@@ -2,7 +2,7 @@ import { mount } from 'svelte';
 import StripHarness from './StripHarness.svelte';
 import { midiMonitorEvents } from '../src/CE_Application/stores/deviceProfiles.js';
 
-window.__JUCE__ = { backend: { emitEvent() {}, addEventListener() {} } };
+window.__conspire__ = { backend: { emitEvent() {}, addEventListener() {} } };
 const t = (ms) => new Date(Date.UTC(2026, 7, 9, 18, 4, 5, ms)).toISOString();
 midiMonitorEvents.set([
   { timestamp: t(12), direction: 'out', deviceRole: 'Roland GAIA SH-01', messageType: 'cc', semantic: 'a', hex: 'B0 07 40', status: 'sent' },

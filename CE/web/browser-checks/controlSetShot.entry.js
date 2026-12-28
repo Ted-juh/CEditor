@@ -12,7 +12,7 @@ import ControlSetGallery from '../src/CE_Application/panels/ControlSetGallery.sv
 import { panels, activePanel, addPanel } from '../src/CE_Application/stores/panels.js';
 import { get } from 'svelte/store';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 
 // The specimen every mockup board carried: knobs, a slider, buttons, a toggle, a combobox, a
 // number, an LCD — enough that a set's family patch and material have something of every kind to land on.

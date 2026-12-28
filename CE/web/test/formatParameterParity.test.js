@@ -18,7 +18,7 @@ import { scriptTrace, clearScriptTrace } from '../src/CE_Application/stores/scri
 import { PARAMETERS, PARAMETER_CASES } from './support/formatParameterCases.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 
 function extractRawString(file, tag) {
   const source = readFileSync(join(scriptingDir, file), 'utf8').replace(/\r\n/g, '\n');

@@ -8,7 +8,7 @@ test('native dock measures below global controls, reserves width and disconnects
   let callback, frame, top = 180, bodyPresent = true, removed;
   let disconnected = 0;
   const events = [], styles = [], layouts = [];
-  globalThis.window = { innerHeight: 900, __JUCE__: {
+  globalThis.window = { innerHeight: 900, __conspire__: {
     initialisationData: { hostDockLayout: [true] }, backend: {
       addEventListener(name, fn) { assert.equal(name, 'hostDockLayout'); callback = fn; return 7; },
       removeEventListener(id) { removed = id; },
@@ -48,7 +48,7 @@ test('native dock measures below global controls, reserves width and disconnects
     action.destroy();
     assert.equal(removed, 7);
     assert.equal(disconnected, 2);
-    window.__JUCE__.initialisationData = {};
+    window.__conspire__.initialisationData = {};
     assert.deepEqual(hostNativeDock({}), {}, 'older shells retain their layout');
   } finally {
     for (const [key, value] of Object.entries(original)) {

@@ -13,7 +13,7 @@ const base = 'juce::File::getSpecialLocation (juce::File::userApplicationDataDir
 const settings = 'options.applicationName = "CEditor";\noptions.folderName = "CEditor";';
 const installer = 'tools/installer/CONspire.iss';
 const update = 'https://github.com/Ted-juh/CEditor';
-const host = 'CE/src/InstrumentHost/HostageManifest.h';
+const host = 'CE/hostage/src/HostageManifest.h';
 
 test('the two passes move only surveyed data locations and the editor installer id', t => {
   const repo = mkdtempSync(path.join(os.tmpdir(), 'by-hand-'));

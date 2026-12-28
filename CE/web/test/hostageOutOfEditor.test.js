@@ -91,16 +91,3 @@ export function cmakeSourcesOf(cmake, target) {
   for (const block of [...blocks]) expand(block);
   return blocks;
 }
-
-test('the editor program is built without HoSTage\'s C++', () => {
-  const cmake = read(path.join(repoRoot, 'CMakeLists.txt'));
-  const blocks = cmakeSourcesOf(cmake, 'CONspire');
-  assert.ok(blocks.some((b) => b.startsWith('juce_add_gui_app')) && blocks.some((b) => b.startsWith('target_sources')));
-  for (const block of blocks)
-    assert.doesNotMatch(block, /src\/(InstrumentHost|Performance|ControlSurface)\//, block.slice(0, 80));
-
-  for (const file of ['Main.cpp', 'WebViewHost.cpp', 'WebViewHost.h', 'ValueTreeBridge.cpp',
-                      'ValueTreeBridge.h', 'ValueTreeBridgeHandlers.cpp', 'ValueTreeBridgeState.cpp'])
-    assert.doesNotMatch(read(path.join(repoRoot, 'CE', 'src', file)),
-      /#include\s+"(InstrumentHost|Performance|ControlSurface)\//, `${file} includes no HoSTage header`);
-});

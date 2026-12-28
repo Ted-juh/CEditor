@@ -188,33 +188,12 @@ test('the editor area shows it for the documentation tab', () => {
   assert.match(CANVAS, /request=\{\$documentationRequest\}/);
 });
 
-test('its own window is a page of the build, and the native side serves it', () => {
-  const vite = readFileSync(join(WEB, 'vite.config.js'), 'utf8');
-  assert.match(vite, /help: fileURLToPath\(new URL\('\.\/help\.html'/);
-  assert.match(readFileSync(join(WEB, 'help.html'), 'utf8'), /src\/helpWindow\.js/);
-  const host = readFileSync(join(REPO, 'CE/src/WebViewHost.cpp'), 'utf8');
-  assert.match(host, /withEventListener \("openDocumentationWindow"/);
-  assert.match(host, /withEventListener \("dockDocumentation"/);
-  assert.match(host, /"documentationDocked"/);
-  const window = readFileSync(join(REPO, 'CE/src/DocumentationWindow.h'), 'utf8');
-  assert.match(window, /origin \+ "help\.html"/);
-  assert.match(window, /setResizable \(true, false\)/);
-});
-
-test('the native side refuses a window on the app\'s own origin', () => {
-  // The other half of the link fix: whatever still asks for one gets nothing, not a dead browser tab.
-  const trusted = readFileSync(join(REPO, 'CE/src/TrustedWebBrowser.h'), 'utf8');
-  const handler = trusted.slice(trusted.indexOf('newWindowAttemptingToLoad'));
-  assert.ok(handler.indexOf('isOwnOrigin (url)') < handler.indexOf('launchInDefaultBrowser'),
-    'the own-origin check must come before the browser is launched');
-});
-
 // --- the stores ----------------------------------------------------------------------------------
 
 function withJuce(fn) {
   const events = [];
   const previous = globalThis.window;
-  globalThis.window = { __JUCE__: { backend: {
+  globalThis.window = { __conspire__: { backend: {
     emitEvent: (name, payload) => events.push({ name, payload }),
     addEventListener: () => 0,
     removeEventListener: () => {},

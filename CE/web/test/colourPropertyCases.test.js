@@ -2,7 +2,7 @@
 // from it.
 //
 // A colour property is read by scriptColours.panelColour in the panel view, and by
-// CE/src/Scripting/ScriptColours.h in the exported plug-in with its window shut, where a script's
+// CE/core/scripting/src/ScriptColours.h in the exported plug-in with its window shut, where a script's
 // set() reaches the C++ panel model instead. fixtures/colourPropertyCases.json is read here and by
 // CE/tests/PanelValueModelTests.cpp, so a case one runtime stores, writes out or refuses differently
 // from the other fails in that runtime's suite, in the same words.

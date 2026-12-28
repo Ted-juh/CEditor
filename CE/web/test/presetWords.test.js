@@ -135,12 +135,3 @@ test('the rows say which patch a slot, a program and a bank reach, and refuse in
   // A bank select past 127 is refused as the runtime refuses it, with no bank claimed.
   assert.equal(rowOf('ce.midi.sendProgramChange(1, 12, 200, 0)', 'bankMsb', devices).problem?.severity, 'error');
 });
-
-test('the plug-in says what recallPreset recalled nothing for, in the editor\'s words', () => {
-  const plugin = readFileSync(fileURLToPath(new URL('../../src/Player/PluginProcessor.h', import.meta.url)), 'utf8');
-  assert.ok(plugin.includes('"[script] recallPreset(slot): slot must be an integer >= 0."'), 'a slot that is not one');
-  const [lead, tail] = recallNoProfileWords(12, '\u0001').split('\u0001');
-  assert.ok(plugin.includes(`"): ${lead.slice('recallPreset(12): '.length)}"`), 'no profile is chosen for the role');
-  assert.ok(plugin.includes(`+ "${tail}");`), '…so nothing was recalled');
-  assert.ok(plugin.includes('answered->getProperty ("error").toString()'), "else the engine's own reason, which the editor's engine words alike");
-});

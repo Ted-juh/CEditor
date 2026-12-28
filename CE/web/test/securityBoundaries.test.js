@@ -15,7 +15,7 @@ test('guest globals, constructors and host callbacks cannot reach the privileged
   globalThis.__securitySecret = 'host-only';
   const api = { get: () => 42 };
   const handlers = evaluatePanelSource(`function probe() {
-    return [typeof window, typeof document, typeof fetch, typeof __JUCE__, typeof process,
+    return [typeof window, typeof document, typeof fetch, typeof __conspire__, typeof process,
       typeof globalThis.__securitySecret, Function('return typeof window')(), get()];
   }`, api, ['probe']);
   assert.deepEqual(handlers.probe(), ['undefined', 'undefined', 'undefined', 'undefined',

@@ -5,7 +5,7 @@
 // ported from the C++ preludes, checksum honouring its `type` argument, and panic emitting the
 // right CC sequence in the right order.
 //
-// Values are asserted against the C++ preludes in CE/src/Scripting, which are the reference: a
+// Values are asserted against the C++ preludes in CE/core/scripting/src, which are the reference: a
 // script that packs a value here and unpacks it in the shipped plugin has to get the same number.
 
 import test from 'node:test';

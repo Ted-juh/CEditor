@@ -7,7 +7,7 @@ import { scrubKeyframes, clearKeyframeScrub } from '../src/CE_Application/utils/
 import { keyframeOverlays } from '../src/CE_Application/stores/keyframeOverlays.js';
 import { get } from 'svelte/store';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 
 /**
  * Every control that is drawn: a container's children render too, and are counted by the DOM — but

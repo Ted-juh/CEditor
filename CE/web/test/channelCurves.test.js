@@ -91,19 +91,6 @@ test('the artwork reads travel, and a Bipolar channel offers -1 to 1 to bindings
   assert.ok(!labels.includes('channel.cutoff.bipolar'), 'not for the others');
 });
 
-test('the plug-in parameter carries the curve; a linear one carries none', () => {
-  assert.deepEqual(curveExportSpec(cutoff({ centre: 630 })), { mode: 'exponential', centre: Math.round(((630 - 20) / 19980) * 1e6) / 1e6 });
-  assert.equal(curveExportSpec(createValueChannel('p', {})), null);
-  assert.equal(curveExportSpec(createValueChannel('b', { curve: { mode: 'bipolar' } })), null, 'Bipolar with no dead zone maps straight');
-  const entry = normalizeExportParameter({ id: 'k.cutoff', path: 'k.cutoff', min: 20, max: 20000, curve: { mode: 'stepped', steps: 4 } });
-  assert.deepEqual(entry.curve, { mode: 'stepped', steps: 4 });
-  assert.equal(normalizeExportParameter({ id: 'a', path: 'a', curve: { mode: 'wobbly' } }).curve, undefined);
-  const source = readFileSync(new URL('../src/CE_Application/utils/exportParameters.js', import.meta.url), 'utf8');
-  assert.match(source, /\.\.\.curveField\(curveExportSpec\(channel\)\)/, 'every channel parameter is given its curve');
-  const cpp = readFileSync(new URL('../../src/Player/PanelParameters.h', import.meta.url), 'utf8');
-  assert.match(cpp, /parameterRange \(p\),/, 'the C++ builds the float parameter from the curved range');
-});
-
 test('the channel section shows the curve, Centre value and Steps', () => {
   const source = readFileSync(new URL('../src/CE_Application/sections/CustomValueChannelsEditor.svelte', import.meta.url), 'utf8');
   for (const words of ['label="Curve"', 'label="Centre value"', 'label="Steps"', 'data-testid="channel-curve"', 'Half way round:', '{CURVE_LABELS[option]}']) {

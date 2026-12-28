@@ -24,7 +24,7 @@ import { readText } from './support/readText.mjs';
 import { fileURLToPath } from 'node:url';
 
 test('with no audio backend, the page says so instead of blaming the hardware', () => {
-  // Server-rendered, there is no window.__JUCE__ — the same situation as any browser build, where
+  // Server-rendered, there is no window.__conspire__ — the same situation as any browser build, where
   // every bridge call returns immediately and no port can ever be listed however much hardware is
   // attached. Reporting "no MIDI devices found" there would be a claim about the user's studio.
   const { body } = render(MidiSettings, { props: {} });

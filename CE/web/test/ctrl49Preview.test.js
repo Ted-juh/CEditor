@@ -352,7 +352,7 @@ test("the page keeps its ids inside the device's 1024-entry object table", () =>
 
 test('every function the broker calls is one the page defines', () => {
   const lua = read('../../../tools/ctrl49/Hostage_MultiKnob.lua');
-  const broker = read('../../src/ControlSurface/Ctrl49SurfaceBroker.cpp');
+  const broker = read('../../hostage/src/Ctrl49SurfaceBroker.cpp');
   const called = new Set([...broker.matchAll(/callLua \("([a-z_]+)"/g)].map((m) => m[1]));
   assert.ok(called.size >= 2, 'the broker calls into the page');
   // A page beyond the knobs names its call once and sends it through a variable
@@ -361,7 +361,7 @@ test('every function the broker calls is one the page defines', () => {
   assert.deepEqual([...new Set(stage)].sort(), ['set_build_kit', 'set_changes', 'set_channel', 'set_check', 'set_cue', 'set_discover', 'set_eq', 'set_graphic_eq', 'set_help', 'set_layers', 'set_live', 'set_meters', 'set_practice', 'set_presets', 'set_rack'],
     'each page beyond the knobs names its call');
   // The session calls the page too, while it loads: init, the intro's frames, set_mode.
-  const session = read('../../src/ControlSurface/Ctrl49Session.cpp');
+  const session = read('../../hostage/src/Ctrl49Session.cpp');
   const loading = [...session.matchAll(/buildLuaCall \(kTarget, "([a-z_]+)"/g)].map((m) => m[1]);
   assert.ok(loading.includes('set_intro'), 'the session plays the splash in');
   for (const name of [...called, ...stage, ...loading, 'init', 'set_mode', 'draw'])

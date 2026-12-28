@@ -42,7 +42,7 @@ try {
         scripts: (panel.scripts ?? []).map(s => ({ ...s, source })) }))),
       changeSource: () => panelStore.panels.update(list => list.map(panel => ({ ...panel,
         scripts: (panel.scripts ?? []).map(s => ({ ...s,
-          source: `log(typeof window + ':' + typeof document + ':' + typeof fetch + ':' + typeof __JUCE__); function onClick() {}` })) }))),
+          source: `log(typeof window + ':' + typeof document + ':' + typeof fetch + ':' + typeof __conspire__); function onClick() {}` })) }))),
     };
     const panel = panelStore.createPanel('Security browser check');
     panel.scripts = [{ id: 'browser-security', name: 'Check', language: 'javascript',
@@ -89,7 +89,7 @@ try {
     window.__securityDeliver = (name, payload) => {
       for (const callback of listeners.get(name) ?? []) callback(payload);
     };
-    window.__JUCE__ = { backend: {
+    window.__conspire__ = { backend: {
       emitEvent() {}, removeEventListener() {},
       addEventListener(name, callback) {
         const group = listeners.get(name) ?? []; group.push(callback); listeners.set(name, group);

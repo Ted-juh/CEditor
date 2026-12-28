@@ -10,7 +10,7 @@ import { flushHistory } from '../src/CE_Application/stores/history.js';
 import { panelPreviewSessions } from '../src/CE_Application/stores/interactionPreview.js';
 import { noteOutputEvents } from '../src/CE_Application/stores/noteOutput.js';
 
-window.__JUCE__ = undefined;
+window.__conspire__ = undefined;
 mount(App, { target: document.getElementById('app') });
 window.__acceptance = {
   catalog: INSERT_CATEGORIES,

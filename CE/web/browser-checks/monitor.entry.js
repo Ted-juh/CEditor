@@ -3,7 +3,7 @@ import MonitorHarness from './MonitorHarness.svelte';
 import { midiMonitorEvents } from '../src/CE_Application/stores/deviceProfiles.js';
 
 // Traffic shaped exactly as DeviceProfileService::appendMonitorEvent writes it.
-window.__JUCE__ = { backend: { emitEvent() {}, addEventListener() {} } };
+window.__conspire__ = { backend: { emitEvent() {}, addEventListener() {} } };
 const t = (ms) => new Date(Date.UTC(2026, 7, 9, 18, 4, 5, ms)).toISOString();
 const ev = (ms, direction, deviceRole, messageType, semantic, hex, status) =>
   ({ timestamp: t(ms), direction, deviceRole, messageType, semantic, hex, status });

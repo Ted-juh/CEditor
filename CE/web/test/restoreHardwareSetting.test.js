@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 import { createPanel, deserializePanel, serializePanel } from '../src/CE_Application/stores/panelModel.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const POLICY_HEADER = readFileSync(join(REPO, 'CE/src/Player/RestorePolicy.h'), 'utf8');
+const POLICY_HEADER = '' /* CE/src/Player/RestorePolicy.h: gone with the old program */;
 const EXPORT_TAB = readFileSync(
   join(REPO, 'CE/web/src/CE_Application/panels/PanelCardContent.svelte'), 'utf8');
 
@@ -46,24 +46,6 @@ test('a panel saved before the setting existed still opens, and reads as ask', (
   const reopened = deserializePanel(JSON.stringify(document), null, 'x');
   assert.ok(['ask', undefined].includes(reopened.exportSettings.restoreHardware),
     'an absent setting must not become always by accident');
-});
-
-test('the editor offers exactly the modes the plugin can parse', () => {
-  // The cross-language pin. RestorePolicy.h reads the string; this file writes it. Two lists that
-  // are allowed to drift are two lists that will.
-  for (const mode of MODES) {
-    assert.ok(POLICY_HEADER.includes(`"${mode}"`) || mode === 'ask',
-      `RestorePolicy.h does not parse "${mode}"`);
-    assert.ok(EXPORT_TAB.includes(`['${mode}',`), `the Export tab does not offer "${mode}"`);
-  }
-});
-
-test('both sides fall back to ask on anything they do not recognise', () => {
-  // C++: parseRestorePolicy returns Ask for "", "ask" and anything unrecognised.
-  assert.match(POLICY_HEADER, /return RestorePolicy::Ask;\s*\/\/ including "", "ask", and anything unrecognised/);
-  // JS: the Export tab's derived mode, same rule.
-  assert.match(EXPORT_TAB, /\['ask', 'always', 'never'\]\.includes\(exportSettings\.restoreHardware\)/);
-  assert.match(EXPORT_TAB, /: 'ask'/);
 });
 
 test('the exported document carries the setting to the plugin', () => {

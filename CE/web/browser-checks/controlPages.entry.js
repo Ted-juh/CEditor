@@ -28,7 +28,7 @@ hostState.set(normalizeHostState(state));
 window.controlCommands = [];
 const listeners = new Map();
 window.controlEvent = (name, payload) => { for (const cb of listeners.get(name) ?? []) cb(payload); };
-window.__JUCE__ = { backend: {
+window.__conspire__ = { backend: {
   addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) ?? []), callback]); return callback; },
   removeEventListener() {},
   emitEvent(event, command) {

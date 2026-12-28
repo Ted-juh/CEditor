@@ -8,7 +8,7 @@ import jp08 from '../../profiles/test/roland-jp-08.mo-device.json?raw';
 // The MIDI tab with real profiles behind its device roles (monitorNames.mjs). Events are shaped as
 // DeviceProfileService::appendMonitorEvent writes them, and pushed as the engine pushes them: the
 // whole log, at most 500, every time.
-window.__JUCE__ = { backend: { emitEvent() {}, addEventListener() {} } };
+window.__conspire__ = { backend: { emitEvent() {}, addEventListener() {} } };
 const sources = { [JSON.parse(hydrasynth).id]: { source: hydrasynth }, [JSON.parse(jp08).id]: { source: jp08 } };
 profileSources.set(sources);
 let log = [];

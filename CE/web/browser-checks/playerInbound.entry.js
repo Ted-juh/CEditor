@@ -28,7 +28,7 @@ const listeners = new Map();
 const sent = [];
 let nextToken = 1;
 
-window.__JUCE__ = {
+window.__conspire__ = {
   backend: {
     emitEvent(name, payload) { sent.push({ name, payload }); },
     addEventListener(name, fn) {

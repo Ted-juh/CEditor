@@ -15,7 +15,7 @@ import { CALLS, CLOCK, SONG_FILE } from './support/fileScenario.mjs';
 import { filePreludeBlock, BEGIN, END, COMMANDS } from '../../../tools/scripts/gen-file-prelude.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 const FLAT = Object.fromEntries(COMMANDS.map(([flat, command]) => [command, flat]));
 
 function extractRawString(file, tag) {

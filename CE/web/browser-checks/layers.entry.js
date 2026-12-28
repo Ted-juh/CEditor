@@ -18,7 +18,7 @@ state.rack.layerGroups = [{ layerGroupId: 'layer-1', name: 'Velocity blend', ena
     minimum: lo / 127, maximum: hi / 127, crossfade: .1, resolved: true,
   })) }];
 hostState.set(normalizeHostState(state));
-window.__JUCE__ = { backend: { addEventListener() { return 1; }, removeEventListener() {},
+window.__conspire__ = { backend: { addEventListener() { return 1; }, removeEventListener() {},
   emitEvent(event, command) {
     if (event !== 'instrumentHost') return;
     window.layerCommands.push(command);

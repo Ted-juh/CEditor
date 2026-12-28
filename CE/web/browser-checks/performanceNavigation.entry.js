@@ -5,7 +5,7 @@ import { hostState, normalizeHostState, mockHostState, applyMockCommand } from '
 
 window.performanceCommands = [];
 hostState.set(mockHostState());
-window.__JUCE__ = { backend: { addEventListener() { return 1; }, removeEventListener() {},
+window.__conspire__ = { backend: { addEventListener() { return 1; }, removeEventListener() {},
   emitEvent(event, command) {
     if (event !== 'instrumentHost') return;
     window.performanceCommands.push(command);

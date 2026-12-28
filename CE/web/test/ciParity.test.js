@@ -15,7 +15,7 @@ import { CALLS, DEVICES, PROFILES, FIELD_ORDER } from './support/ciScenario.mjs'
 import { ciPreludeBlock, BEGIN, END, COMMANDS } from '../../../tools/scripts/gen-ci-prelude.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 const COMMAND_OF = Object.fromEntries(COMMANDS.map(([flat, command]) => [flat, command]));
 
 function extractRawString(file, tag) {

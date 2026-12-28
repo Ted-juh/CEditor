@@ -14,7 +14,7 @@ import { setOutboundMidiFilter } from '../src/CE_Application/scripting/midiFilte
 
 const emitted = [];
 const listeners = new Map();
-window.__JUCE__ = { backend: {
+window.__conspire__ = { backend: {
   emitEvent: (name, payload) => emitted.push({ name, payload }),
   addEventListener: (name, callback) => {
     const entries = listeners.get(name) ?? new Set();

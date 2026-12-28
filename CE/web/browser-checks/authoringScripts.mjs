@@ -124,9 +124,9 @@ try {
       embeddedInPanel: String(embedded?.source ?? '').includes('authored') });
 
   await kit.page.evaluate(() => {
-    window.__scriptSavePreviousJuce = window.__JUCE__;
+    window.__scriptSavePreviousJuce = window.__conspire__;
     window.__scriptSaveEvents = [];
-    window.__JUCE__ = { backend: { emitEvent: (name, payload) => window.__scriptSaveEvents.push({ name, payload }) } };
+    window.__conspire__ = { backend: { emitEvent: (name, payload) => window.__scriptSaveEvents.push({ name, payload }) } };
   });
   // Typed code pauses the panel's scripts, and the banner that says so used to float over the
   // bottom of the window, over this footer: Save file could not be pressed until the code was
@@ -143,7 +143,7 @@ try {
   await kit.page.getByRole('button', { name: 'Save file' }).click();
   const savedPanel = await kit.page.evaluate(() => {
     const event = window.__scriptSaveEvents.find((entry) => entry.name === 'savePanelAs' || entry.name === 'savePanel');
-    window.__JUCE__ = window.__scriptSavePreviousJuce;
+    window.__conspire__ = window.__scriptSavePreviousJuce;
     return event ? JSON.parse(event.payload.data) : null;
   });
   led.check(S, 'Save file includes the authored script', 'the Behavior Designer Save file button submits a .conspire containing the script, rather than a separate workspace file',

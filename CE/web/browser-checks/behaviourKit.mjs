@@ -391,7 +391,7 @@ class Kit {
       'DeviceBindings.bindings': [{ id: 'wire0', deviceRole: role, parameterId: '', portId: '' }] });
     await this.page.evaluate(() => {
       window.__midiOut = [];
-      window.__JUCE__ = {
+      window.__conspire__ = {
         backend: {
           emitEvent(name, payload) { if (name === 'triggerRawMidiAction') window.__midiOut.push(payload); },
           addEventListener() { return 0; },
@@ -453,7 +453,7 @@ class Kit {
   /** Take the backend away again. `reopen()` reloads the page, which removes it anyway; this is for
    *  checks that carry on afterwards and should not be running against a half-real bridge. */
   async unwire() {
-    await this.page.evaluate(() => { delete window.__JUCE__; window.__midiOut = []; });
+    await this.page.evaluate(() => { delete window.__conspire__; window.__midiOut = []; });
     await this.settle(120);
   }
 

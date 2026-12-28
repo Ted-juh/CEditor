@@ -16,7 +16,7 @@ import { CALLS, answer } from './support/oscScenario.mjs';
 import { oscPreludeBlock, BEGIN, END, COMMANDS } from '../../../tools/scripts/gen-osc-prelude.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 const COMMAND_OF = Object.fromEntries(COMMANDS.map(([flat, command]) => [flat, command]));
 
 function extractRawString(file, tag) {

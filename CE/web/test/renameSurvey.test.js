@@ -200,7 +200,7 @@ test('dated records keep the old data folder while current instructions and code
 
 test('the six HoSTage references to the old product survive the rename', () => {
   for (const [file, sentence] of [
-    ['CE/src/InstrumentHost/HostageManifest.h', 'the HoSTage inside CEditor shipped with, so the old one can be found'],
+    ['CE/hostage/src/HostageManifest.h', 'the HoSTage inside CEditor shipped with, so the old one can be found'],
     ['CE/web/test/hostageCreator.test.js', 'The HoSTage that left CEditor (Modus Operandi step 6) installs as a new program'],
     ['CE/web/test/hostageCreator.test.js', 'not the id the HoSTage inside CEditor shipped with'],
     ['tools/installer/HostProductTemplate.iss', 'not where the HoSTage inside CEditor did, so neither'],

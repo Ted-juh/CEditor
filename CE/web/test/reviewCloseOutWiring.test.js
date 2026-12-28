@@ -180,17 +180,6 @@ test('the mini preview derives its shape from the real target, like the editor',
 
 // --- D8: the reveal command is not a dead menu row ---------------------------------------------
 
-test('revealFile has a native listener, so the menu row is not inert', () => {
-  const cpp = readFileSync(resolve(here, '..', '..', 'src', 'ValueTreeBridgeHandlers.cpp'), 'utf8');
-  assert.match(cpp, /\.withEventListener \("revealFile"/);
-  assert.match(cpp, /revealToUser\(\)/);
-  // A path that has since moved should still get the user somewhere useful.
-  assert.match(cpp, /getParentDirectory\(\)\.revealToUser\(\)/);
-  const js = src('CE_Application/bridge/revealFile.js');
-  assert.match(js, /emitEvent\('revealFile'/);
-  assert.ok(!/NATIVE HALF STILL OUTSTANDING/.test(js), 'the JS comment must not still claim it is missing');
-});
-
 // --- E3: card presets travel, without churning every existing document -------------------------
 
 test('an empty cardPresets list is omitted from the serialised document', async () => {

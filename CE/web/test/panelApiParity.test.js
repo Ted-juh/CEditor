@@ -2,10 +2,10 @@
 // something checks that the runtimes obey it. Five of them implement the same API:
 //
 //   • the WebView runtime      panelRuntime.js            (editor preview + the open plugin window)
-//   • the Lua engine           CE/src/Scripting/LuaScriptEngine.cpp
-//   • the JS engine            CE/src/Scripting/JsScriptEngine.cpp
-//   • the Python engine        CE/src/Scripting/PythonScriptEngine.cpp
-//   • the native-handler ABI   CE/src/Scripting/NativeHandlerAbi.h
+//   • the Lua engine           CE/core/scripting/src/LuaScriptEngine.cpp
+//   • the JS engine            CE/core/scripting/src/JsScriptEngine.cpp
+//   • the Python engine        CE/core/scripting/src/PythonScriptEngine.cpp
+//   • the native-handler ABI   CE/core/scripting/src/NativeHandlerAbi.h
 //
 // Before this existed they had drifted: checksum() was documented but implemented nowhere,
 // startTimer/stopTimer were implemented but undocumented (and missing from Python), the WebView
@@ -38,7 +38,7 @@ import {
 import { apiSurfaceNames, scriptApiForTesting } from '../src/CE_Application/scripting/panelRuntime.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scriptingDir = join(here, '..', '..', 'src', 'Scripting');
+const scriptingDir = join(here, '..', '..', 'core', 'scripting', 'src');
 // Every comparison and byte count in this file is defined over the LF form the repo is authored in,
 // which is what readText returns — see its note for why a raw read is wrong on Windows.
 const readEngine = (file) => readText(join(scriptingDir, file));
@@ -229,33 +229,6 @@ test('the only scope-limited members are the ones that genuinely need a componen
 });
 
 /* ------------------------------------------------------------------------ the panel itself */
-
-test('both runtimes reserve the same word for the panel document', () => {
-  const runtime = readText(join(here, '..', 'src', 'CE_Application', 'scripting', 'panelRuntime.js'));
-  assert.match(runtime, /function isPanelTarget\(name\)/, 'the WebView runtime should reserve it');
-  assert.match(readEngine('../Player/PanelValueModel.h'), /isPanelTarget \(const juce::String& name\)/,
-    'the value model should reserve it too, or a script addresses the panel window-open only');
-  assert.equal(PANEL_TARGET, 'panel');
-});
-
-test('the read-only panel properties agree across the contract and both C++ copies', () => {
-  // The list appears three times: the contract, the value model's own invariant, and
-  // BridgeScriptHost, which owns the message because the WebView explains the refusal and a script
-  // must get the same answer from both runtimes. Three copies is two too many to leave unchecked.
-  const declared = [...PANEL_READONLY_PROPERTIES].sort();
-
-  const bridge = readEngine('BridgeScriptHost.h');
-  const bridgeList = /readOnly\[\] = \{([^}]*)\}/.exec(bridge);
-  assert.ok(bridgeList, 'could not find the read-only list in BridgeScriptHost.h');
-  assert.deepEqual([...bridgeList[1].matchAll(/"(\w+)"/g)].map((m) => m[1]).sort(), declared,
-    'BridgeScriptHost.h disagrees with panelApi.js');
-
-  const model = readEngine('../Player/PanelValueModel.h');
-  const modelBlock = /isPanelReadOnly \(const juce::String& property\)[\s\S]*?\n    \}/.exec(model);
-  assert.ok(modelBlock, 'could not find the read-only guard in PanelValueModel.h');
-  assert.deepEqual([...modelBlock[0].matchAll(/equalsIgnoreCase \("(\w+)"\)/g)].map((m) => m[1]).sort(), declared,
-    'PanelValueModel.h disagrees with panelApi.js');
-});
 
 test('`self` in a panel script resolves to the panel in every runtime', () => {
   // SELF has always been documented as "control, panel, or custom-component instance". The panel
