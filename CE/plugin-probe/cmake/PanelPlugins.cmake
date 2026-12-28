@@ -26,14 +26,6 @@ target_link_libraries(PanelProbe_vst3 PRIVATE probe-core Threads::Threads ${CMAK
 
 # The module file has the product's name: no lib prefix from MinGW or Linux.
 set_target_properties(PanelProbe_clap PanelProbe_vst3 PROPERTIES PREFIX "" OUTPUT_NAME "${PANEL_NAME}")
-# A host's own copies of what the plug-in carries (Ardour's libardour exports Lua's lua_* functions)
-# would otherwise stand in for ours: an ELF module's calls to a function it exports go to the first
-# definition the loader finds, and the host's comes first. Ardour then ran the panel's scripts in its
-# own Lua and crashed while loading a session. The plug-in exports only its entry points, and binds
-# everything else to itself.
-set(panel_module_link_options "$<$<PLATFORM_ID:Linux>:LINKER:--exclude-libs,ALL;LINKER:-Bsymbolic>")
-target_link_options(PanelProbe_clap PRIVATE ${panel_module_link_options})
-target_link_options(PanelProbe_vst3 PRIVATE ${panel_module_link_options})
 
 if(APPLE)
     target_link_libraries(PanelProbe_vst3 PRIVATE "-framework CoreFoundation")
