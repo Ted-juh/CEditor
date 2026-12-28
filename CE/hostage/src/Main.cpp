@@ -9,6 +9,8 @@
 #include "HostRuntime.h"
 #include "EditorWindows.h"
 #include "IsolatedPluginProxy.h"
+#include <cp/PerformanceEngine.h>
+#include <cr/RackHost.h>
 #include "ListenDevice.h"
 #include <cp/LinkSession.h>
 
@@ -237,10 +239,35 @@ public:
         const auto liveWorker = findHostLiveWorker ({ options.dataDirectory });
         options.livePluginIsolationAvailable = fs::is_regular_file (liveWorker);
         IsolatedPluginProxy::setMessageThread (std::this_thread::get_id());
-        options.instantiate = [liveWorker, staging = options.dataDirectory / "worker-staging", post = options.post, postAfter = options.postAfter]
+        options.instantiate = [this, liveWorker, staging = options.dataDirectory / "worker-staging", post = options.post, postAfter = options.postAfter]
             (const std::string& descriptionXml, double sampleRate, int blockSize, InstrumentHostService::InstantiateCallback done)
         {
-            IsolatedPluginProxy::launchAsync (liveWorker, staging, descriptionXml, sampleRate, blockSize, std::move (done), post, postAfter);
+            // Each plug-in follows the rack's transport: its tempo, meter, position and play state
+            // go to the worker with every block, where the plug-in's format reads them (VST3's
+            // process context, CLAP's transport event, LV2's time:Position). The rack and its
+            // engine live as long as the service, and every plug-in in the rack dies before it.
+            auto withClock = [this, done = std::move (done)] (std::unique_ptr<cr::Processor> processor, const std::string& error)
+            {
+                if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()); proxy != nullptr && service != nullptr)
+                {
+                    const auto* transport = &service->getRackHost().getEngine().getTransport();
+                    proxy->setTransportSource ([transport]
+                    {
+                        using Bridge = conspire::host::plugin_worker::PluginWorkerBlockBridge;
+                        namespace dp = conspire::host::plugin_worker;
+                        Bridge::TransportState state;
+                        state.bpm = transport->getTempo();
+                        state.ppqPosition = transport->getPositionPpq();
+                        state.timeSigNumerator = (std::uint16_t) transport->getTimeSignatureNumerator();
+                        state.timeSigDenominator = (std::uint16_t) transport->getTimeSignatureDenominator();
+                        state.flags = dp::transportPpqValid | dp::transportBpmValid | dp::transportTimeSignatureValid
+                                    | (transport->isPlaying() ? dp::transportPlaying : 0u);
+                        return state;
+                    });
+                }
+                done (std::move (processor), error);
+            };
+            IsolatedPluginProxy::launchAsync (liveWorker, staging, descriptionXml, sampleRate, blockSize, std::move (withClock), post, postAfter);
         };
         options.applyVstPreset = [] (cr::Processor& processor, const fs::path& presetFile)
         {
