@@ -1,6 +1,6 @@
-# The plug-in catalogue, the scanner's coordinator, the editor's picture and the host's side of
-# the live plug-in worker (Modus Operandi plan, step 13). Included by CE/hostage/CMakeLists.txt's
-# glob, after hostage_core and the test switch are defined.
+# The plug-in catalogue, the scanner's coordinator, the auditioner's child process, the editor's
+# picture and the host's side of the live plug-in worker (Modus Operandi plan, step 13). Included
+# by CE/hostage/CMakeLists.txt's glob, after hostage_core and the test switch are defined.
 #
 # Child processes, shared memory and the control pipe are our own code (ChildProcess.cpp,
 # PluginWorkerSharedMemory.cpp, NamedPipe.cpp), on Win32 and POSIX.
@@ -8,6 +8,7 @@
 target_sources (hostage_core PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/../src/PluginCatalog.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../src/PluginScannerCoordinator.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/../src/SonicAnalysisWorker.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../src/ChildProcess.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../src/EditorSnapshot.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../src/NamedPipe.cpp"

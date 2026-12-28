@@ -3930,11 +3930,19 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
     int done = 0;
     const auto total = (int) tasks.size();
 
-    // PORT: needs SonicAnalysisWorker (the child process that listens, SonicAnalysisWorker.h,
-    // not ported). It was made here when options.auditionOutOfProcess and the worker executable
-    // were there, with the job directory dataDirectory/audition-jobs and its log to the progress
-    // line (emitAnalysisProgress (done, total, line, true)). Until it is ported every audition
-    // measures in process, as a build shipping no helper did.
+    std::unique_ptr<SonicAnalysisWorker> worker;
+    std::error_code workerError;
+    if (options.auditionOutOfProcess && fs::is_regular_file (options.workerExecutable, workerError))
+    {
+        SonicAnalysisWorker::Options workerOptions;
+        workerOptions.workerExecutable = options.workerExecutable;
+        workerOptions.jobDirectory = options.dataDirectory / "audition-jobs";
+        // A crash or a hang is the one thing somebody browsing needs told about, so the
+        // worker's own account of it goes to the same progress line the names go to.
+        workerOptions.log = [this, &done, total] (const std::string& line)
+                            { emitAnalysisProgress (done, total, line, true); };
+        worker = std::make_unique<SonicAnalysisWorker> (std::move (workerOptions));
+    }
 
     emitAnalysisProgress (0, total, "Listening…", true);
 
@@ -3987,15 +3995,20 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
 
         const auto keepGoing = [this] { return ! analysisStopRequested.load(); };
 
-        // PORT: needs SonicAnalysisWorker. With a worker the job ran there:
-        //     const auto outcome = worker->run (job, keep, keepGoing);
-        //     if (outcome.moduleFailed)
-        //         emitAnalysisProgress (done, total, "Skipped " + ceId + " — " + outcome.detail, true);
-        // Whatever the worker could not reach — a plug-in that never loaded, or the tail of
-        // a job it gave up on — is counted as gone through so the bar reaches its end. The
-        // records themselves are untouched, which is what lets a later run try them again.
-        //     if (keepGoing()) done = moduleEnd;
-        //     continue;
+        if (worker != nullptr)
+        {
+            const auto outcome = worker->run (job, keep, keepGoing);
+
+            if (outcome.moduleFailed)
+                emitAnalysisProgress (done, total, "Skipped " + ceId + " — " + outcome.detail, true);
+
+            // Whatever the worker could not reach — a plug-in that never loaded, or the tail of
+            // a job it gave up on — is counted as gone through so the bar reaches its end. The
+            // records themselves are untouched, which is what lets a later run try them again.
+            if (keepGoing())
+                done = (int) moduleEnd;
+            continue;
+        }
 
         // No worker: measure here, which is what a test does. The instance still comes through
         // the same hook everything else uses, so it lands wherever the host puts it — the
