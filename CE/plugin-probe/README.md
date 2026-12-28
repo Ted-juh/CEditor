@@ -303,3 +303,18 @@ when the host accepts a packet. The next packet for that role waits until
 the first audio block at or after the deadline. The queue preserves order,
 so later packets also wait behind a delayed packet. Direct script MIDI has
 no gap of its own. A rejected packet stays queued for the next block.
+
+## Presets with the editor closed
+
+`ce.device.recallPreset(slot, {role: "mainSynth"})` uses the profile's
+`pc` or `bankPc` action. Slots are zero-based across the device. The player
+queues Bank Select MSB and LSB when configured for bankPc, then Program
+Change. Slots outside the declared banks fail without sending MIDI.
+SysEx recall is still pending.
+
+`ce.device.preset(role)` starts at slot -1. A queued recall sets the source
+to `panel`. An incoming Program Change sets it to `device` for mainSynth.
+The player uses accompanying Bank Select values to match a profile bank.
+Without Bank Select it treats the program number as the slot. Scripts get
+`onPresetChange` when the slot or source changes. A panel selection records
+what was queued, without waiting for hardware confirmation.
