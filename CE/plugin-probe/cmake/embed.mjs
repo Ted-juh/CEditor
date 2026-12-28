@@ -1,5 +1,5 @@
-// Keep the exporter payload byte-for-byte and split literals for MSVC's string limit.
-import { playerProfiles } from '../../../tools/scripts/lib/playerData.mjs';
+// Keep clean payloads byte-for-byte and split literals for MSVC's string limit.
+import { playerDocument, playerProfiles } from '../../../tools/scripts/lib/playerData.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const [, , input, output, id, name, profileDir, vendor, version] = process.argv;
 const json = readFileSync(input, 'utf8');
@@ -25,7 +25,8 @@ function embed(fn, json) {
   }
   lines.push('return s;', '}');
 }
-embed('document', json);
+const clean = playerDocument(panel);
+embed('document', clean === panel ? json : JSON.stringify(clean));
 embed('profiles', JSON.stringify(playerProfiles(panel, profileDir)));
 lines.push('}');
 writeFileSync(output, lines.join('\n'));

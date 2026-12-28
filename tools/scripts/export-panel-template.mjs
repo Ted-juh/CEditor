@@ -4,7 +4,7 @@
 //   node tools/scripts/export-panel-template.mjs <panel.conspire> <guid> [--templates <dir>] [--out <dir>]
 //
 // Both export paths use the persistent panel GUID for host identity.
-import { panelId, playerProfiles } from './lib/playerData.mjs';
+import { panelId, playerDocument, playerProfiles } from './lib/playerData.mjs';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { writeLv2 } from './lib/lv2.mjs';
 import path from 'node:path';
@@ -148,7 +148,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   if (existsSync(path.join(REPO, 'CE/web/src/CE_Application/stores/documentShape.js'))) {
     const { exportFormFor } = await import(pathToFileURL(path.join(HERE, 'lib/exportDocument.mjs')).href);
     panelDoc = await exportFormFor(panelDoc, path.resolve(panelFile));
-  }
+  } else panelDoc = playerDocument(panelDoc);
   // What the bytes are, before anything is written: the one number an export used to give was the
   // bundle's, and on GAIA it was taken to be artwork when there was none (lib/exportSizeReport.mjs).
   {

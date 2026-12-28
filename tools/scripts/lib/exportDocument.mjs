@@ -24,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { bakeRenderedLookImages } from './bakeRenderedLooks.mjs';
+import { playerDocument } from './playerData.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const webSrc = (rel) => pathToFileURL(path.join(REPO, 'CE/web/src/CE_Application', rel)).href;
@@ -41,6 +42,10 @@ export function isExportForm(doc) {
  * Throws when the document cannot be opened, with the loader's reason.
  */
 export async function exportFormFor(doc, filePath = null) {
+  return playerDocument(await prepareDocument(doc, filePath));
+}
+
+async function prepareDocument(doc, filePath) {
   if (isExportForm(doc)) return doc;
   const { deserializePanel, exportFormDocument, panelOpenReport } = await import(webSrc('stores/panelModel.js'));
   // The complete form an older editor handed over is already baked: only its form changes.

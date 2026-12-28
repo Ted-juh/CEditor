@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rm
 import path from 'node:path';
 import { assertExportChild, runCmake, validateBuildIdentity } from './exportSecurity.mjs';
 
-import { panelId } from './playerData.mjs';
+import { panelId, playerDocument } from './playerData.mjs';
 export { panelId };
 
 // Publish a populated directory atomically. A stale contender can only
@@ -75,7 +75,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
   try {
     stage = mkdtempSync(path.join(outDir, '.conspire-export-'));
     const payload = assertExportChild(build, path.join(build, 'CompiledPanel.conspire'));
-    writeFileSync(payload, JSON.stringify(panelDoc));
+    writeFileSync(payload, JSON.stringify(playerDocument(panelDoc)));
     const args = ['-S', path.join(repo, 'CE/plugin-probe'), '-B', build, ...generator,
       '-DCMAKE_BUILD_TYPE=Release', '-DPANEL_REQUIRE_ENGINES=ON',
       '-DCE_VST_PANEL_PATH=' + payload, '-DPANEL_NAME=' + name, '-DPANEL_ID=' + id,

@@ -305,7 +305,12 @@ struct Instance
         for (const auto& item : list->asArray())
         {
             auto& param = parameters.emplace_back (item);
-            if (!index.emplace (param.info.id, &param).second) throw std::invalid_argument ("Parameter id collision");
+            if (auto [it, inserted] = index.emplace (param.info.id, &param); !inserted)
+            {
+                std::fprintf (stderr, "Skipping parameter %s (host id already used by %s)\n",
+                              param.key.c_str(), it->second->key.c_str());
+                parameters.pop_back();
+            }
         }
        #ifdef PANEL_ENGINES
         engines = Engines::create (panel, parameters);

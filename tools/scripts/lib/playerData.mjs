@@ -1,6 +1,28 @@
 import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 
+// Match Parameter in PanelHost.h. Keep the first binding and its port position.
+// Distinct keys sharing a host id need a rename before export.
+export function playerDocument(panel) {
+  if (!Array.isArray(panel.exportParameters)) return panel;
+  const ids = new Map();
+  const exportParameters = panel.exportParameters.filter(({ id }) => {
+    if (typeof id !== 'string' || !id) throw new Error('Missing parameter id');
+    let hash = 2166136261;
+    for (const byte of Buffer.from(id)) hash = Math.imul(hash ^ byte, 16777619);
+    const hostId = hash & 0x7fffffff;
+    const first = ids.get(hostId);
+    if (first === undefined) {
+      ids.set(hostId, id);
+      return true;
+    }
+    if (first !== id) throw new Error(`Parameter id collision between ${first} and ${id}. Rename one control.`);
+    console.warn(`Skipping duplicate parameter ${id}, keeping the first binding`);
+    return false;
+  });
+  return exportParameters.length === panel.exportParameters.length ? panel : { ...panel, exportParameters };
+}
+
 export function playerProfiles(panel, profileDir) {
   const profiles = Object.create(null);
   // Match playerDeviceTarget: explicit requirements take priority over saved mappings.
