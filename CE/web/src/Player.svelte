@@ -456,17 +456,27 @@
     }, 600);
   });
 
+  function pairedInput(dest) {
+    if (dest.type !== 'hardwareOutput') return null;
+    const inputs = inPorts.filter((p) => p.type === 'hardwareInput');
+    const similar = (p) => p.name && dest.name && (p.name.includes(dest.name) || dest.name.includes(p.name));
+    // Plugin hosts supply display names only. Preserve their existing matching order.
+    if (!dest.portIdentity) return inputs.find((p) => p.name === dest.name) ?? inputs.find(similar);
+
+    // Standalone clients can publish identical display names. Never open a different
+    // client's input or guess between equally good candidates. WinMM client names
+    // can be empty, in which case only port and display names distinguish inputs.
+    const candidates = inputs.filter((p) => p.portIdentity && p.portDevice === dest.portDevice);
+    let matches = candidates.filter((p) => p.portIdentity === dest.portIdentity);
+    if (!matches.length) matches = candidates.filter((p) => p.name === dest.name);
+    if (!matches.length) matches = candidates.filter(similar);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
   function mapRole() {
     const dest = ports.find((p) => p.id === selectedOut)
       ?? { type: 'previewOnly', id: 'previewOnly', name: 'Preview Only' };
-    // Pair the matching hardware INPUT (same device name) so the panel can follow the synth
-    // (bidirectional): turning a knob on the hardware sends MIDI back in on this port.
-    const input = (dest.type === 'hardwareOutput'
-      ? inPorts.find((p) => p.type === 'hardwareInput' && p.name === dest.name)
-        ?? inPorts.find((p) => p.type === 'hardwareInput'
-          && (p.name?.includes(dest.name) || dest.name?.includes(p.name)))
-      : null)
-      ?? { type: 'none', id: 'none', name: 'No MIDI Input' };
+    const input = pairedInput(dest) ?? { type: 'none', id: 'none', name: 'No MIDI Input' };
     // Updates the role mapping AND tells C++ to open the MIDI output + input (setDeviceRoleMapping).
     mapDeviceRole(deviceRole, profileId, { midiDestination: dest, midiInput: input });
     // Load this profile's parameter list so resolveParameterSend recognizes the bound params.

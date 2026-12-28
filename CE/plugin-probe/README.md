@@ -363,5 +363,7 @@ waits for one matching output, including a late connection. If the output is
 missing or ambiguous, choose **Use another output…** in the waiting bar
 to connect to a listed device. The player remembers the replacement only
 after a successful mapping. Identical device names may require choosing
-again on restart. First launch still uses automatic selection. Input
-pairing still follows the selected output by name.
+again on restart. First launch still uses automatic selection. Standalone input
+pairing checks the client name and prefers an exact port identity, then
+an exact display name, then a partial name match. If more than one input
+matches equally well, the output stays usable without an input.

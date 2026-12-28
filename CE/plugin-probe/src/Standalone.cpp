@@ -110,16 +110,26 @@ struct Player
                 emit (event, *roles);
                 return;
             }
-        if (event == "midiDestinationsListed" && data.isObject())
+        const bool inputs = event == "midiInputsListed";
+        if ((inputs || event == "midiDestinationsListed") && data.isObject())
         {
             auto reply = data.asObject();
-            auto live = system.outputs();
-            if (auto* list = reply.find ("destinations"); list && list->isArray())
-                for (auto& dest : list->asArray())
-                    if (auto* id = dest.find ("id"); id && id->isString())
-                        for (auto& port : live)
-                            if (port.handle == id->asString())
-                                dest.asObject().set ("portIdentity", cm::identityOf (port.name));
+            auto live = inputs ? system.inputs() : system.outputs();
+            if (auto* list = reply.find (inputs ? "inputs" : "destinations"); list && list->isArray())
+            {
+                for (auto& item : list->asArray())
+                {
+                    auto* id = item.find ("id");
+                    if (!id || !id->isString() || id->asString().empty()) continue;
+                    for (auto& port : live)
+                    {
+                        if (port.handle != id->asString()) continue;
+                        item.asObject().set ("portIdentity", cm::identityOf (port.name));
+                        item.asObject().set ("portDevice", port.name.deviceName);
+                        break;
+                    }
+                }
+            }
             emit (event, reply);
             return;
         }
