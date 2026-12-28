@@ -91,6 +91,7 @@ struct Player final : Engines
         if (auto* scripting = panel.find ("scripting"))
             if (auto* settings = scripting->find ("settings"); settings && settings->isObject())
                 panelSettings = settings->asObject();
+        loadDeviceOverrides (panel);
         bridge.attachRuntime (&runtime);
         runtime.setEnabledModules (ScriptRuntime::modulesFromPanel (panel));
         timers.setFireCallback ([this] (const std::string& id)
@@ -277,6 +278,34 @@ struct Player final : Engines
                 if (!out->try_push (out, &e.header)) break;
             }
             ++read;
+        }
+    }
+
+    // Each instance owns its parsed profiles. Use the same effective
+    // settings for script queries, message encoding and dump decoding.
+    void loadDeviceOverrides (const cv::Value& panel)
+    {
+        auto* session = panel.find ("deviceSession");
+        if (!session || !devices.isObject()) return;
+        auto* mappings = session->find ("roleMappings");
+        for (auto& [role, profile] : devices.asObject())
+        {
+            auto* mapping = mappings ? mappings->find (role) : nullptr;
+            if (!mapping) mapping = session->find (role);
+            if (!mapping || !profile.isObject() || field (*mapping, "profileId") != field (profile, "id"))
+                continue; // An explicit export requirement may select a different profile.
+            auto merge = [&] (const char* section, const char* key)
+            {
+                auto* overrides = mapping->find (key);
+                if (!overrides || !overrides->isObject()) return;
+                auto* defaults = profile.find (section);
+                cv::Object result;
+                if (defaults && defaults->isObject()) result = defaults->asObject();
+                for (auto& [name, value] : overrides->asObject()) result.set (name, value);
+                profile.asObject().set (section, std::move (result));
+            };
+            merge ("variables", "variables");
+            merge ("timing", "timingOverrides");
         }
     }
 
@@ -668,6 +697,30 @@ struct Player final : Engines
             if (kind == "controls") return controls;
             return {};
         };
+        cb.deviceSet = [this] (const std::string& kind, const std::string& key,
+                               const cv::Value& value, const std::string& role)
+        {
+            const bool variable = kind == "variable";
+            if (!variable && kind != "timing") return false;
+            auto name = conspire::txt::trim (key);
+            if (!devices.isObject()) return false;
+            auto* profile = devices.asObject().find (role.empty() ? "mainSynth" : role);
+            if (!profile || !profile->isObject() || name.empty()) return false;
+            const char* section = variable ? "variables" : "timing";
+            auto* settings = profile->asObject().find (section);
+            if (!variable && (!settings || !settings->find (name))) return false;
+            auto parsed = deviceOverrideValue (variable ? "setVariable" : "setTiming", name,
+                                               value, 0, variable ? 127 : 60000);
+            if (!parsed.ok) return false;
+            if (!settings)
+            {
+                profile->asObject().set (section, cv::Object {});
+                settings = profile->asObject().find (section);
+            }
+            if (!settings->isObject()) return false;
+            settings->asObject().set (name, parsed.value);
+            return true;
+        };
         cb.deviceQuery = [this] (const std::string& query, const cv::Value& payload) -> cv::Value
         {
             auto role = field (payload, "role");
@@ -681,6 +734,21 @@ struct Player final : Engines
             }
             auto* profile = devices.find (role);
             if (!profile) return {};
+            if (query == "variables" || query == "timing")
+            {
+                auto* settings = profile->find (query);
+                return settings && settings->isObject() ? *settings : cv::Value (cv::Object {});
+            }
+            if (query == "coverage")
+            {
+                auto* coverage = profile->find ("coverage");
+                if (!coverage || !coverage->isObject()) return {};
+                auto feature = field (payload, "feature");
+                if (feature.empty()) return *coverage;
+                for (auto& [name, value] : coverage->asObject())
+                    if (conspire::txt::equalsIgnoreCase (name, feature)) return value;
+                return {};
+            }
             if (query == "parameters" || query == "parameter")
                 return profileParameters (*profile, payload, query == "parameter");
             if (query == "dumps" || query == "requests" || query == "recipes")

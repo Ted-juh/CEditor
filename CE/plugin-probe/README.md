@@ -285,3 +285,17 @@ The default role is mainSynth. Dump handlers can read the new values immediately
 
 An unseen parameter has no value. Control defaults, DAW recall and applying
 a decoded map directly to the controls do not populate this cache.
+
+## Device settings
+
+Closed-editor scripts can read `ce.device.variables(role)` and
+`ce.device.timing(role)`. A saved role mapping overrides the embedded
+defaults when the profile IDs match. `ce.device.coverage(feature, role)`
+returns the profile's own value for a feature, ignoring ASCII case.
+Omit the feature to read the full coverage object.
+
+`ce.device.setVariable(name, value, role)` and
+`ce.device.setTiming(name, ms, role)` change the native instance in memory.
+They leave the exported files unchanged. Profile messages use the updated
+variables. Timing is available to scripts and dump layout queries, but the
+native output queue does not yet enforce message spacing.
