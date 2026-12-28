@@ -1,6 +1,6 @@
 #include "Settings.h"
 
-#include <choc/text/choc_JSON.h>
+#include "Json.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -68,90 +68,87 @@ fs::path defaultDataFolder()
    #endif
 }
 
-std::string settingsToJSON (const Settings& s)
+static cv::Value portEntry (const PortName& p)
 {
-    auto inputs = choc::value::createEmptyArray();
-    for (auto& p : s.openInputs)
-        inputs.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName,
-                                                    "deviceName", p.deviceName));
-
-    auto profiles = choc::value::createEmptyArray();
-    for (auto& [p, file] : s.portProfiles)
-        profiles.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName,
-                                                      "deviceName", p.deviceName, "fileName", file));
-
-    auto thru = choc::value::createEmptyArray();
-    for (auto& p : s.thruInputs)
-        thru.addArrayElement (choc::json::create ("displayName", p.displayName, "portName", p.portName,
-                                                  "deviceName", p.deviceName));
-
-    auto window = choc::json::create ("width", s.windowWidth, "height", s.windowHeight);
-
-    auto root = choc::json::create ("version", 1,
-                                    "api", s.api,
-                                    "openInputs", inputs,
-                                    "portProfiles", profiles,
-                                    "thruInputs", thru,
-                                    "showClock", s.showClock,
-                                    "showActiveSensing", s.showActiveSensing,
-                                    "window", window);
-    if (s.hasOutput)
-        root.addMember ("output", choc::json::create ("displayName", s.output.displayName, "portName", s.output.portName,
-                                                      "deviceName", s.output.deviceName));
-    return choc::json::toString (root, true);
+    return cv::Object { { "displayName", p.displayName }, { "portName", p.portName }, { "deviceName", p.deviceName } };
 }
 
-Settings settingsFromJSON (const std::string& json)
+static PortName portNameOf (const cv::Value& p)
+{
+    return { json::text (p, "displayName"), json::text (p, "portName"), json::text (p, "deviceName") };
+}
+
+std::string settingsToJSON (const Settings& s)
+{
+    cv::Array inputs;
+    for (auto& p : s.openInputs)
+        inputs.push_back (portEntry (p));
+
+    cv::Array profiles;
+    for (auto& [p, file] : s.portProfiles)
+    {
+        auto entry = portEntry (p);
+        entry.asObject().set ("fileName", file);
+        profiles.push_back (std::move (entry));
+    }
+
+    cv::Array thru;
+    for (auto& p : s.thruInputs)
+        thru.push_back (portEntry (p));
+
+    cv::Object root { { "version", 1 },
+                      { "api", s.api },
+                      { "openInputs", std::move (inputs) },
+                      { "portProfiles", std::move (profiles) },
+                      { "thruInputs", std::move (thru) },
+                      { "showClock", s.showClock },
+                      { "showActiveSensing", s.showActiveSensing },
+                      { "window", cv::Object { { "width", s.windowWidth }, { "height", s.windowHeight } } } };
+    if (s.hasOutput)
+        root.set ("output", portEntry (s.output));
+    return json::toText (cv::Value (std::move (root)), true);
+}
+
+Settings settingsFromJSON (const std::string& text)
 {
     Settings s;
-    auto root = choc::json::parse (json);   // throws choc::json::ParseError, a std::runtime_error
+    const auto root = cv::parse (text);   // throws cv::ParseError, a std::runtime_error
 
     if (! root.isObject())
         throw std::runtime_error ("settings.json does not hold an object");
 
-    s.api = root["api"].getWithDefault<std::string> ({});
-    s.showClock = root["showClock"].getWithDefault<bool> (false);
-    s.showActiveSensing = root["showActiveSensing"].getWithDefault<bool> (false);
+    s.api = json::text (root, "api");
+    s.showClock = json::flag (root, "showClock");
+    s.showActiveSensing = json::flag (root, "showActiveSensing");
 
-    if (auto inputs = root["openInputs"]; inputs.isArray())
-        for (uint32_t i = 0; i < inputs.size(); ++i)
-            if (inputs[i].isObject())
-                s.openInputs.push_back ({ inputs[i]["displayName"].getWithDefault<std::string> ({}),
-                                          inputs[i]["portName"].getWithDefault<std::string> ({}),
-                                          inputs[i]["deviceName"].getWithDefault<std::string> ({}) });
+    if (const auto& inputs = json::member (root, "openInputs"); inputs.isArray())
+        for (const auto& p : inputs.asArray())
+            if (p.isObject())
+                s.openInputs.push_back (portNameOf (p));
 
-    if (auto profiles = root["portProfiles"]; profiles.isArray())
-        for (uint32_t i = 0; i < profiles.size(); ++i)
-            if (auto p = profiles[i]; p.isObject())
-                s.portProfiles.push_back ({ { p["displayName"].getWithDefault<std::string> ({}),
-                                              p["portName"].getWithDefault<std::string> ({}),
-                                              p["deviceName"].getWithDefault<std::string> ({}) },
-                                            p["fileName"].getWithDefault<std::string> ({}) });
+    if (const auto& profiles = json::member (root, "portProfiles"); profiles.isArray())
+        for (const auto& p : profiles.asArray())
+            if (p.isObject())
+                s.portProfiles.push_back ({ portNameOf (p), json::text (p, "fileName") });
 
-    auto portNameOf = [] (const choc::value::ValueView& p) -> PortName
-    {
-        return { p["displayName"].getWithDefault<std::string> ({}), p["portName"].getWithDefault<std::string> ({}),
-                 p["deviceName"].getWithDefault<std::string> ({}) };
-    };
+    if (const auto& thru = json::member (root, "thruInputs"); thru.isArray())
+        for (const auto& p : thru.asArray())
+            if (p.isObject())
+                s.thruInputs.push_back (portNameOf (p));
 
-    if (auto thru = root["thruInputs"]; thru.isArray())
-        for (uint32_t i = 0; i < thru.size(); ++i)
-            if (thru[i].isObject())
-                s.thruInputs.push_back (portNameOf (thru[i]));
-
-    if (auto output = root["output"]; output.isObject())
+    if (const auto& output = json::member (root, "output"); output.isObject())
     {
         s.output = portNameOf (output);
         s.hasOutput = ! (s.output.displayName.empty() && s.output.portName.empty());
     }
 
-    if (auto window = root["window"]; window.isObject())
+    if (const auto& window = json::member (root, "window"); window.isObject())
     {
         // A window too small to use, or larger than any screen, is a broken file, not a wish.
-        auto w = window["width"].getWithDefault<int> (s.windowWidth);
-        auto h = window["height"].getWithDefault<int> (s.windowHeight);
-        if (w >= 480 && w <= 10000) s.windowWidth = w;
-        if (h >= 320 && h <= 10000) s.windowHeight = h;
+        auto w = json::whole (window, "width", s.windowWidth);
+        auto h = json::whole (window, "height", s.windowHeight);
+        if (w >= 480 && w <= 10000) s.windowWidth = static_cast<int> (w);
+        if (h >= 320 && h <= 10000) s.windowHeight = static_cast<int> (h);
     }
 
     return s;

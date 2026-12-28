@@ -1,4 +1,4 @@
-# INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on choc and libremidi alone.
+# INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on libremidi, choc's window and our own code.
 #
 # A project of its own, configured on its own, so that the old framework is never even found:
 #
@@ -55,8 +55,13 @@ if (NOT TARGET cm_midi)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
 endif()
 
+# Our value type and JSON (CE/core/value).
+if (NOT TARGET cv_value)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/value" cv_value)
+endif()
+
 # ---------------------------------------------------------------------------------------------
-# The window and the web view: choc, header-only.
+# The window and the web view: choc, header-only. Only the program's own window uses it.
 add_library (informant_choc INTERFACE)
 target_include_directories (informant_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
 
@@ -96,7 +101,7 @@ add_library (informant_core STATIC
     src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
-target_link_libraries (informant_core PUBLIC cm_midi informant_choc)
+target_link_libraries (informant_core PUBLIC cm_midi cv_value)
 
 if (MSVC)
     target_compile_options (informant_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)
@@ -105,7 +110,7 @@ else()
 endif()
 
 add_executable (INFOrmant WIN32 MACOSX_BUNDLE src/Main.cpp "${INFORMANT_WEB_CPP}")
-target_link_libraries (INFOrmant PRIVATE informant_core)
+target_link_libraries (INFOrmant PRIVATE informant_core informant_choc)
 target_compile_definitions (INFOrmant PRIVATE INFORMANT_VERSION="${PROJECT_VERSION}")
 if (MSVC)
     # main(), not WinMain(), in a program without a console window.

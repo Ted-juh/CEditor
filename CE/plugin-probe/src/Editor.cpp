@@ -22,6 +22,7 @@
  #include <windows.h>
 #endif
 #include <choc/gui/choc_WebView.h>
+#include <cv/ChocWebView.h>
 #include <cstring>
 #ifdef __linux__
  #include <gtk/gtkx.h>
@@ -215,16 +216,15 @@ struct Window final : Editor
 
     void load (choc::ui::WebView& browser)
     {
-        using namespace choc::value;
-        if (!browser.bind ("panelEvent", [this] (const ValueView& args) -> Value
+        if (!browser.bind ("panelEvent", cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
         {
             if (args.size() != 2 || !args[0].isString() || !args[1].isString()) return {};
-            const auto event = args[0].getString();
+            const auto& event = args[0].asString();
             if (event == "playerReady") { sendDocument = true; return {}; }
             if (event == "requestParamSync") { ready = true; clearDisplay(); return {}; }
             try
             {
-                const auto data = cv::parse (args[1].getString());
+                const auto data = cv::parse (args[1].asString());
                #ifdef _WIN32
                 if (event == "hostKey" && child)
                 {
@@ -297,7 +297,7 @@ struct Window final : Editor
             }
             catch (const std::exception&) { return {}; }
             return {};
-        })) return;
+        }))) return;
         // The initial navigation can precede the host bindings on WebView2.
         browser.navigate ({});
     }
@@ -371,34 +371,33 @@ struct Window final : Editor
 
     void load (choc::ui::WebView& browser)
     {
-        using namespace choc::value;
-        if (!browser.bind ("probeReady", [this] (const ValueView&) -> Value
+        if (!browser.bind ("probeReady", cv::webViewCallback ([this] (const cv::Array&) -> cv::Value
             {
                 ready = true;
                 resetDrag();
                 return {};
-            })) return;
-        if (!browser.bind ("cutoffGesture", [this] (const ValueView& args) -> Value
+            }))) return;
+        if (!browser.bind ("cutoffGesture", cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
             {
                 if (args.size() != 1 || !args[0].isBool()) return {};
-                if (args[0].get<bool>()) edits.begin();
+                if (args[0].asBool()) edits.begin();
                 else if (edits.finish())
                 {
                     displayed = -1;
                     requestFlush();
                 }
                 return {};
-            })) return;
-        if (!browser.bind ("setCutoff", [this] (const ValueView& args) -> Value
+            }))) return;
+        if (!browser.bind ("setCutoff", cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
             {
-                if (args.size() != 1 || (!args[0].isInt() && !args[0].isFloat())) return {};
-                auto value = args[0].get<double>();
+                if (args.size() != 1 || !args[0].isNumber()) return {};
+                auto value = args[0].asNumber();
                 if (!(value >= 0 && value <= 127 && value == std::floor (value))) return {};
                 edits.publish (static_cast<int> (value));
                 displayed = -1;
                 requestFlush();
                 return {};
-            })) return;
+            }))) return;
         browser.setHTML (page);
     }
 
