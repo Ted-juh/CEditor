@@ -13,8 +13,9 @@
 //     id and a known message recipe; requests and dumps with ids), not the old engine's full set;
 //   - a transaction carries its messages and send policy; displayedValue and encodedValueHex are
 //     left empty (nothing in HoSTage read them);
-//   - collectDumpMessages (dumps that arrive as several messages) is not here: parseDumpMessage
-//     answers each message as complete. Multi-message dumps wait for the device-profile port.
+//   - parseDumpMessage says whether a message is a whole dump; a dump of several messages is put
+//     together by the caller (HostService_5's hardware read) from collectionId, expectedMessages
+//     and endsWith.
 
 #include "HostTypes.h"
 
@@ -90,6 +91,10 @@ struct DumpParseResult
     std::string dumpId;
     cv::Value values;
     bool complete = false;
+    // From the dump's "completion": a dump that is one of several messages names its collection,
+    // how many messages make it, and the dump that ends it (when the instrument decides the size).
+    std::string collectionId, endsWith;
+    int expectedMessages = 1;
 };
 
 class DeviceProfileEngine
@@ -257,7 +262,15 @@ public:
         {
             const auto bytes = wire::parseHex (hex);
             result.values = cv::Value (dumpValues (profile, bytes, &result.dumpId));
-            result.ok = result.complete = true;
+            result.ok = true;
+            if (const auto* dump = findIn ("dumpDefinitions", result.dumpId))
+                if (const auto* c = dump->find ("completion"); c != nullptr && c->isObject())
+                {
+                    result.collectionId = text (c->asObject(), "collectionId");
+                    result.endsWith = text (c->asObject(), "endsWith");
+                    result.expectedMessages = std::max (1, number (c->asObject(), "expectedMessages", 1));
+                }
+            result.complete = result.collectionId.empty() && result.expectedMessages <= 1;
         }
         catch (const std::exception& e) { result.error = e.what(); }
         return result;
