@@ -154,3 +154,16 @@ Move the whole VST3 bundle, CLAP folder or standalone folder. Each needs
 panel.conspire, identity.json and profiles.json together. The VST3 stores
 these in Contents/Resources. The other two read them beside the binary.
 The source and installed paths derive the same plug-in IDs from the GUID.
+
+## Script timers
+
+When the editor is closed, each instance shares one host timer across its
+named script timers. The shared TimerManager schedules onTimer events. The
+host timer requests the plug-in's main-thread callback so script code stays
+off the audio thread. If the host declines timer registration, a sleeping
+thread requests that same callback. The effective resolution depends on
+the host. The VST3 wrapper clamps timer periods to at least 30 ms.
+
+Opening the editor stops the native clock so the page handles its own
+timers. On close, elapsed native intervals coalesce into one event per
+due timer. Stopping the last timer releases the clock.

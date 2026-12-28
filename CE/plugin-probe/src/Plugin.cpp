@@ -238,6 +238,9 @@ const clap_plugin_gui_t gui {
        #endif
         catch (...) { return false; }
         if (self.editor) self.guiThread.store (&threadToken);
+       #ifdef PANEL_ENGINES
+        if (self.editor) self.stopClock();
+       #endif
         return self.editor != nullptr;
     },
     [] (const clap_plugin_t* p)
@@ -245,7 +248,12 @@ const clap_plugin_gui_t gui {
         auto& self = instance (p);
         self.guiThread.store (nullptr);
         self.editor.reset();
+       #ifdef PANEL_ENGINES
+        self.endGestures();
+        p->on_main_thread (p);
+       #else
         if (self.endGestures()) p->on_main_thread (p);
+       #endif
     },
     [] (const clap_plugin_t*, double) { return false; },
     [] (const clap_plugin_t* p, uint32_t* w, uint32_t* h) { *w = instance (p).width; *h = instance (p).height; return true; },
@@ -268,6 +276,9 @@ const clap_plugin_timer_support_t timers {
     [] (const clap_plugin_t* p, clap_id id)
     {
         auto& self = instance (p);
+       #ifdef PANEL_ENGINES
+        if (id != CLAP_INVALID_ID && id == self.scriptTimer.load()) { self.requestTick(); return; }
+       #endif
         if (self.guiThread.load() != &threadToken) return;
         if (auto& editor = self.editor)
             editor->tick (id);
@@ -310,7 +321,15 @@ const clap_plugin_factory_t factory {
         self->host = host;
         self->plugin = {
             description(), self,
+           #ifdef PANEL_ENGINES
+            [] (const clap_plugin_t* p)
+            {
+                try { instance (p).syncClock(); return true; }
+                catch (...) { return false; }
+            },
+           #else
             [] (const clap_plugin_t*) { return true; },
+           #endif
             [] (const clap_plugin_t* p) { delete &instance (p); },
             [] (const clap_plugin_t*, double, uint32_t, uint32_t) { return true; },
             [] (const clap_plugin_t*) {},

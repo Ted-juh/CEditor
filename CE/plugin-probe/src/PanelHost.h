@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <thread>
+#include <chrono>
 
 namespace baked
 {
@@ -146,7 +148,8 @@ struct Parameter
 struct Engines
 {
     virtual ~Engines() = default;
-    bool scriptWrite = false;
+    bool scriptWrite = false, outputReady = false;
+    virtual int timerPeriod() const = 0;
     virtual cv::Value session() const = 0;
     virtual void receive (std::string_view, const cv::Value&) = 0;
     virtual void dispatch (bool closed) = 0;
@@ -179,11 +182,61 @@ struct Instance
 
    #ifdef PANEL_ENGINES
     std::unique_ptr<Engines> engines;
+    const clap_host_timer_support_t* timerHost = nullptr;
+    std::atomic<clap_id> scriptTimer { CLAP_INVALID_ID };
+    std::atomic<bool> tickRequested {};
+    std::jthread fallback;
+
+    // A wrapper can deliver timer notifications on its idle thread. Only
+    // on_main_thread touches the script runtime or changes registrations.
+    void requestTick()
+    {
+        if (host->request_callback && !tickRequested.exchange (true))
+            host->request_callback (host);
+    }
+
+    void stopClock()
+    {
+        auto id = scriptTimer.exchange (CLAP_INVALID_ID);
+        if (id != CLAP_INVALID_ID) timerHost->unregister_timer (host, id);
+        if (fallback.joinable()) fallback = std::jthread {};
+    }
+
+    void syncClock()
+    {
+        auto period = engines->timerPeriod();
+       #ifdef PROBE_EDITOR
+        if (editor) period = 0;
+       #endif
+        if (!period) { stopClock(); return; }
+        if (scriptTimer.load() != CLAP_INVALID_ID || fallback.joinable()) return;
+       #ifdef PROBE_EDITOR
+        timerHost = static_cast<const clap_host_timer_support_t*> (host->get_extension (host, CLAP_EXT_TIMER_SUPPORT));
+        clap_id id = CLAP_INVALID_ID;
+        if (timerHost && timerHost->register_timer (host, period, &id))
+        {
+            scriptTimer.store (id);
+            return;
+        }
+       #endif
+        // Timer support is optional. This thread only wakes the host.
+        fallback = std::jthread ([this, period] (std::stop_token stop)
+        {
+            while (!stop.stop_requested())
+            {
+                std::this_thread::sleep_for (std::chrono::milliseconds (period));
+                if (!stop.stop_requested()) requestTick();
+            }
+        });
+    }
+
+    ~Instance() { stopClock(); }
    #endif
 
     void mainThread()
     {
        #ifdef PANEL_ENGINES
+        tickRequested.store (false);
         try
         {
            #ifdef PROBE_EDITOR
@@ -191,10 +244,11 @@ struct Instance
            #else
             engines->dispatch (true);
            #endif
+            syncClock();
             if (std::exchange (engines->scriptWrite, false))
                 if (auto* ext = static_cast<const clap_host_params_t*> (host->get_extension (host, CLAP_EXT_PARAMS)))
                     ext->rescan (host, CLAP_PARAM_RESCAN_VALUES);
-            if (host->request_process) host->request_process (host);
+            if (std::exchange (engines->outputReady, false) && host->request_process) host->request_process (host);
         }
         catch (...) {}
        #endif

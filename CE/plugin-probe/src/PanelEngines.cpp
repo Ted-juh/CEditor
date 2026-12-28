@@ -1,5 +1,6 @@
 #include "PanelHost.h"
 #include "BridgeScriptHost.h"
+#include "TimerManager.h"
 #include "ControlChange.h"
 #include "Request.h"
 #include "Wire.h"
@@ -63,6 +64,7 @@ struct Player final : Engines
     unsigned read = 0;
     cv::Object panelSettings, localSettings;
     cv::Value dawState;
+    TimerManager timers;
     BridgeScriptHost bridge;
     ScriptRuntime runtime;
 
@@ -74,6 +76,12 @@ struct Player final : Engines
                 panelSettings = settings->asObject();
         bridge.attachRuntime (&runtime);
         runtime.setEnabledModules (ScriptRuntime::modulesFromPanel (panel));
+        timers.setFireCallback ([this] (const std::string& id)
+        {
+            cv::Object event;
+            event.set ("id", id);
+            runtime.dispatchEvent ("onTimer", "", event);
+        });
         runtime.loadScripts (gather (panel));
         runtime.onPanelLoad();
         runtime.onPanelReady (true);
@@ -123,6 +131,7 @@ struct Player final : Engines
         if (slot - released.load() >= packets.size()) return;
         packets[slot % packets.size()] = std::move (bytes);
         published.store (slot + 1);
+        outputReady = true;
     }
 
     void drain (const clap_output_events_t* out) noexcept override
@@ -179,8 +188,13 @@ struct Player final : Engines
         }
     }
 
+    int timerPeriod() const override { return timers.isTicking() ? TimerManager::tickMs : 0; }
+
     void dispatch (bool closed) override
     {
+        // While visible the page runs its own timers. TimerManager coalesces
+        // missed ticks when the native runtime takes over again.
+        if (closed && timers.isTicking()) timers.poll();
         for (auto& param : params)
         {
             if (!param.changed.exchange (false)) continue;
@@ -207,6 +221,8 @@ struct Player final : Engines
     BridgeScriptHost::Callbacks callbacks()
     {
         BridgeScriptHost::Callbacks cb;
+        cb.startTimer = [this] (const std::string& id, int ms) { timers.start (id, ms); };
+        cb.stopTimer = [this] (const std::string& id) { timers.stop (id); };
         cb.saveSetting = [this] (auto& key, auto& value, auto& scope) { store (scope).set (key, value); };
         cb.loadSetting = [this] (auto& key, auto& scope)
         {
@@ -255,7 +271,7 @@ struct Player final : Engines
                     if (!std::isfinite (v)) return;
                     v = p.constrain (v);
                     if (p.value.exchange (v) != v) scriptWrite = true;
-                    if (transmit) { p.pending.store (true); profileWrite (p, p.value.load()); }
+                    if (transmit) { p.pending.store (true); outputReady = true; profileWrite (p, p.value.load()); }
                     return;
                 }
         };
