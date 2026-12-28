@@ -819,7 +819,7 @@ public:
         if (view->checkSizeConstraint (&rect) != kResultTrue)
             rect = ViewRect (0, 0, std::clamp (width, 1, 16384), std::clamp (height, 1, 16384));
         if (rect.getWidth() <= 0 || rect.getHeight() <= 0) return false;
-        view->onSize (&rect);
+        if (view->onSize (&rect) != kResultTrue) return false;
         width = std::clamp (rect.getWidth(), 1, 16384);
         height = std::clamp (rect.getHeight(), 1, 16384);
         return true;
