@@ -73,6 +73,7 @@ struct PartMidiUnit final : Unit
     PartMidiUnit()
     {
         out.reserve (1024, 1024 * 3);
+        input.reserve (1024, 1024 * 3);
         queued.reserve (1024, 16384);
     }
     int ins() const override  { return 0; }
@@ -81,6 +82,7 @@ struct PartMidiUnit final : Unit
     {
         const int events = std::max (1024, maxFrames * 4);
         out.reserve (events, events * 3);
+        input.reserve (events, events * 3);
         if (stage != nullptr) stage->prepare (rate, maxFrames);
     }
 
@@ -97,7 +99,16 @@ struct PartMidiUnit final : Unit
         const auto index = partIndex.load();
         const MidiEvents& in = router != nullptr && router->routesPart (index) ? router->outputFor (index)
                              : midiIn != nullptr ? *midiIn : empty;
-        filter.process (in, out);
+        if (stage != nullptr)
+        {
+            // The stage reads the input before the zone (articulation triggers), on a copy.
+            input.clear();
+            input.addAll (in, 0);
+            stage->processInput (input, audio.frames());
+            filter.process (input, out);
+        }
+        else
+            filter.process (in, out);
         if (! queueBusy.test_and_set (std::memory_order_acquire))
         {
             for (const auto event : queued) out.add (0, event.data, event.size);
@@ -116,7 +127,7 @@ struct PartMidiUnit final : Unit
     const LayerRouter* router = nullptr;
 
 private:
-    MidiEvents out, queued;
+    MidiEvents out, queued, input;
     const MidiEvents empty;
     std::atomic_flag queueBusy = ATOMIC_FLAG_INIT;
 };

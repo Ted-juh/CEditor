@@ -70,6 +70,8 @@ public:
     int size() const noexcept { return count; }
     bool empty() const noexcept { return count == 0; }
     int capacity() const noexcept { return (int) entries.size(); }
+    /** The byte pool's room (what reserve()'s second argument gave). */
+    int byteCapacity() const noexcept { return (int) bytes.size(); }
     bool overflowed() const noexcept { return full; }
 
     bool add (int time, const std::uint8_t* data, int size) noexcept

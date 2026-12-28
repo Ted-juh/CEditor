@@ -94,21 +94,34 @@ class PerformanceHook
 public:
     virtual ~PerformanceHook() = default;
     virtual void prepare (double sampleRate, int maxFrames) { (void) sampleRate; (void) maxFrames; }
-    /** Audio thread, before any part: the block's keyboard MIDI, as the parts will see it. */
-    virtual void process (int frames, const MidiEvents& keyboard) noexcept = 0;
+    /** Audio thread, before the layer router and any part: the block's keyboard MIDI. The engine
+        may add to it (an audition phrase, replayed capture), which every part then sees as played,
+        as the old engine node's output was the layer router's input. */
+    virtual void process (int frames, MidiEvents& keyboard) noexcept = 0;
 };
 
 /** The performance system's share of one part's MIDI, after its key zone and the queued events
     (the old part filter's articulations, engine staging, MIDI insert chain, show transpose and
     MIDI backing). The performance port implements it, one per part (setPartMidiStages). Every
     reading has a default for "not live". */
-class PartMidiStage
+class PartMidiStage : public PartAudioShaper
 {
 public:
     virtual ~PartMidiStage() = default;
     virtual void prepare (double sampleRate, int maxFrames) { (void) sampleRate; (void) maxFrames; }
     /** Audio thread: rewrites the part's events for this block in place. */
     virtual void process (MidiEvents& events, int frames) noexcept = 0;
+    /** Audio thread, before the key zone: the part's input (articulation triggers are decoded
+        here, so a trigger below the playable range still switches). Nothing by default. */
+    virtual void processInput (MidiEvents& events, int frames) noexcept { (void) events; (void) frames; }
+    // processAudio (PartAudioShaper): in the part's fader after its EQ and before its gain,
+    // what the engine's gate and duck lanes do to the part's sound. Nothing by default.
+
+    /** Main thread: where the part sits (the engine's staging slot; -1 none), whether it is on,
+        and its input channel (what articulation triggers listen on). */
+    virtual void setPartIndex (int index) { (void) index; }
+    virtual void setPartEnabled (bool enabled) { (void) enabled; }
+    virtual void setPartInputChannel (int channel) { (void) channel; }
 
     // Main thread.
     virtual void setMidiChain (const std::vector<perf::MidiSlot>& chainInSongKey, bool commitAudition) { (void) chainInSongKey; (void) commitAudition; }
