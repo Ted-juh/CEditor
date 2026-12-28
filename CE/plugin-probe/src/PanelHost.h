@@ -17,6 +17,7 @@
 #include <cstring>
 #include <deque>
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <utility>
@@ -191,6 +192,9 @@ struct Instance
     }
 
    #ifdef PANEL_ENGINES
+    // LV2 can save from a host thread while the editor handles a message.
+    // Only non-audio paths take this lock. GUI teardown can re-enter mainThread.
+    std::recursive_mutex sessionLock;
     Transport transport;
     double sampleRate = 48000;
     Position position;
@@ -255,9 +259,30 @@ struct Instance
        #endif
     }
 
+   #ifdef PANEL_ENGINES
+    static bool validSession (const cv::Value* scripts)
+    {
+        auto* storage = scripts ? scripts->find ("storage") : nullptr;
+        auto* state = scripts ? scripts->find ("dawState") : nullptr;
+        if (!storage || !state || !state->isObject()) return false;
+        for (auto key : { "panel", "local" })
+            if (!storage->find (key) || !storage->find (key)->isObject()) return false;
+        return true;
+    }
+
+    void applySession (const cv::Value& scripts)
+    {
+        engines->restoreScripts (scripts);
+        engines->notifyPage = pageOpen();
+        if (!pageOpen()) engines->resumeScripts();
+        requestTick();
+    }
+   #endif
+
     void mainThread()
     {
        #ifdef PANEL_ENGINES
+        std::lock_guard guard (sessionLock);
         tickRequested.store (false);
         position = transport.read();
         try
@@ -432,11 +457,7 @@ inline const clap_plugin_state_t state {
             if (!values || !values->isObject()) return false;
            #ifdef PANEL_ENGINES
             auto* scripts = project.find ("scripts");
-            auto* storage = scripts ? scripts->find ("storage") : nullptr;
-            auto* state = scripts ? scripts->find ("dawState") : nullptr;
-            if (!storage || !state || !state->isObject()) return false;
-            for (auto key : { "panel", "local" })
-                if (!storage->find (key) || !storage->find (key)->isObject()) return false;
+            if (!Instance::validSession (scripts)) return false;
            #endif
             auto& self = instance (p);
             std::vector<std::pair<Parameter*, double>> changes;
@@ -444,10 +465,7 @@ inline const clap_plugin_state_t state {
                 if (auto* v = values->find (param.key)) changes.emplace_back (&param, param.constrain (v->asNumber()));
             for (auto [param, v] : changes) { param->edits.cancel(); param->value.store (v); param->pending.store (true); }
            #ifdef PANEL_ENGINES
-            self.engines->restoreScripts (*scripts);
-            self.engines->notifyPage = self.pageOpen();
-            if (!self.pageOpen()) self.engines->resumeScripts();
-            self.requestTick();
+            self.applySession (*scripts);
            #endif
             if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))
                 ext->rescan (self.host, CLAP_PARAM_RESCAN_VALUES);

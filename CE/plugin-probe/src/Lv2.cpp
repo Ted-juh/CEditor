@@ -5,6 +5,7 @@
 #include <lv2/core/lv2.h>
 #include <lv2/instance-access/instance-access.h>
 #include <lv2/midi/midi.h>
+#include <lv2/state/state.h>
 #include <lv2/ui/ui.h>
 #include <lv2/urid/urid.h>
 #include <algorithm>
@@ -12,6 +13,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #ifdef __linux__
  #include <glib.h>
@@ -19,6 +21,8 @@
 
 const void* CLAP_ABI probeFactory (const char*);
 void* playerWidget (const clap_plugin_t*, bool);
+std::string savePlayerSession (const clap_plugin_t*, bool);
+bool restorePlayerSession (const clap_plugin_t*, std::string_view);
 
 namespace
 {
@@ -61,6 +65,8 @@ struct Player
     std::vector<clap_event_param_value_t> changes;
     uint32_t count = 0, capacity = 0;
     LV2_URID midi = 0, sequence = 0;
+    LV2_URID sessionKey = 0, stringType = 0;
+    std::string initialSession;
     bool active = false, started = false;
     LV2UI_Write_Function write = nullptr;
     LV2UI_Controller controller = nullptr;
@@ -95,6 +101,9 @@ struct Player
     {
         midi = map.map (map.handle, LV2_MIDI__MidiEvent);
         sequence = map.map (map.handle, LV2_ATOM__Sequence);
+        sessionKey = map.map (map.handle, "urn:conspire:player:scriptSession");
+        stringType = map.map (map.handle, LV2_ATOM__String);
+        if (!sessionKey || !stringType) return false;
         host = { CLAP_VERSION, this, "CONspire LV2", "Modus Operandi", "https://github.com/Ted-juh/CEditor", "1",
                  extension, [] (const clap_host_t*) {}, [] (const clap_host_t*) {},
                  [] (const clap_host_t* h) { from (h).callback.store (true); } };
@@ -102,6 +111,7 @@ struct Player
         if (!d || !midi || !sequence) return false;
         plugin = factory()->create_plugin (factory(), &host, d->id);
         if (!plugin || !plugin->init (plugin)) return false;
+        initialSession = savePlayerSession (plugin, false);
         auto* params = static_cast<const clap_plugin_params_t*> (plugin->get_extension (plugin, CLAP_EXT_PARAMS));
         count = params->count (plugin);
         controls = std::make_unique<Control[]> (count);
@@ -264,6 +274,40 @@ struct Player
             }
     }
 };
+
+// The shared player limits project data to 16 MiB. LV2 atom:String includes
+// a terminating NUL in the property size. Host memory is borrowed only here.
+constexpr size_t sessionLimit = 16 * 1024 * 1024;
+const LV2_State_Interface state {
+    [] (LV2_Handle h, LV2_State_Store_Function store, LV2_State_Handle handle,
+        uint32_t, const LV2_Feature* const*) -> LV2_State_Status {
+        auto& player = *static_cast<Player*> (h);
+        try
+        {
+            const auto data = savePlayerSession (player.plugin, true);
+            if (data.size() > sessionLimit) return LV2_STATE_ERR_NO_SPACE;
+            return store (handle, player.sessionKey, data.c_str(), data.size() + 1,
+                          player.stringType, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE);
+        }
+        catch (...) { return LV2_STATE_ERR_UNKNOWN; }
+    },
+    [] (LV2_Handle h, LV2_State_Retrieve_Function retrieve, LV2_State_Handle handle,
+        uint32_t, const LV2_Feature* const*) -> LV2_State_Status {
+        auto& player = *static_cast<Player*> (h);
+        size_t size = 0;
+        uint32_t type = 0, flags = 0;
+        auto* data = static_cast<const char*> (retrieve (handle, player.sessionKey, &size, &type, &flags));
+        std::string_view session = player.initialSession;
+        if (data)
+        {
+            if (type != player.stringType || !size || size > sessionLimit + 1 || data[size - 1] != 0
+                || std::memchr (data, 0, size - 1)) return LV2_STATE_ERR_BAD_TYPE;
+            session = {data, size - 1};
+        }
+        try { return restorePlayerSession (player.plugin, session) ? LV2_STATE_SUCCESS : LV2_STATE_ERR_BAD_TYPE; }
+        catch (...) { return LV2_STATE_ERR_UNKNOWN; }
+    }
+};
 }
 
 LV2_SYMBOL_EXPORT const LV2_Descriptor* lv2_descriptor (uint32_t index)
@@ -292,7 +336,9 @@ LV2_SYMBOL_EXPORT const LV2_Descriptor* lv2_descriptor (uint32_t index)
             p.started = false;
         },
         [] (LV2_Handle h) { delete static_cast<Player*> (h); },
-        [] (const char*) -> const void* { return nullptr; }
+        [] (const char* key) -> const void* {
+            return !std::strcmp (key, LV2_STATE__interface) ? &state : nullptr;
+        }
     };
     return &descriptor;
 }

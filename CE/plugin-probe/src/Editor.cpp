@@ -222,7 +222,10 @@ struct Window final : Editor
                 if (event != "paramGesture" && event != "paramChanged")
                 {
                    #ifdef PANEL_ENGINES
-                    player.engines->receive (event, data);
+                    {
+                        std::lock_guard guard (player.sessionLock);
+                        player.engines->receive (event, data);
+                    }
                     if (event == "triggerRawMidiAction")
                     {
                         if (host->request_process) host->request_process (host);
