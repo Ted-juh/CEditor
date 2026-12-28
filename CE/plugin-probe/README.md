@@ -367,3 +367,9 @@ again on restart. First launch still uses automatic selection. Standalone input
 pairing checks the client name and prefers an exact port identity, then
 an exact display name, then a partial name match. If more than one input
 matches equally well, the output stays usable without an input.
+
+If the selected standalone output disappears or another device takes its
+handle, the player releases the output and paired input and cancels any
+pending startup read. It waits for the original identity to return or
+for a replacement selection. A device with identical native names cannot
+be distinguished from the original by name alone.

@@ -77,6 +77,7 @@
   // BEFORE the window opens. On open we ADOPT that restored port (show it in the dropdown, don't
   // re-map) so the SH-01 selection survives a project reload instead of resetting to Preview Only.
   let mappingAdopted = false;
+  let liveOutput = null;  // standalone only, retained while disconnected
   let waitingForOutput = $state('');
   let replacingOutput = $state(false);
   let availableOutputs = $derived(ports.filter((p) => p.type === 'hardwareOutput'
@@ -484,6 +485,8 @@
     if (!replacingOutput) portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
   }
   function selectPort(id) {
+    const port = ports.find((p) => p.id === id);
+    if (port?.portIdentity && !replacingOutput) liveOutput = port;
     selectedOut = id;
     mapRole();
   }
@@ -499,6 +502,7 @@
     if (!replacingOutput || (reply?.deviceRole ?? reply?.role) !== deviceRole) return;
     replacingOutput = false;
     if (reply.ok) {
+      liveOutput = ports.find((p) => p.id === selectedOut);
       waitingForOutput = '';
       portOpen = selectedOut;
     } else {
@@ -508,11 +512,28 @@
     }
   }
 
+  function outputsChanged(list) {
+    if (Array.isArray(list) && list.length) ports = list;
+    // A handle can be reused by an unrelated device. Release both directions
+    // before the input-list callback can re-pair using that stale handle.
+    if (liveOutput && mappingAdopted && !replacingOutput
+        && !ports.some((p) => p.id === selectedOut && p.portIdentity === liveOutput.portIdentity)) {
+      if (synthSyncTimer) clearTimeout(synthSyncTimer);
+      synthSyncTimer = 0;
+      startupReadPort = null;
+      mappingAdopted = false;
+      selectedOut = 'previewOnly';
+      mapRole();
+    }
+    maybeAdoptMapping(currentSession);
+    autoConnect();
+  }
+
   // Adopt a hardware port the processor restored from plugin state: reflect it in the dropdown and
   // load its profile params, WITHOUT calling mapRole (which would re-send the mapping and, with a
   // stale default, clobber it). Retried as the session and the port list arrive (either order).
   function maybeAdoptMapping(session) {
-    if (mappingAdopted || !hasBridge) return;
+    if (mappingAdopted || liveOutput || !hasBridge) return;
     const own = session?.[deviceRole];
     const m = own ?? session?.[DEFAULT_DEVICE_ROLE];
     const dest = m?.midiDestination;
@@ -537,7 +558,9 @@
     const hw = availableOutputs;
     // Standalone remembers a successful mapping. Live handles can be reassigned
     // between launches, so wait for a unique match on all three native names.
-    const saved = window.__CE_PLAYER_SESSION__?.outputs?.[deviceRole];
+    const saved = liveOutput
+      ? { profileId, identity: liveOutput.portIdentity, name: liveOutput.name }
+      : window.__CE_PLAYER_SESSION__?.outputs?.[deviceRole];
     let match;
     if (saved?.profileId === profileId && saved.identity) {
       const matches = hw.filter((p) => p.portIdentity === saved.identity);
@@ -726,7 +749,7 @@
       getDeviceSessionState();     // fetch any port restored from plugin state (project reload)
       // Adopt a restored hardware port as soon as both the session state and the port list exist.
       deviceUnsub = deviceSessionState.subscribe((s) => { currentSession = s ?? {}; maybeAdoptMapping(currentSession); autoConnect(); });
-      portsUnsub = midiDestinations.subscribe((d) => { if (Array.isArray(d) && d.length) ports = d; maybeAdoptMapping(currentSession); autoConnect(); });
+      portsUnsub = midiDestinations.subscribe(outputsChanged);
       inputsUnsub = midiInputs.subscribe((d) => {
         if (Array.isArray(d) && d.length) inPorts = d;
         // Auto-connect may have mapped the OUTPUT before this input list arrived, leaving no input
