@@ -2,6 +2,8 @@
 // devices, so its audio input is silence and the host receives silent stereo.
 #include <AudioToolbox/AudioToolbox.h>
 #include "AuPlayer.h"
+#include "AuCocoa.h"
+#include <AudioUnit/AudioUnitUtilities.h>
 #include <algorithm>
 #include <cstdio>
 #include <array>
@@ -23,9 +25,49 @@ struct Unit : AudioComponentPlugInInterface
     std::vector<clap_param_info_t> controls;
     std::atomic<bool> callback {};
     CFRunLoopTimerRef timer = nullptr;
+    AudioUnit audioUnit = nullptr;
+    au::ViewSession* view = nullptr;
+    bool creatingView = false, tickingView = false;
+
+    static const void* extension (const clap_host_t*, const char* id)
+    {
+        // Keep script timing on its normal fallback when the panel is closed.
+        static const clap_host_timer_support_t timers {
+            [] (const clap_host_t* h, uint32_t, clap_id* token) {
+                auto& u = *static_cast<Unit*> (h->host_data);
+                if (!u.creatingView) return false;
+                u.tickingView = true;
+                *token = 1;
+                return true;
+            },
+            [] (const clap_host_t* h, clap_id) {
+                static_cast<Unit*> (h->host_data)->tickingView = false;
+                return true;
+            }
+        };
+        static const au::Edits edits {
+            [] (const clap_host_t* h, clap_id key, bool begin) {
+                auto& u = *static_cast<Unit*> (h->host_data);
+                AudioUnitEvent event {};
+                event.mEventType = begin ? kAudioUnitEvent_BeginParameterChangeGesture
+                                         : kAudioUnitEvent_EndParameterChangeGesture;
+                event.mArgument.mParameter = { u.audioUnit, key, kAudioUnitScope_Global, 0 };
+                AUEventListenerNotify (nullptr, nullptr, &event);
+            },
+            [] (const clap_host_t* h, clap_id key, float value) {
+                auto& u = *static_cast<Unit*> (h->host_data);
+                AudioUnitParameter param { u.audioUnit, key, kAudioUnitScope_Global, 0 };
+                AUParameterSet (nullptr, nullptr, &param, value, 0);
+            }
+        };
+        if (!std::strcmp (id, CLAP_EXT_TIMER_SUPPORT)) return &timers;
+        if (!std::strcmp (id, au::editExtension)) return &edits;
+        return nullptr;
+    }
+
     clap_host_t host {
         CLAP_VERSION, this, "Panel AU", "Modus Operandi", "https://github.com/Ted-juh/CEditor", "1",
-        [] (const clap_host_t*, const char*) -> const void* { return nullptr; },
+        extension,
         [] (const clap_host_t*) {}, [] (const clap_host_t*) {},
         [] (const clap_host_t* h) { static_cast<Unit*> (h->host_data)->callback.store (true); }
     };
@@ -38,9 +80,10 @@ struct Unit : AudioComponentPlugInInterface
 
     Unit() : AudioComponentPlugInInterface { openUnit, closeUnit, lookup, nullptr } {}
 
-    static OSStatus openUnit (void* ptr, AudioComponentInstance)
+    static OSStatus openUnit (void* ptr, AudioComponentInstance instance)
     {
         auto& u = *static_cast<Unit*> (ptr);
+        u.audioUnit = instance;
         auto* f = static_cast<const clap_plugin_factory_t*> (probeFactory (CLAP_PLUGIN_FACTORY_ID));
         auto* d = f->get_plugin_descriptor (f, 0);
         if (!d) return kAudioUnitErr_FailedInitialization;
@@ -56,6 +99,10 @@ struct Unit : AudioComponentPlugInInterface
         u.timer = CFRunLoopTimerCreate (nullptr, CFAbsoluteTimeGetCurrent(), 1.0 / 30, 0, 0,
             [] (CFRunLoopTimerRef, void* data) {
                 auto& unit = *static_cast<Unit*> (data);
+                if (unit.tickingView)
+                    if (auto* timers = static_cast<const clap_plugin_timer_support_t*> (
+                            unit.player->get_extension (unit.player, CLAP_EXT_TIMER_SUPPORT)))
+                        timers->on_timer (unit.player, 1);
                 if (unit.callback.exchange (false)) unit.player->on_main_thread (unit.player);
             }, &context);
         if (!u.timer) return kAudioUnitErr_FailedInitialization;
@@ -67,6 +114,7 @@ struct Unit : AudioComponentPlugInInterface
     {
         auto* u = static_cast<Unit*> (ptr);
         if (u->timer) { CFRunLoopTimerInvalidate (u->timer); CFRelease (u->timer); }
+        au::closeView (u->view);
         stop (u);
         if (u->player) u->player->destroy (u->player);
         delete u;
@@ -182,6 +230,11 @@ struct Unit : AudioComponentPlugInInterface
         bool canSet = false;
         switch (key)
         {
+            case kAudioUnitProperty_CocoaUI:
+            case au::panelView:
+                if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+                bytes = key == au::panelView ? sizeof (CFTypeRef) : sizeof (AudioUnitCocoaViewInfo);
+                break;
             case kAudioUnitProperty_ParameterList:
                 bytes = scope == kAudioUnitScope_Global ? UInt32 (u->controls.size() * sizeof (UInt32)) : 0;
                 break;
@@ -216,6 +269,15 @@ struct Unit : AudioComponentPlugInInterface
         *size = bytes;
         switch (key)
         {
+            case kAudioUnitProperty_CocoaUI:
+                return au::viewInfo (*static_cast<AudioUnitCocoaViewInfo*> (out));
+            case au::panelView:
+            {
+                u->creatingView = true;
+                auto status = au::createView (u->view, u->player, *static_cast<CFTypeRef*> (out));
+                u->creatingView = false;
+                return status;
+            }
             case kAudioUnitProperty_ClassInfo: return u->savePreset (static_cast<CFPropertyListRef*> (out));
             case kAudioUnitProperty_ParameterList:
                 if (bytes)

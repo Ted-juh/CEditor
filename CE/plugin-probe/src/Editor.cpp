@@ -1,4 +1,12 @@
 #include "Editor.h"
+#ifdef PANEL_AU
+ #include "AuCocoa.h"
+ namespace probe {
+    void attachCocoa (void*, void*);
+    void showCocoa (void*, bool);
+    void detachCocoa (void*);
+ }
+#endif
 #ifdef BAKED_PANEL
  #include "PanelHost.h"
  #include <optional>
@@ -25,6 +33,8 @@ const char* Editor::api()
 {
 #ifdef _WIN32
     return CLAP_WINDOW_API_WIN32;
+#elif defined(PANEL_AU)
+    return CLAP_WINDOW_API_COCOA;
 #else
     return CLAP_WINDOW_API_X11;
 #endif
@@ -67,6 +77,8 @@ struct Window final : Editor
     bool ready = false;
 #ifdef _WIN32
     HWND child = nullptr;
+#elif defined(PANEL_AU)
+    void* child = nullptr;
 #else
     GtkWidget* child = nullptr;
 #endif
@@ -83,8 +95,11 @@ struct Window final : Editor
     ~Window() override
     {
         if (timer != CLAP_INVALID_ID) timers->unregister_timer (host, timer);
+#ifdef PANEL_AU
+        if (child) detachCocoa (child);
+#endif
         view.reset();
-#ifndef _WIN32
+#ifdef __linux__
         if (child)
         {
             gtk_widget_destroy (child);
@@ -107,6 +122,11 @@ struct Window final : Editor
         if (!SetParent (handle, static_cast<HWND> (parent.win32)) && GetLastError() != ERROR_SUCCESS) return false;
         child = handle;
         return MoveWindow (child, 0, 0, width, height, TRUE) != 0;
+#elif defined(PANEL_AU)
+        if (!parent.cocoa) return false;
+        child = view->getViewHandle();
+        attachCocoa (child, parent.cocoa);
+        return true;
 #else
         if (!parent.x11 || !GDK_IS_X11_DISPLAY (gdk_display_get_default())) return false;
         if (child)
@@ -127,7 +147,7 @@ struct Window final : Editor
 
     void* nativeWidget (bool gtk) override
     {
-       #ifdef _WIN32
+       #if defined(_WIN32) || defined(PANEL_AU)
         (void) gtk;
         return child;
        #else
@@ -149,6 +169,8 @@ struct Window final : Editor
         if (!visible) resetDrag();
 #ifdef _WIN32
         ShowWindow (child, visible ? SW_SHOWNA : SW_HIDE);
+#elif defined(PANEL_AU)
+        showCocoa (child, visible);
 #else
         if (visible) gtk_widget_show_all (child);
         else gtk_widget_hide (child);
@@ -176,6 +198,19 @@ struct Window final : Editor
     {
         if (auto* state = static_cast<const clap_host_state_t*> (host->get_extension (host, CLAP_EXT_STATE)))
             state->mark_dirty (host);
+    }
+
+    void gesture (baked::Parameter& param, bool begin)
+    {
+       #ifdef PANEL_AU
+        if (auto* edits = static_cast<const au::Edits*> (host->get_extension (host, au::editExtension)))
+        {
+            edits->gesture (host, param.info.id, begin);
+            return;
+        }
+       #endif
+        if (begin) param.edits.begin();
+        else if (param.edits.finish()) requestFlush();
     }
 
     void load (choc::ui::WebView& browser)
@@ -211,8 +246,7 @@ struct Window final : Editor
                         for (auto& param : player.parameters)
                             if (param.path == baked::field (data, "path"))
                             {
-                                if (op == "beginGesture") param.edits.begin();
-                                else if (param.edits.finish()) requestFlush();
+                                gesture (param, op == "beginGesture");
                                 break;
                             }
                     }
@@ -240,8 +274,7 @@ struct Window final : Editor
                     if (key != param.key) continue;
                     if (event == "paramGesture")
                     {
-                        if (baked::field (data, "phase") == "begin") param.edits.begin();
-                        else if (param.edits.finish()) requestFlush();
+                        gesture (param, baked::field (data, "phase") == "begin");
                     }
                     else if (auto* field = data.find ("value"))
                     {
@@ -249,6 +282,13 @@ struct Window final : Editor
                         if (!std::isfinite (value)) return {};
                         auto sent = float (param.constrain (value));
                         own[param.info.id] = param.constrain (sent);
+                       #ifdef PANEL_AU
+                        if (auto* edits = static_cast<const au::Edits*> (host->get_extension (host, au::editExtension)))
+                        {
+                            edits->value (host, param.info.id, sent);
+                            break;
+                        }
+                       #endif
                         param.edits.publish (sent);
                         requestFlush();
                     }
