@@ -457,9 +457,14 @@ struct DeviceService::Impl
                 auto row = fields ({{"name", text (test.asObject(), "name")}, {"ok", true}});
                 try { checkVector (profile, test.asObject()); ++passed; }
                 catch (const std::exception& e) { row.set ("ok", false); row.set ("error", e.what()); }
+                row.set ("kind", text (test.asObject(), "kind", "parameter"));
+                row.set ("passed", required (row, "ok"));
                 tests.emplace_back (row);
             }
+            // Keep the original tests/ok fields for clients and supply the Advanced screen's report.
             result.set ("tests", tests);
+            result.set ("total", int (tests.size()));
+            result.set ("results", tests);
             result.set ("passed", passed);
             result.set ("ok", passed == int (tests.size()));
         }
