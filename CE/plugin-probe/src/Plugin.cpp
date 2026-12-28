@@ -350,6 +350,8 @@ const clap_plugin_factory_t factory {
            #ifdef PANEL_ENGINES
             [] (const clap_plugin_t* p, double rate, uint32_t, uint32_t)
             {
+                if (!std::isfinite (rate) || rate <= 0) return false;
+                instance (p).sampleRate = rate;
                 instance (p).transport.interval = rate / 30;
                 return true;
             },

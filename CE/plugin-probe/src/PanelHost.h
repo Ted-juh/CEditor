@@ -162,7 +162,7 @@ struct Engines
     bool restored = false, notifyPage = false;
     virtual void receive (std::string_view, const cv::Value&) = 0;
     virtual void dispatch (bool closed, Position) = 0;
-    virtual void drain (const clap_output_events_t*) noexcept = 0;
+    virtual void drain (const clap_output_events_t*, double blockMs) noexcept = 0;
     static std::unique_ptr<Engines> create (const cv::Value&, std::deque<Parameter>&);
 };
 #endif
@@ -192,6 +192,7 @@ struct Instance
 
    #ifdef PANEL_ENGINES
     Transport transport;
+    double sampleRate = 48000;
     Position position;
     std::unique_ptr<Engines> engines;
     const clap_host_timer_support_t* timerHost = nullptr;
@@ -296,7 +297,7 @@ struct Instance
                  const clap_event_transport_t* pos = nullptr)
     {
        #ifdef PANEL_ENGINES
-        if (frames && out) engines->drain (out);
+        if (frames && out) engines->drain (out, 1000.0 * frames / sampleRate);
        #endif
         bool retry = false;
         for (auto& param : parameters)
