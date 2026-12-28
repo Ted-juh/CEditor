@@ -268,6 +268,26 @@ private:
     (ported: was the old framework processor's callback lock.) */
 std::mutex callbackLock;
 
+// Take the lock only for the hand-off. A slow editor build or state change must
+// leave the audio thread free to publish dry effects or silent instruments.
+struct ProcessorControl
+{
+    explicit ProcessorControl (std::atomic<bool>& flag) : active (flag)
+    {
+        const std::scoped_lock lock (callbackLock);
+        previous = active.exchange (true, std::memory_order_acq_rel);
+    }
+
+    ~ProcessorControl()
+    {
+        const std::scoped_lock lock (callbackLock);
+        active.store (previous, std::memory_order_release);
+    }
+
+    std::atomic<bool>& active;
+    bool previous;
+};
+
 class WorkerAudioThread final : public WorkerThread
 {
 public:
@@ -283,6 +303,8 @@ public:
         for (auto& row : floatStorage) floatRows.push_back (row.data());
         for (auto& row : doubleStorage) doubleRows.push_back (row.data());
         midi.reserve (4096, static_cast<int> (config.maxMidiBytes + 512));
+        releases.reserve (4096, 4096 * 3);
+        resumed.reserve (8192, midi.byteCapacity() + releases.byteCapacity());
         midiOut.reserve (4096, static_cast<int> (config.maxMidiBytes + 512));
         changes.reserve (config.maxParameterEvents);
         const auto& parameters = processor.parameters();
@@ -437,6 +459,21 @@ private:
         if (useDouble) call.f64 = doubleRows.data();
         else call.f32 = floatRows.data();
         call.midiIn = &midi;
+        if (! releases.empty())
+        {
+            resumed.clear();
+            if (releases.overflowed())
+            {
+                for (int channel = 1; channel <= 16; ++channel)
+                    for (int cc : { 120, 64, 66, 69, 123 })
+                        resumed.controller (0, channel, cc, 0);
+            }
+            else
+                resumed.addAll (releases);
+            resumed.addAll (midi);
+            releases.clear();
+            call.midiIn = &resumed;
+        }
         call.midiOut = &midiOut;
         call.parameters = { changes.data(), changes.size() };
         call.transport = transportOf (header);
@@ -505,6 +542,14 @@ private:
 
     void publishSuspended (const BlockView& block, BlockHeader& header, std::uint64_t sequence)
     {
+        // A key or pedal released while the editor opens must not stick.
+        // Deliver releases before any new attacks in the first resumed block.
+        if (header.inputMidiBytes != 0
+            && decodeMidi ({ block.inputMidiCapacity().data(), header.inputMidiBytes }, midi, header.numFrames))
+            for (const auto event : midi)
+                if (conspire::perf::isMidiRelease (event.data, event.size))
+                    releases.add (0, event.data, event.size);
+
         for (std::uint32_t channel = 0; channel < header.numOutputChannels; ++channel)
         {
             auto* output = block.outputChannel (channel);
@@ -533,7 +578,7 @@ private:
     std::vector<std::vector<double>> doubleStorage;
     std::vector<float*> floatRows;
     std::vector<double*> doubleRows;
-    cr::MidiEvents midi, midiOut;
+    cr::MidiEvents midi, midiOut, releases, resumed;
     std::vector<worker::ParameterChange> changes;
     std::vector<float> lastParameterValues;
     std::vector<bool> midiControllerParameters;
@@ -548,8 +593,8 @@ private:
 class WorkerEditorController
 {
 public:
-    explicit WorkerEditorController (HostedPlugin& processorToUse)
-        : processor (processorToUse) {}
+    WorkerEditorController (HostedPlugin& processorToUse, std::atomic<bool>& active)
+        : processor (processorToUse), processorControlActive (active) {}
 
     enum class State : int { idle = 0, opening, ready, failed };
 
@@ -798,7 +843,7 @@ private:
         // On the prewarm path the parent is HWND_MESSAGE; on a cold explicit open it is
         // the Hostage peer. Both make a child with no taskbar button or foreground claim.
         frame = std::make_unique<Frame> (*this);
-        const std::scoped_lock lock (callbackLock);
+        const ProcessorControl control (processorControlActive);
         if (! frame->build (parentWindow))
         {
             frame.reset();
@@ -892,6 +937,7 @@ private:
     }
 
     HostedPlugin& processor;
+    std::atomic<bool>& processorControlActive;
     std::unique_ptr<Frame> frame;            // message thread only
     std::int64_t frameHostWindow = 0;        // message thread only: which Hostage window it is in
     std::atomic<State> state { State::idle };
@@ -1430,15 +1476,7 @@ private:
     {
         invokeMessageThread ([&]
         {
-            {
-                const std::scoped_lock lock (callbackLock);
-                processorControlActive.store (true, std::memory_order_release);
-            }
-            const ScopeGuard resumeAudio { [this]
-            {
-                const std::scoped_lock lock (callbackLock);
-                processorControlActive.store (false, std::memory_order_release);
-            } };
+            const ProcessorControl control (processorControlActive);
             function();
         }, pickUpMs, false);
     }
@@ -1722,7 +1760,7 @@ int main (int argc, char* argv[])
 
     std::atomic<bool> quit { false };
     std::atomic<bool> processorControlActive { false };
-    WorkerEditorController editor (*processor);
+    WorkerEditorController editor (*processor, processorControlActive);
     HostParameterRevisions hostRevisions (processor->parameters().size());
     WorkerAudioThread audio (*processor, mapping, processorControlActive, hostRevisions);
     WorkerControlThread commands (*processor, control, editor, generation,
