@@ -1,7 +1,7 @@
 # Exporting a panel as CLAP
 
 CONspire builds the player in [CE/plugin-probe](../CE/plugin-probe/CMakeLists.txt).
-The CLAP target is `PanelProbe_clap`. The same project builds the VST3 wrapper,
+The CLAP target is `PanelProbe_clap`. The same project builds the VST3 (our own adapter over the same CLAP code),
 the LV2 module and the standalone. HoSTage's ability to host Audio Units on
 macOS is independent of the Windows installer’s four export formats.
 

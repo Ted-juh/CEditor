@@ -63,7 +63,7 @@ quirk of the validator.
 | --- | --- | --- |
 | the build itself | No Linux plug-in could be linked: the scripting library and Lua were not position-independent. | `CMakeLists.txt` (`POSITION_INDEPENDENT_CODE`) |
 | clap-validator `state-reproducibility-*` | After a project reload the host was never told to re-read parameter values. A DAW would keep showing defaults over a correctly restored state. | `PluginProcessor.h` `setStateInformation` |
-| clap-validator `param-conversions` | Choice labels with any non-ASCII character (`Up · keep low+high`) converted from text to the first choice. | vendored CLAP wrapper, see its `VENDORED.md` |
+| clap-validator `param-conversions` | Choice labels with any non-ASCII character (`Up · keep low+high`) converted from text to the first choice. | the CLAP-to-VST3 wrapper vendored at the time; the VST3 is now our own adapter, `CE/plugin-probe/src/vst3` |
 | clap-validator `features-categories` | No main CLAP category, which CLAP requires. | `CMakeLists.txt` (`audio-effect`, matching the VST3's `Fx`) |
 | pluginval, LV2 | A crash, and after a first fix a hang. Script engines were created and destroyed on the host's thread and used on the plug-in's message thread, so every JavaScript call failed with "stack overflow" (1.1 million lines in the player log), and teardown raced a timer. | `PluginProcessor.h` `onMessageThread` |
 

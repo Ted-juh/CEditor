@@ -7,16 +7,18 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty" CACHE PATH "Directory with clap, clap-wrapper and vst3sdk")
+set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty" CACHE PATH "Directory with clap and vst3sdk")
 set(CLAP_SDK_ROOT "${SDK_DIR}/clap" CACHE PATH "CLAP SDK")
 set(VST3_SDK_ROOT "${SDK_DIR}/vst3sdk" CACHE PATH "VST3 3.8.0 build 66")
-foreach(file IN ITEMS "${CLAP_SDK_ROOT}/include/clap/clap.h" "${VST3_SDK_ROOT}/pluginterfaces/base/funknown.h"
-                      "${VST3_SDK_ROOT}/public.sdk/source/vst/vstcomponent.cpp" "${SDK_DIR}/clap-wrapper/CMakeLists.txt")
+foreach(file IN ITEMS "${CLAP_SDK_ROOT}/include/clap/clap.h" "${VST3_SDK_ROOT}/pluginterfaces/vst/ivstcomponent.h")
     if(NOT EXISTS "${file}")
         message(FATAL_ERROR "Missing ${file}. Set SDK_DIR as described in README.md.")
     endif()
 endforeach()
-add_subdirectory("${SDK_DIR}/clap-wrapper" wrapper)
+if(NOT TARGET clap)
+    add_library(clap INTERFACE)
+    target_include_directories(clap INTERFACE "${CLAP_SDK_ROOT}/include")
+endif()
 add_library(probe-core STATIC src/Plugin.cpp)
 target_include_directories(probe-core PUBLIC src)
 target_link_libraries(probe-core PUBLIC clap)
@@ -75,22 +77,7 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
     endif()
     target_compile_definitions(probe-core PRIVATE BAKED_PANEL=1)
 endif()
-make_clapfirst_plugins(
-    TARGET_NAME PanelProbe
-    IMPL_TARGET probe-core
-    OUTPUT_NAME "${PANEL_NAME}"
-    ENTRY_SOURCE "src/Entry.cpp"
-    BUNDLE_IDENTIFIER "${PANEL_ID}"
-    BUNDLE_VERSION ${PANEL_VERSION}
-    COPY_AFTER_BUILD FALSE
-    WINDOWS_FOLDER_VST3 TRUE
-    PLUGIN_FORMATS CLAP VST3
-    ASSET_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins")
-
-if(MINGW)
-    # The module inside a Windows bundle has the bundle's name, without MinGW's lib prefix.
-    set_target_properties(PanelProbe_vst3 PROPERTIES PREFIX "")
-endif()
+include(cmake/PanelPlugins.cmake)
 
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND CE_VST_PANEL_PATH))
     if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
@@ -180,6 +167,11 @@ if(WIN32)
     target_include_directories(vst3-test PRIVATE "${VST3_SDK_ROOT}")
     add_dependencies(vst3-test PanelProbe_vst3)
     add_test(NAME VST3Factory COMMAND vst3-test WORKING_DIRECTORY "$<TARGET_FILE_DIR:PanelProbe_vst3>")
+
+    add_executable(vst3-host-test tests/Vst3HostTest.cpp)
+    target_include_directories(vst3-host-test PRIVATE "${VST3_SDK_ROOT}")
+    add_dependencies(vst3-host-test PanelProbe_vst3)
+    add_test(NAME VST3Host COMMAND vst3-host-test "$<TARGET_FILE:PanelProbe_vst3>")
 else()
     target_sources(plugin-test PRIVATE src/Entry.cpp)
     target_link_libraries(plugin-test PRIVATE probe-core)
@@ -189,6 +181,9 @@ add_test(NAME Dependencies COMMAND "${CMAKE_COMMAND}"
     "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}" "-DCACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
     "-DCLAP_FILE=$<TARGET_FILE:PanelProbe_clap>" "-DVST3_FILE=$<TARGET_FILE:PanelProbe_vst3>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
+# The VST3 is our own adapter: nothing outside CE/thirdparty may name the wrapper library again.
+add_test(NAME NoClapWrapper COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}/../.."
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoClapWrapper.cmake")
 configure_file(THIRD_PARTY_NOTICES.txt plugins/THIRD_PARTY_NOTICES.txt COPYONLY)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND WebKit_webkit2gtk-4.1_VERSION VERSION_GREATER_EQUAL 2.40)
@@ -196,4 +191,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND WebKit_webkit2gtk-4.1_VERSION VERSION_
     target_link_libraries(window-test PRIVATE probe-core PkgConfig::WebKit)
     add_test(NAME Window COMMAND window-test)
     set_tests_properties(Window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+
+    # The VST3 in a small GTK host; with DISPLAY it opens the editor too.
+    add_executable(vst3-host-test tests/Vst3HostTest.cpp)
+    target_include_directories(vst3-host-test PRIVATE "${VST3_SDK_ROOT}")
+    target_link_libraries(vst3-host-test PRIVATE PkgConfig::WebKit ${CMAKE_DL_LIBS})
+    add_dependencies(vst3-host-test PanelProbe_vst3)
+    add_test(NAME VST3Host COMMAND vst3-host-test "$<TARGET_FILE:PanelProbe_vst3>")
+    set_tests_properties(VST3Host PROPERTIES TIMEOUT 90)
 endif()

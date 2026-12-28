@@ -233,7 +233,7 @@ panel smaller or the editor's preview truer.
 
 ## 8. Plugin formats, hosting, validation, build
 
-- [free-audio/clap-wrapper](https://github.com/free-audio/clap-wrapper) — wraps a CLAP into VST3, AUv2, AUv3, AAX and standalone; MIT with Apache 2.0 for the AUv2 part (verified). The player already exports four formats through JUCE plus `clap-juce-extensions`; if the JUCE licence or an AU build ever becomes the obstacle, this is the other path: build CLAP once, wrap the rest.
+- free-audio's CLAP wrapper library (github.com/free-audio) — wraps a CLAP into VST3, AUv2, AUv3, AAX and standalone; MIT with Apache 2.0 for the AUv2 part (verified). The player already exports four formats through JUCE plus `clap-juce-extensions`; if the JUCE licence or an AU build ever becomes the obstacle, this is the other path: build CLAP once, wrap the rest.
 - [pluginval](https://github.com/Tracktion/pluginval) — GPLv3 (verified), headless, strictness 1–10, active in 2026. Run at level 5 on every exported format in CI; the `panel-export-pipeline-plan.md` has no validation step.
 - Steinberg's `validator` from the [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) — the SDK's `LICENSE.txt` now reads MIT (verified on the second pass), so the validator and the SDK's own test host are free to run in CI and free to link.
 - [Pamplejuce](https://github.com/sudara/pamplejuce) — the reference CI for JUCE 8: Catch2, pluginval, Azure Trusted Signing, notarisation, three-platform matrix (verified). Not a dependency, a crib for `.github/workflows/`.

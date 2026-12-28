@@ -36,7 +36,7 @@ class MidiInput
 public:
     bool accept (const clap_event_header_t& h) noexcept
     {
-        // The VST3 wrapper sends note events even on a MIDI 1 port.
+        // A host can send note events even on a MIDI 1 port.
         // Preserve a zero-velocity note-on as a note-on in MIDI 1.
         if ((h.type == CLAP_EVENT_NOTE_ON || h.type == CLAP_EVENT_NOTE_OFF)
             && h.size >= sizeof (clap_event_note_t))
