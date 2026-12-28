@@ -49,6 +49,8 @@ int main()
 
     EditorFrame frame;
     check (frame.create (0, 320, 240, "EditorFrameWorks"), "a frame of its own is made, 320x240");
+    // A window manager enforces the fixed-size hints set by setSize otherwise.
+    frame.setResizable (true);
     std::vector<std::pair<int, int>> heard;
     frame.onResized = [&heard] (int w, int h) { heard.emplace_back (w, h); };
     const auto settle = [&]
