@@ -21,27 +21,25 @@ Windows only for now, and unsigned — see [RELEASE-NOTES.md](RELEASE-NOTES.md) 
 ## Architecture
 
 - **Svelte** — all UI (editor + runtime components)
-- **JUCE 8** — backend engine (audio, MIDI, ValueTree data model, plugin formats)
-- **WebView2** — bridges the Svelte UI to the JUCE backend
+- **Our own C++** — the programs (`CE/conspire`, `CE/hostage`, ...) and shared libraries
+  (`CE/core`), on choc (window and web view), libremidi (MIDI) and the CLAP/VST3 SDKs
+- **A web view** — WebView2 on Windows, WebKitGTK on Linux, bridging the Svelte UI to the C++
 - **Vite** — development server with hot reload
 - **Panel scripting** — Lua, JavaScript, TypeScript, Python, C++, C# and Java, each stored
   and run in the language it was written in. One shared API across all of them; see the
   [scripting manual](docs/scripting-manual.md) and the [docs index](docs/README.md).
 
-The editor UI runs entirely in Svelte. JUCE handles the non-visual backend: MIDI, file I/O, undo management, and plugin compilation. Communication between the two happens via a native bridge over JUCE's `WebBrowserComponent`.
+The editor UI runs entirely in Svelte. The C++ handles the non-visual backend: MIDI, files and
+device profiles. The page reaches it through `window.__conspire__` (`CE/conspire/src/Bridge.cpp`).
 
 ## Project Structure
 
 ```
-CE/src/                      C++ backend (JUCE)
-  Main.cpp                   Application entry point
-  MainWindow.h               Window hosting the WebView
-  WebViewHost.h/.cpp         WebBrowserComponent wrapper
-  ValueTreeBridge*.h/.cpp    C++ <-> JS bridge over ValueTree
-  Scripting/                 Script engines (Lua, JS, Python) + the native-handler ABI
-  DeviceProfile/             The device profile engine: parameters, dumps, MIDI-CI
-  Player/                    Runtime that plays an exported panel, and the value layer
-  Export/                    Export identity shared with the exporter scripts
+CE/conspire/                 CONspire, the editor (Main.cpp, Bridge.cpp, Session.cpp, ...)
+CE/hostage/                  HoSTage, the host, with its plug-in scanner and worker
+CE/informant/                INFOrmant          CE/interrogator/   Interrogator
+CE/forger/                   Forger             CE/plugin-probe/   the exported plug-in and player
+CE/core/                     Shared libraries: value, base, midi, osc, deviceprofile, scripting, ...
 
 CE/web/src/                  Svelte frontend
   CE_Application/            Editor application (layout, panels, menus, tools, scripting)
@@ -58,10 +56,9 @@ not in a folder of its own.
 
 - **Git** — [git-scm.com](https://git-scm.com/)
 - **Node.js** (v20+) — [nodejs.org](https://nodejs.org/)
-- **CMake** (3.24+) — [cmake.org](https://cmake.org/)
+- **CMake** (3.25+) — [cmake.org](https://cmake.org/)
 - **Visual Studio 2022+** (Windows) with the "Desktop development with C++" workload
-- **JUCE 8.0.7** — included in the repo under `JUCE/`
-- **WebView2 SDK** — included in the repo under `CE/thirdparty/webview2/`
+- **Linux:** `libgtk-3-dev libwebkit2gtk-4.1-dev libasound2-dev`
 
 ### Clone and Setup
 
@@ -122,7 +119,7 @@ The setup executable is written to `build/hostage-windows-package/installer`.
 
 ### Running in Development
 
-You need two things running side by side: the Vite dev server (serves the Svelte UI with hot reload) and the JUCE application (the native window with WebView).
+You need two things running side by side: the Vite dev server (serves the Svelte UI with hot reload) and CONspire (the native window with the web view).
 
 **Terminal 1 — Start the Svelte dev server:**
 ```bash
@@ -136,15 +133,16 @@ This starts Vite on `http://localhost:5173`. Keep this running.
 # Recommended (handles VS developer environment + deterministic config)
 powershell -ExecutionPolicy Bypass -File ./tools/scripts/build-native.ps1 -Configuration Debug
 
-# Alternative preset-based flow
+# Alternative preset-based flow (needs `npm run build:informant` in CE/web first)
 cmake --preset native
 cmake --build --preset native-debug
 
-# Run
-./build/native/CONspire_artefacts/Debug/CONspire.exe
+# Run, showing the dev server's page
+set CONSPIRE_DEV_URL=http://localhost:5173
+./build/native/CE/conspire/Debug/CONspire.exe
 ```
 
-The JUCE application opens a window that loads the Svelte UI from the Vite dev server. You can also open `http://localhost:5173` directly in your browser for UI-only development (runs with mock data, no C++ backend).
+CONspire opens a window that loads the Svelte UI from the Vite dev server. You can also open `http://localhost:5173` directly in your browser for UI-only development (runs with mock data, no C++ backend).
 
 ### Development Workflow
 
@@ -152,7 +150,7 @@ The JUCE application opens a window that loads the Svelte UI from the Vite dev s
 |---|---|
 | Svelte UI (`CE/web/src/`) | Just save the file — Vite hot reloads instantly |
 | CSS / styling | Same — instant hot reload |
-| C++ backend (`CE/src/`) | Rebuild with `powershell -ExecutionPolicy Bypass -File ./tools/scripts/build-native.ps1 -Configuration Debug`, then restart the app |
+| C++ (`CE/conspire/`, `CE/core/`, ...) | Rebuild with `powershell -ExecutionPolicy Bypass -File ./tools/scripts/build-native.ps1 -Configuration Debug`, then restart the app |
 | CMakeLists.txt | Re-run `cmake --preset native`, then rebuild |
 | package.json (new npm dependency) | Run `cd CE/web && npm install`, then restart Vite |
 
@@ -160,14 +158,10 @@ The JUCE application opens a window that loads the Svelte UI from the Vite dev s
 
 ```
 CONspire/
-  JUCE/                      JUCE 8.0.7 (pre-installed, do not modify)
   CE/
-    thirdparty/
-      webview2/              WebView2 SDK (pre-installed)
-      clap-juce-extensions/  Vendored CLAP wrapper (the .clap build of the player)
-    src/                     C++ backend source (see the tree above)
+    thirdparty/              Vendored libraries (choc, libremidi, CLAP, VST3, sqlite, ...)
+    conspire/ hostage/ ...   The programs and CE/core, the shared libraries (see the tree above)
     dpd/                     Device profile schema, codecs and profile tooling
-    include/                 Native app assets
     web/                     Svelte frontend
       src/
         CE_Application/      Editor app (layout, menus, panels, tools, scripting, bridge)
@@ -177,7 +171,7 @@ CONspire/
       vite.config.js         Vite configuration
   docs/                      User-facing docs — start at docs/README.md
     design/                  Design records for the editor and its tooling
-  CMakeLists.txt             CMake build configuration
+  CMakeLists.txt             Builds every program and runs their tests
   build/                     Build output (gitignored)
   tools/
     installer/               Inno Setup script and installer assets
@@ -189,10 +183,9 @@ CONspire/
 ### Troubleshooting
 
 - **Vite not found / npm errors** — Make sure Node.js is installed and `npm install` was run in the `CE/web/` directory.
-- **CMake can't find JUCE** — The JUCE install is expected at `JUCE/lib/cmake/JUCE-8.0.7/`. Don't move or rename it.
+- **INFOrmant page is not built** — Run `npm run build:informant` in `CE/web` before configuring.
 - **`windows.h` missing during native build** — Build from a VS developer environment or use `tools/scripts/build-native.ps1` (it initializes `vcvars64.bat` automatically).
 - **Debug/Release confusion** — Use presets: `native-debug` and `native-release` build to `build/native`, so configuration is explicit.
-- **WebView2.h not found** — The WebView2 SDK should be at `CE/thirdparty/webview2/build/native/include/`. If missing, re-extract the NuGet package.
 - **App shows blank white window** — Make sure the Vite dev server is running on port 5173 before launching the app.
 - **Port 5173 in use** — Another Vite instance may be running. Kill it or check `CE/web/vite.config.js` for the port setting.
 
@@ -202,12 +195,11 @@ CONspire/
 2. Create a feature branch (`git checkout -b feature/my-feature`)
 3. Follow the folder structure conventions — UI code in `CE_Application/`, runtime components in `CE_Panel/`, etc.
    Property-panel hints and tooltips follow [docs/property-hints.md](docs/property-hints.md).
-4. Test in both the browser (`localhost:5173`) and the JUCE app
+4. Test in both the browser (`localhost:5173`) and the app
 5. Submit a pull request
 
 ## License
 
 CONspire is licensed under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)).
-AGPLv3 was chosen to match JUCE 8's free-tier license — the app and exported panels link JUCE, so
-distributing them requires AGPL compliance unless a commercial JUCE license is purchased
-(background in [docs/license-decision.md](docs/license-decision.md)).
+AGPLv3 was chosen to match JUCE 8's free-tier license, when the app and exported panels still
+linked JUCE; they no longer do (background in [docs/license-decision.md](docs/license-decision.md)).
