@@ -8,6 +8,8 @@
 
 #include "HostRuntime.h"
 #include "IsolatedPluginProxy.h"
+#include "ListenDevice.h"
+#include <cp/LinkSession.h>
 
 #include "Bridge.h"     // CE/conspire/src: the page bridge both programs use
 #include "Platform.h"   // CE/conspire/src: file dialogs and questions
@@ -172,6 +174,10 @@ public:
         log ("data in " + cb::utf8FromPath (options.dataDirectory));
         keyboardViewFile = options.dataDirectory / "keyboard-view.json";
         windowStateFile = options.dataDirectory / "window-state.json";
+       #if defined (HOSTAGE_PIPEWIRE_LISTEN)
+        options.listenDevice = makePipeWireListen();
+       #endif
+        options.joinLink = conspire::perf::joinAbletonLink;
         options.confirmRackChangesOnClose = true;
 
         options.askCueNetwork = [this] (const std::string& question, std::function<void (bool)> answer)
