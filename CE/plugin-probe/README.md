@@ -378,3 +378,9 @@ Unrelated device notifications leave an accepted standalone MIDI pairing
 open. The player compares both handles and native identities before
 requesting another mapping. A changed input still requires the shared
 device service to update the mapping.
+
+If the initial MIDI mapping fails, the standalone shows the device name
+and driver error. Release a busy port in the other application and press
+**Retry**, or choose a different available output. The player waits for
+confirmation before scheduling the startup read. Failed opens do not
+replace saved output settings or trigger a loop of automatic retries.

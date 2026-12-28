@@ -1053,6 +1053,6 @@ export function mapDeviceRole(role, profileId, options = {}) {
     selectedSyncDirection.set(payload.syncDirection);
   }
   if (options.persist !== false) persistDeviceSession(payload);
-  setDeviceRoleMapping(payload);
+  setDeviceRoleMapping(options.requestId ? { ...payload, requestId: options.requestId } : payload);
   getDeviceDiagnostics();
 }
