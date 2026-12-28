@@ -297,5 +297,9 @@ Omit the feature to read the full coverage object.
 `ce.device.setVariable(name, value, role)` and
 `ce.device.setTiming(name, ms, role)` change the native instance in memory.
 They leave the exported files unchanged. Profile messages use the updated
-variables. Timing is available to scripts and dump layout queries, but the
-native output queue does not yet enforce message spacing.
+variables. The native plugin queue applies each role's
+`minDelayBetweenMessagesMs` to profile writes and requests. The gap starts
+when the host accepts a packet. The next packet for that role waits until
+the first audio block at or after the deadline. The queue preserves order,
+so later packets also wait behind a delayed packet. Direct script MIDI has
+no gap of its own. A rejected packet stays queued for the next block.

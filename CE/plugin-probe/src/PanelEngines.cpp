@@ -72,7 +72,17 @@ struct Player final : Engines
     // Native device state is per instance and role, independent of control
     // defaults and DAW recall. Reads never send a query to the instrument.
     std::map<std::string, cv::Object> deviceState;
-    std::array<Bytes, 512> packets;
+    // Role clocks have stable addresses for the instance lifetime. Only the
+    // process thread touches their deadlines after publication.
+    std::map<std::string, double> nextSendMs;
+    double audioMs = 0;
+    struct Packet
+    {
+        Bytes bytes;
+        double* deadline = nullptr;
+        double gapMs = 0;
+    };
+    std::array<Packet, 512> packets;
     std::atomic<unsigned> published {}, released {};
     unsigned read = 0;
     cv::Object panelSettings, localSettings;
@@ -170,10 +180,18 @@ struct Player final : Engines
         }
     }
 
+    bool enqueueProfile (const Bytes& bytes, const std::string& role, const cv::Value& profile)
+    {
+        auto* timing = profile.find ("timing");
+        auto* gap = timing ? timing->find ("minDelayBetweenMessagesMs") : nullptr;
+        double ms = gap && gap->isNumber() ? std::clamp (gap->asNumber(), 0., 60000.) : 0.;
+        return enqueue (bytes, &nextSendMs[role], ms);
+    }
+
     // A script send can contain multiple messages (e.g. the four CCs of
     // sendRPN). Stage them in unused slots and publish only the complete
     // group. A malformed tail or a full queue must not leave half a write.
-    bool enqueue (const Bytes& bytes)
+    bool enqueue (const Bytes& bytes, double* deadline = nullptr, double gapMs = 0)
     {
         if (bytes.empty()) return false;
         auto slot = published.load();
@@ -181,7 +199,7 @@ struct Player final : Engines
         auto stage = [&] (Bytes message)
         {
             if (slot - start >= packets.size()) return false;
-            packets[slot++ % packets.size()] = std::move (message);
+            packets[slot++ % packets.size()] = { std::move (message), deadline, gapMs };
             return true;
         };
 
@@ -255,13 +273,19 @@ struct Player final : Engines
         enqueue (bytes);
     }
 
-    void drain (const clap_output_events_t* out) noexcept override
+    void drain (const clap_output_events_t* out, double blockMs) noexcept override
     {
+        // Keep output at frame zero, ahead of later automation in this block.
+        // Never sleep or consume a delayed packet before the host accepts it.
+        const double now = audioMs;
+        audioMs += blockMs;
         released.store (read);
         auto end = published.load();
         while (read != end)
         {
-            const auto& bytes = packets[read % packets.size()];
+            const auto& packet = packets[read % packets.size()];
+            if (packet.deadline && now < *packet.deadline) break;
+            const auto& bytes = packet.bytes;
             if (bytes.front() == 240)
             {
                 clap_event_midi_sysex_t e {};
@@ -277,6 +301,7 @@ struct Player final : Engines
                 std::copy (bytes.begin(), bytes.end(), e.data);
                 if (!out->try_push (out, &e.header)) break;
             }
+            if (packet.deadline) *packet.deadline = now + packet.gapMs;
             ++read;
         }
     }
@@ -461,7 +486,8 @@ struct Player final : Engines
                 using namespace conspire::device;
                 if (field (recipe, "kind") == "sysex")
                 {
-                    if (!enqueue (sysexBytes (profile->asObject(), def.asObject(), recipe.asObject(), value)))
+                    if (!enqueueProfile (sysexBytes (profile->asObject(), def.asObject(), recipe.asObject(), value),
+                                         target, *profile))
                         return false;
                 }
                 else
@@ -471,7 +497,7 @@ struct Player final : Engines
                     if (messages.empty() || messages.size() > packets.size() - (published.load() - released.load()))
                         return false;
                     for (auto cc : messages)
-                        if (!enqueue (Bytes (cc.begin(), cc.end()))) return false;
+                        if (!enqueueProfile (Bytes (cc.begin(), cc.end()), target, *profile)) return false;
                 }
                 deviceState[target].set (key, value);
                 return true;
@@ -795,7 +821,8 @@ struct Player final : Engines
             try
             {
                 if (auto* request = profileRequest (*profile, kind))
-                    enqueue (conspire::device::requestBytes (profile->asObject(), request->asObject()));
+                    enqueueProfile (conspire::device::requestBytes (profile->asObject(), request->asObject()),
+                                    "mainSynth", *profile);
             }
             catch (const std::exception& e)
             {
