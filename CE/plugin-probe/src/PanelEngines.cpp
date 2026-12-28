@@ -4,6 +4,7 @@
 #include "MidiInDecoder.h"
 #include "ControlChange.h"
 #include "Request.h"
+#include "Dump.h"
 #include "Wire.h"
 
 namespace baked
@@ -274,25 +275,51 @@ struct Player final : Engines
         }
     }
 
-    void requestDump (std::string kind)
+    const cv::Value* profileRequest (const cv::Value& profile, std::string kind) const
     {
-        auto* profile = devices.find ("mainSynth");
-        if (!profile) return;
         // As in startDeviceSync, an empty name selects the first startup request.
         if (kind.empty())
         {
-            auto* startup = profile->find ("startup");
+            auto* startup = profile.find ("startup");
             auto* sync = startup ? startup->find ("sync") : nullptr;
-            if (!sync || !sync->isArray() || sync->asArray().empty()) return;
+            if (!sync || !sync->isArray() || sync->asArray().empty()) return nullptr;
             kind = field (sync->asArray().front(), "request");
         }
-        auto* requests = profile->find ("requests");
-        if (kind.empty() || !requests || !requests->isArray()) return;
+        auto* requests = profile.find ("requests");
+        if (kind.empty() || !requests || !requests->isArray()) return nullptr;
         for (auto& request : requests->asArray())
+            if (field (request, "id") == kind) return &request;
+        return nullptr;
+    }
+
+    void receiveDump (const std::vector<int>& raw)
+    {
+        auto* profile = devices.find ("mainSynth");
+        if (!profile || !profile->find ("dumpDefinitions") || raw.back() != 0xf7) return;
+        std::string kind;
+        cv::Object values;
+        try
         {
-            if (field (request, "id") != kind) continue;
-            enqueue (conspire::device::requestBytes (profile->asObject(), request.asObject()));
+            Bytes packet (raw.begin(), raw.end());
+            values = conspire::device::dumpValues (profile->asObject(), packet, &kind);
+        }
+        catch (const std::exception&)
+        {
+            // Unrelated SysEx and failed checksums still reach onSysexIn.
             return;
+        }
+        InboundScope inbound (runtime);
+        cv::Object info;
+        info.set ("role", "mainSynth");
+        info.set ("kind", kind);
+        info.set ("values", values);
+        runtime.dispatchEvent ("onDumpReceived", "", info);
+        for (auto& [key, value] : values)
+        {
+            cv::Object parameter;
+            parameter.set ("parameter", key);
+            parameter.set ("value", value);
+            runtime.dispatchEvent ("onParameterReceived", "", parameter);
         }
     }
 
@@ -417,7 +444,11 @@ struct Player final : Engines
             runtime.dispatchEvent ("onCcIn", "", event);
         }
         for (auto& e : decoded.events) runtime.dispatchEvent (e.name, "", e.payload);
-        if (raw.front() == 0xf0) runtime.dispatchEvent ("onSysexIn", "", bytes);
+        if (raw.front() == 0xf0)
+        {
+            runtime.dispatchEvent ("onSysexIn", "", bytes);
+            receiveDump (raw);
+        }
     }
 
     cv::Value transportInfo (double bar = 0, double beat = 0) const
@@ -528,9 +559,26 @@ struct Player final : Engines
             if (kind == "controls") return controls;
             return {};
         };
+        cb.deviceQuery = [this] (const std::string& query, const cv::Value& payload) -> cv::Value
+        {
+            if (query != "answers") return {};
+            auto role = field (payload, "role");
+            auto* profile = devices.find (role.empty() ? "mainSynth" : role);
+            if (!profile) return {};
+            auto* request = profileRequest (*profile, field (payload, "request"));
+            if (!request) return {};
+            auto* response = request->find ("response");
+            return response ? field (*response, "dump") : field (*request, "expectedDump");
+        };
         cb.requestDump = [this] (const std::string& kind)
         {
-            try { requestDump (kind); }
+            auto* profile = devices.find ("mainSynth");
+            if (!profile) return;
+            try
+            {
+                if (auto* request = profileRequest (*profile, kind))
+                    enqueue (conspire::device::requestBytes (profile->asObject(), request->asObject()));
+            }
             catch (const std::exception& e)
             {
                 std::fprintf (stderr, "Panel dump request: %s\n", e.what());
