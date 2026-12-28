@@ -333,6 +333,21 @@ int main()
         check (listed, "the device service answers listMidiInputs");
     }
 
+    // The toolchain status runs languages.mjs as a child process and answers with what it printed;
+    // without node or the script, it says so at once.
+    {
+        Fixture f (root / "toolchains");
+        f.send ("toolchainStatus", cv::Value (cv::Object {}));
+        bool answered = false;
+        for (int i = 0; i < 3000 && ! answered; ++i)
+        {
+            f.session->poll();
+            for (auto& e : f.sent) if (e.name == "toolchainStatus") answered = true;
+            if (! answered) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        }
+        check (answered, "toolchainStatus answers");
+    }
+
     // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.
     {
         Fixture f (root / "quit");

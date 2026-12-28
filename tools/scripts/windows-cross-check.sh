@@ -27,6 +27,9 @@ EOF
 export WINEPREFIX="$out/wine"
 export WINEARCH=win64
 unset TMPDIR
+# Wine names files through the Linux locale: without UTF-8 a path with a letter outside ASCII
+# (the tests use one on purpose) cannot be made at all, and the tests fail for Wine's sake.
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
 if [[ -z ${XDG_RUNTIME_DIR:-} ]]; then
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     if [[ ! -d $XDG_RUNTIME_DIR ]]; then
@@ -78,7 +81,7 @@ if [[ $hostage == true ]]; then
     exit 0
 fi
 
-for project in plugin-probe informant; do
+for project in plugin-probe informant conspire; do
     if [[ $project == informant ]]; then
         (cd CE/web && npm run build:informant)
     fi

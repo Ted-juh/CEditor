@@ -15,7 +15,7 @@ endif()
 
 option (CB_BASE_TESTS "Build the base library's tests" ${PROJECT_IS_TOP_LEVEL})
 
-add_library (cb_base STATIC src/Files.cpp src/ProcessLock.cpp)
+add_library (cb_base STATIC src/Files.cpp src/ProcessLock.cpp src/Process.cpp)
 target_include_directories (cb_base PUBLIC include)
 target_compile_features (cb_base PUBLIC cxx_std_20)
 if (WIN32)
