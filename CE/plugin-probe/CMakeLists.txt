@@ -212,8 +212,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND WebKit_webkit2gtk-4.1_VERSION VERSION_
     # The VST3 in a small GTK host; with DISPLAY it opens the editor too.
     add_executable(vst3-host-test tests/Vst3HostTest.cpp)
     target_include_directories(vst3-host-test PRIVATE "${VST3_SDK_ROOT}")
-    target_link_libraries(vst3-host-test PRIVATE PkgConfig::WebKit ${CMAKE_DL_LIBS})
+    target_link_libraries(vst3-host-test PRIVATE PkgConfig::WebKit X11 ${CMAKE_DL_LIBS})
     add_dependencies(vst3-host-test PanelProbe_vst3)
     add_test(NAME VST3Host COMMAND vst3-host-test "$<TARGET_FILE:PanelProbe_vst3>")
-    set_tests_properties(VST3Host PROPERTIES TIMEOUT 90)
+    # The editor in a plain X11 window, as most Linux hosts give one, not a GtkSocket.
+    add_test(NAME VST3HostPlainX11 COMMAND vst3-host-test "$<TARGET_FILE:PanelProbe_vst3>" --plain-x11)
+    set_tests_properties(VST3Host VST3HostPlainX11 PROPERTIES TIMEOUT 90)
 endif()

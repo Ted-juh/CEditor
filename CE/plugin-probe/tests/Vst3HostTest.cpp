@@ -3,6 +3,11 @@
 // Linux with a display it opens the editor in a GtkSocket on a run loop of GLib's, turns the dial
 // from the page and checks the host hears one begin/perform/end edit. On Windows it pumps the
 // thread's messages, where the adapter's main-thread work arrives.
+//
+// `vst3-host-test <module> --plain-x11 [picture.png]` (Linux) instead opens any VST3's editor the
+// way Bitwig and REAPER do: in a plain X11 window made on the host's own X connection, not a
+// GtkSocket. It checks the editor's window fills the parent, shows more than a blank colour, and
+// follows the parent when the host resizes it; with a file name it also saves the screen there.
 #include <pluginterfaces/base/ipluginbase.h>
 #include <pluginterfaces/base/ibstream.h>
 #include <pluginterfaces/gui/iplugview.h>
@@ -22,13 +27,17 @@
  #include <gtk/gtkx.h>
  #include <webkit2/webkit2.h>
  #include <dlfcn.h>
+ #include <X11/Xlib.h>
+ #include <X11/Xutil.h>
 #endif
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -224,8 +233,129 @@ void iterate (int ms)
 }
 }
 
+#ifdef __linux__
+// The first window inside `parent`, and its size.
+bool childOf (Display* x, ::Window parent, int& width, int& height, bool& viewable)
+{
+    ::Window root, up, *children = nullptr;
+    unsigned count = 0;
+    if (!XQueryTree (x, parent, &root, &up, &children, &count) || count == 0) return false;
+    XWindowAttributes a {};
+    XGetWindowAttributes (x, children[0], &a);
+    XFree (children);
+    width = a.width;
+    height = a.height;
+    viewable = a.map_state == IsViewable;
+    return true;
+}
+
+// How many colours a grid over the window shows: a blank editor is one or two, a line of text on
+// a plain page about twenty, a panel well over a hundred. Only the part on
+// the screen can be read (a large editor runs past a small one).
+size_t coloursIn (Display* x, ::Window window, int width, int height)
+{
+    int left = 0, top = 0;
+    ::Window child;
+    XTranslateCoordinates (x, window, DefaultRootWindow (x), 0, 0, &left, &top, &child);
+    width = std::min (width, DisplayWidth (x, DefaultScreen (x)) - left);
+    height = std::min (height, DisplayHeight (x, DefaultScreen (x)) - top);
+    std::set<unsigned long> seen;
+    if (auto* image = XGetImage (x, window, 0, 0, unsigned (width), unsigned (height), AllPlanes, ZPixmap))
+    {
+        for (int y = 0; y < height; y += 5)
+            for (int i = 0; i < width; i += 5) seen.insert (XGetPixel (image, i, y));
+        XDestroyImage (image);
+    }
+    return seen.size();
+}
+
+int plainX11 (const char* path, const char* picture)
+{
+    if (!std::getenv ("DISPLAY") || !gtk_init_check (nullptr, nullptr))
+    {
+        std::cerr << "No display: editor not opened\n";
+        return 0;
+    }
+    auto* module = dlopen (path, RTLD_NOW | RTLD_LOCAL);
+    if (!module) std::cerr << dlerror() << "\n";
+    CHECK (module);
+    auto entry = reinterpret_cast<bool (*) (void*)> (dlsym (module, "ModuleEntry"));
+    auto exit = reinterpret_cast<bool (*)()> (dlsym (module, "ModuleExit"));
+    auto getFactory = reinterpret_cast<IPluginFactory* (*)()> (dlsym (module, "GetPluginFactory"));
+    CHECK (entry && exit && getFactory && entry (module));
+    auto* factory = getFactory();
+    PClassInfo info {};
+    CHECK (factory && factory->getClassInfo (0, &info) == kResultOk);
+    void* object = nullptr;
+    CHECK (factory->createInstance (info.cid, Vst::IComponent_iid, &object) == kResultOk);
+    auto* component = static_cast<Vst::IComponent*> (object);
+    CHECK (component->initialize (nullptr) == kResultOk);
+    auto* controller = query<Vst::IEditController> (component, Vst::IEditController_iid);
+
+    RunLoop loop;
+    Frame frame;
+    frame.loop = &loop;
+    auto* view = controller->createView (Vst::ViewType::kEditor);
+    CHECK (view && view->isPlatformTypeSupported (kPlatformTypeX11EmbedWindowID) == kResultTrue);
+    ViewRect size;
+    CHECK (view->getSize (&size) == kResultOk && size.getWidth() > 0 && size.getHeight() > 0);
+    CHECK (view->setFrame (&frame) == kResultOk);
+
+    // The host's window, on the host's own connection to the X server.
+    auto* x = XOpenDisplay (nullptr);
+    CHECK (x);
+    const int width = size.getWidth(), height = size.getHeight();
+    auto parent = XCreateSimpleWindow (x, DefaultRootWindow (x), 20, 20, unsigned (width), unsigned (height), 0, 0, 0);
+    XMapWindow (x, parent);
+    XSync (x, False);
+    CHECK (view->attached (reinterpret_cast<void*> (uintptr_t (parent)), kPlatformTypeX11EmbedWindowID) == kResultOk);
+
+    // Until the editor's window fills the parent and shows something; a page can take a while.
+    int w = 0, h = 0;
+    bool viewable = false;
+    size_t colours = 0;
+    for (int i = 0; i < 600; ++i)
+    {
+        iterate (100);
+        if (childOf (x, parent, w, h, viewable) && viewable && w == width && h == height
+            && (colours = coloursIn (x, parent, width, height)) > 64) break;
+    }
+    std::cerr << "  editor " << info.name << ": " << w << " x " << h << (viewable ? ", shown" : ", not shown")
+              << ", " << colours << " colours, in a parent of " << width << " x " << height << "\n";
+    CHECK (viewable && w == width && h == height);
+    CHECK (colours > 64);   // a line of text on a plain page is about twenty
+    if (picture)
+        CHECK (std::system ((std::string ("import -window root '") + picture + "'").c_str()) == 0);
+
+    // The host makes its window larger: the editor follows.
+    XResizeWindow (x, parent, unsigned (width + 60), unsigned (height + 40));
+    XSync (x, False);
+    for (int i = 0; i < 100 && !(childOf (x, parent, w, h, viewable) && w == width + 60 && h == height + 40); ++i) iterate (20);
+    std::cerr << "  after the host's resize: " << w << " x " << h << "\n";
+    CHECK (w == width + 60 && h == height + 40);
+
+    CHECK (view->removed() == kResultOk);
+    view->setFrame (nullptr);
+    view->release();
+    iterate (100);
+    XDestroyWindow (x, parent);
+    XCloseDisplay (x);
+    CHECK (component->terminate() == kResultOk);
+    controller->release();
+    component->release();
+    factory->release();
+    CHECK (exit());
+    std::cerr << "Editor shown in a plain X11 window\n";
+    return 0;
+}
+#endif
+
 int main (int argc, char** argv)
 {
+#ifdef __linux__
+    if (argc >= 3 && !std::strcmp (argv[2], "--plain-x11"))
+        return plainX11 (argv[1], argc >= 4 ? argv[3] : nullptr);
+#endif
     CHECK (argc == 2);
 #ifdef _WIN32
     auto module = LoadLibraryA (argv[1]);
