@@ -1,7 +1,7 @@
 # The panel scripting runtime with no framework under it (Modus Operandi plan, step 10.2):
 # ScriptRuntime, its timers, MIDI-in decoder and colour rules, and the language engines on it:
-# Lua (sol2), JavaScript (QuickJS, from choc), Python (CPython, optional) and the native-handler
-# loader (optional). CE/core/scripting/README.md says what is here and how it was checked.
+# Lua (sol2), JavaScript (QuickJS-ng from CE/thirdparty/quickjs, by its C API), Python (CPython,
+# optional) and the native-handler loader (optional). CE/core/scripting/README.md says what is here and how it was checked.
 #
 #   cmake -S CE/core/scripting -B build/scripting -G Ninja -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build/scripting
@@ -61,9 +61,10 @@ FetchContent_Declare (sol2
     GIT_TAG        v3.3.0)
 FetchContent_MakeAvailable (sol2)
 
-# QuickJS, as choc carries it (CE/thirdparty/choc/VENDORED.md).
-add_library (conspire_scripting_choc INTERFACE)
-target_include_directories (conspire_scripting_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
+# The QuickJS-ng engine, vendored (CE/thirdparty/quickjs/VENDORED.md).
+if (NOT TARGET conspire_quickjs)
+    add_subdirectory ("${THIRDPARTY}/quickjs" quickjs)
+endif()
 
 # ---------------------------------------------------------------------------------------------
 add_library (conspire_scripting STATIC
@@ -73,7 +74,7 @@ add_library (conspire_scripting STATIC
 target_include_directories (conspire_scripting PUBLIC src)
 target_compile_features (conspire_scripting PUBLIC cxx_std_20)
 target_compile_definitions (conspire_scripting PUBLIC CONSPIRE_SCRIPTING=1 SOL_ALL_SAFETIES_ON=1)
-target_link_libraries (conspire_scripting PUBLIC cv_value cb_base sol2::sol2 lua_static PRIVATE conspire_scripting_choc)
+target_link_libraries (conspire_scripting PUBLIC cv_value cb_base sol2::sol2 lua_static PRIVATE conspire_quickjs)
 find_package (Threads REQUIRED)
 target_link_libraries (conspire_scripting PUBLIC Threads::Threads)
 if (MSVC)

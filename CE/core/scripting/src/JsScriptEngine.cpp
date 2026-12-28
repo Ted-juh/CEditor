@@ -1,4 +1,4 @@
-// JsScriptEngine — JavaScript on QuickJS, as choc carries it (CE/thirdparty/choc/choc/javascript).
+// JsScriptEngine — JavaScript on QuickJS-ng (CE/thirdparty/quickjs, its VENDORED.md says why that one).
 //
 // ONE QuickJS runtime and context per panel, shared by every JavaScript script on it. Each script runs as
 // the body of a function, so what it declares is its own and two scripts can both define onClick;
@@ -15,14 +15,13 @@
 // built-in (Math, Array.prototype), `ce`, a function of the prelude. None of the 236 scripts in the
 // tree does any of these.
 //
-// The binding to QuickJS is at the bottom of this file, on QuickJS's own C API rather than choc's
-// wrapper: values cross as cv::Value with undefined and null kept apart from nothing else, a call
-// that runs past its time is interrupted, and an error arrives as its message. That file is
-// included here and nowhere else, since it holds the whole of QuickJS.
+// The binding to QuickJS is at the bottom of this file, on QuickJS's own C API (quickjs.h): values
+// cross as cv::Value with undefined and null kept apart from nothing else, a call that runs past its
+// time is interrupted, and an error arrives as its message.
 
 #include "ScriptRuntime.h"
 
-#include <choc/javascript/choc_javascript_QuickJS.h>
+#include <quickjs.h>
 
 #include <chrono>
 #include <cmath>
@@ -8007,10 +8006,6 @@ __ceOwnValues();
 // ------------------------------------------------------------------------------------------------
 // QuickJS, by its own C API.
 
-namespace qjs = choc::javascript::quickjs;
-// QuickJS's value macros (JS_UNDEFINED, JS_IsException, ...) name its types without a namespace.
-using namespace choc::javascript::quickjs;
-
 /** How long one call into the engine may run before it is interrupted, so `while (true) {}` in a
     handler cannot freeze the DAW (scripting-redesign §7 keep-list). Measured from the outermost
     call: a handler that calls back in through the host shares its caller's time. */
@@ -8026,13 +8021,13 @@ constexpr int kMaxDepth = 64;
 using Args = std::vector<cv::Value>;
 using NativeFn = std::function<cv::Value (const Args&)>;
 
-std::string jsText (qjs::JSContext* ctx, qjs::JSValueConst v)
+std::string jsText (JSContext* ctx, JSValueConst v)
 {
     std::size_t length = 0;
-    const char* chars = qjs::JS_ToCStringLen2 (ctx, &length, v, 0);
+    const char* chars = JS_ToCStringLen2 (ctx, &length, v, false);
     if (chars == nullptr) return {};
     std::string out (chars, length);
-    qjs::JS_FreeCString (ctx, chars);
+    JS_FreeCString (ctx, chars);
     return out;
 }
 
@@ -8040,22 +8035,22 @@ std::string jsText (qjs::JSContext* ctx, qjs::JSValueConst v)
     as one is a whole number, any other number a decimal one; a function is nothing (a value holds
     no code), and an object's members that are functions are left out, as JSON.stringify leaves
     them. An object is its own enumerable string keys, in the order JavaScript lists them. */
-cv::Value fromJs (qjs::JSContext* ctx, qjs::JSValueConst v, int depth = 0)
+cv::Value fromJs (JSContext* ctx, JSValueConst v, int depth = 0)
 {
-    using namespace qjs;
-    switch (JS_VALUE_GET_TAG (v))
+    switch (JS_VALUE_GET_NORM_TAG (v))
     {
         case JS_TAG_INT:     return cv::Value (static_cast<std::int64_t> (JS_VALUE_GET_INT (v)));
         case JS_TAG_BOOL:    return cv::Value (JS_VALUE_GET_BOOL (v) != 0);
         case JS_TAG_FLOAT64: return cv::Value (JS_VALUE_GET_FLOAT64 (v));
-        case JS_TAG_STRING:  return cv::Value (jsText (ctx, v));
+        case JS_TAG_STRING:
+        case JS_TAG_STRING_ROPE: return cv::Value (jsText (ctx, v));   // QuickJS-ng keeps a joined string as a rope
         case JS_TAG_OBJECT:  break;
         default:             return {};
     }
 
     if (depth > kMaxDepth || JS_IsFunction (ctx, v)) return {};
 
-    if (JS_IsArray (ctx, v) > 0)
+    if (JS_IsArray (v))
     {
         std::uint32_t length = 0;
         JSValue len = JS_GetPropertyStr (ctx, v, "length");
@@ -8102,9 +8097,8 @@ cv::Value fromJs (qjs::JSContext* ctx, qjs::JSValueConst v, int depth = 0)
 }
 
 /** A cv::Value as a JavaScript value. Nothing is undefined, as it always reached scripts here. */
-qjs::JSValue toJs (qjs::JSContext* ctx, const cv::Value& v, int depth = 0)
+JSValue toJs (JSContext* ctx, const cv::Value& v, int depth = 0)
 {
-    using namespace qjs;
     switch (v.type())
     {
         case cv::Value::Type::null:    return JS_UNDEFINED;
@@ -8145,20 +8139,20 @@ class QuickJs
 public:
     QuickJs()
     {
-        runtime = qjs::JS_NewRuntime();
-        qjs::JS_SetMaxStackSize (runtime, kMaxStackBytes);
-        qjs::JS_SetInterruptHandler (runtime, [] (qjs::JSRuntime*, void* self) -> int
+        runtime = JS_NewRuntime();
+        JS_SetMaxStackSize (runtime, kMaxStackBytes);
+        JS_SetInterruptHandler (runtime, [] (JSContext*, void* self) -> int
         {
             return static_cast<QuickJs*> (self)->pastDeadline() ? 1 : 0;
         }, this);
-        context = qjs::JS_NewContext (runtime);
-        qjs::JS_SetContextOpaque (context, this);
+        context = JS_NewContext (runtime);
+        JS_SetContextOpaque (context, this);
     }
 
     ~QuickJs()
     {
-        if (context != nullptr) qjs::JS_FreeContext (context);
-        if (runtime != nullptr) qjs::JS_FreeRuntime (runtime);
+        if (context != nullptr) JS_FreeContext (context);
+        if (runtime != nullptr) JS_FreeRuntime (runtime);
     }
 
     QuickJs (const QuickJs&) = delete;
@@ -8167,27 +8161,27 @@ public:
     /** Puts `functions` on a new global object called `name`. */
     void registerObject (const char* name, std::vector<std::pair<const char*, NativeFn>> functions)
     {
-        qjs::JSValue object = qjs::JS_NewObject (context);
+        JSValue object = JS_NewObject (context);
         for (auto& [fnName, fn] : functions)
         {
             const auto magic = static_cast<int> (natives.size());
             natives.push_back (std::move (fn));
-            qjs::JS_SetPropertyStr (context, object, fnName,
-                                    qjs::JS_NewCFunctionMagic (context, &QuickJs::callNative, fnName, 0,
-                                                               qjs::JS_CFUNC_generic_magic, magic));
+            JS_SetPropertyStr (context, object, fnName,
+                               JS_NewCFunctionMagic (context, &QuickJs::callNative, fnName, 0,
+                                                     JS_CFUNC_generic_magic, magic));
         }
-        qjs::JSValue global = qjs::JS_GetGlobalObject (context);
-        qjs::JS_SetPropertyStr (context, global, name, object);
-        qjs::JS_FreeValue (context, global);
+        JSValue global = JS_GetGlobalObject (context);
+        JS_SetPropertyStr (context, global, name, object);
+        JS_FreeValue (context, global);
     }
 
     /** Runs source at global scope. Empty on success, otherwise the error. */
     std::string execute (const std::string& code)
     {
         Entry entry (*this);
-        qjs::JSValue r = qjs::JS_Eval (context, code.c_str(), code.size(), "<input>", JS_EVAL_TYPE_GLOBAL);
+        JSValue r = JS_Eval (context, code.c_str(), code.size(), "<input>", JS_EVAL_TYPE_GLOBAL);
         if (JS_IsException (r)) return takeError();
-        qjs::JS_FreeValue (context, r);
+        JS_FreeValue (context, r);
         return {};
     }
 
@@ -8196,24 +8190,24 @@ public:
     {
         Entry entry (*this);
         error.clear();
-        qjs::JSValue global = qjs::JS_GetGlobalObject (context);
-        qjs::JSValue fn = qjs::JS_GetPropertyStr (context, global, function);
-        qjs::JS_FreeValue (context, global);
-        if (! qjs::JS_IsFunction (context, fn))
+        JSValue global = JS_GetGlobalObject (context);
+        JSValue fn = JS_GetPropertyStr (context, global, function);
+        JS_FreeValue (context, global);
+        if (! JS_IsFunction (context, fn))
         {
-            qjs::JS_FreeValue (context, fn);
+            JS_FreeValue (context, fn);
             error = std::string (function) + " is not a function";
             return {};
         }
-        std::vector<qjs::JSValue> argv;
+        std::vector<JSValue> argv;
         argv.reserve (args.size());
         for (const auto& a : args) argv.push_back (toJs (context, a));
-        qjs::JSValue r = qjs::JS_Call (context, fn, JS_UNDEFINED, static_cast<int> (argv.size()), argv.data());
-        for (auto& a : argv) qjs::JS_FreeValue (context, a);
-        qjs::JS_FreeValue (context, fn);
+        JSValue r = JS_Call (context, fn, JS_UNDEFINED, static_cast<int> (argv.size()), argv.data());
+        for (auto& a : argv) JS_FreeValue (context, a);
+        JS_FreeValue (context, fn);
         if (JS_IsException (r)) { error = takeError(); return {}; }
         auto out = fromJs (context, r);
-        qjs::JS_FreeValue (context, r);
+        JS_FreeValue (context, r);
         return out;
     }
 
@@ -8229,7 +8223,7 @@ private:
                 engine.deadline = std::chrono::steady_clock::now()
                                 + std::chrono::duration_cast<std::chrono::steady_clock::duration> (
                                       std::chrono::duration<double> (kMaxCallSeconds));
-                qjs::JS_UpdateStackTop (engine.runtime);
+                JS_UpdateStackTop (engine.runtime);
             }
         }
         ~Entry() { --engine.depth; }
@@ -8241,25 +8235,25 @@ private:
     /** The pending exception, as its message: an Error's `message`, anything else as text. */
     std::string takeError()
     {
-        qjs::JSValue ex = qjs::JS_GetException (context);
+        JSValue ex = JS_GetException (context);
         std::string message;
-        if (qjs::JS_IsError (context, ex))
+        if (JS_IsError (ex))
         {
-            qjs::JSValue m = qjs::JS_GetPropertyStr (context, ex, "message");
+            JSValue m = JS_GetPropertyStr (context, ex, "message");
             message = jsText (context, m);
-            qjs::JS_FreeValue (context, m);
+            JS_FreeValue (context, m);
         }
         else
         {
             message = jsText (context, ex);
         }
-        qjs::JS_FreeValue (context, ex);
+        JS_FreeValue (context, ex);
         return message;
     }
 
-    static qjs::JSValue callNative (qjs::JSContext* ctx, qjs::JSValueConst, int argc, qjs::JSValueConst* argv, int magic)
+    static JSValue callNative (JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int magic)
     {
-        auto* self = static_cast<QuickJs*> (qjs::JS_GetContextOpaque (ctx));
+        auto* self = static_cast<QuickJs*> (JS_GetContextOpaque (ctx));
         try
         {
             Args args;
@@ -8270,16 +8264,16 @@ private:
         }
         catch (const std::exception& e)
         {
-            return qjs::JS_ThrowInternalError (ctx, "%s", e.what());
+            return JS_ThrowInternalError (ctx, "%s", e.what());
         }
         catch (...)
         {
-            return qjs::JS_ThrowInternalError (ctx, "unknown exception in a native function");
+            return JS_ThrowInternalError (ctx, "unknown exception in a native function");
         }
     }
 
-    qjs::JSRuntime* runtime = nullptr;
-    qjs::JSContext* context = nullptr;
+    JSRuntime* runtime = nullptr;
+    JSContext* context = nullptr;
     std::vector<NativeFn> natives;
     int depth = 0;
     std::chrono::steady_clock::time_point deadline;
