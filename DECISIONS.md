@@ -75,3 +75,9 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
 - **The licence text may drop JUCE** "if it is completely juceless". Done on #171 (a3b39e60): the notice now says the obligation follows the exported plug-in because the program's player is built into it. The licence itself is unchanged.
 - **The workflow files may be rewritten** for the new build ("Rewrite if necessary"). Their triggers stay as they are: manual only.
 
+## 2026-12-28 — Michael: AU wanted, and he has a Mac to test on
+
+- He wants AU (Audio Units) as well as LV2: "same goes for AU". He has a macOS virtual machine (Apple silicon) on his Linux PC, so Mac builds and tests are his to run there, later and when he can switch to it. No agent can reach it.
+- AU is written with our own code on Apple's own headers (AudioToolbox / AudioUnit), for exported plug-ins (AUv2 first) and for hosting in HoSTage. Nothing of it can be compiled here, so each piece needs a short build-and-check list for Michael's Mac.
+- AAX: he asked about it too. It needs Avid's developer agreement and kit, and PACE/iLok signing, all in his name. Asked whether he wants that; no answer yet. Nothing is built for AAX until he says.
+
