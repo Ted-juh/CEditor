@@ -405,5 +405,8 @@ Ports 0–3 pass stereo audio through, 4–5 carry MIDI Atom sequences and
 controls start at 6. Hosts must supply URID mapping. The editor requires
 in-process instance access. GTK3 hosts can use the native GTK widget.
 X11 and Windows hosts need parent embedding and the UI idle interface.
-LV2 state for non-control data, host transport and closed-editor script
-callbacks are still pending.
+The LV2 State interface stores panel and local script settings and DAW
+hook data as a portable UTF-8 JSON string under
+`urn:conspire:player:scriptSession`. The host saves control ports separately.
+An empty state restores the initial script session. Host transport and
+closed-editor callbacks are still pending.

@@ -9,6 +9,7 @@ const prefixes = `@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
 @prefix atom: <http://lv2plug.in/ns/ext/atom#> .
 @prefix midi: <http://lv2plug.in/ns/ext/midi#> .
 @prefix ui: <http://lv2plug.in/ns/extensions/ui#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
 @prefix urid: <http://lv2plug.in/ns/ext/urid#> .
 @prefix doap: <http://usefulinc.com/ns/doap#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -49,6 +50,7 @@ ${gtk ? gtk + ' a ui:Gtk3UI ; ui:binary <player.so> ; rdfs:seeAlso <ui.ttl> .' :
 ${plugin} a lv2:UtilityPlugin ; doap:name ${quote(name)} ;
   doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
   lv2:requiredFeature urid:map, lv2:inPlaceBroken ;
+  lv2:extensionData state:interface ;
   ui:ui ${gtk ? gtk + ', ' : ''}${ui} ;
   lv2:port ${ports.join(',\n    ')} .
 `);

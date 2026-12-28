@@ -240,6 +240,9 @@ const clap_plugin_gui_t gui {
     [] (const clap_plugin_t* p, const char* api, bool floating)
     {
         auto& self = instance (p);
+       #ifdef PANEL_ENGINES
+        std::lock_guard guard (self.sessionLock);
+       #endif
         if (self.editor || !Editor::supports (api, floating)) return false;
        #ifdef BAKED_PANEL
         try { self.editor = Editor::create (self); }
@@ -261,6 +264,9 @@ const clap_plugin_gui_t gui {
     [] (const clap_plugin_t* p)
     {
         auto& self = instance (p);
+       #ifdef PANEL_ENGINES
+        std::lock_guard guard (self.sessionLock);
+       #endif
         self.guiThread.store (nullptr);
         self.editor.reset();
        #ifdef PANEL_ENGINES
@@ -390,5 +396,35 @@ void* playerWidget (const clap_plugin_t* p, bool gtk)
 {
     auto& editor = instance (p).editor;
     return editor ? editor->nativeWidget (gtk) : nullptr;
+}
+#endif
+
+#ifdef BAKED_PANEL
+// LV2 hosts persist control ports themselves. Keep only the script session
+// here so a restore never replays stale automation values over host controls.
+std::string savePlayerSession (const clap_plugin_t* p, bool snapshot)
+{
+   #ifdef PANEL_ENGINES
+    auto& self = instance (p);
+    std::lock_guard guard (self.sessionLock);
+    if (snapshot && !self.pageOpen()) self.engines->snapshotScripts();
+    return cv::write (self.engines->session());
+   #else
+    return "{}";
+   #endif
+}
+
+bool restorePlayerSession (const clap_plugin_t* p, std::string_view json)
+{
+   #ifdef PANEL_ENGINES
+    auto session = cv::parse (std::string (json));
+    if (!Instance::validSession (&session)) return false;
+    auto& self = instance (p);
+    std::lock_guard guard (self.sessionLock);
+    self.applySession (session);
+    return true;
+   #else
+    return json == "{}";
+   #endif
 }
 #endif
