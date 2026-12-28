@@ -45,5 +45,11 @@ int main (int argc, char** argv)
     if (world->openCount() != openBefore) return 4;
     service.handle ("setDeviceParameter", cv::parse (R"({"parameterId":"filter.cutoff","value":65,"dryRun":false})"));
     if (world->heard (output).empty()) return 5;
+
+    // A remap whose input has gone fails and leaves the role as it was: the output still sends.
+    world->removeSource (input);
+    try { service.handle ("setDeviceRoleMapping", mapping); return 6; } catch (const std::exception&) {}
+    service.handle ("setDeviceParameter", cv::parse (R"({"parameterId":"filter.cutoff","value":66,"dryRun":false})"));
+    if (world->heard (output).empty()) return 7;
     return 0;
 }

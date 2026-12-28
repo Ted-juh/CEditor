@@ -13,6 +13,7 @@
 #include <ctime>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <mutex>
 #include <set>
 
@@ -489,49 +490,41 @@ struct DeviceService::Impl
         // A port this role already has open on the same live port is kept, not opened again: a driver
         // that lets one program at a time hold a port refuses a second open of it, so remapping only the
         // other direction (an input that appeared late) would otherwise lose the port that was working.
+        // Both ports are looked up and every new one opened before anything is taken from the old
+        // mapping, so a remap that fails leaves the role exactly as it was.
         auto old = roles.find (role);
         Mapping* previous = old != roles.end() ? &old->second : nullptr;
-        if (text (destination, "type") == "hardwareOutput")
-        {
-            auto port = selectPort (midi.outputs(), destination);
-            if (previous != nullptr && previous->output && previous->outputHandle == port.handle)
-                next.output = std::move (previous->output);
-            else
-            {
-                if (previous != nullptr) previous->output.reset();
-                next.output = midi.openOutput (port, error);
-            }
-            if (!next.output) throw Error ("Cannot open output: " + error);
-            next.outputHandle = port.handle;
-        }
         auto& source = sub (p, "midiInput");
-        if (text (source, "type") == "hardwareInput")
+        const bool wantsOutput = text (destination, "type") == "hardwareOutput";
+        const bool wantsInput = text (source, "type") == "hardwareInput";
+        std::optional<cm::LivePort> outputPort, inputPort;
+        if (wantsOutput) outputPort = selectPort (midi.outputs(), destination);
+        if (wantsInput) inputPort = selectPort (midi.inputs(), source);
+        const bool keepOutput = outputPort && previous != nullptr && previous->output && previous->outputHandle == outputPort->handle;
+        const bool keepInput = inputPort && previous != nullptr && previous->input && previous->inputHandle == inputPort->handle;
+        if (outputPort && ! keepOutput)
         {
-            auto port = selectPort (midi.inputs(), source);
-            if (previous != nullptr && previous->input && previous->inputHandle == port.handle)
-            {
-                // Its callback fills the old inbox, so the inbox goes with it.
-                next.input = std::move (previous->input);
-                next.inbox = previous->inbox;
-            }
-            else
-            {
-                if (previous != nullptr) previous->input.reset();
-                next.input = midi.openInput (port, [q = next.inbox] (Bytes&& bytes)
-                {
-                    std::lock_guard guard (q->lock);
-                    if (q->packets.size() < 512) q->packets.push_back (std::move (bytes));
-                }, error);
-            }
-            if (!next.input)
-            {
-                // Leave the old mapping as it was: the output taken from it goes back.
-                if (previous != nullptr && next.output && previous->outputHandle == next.outputHandle)
-                    previous->output = std::move (next.output);
-                throw Error ("Cannot open input: " + error);
-            }
-            next.inputHandle = port.handle;
+            next.output = midi.openOutput (*outputPort, error);
+            if (!next.output) throw Error ("Cannot open output: " + error);
         }
+        if (inputPort && ! keepInput)
+        {
+            next.input = midi.openInput (*inputPort, [q = next.inbox] (Bytes&& bytes)
+            {
+                std::lock_guard guard (q->lock);
+                if (q->packets.size() < 512) q->packets.push_back (std::move (bytes));
+            }, error);
+            if (!next.input) throw Error ("Cannot open input: " + error);
+        }
+        if (keepOutput) next.output = std::move (previous->output);
+        if (keepInput)
+        {
+            // Its callback fills the old inbox, so the inbox goes with it.
+            next.input = std::move (previous->input);
+            next.inbox = previous->inbox;
+        }
+        if (outputPort) next.outputHandle = outputPort->handle;
+        if (inputPort) next.inputHandle = inputPort->handle;
         roles[role] = std::move (next);
     }
 
