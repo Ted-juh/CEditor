@@ -2965,7 +2965,35 @@ private:
     // (none yet: range 3)
 
     // -- range 4 additions (HostService_4.cpp) --
-    // (none yet: range 4)
+    // Ported: the old device manager did three jobs ca and cm split. It ran any number of audio
+    // callbacks on the open device side by side, their outputs summed (the gate, and the line
+    // check, input learn and loopback probes beside it): ca runs one callback per device, so the
+    // device runs audioCallbacks and that runs the rest. It opened, listed and switched devices
+    // by name: the helpers below do that over deviceManager (the ca::AudioSystem, made on first
+    // use) and audioDevice. And it held the MIDI inputs, each enabled one feeding playerGate and
+    // midiObserver: midiSystem and enabledMidiInputs now. A MIDI port's identifier is its live
+    // handle (cm::LivePort::handle), its name the port's display name.
+    struct AudioCallbackList;                              // HostService_4.cpp
+    std::shared_ptr<AudioCallbackList> audioCallbacks;     // shared: the open device keeps it alive
+    void addAudioCallback (ca::AudioCallback* callback);
+    void removeAudioCallback (ca::AudioCallback* callback);
+    ca::AudioSystem* audioSystem();                        // deviceManager, made on first use
+    std::string currentAudioDeviceType() const;            // the system's name, or empty
+    ca::AudioSetup currentAudioSetup() const;              // the open device's, or empty
+    ca::AudioDevice* currentAudioDevice() const;           // the open device, or null
+    std::string currentAudioDeviceName() const;            // what the old device's getName() said
+    int deviceInputChannelCount() const;                   // the open device's channels, active or not
+    int deviceOutputChannelCount() const;
+    /** Closes the open device and opens `setup`, running audioCallbacks. Empty, or why not. */
+    std::string setAudioDeviceSetup (const ca::AudioSetup& setup);
+    /** Stops and closes the open device; the callbacks are told they stopped. */
+    void closeAudioDevice();
+    std::unique_ptr<cm::MidiSystem> midiSystem;
+    std::map<std::string, std::unique_ptr<cm::MidiSystem::Input>> enabledMidiInputs;   // by identifier
+    cm::MidiSystem* midiDevices();                         // midiSystem, opened on first use; may be null
+    std::vector<MidiSource> availableMidiInputs();         // what MidiInput::getAvailableDevices() was
+    bool isMidiInputDeviceEnabled (const std::string& identifier) const;
+    void setMidiInputDeviceEnabled (const std::string& identifier, bool enabled);
 
     // -- range 5 additions (HostService_5.cpp) --
     // (none yet: range 5)

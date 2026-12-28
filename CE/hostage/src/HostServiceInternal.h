@@ -75,7 +75,14 @@ std::vector<std::pair<int, double>> auditionPhraseNotes (const PresetAuditionSet
 // (none yet: range 3)
 
 // -- range 4 additions --
-// (none yet: range 4)
+// The player (ported: the old AudioProcessorPlayer): a ca::AudioCallback that runs the rack's
+// graph with the MIDI collected for it. Defined in HostService_4.cpp. The constructor makes the
+// service's `player` with makeRackPlayer(); what fed the old player's MIDI collector feeds
+// playerMidiCollector (*player). setPlayerGraph is the old setProcessor.
+class MidiMessageCollector;
+std::unique_ptr<ca::AudioCallback> makeRackPlayer();
+void setPlayerGraph (ca::AudioCallback& player, cr::Graph* graph);
+MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player);
 
 // -- range 5 additions --
 // (none yet: range 5)
