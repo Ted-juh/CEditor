@@ -142,7 +142,13 @@ try {
   check(existsSync(path.join(work, 'CeHost.c')), 'native hosting shim CeHost.c emitted');
   check(existsSync(path.join(work, 'hosting', 'hostfxr.h')) && existsSync(path.join(work, 'hosting', 'coreclr_delegates.h')), 'vendored hostfxr headers emitted');
   check(/hostfxr_initialize_for_dotnet_command_line/.test(readFileSync(path.join(work, 'CeHost.c'), 'utf8')), 'shim uses command-line init (supports self-contained)');
+  const shim = readFileSync(path.join(work, 'CeHost.c'), 'utf8');
+  const program = readFileSync(path.join(work, 'Program.cs'), 'utf8');
+  const entries = [...shim.matchAll(/lag\(asm_path, type, CE_LIT\("(\w+)"\)/g)].map(m => m[1]);
+  check(entries.length > 0 && entries.every(name => program.includes(`[DynamicDependency("${name}", typeof(Exports))]`)),
+    'every hostfxr lookup has a matching trimmer dependency');
   const csproj = readFileSync(path.join(work, 'ce_managed.csproj'), 'utf8');
+  check(/<WarningsAsErrors>[^<]*IL2037/.test(csproj), 'a missing managed export fails publication');
   check(/<SelfContained>\s*true/.test(csproj) && !/<PublishAot>\s*true/.test(csproj), 'csproj: self-contained CoreCLR, NOT NativeAOT');
   check(/<AssemblyName>\s*ce_managed/.test(csproj), 'csproj: AssemblyName pins ce_managed (shim resolves Ce.Exports, ce_managed)');
   check(existsSync(path.join(work, 'Program.cs')), 'no-op entry point Program.cs emitted (command-line init needs one)');
