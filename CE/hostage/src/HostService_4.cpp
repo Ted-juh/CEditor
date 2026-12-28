@@ -3427,6 +3427,15 @@ cm::MidiSystem* InstrumentHostService::midiDevices()
             });
         };
        #endif
+        // A clock output that came back (or went) is reconnected while refreshClockOutput's
+        // token is held.
+        callbacks.outputsChanged = [this, aliveToken = alive]
+        {
+            post ([this, aliveToken]
+            {
+                if (aliveToken->load() && clockPortListener != nullptr) refreshClockOutput();
+            });
+        };
         std::string problem;
         midiSystem = cm::MidiSystem::libremidi() (cm::MidiSystem::defaultApi(), "HoSTage", std::move (callbacks), problem);
     }
