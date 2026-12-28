@@ -7,12 +7,6 @@ INFOrmant, Interrogator, Forger, the exported player), and the player's script-M
 headers, which commits, and the local patches to the FIFO are in
 [`choc/VENDORED.md`](choc/VENDORED.md).
 
-## libremidi
-
-MIDI ports on every system's own MIDI API, BSD 2-clause and MIT. The MIDI ports of every program, through
-CE/core/midi. The release, what was left out and the build options INFOrmant sets are in
-[`libremidi/VENDORED.md`](libremidi/VENDORED.md).
-
 ## lv2
 
 The C headers of the LV2 plug-in specification, ISC licence. HoSTage's plug-in worker hosts LV2 plug-ins on

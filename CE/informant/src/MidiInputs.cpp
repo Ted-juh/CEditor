@@ -1,7 +1,5 @@
 #include "MidiInputs.h"
 
-#include <libremidi/libremidi.hpp>
-
 #include <algorithm>
 #include <variant>
 
@@ -28,17 +26,12 @@ MidiInputs::~MidiInputs()
 
 std::vector<ApiInfo> MidiInputs::availableApis() const
 {
-    std::vector<ApiInfo> result;
-    for (auto api : libremidi::available_apis())
-        if (api != libremidi::API::DUMMY)
-            result.push_back ({ std::string (libremidi::get_api_name (api)),
-                                std::string (libremidi::get_api_display_name (api)) });
-    return result;
+    return {{ MidiSystem::apiName(), MidiSystem::apiDisplayName() }};
 }
 
 std::string MidiInputs::currentApiName() const
 {
-    return std::string (libremidi::get_api_name (static_cast<libremidi::API> (apiValue)));
+    return MidiSystem::apiName();
 }
 
 std::string MidiInputs::setApi (const std::string& apiName)
@@ -50,22 +43,12 @@ std::string MidiInputs::setApi (const std::string& apiName)
     held.clear();
     problem.clear();
 
-    // The one asked for if it is built in; else the system's usual one; else the first there is.
-    const auto compiled = libremidi::available_apis();
-    auto isCompiled = [&] (libremidi::API a) { return std::find (compiled.begin(), compiled.end(), a) != compiled.end(); };
-    auto api = libremidi::API::UNSPECIFIED;
-    if (! apiName.empty())
-        api = libremidi::get_compiled_api_by_name (apiName);
-    if (! isCompiled (api))
-        api = libremidi::midi1::default_api();
-    if (! isCompiled (api) && ! compiled.empty())
-        api = compiled.front();
-    apiValue = static_cast<int> (api);
+    apiValue = MidiSystem::defaultApi();
 
     fallbackNote.clear();
     if (! apiName.empty() && apiName != currentApiName())
         fallbackNote = "The MIDI system \"" + apiName + "\" is not available on this computer now, so INFOrmant uses "
-                     + std::string (libremidi::get_api_display_name (api)) + ".";
+                     + MidiSystem::apiDisplayName() + ".";
 
     {
         std::lock_guard lock (errorTextLock);
@@ -85,7 +68,7 @@ std::string MidiInputs::setApi (const std::string& apiName)
 
     if (! problem.empty())
     {
-        auto display = std::string (libremidi::get_api_display_name (api));
+        auto display = MidiSystem::apiDisplayName();
         problem = "The MIDI system \"" + display + "\" cannot be used on this computer: " + problem;
         return problem;
     }

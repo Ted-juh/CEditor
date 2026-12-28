@@ -32,12 +32,6 @@ export function readInformantLicences() {
       text: read('choc/LICENSE.md').trim(),
     },
     {
-      name: 'libremidi',
-      what: 'The MIDI ports. BSD 2-clause and MIT licences.',
-      url: 'https://github.com/celtera/libremidi',
-      text: read('libremidi/LICENSE.md').trim(),
-    },
-    {
       name: 'WebView2Loader',
       what: "Microsoft's loader for the Windows web view, built into INFOrmant on Windows.",
       url: 'https://developer.microsoft.com/microsoft-edge/webview2/',

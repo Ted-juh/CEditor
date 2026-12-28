@@ -700,7 +700,7 @@ static void aPortInUseIsExplainedInPlainWords()
 
 static void aJackPortIsLabelledWithItsOwner()
 {
-    // JACK: the client is in the port's system name, and libremidi's client field is INFOrmant's own.
+    // JACK: the client is in the port's system name, and the saved client field is INFOrmant's own.
     CHECK (MidiInputs::labelFor ({ "out", "Sequencer:out", "INFOrmant" }) == "Sequencer: out");
     // ALSA: the client is apart; a port name that already holds it is left alone.
     CHECK (MidiInputs::labelFor ({ "out", "out", "Sequencer" }) == "Sequencer: out");

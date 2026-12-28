@@ -1,0 +1,141 @@
+#include "Native.h"
+#include <CoreMIDI/CoreMIDI.h>
+#include <array>
+
+namespace cm
+{
+std::string MidiSystem::apiName() { return "core"; }
+std::string MidiSystem::apiDisplayName() { return "CoreMIDI"; }
+
+namespace nativeMidi
+{
+static void check (OSStatus rc)
+{
+    if (rc) throw std::runtime_error ("CoreMIDI error " + std::to_string (rc));
+}
+
+static std::string property (MIDIObjectRef object, CFStringRef key)
+{
+    CFStringRef value = nullptr;
+    if (! object || MIDIObjectGetStringProperty (object, key, &value) || ! value) return {};
+    auto size = CFStringGetMaximumSizeForEncoding (CFStringGetLength (value), kCFStringEncodingUTF8) + 1;
+    std::string result (size, 0);
+    if (! CFStringGetCString (value, result.data(), size, kCFStringEncodingUTF8)) result.clear();
+    else result.resize (std::char_traits<char>::length (result.data()));
+    CFRelease (value);
+    return result;
+}
+
+struct Client
+{
+    MIDIClientRef ref {};
+    Client (const std::string& name, MIDINotifyProc notify = nullptr, void* context = nullptr)
+    {
+        auto title = CFStringCreateWithCString (nullptr, name.c_str(), kCFStringEncodingUTF8);
+        if (! title) throw std::runtime_error ("Invalid MIDI client name");
+        auto rc = MIDIClientCreate (title, notify, context, &ref);
+        CFRelease (title);
+        check (rc);
+    }
+    ~Client() { MIDIClientDispose (ref); }
+};
+
+struct Listener final : Input
+{
+    Stream stream;
+    Client client;
+    MIDIPortRef input {};
+
+    static void read (const MIDIPacketList* list, void* context, void*)
+    {
+        auto& self = *static_cast<Listener*> (context);
+        auto packet = &list->packet[0];
+        for (UInt32 i = 0; i < list->numPackets; ++i)
+        {
+            self.stream.feed ({ packet->data, packet->length });
+            packet = MIDIPacketNext (packet);
+        }
+    }
+
+    Listener (const std::string& name, Id id, Receive fn) : stream (std::move (fn)), client (name)
+    {
+        check (MIDIInputPortCreate (client.ref, CFSTR ("Input"), read, this, &input));
+        check (MIDIPortConnectSource (input, id, nullptr));
+    }
+};
+
+struct Sender final : Output
+{
+    Client client;
+    MIDIPortRef output {};
+    MIDIEndpointRef destination;
+
+    Sender (const std::string& name, Id id) : client (name), destination (id)
+    {
+        check (MIDIOutputPortCreate (client.ref, CFSTR ("Output"), &output));
+    }
+
+    std::string send (std::span<const uint8_t> bytes) override
+    {
+        alignas (MIDIPacketList) std::array<Byte, 4096 + sizeof (MIDIPacketList)> storage;
+        auto list = reinterpret_cast<MIDIPacketList*> (storage.data());
+        while (! bytes.empty())
+        {
+            auto n = std::min<size_t> (4096, bytes.size());
+            auto packet = MIDIPacketListInit (list);
+            if (! MIDIPacketListAdd (list, storage.size(), packet, 0, n, bytes.data()))
+                return "Cannot create CoreMIDI packet";
+            if (auto rc = MIDISend (output, destination, list))
+                return "CoreMIDI send error " + std::to_string (rc);
+            bytes = bytes.subspan (n);
+        }
+        return {};
+    }
+};
+
+struct Core final : System
+{
+    std::string name;
+    Callbacks callbacks;
+    Client client;
+
+    static void changed (const MIDINotification* note, void* context)
+    {
+        if (note->messageID != kMIDIMsgObjectAdded && note->messageID != kMIDIMsgObjectRemoved
+            && note->messageID != kMIDIMsgPropertyChanged && note->messageID != kMIDIMsgSetupChanged) return;
+        auto& cb = static_cast<Core*> (context)->callbacks;
+        if (cb.inputsChanged) cb.inputsChanged();
+        if (cb.outputsChanged) cb.outputsChanged();
+    }
+
+    Core (const std::string& title, Callbacks cb)
+        : name (title), callbacks (std::move (cb)), client (name, changed, this) {}
+
+    Ports scan (bool input) const override
+    {
+        Ports result;
+        auto count = input ? MIDIGetNumberOfSources() : MIDIGetNumberOfDestinations();
+        for (ItemCount i = 0; i < count; ++i)
+        {
+            auto endpoint = input ? MIDIGetSource (i) : MIDIGetDestination (i);
+            SInt32 offline = 0;
+            if (! endpoint || (! MIDIObjectGetIntegerProperty (endpoint, kMIDIPropertyOffline, &offline) && offline))
+                continue;
+            auto label = property (endpoint, kMIDIPropertyName);
+            auto display = property (endpoint, kMIDIPropertyDisplayName);
+            result.push_back (port (endpoint, { display, label,
+                                                property (endpoint, kMIDIPropertyModel) }));
+        }
+        return result;
+    }
+
+    std::unique_ptr<Input> listen (Id id, Receive fn) override { return std::make_unique<Listener> (name, id, std::move (fn)); }
+    std::unique_ptr<Output> connect (Id id) override { return std::make_unique<Sender> (name, id); }
+};
+
+std::unique_ptr<System> start (const std::string& name, MidiSystem::Callbacks cb)
+{
+    return std::make_unique<Core> (name, std::move (cb));
+}
+}
+}

@@ -17,9 +17,7 @@ icons="$root/usr/share/icons/hicolor/scalable/apps"
 mkdir -p "$app/web-libs" "$app/web" "$root/usr/bin" "$root/usr/share/applications" \
          "$icons" "$root/DEBIAN" "$stage/debian" "$out"
 
-for library in choc libremidi; do
-    install -Dm644 "$repo/CE/thirdparty/$library/LICENSE.md" "$root/usr/share/doc/conspire-suite/$library.txt"
-done
+install -Dm644 "$repo/CE/thirdparty/choc/LICENSE.md" "$root/usr/share/doc/conspire-suite/choc.txt"
 
 binaries=()
 for name in CONspire INFOrmant Interrogator Forger; do
@@ -70,7 +68,6 @@ for lib in libwebkit2gtk-4.1 libjavascriptcoregtk-4.1 libsoup-3.0 libglib-2.0 li
 done
 cd "$stage"
 printf 'Source: conspire-suite\n\nPackage: conspire-suite\nArchitecture: any\n' > debian/control
-# libremidi loads ALSA by name, so shlibdeps misses it.
 dependencies=$(dpkg-shlibdeps -O "${binaries[@]}")
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: conspire-suite
@@ -79,7 +76,7 @@ Architecture: $arch
 Section: sound
 Priority: optional
 Maintainer: CONspire project <noreply@github.com>
-Depends: ${dependencies#shlibs:Depends=}, libasound2t64, xwayland | xserver-xorg-core
+Depends: ${dependencies#shlibs:Depends=}, xwayland | xserver-xorg-core
 Description: CONspire MIDI panel editor and companion applications
  Includes INFOrmant, Interrogator, Forger and shared device profiles.
 CONTROL

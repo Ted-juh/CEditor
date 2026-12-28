@@ -53,7 +53,7 @@ cmake -S . -B build/mac -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/mac -j 2 -- -k 0
 ```
 
-Look for `libremidi: using CoreMIDI` during configure. On failure send the first
+Run `NativeMidiTests --smoke` to list CoreMIDI port counts. On failure send the first
 CMake error or the first compiler or linker error per failed target with its file
 and line. Ninja continues independent targets so you can still try their apps.
 

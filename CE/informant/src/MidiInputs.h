@@ -1,11 +1,11 @@
-// MidiInputs.h — the MIDI input ports, on libremidi.
+// MidiInputs.h — the MIDI input ports, on the native MIDI backend.
 //
 // One MIDI system ("API") at a time: WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Changing it closes every port.
 //
 // The person chooses ports by ticking them; INFOrmant remembers the ticked ones ("wanted") and
 // opens each whenever it is present, so a synth switched off and on again comes back by itself.
 // Which live port a name means, when two share it, is PortSelection.h's.
-// The MIDI system (MidiSystem.h: libremidi, or the tests' own) says when a port appears or goes;
+// The MIDI system (MidiSystem.h: the native MIDI backend, or the tests' own) says when a port appears or goes;
 // that arrives on a thread of its own and is passed on as portsChanged, which the app turns into
 // reconcile() on the message thread.
 //
@@ -32,7 +32,7 @@ namespace informant
 
 struct ApiInfo
 {
-    std::string name;           // libremidi's name, kept in settings
+    std::string name;           // the native MIDI backend's name, kept in settings
     std::string displayName;    // what the person sees
 };
 
@@ -55,7 +55,7 @@ public:
         (MIDI thru: MidiOutputs::forward). Both are called on a MIDI thread. */
     using Forward = std::function<void (int inputId, std::span<const uint8_t>)>;
     MidiInputs (MessageQueue&, std::function<void()> portsChanged, Forward forward = {},
-                MidiSystem::Factory = MidiSystem::libremidi());
+                MidiSystem::Factory = MidiSystem::native());
 
     /** How long after a change the app reconciles a second time (Main.cpp). */
     static constexpr int settleMillis = 500;
@@ -88,7 +88,7 @@ public:
 
     std::vector<PortState> ports() const;
 
-    /** JACK names a port "client:port" and libremidi's display name is only "port", which says
+    /** JACK names a port "client:port" and the saved display name is only "port", which says
         nothing ("out"); ALSA gives the port's own name and its client apart. Either way the label
         is "client: port", unless the port's name already holds the client's. */
     static std::string labelFor (const PortName&);

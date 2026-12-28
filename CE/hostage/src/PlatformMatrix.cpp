@@ -201,7 +201,7 @@ PlatformReport checkPlatformSupport (const fs::path& dataDirectory)
         try
         {
             std::string problem;
-            const auto system = cm::MidiSystem::libremidi() (cm::MidiSystem::defaultApi(), "HoSTage platform check", {}, problem);
+            const auto system = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "HoSTage platform check", {}, problem);
             if (system == nullptr)
             {
                 enumerated = false;

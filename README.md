@@ -22,7 +22,7 @@ Windows only for now, and unsigned — see [RELEASE-NOTES.md](RELEASE-NOTES.md) 
 
 - **Svelte** — all UI (editor + runtime components)
 - **Our own C++** — the programs (`CE/conspire`, `CE/hostage`, ...) and shared libraries
-  (`CE/core`), on choc (window and web view), libremidi (MIDI) and the CLAP/VST3/LV2 headers
+  (`CE/core`), on choc (window and web view), native MIDI and the CLAP/VST3/LV2 headers
 - **A web view** — WebView2 on Windows, WebKitGTK on Linux, bridging the Svelte UI to the C++
 - **Vite** — development server with hot reload
 - **Panel scripting** — Lua, JavaScript, TypeScript, Python, C++, C# and Java, each stored
@@ -159,7 +159,7 @@ CONspire opens a window that loads the Svelte UI from the Vite dev server. You c
 ```
 CONspire/
   CE/
-    thirdparty/              Vendored libraries (choc, libremidi, CLAP, VST3, LV2, sqlite, ...)
+    thirdparty/              Vendored libraries (choc, CLAP, VST3, LV2, sqlite, ...)
     conspire/ hostage/ ...   The programs and CE/core, the shared libraries (see the tree above)
     dpd/                     Device profile schema, codecs and profile tooling
     web/                     Svelte frontend

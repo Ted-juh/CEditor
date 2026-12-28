@@ -42,7 +42,7 @@ public:
                             const std::string& no, std::function<void (bool yes)> answer)> askYesNo;
         // Runs work on the main thread, soon. Unset: run it at once (the tests).
         std::function<void (std::function<void()>)> post;
-        // Opens the MIDI system (cm::MidiSystem::libremidi(), or the tests' own). Unset: no MIDI.
+        // Opens the MIDI system (cm::MidiSystem::native(), or the tests' own). Unset: no MIDI.
         cm::MidiSystem::Factory midi;
         // The device profiles that ship with the program.
         std::filesystem::path bundledProfiles;
