@@ -1,0 +1,150 @@
+// The two worker programs work on a real plug-in (Modus Operandi plan, step 14): the scanner
+// reports the module's classes, and the live worker loads the first one for IsolatedPluginProxy,
+// plays a note through the shared mapping and hands back its state.
+//
+//     HoSTageWorkerProgramsTests <scanner> <worker> <module.vst3 | module.clap>
+//
+// With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it says so and passes: there is no
+// plug-in in the repository to run.
+#include "ChildProcess.h"
+#include "IsolatedPluginProxy.h"
+#include "MiniXml.h"
+
+#include <cmath>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <thread>
+
+using namespace conspire::host;
+
+int main (int argc, char* argv[])
+{
+    if (argc < 4 || std::string (argv[3]).empty())
+    {
+        std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3 or .clap)\n");
+        return 0;
+    }
+    int failures = 0;
+    const auto check = [&failures] (bool condition, const std::string& what)
+    {
+        std::printf ("%s  %s\n", condition ? "ok  " : "FAIL", what.c_str());
+        if (! condition) ++failures;
+        return condition;
+    };
+
+    // -- the scanner ----------------------------------------------------------------------------
+    ChildProcess scan;
+    std::string output;
+    if (scan.start ({ argv[1], "--scan", argv[3] }, true))
+    {
+        char buffer[4096];
+        for (int read; (read = scan.readProcessOutput (buffer, sizeof (buffer))) > 0;)
+            output.append (buffer, (size_t) read);
+    }
+    const auto report = xml::parse (output);
+    const xml::Element* plugin = nullptr;
+    if (report && report->hasTagName ("SCANRESULT"))
+        for (const auto& child : report->children)
+            if (child.hasTagName ("PLUGIN")) { plugin = &child; break; }
+    if (! check (plugin != nullptr, "the scanner reports a class: " + output.substr (0, 600)))
+        return 1;
+    check (! plugin->getStringAttribute ("ceId").empty() && ! plugin->getStringAttribute ("name").empty(),
+           "it has a name and a ceId: " + plugin->getStringAttribute ("ceId"));
+
+    // -- the live worker, through the proxy ------------------------------------------------------
+    std::mutex lock;
+    std::condition_variable done;
+    std::unique_ptr<cr::Processor> processor;
+    std::string error;
+    bool finished = false;
+    const auto temporary = fs::temp_directory_path() / ("hostage-programs-" + cb::uuidHex());
+    fs::create_directories (temporary);
+    IsolatedPluginProxy::launchAsync (argv[2], temporary, xml::toString (*plugin), 48000.0, 256,
+        [&] (std::unique_ptr<cr::Processor> made, const std::string& why)
+        {
+            const std::scoped_lock hold (lock);
+            processor = std::move (made);
+            error = why;
+            finished = true;
+            done.notify_all();
+        });
+    {
+        std::unique_lock hold (lock);
+        done.wait_for (hold, std::chrono::seconds (60), [&] { return finished; });
+    }
+    if (! check (processor != nullptr, "the worker loads it: " + (error.empty() ? processor->name() : error)))
+        return 1;
+
+    processor->prepare (48000.0, 256);
+    const int channels = std::max ({ 2, processor->inputChannels(), processor->outputChannels() });
+    std::vector<std::vector<float>> rows ((size_t) channels, std::vector<float> (256));
+    std::vector<float*> pointers;
+    for (auto& row : rows) pointers.push_back (row.data());
+    cr::MidiEvents midi;
+    midi.reserve (64, 1024);
+    double peak = 0.0;
+    int blocks = 0;
+    try
+    {
+        for (; blocks < 400; ++blocks)
+        {
+            for (auto& row : rows) std::fill (row.begin(), row.end(), 0.0f);
+            midi.clear();
+            if (blocks == 2) midi.add (0, 0x90, 60, 110);
+            if (blocks == 300) midi.add (0, 0x80, 60, 0);
+            cr::AudioBlock audio (pointers.data(), channels, 256);
+            processor->process (audio, midi);
+            for (const auto& row : rows)
+                for (const auto sample : row)
+                    peak = std::max (peak, (double) std::abs (sample));
+            std::this_thread::sleep_for (std::chrono::microseconds (5333));
+        }
+    }
+    catch (const std::exception& e)
+    {
+        check (false, std::string ("processing: ") + e.what());
+    }
+    check (peak > 1.0e-4, "a note played through the shared mapping comes back as sound (peak "
+                              + std::to_string (peak) + " over " + std::to_string (blocks) + " blocks)");
+
+    const auto state = processor->getState();
+    check (! state.empty(), "the worker returns its state (" + std::to_string (state.size()) + " bytes)");
+    processor->setState (state.data(), state.size());
+    const auto again = processor->getState();
+    check (! again.empty(), "and takes it back (" + std::to_string (again.size()) + " bytes after)");
+    if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()))
+        check (proxy->getParameters().size() > 0,
+               std::to_string (proxy->getParameters().size()) + " parameters reported");
+
+    // The editor, where there is a display: opened in a window of the worker's own (a host
+    // window that does not exist makes it top-level), reported ready, and pictured.
+    auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get());
+    if (proxy != nullptr && proxy->hasEditor() && std::getenv ("DISPLAY") != nullptr)
+    {
+        check (proxy->sendEditorOpen (1), "the editor open is accepted");
+        std::string state;
+        std::int64_t window = 0;
+        int width = 0, height = 0, stall = 0, openMs = 0, prewarmMs = 0;
+        bool reused = false, prewarmed = false;
+        for (int i = 0; i < 200 && state != "ready" && state != "failed"; ++i)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (50));
+            proxy->sendEditorStatus (state, window, width, height, stall, openMs, reused, prewarmMs, prewarmed);
+        }
+        check (state == "ready" && window != 0, "the editor is ready: " + state + ", window " + std::to_string (window)
+                                                    + ", " + std::to_string (width) + "x" + std::to_string (height));
+        std::this_thread::sleep_for (std::chrono::milliseconds (1500));
+        const auto png = proxy->requestEditorSnapshotPng();
+        check (png.size() > 100, "its picture comes back (" + std::to_string (png.size()) + " bytes of PNG)");
+        proxy->sendEditorClose();
+    }
+
+    processor->release();
+    processor.reset();
+    std::error_code ignored;
+    fs::remove_all (temporary, ignored);
+    std::printf ("%s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
