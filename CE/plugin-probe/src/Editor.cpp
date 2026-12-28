@@ -1,6 +1,7 @@
 #include "Editor.h"
 #ifdef BAKED_PANEL
  #include "PanelHost.h"
+ #include <optional>
  namespace baked { std::string asset (std::string_view, std::string&); }
 #else
  #include "Page.h"
@@ -43,6 +44,16 @@ struct Window final : Editor
     baked::Instance& player;
     bool sendDocument = false;
     std::map<clap_id, double> displayed, own;
+    void clearDisplay()
+    {
+        displayed.clear();
+       #ifdef PANEL_ENGINES
+        sentPosition.reset();
+       #endif
+    }
+   #ifdef PANEL_ENGINES
+    std::optional<baked::Position> sentPosition;
+   #endif
     unsigned width, height;
 #else
     int displayed = -1;
@@ -157,7 +168,7 @@ struct Window final : Editor
             if (args.size() != 2 || !args[0].isString() || !args[1].isString()) return {};
             const auto event = args[0].getString();
             if (event == "playerReady") { sendDocument = true; return {}; }
-            if (event == "requestParamSync") { ready = true; displayed.clear(); return {}; }
+            if (event == "requestParamSync") { ready = true; clearDisplay(); return {}; }
             try
             {
                 const auto data = cv::parse (args[1].getString());
@@ -249,6 +260,13 @@ struct Window final : Editor
         }
         if (!ready) return;
         std::string script;
+       #ifdef PANEL_ENGINES
+        if (sentPosition != player.position)
+        {
+            sentPosition = player.position;
+            script += "window.panelReceive('hostTransport'," + cv::write (sentPosition->page()) + ");";
+        }
+       #endif
         for (auto& param : player.parameters)
         {
             if (param.edits.latest.load() || param.edits.dragging.load()) continue;
@@ -260,7 +278,7 @@ struct Window final : Editor
             script += "window.panelReceive('paramSync',{id:" + cv::write (param.key)
                     + ",value:" + cv::write (value) + (echo ? ",host:false});" : "});");
         }
-        if (!script.empty() && !view->evaluateJavascript (script)) displayed.clear();
+        if (!script.empty() && !view->evaluateJavascript (script)) clearDisplay();
     }
 #else
     void resetDrag() override

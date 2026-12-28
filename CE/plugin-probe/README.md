@@ -185,3 +185,14 @@ Standalone MIDI input needs the DeviceService event contract from #169
 (36aeeac0 or later). The player forwards midiInputMessage and
 sysexInputMessage from the service and leaves incomingMidiIngested as
 the separate decoding report.
+
+## Plug-in host transport
+
+The audio thread publishes the latest host position, including the final
+transport event within a block. The main thread samples it at roughly 30 Hz
+during playback, with immediate callback requests for beat and state changes.
+The page receives hostTransport while open. With the editor closed, panel
+scripts can read tempo(), isPlaying() and transportInfo() and react to
+onTransport, onBeat and onBar. Bar and beat are one-based using the panel’s
+PPQ convention. A jump reports the destination without replaying skipped beats.
+Delivery depends on host callbacks and is never sample-accurate.

@@ -71,6 +71,8 @@ struct Player final : Engines
     cv::Object panelSettings, localSettings;
     cv::Value dawState;
     cv::Array controls;
+    Position position;
+    double lastBeat = -1, lastBar = -1;
     TimerManager timers;
     BridgeScriptHost bridge;
     ScriptRuntime runtime;
@@ -217,8 +219,44 @@ struct Player final : Engines
 
     int timerPeriod() const override { return timers.isTicking() ? TimerManager::tickMs : 0; }
 
-    void dispatch (bool closed) override
+    cv::Value transportInfo (double bar = 0, double beat = 0) const
     {
+        cv::Object data;
+        data.set ("valid", position.valid);
+        data.set ("playing", position.playing);
+        data.set ("recording", position.recording);
+        if (position.bpm) data.set ("bpm", position.bpm);
+        else data.set ("bpm", cv::Value {});
+        data.set ("beats", position.beats);
+        data.set ("beatsPerBar", position.numerator ? position.numerator : 4);
+        data.set ("source", "host");
+        data.set ("bar", bar);
+        data.set ("beat", beat);
+        return data;
+    }
+
+    void dispatch (bool closed, Position next) override
+    {
+        auto prior = std::exchange (position, next);
+        if (closed && (prior.playing != next.playing || std::abs (prior.bpm - next.bpm) > 0.001))
+            runtime.dispatchEvent ("onTransport", "panel", transportInfo());
+
+        if (!next.playing || !next.hasBeats || next.beats < 0)
+            lastBeat = lastBar = -1;
+        else if (auto absolute = std::floor (next.beats); absolute != lastBeat)
+        {
+            auto width = next.numerator ? next.numerator : 4;
+            auto bar = std::floor (absolute / width) + 1;
+            lastBeat = absolute;
+            bool newBar = std::exchange (lastBar, bar) != bar;
+            if (closed)
+            {
+                auto event = transportInfo (bar, std::fmod (absolute, width) + 1);
+                runtime.dispatchEvent ("onBeat", "panel", event);
+                if (newBar) runtime.dispatchEvent ("onBar", "panel", event);
+            }
+        }
+
         // While visible the page runs its own timers. TimerManager coalesces
         // missed ticks when the native runtime takes over again.
         if (closed && timers.isTicking()) timers.poll();
@@ -248,6 +286,7 @@ struct Player final : Engines
     BridgeScriptHost::Callbacks callbacks()
     {
         BridgeScriptHost::Callbacks cb;
+        cb.transportState = [this] { return transportInfo(); };
         cb.startTimer = [this] (const std::string& id, int ms) { timers.start (id, ms); };
         cb.stopTimer = [this] (const std::string& id) { timers.stop (id); };
         cb.saveSetting = [this] (auto& key, auto& value, auto& scope) { store (scope).set (key, value); };
