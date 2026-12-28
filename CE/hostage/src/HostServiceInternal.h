@@ -85,6 +85,8 @@ class MidiMessageCollector;
 std::unique_ptr<ca::AudioCallback> makeRackPlayer();
 void setPlayerGraph (ca::AudioCallback& player, cr::Graph* graph);
 MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player);
+/** The player's DSP load: time spent on a block against its length, smoothed (0 for another player). */
+double playerLoad (const ca::AudioCallback& player);
 
 // -- range 5 additions --
 // (none yet: range 5)
