@@ -354,15 +354,15 @@ export const RECIPES = [
   {
     id: 'explicit_wins',
     caption: 'an author\'s explicit list OVERRIDES derivation',
-    note: 'panel.exportParameters, when present, is the list. The knob beside this would derive\n"Cutoff.value"; the author said otherwise and the author wins.',
+    note: 'panel.exportParameters, when present, is the list. The knob beside this would derive\n"ExplicitCutoff.value"; the author said otherwise and the author wins.',
     build: () => createControl('Knob', {
-      Core: { id: 'qa08_explicit', name: 'Cutoff' },
+      Core: { id: 'qa08_explicit', name: 'ExplicitCutoff' },
       Behavior: { family: 'range', min: 20, max: 20000, defaultCurrentValue: 440 },
     }),
     panel: {
       exportParameters: [
-        { id: 'macro1', label: 'Macro 1', path: 'Cutoff.value', min: 0, max: 100, defaultValue: 50, unit: '%' },
-        { id: '', path: 'Cutoff.value' },
+        { id: 'macro1', label: 'Macro 1', path: 'ExplicitCutoff.value', min: 0, max: 100, defaultValue: 50, unit: '%' },
+        { id: '', path: 'ExplicitCutoff.value' },
         { id: 'noPath', label: 'dropped' },
       ],
     },
