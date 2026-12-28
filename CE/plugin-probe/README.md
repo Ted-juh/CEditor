@@ -180,3 +180,8 @@ in a bundled profile even if no panel control is bound to it. The default
 role is mainSynth. The resulting CC or SysEx messages go to the plug-in's
 MIDI output. A successful write means queued for the host, with no hardware
 acknowledgement implied.
+
+Standalone MIDI input needs the DeviceService event contract from #169
+(36aeeac0 or later). The player forwards midiInputMessage and
+sysexInputMessage from the service and leaves incomingMidiIngested as
+the separate decoding report.

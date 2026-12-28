@@ -94,14 +94,8 @@ struct Player
     {
         if (event == "deviceSessionState")
             if (auto* roles = data.find ("roles")) { emit (event, *roles); return; }
-        if (event == "incomingMidiIngested")
-            if (auto* hex = data.find ("hex"); hex && hex->isString())
-            {
-                auto packet = data.asObject();
-                const auto& bytes = hex->asString();
-                packet.set ("messageType", bytes.starts_with ("B") ? "cc" : "midi");
-                emit (bytes.starts_with ("F0") ? "sysexInputMessage" : "midiInputMessage", packet);
-            }
+        // DeviceService publishes raw MIDI and SysEx before the decoded
+        // report. Forward each once, keeping their shared timestamp intact.
         emit (event, data);
     }
 
