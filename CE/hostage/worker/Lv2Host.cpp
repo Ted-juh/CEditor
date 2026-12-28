@@ -1,0 +1,1375 @@
+// Lv2Host.cpp — hosting one LV2 plug-in, on the LV2 specification's C headers. Modus Operandi
+// plan, step 14. Ours: the bundle is read by our own Turtle reader (Lv2World.h); the features a
+// host supplies (URID map, options, buffer sizes, state paths, the worker, the log) and the
+// UI's (parent, resize, port map, idle) are written here.
+//
+// The shape is ClapHost.cpp's: a HostedPlugin made on the message thread, run on the audio thread
+// under the worker's callback lock, its UI a view in the worker's own window.
+//
+// - Parameters are the control input ports, in port order, normalised from their range (an
+//   enumeration by its scale points, a logarithmic port on a log scale). A host edit applies at
+//   the start of the block it arrives in (LV2's control ports have no sample offset).
+// - MIDI goes in and out through the atom sequence ports that carry midi:MidiEvent.
+// - State is ours: the control inputs' values by symbol, and the properties the plug-in's state
+//   interface stores, each by its key and type URI (see getState). Presets are LV2 presets
+//   (pset:Preset) and are the plug-in's programs.
+// - The plug-in is made at load, at 48 kHz, so that its state and presets can be read before the
+//   worker prepares it; prepare() at another rate (or a larger block) makes it again and carries
+//   its state over.
+
+#include "HostedPlugin.h"
+#include "Lv2World.h"
+#include "MessageLoop.h"
+#include "WorkerCommon.h"
+
+#include <lv2/atom/atom.h>
+#include <lv2/atom/util.h>
+#include <lv2/buf-size/buf-size.h>
+#include <lv2/core/lv2.h>
+#include <lv2/data-access/data-access.h>
+#include <lv2/instance-access/instance-access.h>
+#include <lv2/log/log.h>
+#include <lv2/midi/midi.h>
+#include <lv2/options/options.h>
+#include <lv2/parameters/parameters.h>
+#include <lv2/state/state.h>
+#include <lv2/time/time.h>
+#include <lv2/ui/ui.h>
+#include <lv2/urid/urid.h>
+#include <lv2/worker/worker.h>
+
+#include <algorithm>
+#include <cmath>
+#include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <mutex>
+#include <set>
+#include <stdexcept>
+#include <thread>
+#include <unordered_map>
+
+#if defined (__linux__)
+ #include <X11/Xlib.h>
+#endif
+
+namespace conspire::host::worker
+{
+namespace
+{
+using lv2::PortInfo;
+
+constexpr const char* makeResidentUri = "http://lv2plug.in/ns/extensions/ui#makeResident";
+constexpr double initialRate = 48000.0;
+constexpr int initialBlock = 4096;
+constexpr std::uint32_t atomBufferBytes = 32768;
+
+// -- URIDs: one map for the process, as the specification wants a URI's number never to change ----
+
+class UridMap
+{
+public:
+    LV2_URID map (const char* uri)
+    {
+        if (uri == nullptr) return 0;
+        const std::scoped_lock hold (lock);
+        const auto found = ids.find (uri);
+        if (found != ids.end()) return found->second;
+        uris.push_back (std::make_unique<std::string> (uri));
+        const auto id = (LV2_URID) uris.size();
+        ids.emplace (*uris.back(), id);
+        return id;
+    }
+    const char* unmap (LV2_URID id)
+    {
+        const std::scoped_lock hold (lock);
+        return id >= 1 && id <= uris.size() ? uris[id - 1]->c_str() : nullptr;
+    }
+    static UridMap& instance()
+    {
+        static UridMap map;
+        return map;
+    }
+
+    LV2_URID_Map mapFeature { this, [] (LV2_URID_Map_Handle h, const char* uri) { return static_cast<UridMap*> (h)->map (uri); } };
+    LV2_URID_Unmap unmapFeature { this, [] (LV2_URID_Unmap_Handle h, LV2_URID id) { return static_cast<UridMap*> (h)->unmap (id); } };
+
+private:
+    std::mutex lock;
+    std::unordered_map<std::string, LV2_URID> ids;
+    std::vector<std::unique_ptr<std::string>> uris;
+};
+
+LV2_URID urid (const char* uri) { return UridMap::instance().map (uri); }
+
+struct Urids
+{
+    LV2_URID sequence = urid (LV2_ATOM__Sequence), chunk = urid (LV2_ATOM__Chunk);
+    LV2_URID atomInt = urid (LV2_ATOM__Int), atomFloat = urid (LV2_ATOM__Float);
+    LV2_URID midiEvent = urid (LV2_MIDI__MidiEvent), eventTransfer = urid (LV2_ATOM__eventTransfer);
+    LV2_URID minBlock = urid (LV2_BUF_SIZE__minBlockLength), maxBlock = urid (LV2_BUF_SIZE__maxBlockLength);
+    LV2_URID nominalBlock = urid (LV2_BUF_SIZE__nominalBlockLength), sequenceSize = urid (LV2_BUF_SIZE__sequenceSize);
+    LV2_URID sampleRate = urid (LV2_PARAMETERS__sampleRate), uiScale = urid (LV2_UI__scaleFactor);
+    LV2_URID logError = urid (LV2_LOG__Error), logWarning = urid (LV2_LOG__Warning);
+};
+const Urids& urids()
+{
+    static const Urids u;
+    return u;
+}
+
+// -- A queue of records between two threads. The audio thread only ever try_locks it, so it never
+//    waits; a record that does not fit, or meets the lock held, is dropped or retried. -----------
+
+class RecordQueue
+{
+public:
+    explicit RecordQueue (std::size_t capacity) { bytes.reserve (capacity); room = capacity; }
+
+    bool push (std::uint32_t tag, const void* data, std::uint32_t size, bool realtime)
+    {
+        std::unique_lock hold (lock, std::defer_lock);
+        if (realtime ? ! hold.try_lock() : (hold.lock(), false)) return false;
+        const auto need = 8 + (std::size_t) size;
+        if (bytes.size() + need > room) return false;
+        const auto at = bytes.size();
+        bytes.resize (at + need);
+        std::memcpy (bytes.data() + at, &tag, 4);
+        std::memcpy (bytes.data() + at + 4, &size, 4);
+        if (size) std::memcpy (bytes.data() + at + 8, data, size);
+        return true;
+    }
+
+    /** Calls fn (tag, data, size) for each record, then empties the queue. */
+    template <class Fn> void drain (Fn&& fn, bool realtime)
+    {
+        std::unique_lock hold (lock, std::defer_lock);
+        if (realtime ? ! hold.try_lock() : (hold.lock(), false)) return;
+        for (std::size_t at = 0; at + 8 <= bytes.size();)
+        {
+            std::uint32_t tag, size;
+            std::memcpy (&tag, bytes.data() + at, 4);
+            std::memcpy (&size, bytes.data() + at + 4, 4);
+            fn (tag, bytes.data() + at + 8, size);
+            at += 8 + size;
+        }
+        bytes.clear();
+    }
+
+    /** The records, copied out, for a consumer that must not hold the lock while it works. */
+    std::vector<std::uint8_t> take()
+    {
+        const std::scoped_lock hold (lock);
+        std::vector<std::uint8_t> out;
+        out.reserve (room);
+        out.swap (bytes);
+        return out;
+    }
+
+private:
+    std::mutex lock;
+    std::vector<std::uint8_t> bytes;
+    std::size_t room = 0;
+};
+
+template <class Fn> void forEachRecord (const std::vector<std::uint8_t>& bytes, Fn&& fn)
+{
+    for (std::size_t at = 0; at + 8 <= bytes.size();)
+    {
+        std::uint32_t tag, size;
+        std::memcpy (&tag, bytes.data() + at, 4);
+        std::memcpy (&size, bytes.data() + at + 4, 4);
+        fn (tag, bytes.data() + at + 8, size);
+        at += 8 + size;
+    }
+}
+
+// -- Atom sequences ------------------------------------------------------------------------------
+
+void resetInputSequence (void* buffer)
+{
+    auto* seq = static_cast<LV2_Atom_Sequence*> (buffer);
+    seq->atom.type = urids().sequence;
+    seq->atom.size = sizeof (LV2_Atom_Sequence_Body);
+    seq->body.unit = 0;
+    seq->body.pad = 0;
+}
+
+void resetOutputSequence (void* buffer, std::uint32_t capacity)
+{
+    auto* seq = static_cast<LV2_Atom_Sequence*> (buffer);
+    seq->atom.type = urids().chunk;
+    seq->atom.size = capacity - (std::uint32_t) sizeof (LV2_Atom);
+}
+
+bool appendEvent (void* buffer, std::uint32_t capacity, std::int64_t frames, LV2_URID type, const void* data, std::uint32_t size)
+{
+    auto* seq = static_cast<LV2_Atom_Sequence*> (buffer);
+    const auto used = (std::uint32_t) sizeof (LV2_Atom) + seq->atom.size;
+    const auto need = (std::uint32_t) sizeof (LV2_Atom_Event) + size;
+    if (used + lv2_atom_pad_size (need) > capacity) return false;
+    auto* event = reinterpret_cast<LV2_Atom_Event*> (reinterpret_cast<std::uint8_t*> (buffer) + used);
+    event->time.frames = frames;
+    event->body.type = type;
+    event->body.size = size;
+    std::memcpy (event + 1, data, size);
+    seq->atom.size += lv2_atom_pad_size (need);
+    return true;
+}
+
+template <class Fn> void forEachEvent (const void* buffer, std::uint32_t capacity, Fn&& fn)
+{
+    const auto* seq = static_cast<const LV2_Atom_Sequence*> (buffer);
+    if (seq->atom.type != urids().sequence || seq->atom.size + sizeof (LV2_Atom) > capacity) return;
+    const auto* bytes = reinterpret_cast<const std::uint8_t*> (&seq->body);
+    std::uint32_t at = sizeof (LV2_Atom_Sequence_Body);
+    while (at + sizeof (LV2_Atom_Event) <= seq->atom.size)
+    {
+        const auto* event = reinterpret_cast<const LV2_Atom_Event*> (bytes + at);
+        if (at + sizeof (LV2_Atom_Event) + event->body.size > seq->atom.size) break;
+        fn (*event);
+        at += lv2_atom_pad_size ((std::uint32_t) sizeof (LV2_Atom_Event) + event->body.size);
+    }
+}
+
+char* copyText (const std::string& text)
+{
+    auto* out = static_cast<char*> (std::malloc (text.size() + 1));
+    if (out) std::memcpy (out, text.c_str(), text.size() + 1);
+    return out;
+}
+
+int logPrint (LV2_Log_Handle, LV2_URID type, const char* format, va_list arguments)
+{
+    const char* kind = type == urids().logError ? "error" : type == urids().logWarning ? "warning" : "note";
+    std::fprintf (stderr, "[lv2 %s] ", kind);
+    const auto written = std::vfprintf (stderr, format, arguments);
+    std::fflush (stderr);
+    return written;
+}
+int logPrintf (LV2_Log_Handle handle, LV2_URID type, const char* format, ...)
+{
+    va_list arguments;
+    va_start (arguments, format);
+    const auto written = logPrint (handle, type, format, arguments);
+    va_end (arguments);
+    return written;
+}
+LV2_Log_Log logFeature { nullptr, logPrintf, logPrint };
+
+/** Features that ask nothing of the host but its word: supplied with no data. */
+const std::set<std::string>& markerFeatures()
+{
+    static const std::set<std::string> markers {
+        LV2_CORE__isLive, LV2_CORE__inPlaceBroken, LV2_CORE__hardRTCapable, LV2_BUF_SIZE__boundedBlockLength,
+        LV2_STATE__loadDefaultState, LV2_STATE__threadSafeRestore
+    };
+    return markers;
+}
+
+/** Whether the host supplies `feature` to a plug-in it makes. */
+bool suppliedFeature (const std::string& feature)
+{
+    static const std::set<std::string> given {
+        LV2_URID__map, LV2_URID__unmap, LV2_OPTIONS__options, LV2_STATE__mapPath, LV2_STATE__makePath,
+        LV2_STATE__freePath, LV2_WORKER__schedule, LV2_LOG__log
+    };
+    return given.count (feature) != 0 || markerFeatures().count (feature) != 0;
+}
+
+/** The UI types the worker's window can hold on this platform. */
+std::string nativeUiType()
+{
+   #if defined (_WIN32)
+    return LV2_UI__WindowsUI;
+   #elif defined (__APPLE__)
+    return LV2_UI__CocoaUI;
+   #else
+    return LV2_UI__X11UI;
+   #endif
+}
+
+const std::set<std::string>& uiFeatures()
+{
+    static const std::set<std::string> supported {
+        LV2_UI__parent, LV2_UI__resize, LV2_UI__idleInterface, LV2_UI__portMap, LV2_UI__touch,
+        LV2_UI__noUserResize, LV2_UI__fixedSize, makeResidentUri, LV2_URID__map, LV2_URID__unmap,
+        LV2_INSTANCE_ACCESS_URI, LV2_DATA_ACCESS_URI, LV2_OPTIONS__options, LV2_LOG__log
+    };
+    return supported;
+}
+
+const lv2::UiInfo* embeddableUi (const lv2::PluginInfo& info)
+{
+    for (const auto& ui : info.uis)
+    {
+        std::error_code error;
+        if (ui.type != nativeUiType() || ui.binary.empty() || ! fs::is_regular_file (ui.binary, error)) continue;
+        if (std::all_of (ui.requiredFeatures.begin(), ui.requiredFeatures.end(),
+                         [] (const std::string& f) { return uiFeatures().count (f) != 0; }))
+            return &ui;
+    }
+    return nullptr;
+}
+
+std::string bundlePathText (const fs::path& bundle)
+{
+    auto text = utf8OfPath (bundle);
+    if (text.empty() || (text.back() != '/' && text.back() != '\\')) text += '/';
+    return text;
+}
+
+/** UI libraries are not closed: many keep threads or toolkit state that outlives cleanup()
+    (the specification's ui:makeResident said as much). */
+void keepLibrary (std::unique_ptr<SharedLibrary> library)
+{
+    static std::mutex lock;
+    static std::vector<std::unique_ptr<SharedLibrary>> kept;
+    const std::scoped_lock hold (lock);
+    kept.push_back (std::move (library));
+}
+
+// -- The worker extension's thread ---------------------------------------------------------------
+
+class WorkerThread
+{
+public:
+    WorkerThread (const LV2_Worker_Interface& i, LV2_Handle h) : iface (i), instance (h), thread ([this] { run(); }) {}
+    ~WorkerThread()
+    {
+        {
+            const std::scoped_lock hold (wakeLock);
+            stopping = true;
+        }
+        wake.notify_all();
+        thread.join();
+    }
+
+    /** From run() on the audio thread: queued for the worker thread. */
+    bool scheduleFromAudio (std::uint32_t size, const void* data)
+    {
+        if (! requests.push (0, data, size, true)) return false;
+        pending.store (true, std::memory_order_release);
+        return true;
+    }
+
+    /** From any other thread: the work is done now, here; its responses reach the next block. */
+    void workNow (std::uint32_t size, const void* data) { iface.work (instance, respond, this, size, data); }
+
+    /** Audio thread, before run(): the responses so far. */
+    void deliverResponses()
+    {
+        responses.drain ([this] (std::uint32_t, const std::uint8_t* data, std::uint32_t size)
+                         { if (iface.work_response) iface.work_response (instance, size, data); }, true);
+    }
+    void endRun() { if (iface.end_run) iface.end_run (instance); }
+
+private:
+    static LV2_Worker_Status respond (LV2_Worker_Respond_Handle handle, std::uint32_t size, const void* data)
+    {
+        return static_cast<WorkerThread*> (handle)->responses.push (0, data, size, false) ? LV2_WORKER_SUCCESS : LV2_WORKER_ERR_NO_SPACE;
+    }
+
+    void run()
+    {
+        nameThisThread ("lv2 worker");
+        std::unique_lock hold (wakeLock);
+        while (! stopping)
+        {
+            // The audio thread cannot wake a condition variable without risk, so it raises a flag
+            // and this looks for it every two milliseconds.
+            wake.wait_for (hold, std::chrono::milliseconds (pending.load() ? 0 : 2));
+            if (stopping) break;
+            if (! pending.exchange (false, std::memory_order_acq_rel)) continue;
+            hold.unlock();
+            const auto work = requests.take();
+            forEachRecord (work, [this] (std::uint32_t, const std::uint8_t* data, std::uint32_t size)
+                           { iface.work (instance, respond, this, size, data); });
+            hold.lock();
+        }
+    }
+
+    const LV2_Worker_Interface& iface;
+    LV2_Handle instance;
+    RecordQueue requests { 64 * 1024 }, responses { 64 * 1024 };
+    std::atomic<bool> pending { false };
+    std::mutex wakeLock;
+    std::condition_variable wake;
+    bool stopping = false;
+    std::thread thread;
+};
+
+class Lv2Plugin;
+
+// -- The editor ----------------------------------------------------------------------------------
+
+class Lv2Editor final : public HostedEditor
+{
+public:
+    Lv2Editor (Lv2Plugin& ownerToUse, const lv2::UiInfo& uiToUse, std::function<void (int, int)> resizedToUse)
+        : owner (ownerToUse), ui (uiToUse), resized (std::move (resizedToUse)) {}
+    ~Lv2Editor() override;
+
+    bool attach (std::uintptr_t parent) override;
+    void size (int& width, int& height) override;
+
+    /** Message thread, every turn. */
+    void idle();
+    void portEvent (std::uint32_t port, std::uint32_t size, std::uint32_t format, const void* data)
+    {
+        if (descriptor && handle && descriptor->port_event) descriptor->port_event (handle, port, size, format, data);
+    }
+
+private:
+    static void write (LV2UI_Controller controller, std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer);
+
+    Lv2Plugin& owner;
+    const lv2::UiInfo& ui;
+    std::function<void (int, int)> resized;
+    const LV2UI_Descriptor* descriptor = nullptr;
+    LV2UI_Handle handle = nullptr;
+    LV2UI_Widget widget = nullptr;
+    const LV2UI_Idle_Interface* idleInterface = nullptr;
+    int requestedWidth = 0, requestedHeight = 0;
+    bool closed = false;
+
+    LV2UI_Resize resizeFeature { this, [] (LV2UI_Feature_Handle h, int w, int height)
+    {
+        auto& e = *static_cast<Lv2Editor*> (h);
+        if (w <= 0 || height <= 0 || w > 8192 || height > 8192) return 1;
+        e.requestedWidth = w;
+        e.requestedHeight = height;
+        if (e.handle != nullptr && e.resized) e.resized (w, height);
+        return 0;
+    } };
+    LV2UI_Port_Map portMapFeature { this, nullptr };
+    LV2UI_Touch touchFeature { this, [] (LV2UI_Feature_Handle, std::uint32_t, bool) {} };
+    LV2_Extension_Data_Feature dataAccess {};
+    std::vector<LV2_Options_Option> options;
+    float scaleFactor = 1.0f;
+    float rate = 0.0f;
+};
+
+// -- The plug-in ---------------------------------------------------------------------------------
+
+class Lv2Plugin final : public HostedPlugin
+{
+public:
+    Lv2Plugin (lv2::PluginInfo infoToUse) : info (std::move (infoToUse))
+    {
+        std::vector<std::string> missing;
+        for (const auto& feature : info.requiredFeatures)
+            if (! suppliedFeature (feature)) missing.push_back (feature);
+        if (! missing.empty())
+        {
+            std::string list;
+            for (const auto& m : missing) list += (list.empty() ? "" : ", ") + m;
+            throw std::runtime_error ("The LV2 plug-in needs features HoSTage does not supply: " + list);
+        }
+        for (const auto& port : info.ports)
+            if (port.type == PortInfo::Type::other && ! port.optional)
+                throw std::runtime_error ("The LV2 plug-in has a port of a kind HoSTage cannot connect: " + port.symbol);
+
+        std::string error;
+        if (! library.open (info.binary, error))
+            throw std::runtime_error ("Could not open the LV2 binary: " + error);
+        using DescriptorFn = const LV2_Descriptor* (*) (std::uint32_t);
+        const auto entry = reinterpret_cast<DescriptorFn> (library.symbol ("lv2_descriptor"));
+        if (entry == nullptr)
+            throw std::runtime_error ("The LV2 binary has no lv2_descriptor: " + utf8OfPath (info.binary));
+        for (std::uint32_t i = 0; i < 4096; ++i)
+        {
+            const auto* d = entry (i);
+            if (d == nullptr) break;
+            if (d->URI != nullptr && info.uri == d->URI) { descriptor = d; break; }
+        }
+        if (descriptor == nullptr)
+            throw std::runtime_error ("The LV2 binary does not hold " + info.uri);
+
+        // The parameters: every control input but the ones the host sets itself.
+        std::vector<HostedParameterInfo> list;
+        portParameter.assign (info.ports.size(), -1);
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type != PortInfo::Type::control || ! port.input || hostSetPort (port)) continue;
+            HostedParameterInfo item;
+            item.id = port.symbol;
+            item.name = port.name;
+            item.label = unitSuffix (port.unit);
+            item.defaultValue = normalise (port, port.hasDefault ? port.defaultValue : port.minimum);
+            if (port.toggled) { item.discrete = true; item.steps = 2; }
+            else if (port.enumeration && port.scalePoints.size() > 1) { item.discrete = true; item.steps = (int) port.scalePoints.size(); }
+            else if (port.integer) { item.discrete = true; item.steps = (int) std::clamp (1.0 + range (port).second - range (port).first, 1.0, 1.0e9); }
+            portParameter[p] = (int) parameterPort.size();
+            parameterPort.push_back (p);
+            list.push_back (std::move (item));
+        }
+        setParameterInfo (std::move (list));
+        applied.assign (parameterPort.size(), -1.0f);
+
+        outputValues = std::vector<std::atomic<float>> (info.ports.size());
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type == PortInfo::Type::audio) port.input ? ++audioIn : ++audioOut;
+            if (port.type == PortInfo::Type::atom && port.midi && port.input && midiInPort < 0) midiInPort = (int) p;
+            if (port.type == PortInfo::Type::atom && port.midi && ! port.input && midiOutPort < 0) midiOutPort = (int) p;
+            if (port.type == PortInfo::Type::control && ! port.input && port.reportsLatency) latencyPort = (int) p;
+        }
+
+        if (std::find (info.requiredFeatures.begin(), info.requiredFeatures.end(), LV2_STATE__loadDefaultState) != info.requiredFeatures.end())
+            defaultState = lv2::loadDefaultState (info);
+
+        instantiate (initialRate, initialBlock);
+    }
+
+    ~Lv2Plugin() override
+    {
+        release();
+        destroyInstance();
+        std::error_code ignored;
+        if (! scratch.empty()) fs::remove_all (scratch, ignored);
+    }
+
+    std::string name() const override { return info.name; }
+    std::string vendor() const override { return info.vendor; }
+    std::string format() const override { return "LV2"; }
+    int totalInputs() const override { return audioIn; }
+    int totalOutputs() const override { return audioOut; }
+    bool acceptsMidi() const override { return midiInPort >= 0; }
+    bool producesMidi() const override { return midiOutPort >= 0; }
+    bool isMidiEffect() const override { return audioIn == 0 && audioOut == 0 && midiInPort >= 0 && midiOutPort >= 0; }
+    int latencySamples() const override
+    {
+        return latencyPort >= 0 ? (int) std::max (0.0f, std::round (outputValues[(std::size_t) latencyPort].load())) : 0;
+    }
+    double tailSeconds() const override { return 0.0; }
+    bool supportsDouble() const override { return false; }
+    bool hasEditor() const override { return embeddableUi (info) != nullptr; }
+
+    int numPrograms() override { return std::max (1, (int) info.presets.size()); }
+    int currentProgram() override { return std::max (0, program); }
+    std::string programName (int index) override
+    {
+        return index >= 0 && index < (int) info.presets.size() ? info.presets[(std::size_t) index].label : std::string();
+    }
+    void setCurrentProgram (int index) override
+    {
+        if (index < 0 || index >= (int) info.presets.size()) return;
+        std::string error;
+        const auto data = lv2::loadPreset (info.presets[(std::size_t) index], error);
+        if (data.found && applyPresetData (data)) program = index;
+        else if (! error.empty()) std::fprintf (stderr, "[lv2] preset not applied: %s\n", error.c_str());
+    }
+
+    void setValueFromHost (std::size_t index, float value) override
+    {
+        if (index < parameterInfo.size()) storeValue (index, std::clamp (value, 0.0f, 1.0f));
+    }
+    std::string valueText (std::size_t index, float value, int maximumLength) override
+    {
+        if (index >= parameterPort.size()) return {};
+        const auto& port = info.ports[parameterPort[index]];
+        const auto raw = denormalise (port, value);
+        std::string text;
+        for (const auto& point : port.scalePoints)
+            if (std::abs (point.value - raw) < 1.0e-4f && ! point.label.empty()) { text = point.label; break; }
+        if (text.empty())
+        {
+            char buffer[64];
+            if (port.toggled) std::snprintf (buffer, sizeof (buffer), "%s", raw > 0.5f ? "on" : "off");
+            else if (port.integer || port.enumeration) std::snprintf (buffer, sizeof (buffer), "%d", (int) std::lround (raw));
+            else std::snprintf (buffer, sizeof (buffer), "%.3g", (double) raw);
+            text = buffer + (port.toggled ? std::string() : unitSuffix (port.unit));
+        }
+        return text.substr (0, (std::size_t) std::max (0, maximumLength));
+    }
+    float valueFromText (std::size_t index, const std::string& text) override
+    {
+        if (index >= parameterPort.size()) return 0.0f;
+        const auto& port = info.ports[parameterPort[index]];
+        for (const auto& point : port.scalePoints)
+            if (point.label == text) return normalise (port, point.value);
+        if (port.toggled && (text == "on" || text == "off")) return text == "on" ? 1.0f : 0.0f;
+        return normalise (port, (float) std::atof (text.c_str()));
+    }
+
+    // State, ours: "CEL2", a version, then the control inputs' values by symbol, then the
+    // properties the plug-in's state interface stored, each with its key and type as URIs (a URID
+    // means nothing in another process). Numbers are little-endian; text is a length and bytes.
+    bool getState (Bytes& out) override
+    {
+        out.clear();
+        out.insert (out.end(), { 'C', 'E', 'L', '2' });
+        putWord (out, 1);
+        putWord (out, (std::uint32_t) parameterPort.size());
+        for (std::size_t i = 0; i < parameterPort.size(); ++i)
+        {
+            putText (out, info.ports[parameterPort[i]].symbol);
+            const auto raw = denormalise (info.ports[parameterPort[i]], getValue (i));
+            std::uint32_t bits;
+            std::memcpy (&bits, &raw, 4);
+            putWord (out, bits);
+        }
+        std::vector<lv2::PresetData::Property> stored;
+        if (const auto* state = stateInterface(); state && state->save)
+        {
+            const auto status = state->save (instance, [] (LV2_State_Handle h, std::uint32_t key, const void* value, std::size_t size,
+                                                         std::uint32_t type, std::uint32_t) -> LV2_State_Status
+            {
+                auto& list = *static_cast<std::vector<lv2::PresetData::Property>*> (h);
+                const auto* keyText = UridMap::instance().unmap (key);
+                const auto* typeText = UridMap::instance().unmap (type);
+                if (keyText == nullptr || typeText == nullptr) return LV2_STATE_ERR_BAD_TYPE;
+                const auto* bytes = static_cast<const std::uint8_t*> (value);
+                list.push_back ({ keyText, typeText, std::vector<std::uint8_t> (bytes, bytes + size) });
+                return LV2_STATE_SUCCESS;
+            }, &stored, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, stateFeatures());
+            if (status != LV2_STATE_SUCCESS) return false;
+        }
+        putWord (out, (std::uint32_t) stored.size());
+        for (const auto& property : stored)
+        {
+            putText (out, property.key);
+            putText (out, property.type);
+            putWord (out, (std::uint32_t) property.value.size());
+            out.insert (out.end(), property.value.begin(), property.value.end());
+        }
+        return true;
+    }
+
+    bool setState (const std::uint8_t* data, std::size_t size) override
+    {
+        std::size_t at = 0;
+        const auto word = [&] (std::uint32_t& v) { if (at + 4 > size) return false; std::memcpy (&v, data + at, 4); at += 4; return true; };
+        const auto text = [&] (std::string& s) { std::uint32_t n; if (! word (n) || at + n > size) return false; s.assign (reinterpret_cast<const char*> (data + at), n); at += n; return true; };
+        if (size < 8 || std::memcmp (data, "CEL2", 4) != 0) return false;
+        at = 4;
+        std::uint32_t version = 0, count = 0;
+        if (! word (version) || version != 1 || ! word (count)) return false;
+        lv2::PresetData preset;
+        for (std::uint32_t i = 0; i < count; ++i)
+        {
+            std::string symbol;
+            std::uint32_t bits;
+            if (! text (symbol) || ! word (bits)) return false;
+            float value;
+            std::memcpy (&value, &bits, 4);
+            preset.ports.push_back ({ symbol, value });
+        }
+        if (! word (count)) return false;
+        for (std::uint32_t i = 0; i < count; ++i)
+        {
+            lv2::PresetData::Property property;
+            std::uint32_t n;
+            if (! text (property.key) || ! text (property.type) || ! word (n) || at + n > size) return false;
+            property.value.assign (data + at, data + at + n);
+            at += n;
+            preset.properties.push_back (std::move (property));
+        }
+        preset.found = true;
+        return applyPresetData (preset);
+    }
+
+    bool applyPresetFile (const fs::path& file) override
+    {
+        std::error_code error;
+        const auto size = fs::file_size (file, error);
+        if (error || size == 0 || size > 64ull * 1024 * 1024) return false;
+        if (lowerExtensionOf (file) == "ttl")
+        {
+            ttl::Graph graph;
+            std::string problem;
+            if (! graph.parseFile (file, problem)) return false;
+            for (const auto& subject : graph.subjects (std::string (ttl::ns::rdf) + "type", ttl::Node::iri (std::string (lv2::uri::pset) + "Preset")))
+            {
+                const auto data = lv2::presetDataOf (graph, subject, file.parent_path());
+                if (data.found) return applyPresetData (data);
+            }
+            return false;
+        }
+        std::ifstream input (file, std::ios::binary);
+        Bytes bytes ((std::size_t) size);
+        if (! input.read (reinterpret_cast<char*> (bytes.data()), (std::streamsize) size)) return false;
+        return setState (bytes.data(), bytes.size());
+    }
+    bool applyComponentState (const Bytes& component) override { return setState (component.data(), component.size()); }
+
+    bool prepare (double rate, int block, bool) override
+    {
+        release();
+        if (rate <= 0.0 || block <= 0) return false;
+        if (std::abs (rate - instanceRate) > 0.5 || block > instanceBlock)
+        {
+            // A new instance at the new rate, with the old one's state.
+            Bytes state;
+            const bool carried = getState (state);
+            destroyInstance();
+            instantiate (rate, std::max (block, initialBlock));
+            if (carried) setState (state.data(), state.size());
+        }
+        currentRate = rate;
+        processDouble = false;
+        maxBlock = block;
+        if (descriptor->activate) descriptor->activate (instance);
+        active = true;
+        return true;
+    }
+    void release() override
+    {
+        if (active && descriptor->deactivate) descriptor->deactivate (instance);
+        active = false;
+    }
+    void reset() override
+    {
+        // LV2 has no reset of its own; deactivating and activating again is what it says to do.
+        if (! active) return;
+        if (descriptor->deactivate) descriptor->deactivate (instance);
+        if (descriptor->activate) descriptor->activate (instance);
+    }
+    void setNonRealtime (bool offline) override { freeWheeling = offline ? 1.0f : 0.0f; }
+
+    void idle() override
+    {
+        if (editor != nullptr) editor->idle();
+    }
+
+    void process (ProcessCall& call) override
+    {
+        audioThread.store (std::this_thread::get_id(), std::memory_order_relaxed);
+        const int frames = call.frames;
+        if (! active || frames <= 0 || frames > maxBlock || frames > instanceBlock || call.f32 == nullptr)
+        {
+            for (int c = 0; c < call.channels; ++c) if (call.f32) std::fill_n (call.f32[c], std::max (0, frames), 0.0f);
+            if (call.midiOut) call.midiOut->clear();
+            return;
+        }
+
+        if (worker) worker->deliverResponses();
+
+        // Control inputs: the host's edits for this block, then every parameter's value.
+        for (const auto& change : call.parameters)
+            if (change.index < parameterPort.size()) storeValue (change.index, std::clamp (change.value, 0.0f, 1.0f));
+        for (std::size_t i = 0; i < parameterPort.size(); ++i)
+        {
+            const auto v = getValue (i);
+            if (v != applied[i])
+            {
+                applied[i] = v;
+                control[parameterPort[i]] = denormalise (info.ports[parameterPort[i]], v);
+            }
+        }
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type != PortInfo::Type::control || ! port.input || portParameter[p] >= 0) continue;
+            if (port.designation == LV2_CORE__freeWheeling) control[p] = freeWheeling;
+            else if (port.designation == LV2_PARAMETERS__sampleRate) control[p] = (float) instanceRate;
+            else if (port.designation == LV2_TIME__beatsPerMinute && call.transport.hasBpm) control[p] = (float) call.transport.bpm;
+            else if (port.designation == LV2_TIME__speed) control[p] = call.transport.playing ? 1.0f : 0.0f;
+        }
+
+        // Audio and CV inputs; atom inputs get the UI's messages and the block's MIDI.
+        int inputRow = 0;
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type == PortInfo::Type::audio && port.input)
+            {
+                auto& buffer = audio[p];
+                if (inputRow < call.channels) std::copy_n (call.f32[inputRow], frames, buffer.data());
+                else std::fill_n (buffer.data(), frames, 0.0f);
+                ++inputRow;
+            }
+            else if (port.type == PortInfo::Type::cv && port.input)
+                std::fill_n (audio[p].data(), frames, 0.0f);
+            else if (port.type == PortInfo::Type::atom)
+            {
+                if (port.input) resetInputSequence (atoms[p].data());
+                else resetOutputSequence (atoms[p].data(), atomCapacity (p));
+            }
+        }
+        fromUi.drain ([this] (std::uint32_t port, const std::uint8_t* data, std::uint32_t size)
+        {
+            if (port >= info.ports.size() || info.ports[port].type != PortInfo::Type::atom || ! info.ports[port].input || size < sizeof (LV2_Atom)) return;
+            const auto* atom = reinterpret_cast<const LV2_Atom*> (data);
+            if (sizeof (LV2_Atom) + atom->size > size) return;
+            appendEvent (atoms[port].data(), atomCapacity (port), 0, atom->type, atom + 1, atom->size);
+        }, true);
+        if (midiInPort >= 0 && call.midiIn != nullptr)
+            for (const auto event : *call.midiIn)
+                appendEvent (atoms[(std::size_t) midiInPort].data(), atomCapacity ((std::size_t) midiInPort),
+                             std::clamp (event.time, 0, frames - 1), urids().midiEvent, event.data, (std::uint32_t) event.size);
+
+        descriptor->run (instance, (std::uint32_t) frames);
+        if (worker) worker->endRun();
+
+        // Audio outputs to the call's rows; MIDI out; output controls for the UI and the latency.
+        int outputRow = 0;
+        for (std::size_t p = 0; p < info.ports.size() && outputRow < call.channels; ++p)
+            if (info.ports[p].type == PortInfo::Type::audio && ! info.ports[p].input)
+                std::copy_n (audio[p].data(), frames, call.f32[outputRow++]);
+        for (; outputRow < call.channels; ++outputRow) std::fill_n (call.f32[outputRow], frames, 0.0f);
+        if (call.midiOut) call.midiOut->clear();
+        const bool uiOpen = editorOpen.load (std::memory_order_relaxed);
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type == PortInfo::Type::control && ! port.input)
+                outputValues[p].store (control[p], std::memory_order_relaxed);
+            if (port.type != PortInfo::Type::atom || port.input) continue;
+            forEachEvent (atoms[p].data(), atomCapacity (p), [&] (const LV2_Atom_Event& event)
+            {
+                if (event.body.type == urids().midiEvent && call.midiOut != nullptr && event.body.size > 0)
+                    call.midiOut->add ((int) std::clamp<std::int64_t> (event.time.frames, 0, frames - 1),
+                                       reinterpret_cast<const std::uint8_t*> (&event.body + 1), (int) event.body.size);
+                if (uiOpen)
+                    toUi.push ((std::uint32_t) p, &event.body, (std::uint32_t) (sizeof (LV2_Atom) + event.body.size), true);
+            });
+        }
+    }
+
+    std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) override
+    {
+        const auto* ui = embeddableUi (info);
+        if (ui == nullptr) return {};
+        return std::make_unique<Lv2Editor> (*this, *ui, std::move (resized));
+    }
+
+    // -- What the editor reaches -----------------------------------------------------------------
+
+    const lv2::PluginInfo& pluginInfo() const noexcept { return info; }
+    LV2_Handle instanceHandle() const noexcept { return instance; }
+    const LV2_Descriptor* pluginDescriptor() const noexcept { return descriptor; }
+    double rate() const noexcept { return instanceRate; }
+
+    void editorOpened (Lv2Editor* e)
+    {
+        editor = e;
+        sentToUi.assign (info.ports.size(), std::numeric_limits<float>::quiet_NaN());
+        editorOpen.store (e != nullptr);
+    }
+
+    /** Message thread: control values the UI has not seen, and atom events from the plug-in. */
+    void feedEditor (Lv2Editor& e)
+    {
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type != PortInfo::Type::control) continue;
+            float value;
+            if (port.input) value = portParameter[p] >= 0 ? denormalise (port, getValue ((std::size_t) portParameter[p])) : control[p];
+            else value = outputValues[p].load (std::memory_order_relaxed);
+            if (value == sentToUi[p]) continue;
+            sentToUi[p] = value;
+            e.portEvent ((std::uint32_t) p, sizeof (float), 0, &value);
+        }
+        const auto events = toUi.take();
+        forEachRecord (events, [&e] (std::uint32_t port, const std::uint8_t* data, std::uint32_t size)
+                       { e.portEvent (port, size, urids().eventTransfer, data); });
+    }
+
+    /** From the UI: a control value, or an atom for an input port. */
+    void writeFromUi (std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)
+    {
+        if (port >= info.ports.size() || buffer == nullptr) return;
+        if (protocol == 0 && size == sizeof (float))
+        {
+            float value;
+            std::memcpy (&value, buffer, sizeof (float));
+            sentToUi[port] = value;   // the UI knows it already
+            if (portParameter[port] >= 0)
+                setValueFromHost ((std::size_t) portParameter[port], normalise (info.ports[port], value));
+        }
+        else if (protocol == urids().eventTransfer && size >= sizeof (LV2_Atom))
+            fromUi.push (port, buffer, size, false);
+    }
+
+private:
+    static bool hostSetPort (const PortInfo& port)
+    {
+        return port.designation == LV2_CORE__freeWheeling || port.designation == LV2_PARAMETERS__sampleRate
+            || port.designation == LV2_TIME__beatsPerMinute || port.designation == LV2_TIME__speed;
+    }
+
+    std::pair<float, float> range (const PortInfo& port) const
+    {
+        auto lo = port.hasMinimum ? port.minimum : 0.0f;
+        auto hi = port.hasMaximum ? port.maximum : 1.0f;
+        if (port.toggled) { lo = 0.0f; hi = 1.0f; }
+        if (port.sampleRateScaled) { lo *= (float) instanceRateOr(); hi *= (float) instanceRateOr(); }
+        return { lo, hi };
+    }
+    double instanceRateOr() const { return instanceRate > 0 ? instanceRate : initialRate; }
+
+    float normalise (const PortInfo& port, float raw) const
+    {
+        if (port.enumeration && port.scalePoints.size() > 1)
+        {
+            std::size_t best = 0;
+            for (std::size_t i = 1; i < port.scalePoints.size(); ++i)
+                if (std::abs (port.scalePoints[i].value - raw) < std::abs (port.scalePoints[best].value - raw)) best = i;
+            return (float) best / (float) (port.scalePoints.size() - 1);
+        }
+        const auto [lo, hi] = range (port);
+        if (! (hi > lo)) return 0.0f;
+        if (port.logarithmic && lo > 0.0f)
+            return std::clamp (std::log (std::max (raw, lo) / lo) / std::log (hi / lo), 0.0f, 1.0f);
+        return std::clamp ((raw - lo) / (hi - lo), 0.0f, 1.0f);
+    }
+
+    float denormalise (const PortInfo& port, float v) const
+    {
+        v = std::clamp (v, 0.0f, 1.0f);
+        if (port.enumeration && port.scalePoints.size() > 1)
+            return port.scalePoints[(std::size_t) std::lround (v * (float) (port.scalePoints.size() - 1))].value;
+        const auto [lo, hi] = range (port);
+        float raw = (port.logarithmic && lo > 0.0f && hi > lo) ? lo * std::pow (hi / lo, v) : lo + v * (hi - lo);
+        if (port.toggled) raw = v >= 0.5f ? 1.0f : 0.0f;
+        else if (port.integer) raw = std::round (raw);
+        return raw;
+    }
+
+    static std::string unitSuffix (const std::string& unit)
+    {
+        static const std::unordered_map<std::string, std::string> suffixes {
+            { "db", " dB" }, { "hz", " Hz" }, { "khz", " kHz" }, { "mhz", " MHz" }, { "ms", " ms" }, { "s", " s" },
+            { "pc", "%" }, { "bpm", " BPM" }, { "cent", " ct" }, { "semitone12TET", " st" }, { "degree", " deg" },
+            { "min", " min" }, { "frame", " frames" }, { "beat", " beats" }, { "bar", " bars" }, { "m", " m" }, { "cm", " cm" }
+        };
+        const auto cut = unit.find ('#');
+        if (cut == std::string::npos) return {};
+        const auto found = suffixes.find (unit.substr (cut + 1));
+        return found != suffixes.end() ? found->second : std::string();
+    }
+
+    static std::string lowerExtensionOf (const fs::path& file)
+    {
+        auto text = file.extension().string();
+        if (! text.empty() && text[0] == '.') text.erase (0, 1);
+        for (auto& c : text) c = (char) std::tolower ((unsigned char) c);
+        return text;
+    }
+
+    static void putWord (Bytes& out, std::uint32_t v)
+    {
+        for (int shift = 0; shift < 32; shift += 8) out.push_back ((std::uint8_t) (v >> shift));
+    }
+    static void putText (Bytes& out, const std::string& text)
+    {
+        putWord (out, (std::uint32_t) text.size());
+        out.insert (out.end(), text.begin(), text.end());
+    }
+
+    std::uint32_t atomCapacity (std::size_t port) const { return (std::uint32_t) (atoms[port].size() * sizeof (std::uint64_t)); }
+
+    const LV2_State_Interface* stateInterface() const
+    {
+        return descriptor->extension_data ? static_cast<const LV2_State_Interface*> (descriptor->extension_data (LV2_STATE__interface)) : nullptr;
+    }
+
+    /** Port values and properties into the plug-in: a preset, our saved state, the default state. */
+    bool applyPresetData (const lv2::PresetData& data)
+    {
+        for (const auto& value : data.ports)
+            for (std::size_t i = 0; i < parameterPort.size(); ++i)
+                if (info.ports[parameterPort[i]].symbol == value.symbol)
+                {
+                    const auto normalised = normalise (info.ports[parameterPort[i]], value.value);
+                    storeValue (i, normalised);
+                    // Into the port as well, so that a plug-in reading its controls in restore() sees them.
+                    control[parameterPort[i]] = denormalise (info.ports[parameterPort[i]], normalised);
+                    applied[i] = normalised;
+                    break;
+                }
+        if (data.properties.empty()) return true;
+        const auto* state = stateInterface();
+        if (state == nullptr || state->restore == nullptr) return ! data.ports.empty();
+        struct Lookup
+        {
+            const lv2::PresetData* data;
+            std::vector<LV2_URID> keys, types;
+        } lookup { &data, {}, {} };
+        for (const auto& property : data.properties)
+        {
+            lookup.keys.push_back (urid (property.key.c_str()));
+            lookup.types.push_back (urid (property.type.c_str()));
+        }
+        const auto status = state->restore (instance, [] (LV2_State_Handle h, std::uint32_t key, std::size_t* size,
+                                                          std::uint32_t* type, std::uint32_t* flags) -> const void*
+        {
+            const auto& l = *static_cast<const Lookup*> (h);
+            for (std::size_t i = 0; i < l.keys.size(); ++i)
+                if (l.keys[i] == key)
+                {
+                    const auto& value = l.data->properties[i].value;
+                    if (size) *size = value.size();
+                    if (type) *type = l.types[i];
+                    if (flags) *flags = LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE;
+                    return value.data();
+                }
+            return nullptr;
+        }, &lookup, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, stateFeatures());
+        return status == LV2_STATE_SUCCESS;
+    }
+
+    // -- The instance --------------------------------------------------------------------------
+
+    void instantiate (double rate, int block)
+    {
+        const auto& u = urids();
+        blockMin = 1;
+        blockMax = block;
+        sequenceBytes = (int) atomBufferBytes;
+        sampleRateOption = (float) rate;
+        options = {
+            { LV2_OPTIONS_INSTANCE, 0, u.minBlock, sizeof (int32_t), u.atomInt, &blockMin },
+            { LV2_OPTIONS_INSTANCE, 0, u.maxBlock, sizeof (int32_t), u.atomInt, &blockMax },
+            { LV2_OPTIONS_INSTANCE, 0, u.nominalBlock, sizeof (int32_t), u.atomInt, &blockMax },
+            { LV2_OPTIONS_INSTANCE, 0, u.sequenceSize, sizeof (int32_t), u.atomInt, &sequenceBytes },
+            { LV2_OPTIONS_INSTANCE, 0, u.sampleRate, sizeof (float), u.atomFloat, &sampleRateOption },
+            { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr }
+        };
+
+        featureList.clear();
+        featureList.push_back ({ LV2_URID__map, &UridMap::instance().mapFeature });
+        featureList.push_back ({ LV2_URID__unmap, &UridMap::instance().unmapFeature });
+        featureList.push_back ({ LV2_OPTIONS__options, options.data() });
+        featureList.push_back ({ LV2_WORKER__schedule, &scheduleFeature });
+        featureList.push_back ({ LV2_LOG__log, &logFeature });
+        featureList.push_back ({ LV2_STATE__mapPath, &mapPathFeature });
+        featureList.push_back ({ LV2_STATE__makePath, &makePathFeature });
+        featureList.push_back ({ LV2_STATE__freePath, &freePathFeature });
+        for (const auto& marker : markerFeatures())
+            featureList.push_back ({ marker.c_str(), nullptr });
+        featurePointers.clear();
+        for (auto& f : featureList) featurePointers.push_back (&f);
+        featurePointers.push_back (nullptr);
+
+        instance = descriptor->instantiate (descriptor, rate, bundlePathText (info.bundle).c_str(), featurePointers.data());
+        if (instance == nullptr)
+            throw std::runtime_error ("The LV2 plug-in would not instantiate: " + info.uri);
+        instanceRate = rate;
+        instanceBlock = block;
+
+        // Every port connected to a buffer of ours, for the life of the instance.
+        control.assign (info.ports.size(), 0.0f);
+        audio.assign (info.ports.size(), {});
+        atoms.assign (info.ports.size(), {});
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            void* buffer = nullptr;
+            switch (port.type)
+            {
+                case PortInfo::Type::control:
+                    control[p] = port.hasDefault ? port.defaultValue : (port.hasMinimum ? port.minimum : 0.0f);
+                    buffer = &control[p];
+                    break;
+                case PortInfo::Type::audio:
+                case PortInfo::Type::cv:
+                    audio[p].assign ((std::size_t) block, 0.0f);
+                    buffer = audio[p].data();
+                    break;
+                case PortInfo::Type::atom:
+                    atoms[p].assign ((std::max (atomBufferBytes, port.minimumSize) + 7) / 8, 0);
+                    if (port.input) resetInputSequence (atoms[p].data());
+                    else resetOutputSequence (atoms[p].data(), atomCapacity (p));
+                    buffer = atoms[p].data();
+                    break;
+                case PortInfo::Type::other:
+                    break;
+            }
+            descriptor->connect_port (instance, port.index, buffer);
+        }
+        std::fill (applied.begin(), applied.end(), -1.0f);
+
+        if (descriptor->extension_data)
+            if (const auto* iface = static_cast<const LV2_Worker_Interface*> (descriptor->extension_data (LV2_WORKER__interface)); iface && iface->work)
+                worker = std::make_unique<WorkerThread> (*iface, instance);
+
+        if (defaultState.found) applyPresetData (defaultState);
+    }
+
+    void destroyInstance()
+    {
+        worker.reset();
+        if (instance != nullptr && descriptor->cleanup) descriptor->cleanup (instance);
+        instance = nullptr;
+    }
+
+    // -- State features ------------------------------------------------------------------------
+
+    const fs::path& scratchFolder()
+    {
+        if (scratch.empty())
+        {
+            static std::atomic<int> counter { 0 };
+            std::error_code error;
+            scratch = fs::temp_directory_path (error) / ("hostage-lv2-" + std::to_string (counter++) + "-" + std::to_string ((std::uintptr_t) this));
+            fs::create_directories (scratch, error);
+        }
+        return scratch;
+    }
+
+    const LV2_Feature* const* stateFeatures()
+    {
+        stateFeatureList[0] = { LV2_STATE__mapPath, &mapPathFeature };
+        stateFeatureList[1] = { LV2_STATE__makePath, &makePathFeature };
+        stateFeatureList[2] = { LV2_STATE__freePath, &freePathFeature };
+        stateFeatureList[3] = { LV2_WORKER__schedule, &scheduleFeature };
+        stateFeatureList[4] = { LV2_URID__map, &UridMap::instance().mapFeature };
+        for (std::size_t i = 0; i < 5; ++i) stateFeaturePointers[i] = &stateFeatureList[i];
+        stateFeaturePointers[5] = nullptr;
+        return stateFeaturePointers;
+    }
+
+    LV2_State_Map_Path mapPathFeature { this,
+        [] (LV2_State_Map_Path_Handle, const char* absolute) { return copyText (absolute ? absolute : ""); },
+        [] (LV2_State_Map_Path_Handle h, const char* abstract) -> char*
+        {
+            // Paths are kept absolute (a preset's are made so when it is read); a relative one is
+            // taken to be under this instance's scratch folder, where makePath puts files.
+            const fs::path path (abstract ? abstract : "");
+            if (path.is_absolute()) return copyText (path.string());
+            return copyText ((static_cast<Lv2Plugin*> (h)->scratchFolder() / path).string());
+        } };
+    LV2_State_Make_Path makePathFeature { this, [] (LV2_State_Make_Path_Handle h, const char* path) -> char*
+    {
+        const auto full = static_cast<Lv2Plugin*> (h)->scratchFolder() / fs::path (path ? path : "").relative_path();
+        std::error_code error;
+        fs::create_directories (full.parent_path(), error);
+        return copyText (full.string());
+    } };
+    LV2_State_Free_Path freePathFeature { this, [] (LV2_State_Free_Path_Handle, char* path) { std::free (path); } };
+    LV2_Worker_Schedule scheduleFeature { this, [] (LV2_Worker_Schedule_Handle h, std::uint32_t size, const void* data)
+    {
+        auto& self = *static_cast<Lv2Plugin*> (h);
+        if (! self.worker) return LV2_WORKER_ERR_UNKNOWN;
+        if (std::this_thread::get_id() == self.audioThread.load (std::memory_order_relaxed) && self.active)
+            return self.worker->scheduleFromAudio (size, data) ? LV2_WORKER_SUCCESS : LV2_WORKER_ERR_NO_SPACE;
+        self.worker->workNow (size, data);
+        return LV2_WORKER_SUCCESS;
+    } };
+
+    lv2::PluginInfo info;
+    SharedLibrary library;
+    const LV2_Descriptor* descriptor = nullptr;
+    LV2_Handle instance = nullptr;
+    double instanceRate = 0.0;
+    int instanceBlock = 0, maxBlock = 0;
+    bool active = false;
+    float freeWheeling = 0.0f;
+    std::atomic<std::thread::id> audioThread {};
+
+    std::vector<LV2_Options_Option> options;
+    std::int32_t blockMin = 1, blockMax = initialBlock, sequenceBytes = (std::int32_t) atomBufferBytes;
+    float sampleRateOption = (float) initialRate;
+    std::vector<LV2_Feature> featureList;
+    std::vector<const LV2_Feature*> featurePointers;
+    LV2_Feature stateFeatureList[5] {};
+    const LV2_Feature* stateFeaturePointers[6] {};
+    fs::path scratch;
+    std::unique_ptr<WorkerThread> worker;
+    lv2::PresetData defaultState;
+
+    std::vector<float> control;                       // by port: a control port's value
+    std::vector<std::vector<float>> audio;            // by port: an audio or CV port's samples
+    std::vector<std::vector<std::uint64_t>> atoms;    // by port: an atom port's sequence, 8-aligned
+    std::vector<std::atomic<float>> outputValues;     // by port: a control output's last value
+    std::vector<int> portParameter;                   // by port: its parameter, or -1
+    std::vector<std::size_t> parameterPort;           // by parameter: its port
+    std::vector<float> applied;                       // by parameter: the value last put in its port
+    int audioIn = 0, audioOut = 0, midiInPort = -1, midiOutPort = -1, latencyPort = -1;
+    int program = 0;
+
+    Lv2Editor* editor = nullptr;
+    std::atomic<bool> editorOpen { false };
+    std::vector<float> sentToUi;
+    RecordQueue fromUi { 64 * 1024 }, toUi { 256 * 1024 };
+};
+
+// -- The editor's parts that need the plug-in ------------------------------------------------------
+
+Lv2Editor::~Lv2Editor()
+{
+    if (handle != nullptr) owner.editorOpened (nullptr);
+    if (descriptor != nullptr && handle != nullptr && descriptor->cleanup) descriptor->cleanup (handle);
+}
+
+void Lv2Editor::write (LV2UI_Controller controller, std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)
+{
+    static_cast<Lv2Editor*> (const_cast<void*> (controller))->owner.writeFromUi (port, size, protocol, buffer);
+}
+
+bool Lv2Editor::attach (std::uintptr_t parent)
+{
+    if (handle != nullptr) return true;
+    auto library = std::make_unique<SharedLibrary>();
+    std::string error;
+    if (! library->open (ui.binary, error))
+    {
+        std::fprintf (stderr, "[lv2] the UI would not load: %s\n", error.c_str());
+        return false;
+    }
+    using DescriptorFn = const LV2UI_Descriptor* (*) (std::uint32_t);
+    const auto entry = reinterpret_cast<DescriptorFn> (library->symbol ("lv2ui_descriptor"));
+    for (std::uint32_t i = 0; entry != nullptr && i < 4096; ++i)
+    {
+        const auto* d = entry (i);
+        if (d == nullptr) break;
+        if (d->URI != nullptr && ui.uri == d->URI) { descriptor = d; break; }
+    }
+    keepLibrary (std::move (library));
+    if (descriptor == nullptr || descriptor->instantiate == nullptr) return false;
+
+    portMapFeature.port_index = [] (LV2UI_Feature_Handle h, const char* symbol) -> std::uint32_t
+    {
+        const auto& ports = static_cast<Lv2Editor*> (h)->owner.pluginInfo().ports;
+        for (const auto& port : ports)
+            if (symbol != nullptr && port.symbol == symbol) return port.index;
+        return LV2UI_INVALID_PORT_INDEX;
+    };
+    const auto* pluginDescriptor = owner.pluginDescriptor();
+    dataAccess.data_access = pluginDescriptor->extension_data;
+    rate = (float) owner.rate();
+    const auto& u = urids();
+    options = {
+        { LV2_OPTIONS_INSTANCE, 0, u.sampleRate, sizeof (float), u.atomFloat, &rate },
+        { LV2_OPTIONS_INSTANCE, 0, u.uiScale, sizeof (float), u.atomFloat, &scaleFactor },
+        { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr }
+    };
+    const LV2_Feature parentFeature { LV2_UI__parent, reinterpret_cast<void*> (parent) };
+    const LV2_Feature features[] {
+        parentFeature,
+        { LV2_UI__resize, &resizeFeature },
+        { LV2_UI__portMap, &portMapFeature },
+        { LV2_UI__touch, &touchFeature },
+        { LV2_UI__idleInterface, nullptr },
+        { LV2_UI__noUserResize, nullptr },
+        { makeResidentUri, nullptr },
+        { LV2_URID__map, &UridMap::instance().mapFeature },
+        { LV2_URID__unmap, &UridMap::instance().unmapFeature },
+        { LV2_INSTANCE_ACCESS_URI, owner.instanceHandle() },
+        { LV2_DATA_ACCESS_URI, &dataAccess },
+        { LV2_OPTIONS__options, options.data() },
+        { LV2_LOG__log, &logFeature },
+    };
+    std::vector<const LV2_Feature*> pointers;
+    for (const auto& f : features) pointers.push_back (&f);
+    pointers.push_back (nullptr);
+
+    handle = descriptor->instantiate (descriptor, owner.pluginInfo().uri.c_str(), bundlePathText (ui.bundle).c_str(),
+                                      &Lv2Editor::write, this, &widget, pointers.data());
+    if (handle == nullptr) return false;
+    if (descriptor->extension_data)
+        idleInterface = static_cast<const LV2UI_Idle_Interface*> (descriptor->extension_data (LV2_UI__idleInterface));
+    owner.editorOpened (this);
+    owner.feedEditor (*this);
+    return true;
+}
+
+void Lv2Editor::size (int& width, int& height)
+{
+    width = requestedWidth;
+    height = requestedHeight;
+    if ((width <= 0 || height <= 0) && widget != nullptr)
+    {
+       #if defined (__linux__)
+        if (auto* display = MessageLoop::instance().display())
+        {
+            XWindowAttributes attributes {};
+            XSync (display, False);
+            if (XGetWindowAttributes (display, (Window) reinterpret_cast<std::uintptr_t> (widget), &attributes) != 0)
+            {
+                width = attributes.width;
+                height = attributes.height;
+            }
+        }
+       #elif defined (_WIN32)
+        RECT area {};
+        if (GetClientRect (static_cast<HWND> (widget), &area))
+        {
+            width = area.right - area.left;
+            height = area.bottom - area.top;
+        }
+       #endif
+    }
+    if (width <= 1 || height <= 1) { width = 640; height = 400; }
+    width = std::clamp (width, 1, 8192);
+    height = std::clamp (height, 1, 8192);
+}
+
+void Lv2Editor::idle()
+{
+    if (handle == nullptr || closed) return;
+    owner.feedEditor (*this);
+    if (idleInterface != nullptr && idleInterface->idle (handle) != 0)
+        closed = true;   // the UI closed itself; the worker's window stays until HoSTage closes it
+}
+
+lv2::PluginInfo findPlugin (const fs::path& bundle, const std::string& pluginUri, bool withPresets)
+{
+    std::string error;
+    auto plugins = lv2::readBundle (bundle, withPresets, error);
+    for (auto& plugin : plugins)
+        if (plugin.uri == pluginUri) return std::move (plugin);
+    throw std::runtime_error (error.empty() ? "The LV2 bundle does not describe " + pluginUri : error);
+}
+} // namespace
+
+std::vector<ScannedClass> scanLv2Bundle (const fs::path& bundle, std::string& error)
+{
+    std::vector<ScannedClass> found;
+    std::string problem;
+    const auto plugins = lv2::readBundle (bundle, false, problem);
+    std::string refused;
+    for (const auto& plugin : plugins)
+    {
+        std::vector<std::string> missing;
+        for (const auto& feature : plugin.requiredFeatures)
+            if (! suppliedFeature (feature)) missing.push_back (feature);
+        if (! missing.empty())
+        {
+            refused += (refused.empty() ? "" : "; ") + plugin.name + " needs " + missing.front()
+                     + (missing.size() > 1 ? " and " + std::to_string (missing.size() - 1) + " more" : "");
+            continue;
+        }
+        auto& item = found.emplace_back();
+        item.format = "LV2";
+        item.classId = plugin.uri;
+        item.file = utf8OfPath (plugin.bundle);
+        item.name = plugin.name;
+        item.vendor = plugin.vendor;
+        item.version = plugin.version;
+        item.isInstrument = plugin.instrument;
+        item.category = plugin.instrument ? "Instrument" : "Effect";
+        // The identity is the URI itself (ceLv2Uri); this number only fills the attribute, as CLAP's.
+        std::uint64_t hash = 14695981039346656037ull;
+        for (const auto c : item.classId) { hash ^= (std::uint8_t) c; hash *= 1099511628211ull; }
+        item.uniqueId = (std::uint32_t) hash;
+        item.numInputs = plugin.audioInputs();
+        item.numOutputs = plugin.audioOutputs();
+    }
+    if (found.empty())
+        error = ! refused.empty() ? "HoSTage cannot host these LV2 plug-ins: " + refused : problem;
+    return found;
+}
+
+std::unique_ptr<HostedPlugin> loadLv2 (const fs::path& bundle, const std::string& pluginUri, std::string& error)
+{
+    try
+    {
+        return std::make_unique<Lv2Plugin> (findPlugin (bundle, pluginUri, true));
+    }
+    catch (const std::exception& e)
+    {
+        error = e.what();
+        return {};
+    }
+}
+
+} // namespace conspire::host::worker

@@ -14,8 +14,9 @@
 //
 // ported (Modus Operandi plan, step 14): the program is our own code now; VST3 is scanned on the
 // format's interface headers and CLAP on its own, on every platform the program builds for (the
-// old one scanned CLAP on Linux only). LV2 is not scanned: the old framework's LV2 host is not
-// replaced. The PLUGIN element carries what the catalogue reads, by the same names (Description.cpp).
+// old one scanned CLAP on Linux only). LV2 bundles are read by our own Turtle reader, without running
+// the plug-in (Lv2World.h). The PLUGIN element carries what the catalogue reads, by the same names
+// (Description.cpp).
 
 #include "HostedPlugin.h"
 #include "MessageLoop.h"
@@ -96,6 +97,15 @@ int runScan (const std::string& modulePath)
     if (extension == "clap")
     {
         for (const auto& found : worker::scanClapModule (moduleFile, error))
+            if (auto element = xml::parse (worker::descriptionXml (found)))
+                out.children.push_back (std::move (*element));
+        if (! error.empty()) addError (error);
+        print (out);
+        return error.empty() ? 0 : 2;
+    }
+    if (extension == "lv2")
+    {
+        for (const auto& found : worker::scanLv2Bundle (moduleFile, error))
             if (auto element = xml::parse (worker::descriptionXml (found)))
                 out.children.push_back (std::move (*element));
         if (! error.empty()) addError (error);

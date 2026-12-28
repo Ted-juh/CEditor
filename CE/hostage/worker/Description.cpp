@@ -6,7 +6,8 @@
 // uniqueId, ceId, ceSnapshot, ceClapId) and keep their meaning; `file` names the module and
 // `ceClassId` the VST3 class (32 hex digits), which is what the worker now finds the class by.
 // The ceId's middle part was the old framework's string hash of the module path and is FNV-1a 64
-// now (WorkerHash.h), so a catalogue scanned before gets new ceIds once.
+// now (WorkerHash.h), so a catalogue scanned before gets new ceIds once. An LV2 class's `file` is its
+// bundle's folder and `ceLv2Uri` its plug-in URI; its ceId is "LV2-<uri>".
 
 #include "HostedPlugin.h"
 #include "WorkerCommon.h"
@@ -35,8 +36,8 @@ std::uint32_t parseHex (const std::string& text)
 
 std::string identifierString (const ScannedClass& c)
 {
-    if (c.format == "CLAP")
-        return "CLAP-" + c.classId;
+    if (c.format == "CLAP" || c.format == "LV2")
+        return c.format + "-" + c.classId;
     return c.format + "-" + c.name + "-" + workerHashHex (c.file) + "-" + hexNoZeros (c.uniqueId);
 }
 
@@ -56,7 +57,7 @@ std::string descriptionXml (const ScannedClass& c, const std::string& snapshot)
     e.setAttribute ("numInputs", std::to_string (c.numInputs));
     e.setAttribute ("numOutputs", std::to_string (c.numOutputs));
     e.setAttribute ("isShell", "0");
-    e.setAttribute (c.format == "CLAP" ? "ceClapId" : "ceClassId", c.classId);
+    e.setAttribute (c.format == "CLAP" ? "ceClapId" : c.format == "LV2" ? "ceLv2Uri" : "ceClassId", c.classId);
     e.setAttribute ("ceId", identifierString (c));
     if (! snapshot.empty())
         e.setAttribute ("ceSnapshot", snapshot);
@@ -80,6 +81,8 @@ std::unique_ptr<HostedPlugin> loadFromDescription (const std::string& text, std:
     }
     if (format == "CLAP")
         return loadClap (file, parsed->getStringAttribute ("ceClapId"), error);
+    if (format == "LV2")
+        return loadLv2 (file, parsed->getStringAttribute ("ceLv2Uri"), error);
     if (format == "VST3")
         return loadVst3 (file, parsed->getStringAttribute ("ceClassId"),
                          parsed->getStringAttribute ("ceClassId").empty() ? parseHex (parsed->getStringAttribute ("uniqueId")) : 0u,

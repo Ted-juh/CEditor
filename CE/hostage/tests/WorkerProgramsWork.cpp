@@ -1,8 +1,9 @@
 // The two worker programs work on a real plug-in (Modus Operandi plan, step 14): the scanner
-// reports the module's classes, and the live worker loads the first one for IsolatedPluginProxy,
-// plays a note through the shared mapping and hands back its state.
+// reports the module's classes, and the live worker loads the first one (or the one named) for
+// IsolatedPluginProxy, plays a note through the shared mapping (an effect is fed a tone instead)
+// and hands back its state.
 //
-//     HoSTageWorkerProgramsTests <scanner> <worker> <module.vst3 | module.clap>
+//     HoSTageWorkerProgramsTests <scanner> <worker> <module.vst3 | module.clap | bundle.lv2> [class name or id]
 //
 // With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it says so and passes: there is no
 // plug-in in the repository to run.
@@ -23,7 +24,7 @@ int main (int argc, char* argv[])
 {
     if (argc < 4 || std::string (argv[3]).empty())
     {
-        std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3 or .clap)\n");
+        std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2)\n");
         return 0;
     }
     int failures = 0;
@@ -45,9 +46,14 @@ int main (int argc, char* argv[])
     }
     const auto report = xml::parse (output);
     const xml::Element* plugin = nullptr;
+    const std::string wanted = argc > 4 ? argv[4] : "";
     if (report && report->hasTagName ("SCANRESULT"))
         for (const auto& child : report->children)
-            if (child.hasTagName ("PLUGIN")) { plugin = &child; break; }
+            if (child.hasTagName ("PLUGIN")
+                && (wanted.empty() || child.getStringAttribute ("name") == wanted || child.getStringAttribute ("ceLv2Uri") == wanted
+                    || child.getStringAttribute ("ceClapId") == wanted || child.getStringAttribute ("ceClassId") == wanted
+                    || child.getStringAttribute ("ceId") == wanted))
+            { plugin = &child; break; }
     if (! check (plugin != nullptr, "the scanner reports a class: " + output.substr (0, 600)))
         return 1;
     check (! plugin->getStringAttribute ("ceId").empty() && ! plugin->getStringAttribute ("name").empty(),
@@ -86,11 +92,17 @@ int main (int argc, char* argv[])
     midi.reserve (64, 1024);
     double peak = 0.0;
     int blocks = 0;
+    // An effect (audio in, not an instrument) is fed a 440 Hz tone; an instrument is played a note.
+    const bool effect = plugin->getStringAttribute ("isInstrument") != "1" && processor->inputChannels() > 0;
     try
     {
         for (; blocks < 400; ++blocks)
         {
             for (auto& row : rows) std::fill (row.begin(), row.end(), 0.0f);
+            if (effect)
+                for (int c = 0; c < processor->inputChannels(); ++c)
+                    for (int i = 0; i < 256; ++i)
+                        rows[(size_t) c][(size_t) i] = 0.25f * (float) std::sin (2.0 * 3.14159265358979 * 440.0 * (blocks * 256 + i) / 48000.0);
             midi.clear();
             if (blocks == 2) midi.add (0, 0x90, 60, 110);
             if (blocks == 300) midi.add (0, 0x80, 60, 0);
@@ -106,7 +118,7 @@ int main (int argc, char* argv[])
     {
         check (false, std::string ("processing: ") + e.what());
     }
-    check (peak > 1.0e-4, "a note played through the shared mapping comes back as sound (peak "
+    check (peak > 1.0e-4, std::string (effect ? "a tone fed" : "a note played") + " through the shared mapping comes back as sound (peak "
                               + std::to_string (peak) + " over " + std::to_string (blocks) + " blocks)");
 
     const auto state = processor->getState();
@@ -115,8 +127,31 @@ int main (int argc, char* argv[])
     const auto again = processor->getState();
     check (! again.empty(), "and takes it back (" + std::to_string (again.size()) + " bytes after)");
     if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()))
-        check (proxy->getParameters().size() > 0,
-               std::to_string (proxy->getParameters().size()) + " parameters reported");
+    {
+        const auto parameters = proxy->getParameters();
+        check (parameters.size() > 0, std::to_string (parameters.size()) + " parameters reported");
+        if (! parameters.empty())
+        {
+            // The first parameter read, set by the host and read back.
+            auto* first = parameters.front();
+            const auto before = first->getValue();
+            const auto target = before < 0.5f ? 0.75f : 0.25f;
+            first->setValue (target);
+            std::this_thread::sleep_for (std::chrono::milliseconds (200));
+            check (std::abs (first->getValue() - target) < 0.2f,
+                   "parameter \"" + first->getName (64) + "\" reads " + std::to_string (before) + " (" + first->getText (before, 32)
+                       + "), set to " + std::to_string (target) + ", reads " + std::to_string (first->getValue())
+                       + " (" + first->getCurrentValueAsText() + ")");
+        }
+        // Programs (an LV2 plug-in's presets): the second one chosen, where there is one.
+        if (const auto programs = proxy->getNumPrograms(); programs > 1)
+        {
+            proxy->setCurrentProgram (1);
+            std::this_thread::sleep_for (std::chrono::milliseconds (300));
+            check (proxy->getCurrentProgram() == 1, std::to_string (programs) + " programs; the second, \""
+                                                        + proxy->getProgramName (1) + "\", is chosen");
+        }
+    }
 
     // The editor, where there is a display: opened in a window of the worker's own (a host
     // window that does not exist makes it top-level), reported ready, and pictured.
